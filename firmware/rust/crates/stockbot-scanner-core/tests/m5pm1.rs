@@ -12,6 +12,7 @@ struct FakeBus {
     /// Every transaction fails once this many have succeeded.
     fail_after: Option<usize>,
     transactions: usize,
+    fail_once_at: Option<usize>,
 }
 
 impl FakeBus {
@@ -21,15 +22,33 @@ impl FakeBus {
             writes: Vec::new(),
             fail_after: None,
             transactions: 0,
+            fail_once_at: None,
         }
     }
 
     fn gate(&mut self) -> Result<(), I2cError> {
+        if self.fail_once_at == Some(self.transactions) {
+            self.fail_once_at = None;
+            return Err(I2cError);
+        }
         if self.fail_after.is_some_and(|n| self.transactions >= n) {
             return Err(I2cError);
         }
         self.transactions += 1;
         Ok(())
+    }
+}
+
+#[test]
+fn begin_retries_initial_and_partial_initialization_failures() {
+    for failure in [0, 10] {
+        let mut bus = FakeBus::filled(0);
+        bus.regs[0] = 0x50;
+        bus.regs[1] = 0x20;
+        bus.fail_once_at = Some(failure);
+        assert!(m5pm1::begin(&mut bus).unwrap().device_id_matches());
+        assert_eq!(bus.regs[0x11] & GPIO2, GPIO2, "LCD power is enabled");
+        assert_eq!(bus.regs[0x11] & GPIO3, 0, "amplifier starts off");
     }
 }
 

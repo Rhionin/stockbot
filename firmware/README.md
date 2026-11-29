@@ -69,7 +69,7 @@ From the repository root, the experimental PowerShell helper can install tools a
 .\firmware\stockbot.ps1 BuildFlash
 ```
 
-Use `Build` to compile without flashing, or `BuildFlash -Port COM5` to select a port. The helper has not yet been validated on Windows hardware. The manual instructions below remain available when troubleshooting.
+Use `Build` to compile without flashing. The helper prompts you to confirm the device port. The StickS3 can appear on a different COM port in download mode, so check Device Manager after entering that mode. To supply the port explicitly, use `BuildFlash -Port COM4` with the port currently assigned to your board. If Python 3.11 is installed but cannot be found, pass `-PythonPath C:\path\to\python.exe` to `Setup`, `Build`, or `BuildFlash`.
 
 ### Install the tools
 
@@ -96,8 +96,8 @@ ESP-IDF 5.3.2 runs `python` from your PATH. Put Python 3.11 first for this Power
 
 ```powershell
 Set-Location firmware\rust\crates\stockbot-scanner-esp
-$python311 = py -3.11 -c 'import sys; print(sys.executable)'
-if ($LASTEXITCODE -ne 0) { throw 'Install Python 3.11 before building.' }
+$python311 = 'C:\path\to\Python311\python.exe' # Replace with your installed Python 3.11 executable.
+& $python311 --version
 $env:Path = "$(Split-Path -Parent $python311);$env:Path"
 python --version
 ```
@@ -117,7 +117,7 @@ $release = Join-Path $env:CARGO_TARGET_DIR 'xtensa-esp32s3-espidf\release'
 $bootloaders = @(Get-ChildItem "$release\build" -Recurse -File -Filter bootloader.bin |
     Where-Object { $_.FullName -like '*esp-idf-sys*' })
 if ($bootloaders.Count -eq 1) {
-    & "$HOME\.cargo\bin\espflash.exe" flash --bootloader $bootloaders[0].FullName --partition-table .\partitions_8mb_ota.csv --monitor "$release\stockbot-scanner-esp"
+& "$HOME\.cargo\bin\espflash.exe" flash --flash-size 8mb --before usb-reset --confirm-port --bootloader $bootloaders[0].FullName --partition-table .\partitions_8mb_ota.csv --monitor "$release\stockbot-scanner-esp"
 } else {
     Write-Error "Expected one ESP-IDF bootloader, found $($bootloaders.Count). Check the build output before flashing."
 }
@@ -151,7 +151,7 @@ cargo build --release --features sticks3_u173
 ./flash.sh sticks3_u173
 ```
 
-It runs `espflash flash --bootloader <bootloader.bin> --partition-table partitions_8mb_ota.csv --monitor target/xtensa-esp32s3-espidf/release/stockbot-scanner-esp`. That command is unverified until the first bench run.
+It runs `espflash flash --flash-size 8mb --before usb-reset --bootloader <bootloader.bin> --partition-table partitions_8mb_ota.csv --monitor target/xtensa-esp32s3-espidf/release/stockbot-scanner-esp`.
 
 **Bench steps.** Type into the serial monitor, one line per scan, then Enter.
 

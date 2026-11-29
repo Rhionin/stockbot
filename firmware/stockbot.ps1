@@ -3,6 +3,7 @@ param(
     [ValidateSet('Setup', 'Build', 'BuildFlash')]
     [string]$Action,
     [string]$Port,
+    [string]$PythonPath,
     [string]$TargetDir = 'C:\sbt'
 )
 
@@ -35,9 +36,46 @@ function Refresh-Path {
     $env:Path = "$cargoBin;$machinePath;$userPath;$env:Path"
 }
 
+function Find-Python {
+    $candidates = @()
+    if ($PythonPath) { $candidates += $PythonPath }
+    if (-not $PythonPath) {
+        try {
+            $launcher = Get-Command py.exe -ErrorAction SilentlyContinue
+            if ($launcher) {
+                $candidate = & $launcher.Source -3.11 -c 'import sys; print(sys.executable)' 2>$null
+                if ($LASTEXITCODE -eq 0 -and $candidate) { $candidates += $candidate }
+            }
+        } catch { Write-Verbose "Python launcher unavailable: $_" }
+        $candidates += (Get-Command python.exe -All -ErrorAction SilentlyContinue | ForEach-Object { $_.Source })
+        if ($env:LOCALAPPDATA) {
+            $candidates += (Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python311*\python.exe') -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
+            $candidates += (Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Python\pythoncore-3.11*\python.exe') -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
+        }
+    }
+    foreach ($candidate in $candidates) {
+        try {
+            $version = & $candidate -c 'import sys; print("%s.%s" % sys.version_info[:2])' 2>$null
+            if ($LASTEXITCODE -eq 0 -and $version -eq '3.11') { return $candidate }
+        } catch { Write-Verbose "Could not run $candidate" }
+    }
+    if ($PythonPath) { throw "PythonPath must point to a working Python 3.11 executable: $PythonPath" }
+    return $null
+}
+
 function Cache-IdfTools {
-    $root = Join-Path $env:SystemDrive '.embuild\espressif'
+    $root = $env:IDF_TOOLS_PATH
     $manifest = Join-Path $root "esp-idf\$($pins.ESP_IDF_VERSION)\tools\tools.json"
+    if ($env:IDF_PATH) {
+        $manifest = Join-Path $env:IDF_PATH 'tools\tools.json'
+    } elseif (-not (Test-Path $manifest)) {
+        $existing = @(
+            (Join-Path $HOME ".espressif\esp-idf\$($pins.ESP_IDF_VERSION)\tools\tools.json"),
+            (Join-Path $HOME ".espressif\esp-idf\$($pins.ESP_IDF_VERSION)\esp-idf\tools\tools.json"),
+            (Join-Path $HOME '.espressif\esp-idf\tools\tools.json')
+        ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+        if ($existing) { $manifest = $existing }
+    }
     if (-not (Test-Path $manifest)) { throw "ESP-IDF tool manifest not found at $manifest. See the build output above." }
     $dist = Join-Path $root 'dist'
     New-Item -ItemType Directory -Force $dist | Out-Null
@@ -47,9 +85,12 @@ function Cache-IdfTools {
         $version = @($tool.versions | Where-Object { $_.status -eq 'recommended' })
         if ($version.Count -ne 1) { throw "Cannot determine the recommended version of $($tool.name)." }
         $download = $version[0].win64
-        if (-not $download) { continue }
-        $archive = Join-Path $dist ([System.IO.Path]::GetFileName(([uri]$download.url).AbsolutePath))
-        if ((Test-Path $archive) -and (Get-FileHash $archive -Algorithm SHA256).Hash -eq $download.sha256) { continue }
+        if (-not $download) { $download = $version[0].any }
+        if (-not $download) { throw "No Windows or platform-independent archive for $($tool.name)." }
+        $name = if ($download.rename_dist) { $download.rename_dist } else { [System.IO.Path]::GetFileName(([uri]$download.url).AbsolutePath) }
+        if ([System.IO.Path]::GetFileName($name) -ne $name) { throw "Invalid archive name: $name" }
+        $archive = Join-Path $dist $name
+        if ((Test-Path $archive) -and (Get-Item $archive).Length -eq $download.size -and (Get-FileHash $archive -Algorithm SHA256).Hash -eq $download.sha256) { continue }
         $temporary = "$archive.stockbot-download"
         try {
             Run-Tool 'curl.exe' @('--fail', '--location', '--retry', '2', '--output', $temporary, $download.url)
@@ -66,9 +107,8 @@ function Cache-IdfTools {
 if ($Action -eq 'Setup') {
     if (-not (Get-Command git.exe -ErrorAction SilentlyContinue)) { Install-Package 'Git.Git'; throw 'Open a new PowerShell window and rerun Setup.' }
     if (-not (Get-Command rustup.exe -ErrorAction SilentlyContinue)) { Install-Package 'Rustlang.Rustup'; throw 'Open a new PowerShell window and rerun Setup.' }
-    if (-not (Get-Command py.exe -ErrorAction SilentlyContinue)) { Install-Package 'Python.Python.3.11'; throw 'Open a new PowerShell window and rerun Setup.' }
-    & py.exe -3.11 -c 'import sys' 2>$null
-    if ($LASTEXITCODE -ne 0) { Run-Tool 'py.exe' @('install', '3.11') }
+    $python = Find-Python
+    if (-not $python) { Install-Package 'Python.Python.3.11'; throw 'Open a new PowerShell window and rerun Setup, or specify -PythonPath.' }
     $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
     $compiler = if (Test-Path $vswhere) { & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath }
     if (-not $compiler) {
@@ -93,12 +133,13 @@ if ($Action -eq 'Setup') {
     Refresh-Path
 }
 
-if (-not (Get-Command py.exe -ErrorAction SilentlyContinue)) { throw 'Python 3.11 is missing. Run Setup first.' }
-$python = & py.exe -3.11 -c 'import sys; print(sys.executable)'
-if ($LASTEXITCODE -ne 0 -or -not $python) { throw 'Python 3.11 is missing. Run Setup first.' }
+$python = Find-Python
+if (-not $python) { throw 'Python 3.11 is missing. Run Setup or supply -PythonPath.' }
 $env:Path = "$(Split-Path -Parent $python);$env:Path"
 $env:CARGO_TARGET_DIR = $TargetDir
 $env:ESP_IDF_VERSION = $pins.ESP_IDF_VERSION
+$env:IDF_TOOLS_PATH = Join-Path $env:SystemDrive 'sbidf'
+$env:ESP_IDF_TOOLS_INSTALL_DIR = "custom:$($env:IDF_TOOLS_PATH)"
 
 Push-Location $crate
 try {
@@ -125,7 +166,7 @@ try {
         }
         $bootloaders = @(Get-ChildItem (Join-Path $release 'build') -Recurse -File -Filter bootloader.bin | Where-Object { $_.FullName -like '*esp-idf-sys*' })
         if ($bootloaders.Count -ne 1) { throw "Expected one ESP-IDF bootloader, found $($bootloaders.Count)." }
-        $arguments = @('flash', '--bootloader', $bootloaders[0].FullName, '--partition-table', 'partitions_8mb_ota.csv', '--monitor')
+        $arguments = @('flash', '--flash-size', '8mb', '--before', 'usb-reset', '--bootloader', $bootloaders[0].FullName, '--partition-table', 'partitions_8mb_ota.csv', '--monitor')
         if ($Port) { $arguments += @('--port', $Port) } else { $arguments += '--confirm-port' }
         $arguments += $elf
         Run-Tool (Join-Path $cargoBin 'espflash.exe') $arguments
