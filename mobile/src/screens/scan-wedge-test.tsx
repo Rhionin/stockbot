@@ -73,7 +73,7 @@ describe('ScanScreen keyboard-wedge input', () => {
     await act(async () => mockHandles.wedge.onScan('0123456789012'));
 
     await waitFor(() => expect(api.createScan).toHaveBeenCalledWith('0123456789012', 'stock_in'));
-    expect(await screen.findByText('Added Oat milk')).toBeTruthy();
+    expect(await screen.findByText('Oat milk is waiting for confirmation in Queue.')).toBeTruthy();
   });
 
   it('takes the same repeat suppression as the camera, whichever device read the code first', async () => {
