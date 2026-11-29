@@ -62,6 +62,15 @@ Targets (cargo features): `sticks3_u173`, `sticks3_u173_uart`, `atoms3lite_u173_
 
 ## First flash on Windows (StickS3)
 
+From the repository root, the experimental PowerShell helper can install tools and build, then rebuild and flash on later runs:
+
+```powershell
+.\firmware\stockbot.ps1 Setup
+.\firmware\stockbot.ps1 BuildFlash
+```
+
+Use `Build` to compile without flashing, or `BuildFlash -Port COM5` to select a port. The helper has not yet been validated on Windows hardware. The manual instructions below remain available when troubleshooting.
+
 ### Install the tools
 
 On an Intel or AMD Windows PC, install Git, [Rustup](https://rustup.rs/), Python 3.11, and Visual Studio Build Tools with the **Desktop development with C++** workload. If you use the Windows Python Install Manager, run `py install 3.11`. Open PowerShell in the root of your Stockbot checkout. The versions below come from [the firmware toolchain pins](rust/esp-toolchain.env).
