@@ -82,7 +82,7 @@ describe('ScanScreen', () => {
     await waitFor(() => expect(api.createScan).toHaveBeenCalledTimes(1));
     expect(api.createScan).toHaveBeenCalledWith('111222333444', 'stock_in');
     expect(Haptics.notificationAsync).toHaveBeenCalledWith(Haptics.NotificationFeedbackType.Success);
-    expect(await screen.findByText('Added Oat milk')).toBeTruthy();
+    expect(await screen.findByText('Oat milk is waiting for confirmation in Queue.')).toBeTruthy();
   });
 
   it('switches the shared scanner mode', async () => {

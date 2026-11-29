@@ -132,7 +132,7 @@ export function ScanScreen({ client, warning, focused = true }: ScanScreenProps)
           return;
         }
         const name = entry.product.name || entry.barcode;
-        setNotice(entry.direction === 'stock_out' ? `Used ${name}` : `Added ${name}`);
+        setNotice(`${name} is waiting for confirmation in Queue.`);
       } catch (error) {
         if (lastRef.current?.at === acceptedAt) lastRef.current = null;
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
