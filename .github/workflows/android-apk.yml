@@ -29,7 +29,7 @@ jobs:
           java-version: '21'
       - name: Install Android SDK
         run: |
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;37.0.0' 'ndk;27.1.12297006' 'cmake;3.22.1'
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-37.0' 'build-tools;37.0.0' 'ndk;27.1.12297006' 'cmake;3.22.1'
       - name: Install JavaScript dependencies
         working-directory: mobile
         run: npm ci
@@ -40,7 +40,7 @@ jobs:
         run: npx expo prebuild --platform android --no-install
       - name: Build standalone APK
         working-directory: mobile/android
-        run: ./gradlew :app:assembleRelease -Pandroid.compileSdkVersion=36
+        run: ./gradlew :app:assembleRelease
       - name: Upload APK
         uses: actions/upload-artifact@v7
         with:
