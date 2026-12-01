@@ -25,7 +25,7 @@ use mipidsi::interface::SpiInterface;
 use mipidsi::models::ST7789;
 use mipidsi::options::{ColorInversion, Orientation, Rotation};
 use mipidsi::{Builder, Display};
-use stockbot_scanner_core::screen::draw_bands;
+use stockbot_scanner_core::screen::{draw_bands, draw_changed_bands};
 use stockbot_scanner_core::{BacklightLevel, DisplayBands, DisplayHal};
 
 /// Native portrait size and the position of that window in the controller's 240x320 memory.
@@ -178,10 +178,15 @@ impl DisplayHal for Sticks3Display {
         if self.last.as_ref() == Some(bands) {
             return;
         }
+        let previous = self.last.clone();
         let Some(hardware) = self.hardware() else {
             return;
         };
-        if let Err(err) = draw_bands(&mut hardware.panel, bands) {
+        let result = match &previous {
+            Some(previous) => draw_changed_bands(&mut hardware.panel, bands, previous),
+            None => draw_bands(&mut hardware.panel, bands),
+        };
+        if let Err(err) = result {
             log::warn!("display: draw failed: {err:?}");
             // Draw again next time instead of trusting a half-drawn frame.
             self.last = None;

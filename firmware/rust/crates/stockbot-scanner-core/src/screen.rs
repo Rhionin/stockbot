@@ -125,3 +125,96 @@ where
         band3_style,
     )
 }
+
+/// Redraws only bands whose visible contents changed.
+pub fn draw_changed_bands<D>(
+    target: &mut D,
+    bands: &DisplayBands,
+    previous: &DisplayBands,
+) -> Result<(), D::Error>
+where
+    D: DrawTarget<Color = Rgb565>,
+{
+    if bands.band1 != previous.band1
+        || bands.band1_bg_rgb565 != previous.band1_bg_rgb565
+        || bands.band1_fg_rgb565 != previous.band1_fg_rgb565
+    {
+        band_rect(BAND1_TOP, BAND1_HEIGHT)
+            .into_styled(PrimitiveStyle::with_fill(rgb565(bands.band1_bg_rgb565)))
+            .draw(target)?;
+        let band1_style = MonoTextStyle::new(&FONT_10X20, rgb565(bands.band1_fg_rgb565));
+        draw_text(
+            target,
+            &bands.band1,
+            Point::new(SIDE_MARGIN, BAND1_TEXT_Y),
+            Alignment::Left,
+            band1_style,
+        )?;
+        draw_text(
+            target,
+            &bands.band1_right,
+            Point::new(SCREEN_W as i32 - SIDE_MARGIN, BAND1_TEXT_Y),
+            Alignment::Right,
+            band1_style,
+        )?;
+    } else if bands.band1_right != previous.band1_right {
+        let width = (bands
+            .band1_right
+            .chars()
+            .count()
+            .max(previous.band1_right.chars().count()) as u32
+            * 10)
+            .min(SCREEN_W - SIDE_MARGIN as u32);
+        let left = SCREEN_W as i32 - SIDE_MARGIN - width as i32;
+        Rectangle::new(Point::new(left, BAND1_TEXT_Y), Size::new(width, 20))
+            .into_styled(PrimitiveStyle::with_fill(rgb565(bands.band1_bg_rgb565)))
+            .draw(target)?;
+        let style = MonoTextStyle::new(&FONT_10X20, rgb565(bands.band1_fg_rgb565));
+        draw_text(
+            target,
+            &bands.band1,
+            Point::new(SIDE_MARGIN, BAND1_TEXT_Y),
+            Alignment::Left,
+            style,
+        )?;
+        draw_text(
+            target,
+            &bands.band1_right,
+            Point::new(SCREEN_W as i32 - SIDE_MARGIN, BAND1_TEXT_Y),
+            Alignment::Right,
+            style,
+        )?;
+    }
+    if bands.band2_line1 != previous.band2_line1 || bands.band2_line2 != previous.band2_line2 {
+        band_rect(BAND2_TOP, BAND2_HEIGHT)
+            .into_styled(PrimitiveStyle::with_fill(Rgb565::BLACK))
+            .draw(target)?;
+        let band2_style = MonoTextStyle::new(&BAND2_FONT, Rgb565::WHITE);
+        for (line, y) in [
+            (&bands.band2_line1, BAND2_LINE1_Y),
+            (&bands.band2_line2, BAND2_LINE2_Y),
+        ] {
+            draw_text(
+                target,
+                line,
+                Point::new(SIDE_MARGIN, y),
+                Alignment::Left,
+                band2_style,
+            )?;
+        }
+    }
+    if bands.band3 != previous.band3 || bands.band3_fg_rgb565 != previous.band3_fg_rgb565 {
+        band_rect(BAND3_TOP, BAND3_HEIGHT)
+            .into_styled(PrimitiveStyle::with_fill(Rgb565::BLACK))
+            .draw(target)?;
+        let band3_style = MonoTextStyle::new(&FONT_6X13, rgb565(bands.band3_fg_rgb565));
+        draw_text(
+            target,
+            &bands.band3,
+            Point::new(SIDE_MARGIN, BAND3_TEXT_Y),
+            Alignment::Left,
+            band3_style,
+        )?;
+    }
+    Ok(())
+}

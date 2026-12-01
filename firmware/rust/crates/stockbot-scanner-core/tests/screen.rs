@@ -9,7 +9,8 @@ use embedded_graphics::pixelcolor::Rgb565;
 use embedded_graphics::prelude::*;
 use serde::Deserialize;
 use stockbot_scanner_core::screen::{
-    draw_bands, BAND1_HEIGHT, BAND2_TOP, BAND3_TOP, SCREEN_H, SCREEN_W, SIDE_MARGIN,
+    draw_bands, draw_changed_bands, BAND1_HEIGHT, BAND2_TOP, BAND3_TOP, SCREEN_H, SCREEN_W,
+    SIDE_MARGIN,
 };
 use stockbot_scanner_core::{AudioCue, DisplayBands, BAND2_CHARS_PER_LINE, BAND3_CHARS_PER_LINE};
 
@@ -285,4 +286,25 @@ fn non_ascii_text_draws_without_panicking() {
         b.band3 = "Café".into();
     }));
     assert!(fb.out_of_bounds.is_empty());
+}
+
+#[test]
+fn changed_bands_match_full_redraw_and_leave_other_bands_untouched() {
+    let vectors = vector_bands();
+    for (_, old) in &vectors {
+        for (_, new) in &vectors {
+            let mut actual = draw(old);
+            draw_changed_bands(&mut actual, new, old).unwrap();
+            let expected = draw(new);
+            assert_eq!(actual.pixels, expected.pixels);
+        }
+    }
+    let old = &vectors[0].1;
+    let mut new = old.clone();
+    new.band3 = "Changed".to_owned();
+    let mut writes = Framebuffer::new();
+    draw_changed_bands(&mut writes, &new, old).unwrap();
+    assert!(writes.pixels[..(BAND3_TOP as u32 * SCREEN_W) as usize]
+        .iter()
+        .all(Option::is_none));
 }
