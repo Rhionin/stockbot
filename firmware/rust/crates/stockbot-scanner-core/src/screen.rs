@@ -7,7 +7,7 @@
 //!
 //! | Band | Rows     | Content                                                     | Font     |
 //! |------|----------|-------------------------------------------------------------|----------|
-//! | 1    | 0..34    | `band1` left, `band1_right` right-aligned, on `band1_bg`    | 10x20    |
+//! | 1    | 0..34    | `band1` left, `band1_right` right-aligned, on `band1_bg`    | 10x20 / 6x13 |
 //! | 2    | 34..104  | `band2_line1` and `band2_line2` in white on black           | 10x20    |
 //! | 3    | 104..135 | `band3` in `band3_fg_rgb565` on black                       | 6x13     |
 //!
