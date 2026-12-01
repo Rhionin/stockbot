@@ -331,4 +331,11 @@ fn battery_bar_updates_match_full_redraw() {
         assert!(actual.out_of_bounds.is_empty());
         old = new;
     }
+    old.band1 = "READY TO SET UP".into();
+    old.band1_right.clear();
+    actual = draw(&old);
+    let mut new = old.clone();
+    new.band1_right = "OFFLINE B[||||]".into();
+    draw_changed_bands(&mut actual, &new, &old).unwrap();
+    assert_eq!(actual.pixels, draw(&new).pixels);
 }

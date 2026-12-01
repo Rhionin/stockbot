@@ -56,6 +56,18 @@ fn begin_retries_initial_and_partial_initialization_failures() {
     }
 }
 
+#[test]
+fn begin_stops_after_three_failed_attempts() {
+    let mut bus = FakeBus::filled(0);
+    bus.fail_after = Some(0);
+    let mut waits = 0;
+    assert_eq!(
+        m5pm1::begin_with_retry(&mut bus, || waits += 1),
+        Err(I2cError)
+    );
+    assert_eq!(waits, 2);
+}
+
 impl I2cBus for FakeBus {
     fn write(&mut self, addr: u8, bytes: &[u8]) -> Result<(), I2cError> {
         assert_eq!(addr, M5PM1_ADDR);
