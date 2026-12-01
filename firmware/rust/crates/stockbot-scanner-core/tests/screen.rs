@@ -308,3 +308,27 @@ fn changed_bands_match_full_redraw_and_leave_other_bands_untouched() {
         .iter()
         .all(Option::is_none));
 }
+
+#[test]
+fn battery_bar_updates_match_full_redraw() {
+    let mut old = bands_with(|b| {
+        b.band1 = "STOCK OUT".into();
+        b.band1_right = "Wi-Fi B[....]".into();
+        b.band1_fg_rgb565 = 0xffff;
+        b.band1_bg_rgb565 = 0x001f;
+    });
+    let mut actual = draw(&old);
+    for right in [
+        "Wi-Fi B[|...]",
+        "Wi-Fi B[||||]",
+        "OFFLINE B[||..]",
+        "B[....]",
+    ] {
+        let mut new = old.clone();
+        new.band1_right = right.into();
+        draw_changed_bands(&mut actual, &new, &old).unwrap();
+        assert_eq!(actual.pixels, draw(&new).pixels, "{right}");
+        assert!(actual.out_of_bounds.is_empty());
+        old = new;
+    }
+}
