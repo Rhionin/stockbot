@@ -55,6 +55,22 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  powershell-helper:
+    name: Windows PowerShell helper
+    runs-on: windows-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Install Python 3.11 for helper tests
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+      - name: Test PowerShell setup and build commands
+        shell: pwsh
+        run: ./firmware/test_stockbot_ps1.ps1
+
   rust-core:
     name: Firmware Rust core (cargo test)
     runs-on: ubuntu-latest

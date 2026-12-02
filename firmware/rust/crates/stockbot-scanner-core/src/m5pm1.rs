@@ -124,6 +124,17 @@ fn update_bits(bus: &mut dyn I2cBus, reg: u8, mask: u8, set: bool) -> Result<(),
 /// Brings the chip to the state M5Unified leaves it in on a StickS3: idle sleep and watchdog off,
 /// GPIO0 an input, LCD power (GPIO2) on, amplifier enable (GPIO3) off.
 pub fn begin(bus: &mut dyn I2cBus) -> Result<BeginReport, I2cError> {
+    // M5PM1 may NACK the first transfer after idle. Re-run the complete,
+    // idempotent initialization so a failed LCD power write is retried too.
+    for _ in 0..2 {
+        if let Ok(report) = begin_once(bus) {
+            return Ok(report);
+        }
+    }
+    begin_once(bus)
+}
+
+fn begin_once(bus: &mut dyn I2cBus) -> Result<BeginReport, I2cError> {
     let device_id = read_u16_le(bus, REG_DEVICE_ID)?;
     write_reg(bus, REG_I2C_CFG, 0x00)?;
     write_reg(bus, REG_WDT_CNT, 0x00)?;
