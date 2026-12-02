@@ -83,6 +83,7 @@ try {
     if ($LASTEXITCODE -eq 0 -or ($buildOutput | Out-String) -notmatch 'PythonPath must point to a working Python 3\.11 executable') {
         throw 'Build must reject a broken explicit Python path before trying to compile.'
     }
+    $LASTEXITCODE = 0
 } finally {
     $env:PATH = $oldPath
     $env:LOCALAPPDATA = $oldLocalAppData
