@@ -131,6 +131,8 @@ if ($Action -eq 'Setup') {
     Run-Tool 'cargo.exe' @("+$($pins.ESP_HOST_RUST_VERSION)", 'install', 'ldproxy', '--locked', '--version', $pins.LDPROXY_VERSION)
     Run-Tool $espup @('install', '--targets', 'esp32s3', '--toolchain-version', $pins.ESP_RUST_VERSION)
     Refresh-Path
+    Write-Host 'Setup complete. Run Build or BuildFlash when you are ready to compile.'
+    return
 }
 
 $python = Find-Python
@@ -166,7 +168,8 @@ try {
         }
         $bootloaders = @(Get-ChildItem (Join-Path $release 'build') -Recurse -File -Filter bootloader.bin | Where-Object { $_.FullName -like '*esp-idf-sys*' })
         if ($bootloaders.Count -ne 1) { throw "Expected one ESP-IDF bootloader, found $($bootloaders.Count)." }
-        $arguments = @('flash', '--flash-size', '8mb', '--before', 'usb-reset', '--bootloader', $bootloaders[0].FullName, '--partition-table', 'partitions_8mb_ota.csv', '--monitor')
+        $partitionTable = Join-Path $PSScriptRoot 'partitions_8mb_ota.csv'
+        $arguments = @('flash', '--flash-size', '8mb', '--before', 'usb-reset', '--bootloader', $bootloaders[0].FullName, '--partition-table', $partitionTable, '--monitor')
         if ($Port) { $arguments += @('--port', $Port) } else { $arguments += '--confirm-port' }
         $arguments += $elf
         Run-Tool (Join-Path $cargoBin 'espflash.exe') $arguments
