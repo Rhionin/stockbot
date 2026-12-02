@@ -134,7 +134,7 @@ jobs:
           # Builders label PRs as claude[bot]; let those events through.
           allowed_bots: "claude,claude[bot]"
           claude_args: |
-            --model sonnet
+            --model opus
             --max-turns 80
             --allowedTools "Bash,Read,Edit,Write,Glob,Grep,TodoWrite"
           prompt: |
