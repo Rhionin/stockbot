@@ -55,6 +55,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint . && npm run lint --prefix ../ui && npm run lint --prefix ../shared",
     "test": "jest --watchAll=false",
+    "test:apk": "node --test scripts/verify-android-apk.test.cjs",
     "postinstall": "node scripts/link-ui-node-modules.cjs"
   },
   "jest": {

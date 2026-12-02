@@ -1,8 +1,47 @@
-# Stockbot for Expo Go
+# Stockbot for Android and web
 
 The phone app scans groceries into the household pantry, then confirms the waiting scans. It talks to the same API as the web app. Sign-in is a personal account (email and password). The server address and the session token stay in the device secure store. The password is never saved.
 
-This project is Expo SDK 58 (React Native 0.88). Expo Go has to be the SDK 58 build. The App Store and Play Store copies of Expo Go can lag a new SDK by a few weeks. If Expo Go says the project is incompatible, install the SDK 58 build described below instead of upgrading the app code.
+This project is Expo SDK 58 (React Native 0.88). The standalone Android preview below does **not** need Expo Go, a computer, or a JavaScript development server to run. Expo Go remains an option for development.
+
+## Install the GitHub Actions APK (no Expo account needed)
+
+1. Open the [Android preview APK workflow](https://github.com/Rhionin/stockbot/actions/workflows/android-apk.yml). Select a successful run for the branch you intend to test, and check its source commit. While this work is unmerged, use the run linked from the APK pull request, not the older app on `master`.
+2. Under **Artifacts**, download **stockbot-android-preview**. GitHub may require you to sign in with an account that can access this repository. Artifacts expire after 14 days; rerun the workflow if needed.
+3. Extract the ZIP. The installable file is **app-release.apk**, not the ZIP or an AAB. New builds also include `app-release.apk.sha256` and `app-release.apk.verification.json` (source commit, package/version, supported architectures and signing certificate). On a computer, `sha256sum -c app-release.apk.sha256` checks the download from that directory.
+4. Transfer the APK to an Android phone, or download and extract it there. Android 7.0 / API 24 or newer is required. Open the APK in the phone's Files app; allow **Install unknown apps** for that source when Android asks, then install Stockbot. You can turn that permission off again afterward.
+5. Open **Stockbot** from the launcher. Leave the server as `https://stockbot.rhionin.com`, and sign in with your **personal account email and password**, not the retired household password. Allow camera access when prompted. A working HTTPS Stockbot server and an existing account are required; account creation, invitations and password reset still use the website.
+
+With USB debugging enabled, an alternative is `adb install -r app-release.apk`.
+
+### What this preview guarantees (and does not)
+
+The workflow generates Android with Expo prebuild and runs `:app:assembleRelease`. The JavaScript bundle and assets are embedded, so no Metro server or Expo Go is involved. Before upload, the verifier checks the APK signature, Stockbot package/launcher/name, camera and internet permissions, absence of microphone permission, a nonempty bundle, ARM64 support, and a non-debuggable application with cleartext HTTP explicitly disabled. This checks packaging, **not** installation, rendering, camera decoding, sign-in, or confirmation on a real phone.
+
+These CI builds use the generated **Android debug/test signing key**, even though they are release-mode builds. They are for initial testing, not trusted long-term distribution or Play Store submission. Do not use this key for a production release. The JSON report records the certificate so you can distinguish builds.
+
+The package id is `com.rhionin.stockbot`, the same as the planned EAS build. A differently signed APK cannot update an installed copy. If Android reports a signature conflict, uninstall the old Stockbot app before installing the new one; this clears the saved server/session and requires sign-in again, but does not delete pantry data on the server. CI currently uses version code `1`; it does not use EAS's remote auto-increment. A newer-version or differently signed EAS install may also require uninstalling before returning to CI builds.
+
+**OTA updates are currently disabled:** no Expo project owner/id is configured. Installing this preview does not enroll it in future EAS updates. Until the one-time setup below is completed and a new EAS APK is installed, get changes by downloading and installing another APK.
+
+### Phone smoke test before sharing with family
+
+- Install and open with no Metro server running; confirm the sign-in screen appears.
+- Sign in to the intended HTTPS server. Force-close and reopen; confirm the session survives.
+- Allow camera access and scan a known product in Stock in mode. Check it appears in Queue, confirm it, and verify inventory on the website.
+- Select Stock out, scan the same product, confirm removal, and verify inventory decreases. Scanning only queues a change; it must not claim stock moved before confirmation.
+- Deny camera access and check the app explains how to enable it. Switch tabs and return to Scan.
+- Disconnect the network; check the offline notice, reconnect, and check Queue recovers. If the account has several households, verify switching clears the previous household's scans.
+- Sign out and confirm reopening does not reveal the old household's queue.
+- For later EAS-enabled builds only, deliver an OTA update and check the Household build stamp changes after relaunch.
+
+Record the APK source commit, verification JSON, phone/Android version, and any failed step. A successful CI build alone does not complete this checklist.
+
+## Shared UI migration status
+
+The target is one Expo app for Android and web, not a WebView wrapper. The sign-in, Scan, Queue and Household surfaces live in `mobile/`; shared contract, copy and queue logic live in `shared/`, with cross-platform Tamagui components in `ui/`. The Mantine app in `frontend/` still serves the live website and contains the remaining inventory, shopping and administration screens.
+
+The initial migration is in [PR #753](https://github.com/Rhionin/stockbot/pull/753), with the standalone CI build stacked in [PR #780](https://github.com/Rhionin/stockbot/pull/780). They must land in that order. The Expo queue's live web route swap waits for [#764](https://github.com/Rhionin/stockbot/issues/764); a sideloaded APK does not depend on that serving change. See [ADR-003](../docs/design/adr-003-one-expo-app-for-web-and-android.md) for the remaining screen-port order.
 
 ## Run it
 
@@ -41,11 +80,12 @@ The dev server is only for the JavaScript bundle. The pantry API is the server a
 npm run typecheck
 npm run lint
 npm test
+npm run test:apk
 ```
 
 ## Standalone Android build
 
-Expo Go is for development. The family installs a standalone APK built by EAS, and later JavaScript changes reach it as over-the-air updates. Nothing here runs from CI except the manual update workflow.
+The GitHub Actions path above already builds standalone test APKs without an Expo account. EAS is the separate path for managed signing, internal install links and later over-the-air updates. The manual EAS update workflow requires the one-time setup below; the Android preview APK workflow does not.
 
 What is configured:
 

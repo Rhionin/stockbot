@@ -41,10 +41,31 @@ jobs:
       - name: Build standalone APK
         working-directory: mobile/android
         run: ./gradlew :app:assembleRelease
+      - name: Verify standalone APK and record provenance
+        working-directory: mobile
+        run: |
+          export PATH="$ANDROID_HOME/build-tools/37.0.0:$PATH"
+          export APK_SOURCE_COMMIT="$(git rev-parse HEAD)"
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          STOCKBOT_TEST_APK="$APK" npm run test:apk
+          node scripts/verify-android-apk.cjs "$APK" > "$APK.verification.json"
+          (cd "$(dirname "$APK")" && sha256sum app-release.apk > app-release.apk.sha256)
+          {
+            printf '### Standalone Android preview\n\n'
+            printf 'Source commit: `%s`\n\n' "$APK_SOURCE_COMMIT"
+            printf 'Download **stockbot-android-preview** below, extract the ZIP, and open **app-release.apk** on Android. No Expo Go or Metro server is needed.\n\n'
+            printf 'Test-signed preview only; not a production signing key. See `mobile/README.md` for install, upgrade, and device smoke-test steps.\n\n'
+            printf '```json\n'
+            cat "$APK.verification.json"
+            printf '```\n'
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Upload APK
         uses: actions/upload-artifact@v7
         with:
           name: stockbot-android-preview
-          path: mobile/android/app/build/outputs/apk/release/app-release.apk
+          path: |
+            mobile/android/app/build/outputs/apk/release/app-release.apk
+            mobile/android/app/build/outputs/apk/release/app-release.apk.sha256
+            mobile/android/app/build/outputs/apk/release/app-release.apk.verification.json
           if-no-files-found: error
           retention-days: 14
