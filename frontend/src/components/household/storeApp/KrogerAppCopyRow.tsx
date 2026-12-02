@@ -1,6 +1,9 @@
 import { useState } from 'react';
-import { Button, Stack, Text } from '@mantine/core';
+import { Button, Group, Stack, Text } from '@stockbot/ui/primitives';
+import { useTheme, webOr, webStyle } from '@stockbot/ui/theme';
 import { krogerAppCopy } from '@stockbot/shared/krogerAppCopy';
+
+const breakAnywhere = webStyle({ wordBreak: 'break-all' });
 
 export function KrogerAppCopyRow({
   label,
@@ -15,6 +18,7 @@ export function KrogerAppCopyRow({
   copiedLabel?: string;
   onCopied?: (what: string) => void;
 }) {
+  const theme = useTheme();
   const [copied, setCopied] = useState(false);
 
   const copy = async () => {
@@ -28,21 +32,33 @@ export function KrogerAppCopyRow({
     }
   };
 
+  // storeApp.css stacks the row on very narrow screens and rules between rows.
   return (
-    <div className="store-app-copy-row">
-      <Stack gap={2}>
+    <Group
+      gap="xs"
+      align="flex-start"
+      wrap="nowrap"
+      webHook="store-app-copy-row"
+      style={{ paddingVertical: theme.length('--mantine-spacing-xs') }}
+    >
+      <Stack gap={2} style={{ flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 }}>
         <Text size="sm" fw={500}>{label}</Text>
-        <Text className="store-app-copy-value" size="sm">{value}</Text>
+        <Text
+          size="sm"
+          style={[{ fontFamily: webOr('var(--mantine-font-family-monospace)', 'monospace') }, breakAnywhere]}
+        >
+          {value}
+        </Text>
       </Stack>
       <Button
-        className="store-app-touch-target"
         variant="default"
         size="compact-sm"
         aria-label={copyLabel}
-        onClick={() => { void copy(); }}
+        onPress={() => { void copy(); }}
+        style={{ minHeight: 44 }}
       >
         {copied ? (copiedLabel ?? krogerAppCopy.copyCopied) : krogerAppCopy.copy}
       </Button>
-    </div>
+    </Group>
   );
 }

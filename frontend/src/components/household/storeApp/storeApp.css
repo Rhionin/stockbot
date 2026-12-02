@@ -160,28 +160,15 @@
   border-top: 1px solid var(--mantine-color-default-border);
 }
 
-.store-app-copy-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--mantine-spacing-xs);
-  align-items: start;
-  padding: var(--mantine-spacing-xs) 0;
-}
-
 @media (max-width: 20em) {
-  .store-app-copy-row {
-    grid-template-columns: 1fr;
+  [data-ui~='store-app-copy-row'] {
+    flex-direction: column;
+    align-items: stretch;
   }
 }
 
-.store-app-copy-row + .store-app-copy-row {
+[data-ui~='store-app-copy-row'] + [data-ui~='store-app-copy-row'] {
   border-top: 1px solid var(--mantine-color-default-border);
-}
-
-.store-app-copy-value {
-  font-family: var(--mantine-font-family-monospace);
-  font-size: var(--mantine-font-size-sm);
-  word-break: break-all;
 }
 
 .store-app-checklist {

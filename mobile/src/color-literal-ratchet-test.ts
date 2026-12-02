@@ -10,6 +10,15 @@ const ALLOWED_LITERAL_FILES = new Set([
   'shared/noticeBanner.ts',
 ]);
 
+// The web-derived shared UI (ADR-004) reads its colors from the web theme.
+// Native gets them from a file generated from that theme and locked by
+// frontend/src/sharedUi/nativeTheme.test.ts; themeVars.ts holds Mantine's own
+// scheme-dependent literals that the web installs as CSS variables.
+const ALLOWED_UI_LITERAL_FILES = new Set([
+  'ui/src/theme/nativeTheme.generated.ts',
+  'ui/src/theme/themeVars.ts',
+]);
+
 function walk(dir: string, acc: string[] = []): string[] {
   if (!existsSync(dir)) return acc;
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -56,6 +65,7 @@ describe('color literal ratchet', () => {
     const violations: string[] = [];
     for (const file of walk(join(repoRoot, 'ui/src'))) {
       const rel = relative(repoRoot, file);
+      if (ALLOWED_UI_LITERAL_FILES.has(rel)) continue;
       const source = stripComments(readFileSync(file, 'utf8'));
       if (hasColorLiteral(source)) {
         violations.push(`${rel}: raw color literal`);

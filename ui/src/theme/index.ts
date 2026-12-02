@@ -3,6 +3,7 @@ export {
   focusRingProps,
   InheritedColorProvider,
   useTheme,
+  webHookProps,
   webOr,
   webProps,
   webStyle,

@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react';
-import { Pressable, Text as NativeText, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { useCallback, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { Platform, Pressable, Text as NativeText, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { focusRingProps, useTheme, webProps, webStyle } from '../theme';
 import type { SizeKey, ThemeColor } from '../theme/themeVars';
 import { Loader } from './Loader';
@@ -31,6 +31,8 @@ export interface ButtonProps extends MarginProps {
   rightSection?: ReactNode;
   id?: string;
   testID?: string;
+  /** Web-only CSS hook (`data-ui`); see webHookProps. */
+  webHook?: string;
   'aria-label'?: string;
   'aria-describedby'?: string;
   'aria-expanded'?: boolean;
@@ -53,6 +55,7 @@ export function Button({
   rightSection,
   id,
   testID,
+  webHook,
   style,
   'aria-label': ariaLabel,
   'aria-describedby': ariaDescribedBy,
@@ -70,15 +73,36 @@ export function Button({
   const sectionPadding = theme.rem(PADDING_X[size] / 1.5);
   const fontSize = theme.length(`--mantine-font-size-${size.replace('compact-', '') as SizeKey}`);
   const muted = disabled && !loading;
+
+  // react-native-web hands Pressable's `disabled` to its press handler in a
+  // passive effect, so a click right after a button re-enables (a retry after
+  // a failed request) can land while the handler still thinks it is disabled.
+  // On the web the handler stays stable and reads the latest state, and the
+  // DOM `disabled` attribute is set in the same commit. Native keeps Pressable's.
+  const web = Platform.OS === 'web';
+  const host = useRef<ComponentRef<typeof View>>(null);
+  const latest = useRef({ inert, onPress });
+  useLayoutEffect(() => {
+    latest.current = { inert, onPress };
+    if (web && host.current) (host.current as unknown as HTMLButtonElement).disabled = inert;
+  });
+  const press = useCallback(() => {
+    if (!latest.current.inert) latest.current.onPress?.();
+  }, []);
   const ink = muted ? theme.color('--mantine-color-disabled-color') : colors.color;
+  const labelInk = {
+    color: ink,
+    fontSize,
+    fontWeight: String(theme.number('--mantine-font-weight-medium')) as TextStyle['fontWeight'],
+  };
 
   return (
     <Pressable
       role="button"
       id={id}
       testID={testID}
-      disabled={inert}
-      aria-disabled={inert}
+      ref={host}
+      disabled={web ? false : inert}
       aria-label={ariaLabel}
       aria-expanded={ariaExpanded}
       {...webProps({
@@ -86,8 +110,8 @@ export function Button({
         'aria-controls': ariaControls,
         'aria-pressed': ariaPressed,
       })}
-      {...focusRingProps({ loading: loading ? '' : undefined, disabled: muted ? '' : undefined })}
-      onPress={onPress}
+      {...focusRingProps({ ui: webHook, loading: loading ? '' : undefined, disabled: muted ? '' : undefined })}
+      onPress={press}
       onHoverIn={() => setHovered(true)}
       onHoverOut={() => setHovered(false)}
       style={({ pressed }) => [
@@ -122,18 +146,13 @@ export function Button({
       ) : null}
       <View style={[inner, loading ? hiddenInner : null]}>
         {leftSection ? <View style={[section, { marginRight: theme.length('--mantine-spacing-xs') }]}>{leftSection}</View> : null}
-        <NativeText
-          style={[
-            labelBase,
-            {
-              color: ink,
-              fontSize,
-              fontWeight: String(theme.number('--mantine-font-weight-medium')) as TextStyle['fontWeight'],
-            },
-          ]}
-        >
-          {children}
-        </NativeText>
+        {typeof children === 'string' || typeof children === 'number' ? (
+          <NativeText style={[labelBase, labelInk]}>{children}</NativeText>
+        ) : (
+          // Composed content (a spinner, a label pair): the label box without a text
+          // node. The web inherits the label font; native children set their own.
+          <View style={[labelBox, webStyle({ color: ink, fontSize: fontSize as unknown as string, fontWeight: labelInk.fontWeight as string })]}>{children}</View>
+        )}
         {rightSection ? <View style={[section, { marginLeft: theme.length('--mantine-spacing-xs') }]}>{rightSection}</View> : null}
       </View>
     </Pressable>
@@ -160,6 +179,10 @@ const loaderSlot: ViewStyle = { position: 'absolute', top: 0, right: 0, bottom: 
 const veil = [
   { position: 'absolute', top: -1, right: -1, bottom: -1, left: -1 } as ViewStyle,
   webStyle({ pointerEvents: 'none', filter: 'blur(12px)' }),
+];
+const labelBox = [
+  { flexDirection: 'row', alignItems: 'center', height: '100%', overflow: 'hidden' } as ViewStyle,
+  webStyle({ whiteSpace: 'nowrap', lineHeight: '1', fontFamily: 'inherit' }),
 ];
 const labelBase = [
   { lineHeight: undefined, textAlign: 'center' } as TextStyle,

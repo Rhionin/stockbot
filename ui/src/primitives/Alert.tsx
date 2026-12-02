@@ -1,8 +1,8 @@
 import { useId, type ReactNode } from 'react';
 import { View, Text as NativeText, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
-import { InheritedColorProvider, useTheme, webProps, webStyle } from '../theme';
+import { InheritedColorProvider, useTheme, webHookProps, webProps, webStyle } from '../theme';
 import type { ThemeColor } from '../theme/themeVars';
-import { marginStyle, type MarginProps } from './spacing';
+import { marginStyle, spacing, type MarginProps, type Spacing } from './spacing';
 import { variantColors, type Variant } from './variantColors';
 
 export interface AlertProps extends MarginProps {
@@ -14,7 +14,12 @@ export interface AlertProps extends MarginProps {
   role?: 'alert' | 'status' | 'note';
   id?: string;
   testID?: string;
+  /** Web-only CSS hook (`data-ui`); see webHookProps. */
+  webHook?: string;
   'aria-live'?: 'polite' | 'assertive' | 'off';
+  /** Mantine's py/px style props: vertical and horizontal padding. */
+  py?: Spacing;
+  px?: Spacing;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -27,8 +32,11 @@ export function Alert({
   role = 'alert',
   id,
   testID,
+  webHook,
   style,
   'aria-live': ariaLive,
+  py,
+  px,
   ...margins
 }: AlertProps) {
   const theme = useTheme();
@@ -42,6 +50,7 @@ export function Alert({
     <View
       id={rootId}
       testID={testID}
+      {...webHookProps(webHook)}
       role={role}
       aria-live={ariaLive}
       {...webProps({
@@ -50,7 +59,8 @@ export function Alert({
       })}
       style={[
         {
-          padding: theme.length('--mantine-spacing-md'),
+          paddingVertical: spacing(theme, py) ?? theme.length('--mantine-spacing-md'),
+          paddingHorizontal: spacing(theme, px) ?? theme.length('--mantine-spacing-md'),
           borderRadius: theme.length('--mantine-radius-default'),
           overflow: 'hidden',
           backgroundColor: colors.background,

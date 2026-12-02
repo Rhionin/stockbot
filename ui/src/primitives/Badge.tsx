@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Text as NativeText, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
-import { useTheme, webStyle } from '../theme';
+import { useTheme, webHookProps, webStyle } from '../theme';
 import type { SizeKey, ThemeColor } from '../theme/themeVars';
 import { marginStyle, type MarginProps } from './spacing';
 import { variantColors, type Variant } from './variantColors';
@@ -17,6 +17,8 @@ export interface BadgeProps extends MarginProps {
   color?: ThemeColor;
   id?: string;
   testID?: string;
+  /** Web-only CSS hook (`data-ui`); see webHookProps. */
+  webHook?: string;
   'aria-label'?: string;
   style?: StyleProp<ViewStyle>;
 }
@@ -29,6 +31,7 @@ export function Badge({
   color,
   id,
   testID,
+  webHook,
   style,
   'aria-label': ariaLabel,
   ...margins
@@ -40,6 +43,7 @@ export function Badge({
     <View
       id={id}
       testID={testID}
+      {...webHookProps(webHook)}
       aria-label={ariaLabel}
       style={[
         badgeBase,

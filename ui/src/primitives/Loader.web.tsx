@@ -1,17 +1,18 @@
 import { View } from 'react-native';
-import { useTheme, webStyle } from '../theme';
+import { useTheme, webHookProps, webStyle } from '../theme';
 import { loaderColor, loaderPixels, type LoaderProps } from './loaderSize';
 
 export type { LoaderProps } from './loaderSize';
 
 /** Mantine's oval Loader: a ring with one clear quarter, spun by CSS. */
-export function Loader({ size = 'md', color, colorVar, ink: inkProp, testID, 'aria-label': ariaLabel }: LoaderProps) {
+export function Loader({ size = 'md', color, colorVar, ink: inkProp, testID, webHook, 'aria-label': ariaLabel }: LoaderProps) {
   const theme = useTheme();
   const px = loaderPixels(theme, size);
   const ink = loaderColor(theme, { color, colorVar, ink: inkProp });
   return (
     <View
       testID={testID}
+      {...webHookProps(webHook)}
       aria-label={ariaLabel}
       role={ariaLabel ? 'progressbar' : undefined}
       style={[

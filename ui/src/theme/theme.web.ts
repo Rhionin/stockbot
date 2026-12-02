@@ -13,6 +13,8 @@ export interface Theme {
   number(name: NumberVar): number;
   rem(px: number): number;
   lineHeight(multiplier: NumberVar, fontSize: number): number;
+  /** A literal unitless line height: kept unitless on the web, multiplied on native. */
+  multiple(lineHeight: number, fontSize: number): number;
   inheritedColor: string | undefined;
 }
 
@@ -61,6 +63,7 @@ const WEB_THEME: Theme = {
   number: (name) => css(cssVar(name)),
   rem: (px) => css(`calc(${px / 16}rem * var(--mantine-scale))`),
   lineHeight: (multiplier) => css(cssVar(multiplier)),
+  multiple: (lineHeight) => css(String(lineHeight)),
   // CSS inheritance already carries the parent's color.
   inheritedColor: 'inherit',
 };
@@ -86,4 +89,8 @@ export function webStyle(style: Record<string, string | number>): object {
 
 export function webProps(props: Record<string, unknown>): object {
   return props;
+}
+
+export function webHookProps(hook: string | undefined): object {
+  return hook ? { dataSet: { ui: hook } } : {};
 }

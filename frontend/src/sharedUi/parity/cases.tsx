@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import * as M from '@mantine/core';
 import * as U from '@stockbot/ui/primitives';
+import { ProcessingScanCard } from '../../components/queue/ProcessingScanCard';
 
 export interface ParityCase {
   name: string;
@@ -49,6 +50,16 @@ export const PARITY_CASES: ParityCase[] = [
     mantine: <M.Title order={order}>Household devices</M.Title>,
     shared: <U.Title order={order}>Household devices</U.Title>,
   })),
+  {
+    name: 'title-1-size-h3',
+    mantine: <M.Title order={1} size="h3">Settings</M.Title>,
+    shared: <U.Title order={1} size="h3">Settings</U.Title>,
+  },
+  {
+    name: 'title-2-size-h4',
+    mantine: <M.Title order={2} size="h4">First API calls</M.Title>,
+    shared: <U.Title order={2} size="h4">First API calls</U.Title>,
+  },
   {
     name: 'stack-gap-0',
     mantine: <M.Stack gap={0}><M.Text size="xs">One</M.Text><M.Text size="xs">Two</M.Text></M.Stack>,
@@ -146,6 +157,11 @@ export const PARITY_CASES: ParityCase[] = [
     shared: <U.Alert color="red">Could not reach the server.</U.Alert>,
   },
   {
+    name: 'alert-red-py-xs',
+    mantine: <M.Alert color="red" py="xs">Unable to save the default rule.</M.Alert>,
+    shared: <U.Alert color="red" py="xs">Unable to save the default rule.</U.Alert>,
+  },
+  {
     name: 'alert-yellow-title-only',
     mantine: <M.Alert color="yellow" title="Partial batch" />,
     shared: <U.Alert color="yellow" title="Partial batch" />,
@@ -172,6 +188,35 @@ export const PARITY_CASES: ParityCase[] = [
         </U.Group>
       </U.Card>
     ),
+  },
+  {
+    // Migrated component against its last Mantine markup (index.css then
+    // sized the title with .processing-scan-card .mantine-Title-root).
+    name: 'processing-scan-card',
+    mantine: (
+      <M.Card component="article" withBorder padding="xs" radius="md" aria-busy="true">
+        <M.Group gap="xs" wrap="nowrap" align="center">
+          <M.Loader size="xs" />
+          <M.Stack gap={0}>
+            <M.Title order={3} size="sm" mb={0} style={{ fontSize: '0.92rem', lineHeight: 1.25 }}>Looking up product</M.Title>
+            <M.Text size="xs" c="dimmed">Barcode: {'0123456789012'}</M.Text>
+            <M.Text size="xs">Checking the open food database…</M.Text>
+          </M.Stack>
+        </M.Group>
+      </M.Card>
+    ),
+    shared: <ProcessingScanCard notice={{ barcode: '0123456789012' } as never} />,
+    skipPixels: true,
+  },
+  {
+    name: 'button-touch-target',
+    mantine: <M.Group><M.Button style={{ minHeight: 44, minWidth: 44 }} variant="default">Print wall barcodes</M.Button></M.Group>,
+    shared: <U.Group><U.Button style={{ minHeight: 44, minWidth: 44 }} variant="default" onPress={noop}>Print wall barcodes</U.Button></U.Group>,
+  },
+  {
+    name: 'stack-maw',
+    mantine: <M.Stack maw={200} gap="lg"><M.Text>Devices are listed here for the whole household.</M.Text></M.Stack>,
+    shared: <U.Stack maw={200} gap="lg"><U.Text>Devices are listed here for the whole household.</U.Text></U.Stack>,
   },
   ...(['xs', 'sm', 'md'] as const).map((size) => ({
     name: `loader-${size}`,

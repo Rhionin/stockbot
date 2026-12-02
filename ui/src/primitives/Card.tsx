@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
-import { useTheme, webStyle } from '../theme';
+import { useTheme, webHookProps, webStyle } from '../theme';
 import type { SizeKey } from '../theme/themeVars';
 import { spacing, type Spacing } from './spacing';
 
@@ -12,6 +12,8 @@ export interface CardProps {
   role?: 'article' | 'region' | 'group';
   id?: string;
   testID?: string;
+  /** Web-only CSS hook (`data-ui`); see webHookProps. */
+  webHook?: string;
   'aria-label'?: string;
   'aria-busy'?: boolean;
   style?: StyleProp<ViewStyle>;
@@ -26,6 +28,7 @@ export function Card({
   role,
   id,
   testID,
+  webHook,
   style,
   'aria-label': ariaLabel,
   'aria-busy': ariaBusy,
@@ -35,6 +38,7 @@ export function Card({
     <View
       id={id}
       testID={testID}
+      {...webHookProps(webHook)}
       role={role}
       aria-label={ariaLabel}
       aria-busy={ariaBusy}

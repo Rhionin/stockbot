@@ -1,4 +1,5 @@
-import { Button, Group, Loader, Text } from '@mantine/core';
+import { Button, Group, Loader, Text } from '@stockbot/ui/primitives';
+import { useTheme, webStyle } from '@stockbot/ui/theme';
 import {
   ZERO_FOR_TRIP_NUDGE_OFFLINE,
 } from '@stockbot/shared/zeroForTripCopy';
@@ -15,8 +16,9 @@ export type ZeroForTripNudgeProps = {
   loading?: boolean;
   error?: string;
   onDontRestock: () => void;
-  className?: string;
 };
+
+const wrapAnywhere = webStyle({ overflowWrap: 'anywhere' });
 
 export function ZeroForTripNudge({
   line,
@@ -24,43 +26,37 @@ export function ZeroForTripNudge({
   loading = false,
   error = '',
   onDontRestock,
-  className,
 }: ZeroForTripNudgeProps) {
+  const theme = useTheme();
   const prompt = zeroForTripNudgePrompt(line);
   const busy = loading || offline;
+  // Prompt and error share the row with the button and wrap under it on a phone.
+  const flowing = { flexGrow: 1, flexShrink: 1, flexBasis: theme.rem(192), minWidth: 0 };
 
   return (
-    <Group
-      gap="xs"
-      align="center"
-      wrap="wrap"
-      className={className ?? 'zero-for-trip-nudge'}
-      data-offline={offline ? 'true' : undefined}
-      aria-busy={loading || undefined}
-    >
-      <Text size="sm" className="zero-for-trip-nudge-prompt">
+    <Group gap="xs" align="flex-start" wrap="wrap" webHook="zero-for-trip-nudge" aria-busy={loading || undefined}>
+      <Text size="sm" style={[flowing, wrapAnywhere]}>
         {prompt}
       </Text>
       <Button
-        type="button"
         size="compact-sm"
         variant="light"
-        className="zero-for-trip-nudge-button"
+        webHook="zero-for-trip-nudge-button"
         aria-label={zeroForTripNudgeButtonAria(line)}
         disabled={busy}
-        onClick={onDontRestock}
+        onPress={onDontRestock}
+        // A fixed floor keeps the button from narrowing when the spinner replaces the label.
+        style={{ minHeight: 44, minWidth: theme.rem(120) }}
       >
-        <span className="zero-for-trip-nudge-button-label">
-          {loading ? <Loader size="xs" className="zero-for-trip-nudge-spinner" aria-hidden /> : zeroForTripNudgeButtonLabel()}
-        </span>
+        {loading ? <Loader size="xs" webHook="zero-for-trip-nudge-spinner" /> : zeroForTripNudgeButtonLabel()}
       </Button>
       {error !== '' && (
-        <Text role="alert" size="sm" c="red" className="zero-for-trip-nudge-error">
+        <Text role="alert" size="sm" c="red" style={[flowing, { maxWidth: theme.rem(224) }, wrapAnywhere]}>
           {error}
         </Text>
       )}
       {offline && (
-        <Text size="sm" c="dimmed" className="zero-for-trip-nudge-offline">
+        <Text size="sm" c="dimmed">
           {ZERO_FOR_TRIP_NUDGE_OFFLINE}
         </Text>
       )}

@@ -15,6 +15,8 @@ export interface Theme {
   rem(px: number): number;
   /** Line height for a font size; web keeps the unitless multiplier. */
   lineHeight(multiplier: NumberVar, fontSize: number): number;
+  /** A literal unitless line height: kept unitless on the web, multiplied on native. */
+  multiple(lineHeight: number, fontSize: number): number;
   /** Text color a nested Text takes when it sets none (CSS inheritance on the web). */
   inheritedColor: string | undefined;
 }
@@ -34,6 +36,7 @@ function buildTheme(scheme: ColorScheme, inherited: ColorVar | null): Theme {
     number: (name) => values.numbers[name],
     rem: (px) => (px / 16) * NATIVE_THEME.remPx,
     lineHeight: (multiplier, fontSize) => values.numbers[multiplier] * fontSize,
+    multiple: (lineHeight, fontSize) => lineHeight * fontSize,
     inheritedColor: values.colors[inherited ?? '--mantine-color-text'],
   };
 }
@@ -66,5 +69,14 @@ export function webStyle(_style: Record<string, string | number>): object {
 
 /** DOM-only props (ARIA attributes React Native has no prop for, data attributes). Native drops them. */
 export function webProps(_props: Record<string, unknown>): object {
+  return {};
+}
+
+/**
+ * A web-only styling hook: space-separated tokens rendered as `data-ui` so app
+ * CSS with no native meaning yet (media queries, list context, flash
+ * animations) can target a shared component, as a class name did. Native drops it.
+ */
+export function webHookProps(_hook: string | undefined): object {
   return {};
 }

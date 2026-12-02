@@ -1,4 +1,4 @@
-import { Button, Group, Stack, Text } from '@mantine/core';
+import { Button, Group, Stack, Text } from '@stockbot/ui/primitives';
 import type { GroupTarget, TargetConflictMember } from '@stockbot/shared/types';
 import { conflictLine, targetChoices, type GroupSupply } from './copy';
 
@@ -21,11 +21,11 @@ export const TargetConflictPrompt = ({ group, members, onChoose, onCancel }: Tar
       ))}
       <Group gap="xs" wrap="wrap">
         {choices.map((choice) => (
-          <Button key={choice.label} size="xs" variant="light" onClick={() => onChoose(choice.target)}>
+          <Button key={choice.label} size="xs" variant="light" onPress={() => onChoose(choice.target)}>
             {choice.label}
           </Button>
         ))}
-        <Button size="xs" variant="default" onClick={onCancel}>Cancel</Button>
+        <Button size="xs" variant="default" onPress={onCancel}>Cancel</Button>
       </Group>
     </Stack>
   );

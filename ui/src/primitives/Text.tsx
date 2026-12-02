@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Text as NativeText, type StyleProp, type TextStyle } from 'react-native';
-import { useTheme, webProps, webStyle, type Theme } from '../theme';
+import { type Theme, useTheme, webHookProps, webProps, webStyle } from '../theme';
 import type { ColorVar, SizeKey, ThemeColor } from '../theme/themeVars';
 import { marginStyle, type MarginProps } from './spacing';
 
@@ -15,6 +15,10 @@ export function textColor(theme: Theme, c: TextColor | undefined): string | unde
 export interface TextProps extends MarginProps {
   children?: ReactNode;
   size?: SizeKey;
+  /** Mantine's fz: font size in design pixels, scaled like rem(). */
+  fz?: number;
+  /** Mantine's lh: a unitless line-height multiplier. */
+  lh?: number;
   c?: TextColor;
   fw?: number;
   ta?: 'left' | 'center' | 'right';
@@ -30,6 +34,8 @@ export interface TextProps extends MarginProps {
   /** Web tooltip; native ignores it. */
   title?: string;
   testID?: string;
+  /** Web-only CSS hook (`data-ui`); see webHookProps. */
+  webHook?: string;
   style?: StyleProp<TextStyle>;
 }
 
@@ -37,6 +43,8 @@ export interface TextProps extends MarginProps {
 export function Text({
   children,
   size = 'md',
+  fz,
+  lh,
   c,
   fw,
   ta,
@@ -46,6 +54,7 @@ export function Text({
   role,
   title,
   testID,
+  webHook,
   style,
   'aria-label': ariaLabel,
   'aria-hidden': ariaHidden,
@@ -53,11 +62,12 @@ export function Text({
   ...margins
 }: TextProps) {
   const theme = useTheme();
-  const fontSize = theme.length(`--mantine-font-size-${size}`);
+  const fontSize = fz !== undefined ? theme.rem(fz) : theme.length(`--mantine-font-size-${size}`);
   return (
     <NativeText
       id={id}
       testID={testID}
+      {...webHookProps(webHook)}
       role={role}
       aria-label={ariaLabel}
       aria-hidden={ariaHidden}
@@ -68,7 +78,7 @@ export function Text({
         textBase,
         {
           fontSize,
-          lineHeight: theme.lineHeight(`--mantine-line-height-${size}`, fontSize),
+          lineHeight: lh !== undefined ? theme.multiple(lh, fontSize) : theme.lineHeight(`--mantine-line-height-${size}`, fontSize),
           fontWeight: fw === undefined ? undefined : (String(fw) as TextStyle['fontWeight']),
           color: textColor(theme, c),
           textAlign: ta,

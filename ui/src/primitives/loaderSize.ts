@@ -13,6 +13,7 @@ export interface LoaderProps {
   ink?: string;
   'aria-label'?: string;
   testID?: string;
+  webHook?: string;
 }
 
 export function loaderPixels(theme: Theme, size: SizeKey | number): number {

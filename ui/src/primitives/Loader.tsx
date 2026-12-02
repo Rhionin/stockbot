@@ -1,12 +1,12 @@
 import { useEffect, useRef } from 'react';
 import { Animated, Easing } from 'react-native';
-import { useTheme } from '../theme';
+import { useTheme, webHookProps } from '../theme';
 import { loaderColor, loaderPixels, type LoaderProps } from './loaderSize';
 
 export type { LoaderProps } from './loaderSize';
 
 /** Mantine's oval Loader on native: the same ring, spun with Animated. */
-export function Loader({ size = 'md', color, colorVar, ink: inkProp, testID, 'aria-label': ariaLabel }: LoaderProps) {
+export function Loader({ size = 'md', color, colorVar, ink: inkProp, testID, webHook, 'aria-label': ariaLabel }: LoaderProps) {
   const theme = useTheme();
   const px = loaderPixels(theme, size);
   const ink = loaderColor(theme, { color, colorVar, ink: inkProp });
@@ -22,6 +22,7 @@ export function Loader({ size = 'md', color, colorVar, ink: inkProp, testID, 'ar
   return (
     <Animated.View
       testID={testID}
+      {...webHookProps(webHook)}
       aria-label={ariaLabel}
       role={ariaLabel ? 'progressbar' : undefined}
       style={{
