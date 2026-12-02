@@ -157,7 +157,10 @@ def workflow_path_lists(workflow: dict[str, Any]) -> tuple[list[str], list[str]]
     if not isinstance(pr, dict) or "paths" not in pr:
         raise PathFilterError("workflow missing on.pull_request.paths")
     if not isinstance(push, dict) or "paths" not in push:
-        raise PathFilterError("workflow missing on.push.paths")
+        if "workflow_call" not in on:
+            raise PathFilterError("workflow missing on.push.paths")
+        # The main CI calls this workflow for release validation on every master push.
+        push = {"paths": ["**"]}
     pr_paths = pr["paths"]
     push_paths = push["paths"]
     if not isinstance(pr_paths, list) or not isinstance(push_paths, list):
@@ -189,6 +192,21 @@ def validate_rule(rule: WorkflowFixtureRule, *, root: Path = ROOT) -> None:
     if not wf_path.is_file():
         raise PathFilterError(f"missing workflow {rule.workflow_relpath}")
     workflow = load_workflow(wf_path)
+    if "push" not in workflow.get("on", {}) and "workflow_call" in workflow.get("on", {}):
+        ci_path = root / ".github/workflows/ci.yml"
+        release_path = root / ".github/workflows/release.yml"
+        if not ci_path.is_file() or not release_path.is_file():
+            raise PathFilterError("reusable firmware workflow requires CI and release workflows")
+        ci = load_workflow(ci_path)
+        release = load_workflow(release_path)
+        firmware_job = ci.get("jobs", {}).get("firmware", {})
+        release_job = release.get("jobs", {}).get("validate", {})
+        if firmware_job.get("uses") != f"./{rule.workflow_relpath}" or "if" in firmware_job:
+            raise PathFilterError("CI must always call the reusable firmware workflow")
+        if release_job.get("uses") != "./.github/workflows/ci.yml":
+            raise PathFilterError("release validation must call CI")
+        if "master" not in (release.get("on", {}).get("push", {}).get("branches") or []):
+            raise PathFilterError("release validation must run on master pushes")
     pr_paths, push_paths = workflow_path_lists(workflow)
     scan_roots = [root / d for d in rule.scan_dirs]
     fixtures = collect_fixture_refs(scan_roots)

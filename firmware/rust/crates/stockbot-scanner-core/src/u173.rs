@@ -91,9 +91,14 @@ pub fn set_decoding(bus: &mut dyn I2cBus, on: bool) -> Result<(), I2cError> {
 ///
 /// Status 1 means data is ready: the length and data are read, which resets the status. A length
 /// of 0 or more than [`MAX_DATA_LEN`] is bogus, so the status is cleared and nothing is returned.
-/// Status 2 ("need to read again") and every other status return `None`; the next poll looks again.
+/// Status 2 is cleared so the reader can accept a new scan.
 pub fn poll(bus: &mut dyn I2cBus) -> Result<Option<String>, I2cError> {
-    if read_u8(bus, REG_STATUS)? != STATUS_DATA_GOOD {
+    let status = read_u8(bus, REG_STATUS)?;
+    if status == STATUS_READ_AGAIN {
+        write_reg(bus, REG_STATUS, &[STATUS_NOT_READY])?;
+        return Ok(None);
+    }
+    if status != STATUS_DATA_GOOD {
         return Ok(None);
     }
     let mut len_bytes = [0u8; 2];

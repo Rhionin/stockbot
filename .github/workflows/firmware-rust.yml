@@ -1,7 +1,6 @@
-# Host-only Rust firmware workspace checks (fmt, clippy, test). Not a required
-# status check: path filters mean runs that do not touch these paths are
-# skipped by GitHub, and this job exits successfully while the workspace is
-# absent (slice S1-CI lands before S1).
+# Firmware checks are called by the main CI on pull requests to master and by
+# release validation. Stacked pull requests also run them directly when firmware
+# changes, and workflow_dispatch supports an on-demand build.
 #
 # ESP32-S3 cross-build (issue #714): reads six pins from firmware/rust/esp-toolchain.env
 # (S7 crate PR). Until stockbot-scanner-esp/Cargo.toml exists, matrix jobs skip with
@@ -15,23 +14,10 @@
 name: Firmware Rust
 
 on:
+  workflow_call:
+  workflow_dispatch:
   pull_request:
-    paths:
-      - 'firmware/rust/**'
-      - 'firmware/partitions_8mb_ota.csv'
-      - 'firmware/VERSION'
-      - 'firmware/keys/**'
-      - 'scripts/firmware_rust_esp_ci.sh'
-      - 'scripts/testdata/firmware_rust_esp/**'
-      - 'testdata/pairing-codes.json'
-      - 'testdata/device-protocol/**'
-      - 'testdata/display-model/**'
-      - 'testdata/scenarios/**'
-      - 'firmware/test/vectors/**'
-      - 'firmware/test/scenarios/**'
-      - '.github/workflows/firmware-rust.yml'
-  push:
-    branches: [master]
+    branches-ignore: [master]
     paths:
       - 'firmware/rust/**'
       - 'firmware/partitions_8mb_ota.csv'
@@ -51,7 +37,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: firmware-rust-${{ github.event.pull_request.number || github.ref }}
+  group: firmware-rust-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -306,6 +292,14 @@ jobs:
             --partition-table ../../../../firmware/partitions_8mb_ota.csv --target-app-partition app0 \
             "${elf}" "${out_dir}/firmware.bin"
           cp "${elf}" "${out_dir}/stockbot-scanner-esp"
+          find target/xtensa-esp32s3-espidf/release/build -path '*esp-idf-sys*' -name bootloader.bin -type f > "${RUNNER_TEMP}/firmware-bootloaders.txt"
+          mapfile -t bootloaders < "${RUNNER_TEMP}/firmware-bootloaders.txt"
+          if [ "${#bootloaders[@]}" -ne 1 ]; then
+            echo "::error::Expected one generated bootloader, found ${#bootloaders[@]}"
+            exit 1
+          fi
+          cp "${bootloaders[0]}" "${out_dir}/bootloader.bin"
+          cp partitions_8mb_ota.csv "${out_dir}/partitions_8mb_ota.csv"
           cp "${RUNNER_TEMP}/stockbot-esp-build.log" "${out_dir}/build.log"
           echo "ESP_APP_IMAGE=${out_dir}/firmware.bin" >> "${GITHUB_ENV}"
           echo "ESP_ARTIFACT_DIR=${out_dir}" >> "${GITHUB_ENV}"
@@ -319,6 +313,12 @@ jobs:
           cp "${sdkconfig}" "${ESP_ARTIFACT_DIR}/sdkconfig"
           bash scripts/firmware_rust_esp_ci.sh verify-sdkconfig "${sdkconfig}" "${GITHUB_WORKSPACE}/firmware/rust/crates/stockbot-scanner-esp"
           bash scripts/firmware_rust_esp_ci.sh verify-app-size "${ESP_APP_IMAGE}"
+          grep -qx 'CONFIG_HTTPD_MAX_REQ_HDR_LEN=4096' "${sdkconfig}"
+          grep -qx 'CONFIG_ESPTOOLPY_FLASHSIZE="8MB"' "${sdkconfig}"
+          grep -qx 'CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y' "${sdkconfig}"
+          grep -qx 'CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y' "${sdkconfig}"
+          grep -qx 'CONFIG_ESP_BROWNOUT_DET=y' "${sdkconfig}"
+          (cd "${ESP_ARTIFACT_DIR}" && sha256sum firmware.bin stockbot-scanner-esp bootloader.bin partitions_8mb_ota.csv sdkconfig > SHA256SUMS)
 
       - name: Upload unsigned firmware image
         if: steps.esp.outputs.ready == 'true'

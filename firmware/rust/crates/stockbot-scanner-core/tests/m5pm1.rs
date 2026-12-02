@@ -46,10 +46,26 @@ fn begin_retries_initial_and_partial_initialization_failures() {
         bus.regs[0] = 0x50;
         bus.regs[1] = 0x20;
         bus.fail_once_at = Some(failure);
-        assert!(m5pm1::begin(&mut bus).unwrap().device_id_matches());
+        let mut waits = 0;
+        assert!(m5pm1::begin_with_retry(&mut bus, || waits += 1)
+            .unwrap()
+            .device_id_matches());
+        assert_eq!(waits, 1);
         assert_eq!(bus.regs[0x11] & GPIO2, GPIO2, "LCD power is enabled");
         assert_eq!(bus.regs[0x11] & GPIO3, 0, "amplifier starts off");
     }
+}
+
+#[test]
+fn begin_stops_after_three_failed_attempts() {
+    let mut bus = FakeBus::filled(0);
+    bus.fail_after = Some(0);
+    let mut waits = 0;
+    assert_eq!(
+        m5pm1::begin_with_retry(&mut bus, || waits += 1),
+        Err(I2cError)
+    );
+    assert_eq!(waits, 2);
 }
 
 impl I2cBus for FakeBus {

@@ -57,7 +57,7 @@ impl<B: I2cBus> Sticks3Power<B> {
 impl<B: I2cBus> PowerHal for Sticks3Power<B> {
     fn begin(&mut self) {
         let mut bus = self.bus.borrow_mut();
-        match m5pm1::begin(&mut *bus) {
+        match m5pm1::begin_with_retry(&mut *bus, || std::thread::sleep(Duration::from_millis(1))) {
             Ok(report) => {
                 if report.device_id_matches() {
                     log::info!("power: M5PM1 ready (id {:#06x})", report.device_id);
