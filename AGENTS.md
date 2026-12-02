@@ -23,7 +23,7 @@ Agent runs on this repo are billed by tokens, and most waste comes from command 
 
 ## Testing
 
-Run whatever tests you judge useful, whenever you judge it useful. CI is the gate: work is done when the PR's checks pass. If you want one local run of everything your branch can break, `scripts/agent-checks.sh` runs the checks for just the areas you changed.
+CI is the gate: work is done when the PR's checks pass. If you want one local run of everything your branch can break, `scripts/agent-checks.sh` runs the checks for just the areas you changed.
 
 CI's Go job runs `./scripts/test-coverage.sh`, which fails below the coverage threshold. When you run it locally and coverage has risen, it raises the threshold in the script; commit that change with your code.
 
