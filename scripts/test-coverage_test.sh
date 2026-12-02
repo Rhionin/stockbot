@@ -170,37 +170,39 @@ run_go_test_cmd() {
 }
 
 if want_case g; then
-  # (g) go test output: the -coverpkg package list and module downloads are
-  # dropped, package results and the per-package percent stay.
+  # (g) passing go test: only the one-line summary is printed. Passing-package
+  # lines, per-package coverage and module downloads are all dropped.
   make_copy 85.1 "$script"
   unset STOCKBOT_COVER_FUNC_OUTPUT STOCKBOT_COVER_FUNC_CMD
   quiet=$(run_go_test_cmd "$(cat <<'CMD'
 echo "go: downloading github.com/google/uuid v1.6.0" >&2
-printf 'ok  \tgithub.com/x/a\t1.0s\tcoverage: 1.4%% of statements in github.com/x/a, github.com/x/b, github.com/x/c\n'
-printf 'ok  \tgithub.com/x/b\t0.5s\tcoverage: 9.9%% of statements in github.com/x/a, github.com/x/b, github.com/x/c'
+printf 'ok  \tgithub.com/x/a\t1.0s\tcoverage: 1.4%% of statements in github.com/x/a, github.com/x/b\n'
+printf '?   \tgithub.com/x/c\t[no test files]\n'
+printf 'ok  \tgithub.com/x/b\t0.5s\tcoverage: 9.9%% of statements in github.com/x/a, github.com/x/b'
 CMD
 )" 0 quiet-output)
-  grep -q 'of statements in' "$quiet/stdout" && fail "quiet-output kept the -coverpkg package list"
-  grep -q 'go: downloading' "$quiet/stdout" && fail "quiet-output kept module download lines"
-  grep -q $'ok  \tgithub.com/x/a\t1.0s\tcoverage: 1.4%$' "$quiet/stdout" \
-    || fail "quiet-output lost the first package result"
-  grep -q 'coverage: 9.9%$' "$quiet/stdout" || fail "quiet-output lost a final line with no newline"
-  grep -q 'PASS:' "$quiet/stdout" || fail "quiet-output did not reach the threshold check"
+  [ "$(cat "$quiet/stdout")" = 'PASS: coverage 85.5% (threshold 85.1%)' ] \
+    || fail "quiet-output: want only the summary line, got: $(cat "$quiet/stdout")"
 fi
 
 if want_case h; then
-  # (h) failing go test -> non-zero exit, failure output still shown, no ratchet
+  # (h) failing go test -> non-zero exit; the failing test, its message and
+  # the failing package are shown, the passing package is not; no ratchet.
   make_copy 85.1 "$script"
   before_h=$(threshold_line "$script")
   unset STOCKBOT_COVER_FUNC_OUTPUT STOCKBOT_COVER_FUNC_CMD
   failing=$(run_go_test_cmd "$(cat <<'CMD'
+printf 'ok  \tgithub.com/x/b\t0.5s\tcoverage: 9.9%% of statements in github.com/x/a, github.com/x/b\n'
 printf -- '--- FAIL: TestX (0.01s)\n    x_test.go:9: boom\n'
+printf 'FAIL\ncoverage: 4.1%% of statements in github.com/x/a, github.com/x/b\n'
 printf 'FAIL\tgithub.com/x/a\t0.1s\n'
 exit 1
 CMD
 )" 1 go-test-fail)
   grep -q -- '--- FAIL: TestX' "$failing/stdout" || fail "go-test-fail hid the failing test"
   grep -q 'x_test.go:9: boom' "$failing/stdout" || fail "go-test-fail hid the failure message"
+  grep -q $'^FAIL\tgithub.com/x/a' "$failing/stdout" || fail "go-test-fail hid the failing package"
+  grep -q 'github.com/x/b' "$failing/stdout" && fail "go-test-fail showed a passing package"
   grep -q 'PASS:' "$failing/stdout" && fail "go-test-fail went on to pass the threshold check"
   assert_threshold_unchanged "$script" "$before_h" go-test-fail
 fi
