@@ -46,6 +46,14 @@ The web app renders React Native components through react-native-web. Nothing el
 | `queue/BatchReviewPanel` | All but the visually hidden heading |
 | `restock/SuggestionsPage` | All but the back link and checkboxes |
 
+## Evidence (2026-12-02)
+
+- Parity spec: every case matches Mantine in light and dark (text runs, painted boxes, pixels at under 0.2% differing), plus hover, keyboard focus ring, and Enter/Space activation.
+- Real routes: `/settings`, `/settings/categories`, `/devices`, `/household`, `/shopping`, and `/` captured at 1280 and 390 px wide in both schemes on master and on this branch, against a fresh seeded server: 0 differing pixels in all 24 pairs.
+- Unit tests: all 1,497 frontend tests pass. `mobile/` `tsc` type-checks the shared UI with the native twins.
+- e2e: the specs covering the migrated surfaces pass, except failures that reproduce on master in the same local environment (`build-footer` inventory scan, `restock-targets` OS-scheme scan, `stock-out-oldest`, and the `focus-ring-a11y` household-name strict-mode locator).
+- Production bundle: JavaScript grows from 422.1 KB to 452.7 KB gzip (+30.6 KB, +7%), almost all of it the one-time react-native-web runtime. CSS is unchanged. Mantine stays in the bundle until its last use goes.
+
 ## Known gaps
 
 - Not yet on device: native rendering is type-checked, not run. The Android shell is a later, separate decision (ADR-004).
