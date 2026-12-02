@@ -106,7 +106,7 @@ jobs:
 
             Follow AGENTS.md, which CLAUDE.md imports so it is already in your context; don't re-read it (testing conventions, naming, user-friendly errors, no WHAT comments, negative-path test rules, no `unsafe` in app crates). Comment `**[builder]** Started on branch <b>.` on the issue (build) or PR (fix).
 
-            Dependencies are already installed (Go modules, frontend/node_modules, the Rust toolchain); don't reinstall them. While iterating, run only the tests you are touching (`go test ./internal/<pkg>/...`, `npx vitest --run <file>` in frontend/, `cargo test --locked -p <crate>` in firmware/rust). Before each push run `agent-checks.sh`: it runs the full checks only for the areas your branch changes (Rust fmt/clippy/test, Go coverage, frontend typecheck/lint/tests) and ends with a one-line summary. CI covers everything else, including ESP32-S3 cross-builds. Update firmware README bench steps when behaviour on the device changes.
+            Dependencies are already installed (Go modules, frontend/node_modules, the Rust toolchain); don't reinstall them. Test however you judge best; CI is the gate. `agent-checks.sh` runs the checks for just the areas your branch changes, if you want a local run. Update firmware README bench steps when behaviour on the device changes.
 
             Commits end with a blank line and `Co-Authored-By: Claude <noreply@anthropic.com>`. Push with `git push -u origin <branch>`.
 

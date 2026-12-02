@@ -23,11 +23,9 @@ Agent runs on this repo are billed by tokens, and most waste comes from command 
 
 ## Testing
 
-While iterating, run only the tests for what you are changing: `go test ./internal/<pkg>/...`, `npx vitest --run <file>` in `frontend/`, or `cargo test --locked -p <crate>` in `firmware/rust/`.
+Run whatever tests you judge useful, whenever you judge it useful. CI is the gate: work is done when the PR's checks pass. If you want one local run of everything your branch can break, `scripts/agent-checks.sh` runs the checks for just the areas you changed.
 
-Before pushing, run `scripts/agent-checks.sh`. It compares your branch (including uncommitted and untracked files) with `origin/master`. Then it runs the full checks only for the areas you touched: Rust fmt, clippy and tests; Go `./scripts/test-coverage.sh`; frontend typecheck, lint and tests. It ends with a one-line summary. CI covers the rest.
-
-`./scripts/test-coverage.sh` enforces the coverage threshold. It auto-updates the threshold when coverage increases, so commit that change with the rest of your code changes.
+CI's Go job runs `./scripts/test-coverage.sh`, which fails below the coverage threshold. When you run it locally and coverage has risen, it raises the threshold in the script; commit that change with your code.
 
 Prefer API tests using the apitest framework in `internal/server/`. These exercise behavior from the customer's perspective and often eliminate the need for lower-level unit tests. Write unit tests only when API tests are insufficient (e.g., testing internal algorithms, edge cases in pure functions).
 

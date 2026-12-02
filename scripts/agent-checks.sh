@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Run the local checks for the parts of the repo a change touches.
 #
-# CI runs everything on every push. Before pushing, run only what the diff can
-# break, so agents and people don't pay for a 4-minute Go coverage run on a
-# firmware-only change. Every group runs even after one fails, and a short
-# summary prints at the end.
+# An optional local run. CI runs everything on every push and is the gate;
+# this runs only what the diff can break, so a firmware-only change doesn't pay
+# for a 4-minute Go coverage run. Every group runs even after one fails, and a
+# short summary prints at the end.
 #
 # Usage: scripts/agent-checks.sh [--list] [base-ref]
 #   base-ref  compare against this ref (default origin/master); uncommitted and
