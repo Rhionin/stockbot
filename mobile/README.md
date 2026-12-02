@@ -1,4 +1,12 @@
-# Stockbot for Expo Go
+# Rejected mobile prototype — not the migration baseline
+
+CJ clarified the product direction on 2026-12-02: preserve and evolve the existing web app in `frontend/` from Mantine to React Native-compatible shared components, then derive Android from that UI. The current Expo app's screens, appearance, and navigation are rejected as the basis for either platform.
+
+Read [ADR-004](../docs/design/adr-004-web-led-react-native-migration.md) and the [current readiness plan](../docs/design/android-readiness-plan.md). Do not continue developing this prototype, use it to replace web routes, or mistake a successful APK build for progress on the approved UI migration. Useful platform-independent code may be salvaged individually after review; this does not authorize adopting the prototype's UI.
+
+The previous instructions below are retained only to identify and inspect the old checkout. They are not supported onboarding guidance or current-server compatibility claims: the Basic-auth flow described below predates the server's personal-account sign-in. The later experimental APK in PR #780 installed and supported sign-in in CJ's test, but its UI was rejected. That does not validate its other workflows or approve the replacement strategy.
+
+## Historical prototype instructions
 
 The phone app scans groceries into the household pantry, then confirms the waiting scans. It talks to the same API as the web app. The server address and household password stay in the device secure store.
 

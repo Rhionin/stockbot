@@ -1,4 +1,8 @@
-This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
+This directory contains the rejected Expo mobile prototype, not the baseline for Stockbot's future UI. CJ's 2026-12-02 clarification is authoritative: evolve the existing web app in `frontend/` from Mantine to React Native-compatible shared UI, then derive Android from that work. Read [ADR-004](../docs/design/adr-004-web-led-react-native-migration.md) before doing any work here.
+
+Do not add features to or restyle this prototype as the product direction, port its screens into the website, or treat its layouts and tests as the desired UX. Do not continue ADR-003, its Q10 route swap, or the `mobile/dist` web-serving ticket. Existing commands below describe the prototype only, not an approved implementation plan. Any isolated salvage must preserve the web contract and be reviewed separately; eventual removal of this prototype is a separate code change.
+
+The future Android shell must consume the web-led migrated components, not a second implementation. No choice to reuse this Expo application, Expo Router, or EAS follows from the React Native decision. The technical notes below apply only when explicitly inspecting or maintaining the old prototype.
 
 ## Expo has changed — do not trust your training data
 
