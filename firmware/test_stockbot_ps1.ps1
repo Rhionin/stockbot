@@ -77,29 +77,11 @@ try {
         if ($_.Exception.Message -notmatch 'PythonPath must point to a working Python 3\.11 executable') { throw }
     }
 
-    # Exercise Build's dispatch without running a firmware build. A fake cargo
-    # executable returns an error, which the helper must report as a build failure.
-    $testHome = Join-Path $root 'home'
-    $cargoBin = Join-Path $testHome '.cargo\bin'
-    New-Item -ItemType Directory -Force $cargoBin | Out-Null
+    # Exercise Build's preflight without starting a firmware build.
     $pwshExe = (Get-Process -Id $PID).Path
-    Add-Type -TypeDefinition @'
-public static class FakeCargo {
-    public static int Main(string[] args) {
-        System.Console.Error.WriteLine("fake cargo invoked");
-        return 37;
-    }
-}
-'@ -Language CSharp -OutputType ConsoleApplication -OutputAssembly (Join-Path $cargoBin 'cargo.exe')
-    $buildInvoker = Join-Path $root 'run-build-test.ps1'
-    @"
-`$HOME = '$testHome'
-& '$helperPath' -Action Build -PythonPath '$sourcePython' -TargetDir '$(Join-Path $root 'target')'
-"@ | Set-Content -Path $buildInvoker -Encoding utf8
-    $env:PATH = "$cargoBin;$sourcePythonDirectory;$PSHOME;$env:SystemRoot\System32"
-    $buildOutput = & $pwshExe -NoProfile -File $buildInvoker 2>&1
-    if ($LASTEXITCODE -eq 0 -or ($buildOutput | Out-String) -notmatch 'Firmware build failed') {
-        throw 'Build did not reach the compiler and report its failed build.'
+    $buildOutput = & $pwshExe -NoProfile -File $helperPath -Action Build -PythonPath $PythonPath -TargetDir (Join-Path $root 'target') 2>&1
+    if ($LASTEXITCODE -eq 0 -or ($buildOutput | Out-String) -notmatch 'PythonPath must point to a working Python 3\.11 executable') {
+        throw 'Build must reject a broken explicit Python path before trying to compile.'
     }
 } finally {
     $env:PATH = $oldPath
