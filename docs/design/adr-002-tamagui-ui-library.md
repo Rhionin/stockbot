@@ -5,6 +5,12 @@
 - Owner: Stockbot Architect
 - Evidence: spike PR [#585](https://github.com/Rhionin/stockbot/pull/585), unmerged draft, head `3a5b62ae2e61b6a78b6405dc4a0553897087ba45`
 
+## Current authority (2026-12-02)
+
+[ADR-004](adr-004-web-led-react-native-migration.md) governs migration direction, sequencing, and acceptance. The spike evidence and Tamagui library decision below remain historical context, not authorization to develop the rejected Expo UI or adopt it on the website. The original phone-first sequencing and the suggestion that stopping after the phone adoption is a satisfactory migration milestone are superseded.
+
+The next integration must preserve an existing web component in the working `frontend/` app and prove web parity before native adoption. Tamagui remains the recorded shared-library choice, but its existing prototype components are not the design specification. Reassess the measured Vite/compiler/runtime limitations in that web integration; escalate a blocker rather than silently switching to the rejected mobile-first strategy.
+
 ## Context
 
 The web/mobile unification plan, approved by CJ on 2026-10-23, picked Tamagui as the one component library for the web app (React + Vite, Mantine today) and the phone app (Expo). Its ship order made step 6 a spike: prove Tamagui on Expo SDK 58 / React Native 0.88 and in a Vite build of one component before restyling any screens. The plan named the fallback if the spike failed: React Native Web plus the shared token module (option C), not gluestack.

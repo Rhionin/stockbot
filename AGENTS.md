@@ -92,14 +92,18 @@ Error messages should be user-friendly without function names. Avoid redundant c
 
 ## UI work
 
-The web UI is React, Vite, and Mantine (`@mantine/core`, plus dates, hooks, and notifications). `frontend/src/main.tsx` wraps the app in `MantineProvider`. Build and revise screens with Mantine components and this repo's existing theme and layout patterns.
+The existing web app in `frontend/` is the product and design source of truth. It currently uses React, Vite, and Mantine; `frontend/src/main.tsx` wraps the app in `MantineProvider`. CJ clarified the migration direction on 2026-12-02: evolve this web app incrementally from Mantine to React Native-compatible components, then derive Android from the same migrated UI. Read [ADR-004](docs/design/adr-004-web-led-react-native-migration.md) and the [readiness plan](docs/design/android-readiness-plan.md) before any web/mobile migration work.
+
+Do not replace web routes with the existing `mobile/` Expo screens, use that prototype's appearance as the target, or rebuild the product in a new mobile application. That attempt is rejected. ADR-003's `mobile/`-replaces-`frontend/` direction and the Q10 route swap are withdrawn. Existing prototype code is not authority to continue that work.
+
+For ordinary work on unmigrated screens, keep Mantine and the established web theme/layout. For explicitly scoped migration work, replace rendering incrementally inside the working web app with React Native-compatible shared components, preserving its appearance, workflows, accessibility, and regression tests. Prove the migrated UI in the web app before consuming it from an Android shell. Do not bundle a redesign or a web build/router replacement into the component migration.
 
 Also follow the `frontend-design` skill when the work is visual: new UI, or a reshape of an existing screen. The skill is the upstream Anthropic skill, unmodified, including `LICENSE.txt`:
 
 - `.cursor/skills/frontend-design/SKILL.md`
 - `.agents/skills/frontend-design/SKILL.md` (same files, installed with `npx skills add anthropics/skills --skill frontend-design`; `skills-lock.json` records the source)
 
-Apply that skill's guidance on palette, type, layout, copy, and critique through Mantine components, the existing theme, and the conventions in this file. The skill complements Mantine; screens stay on Mantine components and the project theme.
+Apply that skill through the existing web design and the conventions in this file. A migration is not permission to invent a new visual direction: preserve the web app's palette, type, layout, copy, and interaction details in the replacement components. Unmigrated screens stay on Mantine; migrated components follow ADR-004's parity gates.
 
 ## Running the app for Playwright MCP
 
