@@ -91,3 +91,4 @@ try {
 }
 
 Write-Host 'PowerShell helper checks passed: parser, Setup exit, Python fallback, invalid path, and Build dispatch.'
+exit 0
