@@ -103,7 +103,7 @@ jobs:
 
             If mode is `fix`: your one job is PR #${{ env.NUMBER }}. Read it with `gh pr view ${{ env.NUMBER }} --comments`, its reviews with `gh api repos/${{ github.repository }}/pulls/${{ env.NUMBER }}/reviews` and inline comments with `gh api repos/${{ github.repository }}/pulls/${{ env.NUMBER }}/comments`, and the issue it addresses. Run `gh pr checkout ${{ env.NUMBER }}`, then `gh pr edit ${{ env.NUMBER }} --remove-label foreman:changes --add-label foreman:building`. Fix every numbered finding from the latest change request, or reply on the PR explaining why one shouldn't be changed.
 
-            Read CLAUDE.md and AGENTS.md and follow them (testing conventions, naming, user-friendly errors, no WHAT comments, negative-path test rules, no `unsafe` in app crates). CLAUDE.md's Cursor model-routing section doesn't apply; "never fast mode" does. Comment `**[builder]** Started on branch <b>.` on the issue (build) or PR (fix).
+            Follow AGENTS.md, which CLAUDE.md imports so it is already in your context; don't re-read it (testing conventions, naming, user-friendly errors, no WHAT comments, negative-path test rules, no `unsafe` in app crates). Comment `**[builder]** Started on branch <b>.` on the issue (build) or PR (fix).
 
             Checks before pushing: firmware/rust `cargo fmt --all -- --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --locked` (ESP32-S3 cross-builds run in CI only; rely on CI for them). Go: `./scripts/test-coverage.sh`. Frontend (in frontend/): `npm ci && npm test && npm run lint && npx tsc -b`. Update firmware README bench steps when behaviour on the device changes.
 
