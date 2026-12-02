@@ -54,7 +54,7 @@ parse_coverage_from_cover_func() {
     echo "$pct"
 }
 
-# CI test hooks (documented in scripts/test-coverage_test.sh): STOCKBOT_COVERAGE_SKIP_GO_TEST,
+# CI test hooks (documented in scripts/test-coverage_test.sh): STOCKBOT_COVERAGE_SKIP_GO_TEST, STOCKBOT_GO_TEST_CMD,
 # STOCKBOT_COVER_FUNC_OUTPUT, STOCKBOT_COVER_FUNC_CMD, STOCKBOT_COVERAGE_SELF, STOCKBOT_COVERAGE_PROFILE.
 run_cover_func_to_file() {
     local profile="$1"
@@ -73,16 +73,31 @@ run_cover_func_to_file() {
     go tool cover -func="$profile" >"$out" 2>&1
 }
 
+# -coverpkg makes every "ok" line list all packages after "of statements in",
+# about 2 KB per line and ~90 KB per run. Only the total matters, so drop the
+# list and the module download chatter before it reaches a log or an agent.
+quiet_go_test_output() {
+    local line
+    while IFS= read -r line || [ -n "$line" ]; do
+        case "$line" in
+            "go: downloading "*) continue ;;
+        esac
+        printf '%s\n' "${line%% of statements in *}"
+    done
+}
+
 echo "Running tests with coverage..."
 echo "Coverage threshold: ${COVERAGE_THRESHOLD}%"
 echo ""
 
-if [ -z "${STOCKBOT_COVERAGE_SKIP_GO_TEST:-}" ]; then
+if [ -n "${STOCKBOT_GO_TEST_CMD:-}" ]; then
+    bash -c "$STOCKBOT_GO_TEST_CMD" 2>&1 | quiet_go_test_output
+elif [ -z "${STOCKBOT_COVERAGE_SKIP_GO_TEST:-}" ]; then
     # Third-party Go under frontend/node_modules (flatted ships a Go port) is not
     # stockbot code. Leaving it in ./... drops the baseline whenever node_modules exists.
     mapfile -t PKGS < <(go list ./... | grep -v '/node_modules/')
     COVERPKG=$(IFS=,; echo "${PKGS[*]}")
-    go test -cover -coverpkg="${COVERPKG}" -coverprofile=coverage.out "${PKGS[@]}"
+    go test -cover -coverpkg="${COVERPKG}" -coverprofile=coverage.out "${PKGS[@]}" 2>&1 | quiet_go_test_output
 else
     echo "(STOCKBOT_COVERAGE_SKIP_GO_TEST: skipping go test)"
 fi
