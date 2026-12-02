@@ -1,0 +1,16 @@
+# Paths that ripgrep-based search (rg, Claude Code's Grep and Glob) skips by
+# default. These files are large or have very long lines, and a broad search
+# that hits them fills an agent's context with text it almost never needs.
+# Open them by explicit path, or search them on purpose with
+# `rg --no-ignore-dot <pattern> <path>`. Git ignores this file's rules.
+
+# Dependency lockfiles
+package-lock.json
+go.sum
+Cargo.lock
+
+# Recorded scanner traces (~150 KB each) and firmware fixtures whose lines run
+# up to 64 KB, so one match prints the whole line.
+*.trace.json
+firmware/test/scenarios/*.json
+firmware/test/vectors/*.json

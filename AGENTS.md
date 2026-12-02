@@ -13,9 +13,21 @@ Never use shell find or grep for discovery; use built-in search tools. If there'
 
 Use built-in file editing tools (read_file, write_file, str_replace) to read and modify code directly. Do not fall back to shell commands (cat, echo, heredocs, python -c, etc.) for file I/O — that requires unnecessary user approval and is more error-prone.
 
+## Keeping context small
+
+Agent runs on this repo are billed by tokens, and most waste comes from command output and whole-file reads.
+
+- Search before you read. Files over ~1,000 lines (`deploy/systemd/pantry-update.sh`, `docs/design/api-contract.md` and the largest test files) cost 20k–50k tokens to read whole: find the spot, then read that slice.
+- `.ignore` keeps lockfiles, recorded scanner traces and long-line firmware fixtures out of search. Open them by path, or search them on purpose with `rg --no-ignore-dot <pattern> <path>`.
+- Wait for a PR's CI with `scripts/wait-for-checks.sh <pr>`, not `gh pr checks --watch`. For a failed job, read only the tail of its log: `gh run view <run-id> --log-failed | tail -n 150`.
+
 ## Testing
 
-After each task list, run `./scripts/test-coverage.sh` to enforce coverage thresholds. The script auto-updates its threshold when coverage increases, so that it can be committed with the rest of the code changes and enforced.
+While iterating, run only the tests for what you are changing: `go test ./internal/<pkg>/...`, `npx vitest --run <file>` in `frontend/`, or `cargo test --locked -p <crate>` in `firmware/rust/`.
+
+Before pushing, run `scripts/agent-checks.sh`. It compares your branch (including uncommitted and untracked files) with `origin/master`. Then it runs the full checks only for the areas you touched: Rust fmt, clippy and tests; Go `./scripts/test-coverage.sh`; frontend typecheck, lint and tests. It ends with a one-line summary. CI covers the rest.
+
+`./scripts/test-coverage.sh` enforces the coverage threshold. It auto-updates the threshold when coverage increases, so commit that change with the rest of your code changes.
 
 Prefer API tests using the apitest framework in `internal/server/`. These exercise behavior from the customer's perspective and often eliminate the need for lower-level unit tests. Write unit tests only when API tests are insufficient (e.g., testing internal algorithms, edge cases in pure functions).
 
