@@ -1,5 +1,11 @@
 # Agent Guidelines
 
+This file is the single source of agent instructions for every harness. `CLAUDE.md` only imports it. Put new guidance here, not in harness-specific files.
+
+## Models
+
+Never use fast mode at any time, including urgent or verification work: no `-fast` model slugs, no `fast: "true"`, no Claude Code `/fast`. Cursor's per-role model routing (pstack) lives in `.cursor/rules/pstack-models.mdc`.
+
 ## Avoid Asking
 Never use shell find or grep for discovery; use built-in search tools. If there's already a way to find / modify code, use that instead of asking to use gated tools like sed, find, and grep. I want to make as few approvals as possible.
 

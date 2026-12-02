@@ -58,7 +58,7 @@ updates:
           - minor
           - patch
 
-  # Dockerfiles: repo root (Dockerfile, Dockerfile.dev-sandbox) and the
+  # Dockerfiles: repo root (Dockerfile, Dockerfile.grocy-sync) and the
   # Cloud Agent image at .cursor/Dockerfile.
   - package-ecosystem: docker
     directories:
