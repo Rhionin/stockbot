@@ -279,6 +279,19 @@
   min-width: max-content;
 }
 
+.group-goal-read.seesaw-row {
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, auto);
+}
+
+.group-goal-read .seesaw-end:last-of-type {
+  min-width: 0;
+}
+
+.group-goal-read .seesaw-end:last-of-type .seesaw-pill {
+  min-width: 0;
+  white-space: normal;
+}
+
 .seesaw-pill {
   display: inline-flex;
   align-items: center;

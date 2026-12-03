@@ -40,7 +40,20 @@ async function fulfillGroup(route: import('@playwright/test').Route, body: unkno
 
 async function capture(page: import('@playwright/test').Page, name: string, width: number) {
   await page.setViewportSize({ width, height: 844 });
-  await page.screenshot({ path: `/opt/cursor/artifacts/group-goal-editor-${name}-${width}.png`, fullPage: true });
+  const scheme = name.endsWith('-dark') ? 'dark' : 'light';
+  await page.evaluate((value) => {
+    window.localStorage.setItem('mantine-color-scheme-value', value);
+    document.documentElement.setAttribute('data-mantine-color-scheme', value);
+  }, scheme);
+  await expect(page.locator('.group-goal-read')).toBeVisible();
+  expect(await page.locator('.group-goal-read').evaluate((el) => {
+    const bounds = el.getBoundingClientRect();
+    return [...el.querySelectorAll('.seesaw-pill')].every((pill) => {
+      const box = pill.getBoundingClientRect();
+      return box.left >= bounds.left && box.right <= bounds.right;
+    });
+  })).toBe(true);
+  await page.screenshot({ path: test.info().outputPath(`group-goal-editor-${name}-${width}.png`), fullPage: true });
 }
 
 test.describe('group goal editor (mocked API)', () => {
