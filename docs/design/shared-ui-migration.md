@@ -1,6 +1,6 @@
 # Migrating web components to the shared React Native UI
 
-- Status: In progress. Authority: [ADR-004](adr-004-web-led-react-native-migration.md); library choice: [ADR-002 amendment](adr-002-tamagui-ui-library.md#amendment-2026-12-02-react-native-primitives-not-tamagui-on-the-web-derived-ui).
+- Status: In progress. Authority: [ADR-004](adr-004-web-led-react-native-migration.md); library choice: [ADR-005](adr-005-react-native-primitives-shared-ui.md), formerly the [ADR-002 amendment](adr-002-tamagui-ui-library.md#amendment-2026-12-02-react-native-primitives-not-tamagui-on-the-web-derived-ui).
 - Scope: step 2 and the start of step 3 of the [readiness plan](android-readiness-plan.md). No Android shell consumes these components yet.
 
 ## How it fits together
