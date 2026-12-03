@@ -914,11 +914,8 @@ def format_markdown(diff: dict) -> str:
     lines = [
         "<!-- stockbot-test-metrics -->",
         "",
-        "**Test calorie density** is advisory. It does not fail this check and it does not block merge.",
-        "",
-        "Density is non-blank, non-comment test lines divided by production lines a test actually ran. "
-        "Marginal density is the test lines added in this pull request divided by the covered production "
-        "lines added. It is undefined when covered lines did not increase.",
+        # Agents read this comment raw on every PR; definitions live in scripts/README.md.
+        "**Test calorie density**: advisory, does not block merge. Definitions: `scripts/README.md`.",
         "",
         "| Language | Test LOC | Covered prod LOC | Density | Marginal density |",
         "| --- | ---: | ---: | ---: | ---: |",
@@ -954,8 +951,9 @@ def format_markdown(diff: dict) -> str:
         )
 
     flag_a = diff["flag_a"]
-    lines.extend(["", "**Flag A — marginal density above 2× baseline** (Go > 5.2, web > 6.3)."])
+    flag_a_title = "**Flag A** (marginal density above 2× baseline: Go > 5.2, web > 6.3):"
     if flag_a["fired"]:
+        lines.extend(["", flag_a_title])
         for name in flag_a["languages"]:
             section = diff["languages"][name]
             lines.append(
@@ -963,31 +961,28 @@ def format_markdown(diff: dict) -> str:
                 f"above {float(FLAG_A_ABOVE[name]):.1f}."
             )
     else:
-        lines.append("Not fired.")
+        lines.extend(["", f"{flag_a_title} Not fired."])
 
     flag_c = diff["flag_c"]
-    lines.extend(["", "**Flag C — new lines covered only by other packages' tests.**"])
+    flag_c_title = "**Flag C** (new lines covered only by other packages' tests):"
+    lines.append("")
     if not flag_c["evaluated"]:
-        lines.append(f"Not evaluated. {flag_c['reason']}")
+        lines.append(f"{flag_c_title} Not evaluated. {flag_c['reason']}")
     elif not flag_c["fired"]:
-        lines.append("Not fired.")
+        lines.append(f"{flag_c_title} Not fired.")
     else:
-        lines.append(f"{flag_c['count']} new production line(s):")
+        lines.append(f"{flag_c_title} {flag_c['count']} new production line(s):")
         for item in flag_c["lines"][:FLAG_C_MARKDOWN_LIMIT]:
             text = f" `{item['text']}`" if item.get("text") else ""
             lines.append(f"- `{item['file']}:{item['line']}`{text}")
         hidden = flag_c["count"] - min(flag_c["count"], FLAG_C_MARKDOWN_LIMIT)
         if hidden > 0:
             lines.append(f"- …and {hidden} more")
-    if flag_c["evaluated"] and flag_c["unattributed_new_covered_lines"]:
+    if flag_c["fired"] and flag_c["unattributed_new_covered_lines"]:
         lines.append(
-            f"{flag_c['unattributed_new_covered_lines']} new covered line(s) sit in a directory that "
-            "already has tests and had no package-local coverage file, so they were not attributed."
+            f"{flag_c['unattributed_new_covered_lines']} more new covered line(s) are unattributed: "
+            "their directory has tests but no package-local coverage file."
         )
-    if flag_c["evaluated"]:
-        lines.append(flag_c["reason"])
-
-    lines.extend(["", f"**Flag B — shorter but weaker.** {diff['flag_b']['todo']}"])
 
     signals = []
     for name, label in labels.items():

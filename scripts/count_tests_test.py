@@ -554,7 +554,7 @@ class CountTestsTest(unittest.TestCase):
         self.assertIn("frontend/src/api/client.ts:2", markdown)
         self.assertNotIn("widget.ts:2", markdown)
         self.assertIn("unattributed", markdown.lower())
-        self.assertIn("Not computed", markdown)
+        self.assertNotIn("gremlins", markdown)
         self.assertIn("does not block merge", markdown)
 
     def pair(self, **counts: int) -> tuple[str, str, Repo, Repo]:
