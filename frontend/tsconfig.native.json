@@ -1,0 +1,17 @@
+{
+  "extends": "./tsconfig.app.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.native.tsbuildinfo",
+    /* The native twins: no `.web` suffix, so `./Modal` resolves to Modal.tsx, as Metro will. */
+    "moduleSuffixes": [""]
+  },
+  "include": ["../shared", "../ui/src/primitives", "../ui/src/theme"],
+  "exclude": [
+    "../shared/**/*.test.ts",
+    "../shared/**/*.test.tsx",
+    "../ui/**/*.test.ts",
+    "../ui/**/*.test.tsx",
+    "../ui/**/*.web.ts",
+    "../ui/**/*.web.tsx"
+  ]
+}

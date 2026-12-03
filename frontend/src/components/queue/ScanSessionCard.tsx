@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from 'react';
-import { Card, VisuallyHidden } from '@mantine/core';
-import { Checkbox } from '@stockbot/ui/primitives';
+import { Card } from '@mantine/core';
+import { Checkbox, VisuallyHidden } from '@stockbot/ui/primitives';
 import type { ScanEntry } from '@stockbot/shared/types';
 import { nothingOnHandPill } from '@stockbot/shared/contract';
 import {

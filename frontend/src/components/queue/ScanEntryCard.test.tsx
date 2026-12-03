@@ -10,8 +10,8 @@ import { ServerNoticeBanner } from '../shell/ServerNoticeBanner';
 const authNotConfigured = JSON.parse(
   readFileSync(join(process.cwd(), '../testdata/contract/auth_not_configured.json'), 'utf8'),
 ) as { code: string };
-import { formatExpiryDate } from './queueUtils';
 import type { ItemInstanceWithStatus, ScanEntry } from '@stockbot/shared/types';
+import { formatExpiryDate } from './queueUtils';
 
 const entry: ScanEntry = {
   id: 'scan-1',
@@ -144,7 +144,13 @@ describe('ScanEntryCard stock-out review', () => {
     const options = await screen.findAllByRole('radio');
     expect(screen.getByRole('button', { name: 'More', expanded: true })).toBeInTheDocument();
     expect(screen.queryByLabelText('Expiration date')).not.toBeInTheDocument();
-    expect(options.map((option) => option.getAttribute('value'))).toEqual(['', 'oldest', 'later', 'undated']);
+    const inOrder = [
+      'Use oldest available automatically',
+      `Expires ${formatExpiryDate('2026-04-01T00:00:00Z')}`,
+      `Expires ${formatExpiryDate('2026-05-01T00:00:00Z')}`,
+      'No expiration date',
+    ].map((name) => screen.getByRole('radio', { name }));
+    expect(options).toEqual(inOrder);
     fireEvent.click(options[2]);
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
 

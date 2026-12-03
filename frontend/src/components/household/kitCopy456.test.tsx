@@ -163,7 +163,7 @@ describe('issue #456 kit copy (table B)', () => {
     expect(within(printRoot as HTMLElement).getByText('Connect your scanner')).toBeInTheDocument();
     expect(printRoot.querySelectorAll('svg[role="img"][aria-label^="Code 128"]')).toHaveLength(3);
     expect(printRoot.textContent).not.toMatch(/%%SpecCode99|Setup B/);
-    expect(within(dialog.querySelector('.pairing-print-actions') as HTMLElement).getAllByText(PRINT_ACTUAL_SIZE_INSTRUCTION)).toHaveLength(1);
+    expect(within(dialog.querySelector('[data-ui~=pairing-print-actions]') as HTMLElement).getAllByText(PRINT_ACTUAL_SIZE_INSTRUCTION)).toHaveLength(1);
     expect(printRoot.querySelector('.kit-print-footer-instruction')?.textContent).toBe(PRINT_ACTUAL_SIZE_INSTRUCTION);
     assertNoOperatorInVisibleCopy();
   });
@@ -302,7 +302,7 @@ describe('issue #456 kit copy (table B)', () => {
       expect(within(screenOnly as HTMLElement).getByText(/Scan the pairing barcode to connect/)).toBeVisible();
     });
     assertNoOperatorInVisibleCopy();
-    fireEvent.click(within(pairingDialog).getByRole('button', { name: 'Close' }));
+    fireEvent.click(within(pairingDialog).getAllByRole('button', { name: 'Close' }).at(-1) as HTMLElement);
     fireEvent.click(within(scannersSection).getByRole('button', { name: 'Print wall barcodes' }));
     await waitFor(() => expect(screen.getByRole('dialog', { name: 'Wall barcodes' })).toBeVisible());
     assertNoOperatorInVisibleCopy();
