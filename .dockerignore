@@ -1,2 +1,31 @@
+# Build context for Dockerfile and Dockerfile.grocy-sync. Both run `COPY . .`,
+# so a file left in the context also invalidates the Go build layer. The
+# images need Go sources, go.mod/go.sum, frontend/, shared/, ui/, and the
+# deploy files deploy/build-host-bundle.sh copies into the host bundle.
+.git
+.github
+.agents
+.cursor
+.claude
+**/node_modules
+**/*.md
+**/*_test.go
+docs/
+firmware/
+scripts/
+testdata/
+frontend/dist/
+frontend/e2e/
+frontend/test-results/
+frontend/playwright-report/
+internal/webui/assets/*
+!internal/webui/assets/index.html
+deploy/*
+!deploy/build-host-bundle.sh
+!deploy/publish-mode.sh
+!deploy/runtime-setup.sh
+!deploy/vapid-env.sh
+!deploy/systemd/
+
 # The Expo app is not part of the server or grocy-sync images.
 mobile/
