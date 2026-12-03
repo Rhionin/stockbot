@@ -1512,9 +1512,22 @@ service_desired_digest() {
   printf '%s' "$digest"
 }
 
+# image_revision REF prints the image's revision label. It returns 1 when the
+# image has no label, and 2 when Docker could not inspect it at all (the
+# daemon or containerd is down, or the ref is missing). Those are different
+# verdicts: an unlabeled image is rejected, an unreadable one is retried.
+# Docker's error is saved in IMAGE_REVISION_ERROR.
+IMAGE_REVISION_ERROR=""
 image_revision() {
-  local revision
-  revision=$(docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$1" 2>/dev/null || true)
+  local revision err
+  IMAGE_REVISION_ERROR=""
+  err=$(mktemp) || return 2
+  if ! revision=$(docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$1" 2>"$err"); then
+    IMAGE_REVISION_ERROR=$(one_line "$(cat "$err")")
+    rm -f "$err"
+    return 2
+  fi
+  rm -f "$err"
   revision=$(one_line "$revision")
   if [[ -z "$revision" || "$revision" == "<no value>" ]]; then
     return 1
@@ -3156,7 +3169,20 @@ apply_compose() {
   fi
 
   ref=$(service_ref pantry "$state")
-  if ! image_revision "$ref" >/dev/null; then
+  local revision_rc=0
+  image_revision "$ref" >/dev/null || revision_rc=$?
+  if [[ "$revision_rc" -eq 2 ]]; then
+    # Not the image's fault: a containerd outage once made every new image
+    # look unlabeled here, and each one was skipped for days. Leave the
+    # running stack alone, reject nothing, and let the next run try again.
+    echo "PANTRY UPDATE FAILED: docker could not inspect ${ref}; containers left unchanged, retrying on the next run. Check: systemctl status docker containerd. Docker said: ${IMAGE_REVISION_ERROR:-no error text}" >&2
+    if ! restore_local_tags "$state"; then
+      echo "pantry update: could not point the local image tag back at the previous digest." >&2
+    fi
+    clear_state
+    exit 1
+  fi
+  if [[ "$revision_rc" -ne 0 ]]; then
     echo "pantry update: ${ref} has no org.opencontainers.image.revision label; not starting it" >&2
     if service_changed "$state" pantry; then
       desired=$(service_desired_digest "$state" pantry)
