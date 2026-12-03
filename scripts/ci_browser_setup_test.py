@@ -26,7 +26,7 @@ PERMANENT_ERRORS = {
     "403 Forbidden": "E: Failed to fetch https://example.com/x.deb 403 Forbidden [IP: 1.2.3.4 443]",
     "404 Not Found": "E: Failed to fetch http://archive.ubuntu.com/pool/x.deb 404 Not Found [IP: 1.2.3.4 80]",
     "EACCES": "npm error code EACCES",
-    "ENOSPC": "Error: ENOSPC: no space left on device, write",
+    "ENOSPC": "npm error code ENOSPC",
     "Permission denied": "bash: /usr/local/bin/x: Permission denied",
     "No space left on device": "dpkg: error: cannot write: No space left on device",
 }
@@ -170,8 +170,10 @@ class BrowserSetupTests(unittest.TestCase):
         match = re.search(r"grep -Eqi '([^']*Unable to locate package[^']*)'", script)
         self.assertIsNotNone(match, "permanent error guard not found in the script")
         self.assertEqual(set(match.group(1).split("|")), set(PERMANENT_ERRORS))
+        # A fixture that matches a second alternative would mask deleting its own.
         for pattern, line in PERMANENT_ERRORS.items():
-            self.assertRegex(line, f"(?i){pattern}")
+            matching = [p for p in PERMANENT_ERRORS if re.search(p, line, re.I)]
+            self.assertEqual(matching, [pattern], line)
 
     def test_non_dns_failures_are_not_retried(self):
         # Without DNS output these are never retried, so this does not lock the
