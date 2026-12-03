@@ -150,6 +150,12 @@ jobs:
       - name: Workflow path filters cover test fixtures
         run: python3 scripts/check_workflow_path_filters.py && python3 scripts/check_workflow_path_filters_test.py
 
+      - name: Browser setup recovery contract
+        run: bash -n scripts/ci-browser-setup.sh && shellcheck scripts/ci-browser-setup.sh && python3 scripts/ci_browser_setup_test.py
+
+      - name: CI setup metrics collector
+        run: python3 scripts/ci_setup_metrics_test.py
+
   frontend:
     name: Frontend tests and linting
     runs-on: ubuntu-latest
@@ -206,7 +212,7 @@ jobs:
         run: npm ci
 
       - name: Install Poppler (pdftoppm for print ruler e2e)
-        run: sudo apt-get update && sudo apt-get install -y poppler-utils
+        run: bash ../scripts/ci-browser-setup.sh poppler
       
       - name: Cache Playwright browsers
         id: playwright-cache
@@ -217,11 +223,11 @@ jobs:
 
       - name: Install Playwright browsers
         if: steps.playwright-cache.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps chromium
+        run: bash ../scripts/ci-browser-setup.sh chromium
 
       - name: Install Playwright browser system dependencies
         if: steps.playwright-cache.outputs.cache-hit == 'true'
-        run: npx playwright install-deps chromium
+        run: bash ../scripts/ci-browser-setup.sh chromium-deps
       
       - name: Build server binary
         run: go build -o ../bin/stockbot-server ../cmd/server
@@ -285,12 +291,12 @@ jobs:
       - name: Install Playwright browsers
         if: steps.playwright-cache.outputs.cache-hit != 'true'
         working-directory: frontend
-        run: npx playwright install --with-deps chromium
+        run: bash ../scripts/ci-browser-setup.sh chromium
 
       - name: Install Playwright browser system dependencies
         if: steps.playwright-cache.outputs.cache-hit == 'true'
         working-directory: frontend
-        run: npx playwright install-deps chromium
+        run: bash ../scripts/ci-browser-setup.sh chromium-deps
 
       - name: Build server binary
         working-directory: frontend
