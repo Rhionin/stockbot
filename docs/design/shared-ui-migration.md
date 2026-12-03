@@ -21,6 +21,7 @@ React Native Web's `TextInput` does not forward `name` or `required`, and a brow
 - `TextInput` and `PasswordInput` put `name`, `required`, `autocomplete`, and `type` on the DOM `<input>` (through `useDomAttributes`, which does nothing on native) and link the label with `<label for>`. `PasswordInput`'s toggle keeps focus in the field and stays out of the tab order, as Mantine's did.
 - `RadioGroup`/`Radio` follow the ARIA radio pattern: one tab stop (the selected radio, or the first), arrow keys move and select, and pressing the label text or the space around the circle selects too. They are `role="radio"` elements, not `<input type="radio">`; tests find them by role.
 - `touch` on a field or radio is the invite page's phone rule (a literal 44px minimum height, with the radio row and password toggle to match). Use `useNarrow()` to switch it on at Mantine's `sm` breakpoint.
+- A surface can recolor its shared buttons from CSS: a rule on `[data-ui-variant='light']` sets `--ui-button-color` and `--ui-button-bg`, and the button falls back to its variant colors (see `restock.css`). Hover keeps the variant's hover color.
 - `webHook`/`inputWebHook` give e2e tests and web-only CSS a stable `data-ui` name. The radio group, row, and label carry `radio-group`, `radio-row`, and `radio-label` themselves.
 
 ## Parity gate
@@ -56,6 +57,12 @@ React Native Web's `TextInput` does not forward `name` or `required`, and a brow
 | `queue/StockOutInstanceSelector` | Loading, error, and empty states; the radio group is still Mantine |
 | `queue/BatchReviewPanel` | All but the visually hidden heading |
 | `restock/SuggestionsPage` | All but the back link and checkboxes |
+| `product/ProductEditor` | Full |
+| `groups/GroupGoalStatusCard` | Full; the 44px fix buttons moved into styles |
+| `household/OperatorHouseholdStatBlock` | Full (its stat lines are plain markup the tests read) |
+| `queue/QrScanCard` | Buttons only; the card markup is web CSS |
+| `restock/TargetCard` | Buttons and actions row; recolored through the button override variables |
+| `restock/undo` | The toast's Undo button |
 | `auth/AccountLoginPage` | Full: form, fields, and link. The page shell (`main`, card, logo) is still web CSS |
 | `auth/SetupPage` | Full, including the recovery flow |
 | `auth/ResetPasswordPage` | Full |

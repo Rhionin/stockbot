@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Button } from '@mantine/core';
+import { Button } from '@stockbot/ui/primitives';
+import { useTheme } from '@stockbot/ui/theme';
 import { updateScanEntry } from '../../api/client';
 import type { ScanEntry } from '@stockbot/shared/types';
 import { qrPreview } from './qrPreview';
@@ -19,6 +20,7 @@ export const QrScanCard = ({
   onRescan,
   onChanged,
 }: QrScanCardProps) => {
+  const theme = useTheme();
   const [dismissing, setDismissing] = useState(false);
   const [error, setError] = useState('');
   const preview = qrPreview(entry.barcode);
@@ -52,15 +54,15 @@ export const QrScanCard = ({
         {preview !== '' && <p className="qr-scan-payload">{preview}</p>}
       </div>
       <div className="qr-scan-actions">
-        <Button className="qr-scan-rescan" color="indigo" size="sm" onClick={onRescan}>
+        <Button color="indigo" size="sm" style={{ minHeight: theme.rem(36) }} onPress={onRescan}>
           Rescan the barcode
         </Button>
         <Button
-          className="qr-scan-dismiss"
           variant="default"
           size="sm"
+          style={{ minHeight: theme.rem(36) }}
           loading={dismissing}
-          onClick={() => void dismiss()}
+          onPress={() => void dismiss()}
         >
           Dismiss
         </Button>

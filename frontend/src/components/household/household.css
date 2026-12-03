@@ -105,7 +105,8 @@
   max-width: 100%;
 }
 
-.admin-household-stats {
+.admin-household-stats,
+[data-ui~='admin-household-stats'] {
   font-size: var(--mantine-font-size-sm);
 }
 
