@@ -713,7 +713,6 @@
   justify-content: space-between;
 }
 
-.group-goal-fix,
 .group-goal-editor .seesaw-actions .mantine-Button-root {
   min-height: 2.75rem;
   min-width: 2.75rem;
@@ -743,7 +742,15 @@
 }
 
 @media (max-width: 22rem) {
-  .group-goal-blocker-row .group-goal-fix {
+  .group-goal-blocker-row [data-ui~='group-goal-fix'] {
     width: 100%;
   }
+}
+
+.suggestion-member [role='checkbox'] {
+  --ui-checkbox-bd: var(--mantine-color-gray-7);
+}
+
+:where([data-mantine-color-scheme='dark']) .suggestion-member [role='checkbox'] {
+  --ui-checkbox-bd: var(--mantine-color-gray-3);
 }

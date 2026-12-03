@@ -996,7 +996,7 @@ describe('ScanQueuePage', () => {
 
       // Select the entry
       const checkbox = within(cards[0]).getByRole('checkbox');
-      checkbox.click();
+      fireEvent.click(checkbox);
       expect(checkbox).toBeChecked();
 
       // Switch to Stock_In_View
@@ -1047,7 +1047,7 @@ describe('ScanQueuePage', () => {
 
       // Select the entry
       const checkbox = within(cardsInStockInView[0]).getByRole('checkbox');
-      checkbox.click();
+      fireEvent.click(checkbox);
       expect(checkbox).toBeChecked();
 
       // Switch back to Stock_Out_View
@@ -1109,8 +1109,8 @@ describe('ScanQueuePage', () => {
       // Select both entries
       const checkbox1 = within(outCards[0]).getByRole('checkbox');
       const checkbox2 = within(outCards[1]).getByRole('checkbox');
-      checkbox1.click();
-      checkbox2.click();
+      fireEvent.click(checkbox1);
+      fireEvent.click(checkbox2);
       expect(checkbox1).toBeChecked();
       expect(checkbox2).toBeChecked();
 
@@ -1156,7 +1156,7 @@ describe('ScanQueuePage', () => {
       let checkbox = within(cards[0]).getByRole('checkbox');
 
       // Select entry in Stock_Out_View
-      checkbox.click();
+      fireEvent.click(checkbox);
       expect(checkbox).toBeChecked();
 
       // Switch to Stock_In_View
@@ -1170,7 +1170,7 @@ describe('ScanQueuePage', () => {
       expect(checkbox).not.toBeChecked();
 
       // Select entry in Stock_In_View
-      checkbox.click();
+      fireEvent.click(checkbox);
       expect(checkbox).toBeChecked();
 
       // Switch back to Stock_Out_View
@@ -1218,7 +1218,7 @@ describe('ScanQueuePage', () => {
 
       // Use Select_All_Control to select all eligible entries in Stock_Out_View
       const selectAllCheckbox = screen.getByRole('checkbox', { name: 'Select all eligible scans for batch approval' });
-      selectAllCheckbox.click();
+      fireEvent.click(selectAllCheckbox);
 
       // Verify all eligible entries are selected
       let cards = screen.getAllByRole('article').filter((card) => {
@@ -1299,7 +1299,7 @@ describe('ScanQueuePage', () => {
       render(<MantineProvider><ScanQueuePage /></MantineProvider>);
 
       const selectAllCheckbox = await screen.findByRole('checkbox', { name: 'Select all eligible scans for batch approval' });
-      expect(selectAllCheckbox).toBeDisabled();
+      expect(selectAllCheckbox).toHaveAttribute('aria-disabled', 'true');
     });
 
     it('is checked when all eligible entries in the Active_View are selected', async () => {
@@ -1328,7 +1328,7 @@ describe('ScanQueuePage', () => {
       expect(selectAllCheckbox).not.toBeChecked();
 
       // Click to select all
-      selectAllCheckbox.click();
+      fireEvent.click(selectAllCheckbox);
 
       // Now should be checked
       expect(selectAllCheckbox).toBeChecked();
@@ -1369,7 +1369,7 @@ describe('ScanQueuePage', () => {
       expect(cards).toHaveLength(3);
 
       // Click Select_All_Control
-      selectAllCheckbox.click();
+      fireEvent.click(selectAllCheckbox);
 
       // Verify only the 2 eligible entries are selected, not the ineligible one
       const cardCheckboxes = cards.map((card) => within(card).getByRole('checkbox'));
@@ -1407,7 +1407,7 @@ describe('ScanQueuePage', () => {
 
       // Use Select_All_Control in Stock_Out_View - should select only the 2 visible entries
       const selectAllCheckbox = screen.getByRole('checkbox', { name: 'Select all eligible scans for batch approval' });
-      selectAllCheckbox.click();
+      fireEvent.click(selectAllCheckbox);
 
       // Verify both visible entries are selected
       expect(within(cards[0]).getByRole('checkbox')).toBeChecked();
@@ -1427,7 +1427,7 @@ describe('ScanQueuePage', () => {
 
       // Use Select_All_Control in Stock_In_View - should select only this 1 entry
       const selectAllCheckboxStockIn = screen.getByRole('checkbox', { name: 'Select all eligible scans for batch approval' });
-      selectAllCheckboxStockIn.click();
+      fireEvent.click(selectAllCheckboxStockIn);
       expect(within(cards[0]).getByRole('checkbox')).toBeChecked();
     });
 
@@ -1460,15 +1460,15 @@ describe('ScanQueuePage', () => {
       // Manually select the ineligible entries before using Select_All_Control
       const ineligibleCheckbox1 = within(cards[1]).getByRole('checkbox');
       const ineligibleCheckbox2 = within(cards[2]).getByRole('checkbox');
-      ineligibleCheckbox1.click();
-      ineligibleCheckbox2.click();
+      fireEvent.click(ineligibleCheckbox1);
+      fireEvent.click(ineligibleCheckbox2);
 
       expect(ineligibleCheckbox1).toBeChecked();
       expect(ineligibleCheckbox2).toBeChecked();
 
       // Now use Select_All_Control to toggle all eligible entries
       const selectAllCheckbox = screen.getByRole('checkbox', { name: 'Select all eligible scans for batch approval' });
-      selectAllCheckbox.click();
+      fireEvent.click(selectAllCheckbox);
 
       // Verify:
       // - The eligible entry is now selected
@@ -1502,11 +1502,11 @@ describe('ScanQueuePage', () => {
       const selectAllCheckbox = await screen.findByRole('checkbox', { name: 'Select all eligible scans for batch approval' });
 
       // Select all
-      selectAllCheckbox.click();
+      fireEvent.click(selectAllCheckbox);
       expect(selectAllCheckbox).toBeChecked();
 
       // Deselect all
-      selectAllCheckbox.click();
+      fireEvent.click(selectAllCheckbox);
       expect(selectAllCheckbox).not.toBeChecked();
 
       // Verify all individual checkboxes are also unchecked
@@ -1556,7 +1556,7 @@ describe('ScanQueuePage', () => {
       expect(cards).toHaveLength(2);
 
       // Use Select_All_Control - should only select the stock_out entry
-      selectAllCheckbox.click();
+      fireEvent.click(selectAllCheckbox);
 
       // Find the cards again after click
       cards = screen.getAllByRole('article').filter((card) => {
@@ -1604,7 +1604,7 @@ describe('ScanQueuePage', () => {
       expect(stockInCheckbox).not.toBeChecked(); // Not selected (selection was cleared on tab switch)
 
       // Select all in Stock_In_View
-      selectAllCheckbox.click();
+      fireEvent.click(selectAllCheckbox);
       expect(stockInCheckbox).toBeChecked(); // Now selected
     });
   });

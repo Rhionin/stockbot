@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  Alert, Anchor, Button, Checkbox, Group, Loader, NumberInput, Stack, Text, TextInput, Title,
-} from '@mantine/core';
+import { Alert, Anchor, Button, Group, Loader, NumberInput, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Checkbox } from '@stockbot/ui/primitives';
 import { ApiError, acceptSuggestion, dismissSuggestion, listSuggestions, rescanSuggestions, skipSuggestion } from '../../api/client';
 import type { GroupSuggestion, GroupTarget, SuggestionMember, TargetConflictMember } from '@stockbot/shared/types';
 import { conflictLine, kindPhrase, memberFacts } from './copy';
@@ -32,7 +31,7 @@ const MemberCard = ({
       label="Include"
       aria-label={member.name}
       checked={checked}
-      onChange={(event) => onChecked(event.currentTarget.checked)}
+      onChange={(on) => onChecked(on)}
     />
     <MemberPhoto src={member.imageUrl} />
     <Title order={2} size="h5" className="suggestion-name">{member.name}</Title>

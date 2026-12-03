@@ -47,7 +47,11 @@ export interface ButtonProps extends MarginProps {
   style?: StyleProp<ViewStyle>;
 }
 
-/** Mantine's Button: a native button element on the web, a Pressable on Android. */
+/**
+ * Mantine's Button: a native button element on the web, a Pressable on Android.
+ * A surface can recolor its buttons from CSS: select `[data-ui-variant='light']`
+ * and set `--ui-button-color` and `--ui-button-bg`.
+ */
 export function Button({
   children,
   onPress,
@@ -102,7 +106,7 @@ export function Button({
     // The browser submits a form from a type="submit" click; native has no form to do it.
     if (current.submit && !web) current.form?.submit();
   }, [web]);
-  const ink = muted ? theme.color('--mantine-color-disabled-color') : colors.color;
+  const ink = muted ? theme.color('--mantine-color-disabled-color') : theme.override('--ui-button-color', colors.color);
   const labelInk = {
     color: ink,
     fontSize,
@@ -123,7 +127,7 @@ export function Button({
         'aria-controls': ariaControls,
         'aria-pressed': ariaPressed,
       })}
-      {...focusRingProps({ ui: webHook, loading: loading ? '' : undefined, disabled: muted ? '' : undefined })}
+      {...focusRingProps({ ui: webHook, uiVariant: variant, loading: loading ? '' : undefined, disabled: muted ? '' : undefined })}
       onPress={press}
       onHoverIn={() => setHovered(true)}
       onHoverOut={() => setHovered(false)}
@@ -139,7 +143,7 @@ export function Button({
           borderColor: muted ? 'transparent' : colors.border,
           backgroundColor: muted
             ? theme.color('--mantine-color-disabled')
-            : !inert && (hovered || pressed) ? colors.hover : colors.background,
+            : !inert && (hovered || pressed) ? colors.hover : theme.override('--ui-button-bg', colors.background),
           alignSelf: fullWidth ? 'stretch' : undefined,
           transform: !inert && pressed ? [{ translateY: theme.rem(1) }] : undefined,
         },
