@@ -65,6 +65,7 @@ func TestMigrationApplies(t *testing.T) {
 		"category_targets",
 		"change_versions",
 		"consumption_events",
+		"device_diagnostics",
 		"device_scan_receipts",
 		"device_tokens",
 		"devices",
@@ -158,7 +159,7 @@ func TestMigrationIsIdempotent(t *testing.T) {
 		t.Fatalf("count schema_migrations: %v", err)
 	}
 	if count != 40 {
-		t.Errorf("schema_migrations should have 40 rows after two runs, got %d", count)
+		t.Errorf("schema_migrations should have 41 rows after two runs, got %d", count)
 	}
 }
 

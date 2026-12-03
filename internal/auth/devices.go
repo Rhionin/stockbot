@@ -286,8 +286,8 @@ func (s *Service) ReceiveDeviceDiagnostics(ctx context.Context, p Principal, eve
 		n, _ := res.RowsAffected()
 		added = added || n > 0
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM device_diagnostics WHERE device_id=? AND event_id NOT IN
-		(SELECT event_id FROM device_diagnostics WHERE device_id=? ORDER BY received_at DESC LIMIT 100)`, p.DeviceID, p.DeviceID); err != nil {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM device_diagnostics WHERE device_id=? AND household_id=? AND event_id NOT IN
+		(SELECT event_id FROM device_diagnostics WHERE device_id=? AND household_id=? ORDER BY received_at DESC LIMIT 100)`, p.DeviceID, p.HouseholdID, p.DeviceID, p.HouseholdID); err != nil {
 		return AsError(err)
 	}
 	if added {

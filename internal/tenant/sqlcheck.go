@@ -24,6 +24,7 @@ var HouseholdTables = []string{
 	"category_targets",
 	"change_versions",
 	"consumption_events",
+	"device_diagnostics",
 	"device_tokens",
 	"devices",
 	"device_scan_receipts",
