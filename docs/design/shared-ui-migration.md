@@ -1,6 +1,6 @@
 # Migrating web components to the shared React Native UI
 
-- Status: In progress. Authority: [ADR-004](adr-004-web-led-react-native-migration.md); library choice: [ADR-002 amendment](adr-002-tamagui-ui-library.md#amendment-2026-12-02-react-native-primitives-not-tamagui-on-the-web-derived-ui).
+- Status: In progress. Authority: [ADR-004](adr-004-web-led-react-native-migration.md); library choice: [ADR-005](adr-005-react-native-primitives-shared-ui.md), formerly the [ADR-002 amendment](adr-002-tamagui-ui-library.md#amendment-2026-12-02-react-native-primitives-not-tamagui-on-the-web-derived-ui).
 - Scope: step 2 and the start of step 3 of the [readiness plan](android-readiness-plan.md). No Android shell consumes these components yet.
 
 ## How it fits together
@@ -10,7 +10,7 @@ The web app renders React Native components through react-native-web. Nothing el
 - `frontend/vite.config.ts` aliases `react-native` to `react-native-web` and prefers `.web.ts(x)` files. `frontend/tsconfig.app.json` does the same for types (`moduleSuffixes`) against React Native 0.88's real types. `frontend/tsconfig.native.json` (run by `npx tsc -b`) type-checks the same files with the native twins, resolving `./Modal` to `Modal.tsx` instead of `Modal.web.tsx`.
 - `ui/src/theme` is the theme. Components ask for values by the web app's CSS variable name (`theme.color('--mantine-color-dimmed')`, `theme.length('--mantine-spacing-xs')`, `theme.rem(44)`). On the web each call returns `var(...)`, so a shared component paints with whatever Mantine resolves for the active scheme. On native the same names come from `nativeTheme.generated.ts`, which `frontend/src/sharedUi/nativeTheme.test.ts` generates from `frontend/src/theme.ts` and fails on drift. After changing the web theme or `themeVars.ts`, run `npx vitest --run src/sharedUi/nativeTheme.test.ts -u` in `frontend/`.
 - `ui/src/primitives` holds the Mantine replacements: `Text`, `Title`, `Anchor`, `Stack`, `Group`, `Button`, `Badge`, `Alert`, `Card`, `Loader`, and the form controls `Form`, `TextInput`, `PasswordInput`, `RadioGroup`/`Radio`, and `Checkbox`. Props follow Mantine's names (`size`, `c`, `fw`, `gap`, `mt`, `variant`, `color`, `fz`, `lh`, `maw`) so a migration is mostly an import swap; text fields take `onChangeText` (React Native's) instead of an event. The rendered HTML keeps Mantine's semantics: `p`, `h1`–`h6`, `button`, `a href`, `article`, `form`, labelled `input`s, and alerts labelled by their title.
-- The web app may import only `@stockbot/ui/primitives` and `@stockbot/ui/theme`. `frontend/src/importBoundary.test.ts` enforces that, and keeps the Tamagui prototype out of those folders.
+- The web app may import only `@stockbot/ui/primitives` and `@stockbot/ui/theme`. `frontend/src/importBoundary.test.ts` enforces that, and keeps Tamagui out of `ui/`.
 
 ## Form controls
 

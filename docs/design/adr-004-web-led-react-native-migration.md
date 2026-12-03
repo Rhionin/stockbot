@@ -28,7 +28,7 @@ The web app stays usable and shippable throughout. Unmigrated parts remain on Ma
 - Keep existing data flows, server contracts, cookie/CSRF behavior on web, and authorization/household isolation. Native session storage and platform transport belong behind adapters, not in duplicated product screens.
 - Keep the existing Vite/React Router web entry and Go serving path during component migration. Replacing the web toolchain, router, or served bundle is not a prerequisite and needs separate justification and review if ever required.
 - `shared/` remains suitable for platform-independent contracts and logic. `ui/` may hold components that actually preserve the web product. Existing prototype implementations must be audited against the web baseline before adoption.
-- ADR-002 records Tamagui as the library choice. Its Vite/compiler/runtime findings need revalidation in a bounded web integration. A technical blocker must be reported for a decision; it does not permit falling back to serving `mobile/dist`.
+- [ADR-005](adr-005-react-native-primitives-shared-ui.md) supersedes ADR-002's Tamagui choice with React Native primitives and a Mantine-named theme; the Vite findings it needed were measured on 2026-12-02. A technical blocker must be reported for a decision; it does not permit reviving a separate mobile-first app.
 - Import-boundary and build rules may need narrowly scoped changes when the real web integration is implemented. Do not weaken them wholesale or assume `frontend/` can already consume native-oriented packages.
 
 ## Sequence and evidence gates
