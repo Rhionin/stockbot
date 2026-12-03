@@ -93,7 +93,7 @@ impl DiagnosticCode {
         }
     }
 
-    pub fn from_str(value: &str) -> Option<Self> {
+    pub fn parse(value: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|code| code.as_str() == value)
     }
 
@@ -235,6 +235,11 @@ impl DiagnosticJournal {
     pub fn len(&self) -> usize {
         self.events.len()
     }
+
+    #[cfg(test)]
+    pub fn is_empty(&self) -> bool {
+        self.events.is_empty()
+    }
 }
 
 fn encode(events: &[DiagnosticEvent]) -> String {
@@ -259,7 +264,7 @@ fn decode(encoded: &str) -> Vec<DiagnosticEvent> {
         .filter_map(|line| {
             let mut fields = line.split('|');
             let boot_id = fields.next()?;
-            let code = DiagnosticCode::from_str(fields.next()?)?;
+            let code = DiagnosticCode::parse(fields.next()?)?;
             let uptime_s = fields.next()?.parse().ok()?;
             if fields.next().is_some() {
                 return None;

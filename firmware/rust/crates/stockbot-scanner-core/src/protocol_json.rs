@@ -304,6 +304,7 @@ pub fn build_heartbeat_request_json(
     )
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn build_heartbeat_request_json_with_diagnostics(
     hub_version: &str,
     boot_id: &str,
