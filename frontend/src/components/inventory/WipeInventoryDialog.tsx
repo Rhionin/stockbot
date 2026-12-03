@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react';
-import { Alert, Button, Group, Modal, Stack, Text, TextInput } from '@mantine/core';
+import { useState } from 'react';
+import { Alert, Button, Form, Group, Modal, Stack, Text, TextInput } from '@stockbot/ui/primitives';
 import { WIPE_INVENTORY_CONFIRMATION, wipeInventory } from '../../api/client';
 import { inlineFailure } from '@stockbot/shared/contract';
 
@@ -20,8 +20,7 @@ export const WipeInventoryDialog = ({ onWiped, phrase = WIPE_INVENTORY_CONFIRMAT
     setOpened(false);
   };
 
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const handleSubmit = async () => {
     if (confirmation !== phrase) {
       return;
     }
@@ -42,7 +41,7 @@ export const WipeInventoryDialog = ({ onWiped, phrase = WIPE_INVENTORY_CONFIRMAT
   return (
     <>
       <Group justify="flex-end">
-        <Button size="xs" variant="outline" color="red" onClick={() => setOpened(true)}>
+        <Button size="xs" variant="outline" color="red" onPress={() => setOpened(true)}>
           Wipe inventory
         </Button>
       </Group>
@@ -50,12 +49,8 @@ export const WipeInventoryDialog = ({ onWiped, phrase = WIPE_INVENTORY_CONFIRMAT
         opened={opened}
         onClose={close}
         title="Wipe inventory"
-        // fade-down starts at opacity 0, so the first paint is ghosted text on the page.
-        // A zero duration shows the finished scrim and card immediately.
-        transitionProps={{ duration: 0 }}
-        overlayProps={{ color: '#000', backgroundOpacity: 0.6 }}
       >
-        <form onSubmit={(event) => void handleSubmit(event)}>
+        <Form onSubmit={() => void handleSubmit()}>
           <Stack gap="sm">
             <Text size="sm">
               This permanently removes every item in your inventory, including stocked
@@ -67,7 +62,7 @@ export const WipeInventoryDialog = ({ onWiped, phrase = WIPE_INVENTORY_CONFIRMAT
               label={`Type ${phrase} to confirm`}
               autoComplete="off"
               value={confirmation}
-              onChange={(event) => setConfirmation(event.currentTarget.value)}
+              onChangeText={setConfirmation}
             />
             {error !== '' && (
               <Alert color="red" py="xs">
@@ -75,11 +70,11 @@ export const WipeInventoryDialog = ({ onWiped, phrase = WIPE_INVENTORY_CONFIRMAT
               </Alert>
             )}
             <Group justify="flex-end">
-              <Button size="xs" variant="default" type="button" onClick={close}>Cancel</Button>
+              <Button size="xs" variant="default" onPress={close}>Cancel</Button>
               <Button
                 size="xs"
                 color="red"
-                type="submit"
+                submit
                 loading={submitting}
                 disabled={confirmation !== phrase}
               >
@@ -87,7 +82,7 @@ export const WipeInventoryDialog = ({ onWiped, phrase = WIPE_INVENTORY_CONFIRMAT
               </Button>
             </Group>
           </Stack>
-        </form>
+        </Form>
       </Modal>
     </>
   );
