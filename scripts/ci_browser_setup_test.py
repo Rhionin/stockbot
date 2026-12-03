@@ -4,6 +4,7 @@
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
@@ -15,6 +16,20 @@ from check_workflow_path_filters import load_workflow
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "scripts/ci-browser-setup.sh"
+# One realistic output line per alternative in the script's permanent-error guard.
+PERMANENT_ERRORS = {
+    "Unable to locate package": "E: Unable to locate package poppler-utils",
+    "Hash Sum mismatch": "E: Failed to fetch http://archive.ubuntu.com/pool/x.deb  Hash Sum mismatch",
+    "not signed": "E: The repository 'https://example.com jammy InRelease' is not signed.",
+    "NO_PUBKEY": "W: GPG error: https://example.com InRelease: NO_PUBKEY 0123456789ABCDEF",
+    "does not have a Release file": "E: The repository 'https://example.com jammy' does not have a Release file.",
+    "403 Forbidden": "E: Failed to fetch https://example.com/x.deb 403 Forbidden [IP: 1.2.3.4 443]",
+    "404 Not Found": "E: Failed to fetch http://archive.ubuntu.com/pool/x.deb 404 Not Found [IP: 1.2.3.4 80]",
+    "EACCES": "npm error code EACCES",
+    "ENOSPC": "Error: ENOSPC: no space left on device, write",
+    "Permission denied": "bash: /usr/local/bin/x: Permission denied",
+    "No space left on device": "dpkg: error: cannot write: No space left on device",
+}
 DRIVER = """#!/usr/bin/env python3
 import json
 import os
@@ -136,7 +151,31 @@ class BrowserSetupTests(unittest.TestCase):
         self.assertEqual(len(self.calls("sudo")), 4)
         self.assertEqual(len(self.calls("timeout")), 2)
 
-    def test_permanent_and_non_dns_failures_are_not_retried(self):
+    def test_each_permanent_pattern_blocks_dns_retry(self):
+        # Every alternative needs its own lock: each fixture would recover on a
+        # second attempt (results 100 then 0), so deleting one alternative from
+        # the script turns a 100 exit into a retried success.
+        for pattern, line in PERMANENT_ERRORS.items():
+            with self.subTest(pattern=pattern):
+                before = len(self.calls("timeout"))
+                (self.directory / "state").unlink(missing_ok=True)
+                result = self.run_setup("chromium-deps", results=(100, 0),
+                                        text=f"Temporary failure resolving 'archive.ubuntu.com'\n{line}")
+                self.assertEqual(result.returncode, 100, result.stdout)
+                self.assertEqual(len(self.calls("timeout")) - before, 1)
+        self.assertEqual(self.calls("sleep"), [])
+
+    def test_permanent_error_list_matches_the_script(self):
+        script = SCRIPT.read_text()
+        match = re.search(r"grep -Eqi '([^']*Unable to locate package[^']*)'", script)
+        self.assertIsNotNone(match, "permanent error guard not found in the script")
+        self.assertEqual(set(match.group(1).split("|")), set(PERMANENT_ERRORS))
+        for pattern, line in PERMANENT_ERRORS.items():
+            self.assertRegex(line, f"(?i){pattern}")
+
+    def test_non_dns_failures_are_not_retried(self):
+        # Without DNS output these are never retried, so this does not lock the
+        # permanent-error list; test_each_permanent_pattern_blocks_dns_retry does.
         for text in ("E: Unable to locate package poppler-utils", "Hash Sum mismatch", "403 Forbidden",
                      "AssertionError: expected true", "Process timed out"):
             with self.subTest(text=text):
@@ -153,7 +192,7 @@ class BrowserSetupTests(unittest.TestCase):
         self.assertEqual(len(self.calls("npx")), 2)
 
     def test_permanent_error_wins_over_dns_output(self):
-        result = self.run_setup("chromium-deps", results=(100,),
+        result = self.run_setup("chromium-deps", results=(100, 0),
                                 text="Temporary failure resolving\nE: Unable to locate package missing")
         self.assertEqual(result.returncode, 100)
         self.assertEqual(len(self.calls("npx")), 1)
