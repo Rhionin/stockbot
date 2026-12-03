@@ -394,3 +394,11 @@
   --ui-button-color: var(--mantine-color-gray-0);
   --ui-button-bg: var(--mantine-color-teal-9);
 }
+
+.restock-card [role='checkbox'] {
+  --ui-checkbox-bd: var(--mantine-color-gray-7);
+}
+
+:where([data-mantine-color-scheme='dark']) .restock-card [role='checkbox'] {
+  --ui-checkbox-bd: var(--mantine-color-gray-3);
+}

@@ -173,7 +173,8 @@ for (const scheme of ['light', 'dark'] as const) {
       const shared = await sideReport(section.locator('[data-parity-side="shared"]'))
       compareReports(name, mantine, shared)
       if (await section.getAttribute('data-skip-pixels') === null) {
-        expect.soft(await differingPixelShare(page, section), `${name} differing pixels`).toBeLessThanOrEqual(0.002)
+        const tolerance = Number(await section.getAttribute('data-pixel-tolerance') ?? 0.002)
+        expect.soft(await differingPixelShare(page, section), `${name} differing pixels`).toBeLessThanOrEqual(tolerance)
       }
     }
   })

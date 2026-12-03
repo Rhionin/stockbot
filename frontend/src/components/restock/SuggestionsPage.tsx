@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Anchor, Checkbox } from '@mantine/core';
-import { Alert, Badge, Button, Group, Loader, Stack, Text, Title } from '@stockbot/ui/primitives';
+import { Anchor } from '@mantine/core';
+import { Alert, Badge, Button, Checkbox, Group, Loader, Stack, Text, Title } from '@stockbot/ui/primitives';
 import { applyCategorySuggestions, dismissCategorySuggestions, getCategorySuggestions } from '../../api/client';
 import type { SuggestionCard } from '../../restock/types';
 import { restockCopy } from '../../restock/copy';
@@ -77,7 +77,7 @@ export function SuggestionsPage() {
                 <Checkbox
                   key={item.itemId}
                   checked={chosen.includes(item.itemId)}
-                  onChange={(event) => toggle(card.category, item.itemId, event.currentTarget.checked)}
+                  onChange={(on) => toggle(card.category, item.itemId, on)}
                   label={<span>{item.name}<span className="restock-quiet"> {item.reason}</span></span>}
                   my={6}
                 />

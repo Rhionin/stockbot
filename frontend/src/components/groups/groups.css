@@ -746,3 +746,11 @@
     width: 100%;
   }
 }
+
+.suggestion-member [role='checkbox'] {
+  --ui-checkbox-bd: var(--mantine-color-gray-7);
+}
+
+:where([data-mantine-color-scheme='dark']) .suggestion-member [role='checkbox'] {
+  --ui-checkbox-bd: var(--mantine-color-gray-3);
+}
