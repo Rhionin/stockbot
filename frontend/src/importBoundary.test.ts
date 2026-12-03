@@ -11,42 +11,33 @@ function specifiers(source: string): string[] {
 }
 
 // The web-derived shared UI (ADR-004). The web app may import these and
-// nothing else from ui/; the Tamagui prototype modules stay out of it.
+// nothing else from ui/.
 const WEB_DERIVED_UI = ['@stockbot/ui/primitives', '@stockbot/ui/theme'];
 
 export function isWebDerivedUi(specifier: string): boolean {
   return WEB_DERIVED_UI.some((entry) => specifier === entry || specifier.startsWith(`${entry}/`));
 }
 
-// App trees may import @stockbot/shared and their own files. They may not
-// import each other. shared/ is a leaf: it may not import either app.
+// frontend may import @stockbot/shared and the web-derived ui. ui may import
+// @stockbot/shared only. shared/ is a leaf: it may not import frontend or ui.
 export function importBoundaryViolation(
-  home: 'frontend' | 'mobile' | 'shared' | 'ui',
+  home: 'frontend' | 'shared' | 'ui',
   specifier: string,
-  file = '',
 ): string | null {
   if (specifier === '@stockbot/shared' || specifier.startsWith('@stockbot/shared/')) return null;
-  if (home === 'mobile' && (specifier === '@stockbot/ui' || specifier.startsWith('@stockbot/ui/'))) return null;
-  const mentions = (tree: 'frontend' | 'mobile') => new RegExp(`(?:^|/)${tree}(?:/|$)`).test(specifier);
+  const mentionsFrontend = /(?:^|\/)frontend(?:\/|$)/.test(specifier);
+  const namesUi = specifier === '@stockbot/ui' || specifier.startsWith('@stockbot/ui/');
   if (home === 'frontend' && isWebDerivedUi(specifier)) return null;
-  if (home === 'frontend' && (mentions('mobile') || specifier === '@stockbot/ui' || specifier.startsWith('@stockbot/ui/'))) {
-    return `frontend imports the phone app or ui via "${specifier}"`;
+  if (home === 'frontend' && namesUi) {
+    return `frontend imports ui outside primitives and theme via "${specifier}"`;
   }
-  if (home === 'ui' && /^ui\/src\/(primitives|theme)\//.test(file) && (specifier.startsWith('@tamagui/') || specifier === 'tamagui' || /^\.\.\/(NoticeBanner|QueueCard|StockbotTamaguiProvider|tamagui\.config|tokenPalette|index)(\.tsx?)?$/.test(specifier))) {
-    return `web-derived ui imports the Tamagui prototype via "${specifier}"`;
+  if (home === 'ui' && (specifier.startsWith('@tamagui/') || specifier === 'tamagui')) {
+    return `ui imports Tamagui via "${specifier}"`;
   }
-  if (home === 'mobile' && mentions('frontend')) return `mobile imports the web app via "${specifier}"`;
-  if (
-    home === 'shared'
-    && (mentions('frontend')
-      || mentions('mobile')
-      || specifier === '@stockbot/ui'
-      || specifier.startsWith('@stockbot/ui/')
-      || /\.\.\/ui(\/|$)/.test(specifier))
-  ) {
+  if (home === 'shared' && (mentionsFrontend || namesUi || /\.\.\/ui(\/|$)/.test(specifier))) {
     return `shared imports an app via "${specifier}"`;
   }
-  if (home === 'ui' && (mentions('frontend') || mentions('mobile') || specifier === '@stockbot/ui' || specifier.startsWith('@stockbot/ui/'))) {
+  if (home === 'ui' && (mentionsFrontend || namesUi)) {
     return `ui imports outside shared via "${specifier}"`;
   }
   return null;
@@ -54,7 +45,7 @@ export function importBoundaryViolation(
 
 function walk(dir: string, acc: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
-    if (name === 'node_modules' || name === 'dist' || name === 'coverage' || name === '.expo') continue;
+    if (name === 'node_modules' || name === 'dist' || name === 'coverage') continue;
     const full = join(dir, name);
     if (statSync(full).isDirectory()) walk(full, acc);
     else if (/\.(ts|tsx|js|mjs|cjs)$/.test(name)) acc.push(full);
@@ -62,9 +53,8 @@ function walk(dir: string, acc: string[] = []): string[] {
   return acc;
 }
 
-function homeOf(rel: string): 'frontend' | 'mobile' | 'shared' | 'ui' | null {
+function homeOf(rel: string): 'frontend' | 'shared' | 'ui' | null {
   if (rel.startsWith('frontend/')) return 'frontend';
-  if (rel.startsWith('mobile/')) return 'mobile';
   if (rel.startsWith('shared/')) return 'shared';
   if (rel.startsWith('ui/')) return 'ui';
   return null;
@@ -74,40 +64,33 @@ const enumDeclaration = /^\s*(?:export\s+)?(?:const\s+)?enum\s+/;
 const namespaceDeclaration = /^\s*(?:export\s+)?namespace\s+/;
 
 describe('import boundaries', () => {
-  it('allows shared and rejects the other app', () => {
-    expect(importBoundaryViolation('mobile', '@stockbot/shared/contract')).toBeNull();
+  it('allows shared and the web-derived ui, and rejects the rest', () => {
     expect(importBoundaryViolation('frontend', '@stockbot/shared/types')).toBeNull();
     expect(importBoundaryViolation('frontend', '../../api/client')).toBeNull();
     expect(importBoundaryViolation('shared', './contract')).toBeNull();
-    expect(importBoundaryViolation('mobile', '../../../frontend/src/api/contract')).toMatch(/web app/);
-    expect(importBoundaryViolation('frontend', '../../../mobile/src/api/client')).toMatch(/phone app/);
     expect(importBoundaryViolation('shared', '../frontend/src/theme')).toMatch(/shared imports/);
-    expect(importBoundaryViolation('shared', '../mobile/src/ui/theme')).toMatch(/shared imports/);
     expect(importBoundaryViolation('ui', '@stockbot/shared/brandTokens')).toBeNull();
-    expect(importBoundaryViolation('ui', '../mobile/src/ui/theme')).toMatch(/ui imports/);
+    expect(importBoundaryViolation('ui', '../../frontend/src/theme')).toMatch(/ui imports/);
     expect(importBoundaryViolation('shared', '@stockbot/ui')).toMatch(/shared imports/);
-    expect(importBoundaryViolation('shared', '../ui/src/index')).toMatch(/shared imports/);
+    expect(importBoundaryViolation('shared', '../ui/src/primitives')).toMatch(/shared imports/);
     expect(importBoundaryViolation('frontend', '@stockbot/ui/primitives')).toBeNull();
     expect(importBoundaryViolation('frontend', '@stockbot/ui/theme/themeVars')).toBeNull();
-    expect(importBoundaryViolation('frontend', '@stockbot/ui')).toMatch(/phone app or ui/);
-    expect(importBoundaryViolation('frontend', '@stockbot/ui/NoticeBanner')).toMatch(/phone app or ui/);
-    expect(importBoundaryViolation('frontend', '@stockbot/ui/primitivesExtra')).toMatch(/phone app or ui/);
-    expect(importBoundaryViolation('ui', '@tamagui/core', 'ui/src/primitives/Text.tsx')).toMatch(/Tamagui prototype/);
-    expect(importBoundaryViolation('ui', '../tamagui.config', 'ui/src/theme/theme.ts')).toMatch(/Tamagui prototype/);
-    expect(importBoundaryViolation('ui', 'react-native', 'ui/src/primitives/Text.tsx')).toBeNull();
-    expect(importBoundaryViolation('ui', '@tamagui/core', 'ui/src/NoticeBanner.tsx')).toBeNull();
+    expect(importBoundaryViolation('frontend', '@stockbot/ui')).toMatch(/outside primitives and theme/);
+    expect(importBoundaryViolation('frontend', '@stockbot/ui/primitivesExtra')).toMatch(/outside primitives and theme/);
+    expect(importBoundaryViolation('ui', '@tamagui/core')).toMatch(/Tamagui/);
+    expect(importBoundaryViolation('ui', 'react-native')).toBeNull();
   });
 
-  it('keeps frontend, mobile, shared, and ui on their own sides of the door', () => {
+  it('keeps frontend, shared, and ui on their own sides of the door', () => {
     const violations: string[] = [];
-    for (const tree of ['frontend', 'mobile', 'shared', 'ui']) {
+    for (const tree of ['frontend', 'shared', 'ui']) {
       for (const file of walk(join(repoRoot, tree))) {
         const rel = relative(repoRoot, file);
         const home = homeOf(rel);
         if (home === null) continue;
         const source = readFileSync(file, 'utf8');
         for (const specifier of specifiers(source)) {
-          const violation = importBoundaryViolation(home, specifier, rel);
+          const violation = importBoundaryViolation(home, specifier);
           if (violation) violations.push(`${rel}: ${violation}`);
         }
       }

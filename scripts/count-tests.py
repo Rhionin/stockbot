@@ -4,9 +4,9 @@
 Density is non-blank, non-comment test lines divided by production lines that
 a test actually ran. It is an advisory signal, not a merge gate. Go and web
 definitions match count-tests.py 1.0, which the 2026-10-17 master baseline was
-measured with (Go about 2.62, web unit about 3.15). 1.1 changes only how mobile
-test files are found: from the mobile Jest config, not the web naming rule.
-1.2 counts shared/ TypeScript with the web unit suite, because Vitest runs it.
+measured with (Go about 2.62, web unit about 3.15). 1.1 changed only how the
+since-removed mobile app's tests were found. 1.2 counts shared/ TypeScript with
+the web unit suite, because Vitest runs it.
 Change the counting rules only with a version bump.
 
 Usage:
@@ -183,121 +183,9 @@ def is_excluded_file(rel: str) -> bool:
     return rel.endswith((".bak", ".snap", ".d.ts"))
 
 
-# Jest's own defaults, used when the mobile app sets neither testMatch nor testRegex.
-JEST_DEFAULT_TEST_MATCH = [
-    "**/__tests__/**/*.?([mc])[jt]s?(x)",
-    "**/?(*.)+(spec|test).?([mc])[jt]s?(x)",
-]
-JEST_JS_CONFIGS = ("jest.config.js", "jest.config.ts", "jest.config.mjs", "jest.config.cjs")
-
-
-def jest_glob_regex(glob: str) -> str:
-    """Translate the micromatch subset Jest testMatch uses into a regex.
-
-    Supports **, *, ?, [...], {a,b} and the extglobs ?(..) *(..) +(..) @(..).
-    A leading ! (negation) is handled by the caller.
-    """
-    out: list[str] = []
-    i = 0
-    stack: list[str] = []
-    while i < len(glob):
-        c = glob[i]
-        nxt = glob[i + 1] if i + 1 < len(glob) else ""
-        if c in "?*+@" and nxt == "(":
-            stack.append(c)
-            out.append("(?:")
-            i += 2
-            continue
-        if c == ")" and stack:
-            op = stack.pop()
-            out.append({"?": ")?", "*": ")*", "+": ")+", "@": ")"}[op])
-            i += 1
-            continue
-        if c == "|" and stack:
-            out.append("|")
-        elif c == "{":
-            stack.append("{")
-            out.append("(?:")
-        elif c == "}" and stack and stack[-1] == "{":
-            stack.pop()
-            out.append(")")
-        elif c == "," and stack and stack[-1] == "{":
-            out.append("|")
-        elif c == "*" and nxt == "*":
-            if glob[i + 2 : i + 3] == "/":
-                out.append("(?:.*/)?")
-                i += 3
-                continue
-            out.append(".*")
-            i += 2
-            continue
-        elif c == "*":
-            out.append("[^/]*")
-        elif c == "?":
-            out.append("[^/]")
-        elif c == "[":
-            end = glob.find("]", i + 1)
-            if end == -1:
-                out.append(re.escape(c))
-            else:
-                out.append("[" + glob[i + 1 : end] + "]")
-                i = end + 1
-                continue
-        else:
-            out.append(re.escape(c))
-        i += 1
-    return "".join(out)
-
-
-def mobile_test_matcher(root: Path):
-    """Return a predicate for repo-relative paths that the mobile Jest run treats as tests.
-
-    Reads testMatch or testRegex from mobile/package.json "jest" or mobile/jest.config.json,
-    falling back to Jest's defaults. A JavaScript Jest config cannot be read here, so it is
-    an error rather than a guess.
-    """
-    mobile = root / "mobile"
-    config: dict = {}
-    package = mobile / "package.json"
-    if package.is_file():
-        try:
-            config = json.loads(package.read_text(encoding="utf-8")).get("jest") or {}
-        except json.JSONDecodeError as err:
-            raise ValueError(f"mobile/package.json could not be parsed: {err}") from err
-    if (mobile / "jest.config.json").is_file():
-        config = json.loads((mobile / "jest.config.json").read_text(encoding="utf-8"))
-    for name in JEST_JS_CONFIGS:
-        if (mobile / name).is_file():
-            raise ValueError(
-                f"mobile/{name} is a JavaScript Jest config; count-tests.py reads only "
-                "package.json \"jest\" or jest.config.json to find mobile tests"
-            )
-    test_regex = config.get("testRegex")
-    if test_regex:
-        patterns = [re.compile(r) for r in ([test_regex] if isinstance(test_regex, str) else test_regex)]
-    else:
-        patterns, negated = [], []
-        for glob in config.get("testMatch") or JEST_DEFAULT_TEST_MATCH:
-            target = negated if glob.startswith("!") else patterns
-            glob = glob.lstrip("!").replace("<rootDir>/", "mobile/")
-            if not glob.startswith(("mobile/", "**")):
-                glob = "**/" + glob
-            target.append(re.compile("^" + jest_glob_regex(glob) + "$"))
-
-    def is_mobile_test(rel: str) -> bool:
-        if "/node_modules/" in "/" + rel:
-            return False
-        if test_regex:
-            return any(p.search("/" + rel) for p in patterns)
-        return any(p.match(rel) for p in patterns) and not any(p.match(rel) for p in negated)
-
-    return is_mobile_test
-
-
 def classify(root: Path) -> dict[str, list[str]]:
     """Group source files. Fixture and testdata files are listed, not measured."""
     groups: dict[str, list[str]] = defaultdict(list)
-    is_mobile_test = mobile_test_matcher(root)
     for rel in walk_files(root):
         if is_excluded_file(rel):
             continue
@@ -323,11 +211,6 @@ def classify(root: Path) -> dict[str, list[str]]:
         elif parts[0] == "shared":
             # Vitest runs shared tests from the web app. Count them with web unit.
             key = "web_test" if is_test else "web_prod"
-            groups[key].append(rel)
-        elif parts[0] == "mobile":
-            # Mobile Jest names tests by its own testMatch (for example
-            # client-test.ts), not by the web .test.ts rule.
-            key = "mobile_test" if is_mobile_test(rel) else "mobile_prod"
             groups[key].append(rel)
 
     # The walk above prunes fixture directories so they cannot inflate density.
@@ -659,7 +542,6 @@ def build_report(args: argparse.Namespace) -> dict:
         ("web coverage JSON", args.web_cover),
         ("package-local web coverage JSON", args.web_cover_local),
         ("web test JSON", args.web_json),
-        ("mobile coverage JSON", args.mobile_cover),
     ):
         if value and not Path(value).is_file():
             raise ValueError(f"could not read {label}: {value}")
@@ -708,32 +590,13 @@ def build_report(args: argparse.Namespace) -> dict:
 
     report["e2e"] = e2e_section(root, groups["e2e"])
 
-    if groups["mobile_test"] or groups["mobile_prod"]:
-        mobile_covered = mobile_coverable = None
-        if args.mobile_cover:
-            mobile_covered, mobile_coverable = parse_istanbul(root, args.mobile_cover)
-        # Mobile uses the web signal names (vi.fn, expect) and per-directory
-        # buckets, matching the v1.0 report.
-        report["mobile"] = language_section(
-            root,
-            groups["mobile_test"],
-            groups["mobile_prod"],
-            mobile_covered,
-            "mobile",
-            None,
-            mobile_coverable,
-            None,
-        )
-    else:
-        report["mobile"] = None
-
     report["excluded"] = {
         "generated_go_files": len(groups["generated"]),
         "fixture_testdata_files": len(groups["fixtures"]),
     }
     languages = [
         report[name]
-        for name in ("go", "web_unit", "mobile")
+        for name in ("go", "web_unit")
         if report.get(name) and report[name].get("density") is not None
     ]
     test_total = sum(item["test_loc"] for item in languages)
@@ -748,7 +611,7 @@ def build_report(args: argparse.Namespace) -> dict:
 
 def format_human(report: dict, top: int) -> str:
     lines = [f"count-tests.py v{report['version']}  sha {report['sha'] or 'unknown'}"]
-    for name in ("go", "web_unit", "mobile"):
+    for name in ("go", "web_unit"):
         section = report.get(name)
         if not section:
             lines.append(f"\n[{name}] not present")
@@ -931,7 +794,7 @@ def flag_c(base: dict, head: dict, base_repo: Path | None, head_repo: Path | Non
     unattributed = 0
     files_present = 0
     files_read = 0
-    for language in ("go", "web_unit", "mobile"):
+    for language in ("go", "web_unit"):
         section = head.get(language)
         if not section or "files" not in section:
             continue
@@ -995,7 +858,7 @@ def flag_c(base: dict, head: dict, base_repo: Path | None, head_repo: Path | Non
 def build_diff(base: dict, head: dict, base_repo: Path | None, head_repo: Path | None) -> dict:
     languages = {}
     fired = []
-    for name in ("go", "web_unit", "mobile"):
+    for name in ("go", "web_unit"):
         diff = language_diff(base.get(name), head.get(name), name)
         if diff is None:
             continue
@@ -1051,16 +914,13 @@ def format_markdown(diff: dict) -> str:
     lines = [
         "<!-- stockbot-test-metrics -->",
         "",
-        "**Test calorie density** is advisory. It does not fail this check and it does not block merge.",
-        "",
-        "Density is non-blank, non-comment test lines divided by production lines a test actually ran. "
-        "Marginal density is the test lines added in this pull request divided by the covered production "
-        "lines added. It is undefined when covered lines did not increase.",
+        # Agents read this comment raw on every PR; definitions live in scripts/README.md.
+        "**Test calorie density**: advisory, does not block merge. Definitions: `scripts/README.md`.",
         "",
         "| Language | Test LOC | Covered prod LOC | Density | Marginal density |",
         "| --- | ---: | ---: | ---: | ---: |",
     ]
-    labels = {"go": "Go", "web_unit": "Web unit", "mobile": "Mobile"}
+    labels = {"go": "Go", "web_unit": "Web unit"}
     for name, label in labels.items():
         section = diff["languages"].get(name)
         if not section:
@@ -1091,8 +951,9 @@ def format_markdown(diff: dict) -> str:
         )
 
     flag_a = diff["flag_a"]
-    lines.extend(["", "**Flag A — marginal density above 2× baseline** (Go > 5.2, web > 6.3)."])
+    flag_a_title = "**Flag A** (marginal density above 2× baseline: Go > 5.2, web > 6.3):"
     if flag_a["fired"]:
+        lines.extend(["", flag_a_title])
         for name in flag_a["languages"]:
             section = diff["languages"][name]
             lines.append(
@@ -1100,31 +961,28 @@ def format_markdown(diff: dict) -> str:
                 f"above {float(FLAG_A_ABOVE[name]):.1f}."
             )
     else:
-        lines.append("Not fired.")
+        lines.extend(["", f"{flag_a_title} Not fired."])
 
     flag_c = diff["flag_c"]
-    lines.extend(["", "**Flag C — new lines covered only by other packages' tests.**"])
+    flag_c_title = "**Flag C** (new lines covered only by other packages' tests):"
+    lines.append("")
     if not flag_c["evaluated"]:
-        lines.append(f"Not evaluated. {flag_c['reason']}")
+        lines.append(f"{flag_c_title} Not evaluated. {flag_c['reason']}")
     elif not flag_c["fired"]:
-        lines.append("Not fired.")
+        lines.append(f"{flag_c_title} Not fired.")
     else:
-        lines.append(f"{flag_c['count']} new production line(s):")
+        lines.append(f"{flag_c_title} {flag_c['count']} new production line(s):")
         for item in flag_c["lines"][:FLAG_C_MARKDOWN_LIMIT]:
             text = f" `{item['text']}`" if item.get("text") else ""
             lines.append(f"- `{item['file']}:{item['line']}`{text}")
         hidden = flag_c["count"] - min(flag_c["count"], FLAG_C_MARKDOWN_LIMIT)
         if hidden > 0:
             lines.append(f"- …and {hidden} more")
-    if flag_c["evaluated"] and flag_c["unattributed_new_covered_lines"]:
+    if flag_c["fired"] and flag_c["unattributed_new_covered_lines"]:
         lines.append(
-            f"{flag_c['unattributed_new_covered_lines']} new covered line(s) sit in a directory that "
-            "already has tests and had no package-local coverage file, so they were not attributed."
+            f"{flag_c['unattributed_new_covered_lines']} more new covered line(s) are unattributed: "
+            "their directory has tests but no package-local coverage file."
         )
-    if flag_c["evaluated"]:
-        lines.append(flag_c["reason"])
-
-    lines.extend(["", f"**Flag B — shorter but weaker.** {diff['flag_b']['todo']}"])
 
     signals = []
     for name, label in labels.items():
@@ -1156,7 +1014,7 @@ def format_markdown(diff: dict) -> str:
 
 def format_diff_text(diff: dict) -> str:
     lines = [f"delta {short_sha(diff['base_sha'])} -> {short_sha(diff['head_sha'])}"]
-    for name in ("go", "web_unit", "mobile"):
+    for name in ("go", "web_unit"):
         section = diff["languages"].get(name)
         if not section:
             continue
@@ -1241,7 +1099,6 @@ def build_parser() -> argparse.ArgumentParser:
         help="Optional per-directory Vitest coverage. Used for flag C, not for density",
     )
     report.add_argument("--web-json", help="Vitest JSON reporter output")
-    report.add_argument("--mobile-cover", help="Istanbul coverage-final.json for mobile/, when present")
     report.add_argument("--json", help="Write the machine-readable report to this path")
     report.add_argument("--top", type=int, default=8, help="How many directories to list at each extreme")
 

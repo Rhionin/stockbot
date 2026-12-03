@@ -64,7 +64,7 @@ A sideloadable APK remains a delivery goal, not a substitute for shared product 
 ## Treatment of existing work
 
 - **`frontend/`: preserve and evolve.** Do not delete it or its tested behavior in favor of the prototype. Later code organization changes must preserve the evolved web product, not recreate ADR-003 under another directory name.
-- **`mobile/`: rejected prototype.** Stop product/UI development on it. Its removal or replacement is a separate, reviewed cleanup change; this documentation correction does not delete runtime code or user data.
+- **`mobile/`: rejected prototype.** Stop product/UI development on it. Its removal or replacement is a separate, reviewed cleanup change; this documentation correction does not delete runtime code or user data. Removed from the repository on 2026-12-03.
 - **PR #753 / `ccr-c57118aa-frov1n`: do not merge as a replacement-app migration.** Its feature count, tests, or shared export do not make its UI the approved baseline.
 - **PR #780 / `codex/android-apk-ci`, and earlier APK work such as #246: prototype packaging only.** CJ confirmed the test APK installs and supports login, but rejected its UI. That proves those capabilities, not product acceptance or authorization to keep shipping that app.
 - **Issue #764 and the Expo web-serving draft: withdrawn under this strategy.** Do not add route selection to replace web pages with `mobile/dist`, even with an initially empty route map.
