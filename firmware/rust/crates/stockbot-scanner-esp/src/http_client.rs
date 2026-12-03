@@ -165,7 +165,7 @@ impl DeviceClient for EspDeviceClient {
         out: &mut HeartbeatParsed,
     ) -> HttpCallResult {
         // No time source yet (SNTP is not wired), so the clock is reported as not synced.
-        let body = stockbot_scanner_core::protocol_json::build_heartbeat_request_json_with_diagnostics(
+        let body = stockbot_scanner_core::build_heartbeat_request_json_with_diagnostics(
             hub_version,
             boot_id,
             uptime_s,

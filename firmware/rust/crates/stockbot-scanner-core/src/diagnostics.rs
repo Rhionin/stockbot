@@ -132,7 +132,9 @@ impl DiagnosticEvent {
     pub fn new(boot_id: &str, code: DiagnosticCode, uptime_s: u32) -> Option<Self> {
         if boot_id.is_empty()
             || boot_id.len() > 48
-            || !boot_id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+            || !boot_id
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'-')
         {
             return None;
         }
@@ -205,7 +207,8 @@ impl DiagnosticJournal {
             return false;
         }
         let before = self.events.len();
-        self.events.retain(|event| !ids.iter().any(|id| id == &event.id));
+        self.events
+            .retain(|event| !ids.iter().any(|id| id == &event.id));
         self.dirty |= before != self.events.len();
         before != self.events.len()
     }
@@ -273,10 +276,12 @@ mod tests {
 
     #[test]
     fn event_id_contains_only_boot_and_allowlisted_code() {
-        let event = DiagnosticEvent::new("b3-123-aabbccdd", DiagnosticCode::ResetBrownout, 17)
-            .unwrap();
+        let event =
+            DiagnosticEvent::new("b3-123-aabbccdd", DiagnosticCode::ResetBrownout, 17).unwrap();
         assert_eq!(event.id, "b3-123-aabbccdd-reset_brownout");
-        assert!(DiagnosticEvent::new("b3|wifi-password", DiagnosticCode::ResetUnknown, 0).is_none());
+        assert!(
+            DiagnosticEvent::new("b3|wifi-password", DiagnosticCode::ResetUnknown, 0).is_none()
+        );
     }
 
     #[test]

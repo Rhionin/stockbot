@@ -4,11 +4,10 @@ use std::rc::Rc;
 
 use serde_json::Value;
 use stockbot_scanner_core::{
-    build_batch_scans_request_json, AudioCue, BacklightLevel,
-    CaptivePortalHal, CaptivePortalSubmission, DeviceClient, DisplayBands, DisplayHal, FeedbackHal,
-    HeartbeatParsed, HttpCallResult, NvsConfig, NvsStore, PairCompleteParsed,
-    ParsedDeviceScanResponse, PowerHal, PowerStatus, RingScanRecord, ScanLine, ScannerHal,
-    WifiStationHal,
+    build_batch_scans_request_json, AudioCue, BacklightLevel, CaptivePortalHal,
+    CaptivePortalSubmission, DeviceClient, DisplayBands, DisplayHal, FeedbackHal, HeartbeatParsed,
+    HttpCallResult, NvsConfig, NvsStore, PairCompleteParsed, ParsedDeviceScanResponse, PowerHal,
+    PowerStatus, RingScanRecord, ScanLine, ScannerHal, WifiStationHal,
 };
 
 #[derive(Default)]
@@ -468,16 +467,17 @@ impl DeviceClient for MockClient {
         out: &mut HeartbeatParsed,
     ) -> HttpCallResult {
         self.send_heartbeat_calls += 1;
-        self.last_heartbeat_body = crate::protocol_json::build_heartbeat_request_json_with_diagnostics(
-            hub_version,
-            boot_id,
-            uptime_s,
-            queued,
-            battery_pct,
-            charging,
-            true,
-            diagnostics,
-        );
+        self.last_heartbeat_body =
+            crate::protocol_json::build_heartbeat_request_json_with_diagnostics(
+                hub_version,
+                boot_id,
+                uptime_s,
+                queued,
+                battery_pct,
+                charging,
+                true,
+                diagnostics,
+            );
         let scripted = self.pop_hb();
         if !stockbot_scanner_core::parse_heartbeat_response_json(
             scripted.result.http_status,

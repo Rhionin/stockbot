@@ -555,8 +555,11 @@ pub fn build_display_model(in_val: &DisplayModelInput) -> DisplayBands {
         }
         UiScreen::S8OfflineSent => {
             out.band1 = direction_band_label(in_val.active_direction).to_string();
-            if in_val.active_direction == Direction::StockIn { style_band1(&mut out, "#0D9488", 0xFFFF); }
-            else { style_band1(&mut out, "#F59E0B", 0x2104); }
+            if in_val.active_direction == Direction::StockIn {
+                style_band1(&mut out, "#0D9488", 0xFFFF);
+            } else {
+                style_band1(&mut out, "#F59E0B", 0x2104);
+            }
             out.band2_line1 = "Saved scans sent".to_string();
             out.band3 = "0 waiting to send".to_string();
             out.audio = AudioCue::Silent;

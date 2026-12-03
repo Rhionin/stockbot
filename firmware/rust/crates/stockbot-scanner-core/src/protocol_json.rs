@@ -331,7 +331,11 @@ pub fn build_heartbeat_request_json_with_diagnostics(
     }
     if !diagnostics.is_empty() {
         out.push_str(",\"diagnostics\":[");
-        for (index, event) in diagnostics.iter().take(crate::diagnostics::HEARTBEAT_BATCH).enumerate() {
+        for (index, event) in diagnostics
+            .iter()
+            .take(crate::diagnostics::HEARTBEAT_BATCH)
+            .enumerate()
+        {
             if index > 0 {
                 out.push(',');
             }
@@ -373,8 +377,8 @@ pub fn parse_heartbeat_response_json(
             out.rotated_device_token = Some(String::new());
         }
     }
-    out.diagnostics_accepted = json_bool_at_key(body, "diagnosticsAccepted", 0, body.len())
-        .unwrap_or(false);
+    out.diagnostics_accepted =
+        json_bool_at_key(body, "diagnosticsAccepted", 0, body.len()).unwrap_or(false);
     out.parse_ok = true;
     true
 }

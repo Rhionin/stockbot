@@ -5,11 +5,11 @@ use crate::barcode::{
     DuplicateCooldownState, OperationalState,
 };
 use crate::button_hold_tracker::{ButtonHoldTracker, ModeButtonHoldPhase, ModeButtonReleaseAction};
+use crate::diagnostics::{DiagnosticCode, DiagnosticJournal, FaultSignals, JOURNAL_KEY};
 use crate::display_model::{
     apply_display_band_colors, build_display_model, AudioCue, DisplayModelInput, ScanResultView,
     ScanStatusKind, UiScreen,
 };
-use crate::diagnostics::{DiagnosticCode, DiagnosticJournal, FaultSignals, JOURNAL_KEY};
 use crate::motion::MotionGuard;
 use crate::nvs_config::NvsConfig;
 use crate::protocol_json::{
@@ -612,8 +612,7 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
 
         self.diagnostics
             .load(self.nvs.stockbot_get_str(JOURNAL_KEY));
-        self.diagnostics
-            .record(&self.boot_id, self.reset_reason, 0);
+        self.diagnostics.record(&self.boot_id, self.reset_reason, 0);
         self.diagnostics.persist(self.nvs, now_ms);
 
         self.ring.recover_from_storage();
