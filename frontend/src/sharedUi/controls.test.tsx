@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   Anchor,
   Button,
+  Checkbox,
   Form,
   PasswordInput,
   Radio,
@@ -218,5 +219,49 @@ describe('Anchor', () => {
     // The click is not swallowed, so the browser follows the href.
     expect(click.defaultPrevented).toBe(false);
     open.mockRestore();
+  });
+});
+
+describe('Checkbox', () => {
+  function Tick({ disabled = false, label = 'Include' as string | undefined, ariaLabel = undefined as string | undefined }) {
+    const [on, setOn] = useState(false);
+    return (
+      <>
+        <Checkbox checked={on} onChange={setOn} label={label} aria-label={ariaLabel} disabled={disabled} />
+        <output data-testid="on">{String(on)}</output>
+      </>
+    );
+  }
+
+  it('is a checkbox named by its label, toggled from the box and from the label', () => {
+    render(<Tick />);
+    const box = screen.getByRole('checkbox', { name: 'Include' });
+    expect(box).toHaveAttribute('aria-checked', 'false');
+    fireEvent.click(box);
+    expect(screen.getByTestId('on')).toHaveTextContent('true');
+    expect(box).toBeChecked();
+    fireEvent.click(screen.getByText('Include'));
+    expect(screen.getByTestId('on')).toHaveTextContent('false');
+  });
+
+  it('lets an aria-label name it instead of the visible label', () => {
+    render(<Tick ariaLabel="Include milk" />);
+    expect(screen.getByRole('checkbox', { name: 'Include milk' })).toBeInTheDocument();
+  });
+
+  it('works as a bare box and is one tab stop', () => {
+    render(<Tick label={undefined} ariaLabel="Select milk" />);
+    const box = screen.getByRole('checkbox', { name: 'Select milk' });
+    expect(box).toHaveAttribute('tabindex', '0');
+    fireEvent.click(box);
+    expect(screen.getByTestId('on')).toHaveTextContent('true');
+  });
+
+  it('does nothing when disabled', () => {
+    render(<Tick disabled />);
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Include' }));
+    fireEvent.click(screen.getByText('Include'));
+    expect(screen.getByTestId('on')).toHaveTextContent('false');
+    expect(screen.getByRole('checkbox', { name: 'Include' })).toHaveAttribute('aria-disabled', 'true');
   });
 });

@@ -9,6 +9,8 @@ export type { BadgeProps } from './Badge';
 export { Button } from './Button';
 export type { ButtonProps, ButtonSize } from './Button';
 export { Card } from './Card';
+export { Checkbox } from './Checkbox';
+export type { CheckboxProps } from './Checkbox';
 export type { CardProps } from './Card';
 export { Form } from './Form';
 export type { FormProps } from './Form';
