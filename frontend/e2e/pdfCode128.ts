@@ -72,9 +72,29 @@ function luminanceFromPng(png: PNG): Uint8ClampedArray {
   return luminances
 }
 
+// zxing logs a stack trace for each region with no barcode: its own
+// NotFoundException fails an instanceof check across module copies. A page
+// scan tries hundreds of regions, which put about 170,000 lines into each CI
+// log. Drop only that message.
+const zxingMissWarning = 'MultiFormatReader: non-ReaderException from reader:'
+
+function withoutZxingMissWarnings<T>(run: () => T): T {
+  const warn = console.warn
+  console.warn = (...args: unknown[]) => {
+    if (args[0] === zxingMissWarning) return
+    warn(...args)
+  }
+  try {
+    return run()
+  } finally {
+    console.warn = warn
+  }
+}
+
 function decodeRegion(
   reader: MultiFormatReader,
   png: PNG,
+  full: Uint8ClampedArray,
   left: number,
   top: number,
   width: number,
@@ -82,7 +102,6 @@ function decodeRegion(
 ): string | null {
   const regionWidth = Math.max(1, Math.min(width, png.width - left))
   const regionHeight = Math.max(1, Math.min(height, png.height - top))
-  const full = luminanceFromPng(png)
   const slice = new Uint8ClampedArray(regionWidth * regionHeight)
   for (let y = 0; y < regionHeight; y += 1) {
     const srcStart = (top + y) * png.width + left
@@ -90,7 +109,7 @@ function decodeRegion(
   }
   try {
     const source = new RGBLuminanceSource(slice, regionWidth, regionHeight)
-    const result = reader.decode(new BinaryBitmap(new HybridBinarizer(source)))
+    const result = withoutZxingMissWarnings(() => reader.decode(new BinaryBitmap(new HybridBinarizer(source))))
     return result.getText()
   } catch (error) {
     if (error instanceof NotFoundException) return null
@@ -108,19 +127,20 @@ export async function decodeCode128ValuesFromPdf(pdf: Buffer): Promise<string[]>
   hints.set(DecodeHintType.POSSIBLE_FORMATS, [BarcodeFormat.CODE_128])
   hints.set(DecodeHintType.TRY_HARDER, true)
   reader.setHints(hints)
+  const luminance = luminanceFromPng(png)
 
   const found = new Set<string>()
   const stripHeight = Math.max(16, Math.floor(png.height / 48))
   for (let top = 0; top < png.height; top += Math.max(8, Math.floor(stripHeight / 2))) {
     for (const height of [stripHeight, stripHeight * 2, stripHeight * 3]) {
       if (top + height > png.height) continue
-      const value = decodeRegion(reader, png, 0, top, png.width, height)
+      const value = decodeRegion(reader, png, luminance, 0, top, png.width, height)
       if (value) found.add(value)
     }
   }
   const quarters = [0, Math.floor(png.width * 0.25), Math.floor(png.width * 0.5), Math.floor(png.width * 0.75)]
   for (const left of quarters) {
-    const value = decodeRegion(reader, png, left, 0, Math.floor(png.width * 0.75), png.height)
+    const value = decodeRegion(reader, png, luminance, left, 0, Math.floor(png.width * 0.75), png.height)
     if (value) found.add(value)
   }
   return [...found]
