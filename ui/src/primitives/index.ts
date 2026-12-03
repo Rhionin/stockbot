@@ -18,6 +18,8 @@ export { Group } from './Group';
 export type { GroupProps } from './Group';
 export { Loader } from './Loader';
 export type { LoaderProps } from './Loader';
+export { Modal } from './Modal';
+export type { ModalProps } from './Modal';
 export { PasswordInput } from './PasswordInput';
 export type { PasswordInputProps } from './PasswordInput';
 export { Radio, RadioGroup } from './Radio';

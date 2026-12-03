@@ -19,5 +19,5 @@
     "../ui/src/**/*.ts",
     "../ui/src/**/*.tsx"
   ],
-  "exclude": ["node_modules", "../shared/**/*.test.ts", "../shared/**/*.test.tsx"]
+  "exclude": ["node_modules", "../ui/src/**/*.web.ts", "../ui/src/**/*.web.tsx", "../shared/**/*.test.ts", "../shared/**/*.test.tsx"]
 }
