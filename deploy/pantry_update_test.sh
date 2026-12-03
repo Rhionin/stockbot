@@ -373,6 +373,10 @@ if [[ "$1" == image && "$2" == inspect ]]; then
     exit 0
   fi
   if [[ "$format" == *org.opencontainers.image.revision* ]]; then
+    if [[ "${STUB_REVISION_INSPECT_FAILS:-0}" == 1 ]]; then
+      echo 'Error response from daemon: failed to lookup digest: Unavailable: connection error: desc = "transport: Error while dialing: dial unix /run/containerd/containerd.sock: connect: connection refused"' >&2
+      exit 1
+    fi
     if [[ -n "$tagged_id" ]]; then
       rev=$(tsv_col "$tagged_id" revision || true)
       printf '%s\n' "$rev"
@@ -851,6 +855,7 @@ run_update() {
     STUB_BUMP_STATUS="${STUB_BUMP_STATUS:-}" \
     STUB_INSPECT_STATE="$work/inspect-counts.tsv" \
     STUB_ABSENT_REFS="${STUB_ABSENT_REFS:-}" \
+    STUB_REVISION_INSPECT_FAILS="${STUB_REVISION_INSPECT_FAILS:-0}" \
     PANTRY_DIR="$pantry" \
     PANTRY_SETUP_SKIP_ROOT=1 \
     PANTRY_SETUP_GROUP='' \
@@ -1292,6 +1297,30 @@ lack "$LAST_SEQUENCE" " up -d" "missing label must not run compose up"
 lack "$LAST_SEQUENCE" "--pull never" "missing label must not start a rollback"
 have "$LAST_OUT" "not starting it" "missing label says the image was not started"
 have "$(cat "$unlabeled/.update-rejected-digest")" "ghcr.io/rhionin/pantry@sha256:newpantry" "missing label rejects the new pantry digest"
+
+# A labeled pantry image that Docker cannot inspect (containerd down) is
+# retried, not rejected. The same fixture with inspect working deploys.
+inspect_down=$(mktemp -d)
+prepare_pantry "$inspect_down"
+write_images "$inspect_down/images.tsv" \
+  sha256:newpantry ghcr.io/rhionin/pantry@sha256:newpantry \
+  sha256:runcaddy caddy@sha256:oldcaddy
+STUB_REVISION_INSPECT_FAILS=1
+run_update "$inspect_down"
+unset STUB_REVISION_INSPECT_FAILS
+[[ "$LAST_RC" -ne 0 ]] || fail "an inspect failure should exit non-zero: $LAST_OUT"
+lack "$LAST_SEQUENCE" " up -d" "an inspect failure must not run compose up"
+lack "$LAST_SEQUENCE" "--pull never" "an inspect failure must not start a rollback"
+have "$LAST_OUT" "docker could not inspect ghcr.io/rhionin/pantry" "an inspect failure names docker, not the label"
+have "$LAST_OUT" "containerd.sock: connect: connection refused" "an inspect failure passes on docker's error"
+lack "$LAST_OUT" "has no org.opencontainers.image.revision label" "an inspect failure is not reported as a missing label"
+[[ ! -e "$inspect_down/.update-rejected-digest" ]] || fail "an inspect failure rejected a digest: $(cat "$inspect_down/.update-rejected-digest")"
+STUB_HEALTH_BODY='{"status":"ok"}'
+STUB_BUILD_BODY="{\"commit\":\"${NEW_COMMIT}\"}"
+run_update "$inspect_down"
+unset STUB_HEALTH_BODY STUB_BUILD_BODY
+[[ "$LAST_RC" -eq 0 ]] || fail "the next run after docker recovers should deploy: $LAST_OUT"
+have "$LAST_OUT" "pantry update: healthy, running commit ${NEW_COMMIT}" "the retried image deploys once docker can inspect it"
 
 # Health becomes ok on the third poll. Timeout 0 would stop after the first.
 polled=$(mktemp -d)
