@@ -57,6 +57,14 @@ describe('shared primitives on the web', () => {
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
   });
 
+  it('lets a surface recolor a button through CSS variables, with its variant colors as the fallback', () => {
+    render(<Button variant="light" onPress={() => {}}>Edit</Button>);
+    const button = screen.getByRole('button', { name: 'Edit' });
+    expect(button).toHaveAttribute('data-ui-variant', 'light');
+    expect(button.style.backgroundColor).toMatch(/^var\(--ui-button-bg, var\(--mantine-primary-color-light\)\)$/);
+    expect(screen.getByText('Edit').style.color).toMatch(/^var\(--ui-button-color, /);
+  });
+
   it('labels an alert by its title and describes it by its message', () => {
     render(
       <Alert color="blue" title="Opening inventory">

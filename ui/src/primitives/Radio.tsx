@@ -11,7 +11,7 @@ import {
   type ReactNode,
 } from 'react';
 import { Pressable, Text as NativeText, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
-import { focusRingProps, useDomEvent, useTheme, webHookProps, webStyle } from '../theme';
+import { focusRingProps, useDomAttributes, useDomEvent, useTheme, webHookProps, webStyle } from '../theme';
 import type { SizeKey } from '../theme/themeVars';
 import { RadioDot } from './RadioDot';
 import { FieldLabel } from './TextInput';
@@ -114,9 +114,17 @@ export function Radio({ value, label, size = 'sm', disabled = false, touch = fal
   useLayoutEffect(() => register?.(value), [register, value]);
 
   const checked = group?.value === value;
-  const select = () => {
-    if (!disabled) group?.onChange(value);
-  };
+  // react-native-web hands a Pressable its press config in a passive effect, so a press
+  // right after a state change can see stale props. Read the latest from a ref instead.
+  const latest = useRef({ disabled, value, onChange: group?.onChange });
+  useLayoutEffect(() => {
+    latest.current = { disabled, value, onChange: group?.onChange };
+  });
+  const select = useCallback(() => {
+    const current = latest.current;
+    if (!current.disabled) current.onChange?.(current.value);
+  }, []);
+  useDomAttributes(circleRef, { 'aria-disabled': disabled ? 'true' : undefined });
   const circle = theme.rem(CIRCLE[size]);
   const dot = theme.rem(DOT[size]);
   const lineHeight = theme.rem(LABEL_LINE[size]);
@@ -130,7 +138,6 @@ export function Radio({ value, label, size = 'sm', disabled = false, touch = fal
       <Pressable
         tabIndex={-1}
         role="none"
-        disabled={disabled}
         onPress={() => {
           select();
           circleRef.current?.focus?.();
@@ -149,7 +156,6 @@ export function Radio({ value, label, size = 'sm', disabled = false, touch = fal
           role="radio"
           aria-checked={checked}
           aria-labelledby={labelId}
-          disabled={disabled}
           tabIndex={disabled ? -1 : group?.tabbable === value ? 0 : -1}
           onPress={select}
           {...focusRingProps()}

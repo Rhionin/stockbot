@@ -96,7 +96,7 @@ describe('ScanEntryCard stock-out review', () => {
     fireEvent.click(within(card).getByRole('button', { name: 'More' }));
     expect(within(card).getByRole('button', { name: 'Remove' })).toBeInTheDocument();
     const checkbox = within(card).getByRole('checkbox', { name: 'Select scan for batch approval' });
-    expect(checkbox).toBeDisabled();
+    expect(checkbox).toHaveAttribute('aria-disabled', 'true');
     expect(checkbox).toHaveAttribute('aria-describedby', within(card).getByText('The app shows none on hand. If you had 2 anyway, this adds them and takes them out in one step.').id);
     expect(screen.queryByLabelText('Expiration date')).not.toBeInTheDocument();
   });

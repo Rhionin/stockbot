@@ -98,10 +98,6 @@
   gap: 0.45rem 0.6rem;
 }
 
-.qr-scan-actions .mantine-Button-root {
-  min-height: 2.25rem;
-}
-
 .qr-scan-error {
   flex-basis: 100%;
   margin: 0.15rem 0 0;
