@@ -65,6 +65,7 @@ function PaceBlock({ view }: { view: HistoryView }) {
           <p className="history-pace-note">Two uses, at least a week apart, set the days between uses.</p>
         </div>
       )}
+      <p className="history-pace-note">Shopping uses a separate pace that needs more history. Until it has enough, it may replace what you use.</p>
       <p className="history-support">{onHandLabel(view.onHand)}</p>
       {view.pace.daysLeftKnown && view.onHand > 0 && (
         <p className="history-support">{daysLeftLabel(view.pace.daysLeft ?? 0)}</p>
