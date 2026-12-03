@@ -106,7 +106,7 @@ React Native Web's `TextInput` does not forward `name` or `required`, and a brow
 
 ## Known gaps
 
-- Not yet on device: native rendering is type-checked, not run. The Android shell is a later, separate decision (ADR-004).
+- Not yet on device: native rendering is type-checked (`frontend/tsconfig.native.json`, part of `npx tsc -b`, resolves each primitive to its native twin), not run. `sharedUi/colorLiteralRatchet.test.ts` keeps hex and `rgba()` literals out of `ui/`. The Android shell is a later, separate decision (ADR-004).
 - Primitives still missing for the next slices: number input, select, segmented control, switch, tabs, and table. `RulePicker` (a drawer with a select) waits for the select; `AppMenu` waits for the shell (burger and indicator).
 - The sign-in pages' shells (`main`, card, logo, gradient) are still web CSS; Android needs its own container around the shared form.
 - Native stand-ins: the password toggle shows the words Show/Hide on native, and the radio dot is a view. An icon choice belongs with the Android shell decision.
