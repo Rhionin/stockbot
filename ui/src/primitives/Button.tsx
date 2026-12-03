@@ -159,7 +159,7 @@ export function Button({
       ) : null}
       <View style={[inner, loading ? hiddenInner : null]}>
         {leftSection ? <View style={[section, { marginRight: theme.length('--mantine-spacing-xs') }]}>{leftSection}</View> : null}
-        {typeof children === 'string' || typeof children === 'number' ? (
+        {isTextLabel(children) ? (
           <NativeText style={[labelBase, labelInk]}>{children}</NativeText>
         ) : (
           // Composed content (a spinner, a label pair): the label box without a text
@@ -170,6 +170,14 @@ export function Button({
       </View>
     </Pressable>
   );
+}
+
+// `Confirm {count}` arrives as ['Confirm ', 3]. It is still one label; in a
+// View its parts would be bare text nodes, which react-native-web warns about
+// and native refuses to render.
+function isTextLabel(children: ReactNode): boolean {
+  const isText = (child: ReactNode) => typeof child === 'string' || typeof child === 'number';
+  return isText(children) || (Array.isArray(children) && children.length > 0 && children.every(isText));
 }
 
 const buttonBase = [
