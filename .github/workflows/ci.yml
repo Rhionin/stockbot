@@ -226,6 +226,12 @@ jobs:
           python3 scripts/check_workflow_path_filters_test.py
           python3 scripts/ci_areas_test.py
 
+      - name: Browser setup recovery contract
+        run: python3 scripts/ci_browser_setup_test.py
+
+      - name: CI setup metrics collector
+        run: python3 scripts/ci_setup_metrics_test.py
+
   frontend:
     name: Frontend tests and linting
     needs: changes
@@ -293,7 +299,7 @@ jobs:
         run: npm ci
 
       - name: Install Poppler (pdftoppm for print ruler e2e)
-        run: sudo apt-get update && sudo apt-get install -y poppler-utils
+        run: bash ../scripts/ci-browser-setup.sh poppler
 
       - name: Cache Playwright browsers
         id: playwright-cache
@@ -304,11 +310,11 @@ jobs:
 
       - name: Install Playwright browsers
         if: steps.playwright-cache.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps chromium
+        run: bash ../scripts/ci-browser-setup.sh chromium
 
       - name: Install Playwright browser system dependencies
         if: steps.playwright-cache.outputs.cache-hit == 'true'
-        run: npx playwright install-deps chromium
+        run: bash ../scripts/ci-browser-setup.sh chromium-deps
 
       - name: Build server binary
         run: go build -o ../bin/stockbot-server ../cmd/server
@@ -421,12 +427,12 @@ jobs:
       - name: Install Playwright browsers
         if: env.E2E_AREA == 'true' && steps.playwright-cache.outputs.cache-hit != 'true'
         working-directory: frontend
-        run: npx playwright install --with-deps chromium
+        run: bash ../scripts/ci-browser-setup.sh chromium
 
       - name: Install Playwright browser system dependencies
         if: env.E2E_AREA == 'true' && steps.playwright-cache.outputs.cache-hit == 'true'
         working-directory: frontend
-        run: npx playwright install-deps chromium
+        run: bash ../scripts/ci-browser-setup.sh chromium-deps
 
       - name: Build server binary
         if: env.E2E_AREA == 'true'

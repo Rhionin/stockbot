@@ -7,10 +7,13 @@ read. Dropping the re-include line for it in ci_areas.py fails that case.
 
 from __future__ import annotations
 
+import re
 import subprocess
 import sys
 import unittest
 from pathlib import Path
+
+import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ci_areas  # noqa: E402
@@ -76,9 +79,28 @@ class CiAreasTest(unittest.TestCase):
     def test_shared_fixtures_run_every_reader(self) -> None:
         self.assertEqual(running("testdata/scenarios/a.trace.json"), {"go", "frontend", "e2e", "deploy_tests", "firmware"})
 
+    def test_browser_setup_script_runs_e2e(self) -> None:
+        self.assertIn("e2e", running("scripts/ci-browser-setup.sh"))
+
     def test_coverage_script_runs_go(self) -> None:
         self.assertIn("go", running("scripts/test-coverage.sh"))
         self.assertNotIn("go", running("scripts/wait-for-checks.sh"))
+
+    def test_every_script_a_gated_job_runs_is_in_its_area(self) -> None:
+        # A job gated on an area must run when a script it calls changes.
+        ci = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))
+        checked = 0
+        for job_id, job in ci["jobs"].items():
+            gates = set(re.findall(r"needs\.changes\.outputs\.(\w+)", str(job.get("if", ""))))
+            if not gates:
+                continue
+            text = yaml.safe_dump(job.get("steps", []))
+            for script in set(re.findall(r"(?:\.\./)?scripts/[A-Za-z0-9_.-]+", text)):
+                path = script.removeprefix("../")
+                runs = gates & running(path)
+                self.assertTrue(runs, f"{job_id} runs {path}, but a change to it runs none of {sorted(gates)}")
+                checked += 1
+        self.assertGreater(checked, 0)
 
     def test_firmware_list_is_the_firmware_workflow_filter(self) -> None:
         self.assertIn("firmware/rust/**", ci_areas.areas()["firmware"])

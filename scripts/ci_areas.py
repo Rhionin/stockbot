@@ -92,6 +92,7 @@ STATIC_AREAS: dict[str, list[str]] = {
         "!docs/**",
         "!deploy/**",
         "!scripts/**",
+        "scripts/ci-browser-setup.sh",
         "!firmware/**",
         "!**/*.md",
         "!**/*_test.go",

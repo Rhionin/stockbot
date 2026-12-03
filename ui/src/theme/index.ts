@@ -2,6 +2,8 @@ export {
   ColorSchemeContext,
   focusRingProps,
   InheritedColorProvider,
+  useDomAttributes,
+  useDomEvent,
   useTheme,
   webHookProps,
   webOr,

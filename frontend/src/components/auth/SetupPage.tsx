@@ -1,8 +1,13 @@
-import { useState, type FormEvent } from 'react';
-import { Alert, Anchor, Button, PasswordInput, Stack, Text, TextInput, Title } from '@mantine/core';
+import { useState } from 'react';
+import { Alert, Anchor, Button, Form, PasswordInput, Stack, Text, TextInput, Title } from '@stockbot/ui/primitives';
+import { webStyle } from '@stockbot/ui/theme';
 import { PASSWORD_TOO_SHORT, hostedErrorSentence, inlineFailure } from '@stockbot/shared/contract';
 import { ApiError, getLiveConfig, submitSetup } from '../../api/client';
+import { loginBrand, loginLede } from './loginStyles';
 import './LoginPage.css';
+
+// The sign-in link after setup is a 44px-tall touch target.
+const readyLink = [{ minHeight: 44 }, webStyle({ display: 'inline-flex', alignItems: 'center' })];
 
 export const SetupPage = () => {
   const [setupCode, setSetupCode] = useState('');
@@ -15,8 +20,7 @@ export const SetupPage = () => {
   const [signInHref, setSignInHref] = useState('/');
   const [pending, setPending] = useState(false);
 
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const submit = async () => {
     if (password.length < 10) {
       setError(PASSWORD_TOO_SHORT);
       return;
@@ -49,33 +53,33 @@ export const SetupPage = () => {
   return (
     <main className="login-screen">
       <section className="login-card" aria-labelledby="setup-title">
-        <Title id="setup-title" className="login-brand" order={1} size="h2">Set up Stockbot</Title>
-        <Text className="login-lede">
+        <Title id="setup-title" order={1} size="h2" ta="center" style={loginBrand}>Set up Stockbot</Title>
+        <Text ta="center" lh={1.45} style={loginLede}>
           {recover
             ? 'Enter the recovery code from the server, then choose a new password.'
             : 'Enter the setup code from the server, then create the admin account.'}
         </Text>
         {ready !== '' ? (
-          <Stack className="login-ready" gap="sm" align="center">
+          <Stack gap="sm" align="center" style={{ marginTop: 28 }}>
             <Text role="status" ta="center">{ready}</Text>
-            <Anchor href={signInHref}>Sign in</Anchor>
+            <Anchor href={signInHref} fw={700} style={readyLink}>Sign in</Anchor>
           </Stack>
         ) : (
-          <form aria-label="Setup" onSubmit={(event) => { void submit(event); }}>
+          <Form aria-label="Setup" onSubmit={() => { void submit(); }}>
             <Stack gap="sm">
               {error !== '' && <Alert color="red" variant="light" role="alert">{error}</Alert>}
-              <TextInput label="Setup code" value={setupCode} onChange={(event) => setSetupCode(event.currentTarget.value)} required disabled={pending} />
+              <TextInput label="Setup code" value={setupCode} onChangeText={setSetupCode} required disabled={pending} />
               {!recover && (
-                <TextInput label="Name" value={name} onChange={(event) => setName(event.currentTarget.value)} required disabled={pending} />
+                <TextInput label="Name" value={name} onChangeText={setName} required disabled={pending} />
               )}
-              <TextInput label="Email" type="email" value={email} onChange={(event) => setEmail(event.currentTarget.value)} required disabled={pending} autoComplete="username" />
-              <PasswordInput label={recover ? 'New password' : 'Password'} value={password} onChange={(event) => setPassword(event.currentTarget.value)} required disabled={pending} />
-              <Button type="submit" loading={pending}>Save account</Button>
-              <Button type="button" variant="subtle" onClick={() => setRecover((current) => !current)}>
+              <TextInput label="Email" type="email" value={email} onChangeText={setEmail} required disabled={pending} autoComplete="username" />
+              <PasswordInput label={recover ? 'New password' : 'Password'} value={password} onChangeText={setPassword} required disabled={pending} />
+              <Button submit loading={pending}>Save account</Button>
+              <Button variant="subtle" onPress={() => setRecover((current) => !current)}>
                 {recover ? 'This is a first account' : 'I already have an account'}
               </Button>
             </Stack>
-          </form>
+          </Form>
         )}
       </section>
     </main>
