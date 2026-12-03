@@ -1,4 +1,4 @@
-import { Badge, Stack, Text } from '@mantine/core';
+import { Badge, Stack, Text } from '@stockbot/ui/primitives';
 import type { OffListRow } from '@stockbot/shared/types';
 import type { ShoppingGroupTargetLike } from '@stockbot/shared/shoppingRestockGate';
 import {
@@ -51,11 +51,11 @@ export function ZeroForTripStatusBlock({
   const showNudge = nudge != null && shouldShowZeroForTripNudge(line, restock, groups);
 
   return (
-    <Stack gap="xs" className="zero-for-trip-status-block">
-      <Badge variant="light" className="zero-for-trip-status-label">
+    <Stack gap="xs">
+      <Badge variant="light">
         {ZERO_FOR_TRIP_STATUS_LABEL}
       </Badge>
-      <Text size="sm" className="zero-for-trip-status-sentence">
+      <Text size="sm">
         {sentence}
       </Text>
       {changeAmount != null && (

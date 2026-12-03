@@ -71,10 +71,6 @@
   background: var(--accent-bg);
 }
 
-.cart-reset-note {
-  color: var(--mantine-color-dimmed);
-}
-
 .stock-note--full {
   color: var(--stock-full-ink);
 }
@@ -502,10 +498,6 @@ code {
   overflow-wrap: anywhere;
 }
 
-.scan-batch-approve {
-  flex: none;
-}
-
 .scan-entry-layout {
   display: grid;
   grid-template-columns: auto auto minmax(0, 1fr);
@@ -601,7 +593,7 @@ code {
   width: 100%;
 }
 
-.scan-entry-list--flat > .processing-scan-card {
+.scan-entry-list--flat > [data-ui~='processing-scan-card'] {
   margin: 6px 0;
 }
 
@@ -648,7 +640,7 @@ code {
     padding: 8px 10px 10px;
   }
 
-  .processing-scan-card {
+  [data-ui~='processing-scan-card'] {
     max-width: 32rem;
   }
 }
@@ -1008,11 +1000,6 @@ code {
   align-self: stretch;
 }
 
-.processing-scan-card .mantine-Title-root {
-  font-size: 0.92rem;
-  line-height: 1.25;
-}
-
 /* iOS sizes a <video> from its intrinsic frame and ignores max-height, which
    used to cover the scan queue. The wrapper owns the height; the picture fills it. */
 .camera-preview {
@@ -1117,7 +1104,7 @@ code {
 }
 
 .scan-entry-card--just-captured,
-.processing-scan-card--just-captured {
+[data-ui~='processing-scan-card--just-captured'] {
   outline: 3px solid var(--stock-full);
   animation: scan-entry-captured-flash 1.2s ease-out;
 }
@@ -1258,7 +1245,7 @@ code {
 @media (prefers-reduced-motion: reduce) {
   .camera-preview-flash,
   .scan-entry-card--just-captured,
-  .processing-scan-card--just-captured {
+  [data-ui~='processing-scan-card--just-captured'] {
     animation: none;
   }
 }
