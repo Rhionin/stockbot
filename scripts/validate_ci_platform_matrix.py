@@ -15,7 +15,7 @@ CI_PATH = ROOT / ".github/workflows/ci.yml"
 RELEASE_PATH = ROOT / ".github/workflows/release.yml"
 
 REQUIRED_PUBLISH_NEEDS = frozenset(
-    {"go", "frontend", "shell", "e2e", "denver", "denver-go", "watch-worker", "firmware"}
+    {"go", "frontend", "shell", "deploy-tests", "e2e", "denver", "denver-go", "watch-worker", "firmware"}
 )
 FORBIDDEN_PUBLISH_NEEDS = frozenset(
     {"go-build-linux", "go-build-macos", "go-build-windows", "go-build-all-platforms"}
