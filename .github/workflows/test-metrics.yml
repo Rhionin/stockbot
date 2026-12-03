@@ -320,7 +320,9 @@ jobs:
   comment:
     name: Sticky pull request comment
     needs: [script-tests, pin, measure-head, measure-base]
-    if: always() && github.event_name == 'pull_request'
+    # A run cancelled by a newer push must not overwrite the comment with
+    # "could not be computed"; the newer run posts the result.
+    if: ${{ !cancelled() && github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     continue-on-error: true
     permissions:
