@@ -401,10 +401,7 @@ jobs:
 
       - name: Run Go tests
         if: env.GO_AREA == 'true'
-        # Passing packages print one line each; show only what failed.
-        run: |
-          set -o pipefail
-          go test ./... 2>&1 | { grep -vE '^(ok|\?) ' || true; }
+        run: go test ./...
 
       - name: Install dependencies
         if: env.FRONTEND_AREA == 'true' || env.E2E_AREA == 'true'

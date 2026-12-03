@@ -247,13 +247,13 @@ class WorkflowContractTests(unittest.TestCase):
                 if "ci-browser-setup.sh" in step.get("run", ""):
                     wrapped[(job_id, step["name"])] = step
         expected = {
-            ("e2e", "Install Poppler (pdftoppm for print ruler e2e)"): "poppler",
-            ("e2e", "Install Playwright browsers"): "chromium",
-            ("e2e", "Install Playwright browser system dependencies"): "chromium-deps",
+            ("e2e-shard", "Install Poppler (pdftoppm for print ruler e2e)"): "poppler",
+            ("e2e-shard", "Install Playwright browsers"): "chromium",
+            ("e2e-shard", "Install Playwright browser system dependencies"): "chromium-deps",
             ("denver", "Install Playwright browsers"): "chromium",
             ("denver", "Install Playwright browser system dependencies"): "chromium-deps",
         }
-        contract = wrapped.pop(("shell", "Browser setup recovery contract"))
+        contract = next(s for s in jobs["shell"]["steps"] if s.get("name") == "Browser setup recovery contract")
         self.assertIn("python3 scripts/ci_browser_setup_test.py", contract["run"])
         self.assertEqual(set(wrapped), set(expected))
         for key, mode in expected.items():
@@ -261,22 +261,25 @@ class WorkflowContractTests(unittest.TestCase):
             self.assertEqual(step["run"], f"bash ../scripts/ci-browser-setup.sh {mode}")
             if key[0] == "denver":
                 self.assertEqual(step["working-directory"], "frontend")
+            # Denver runs each step only when its area changed.
+            gate = "env.E2E_AREA == 'true' && " if key[0] == "denver" else ""
             if mode == "chromium":
-                self.assertEqual(step["if"], "steps.playwright-cache.outputs.cache-hit != 'true'")
+                self.assertEqual(step["if"], gate + "steps.playwright-cache.outputs.cache-hit != 'true'")
             if mode == "chromium-deps":
-                self.assertEqual(step["if"], "steps.playwright-cache.outputs.cache-hit == 'true'")
-        self.assertEqual(jobs["e2e"]["defaults"]["run"]["working-directory"], "frontend")
+                self.assertEqual(step["if"], gate + "steps.playwright-cache.outputs.cache-hit == 'true'")
+        self.assertEqual(jobs["e2e-shard"]["defaults"]["run"]["working-directory"], "frontend")
 
     def test_test_commands_remain_direct_and_unchanged(self):
         jobs = load_workflow(ROOT / ".github/workflows/ci.yml")["jobs"]
         expected = {
             ("denver", "Run Go tests"): "go test ./...",
-            ("denver", "Run Vitest"): "npx vitest --run",
+            ("denver", "Run Vitest"): "npx vitest --run --reporter=dot",
             ("denver", "Run shopping-list e2e"): "npx playwright test e2e/shopping-list.spec.ts",
-            ("e2e", "Run contrast-a11y then shopping-list in order"):
+            ("e2e-shard", "Run contrast-a11y then shopping-list in order"):
                 "npx playwright test e2e/contrast-a11y.spec.ts e2e/shopping-list.spec.ts --workers=1",
-            ("e2e", "Run Playwright e2e tests"):
-                r"npx playwright test $(ls e2e/*.spec.ts | grep -Ev 'e2e/(contrast-a11y|shopping-list)\.spec\.ts')",
+            ("e2e-shard", "Run Playwright e2e shard ${{ matrix.shard }}"):
+                r"npx playwright test $(ls e2e/*.spec.ts | grep -Ev 'e2e/(contrast-a11y|shopping-list)\.spec\.ts')"
+                ' --shard="$SHARD"',
         }
         for (job_id, name), command in expected.items():
             step = next(step for step in jobs[job_id]["steps"] if step["name"] == name)
