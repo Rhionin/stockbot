@@ -5,6 +5,7 @@ mod barcode;
 pub mod bmi270;
 mod button_hold_tracker;
 pub mod buttons;
+pub mod diagnostics;
 mod captive_portal;
 mod device_hal;
 mod display_model;

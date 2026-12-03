@@ -16,6 +16,7 @@ pub enum UiScreen {
     S3ScanResult,
     S4UnknownBarcode,
     S5OfflineBuffered,
+    S8OfflineSent,
     S6DockReminder,
     S7HardError,
     S7OfflineBufferRefused,
@@ -550,6 +551,15 @@ pub fn build_display_model(in_val: &DisplayModelInput) -> DisplayBands {
             out.band2_line2 = format_band2_barcode_keep_end(&in_val.last_scan.barcode);
             out.band3 = format!("{} waiting to send", in_val.offline_queue_count);
             out.audio = AudioCue::ScanBeepLowTick;
+            return out;
+        }
+        UiScreen::S8OfflineSent => {
+            out.band1 = direction_band_label(in_val.active_direction).to_string();
+            if in_val.active_direction == Direction::StockIn { style_band1(&mut out, "#0D9488", 0xFFFF); }
+            else { style_band1(&mut out, "#F59E0B", 0x2104); }
+            out.band2_line1 = "Saved scans sent".to_string();
+            out.band3 = "0 waiting to send".to_string();
+            out.audio = AudioCue::Silent;
             return out;
         }
         UiScreen::S4UnknownBarcode => {

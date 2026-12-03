@@ -57,6 +57,7 @@ use stockbot_scanner_core::buttons::{self, ButtonPoller};
 use stockbot_scanner_core::{
     fw_target, ClockHal, MemoryRingStorage, RingBuffer, ScannerController,
 };
+use stockbot_scanner_core::diagnostics::DiagnosticCode;
 
 /// TLS handshakes need more stack than the main task has.
 const CONTROLLER_STACK_BYTES: usize = 32 * 1024;
@@ -240,6 +241,15 @@ fn run() -> Result<(), esp_idf_svc::sys::EspError> {
     // The AtomS3 runs from USB and has no battery gauge.
     #[cfg(not(any(feature = "sticks3_u173", feature = "sticks3_u173_uart")))]
     let mut power = bench::FixedPower;
+    let fault_signals = stockbot_scanner_core::diagnostics::FaultSignals::default();
+    #[cfg(any(feature = "sticks3_u173", feature = "atoms3lite_u173_bench"))]
+    scanner.set_fault_signals(fault_signals.clone());
+    #[cfg(any(feature = "sticks3_u173", feature = "sticks3_u173_uart"))]
+    {
+        display.set_fault_signals(fault_signals.clone());
+        power.set_fault_signals(fault_signals.clone());
+        imu.set_fault_signals(fault_signals.clone());
+    }
     let mut portal = captive_portal::EspCaptivePortal::new(radio);
     // RAM only until #469 puts the offline ring in flash.
     let mut ring = RingBuffer::new(MemoryRingStorage::default());
@@ -256,6 +266,8 @@ fn run() -> Result<(), esp_idf_svc::sys::EspError> {
         &mut ring,
     );
     controller.set_hub_version(env!("CARGO_PKG_VERSION"));
+    controller.set_fault_signals(fault_signals);
+    controller.set_reset_reason(reset_diagnostic(esp_idf_svc::hal::reset::ResetReason::get()));
     // std seeds `RandomState` from the hardware RNG on ESP-IDF.
     let nonce = std::hash::RandomState::new().build_hasher().finish() as u32;
     controller.begin(clock.now_ms(), nonce, &mac);
@@ -293,5 +305,27 @@ fn run() -> Result<(), esp_idf_svc::sys::EspError> {
         #[cfg(any(feature = "sticks3_u173", feature = "sticks3_u173_uart"))]
         speaker.borrow_mut().tick();
         std::thread::sleep(LOOP_PERIOD);
+    }
+}
+
+fn reset_diagnostic(reason: esp_idf_svc::hal::reset::ResetReason) -> DiagnosticCode {
+    use esp_idf_svc::hal::reset::ResetReason as R;
+    match reason {
+        R::PowerOn => DiagnosticCode::ResetPowerOn,
+        R::ExternalPin => DiagnosticCode::ResetExternal,
+        R::Software => DiagnosticCode::ResetSoftware,
+        R::Panic => DiagnosticCode::ResetPanic,
+        R::InterruptWatchdog => DiagnosticCode::ResetInterruptWatchdog,
+        R::TaskWatchdog => DiagnosticCode::ResetTaskWatchdog,
+        R::Watchdog => DiagnosticCode::ResetWatchdog,
+        R::DeepSleep => DiagnosticCode::ResetDeepSleep,
+        R::Brownout => DiagnosticCode::ResetBrownout,
+        R::Sdio => DiagnosticCode::ResetSdio,
+        R::USBPeripheral => DiagnosticCode::ResetUsb,
+        R::JTAG => DiagnosticCode::ResetJtag,
+        R::EfuseError => DiagnosticCode::ResetEfuse,
+        R::PowerGlitch => DiagnosticCode::ResetPowerGlitch,
+        R::CPULockup => DiagnosticCode::ResetCpuLockup,
+        R::Unknown => DiagnosticCode::ResetUnknown,
     }
 }

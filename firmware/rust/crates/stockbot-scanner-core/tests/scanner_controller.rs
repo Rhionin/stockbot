@@ -3311,6 +3311,18 @@ fn review723_scan_during_flush_backoff_saves_and_shows_s5_without_http() {
             "no network call during backoff"
         );
         assert!(client_rc.borrow().send_order.is_empty());
+
+        client_rc.borrow_mut().next_scan = HttpCallResult {
+            transport_ok: true,
+            http_status: 200,
+            body: r#"{"results":[{"id":"s-1-1-0","status":"created"},{"id":"s-1-2-200","status":"created"}]}"#.to_owned(),
+            retry_after: None,
+        };
+        controller.tick(1_000);
+        assert_eq!(ring.count(), 0);
+        assert_eq!(controller.ui_screen(), UiScreen::S8OfflineSent);
+        assert_eq!(display.last.band2_line1, "Saved scans sent");
+        assert_eq!(display.last.band3, "0 waiting to send");
     }
     assert_eq!(ring.count(), 2, "scan is saved before the gate is checked");
     assert_eq!(display.last.band2_line1, "Saved offline");

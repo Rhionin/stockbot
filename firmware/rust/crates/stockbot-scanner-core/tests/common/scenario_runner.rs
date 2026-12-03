@@ -71,6 +71,7 @@ fn ui_screen_str(s: UiScreen) -> &'static str {
         UiScreen::S3ScanResult => "S3_ScanResult",
         UiScreen::S4UnknownBarcode => "S4_UnknownBarcode",
         UiScreen::S5OfflineBuffered => "S5_OfflineBuffered",
+        UiScreen::S8OfflineSent => "S8_OfflineSent",
         UiScreen::S6DockReminder => "S6_DockReminder",
         UiScreen::S7HardError => "S7_HardError",
         UiScreen::S7OfflineBufferRefused => "S7_OfflineBufferRefused",

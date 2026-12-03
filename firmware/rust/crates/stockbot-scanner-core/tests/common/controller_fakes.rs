@@ -132,9 +132,10 @@ impl NvsStore for MockNvs {
         self.stockbot_strings.get(key).cloned()
     }
 
-    fn stockbot_set_str(&mut self, key: &str, value: &str) {
+    fn stockbot_set_str(&mut self, key: &str, value: &str) -> bool {
         self.stockbot_strings
             .insert(key.to_owned(), value.to_owned());
+        true
     }
 
     fn stockbot_remove(&mut self, key: &str) {
@@ -463,10 +464,11 @@ impl DeviceClient for MockClient {
         queued: usize,
         battery_pct: i32,
         charging: bool,
+        diagnostics: &[crate::diagnostics::DiagnosticEvent],
         out: &mut HeartbeatParsed,
     ) -> HttpCallResult {
         self.send_heartbeat_calls += 1;
-        self.last_heartbeat_body = build_heartbeat_request_json(
+        self.last_heartbeat_body = crate::protocol_json::build_heartbeat_request_json_with_diagnostics(
             hub_version,
             boot_id,
             uptime_s,
@@ -474,6 +476,7 @@ impl DeviceClient for MockClient {
             battery_pct,
             charging,
             true,
+            diagnostics,
         );
         let scripted = self.pop_hb();
         if !stockbot_scanner_core::parse_heartbeat_response_json(
@@ -551,6 +554,7 @@ impl DeviceClient for SharedMockClient {
         queued: usize,
         battery_pct: i32,
         charging: bool,
+        diagnostics: &[crate::diagnostics::DiagnosticEvent],
         out: &mut HeartbeatParsed,
     ) -> HttpCallResult {
         self.0.borrow_mut().send_heartbeat(
@@ -560,6 +564,7 @@ impl DeviceClient for SharedMockClient {
             queued,
             battery_pct,
             charging,
+            diagnostics,
             out,
         )
     }
@@ -592,8 +597,8 @@ impl NvsStore for SharedMockNvs {
         self.0.borrow().stockbot_get_str(key)
     }
 
-    fn stockbot_set_str(&mut self, key: &str, value: &str) {
-        self.0.borrow_mut().stockbot_set_str(key, value);
+    fn stockbot_set_str(&mut self, key: &str, value: &str) -> bool {
+        self.0.borrow_mut().stockbot_set_str(key, value)
     }
 
     fn stockbot_remove(&mut self, key: &str) {

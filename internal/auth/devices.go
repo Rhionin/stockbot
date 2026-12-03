@@ -165,6 +165,23 @@ type DeviceView struct {
 	CommitMode              string  `json:"commitMode"`
 	BatteryPct              *int    `json:"batteryPct,omitempty"`
 	Charging                *bool   `json:"charging,omitempty"`
+	Diagnostics             []DeviceDiagnostic `json:"diagnostics,omitempty"`
+}
+
+// DeviceDiagnostic is a bounded, privacy-safe firmware event.
+type DeviceDiagnostic struct {
+	ID         string `json:"id"`
+	BootID     string `json:"bootId"`
+	Code       string `json:"code"`
+	UptimeS    int    `json:"uptimeS"`
+	ReceivedAt string `json:"receivedAt"`
+}
+
+type DeviceDiagnosticInput struct {
+	ID      string `json:"id"`
+	BootID  string `json:"bootId"`
+	Code    string `json:"code"`
+	UptimeS int    `json:"uptimeS"`
 }
 
 // PairedDevice is the one-time token from pairing complete.
@@ -228,6 +245,73 @@ type Heartbeat struct {
 	Rollback    bool
 	BatteryPct  *int
 	Charging    *bool
+}
+
+// ReceiveDeviceDiagnostics stores bounded event codes only; scan data and secrets are never accepted.
+func (s *Service) ReceiveDeviceDiagnostics(ctx context.Context, p Principal, events []DeviceDiagnosticInput) error {
+	if len(events) > 4 {
+		return validation()
+	}
+	allowed := map[string]bool{
+		"reset_power_on": true, "reset_external": true, "reset_software": true, "reset_panic": true,
+		"reset_interrupt_watchdog": true, "reset_task_watchdog": true, "reset_watchdog": true,
+		"reset_deep_sleep": true, "reset_brownout": true, "reset_unknown": true, "reset_sdio": true,
+		"reset_usb": true, "reset_jtag": true, "reset_efuse": true, "reset_power_glitch": true,
+		"reset_cpu_lockup": true, "scanner_i2c": true, "power_i2c": true, "display_init": true,
+		"display_transfer": true, "speaker_init": true, "speaker_transfer": true, "imu_init": true,
+		"imu_read": true,
+	}
+	for _, e := range events {
+		if e.ID == "" || len(e.ID) > 96 || e.BootID == "" || len(e.BootID) > 48 ||
+			e.UptimeS < 0 || !allowed[e.Code] || !safeDiagnosticID(e.ID) || !safeDiagnosticID(e.BootID) {
+			return validation()
+		}
+	}
+	if len(events) == 0 {
+		return nil
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return AsError(err)
+	}
+	defer tx.Rollback()
+	added := false
+	for _, e := range events {
+		res, err := tx.ExecContext(ctx, `INSERT INTO device_diagnostics(household_id,device_id,event_id,boot_id,code,uptime_s,received_at)
+			VALUES(?,?,?,?,?,?,?) ON CONFLICT(device_id,event_id) DO NOTHING`,
+			p.HouseholdID, p.DeviceID, e.ID, e.BootID, e.Code, e.UptimeS, stamp(s.clock()))
+		if err != nil {
+			return AsError(err)
+		}
+		n, _ := res.RowsAffected()
+		added = added || n > 0
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM device_diagnostics WHERE device_id=? AND event_id NOT IN
+		(SELECT event_id FROM device_diagnostics WHERE device_id=? ORDER BY received_at DESC LIMIT 100)`, p.DeviceID, p.DeviceID); err != nil {
+		return AsError(err)
+	}
+	if added {
+		if err := changes.Bump(ctx, tx, p.HouseholdID, changes.ScopeDevices); err != nil {
+			return AsError(err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return AsError(err)
+	}
+	if added && s.hints != nil {
+		s.hints.PublishHint(p.HouseholdID, "devices")
+	}
+	return nil
+}
+
+func safeDiagnosticID(value string) bool {
+	for i := 0; i < len(value); i++ {
+		b := value[i]
+		if !(b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z' || b >= '0' && b <= '9' || b == '-' || b == '_') {
+			return false
+		}
+	}
+	return true
 }
 
 func (s *Service) StartPairing(ctx context.Context, userID, householdID string) (PairingCode, error) {
@@ -463,7 +547,37 @@ func (s *Service) ListDevices(ctx context.Context, userID, householdID string) (
 		d.QueuedScans = &q
 		out = append(out, d)
 	}
-	return out, AsError(rows.Err())
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return nil, AsError(err)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, AsError(err)
+	}
+	diagRows, err := s.db.QueryContext(ctx, `SELECT device_id,event_id,boot_id,code,uptime_s,received_at FROM device_diagnostics WHERE household_id=? ORDER BY received_at DESC`, householdID)
+	if err != nil {
+		return nil, AsError(err)
+	}
+	defer diagRows.Close()
+	counts := map[string]int{}
+	for diagRows.Next() {
+		var deviceID string
+		var d DeviceDiagnostic
+		if err := diagRows.Scan(&deviceID, &d.ID, &d.BootID, &d.Code, &d.UptimeS, &d.ReceivedAt); err != nil {
+			return nil, AsError(err)
+		}
+		if counts[deviceID] >= 5 {
+			continue
+		}
+		for i := range out {
+			if out[i].ID == deviceID {
+				out[i].Diagnostics = append(out[i].Diagnostics, d)
+				counts[deviceID]++
+				break
+			}
+		}
+	}
+	return out, AsError(diagRows.Err())
 }
 
 func (s *Service) RenameDevice(ctx context.Context, userID, householdID, deviceID, label string) (DeviceView, error) {

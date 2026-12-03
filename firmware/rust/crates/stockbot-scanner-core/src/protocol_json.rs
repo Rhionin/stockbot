@@ -79,6 +79,7 @@ impl Default for ParsedDeviceScanResponse {
 pub struct HeartbeatParsed {
     pub config: DeviceHubConfigParsed,
     pub rotated_device_token: Option<String>,
+    pub diagnostics_accepted: bool,
     pub parse_ok: bool,
 }
 
@@ -87,6 +88,7 @@ impl Default for HeartbeatParsed {
         Self {
             config: DeviceHubConfigParsed::new(),
             rotated_device_token: None,
+            diagnostics_accepted: false,
             parse_ok: false,
         }
     }
@@ -290,6 +292,28 @@ pub fn build_heartbeat_request_json(
     charging: bool,
     clock_synced: bool,
 ) -> String {
+    build_heartbeat_request_json_with_diagnostics(
+        hub_version,
+        boot_id,
+        uptime_s,
+        queued,
+        battery_pct,
+        charging,
+        clock_synced,
+        &[],
+    )
+}
+
+pub fn build_heartbeat_request_json_with_diagnostics(
+    hub_version: &str,
+    boot_id: &str,
+    uptime_s: u32,
+    queued: usize,
+    battery_pct: i32,
+    charging: bool,
+    clock_synced: bool,
+    diagnostics: &[crate::diagnostics::DiagnosticEvent],
+) -> String {
     let mut out = format!(
         "{{\"version\":\"{}\",\"bootId\":\"{}\",\"uptimeS\":{},\"queued\":{},\"droppedCount\":0,\"clockSynced\":{}",
         json_escape(hub_version),
@@ -304,6 +328,22 @@ pub fn build_heartbeat_request_json(
             battery_pct,
             if charging { "true" } else { "false" }
         ));
+    }
+    if !diagnostics.is_empty() {
+        out.push_str(",\"diagnostics\":[");
+        for (index, event) in diagnostics.iter().take(crate::diagnostics::HEARTBEAT_BATCH).enumerate() {
+            if index > 0 {
+                out.push(',');
+            }
+            out.push_str(&format!(
+                "{{\"id\":\"{}\",\"bootId\":\"{}\",\"code\":\"{}\",\"uptimeS\":{}}}",
+                json_escape(&event.id),
+                json_escape(&event.boot_id),
+                event.code.as_str(),
+                event.uptime_s,
+            ));
+        }
+        out.push(']');
     }
     out.push('}');
     out
@@ -333,6 +373,8 @@ pub fn parse_heartbeat_response_json(
             out.rotated_device_token = Some(String::new());
         }
     }
+    out.diagnostics_accepted = json_bool_at_key(body, "diagnosticsAccepted", 0, body.len())
+        .unwrap_or(false);
     out.parse_ok = true;
     true
 }

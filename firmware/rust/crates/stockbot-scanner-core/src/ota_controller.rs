@@ -949,8 +949,9 @@ mod rollback_failure_guards {
         fn stockbot_get_str(&self, key: &str) -> Option<String> {
             self.0.borrow().get(key).cloned()
         }
-        fn stockbot_set_str(&mut self, key: &str, value: &str) {
+        fn stockbot_set_str(&mut self, key: &str, value: &str) -> bool {
             self.0.borrow_mut().insert(key.to_owned(), value.to_owned());
+            true
         }
         fn stockbot_remove(&mut self, key: &str) {
             self.0.borrow_mut().remove(key);

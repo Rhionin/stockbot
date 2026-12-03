@@ -6,7 +6,7 @@ use esp_idf_svc::http::client::{Configuration, EspHttpConnection};
 use esp_idf_svc::http::Method;
 use esp_idf_svc::sys::EspError;
 use stockbot_scanner_core::{
-    build_batch_scans_request_json, build_heartbeat_request_json, build_pair_complete_request_json,
+    build_batch_scans_request_json, build_pair_complete_request_json,
     build_single_scan_request_json, parse_device_scan_response_json, parse_heartbeat_response_json,
     parse_pair_complete_response_json, transport_for_url, DeviceClient, HeartbeatParsed,
     HttpCallResult, PairCompleteParsed, ParsedDeviceScanResponse, RingScanRecord, Transport,
@@ -161,10 +161,11 @@ impl DeviceClient for EspDeviceClient {
         queued: usize,
         battery_pct: i32,
         charging: bool,
+        diagnostics: &[stockbot_scanner_core::diagnostics::DiagnosticEvent],
         out: &mut HeartbeatParsed,
     ) -> HttpCallResult {
         // No time source yet (SNTP is not wired), so the clock is reported as not synced.
-        let body = build_heartbeat_request_json(
+        let body = stockbot_scanner_core::protocol_json::build_heartbeat_request_json_with_diagnostics(
             hub_version,
             boot_id,
             uptime_s,
@@ -172,6 +173,7 @@ impl DeviceClient for EspDeviceClient {
             battery_pct,
             charging,
             false,
+            diagnostics,
         );
         let result = self.post_json(HEARTBEAT_PATH, true, &body);
         *out = HeartbeatParsed::default();
