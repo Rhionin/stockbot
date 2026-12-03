@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Button, Stack, TextInput } from '@mantine/core';
+import { Alert, Button, Stack, TextInput } from '@stockbot/ui/primitives';
 import { getProduct, updateProduct } from '../../api/client';
 import type { ProductDetail, ProductWriteInput } from '@stockbot/shared/types';
 import { GroupedProductSettings } from '../groups/GroupedProductSettings';
@@ -72,7 +72,7 @@ export const ProductEditor = ({ productId, onSaved, group = null }: ProductEdito
 
   if (!open) {
     return (
-      <Button size="xs" variant="light" onClick={() => setOpen(true)}>
+      <Button size="xs" variant="light" onPress={() => setOpen(true)}>
         Edit product
       </Button>
     );
@@ -112,17 +112,17 @@ export const ProductEditor = ({ productId, onSaved, group = null }: ProductEdito
         label="Product name"
         required
         value={name}
-        onChange={(event) => {
+        onChangeText={(text) => {
           draftDirty.current = true;
-          setName(event.currentTarget.value);
+          setName(text);
         }}
       />
       <TextInput
         label="Category"
         value={category}
-        onChange={(event) => {
+        onChangeText={(text) => {
           draftDirty.current = true;
-          setCategory(event.currentTarget.value);
+          setCategory(text);
         }}
       />
       <NetSizeFields
@@ -150,13 +150,13 @@ export const ProductEditor = ({ productId, onSaved, group = null }: ProductEdito
           label="Barcode"
           description="Digits printed on the package. Required only when contributing this product."
           value={barcode}
-          onChange={(event) => {
+          onChangeText={(text) => {
             draftDirty.current = true;
-            setBarcode(event.currentTarget.value);
+            setBarcode(text);
           }}
         />
       )}
-      <Button size="xs" disabled={name.trim() === ''} loading={saving} onClick={() => void save()}>
+      <Button size="xs" disabled={name.trim() === ''} loading={saving} onPress={() => void save()}>
         Save product
       </Button>
       {error !== '' && (

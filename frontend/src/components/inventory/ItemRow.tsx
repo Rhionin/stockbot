@@ -1,5 +1,6 @@
 import { memo, useRef, type ReactNode } from 'react';
-import { ActionIcon, Badge, Checkbox, Menu } from '@mantine/core';
+import { ActionIcon, Badge, Menu } from '@mantine/core';
+import { Checkbox } from '@stockbot/ui/primitives';
 import type { GroupSuggestion, InventoryItem } from '@stockbot/shared/types';
 import { ProvenanceBadge } from '../product/ProvenanceBadge';
 import { visibleCategory } from './inventoryUtils';
@@ -97,8 +98,8 @@ export const ItemRow = memo(({
           <Checkbox
             aria-label={`Select ${item.product.name}`}
             checked={checked}
-            onChange={(event) => onChecked?.(event.currentTarget.checked)}
-            onPointerDown={(event) => event.stopPropagation()}
+            onChange={(on) => onChecked?.(on)}
+            stopPointerDown
           />
         )}
         <ProductPhoto src={item.product.imageUrl} name={item.product.name} />

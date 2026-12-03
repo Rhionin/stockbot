@@ -9,6 +9,8 @@ export interface ParityCase {
   shared: ReactNode;
   /** Animated or transitional pixels; compare styles and size only. */
   skipPixels?: boolean;
+  /** Share of pixels allowed to differ; icons anti-alias a sub-pixel apart. Defaults to 0.2%. */
+  pixelTolerance?: number;
 }
 
 const noop = () => {};
@@ -306,6 +308,26 @@ export const PARITY_CASES: ParityCase[] = [
         </U.Stack>
       </U.RadioGroup>
     ),
+  },
+  ...(
+    [
+      ['unchecked-sm', 'sm', false, false],
+      ['checked-sm', 'sm', true, false],
+      ['checked-xs', 'xs', true, false],
+      ['unchecked-disabled', 'sm', false, true],
+      ['checked-disabled', 'sm', true, true],
+    ] as const
+  ).map(([name, size, checked, disabled]) => ({
+    name: `checkbox-${name}`,
+    mantine: <M.Checkbox size={size} checked={checked} disabled={disabled} label="Select all" onChange={noop} />,
+    shared: <U.Checkbox size={size} checked={checked} disabled={disabled} label="Select all" onChange={noop} />,
+    pixelTolerance: checked ? 0.005 : undefined,
+  })),
+  {
+    name: 'checkbox-no-label',
+    mantine: <M.Group><M.Checkbox aria-label="Select milk" checked onChange={noop} /></M.Group>,
+    shared: <U.Group><U.Checkbox aria-label="Select milk" checked onChange={noop} /></U.Group>,
+    pixelTolerance: 0.005,
   },
   {
     name: 'anchor',
