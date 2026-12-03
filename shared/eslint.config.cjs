@@ -1,21 +1,17 @@
 const path = require('node:path');
 
-function resolveFromFrontendOrMobile(moduleName) {
-  for (const pkg of ['../frontend', '../mobile']) {
-    try {
-      return require(require.resolve(moduleName, {
-        paths: [path.join(__dirname, pkg)],
-      }));
-    } catch {
-      // try the other app install tree
-    }
+// frontend/ lints this tree (npm run lint there) and owns the install.
+function resolveFromFrontend(moduleName) {
+  try {
+    return require(require.resolve(moduleName, {
+      paths: [path.join(__dirname, '../frontend')],
+    }));
+  } catch {
+    throw new Error(`${moduleName} is not installed; run npm ci in frontend/.`);
   }
-  throw new Error(
-    `${moduleName} is not installed; run npm ci in frontend/ or mobile/.`,
-  );
 }
 
-const tsParser = resolveFromFrontendOrMobile('@typescript-eslint/parser');
+const tsParser = resolveFromFrontend('@typescript-eslint/parser');
 
 /** @type {import('eslint').Linter.Config[]} */
 module.exports = [
@@ -36,10 +32,6 @@ module.exports = [
         patterns: [
           {
             regex: '(^|/)frontend(/|$)',
-            message: 'shared/ is a leaf and must not import app trees.',
-          },
-          {
-            regex: '(^|/)mobile(/|$)',
             message: 'shared/ is a leaf and must not import app trees.',
           },
           {

@@ -25,10 +25,14 @@ expect_groups() {
 
 expect_groups firmware-only $'firmware/rust/crates/x/src/lib.rs' "rust"
 expect_groups go-only $'internal/scan/commit.go\ngo.sum' "go"
-expect_groups frontend-and-shared $'frontend/src/App.tsx\nshared/contract.ts' "frontend"
+expect_groups frontend-only $'frontend/src/App.tsx' "frontend"
+# Go contract tests read shared/contract.ts and deploy/.
+expect_groups shared-feeds-go $'frontend/src/App.tsx\nshared/contract.ts' "go frontend"
+expect_groups deploy-feeds-go $'deploy/setup.sh' "go"
 expect_groups testdata-feeds-all $'testdata/scenarios/a.trace.json' "rust go frontend"
 expect_groups coverage-script $'scripts/test-coverage.sh' "go"
-expect_groups ci-only $'deploy/setup.sh\nmobile/src/App.tsx\n.github/workflows/ci.yml\nAGENTS.md' ""
+expect_groups docs-and-agent-config $'docs/api/errors.md\nAGENTS.md' ""
+expect_groups workflow-change-runs-all $'.github/workflows/ci.yml' "rust go frontend"
 expect_groups mixed $'AGENTS.md\ncmd/server/main.go\nfirmware/rust/Cargo.toml' "rust go"
 
 # Nothing locally checkable -> exit 0 without running anything.
@@ -38,8 +42,9 @@ grep -q 'Nothing to check locally' <<<"$out" || fail "ci-only run: missing 'Noth
 # Real git diff: committed, uncommitted and untracked changes all count, and
 # files already on the base branch don't.
 repo="$tmp/repo"
-mkdir -p "$repo/scripts" "$repo/internal" "$repo/frontend" "$repo/firmware/rust"
-cp "$SOURCE" "$repo/scripts/agent-checks.sh"
+mkdir -p "$repo/scripts" "$repo/internal" "$repo/frontend" "$repo/firmware/rust" "$repo/.github/workflows"
+cp "$SOURCE" "$ROOT/scripts/ci_areas.py" "$ROOT/scripts/check_workflow_path_filters.py" "$repo/scripts/"
+cp "$ROOT/.github/workflows/firmware-rust.yml" "$repo/.github/workflows/"
 (
     cd "$repo"
     git init -q -b master
