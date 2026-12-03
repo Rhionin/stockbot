@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use serde_json::Value;
 use stockbot_scanner_core::{
-    build_batch_scans_request_json, build_heartbeat_request_json, AudioCue, BacklightLevel,
+    build_batch_scans_request_json, AudioCue, BacklightLevel,
     CaptivePortalHal, CaptivePortalSubmission, DeviceClient, DisplayBands, DisplayHal, FeedbackHal,
     HeartbeatParsed, HttpCallResult, NvsConfig, NvsStore, PairCompleteParsed,
     ParsedDeviceScanResponse, PowerHal, PowerStatus, RingScanRecord, ScanLine, ScannerHal,
