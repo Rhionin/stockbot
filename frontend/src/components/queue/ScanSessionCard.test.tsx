@@ -98,6 +98,6 @@ describe('ScanSessionCard', () => {
     renderSession({
       entries: [scanEntry({ id: 'flagged-only', status: 'flagged', scannedAt: '2026-03-20T16:02:00Z' })],
     });
-    expect(screen.getByRole('checkbox', { name: /Select all eligible scans in/ })).toBeDisabled();
+    expect(screen.getByRole('checkbox', { name: /Select all eligible scans in/ })).toHaveAttribute('aria-disabled', 'true');
   });
 });

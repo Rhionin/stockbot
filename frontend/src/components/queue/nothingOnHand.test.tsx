@@ -290,7 +290,7 @@ describe('nothing on hand queue', () => {
       expect(within(card).queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument();
       expect(within(card).queryByRole('alert')).not.toBeInTheDocument();
       const checkbox = within(card).getByRole('checkbox');
-      expect(checkbox).toBeDisabled();
+      expect(checkbox).toHaveAttribute('aria-disabled', 'true');
       expect(checkbox).not.toBeChecked();
       expect(checkbox.getAttribute('aria-describedby')).toBe(within(card).getByText('The app shows none on hand. If you had one anyway, this adds it and takes it out in one step.').id);
     }
@@ -324,7 +324,7 @@ describe('nothing on hand queue', () => {
     expect(within(screen.getByRole('article', { name: 'Scan 111' })).getByRole('checkbox')).toBeChecked();
     expect(within(screen.getByRole('article', { name: 'Scan 222' })).getByRole('checkbox')).toBeChecked();
     expect(within(screen.getByRole('article', { name: cardName('333') })).getByRole('checkbox')).not.toBeChecked();
-    expect(within(screen.getByRole('article', { name: cardName('333') })).getByRole('checkbox')).toBeDisabled();
+    expect(within(screen.getByRole('article', { name: cardName('333') })).getByRole('checkbox')).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByText('Confirm skips the 1 with nothing on hand.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Confirm 2 selected scans' }));
     await waitFor(() => expect(batches).toEqual([['scan-milk', 'scan-missing']]));
@@ -343,7 +343,7 @@ describe('nothing on hand queue', () => {
       inventory: [shelf('zero', 'Empty oats', 0), shelf('zero-2', 'Empty rice', 0)],
     });
     await screen.findByRole('article', { name: `Scan 333, ${NOTHING_ON_HAND_TITLE}` });
-    expect(screen.getByRole('checkbox', { name: 'Select all eligible scans for batch approval' })).toBeDisabled();
+    expect(screen.getByRole('checkbox', { name: 'Select all eligible scans for batch approval' })).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByRole('button', { name: 'Confirm 0 selected scans' })).toBeDisabled();
   });
 

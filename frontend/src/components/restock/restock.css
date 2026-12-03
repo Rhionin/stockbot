@@ -125,7 +125,8 @@
   text-decoration: line-through;
 }
 
-.restock-actions {
+.restock-actions,
+[data-ui~='restock-actions'] {
   display: flex;
   gap: 8px;
   margin-top: 10px;
@@ -373,4 +374,31 @@
   --button-bg: var(--mantine-color-teal-9);
   color: var(--mantine-color-gray-0);
   background: var(--mantine-color-teal-9);
+}
+
+/* Shared buttons take the same restock colors through their override variables. */
+.restock-target [data-ui-variant='subtle'] {
+  --ui-button-color: var(--mantine-color-teal-9);
+}
+
+.restock-target [data-ui-variant='light'] {
+  --ui-button-color: var(--mantine-color-teal-9);
+  --ui-button-bg: var(--mantine-color-teal-0);
+}
+
+:where([data-mantine-color-scheme='dark']) .restock-target [data-ui-variant='subtle'] {
+  --ui-button-color: var(--mantine-color-teal-2);
+}
+
+:where([data-mantine-color-scheme='dark']) .restock-target [data-ui-variant='light'] {
+  --ui-button-color: var(--mantine-color-gray-0);
+  --ui-button-bg: var(--mantine-color-teal-9);
+}
+
+.restock-card [role='checkbox'] {
+  --ui-checkbox-bd: var(--mantine-color-gray-7);
+}
+
+:where([data-mantine-color-scheme='dark']) .restock-card [role='checkbox'] {
+  --ui-checkbox-bd: var(--mantine-color-gray-3);
 }

@@ -1,4 +1,5 @@
-import { Button, Stack, Text } from '@mantine/core';
+import { Button, Stack, Text } from '@stockbot/ui/primitives';
+import { useTheme } from '@stockbot/ui/theme';
 import type { GroupGoalBlocker, ProductGroup } from '@stockbot/shared/types';
 import {
   b4A11y,
@@ -31,6 +32,8 @@ export function GroupGoalStatusCard({
   onSwitchAmountUnit?: () => void;
   onFixSize?: (productId: string) => void;
 }) {
+  const theme = useTheme();
+  const fixTarget = { minHeight: theme.rem(44), minWidth: theme.rem(44) };
   const target = resolved.target;
   if (!target || target.kind !== 'amount' || target.status === 'ok') return null;
   const blockers = target.blockers ?? [];
@@ -60,27 +63,27 @@ export function GroupGoalStatusCard({
 
   return (
     <section className="group-goal-status" aria-labelledby={`goal-status-${group.id}`}>
-      <Text id={`goal-status-${group.id}`} fw={600} className="group-goal-status-heading">
+      <Text id={`goal-status-${group.id}`} fw={600}>
         {c1(goalLabel)}
       </Text>
-      <Text size="sm" className="group-goal-status-body">{body}</Text>
+      <Text size="sm">{body}</Text>
       <Stack gap="xs" mt="xs">
         {[...missing, ...mismatch].map((row) => (
-          <BlockerRow key={row.productId} row={row} onFix={onFixSize} />
+          <BlockerRow key={row.productId} row={row} onFix={onFixSize} fixTarget={fixTarget} />
         ))}
       </Stack>
       <Stack gap="xs" mt="sm">
         {showUnitSwitch && (
           <Button
-            type="button"
             variant="light"
-            className="group-goal-fix"
-            onClick={onSwitchAmountUnit}
+            webHook="group-goal-fix"
+            style={fixTarget}
+            onPress={onSwitchAmountUnit}
           >
             {resolved.amountUnit === 'fl oz' ? groupGoalCopy.b7FlOz : groupGoalCopy.b7Oz}
           </Button>
         )}
-        <Button type="button" variant="light" className="group-goal-fix" onClick={onCountItemsInstead}>
+        <Button variant="light" webHook="group-goal-fix" style={fixTarget} onPress={onCountItemsInstead}>
           {groupGoalCopy.b6}
         </Button>
       </Stack>
@@ -91,7 +94,9 @@ export function GroupGoalStatusCard({
 function BlockerRow({
   row,
   onFix,
+  fixTarget,
 }: {
+  fixTarget: { minHeight: number; minWidth: number };
   row: GroupGoalBlocker;
   onFix?: (productId: string) => void;
 }) {
@@ -103,11 +108,11 @@ function BlockerRow({
       <Text size="sm">{line}</Text>
       {onFix && (
         <Button
-          type="button"
           size="compact-sm"
-          className="group-goal-fix"
+          webHook="group-goal-fix"
+          style={fixTarget}
           aria-label={a11y}
-          onClick={() => onFix(row.productId)}
+          onPress={() => onFix(row.productId)}
         >
           {label}
         </Button>
