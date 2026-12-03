@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import * as M from '@mantine/core';
 import * as U from '@stockbot/ui/primitives';
 import { ProcessingScanCard } from '../../components/queue/ProcessingScanCard';
@@ -14,6 +14,20 @@ export interface ParityCase {
 }
 
 const noop = () => {};
+
+/** A frame that holds a modal's fixed-position overlay, so two modals can sit side by side. */
+// eslint-disable-next-line react-refresh/only-export-components -- parity fixtures, not an app module
+function Contained({ children }: { children: (target: HTMLElement) => ReactNode }) {
+  const [frame, setFrame] = useState<HTMLElement | null>(null);
+  return (
+    <div
+      ref={setFrame}
+      style={{ position: 'relative', transform: 'translate(0)', height: 300, overflow: 'hidden', background: 'var(--mantine-color-body)', color: 'var(--mantine-color-text)' }}
+    >
+      {frame ? children(frame) : null}
+    </div>
+  );
+}
 const body = 'This first scan is a snapshot of what is already here.';
 
 export const PARITY_CASES: ParityCase[] = [
@@ -329,6 +343,55 @@ export const PARITY_CASES: ParityCase[] = [
     shared: <U.Group><U.Checkbox aria-label="Select milk" checked onChange={noop} /></U.Group>,
     pixelTolerance: 0.005,
   },
+  ...(
+    [
+      ['md-title', { size: 'md', title: 'Add item instance' }],
+      ['sm-title', { size: 'sm', title: 'Remove this store app' }],
+      ['lg-title', { size: 'lg', title: 'Wipe inventory' }],
+      ['no-title', { size: 'md', title: undefined }],
+      ['centered', { size: 'sm', title: 'Confirm', centered: true }],
+    ] as const
+  ).map(([name, props]) => ({
+    name: `modal-${name}`,
+    mantine: (
+      <Contained>
+        {(target) => (
+          <M.Modal
+            opened
+            onClose={noop}
+            size={props.size}
+            title={props.title}
+            centered={'centered' in props ? props.centered : false}
+            portalProps={{ target }}
+            transitionProps={{ duration: 0 }}
+            withCloseButton={props.title !== undefined}
+          >
+            <M.Text size="sm">This first scan is a snapshot of what is already here.</M.Text>
+            <M.Button mt="sm">Save</M.Button>
+          </M.Modal>
+        )}
+      </Contained>
+    ),
+    shared: (
+      <Contained>
+        {(target) => (
+          <U.Modal
+            opened
+            onClose={noop}
+            size={props.size}
+            title={props.title}
+            centered={'centered' in props ? props.centered : false}
+            portalTarget={target}
+            withCloseButton={props.title !== undefined}
+          >
+            <U.Text size="sm">This first scan is a snapshot of what is already here.</U.Text>
+            <U.Button mt="sm" onPress={noop}>Save</U.Button>
+          </U.Modal>
+        )}
+      </Contained>
+    ),
+    pixelTolerance: 0.01,
+  })),
   {
     name: 'anchor',
     mantine: <M.Text><M.Anchor href="/setup">Set up Stockbot</M.Anchor></M.Text>,
