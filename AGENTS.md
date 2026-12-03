@@ -1,6 +1,11 @@
 # Agent Guidelines
 
-This file is the single source of agent instructions for every harness. `CLAUDE.md` only imports it. Put new guidance here, not in harness-specific files.
+This file holds the agent instructions every task needs, for every harness; `CLAUDE.md` only imports it. Guidance for one part of the repo lives in that folder's `AGENTS.md`, which loads when you work there (Claude Code reads it through the folder's `CLAUDE.md` import):
+
+- `internal/AGENTS.md`: Go handler tests, test databases, data-access naming.
+- `frontend/AGENTS.md`: UI work and the React Native migration, running the app for Playwright, Node 24. `ui/` points there too.
+
+Put new guidance in the narrowest of these files that covers it, not in harness-specific files.
 
 ## Models
 
@@ -25,46 +30,11 @@ Agent runs on this repo are billed by tokens, and most waste comes from command 
 
 CI is the gate: work is done when the PR's checks pass. If you want one local run of everything your branch can break, `scripts/agent-checks.sh` runs the checks for just the areas you changed.
 
-CI's Go job runs `./scripts/test-coverage.sh`, which fails below the coverage threshold. When you run it locally and coverage has risen, it raises the threshold in the script; commit that change with your code.
+CI skips the jobs a pull request cannot affect, using `scripts/ci_areas.py`; pushes to master run everything. If you add a test that reads a file from another top-level folder (a Go test reading `shared/` or `deploy/`, a Vitest test reading `firmware/`), make sure `ci_areas.py` still runs that test's area when the file changes, and add a case to `scripts/ci_areas_test.py`.
 
-Prefer API tests using the apitest framework in `internal/server/`. These exercise behavior from the customer's perspective and often eliminate the need for lower-level unit tests. Write unit tests only when API tests are insufficient (e.g., testing internal algorithms, edge cases in pure functions).
+CI's Go job runs `./scripts/test-coverage.sh` (needs `bc` and the Go version in `go.mod`), which fails below the coverage threshold. When you run it locally and coverage has risen, it raises the threshold in the script; commit that change with your code.
 
-Test reproducible errors (bad requests, validation failures) but skip internal error paths (database errors, network timeouts) that API callers can't trigger. Focus coverage on customer-facing behavior.
-
-Handler tests use a declarative table-driven framework with HTTP exchanges. Use `afterRequest: exchanges()` to verify behavior through subsequent HTTP requests rather than direct database queries. Test the HTTP contract, not implementation details. Direct DB queries in `afterRequest` are only acceptable when the data being verified is not exposed through any API endpoint.
-
-### Handler test framework
-
-Handler tests use `handlerTestCase` and `runHandlerTests` (defined in `test_runner_test.go`). Do not introduce separate test case types.
-
-The `setup` and `afterRequest` callbacks both receive a `testEnv` struct:
-
-```go
-type testEnv struct {
-    T             *testing.T
-    DB            *sql.DB
-    ProductStore  *product.Catalog
-    OpenFoodFacts *fakeOpenFoodFacts
-    Res           *http.Response // populated only inside afterRequest callbacks
-}
-```
-
-The `testEnv.DB` is the **same connection** the handler under test uses, so rows inserted in `setup` are immediately visible to the handler.
-
-```go
-handlerTestCase{
-    name: "example",
-    setup: func(env testEnv) {
-        // seed state — env.DB, env.ProductStore, env.T all available
-    },
-    httpExchange: httpExchange{...},
-    afterRequest: exchanges(
-        httpExchange{...}, // verify state through HTTP, not DB queries
-    ),
-}
-```
-
-Use `exchanges()` for `afterRequest` whenever the effect is observable via the HTTP API. Direct DB queries are a last resort for internal state that no endpoint exposes (e.g. timestamp precision checks).
+Test reproducible errors (bad requests, validation failures) but skip internal error paths (database errors, network timeouts) that callers can't trigger. Focus coverage on customer-facing behavior.
 
 ### Negative-path locks (guards and refusals)
 
@@ -84,67 +54,6 @@ Brief examples: PR #580 (`useItemIds` identity map vs swap-only 422), PR #582 (d
 
 Brief example: `internal/backup/wrapper_parse_test.go` (PR #600).
 
-## Database Setup in Tests
-
-Use `app.RunMigrations(conn)` to initialize test databases—never duplicate the schema inline. The `newTestPantry` helper in `internal/inventory/inventory_test.go` is the canonical pattern for the inventory package. Other packages follow the same convention (see `newTestCatalog` in `internal/product/product_test.go`, `newTestQueue` in `internal/scan/scan_test.go`, `newTestConsumptionLog` in `internal/suggestion/suggestion_test.go`).
-
-## Naming
-
-Data-access types are named for *what* they store, not *how* they store it — never `Repo` or generic `Store`. Each feature package has exactly one data-access type, named after its domain concept:
-
-| Package      | Type              | Constructor           |
-|---------------|--------------------|------------------------|
-| `product`     | `Catalog`          | `NewCatalog`           |
-| `inventory`   | `Pantry`           | `NewPantry`            |
-| `scan`        | `Queue`            | `NewQueue`             |
-| `suggestion`  | `ConsumptionLog`   | `NewConsumptionLog`    |
-| `shopping`    | `Store`            | `NewStore`             |
-
-`shopping.Store` is acceptable because it's namespaced by the `shopping` package (there's no ambiguity about what it stores) and that package has only one data-access type. Outside its own package, or in a handler struct field, disambiguate by what it holds — e.g. a handler depending on the shopping store names the field `ShoppingList`, not `Store`. Local variables follow the same rule: `catalog`, `pantry`, `scanQueue`, `consumptionLog`, `shoppingList` — never `repo` or generic `store`.
-
 ## Code Style
 
 Error messages should be user-friendly without function names. Avoid redundant comments that restate code—keep godoc and WHY comments, remove WHAT comments and numbered steps.
-
-## UI work
-
-The existing web app in `frontend/` is the product and design source of truth. It currently uses React, Vite, and Mantine; `frontend/src/main.tsx` wraps the app in `MantineProvider`. CJ clarified the migration direction on 2026-12-02: evolve this web app incrementally from Mantine to React Native-compatible components, then derive Android from the same migrated UI. Read [ADR-004](docs/design/adr-004-web-led-react-native-migration.md) and the [readiness plan](docs/design/android-readiness-plan.md) before any web/mobile migration work.
-
-The separate Expo prototype that lived in `mobile/` was rejected and removed on 2026-12-03. Do not recreate it, replace web routes with an Expo app, use that prototype's appearance as the target, or rebuild the product in a new mobile application. ADR-003's mobile-replaces-`frontend/` direction and the Q10 route swap are withdrawn.
-
-For ordinary work on unmigrated screens, keep Mantine and the established web theme/layout. For explicitly scoped migration work, replace rendering incrementally inside the working web app with React Native-compatible shared components, preserving its appearance, workflows, accessibility, and regression tests. Prove the migrated UI in the web app before consuming it from an Android shell. Do not bundle a redesign or a web build/router replacement into the component migration.
-
-The shared components live in `ui/src/primitives` and `ui/src/theme` (React Native rendered on the web through react-native-web; ADR-002's amendment records why not Tamagui). Follow [shared-ui-migration.md](docs/design/shared-ui-migration.md) to migrate a component: what moves into component styles, what stays as a `data-ui` web hook, and the parity spec to run.
-
-Also follow the `frontend-design` skill when the work is visual: new UI, or a reshape of an existing screen. The skill is the upstream Anthropic skill, unmodified, including `LICENSE.txt`:
-
-- `.cursor/skills/frontend-design/SKILL.md`
-- `.agents/skills/frontend-design/SKILL.md` (same files, installed with `npx skills add anthropics/skills --skill frontend-design`; `skills-lock.json` records the source)
-
-Apply that skill through the existing web design and the conventions in this file. A migration is not permission to invent a new visual direction: preserve the web app's palette, type, layout, copy, and interaction details in the replacement components. Unmigrated screens stay on Mantine; migrated components follow ADR-004's parity gates.
-
-## Running the app for Playwright MCP
-
-Local development is two processes. From the repository root, start the API:
-
-```bash
-go run ./cmd/server
-```
-
-It listens on `ADDR` (default `:8080`). In another terminal, from `frontend/`:
-
-```bash
-npm run dev
-```
-
-Vite serves the live UI, usually at `http://127.0.0.1:5173`, and proxies `/api` and `/brand` to the Go server (`frontend/vite.config.ts`, override with `VITE_API_PROXY_TARGET`). Open that Vite URL for layout checks. During development the Go address serves the placeholder assets document; the live UI is the Vite origin.
-
-Playwright MCP is the `playwright` server in `.cursor/mcp.json`. The server command is `npx @playwright/mcp@latest`, matching the [Playwright MCP getting-started guide](https://playwright.dev/docs/next/getting-started-mcp). After both processes are up, point that browser at the Vite origin (the URL Vite printed, typically `http://127.0.0.1:5173`) and use its snapshot and screenshot tools to check layout. That origin proxies API calls, so the page is the running app. On a machine with no display, add `--headless` to the server args in `.cursor/mcp.json`.
-
-## Frontend Node version
-
-The frontend requires Node.js 24. `frontend/.nvmrc` pins `24`. Vitest crashes under Node 20 (jsdom/undici). `frontend/package.json` sets `"engines": { "node": ">=24" }` and `frontend/.npmrc` sets `engine-strict=true`, so `npm ci` on an older Node fails immediately.
-
-## Cursor Cloud specific instructions
-
-Go coverage is `./scripts/test-coverage.sh` (needs `bc` and the Go version in `go.mod`). Frontend checks from `frontend/` need Node 24 (`frontend/.nvmrc`; Vitest crashes under Node 20): `npm test` (`vitest --run`), `npm run lint`, and `npx tsc -b`. `npm ci` installs frontend dependencies. The Cloud Agent image is `.cursor/Dockerfile`, referenced by `.cursor/environment.json`.
