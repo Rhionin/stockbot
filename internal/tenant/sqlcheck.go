@@ -302,7 +302,7 @@ func ScanRepo(root string) ([]string, error) {
 		}
 		if entry.IsDir() {
 			switch entry.Name() {
-			case ".git", "frontend", "mobile", "web", "vendor", "node_modules":
+			case ".git", "frontend", "web", "vendor", "node_modules":
 				return filepath.SkipDir
 			}
 			return nil

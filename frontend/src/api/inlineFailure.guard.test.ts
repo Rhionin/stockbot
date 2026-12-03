@@ -102,13 +102,7 @@ function messageHits(source: string): string[] {
 
 describe('inline failure sites', () => {
   it('does not read a caught error message outside inlineFailure', () => {
-    const files = [
-      ...walk('src'),
-      ...walk('../mobile/src/ui'),
-      ...walk('../mobile/src/auth'),
-      ...walk('../mobile/src/screens'),
-      '../mobile/src/session.tsx',
-    ];
+    const files = walk('src');
     const hits: string[] = [];
     for (const file of files) {
       const source = readFileSync(file, 'utf8')

@@ -7,7 +7,7 @@
 
 The web app renders React Native components through react-native-web. Nothing else about the web app changes: same Vite entry, router, Go serving, and Mantine on every unmigrated screen.
 
-- `frontend/vite.config.ts` aliases `react-native` to `react-native-web` and prefers `.web.ts(x)` files. `frontend/tsconfig.app.json` does the same for types (`moduleSuffixes`) against React Native 0.88's real types. `mobile/`'s `tsc` type-checks the same files with the native twins.
+- `frontend/vite.config.ts` aliases `react-native` to `react-native-web` and prefers `.web.ts(x)` files. `frontend/tsconfig.app.json` does the same for types (`moduleSuffixes`) against React Native 0.88's real types. The native twins (files without `.web`) are in the same `include` globs, so `npm run typecheck` checks them against those types too.
 - `ui/src/theme` is the theme. Components ask for values by the web app's CSS variable name (`theme.color('--mantine-color-dimmed')`, `theme.length('--mantine-spacing-xs')`, `theme.rem(44)`). On the web each call returns `var(...)`, so a shared component paints with whatever Mantine resolves for the active scheme. On native the same names come from `nativeTheme.generated.ts`, which `frontend/src/sharedUi/nativeTheme.test.ts` generates from `frontend/src/theme.ts` and fails on drift. After changing the web theme or `themeVars.ts`, run `npx vitest --run src/sharedUi/nativeTheme.test.ts -u` in `frontend/`.
 - `ui/src/primitives` holds the Mantine replacements: `Text`, `Title`, `Stack`, `Group`, `Button`, `Badge`, `Alert`, `Card`, `Loader`. Props follow Mantine's names (`size`, `c`, `fw`, `gap`, `mt`, `variant`, `color`, `fz`, `lh`, `maw`) so a migration is mostly an import swap. The rendered HTML keeps Mantine's semantics: `p`, `h1`–`h6`, `button type="button"`, `article`, and alerts labelled by their title.
 - The web app may import only `@stockbot/ui/primitives` and `@stockbot/ui/theme`. `frontend/src/importBoundary.test.ts` enforces that, and keeps the Tamagui prototype out of those folders.
@@ -50,7 +50,7 @@ The web app renders React Native components through react-native-web. Nothing el
 
 - Parity spec: every case matches Mantine in light and dark (text runs, painted boxes, pixels at under 0.2% differing), plus hover, keyboard focus ring, and Enter/Space activation.
 - Real routes: `/settings`, `/settings/categories`, `/devices`, `/household`, `/shopping`, and `/` captured at 1280 and 390 px wide in both schemes on master and on this branch, against a fresh seeded server: 0 differing pixels in all 24 pairs.
-- Unit tests: all 1,497 frontend tests pass. `mobile/` `tsc` type-checks the shared UI with the native twins.
+- Unit tests: all 1,497 frontend tests pass.
 - e2e: the specs covering the migrated surfaces pass, except failures that reproduce on master in the same local environment (`build-footer` inventory scan, `restock-targets` OS-scheme scan, `stock-out-oldest`, and the `focus-ring-a11y` household-name strict-mode locator).
 - Production bundle: JavaScript grows from 422.1 KB to 452.7 KB gzip (+30.6 KB, +7%), almost all of it the one-time react-native-web runtime. CSS is unchanged. Mantine stays in the bundle until its last use goes.
 

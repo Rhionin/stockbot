@@ -73,7 +73,7 @@ if $list_only; then
 fi
 
 if [ ${#ci_only[@]} -gt 0 ]; then
-    echo "No local check for ${#ci_only[@]} changed file(s); CI covers them (deploy and shell tests, mobile, workflows, docs)."
+    echo "No local check for ${#ci_only[@]} changed file(s); CI covers them (deploy and shell tests, workflows, docs)."
 fi
 if [ ${#groups[@]} -eq 0 ]; then
     echo "Nothing to check locally."
