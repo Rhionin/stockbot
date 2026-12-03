@@ -218,6 +218,100 @@ export const PARITY_CASES: ParityCase[] = [
     mantine: <M.Stack maw={200} gap="lg"><M.Text>Devices are listed here for the whole household.</M.Text></M.Stack>,
     shared: <U.Stack maw={200} gap="lg"><U.Text>Devices are listed here for the whole household.</U.Text></U.Stack>,
   },
+  {
+    name: 'textinput-label-sm',
+    mantine: <M.TextInput label="Name" />,
+    shared: <U.TextInput label="Name" value="" onChangeText={noop} />,
+  },
+  {
+    name: 'textinput-lg-required-email',
+    mantine: <M.TextInput label="Email" type="email" size="lg" required />,
+    shared: <U.TextInput label="Email" type="email" size="lg" required value="" onChangeText={noop} />,
+  },
+  {
+    name: 'textinput-filled',
+    mantine: <M.TextInput label="Household name" defaultValue="Ada Lovelace" />,
+    shared: <U.TextInput label="Household name" value="Ada Lovelace" onChangeText={noop} />,
+  },
+  {
+    name: 'textinput-placeholder',
+    mantine: <M.TextInput placeholder="Search products" />,
+    shared: <U.TextInput placeholder="Search products" value="" onChangeText={noop} />,
+  },
+  {
+    name: 'textinput-description-error',
+    mantine: <M.TextInput label="Email" description="Used to sign in" error="Enter an email address" />,
+    shared: <U.TextInput label="Email" description="Used to sign in" error="Enter an email address" value="" onChangeText={noop} />,
+  },
+  {
+    name: 'textinput-disabled',
+    mantine: <M.TextInput label="Name" defaultValue="Ada" disabled />,
+    shared: <U.TextInput label="Name" value="Ada" disabled onChangeText={noop} />,
+  },
+  {
+    name: 'textinput-touch',
+    // The invite page's phone rule: min-height 44px on the field, nothing else.
+    mantine: <M.TextInput label="Name" defaultValue="Ada" styles={{ input: { minHeight: 44 } }} />,
+    shared: <U.TextInput label="Name" value="Ada" touch onChangeText={noop} />,
+  },
+  {
+    name: 'passwordinput-sm',
+    mantine: <M.PasswordInput label="Password" />,
+    shared: <U.PasswordInput label="Password" value="" onChangeText={noop} />,
+  },
+  {
+    name: 'passwordinput-lg-required',
+    mantine: <M.PasswordInput label="Password" size="lg" required autoComplete="current-password" />,
+    shared: <U.PasswordInput label="Password" size="lg" required autoComplete="current-password" value="" onChangeText={noop} />,
+  },
+  {
+    name: 'passwordinput-disabled',
+    mantine: <M.PasswordInput label="Password" disabled />,
+    shared: <U.PasswordInput label="Password" disabled value="" onChangeText={noop} />,
+  },
+  {
+    name: 'radiogroup',
+    mantine: (
+      <M.Radio.Group label="When a new item shows up" value="auto">
+        <M.Stack gap="xs" mt="xs">
+          <M.Radio value="auto" label="Restock it automatically" />
+          <M.Radio value="ask" label="Ask before restocking new items" />
+        </M.Stack>
+      </M.Radio.Group>
+    ),
+    shared: (
+      <U.RadioGroup label="When a new item shows up" value="auto" onChange={noop}>
+        <U.Stack gap="xs" mt="xs">
+          <U.Radio value="auto" label="Restock it automatically" />
+          <U.Radio value="ask" label="Ask before restocking new items" />
+        </U.Stack>
+      </U.RadioGroup>
+    ),
+  },
+  {
+    name: 'radiogroup-disabled',
+    mantine: (
+      <M.Radio.Group value="ask">
+        <M.Stack gap="xs">
+          <M.Radio value="auto" label="Restock it automatically" disabled />
+          <M.Radio value="ask" label="Ask before restocking new items" disabled />
+        </M.Stack>
+      </M.Radio.Group>
+    ),
+    shared: (
+      <U.RadioGroup value="ask" onChange={noop}>
+        <U.Stack gap="xs">
+          <U.Radio value="auto" label="Restock it automatically" disabled />
+          <U.Radio value="ask" label="Ask before restocking new items" disabled />
+        </U.Stack>
+      </U.RadioGroup>
+    ),
+  },
+  {
+    name: 'anchor',
+    mantine: <M.Text><M.Anchor href="/setup">Set up Stockbot</M.Anchor></M.Text>,
+    shared: <U.Text><U.Anchor href="/setup">Set up Stockbot</U.Anchor></U.Text>,
+  },
   ...(['xs', 'sm', 'md'] as const).map((size) => ({
     name: `loader-${size}`,
     mantine: <M.Group><M.Loader size={size} /></M.Group>,

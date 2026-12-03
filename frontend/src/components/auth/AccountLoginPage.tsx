@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react';
-import { Alert, Anchor, Button, PasswordInput, Stack, Text, TextInput, Title } from '@mantine/core';
+import { useState } from 'react';
+import { Alert, Anchor, Button, Form, PasswordInput, Stack, Text, TextInput, Title } from '@stockbot/ui/primitives';
 import {
   HOSTED_ERROR_SENTENCES,
   PASSWORD_TOO_SHORT,
@@ -9,6 +9,7 @@ import {
   type HostedErrorCode,
 } from '@stockbot/shared/contract';
 import { ApiError, loginAccount } from '../../api/client';
+import { loginBrand, loginLede } from './loginStyles';
 
 export interface AccountLoginPageProps {
   initialError?: string;
@@ -31,8 +32,7 @@ export const AccountLoginPage = ({
   const [error, setError] = useState(initialError);
   const [pending, setPending] = useState(false);
 
-  const submitAccount = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const submitAccount = async () => {
     if (password.length < 10) {
       setError(PASSWORD_TOO_SHORT);
       return;
@@ -53,9 +53,9 @@ export const AccountLoginPage = ({
     <main className="login-screen">
       <section className="login-card" aria-labelledby="login-title">
         <img className="login-logo" src="/brand/logo.png" alt="" />
-        <Title id="login-title" className="login-brand" order={1} size="h2">Stockbot</Title>
-        <Text className="login-lede">Sign in with your email and password.</Text>
-        <form className="login-form" aria-label="Sign in" onSubmit={(event) => { void submitAccount(event); }}>
+        <Title id="login-title" order={1} size="h2" ta="center" style={loginBrand}>Stockbot</Title>
+        <Text ta="center" lh={1.45} style={loginLede}>Sign in with your email and password.</Text>
+        <Form aria-label="Sign in" onSubmit={() => { void submitAccount(); }} style={{ marginTop: 28 }}>
           <Stack gap="sm">
             {error !== '' && <Alert color="red" variant="light" role="alert">{error}</Alert>}
             <TextInput
@@ -64,11 +64,11 @@ export const AccountLoginPage = ({
               type="email"
               autoComplete="username"
               autoCapitalize="none"
-              autoCorrect="off"
+              autoCorrect={false}
               spellCheck={false}
               size="lg"
               value={email}
-              onChange={(event) => setEmail(event.currentTarget.value)}
+              onChangeText={setEmail}
               disabled={pending}
               required
             />
@@ -78,15 +78,15 @@ export const AccountLoginPage = ({
               autoComplete="current-password"
               size="lg"
               value={password}
-              onChange={(event) => setPassword(event.currentTarget.value)}
+              onChangeText={setPassword}
               disabled={pending}
               required
             />
-            <Button className="login-submit" type="submit" size="lg" fullWidth loading={pending}>Sign in</Button>
+            <Button submit size="lg" fullWidth loading={pending} style={{ marginTop: 4 }}>Sign in</Button>
           </Stack>
-        </form>
-        <Text className="login-setup-link">
-          <Anchor href={SETUP_PATH}>Set up Stockbot</Anchor>
+        </Form>
+        <Text ta="center" lh={1.45} style={{ marginTop: 22 }}>
+          <Anchor href={SETUP_PATH} fw={700}>Set up Stockbot</Anchor>
         </Text>
       </section>
     </main>

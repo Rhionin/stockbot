@@ -1,6 +1,18 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Alert, Button, PasswordInput, Radio, Stack, Text, TextInput, Title } from '@mantine/core';
+import {
+  Alert,
+  Button,
+  Form,
+  PasswordInput,
+  Radio,
+  RadioGroup,
+  Stack,
+  Text,
+  TextInput,
+  Title,
+  useNarrow,
+} from '@stockbot/ui/primitives';
 import {
   PASSWORD_TOO_SHORT,
   hostedErrorSentence,
@@ -10,6 +22,7 @@ import {
 } from '@stockbot/shared/contract';
 import { ApiError, acceptInvite, currentAuthSession, getSession, previewInvite } from '../../api/client';
 import { formatInviteExpiresAt, HOUSEHOLD_RESTOCK_CHOICES } from '../household/operatorHouseholdCopy';
+import { loginLede } from './loginStyles';
 import './LoginPage.css';
 
 export const InviteAcceptPage = ({
@@ -24,6 +37,8 @@ export const InviteAcceptPage = ({
   const params = useParams();
   const code = codeProp ?? params.code ?? '';
   const navigate = useNavigate();
+  // On a phone every control on this page is a 44px touch target.
+  const touch = useNarrow();
   const [preview, setPreview] = useState<InvitePreview | null>(null);
   const [error, setError] = useState('');
   const [signedIn, setSignedIn] = useState(signedInProp === true);
@@ -53,8 +68,7 @@ export const InviteAcceptPage = ({
     };
   }, [code, signedInProp]);
 
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const submit = async () => {
     if (!signedIn && password.length < 10) {
       setError(PASSWORD_TOO_SHORT);
       return;
@@ -87,42 +101,38 @@ export const InviteAcceptPage = ({
         <Title id="invite-title" order={1} size="h2">
           {preview?.kind === 'start_household' ? 'Start a household' : 'Join a household'}
         </Title>
-        {preview?.householdName && <Text className="login-lede">{preview.householdName}</Text>}
+        {preview?.householdName && <Text ta="center" lh={1.45} style={loginLede}>{preview.householdName}</Text>}
         {preview?.invitedBy && <Text>Invited by {preview.invitedBy}</Text>}
-        {preview && <Text data-testid="invite-expires">{formatInviteExpiresAt(preview.expiresAt)}</Text>}
+        {preview && <Text testID="invite-expires">{formatInviteExpiresAt(preview.expiresAt)}</Text>}
         {error !== '' && <Alert color="red" variant="light" role="alert">{error}</Alert>}
         {preview && (
-          <form aria-label="Accept invite" onSubmit={(event) => { void submit(event); }}>
+          <Form aria-label="Accept invite" onSubmit={() => { void submit(); }}>
             <Stack gap="sm">
               {!signedIn && (
                 <>
-                  <TextInput label="Name" value={name} onChange={(event) => setName(event.currentTarget.value)} required disabled={pending} />
-                  <TextInput label="Email" type="email" value={email} onChange={(event) => setEmail(event.currentTarget.value)} required disabled={pending} />
-                  <PasswordInput
-                    label="Password"
-                    value={password}
-                    onChange={(event) => setPassword(event.currentTarget.value)}
-                    required
-                    disabled={pending}
-                    visibilityToggleButtonProps={{ className: 'invite-accept-password-toggle' }}
-                  />
+                  <TextInput label="Name" value={name} onChangeText={setName} required disabled={pending} touch={touch} />
+                  <TextInput label="Email" type="email" value={email} onChangeText={setEmail} required disabled={pending} touch={touch} />
+                  {/* Mantine's markup here replaced the toggle's own class, so it kept ActionIcon's 28px default. */}
+                  <PasswordInput label="Password" value={password} onChangeText={setPassword} required disabled={pending} touch={touch} toggleSize={28} />
                 </>
               )}
               {preview.kind === 'start_household' && (
                 <>
-                  <TextInput label="Household name" value={householdName} onChange={(event) => setHouseholdName(event.currentTarget.value)} required disabled={pending} />
-                  <Radio.Group label="When a new item shows up" value={restockMode} onChange={(value) => setRestockMode(value as RestockMode)}>
+                  <TextInput label="Household name" value={householdName} onChangeText={setHouseholdName} required disabled={pending} touch={touch} />
+                  <RadioGroup label="When a new item shows up" value={restockMode} onChange={(value) => setRestockMode(value as RestockMode)}>
                     <Stack gap="xs" mt="xs">
                       {HOUSEHOLD_RESTOCK_CHOICES.map((choice) => (
-                        <Radio key={choice.value} value={choice.value} label={choice.label} />
+                        <Radio key={choice.value} value={choice.value} label={choice.label} touch={touch} />
                       ))}
                     </Stack>
-                  </Radio.Group>
+                  </RadioGroup>
                 </>
               )}
-              <Button type="submit" loading={pending}>{preview.kind === 'start_household' ? 'Create household' : 'Join household'}</Button>
+              <Button submit loading={pending} style={touch ? { minHeight: 44 } : undefined}>
+                {preview.kind === 'start_household' ? 'Create household' : 'Join household'}
+              </Button>
             </Stack>
-          </form>
+          </Form>
         )}
       </section>
     </main>

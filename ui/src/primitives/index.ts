@@ -1,6 +1,8 @@
 // React Native components that reproduce the web app's Mantine look. The web
 // renders them through react-native-web; Android renders them natively.
 export { Alert } from './Alert';
+export { Anchor } from './Anchor';
+export type { AnchorProps } from './Anchor';
 export type { AlertProps } from './Alert';
 export { Badge } from './Badge';
 export type { BadgeProps } from './Badge';
@@ -8,15 +10,24 @@ export { Button } from './Button';
 export type { ButtonProps, ButtonSize } from './Button';
 export { Card } from './Card';
 export type { CardProps } from './Card';
+export { Form } from './Form';
+export type { FormProps } from './Form';
 export { Group } from './Group';
 export type { GroupProps } from './Group';
 export { Loader } from './Loader';
 export type { LoaderProps } from './Loader';
+export { PasswordInput } from './PasswordInput';
+export type { PasswordInputProps } from './PasswordInput';
+export { Radio, RadioGroup } from './Radio';
+export type { RadioGroupProps, RadioProps } from './Radio';
 export { Stack } from './Stack';
 export type { StackProps } from './Stack';
 export { Text } from './Text';
+export { TextInput } from './TextInput';
+export type { TextInputProps } from './TextInput';
 export type { TextColor, TextProps } from './Text';
 export { Title } from './Title';
 export type { TitleProps } from './Title';
+export { useNarrow } from './useNarrow';
 export type { Spacing } from './spacing';
 export type { Variant } from './variantColors';

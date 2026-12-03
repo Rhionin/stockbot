@@ -1,0 +1,288 @@
+import { useId, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { Text as NativeText, TextInput as NativeTextInput, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { useDomAttributes, useTheme, webHookProps, webProps, webStyle, type Theme } from '../theme';
+import type { SizeKey } from '../theme/themeVars';
+
+// Mantine's --input-height-* in design pixels.
+const HEIGHT: Record<SizeKey, number> = { xs: 30, sm: 36, md: 42, lg: 50, xl: 60 };
+
+/** The design-pixel height a size gives an input. */
+export function inputHeight(size: SizeKey): number {
+  return HEIGHT[size];
+}
+
+export interface TextInputProps {
+  value: string;
+  onChangeText: (text: string) => void;
+  label?: string;
+  description?: string;
+  error?: string;
+  required?: boolean;
+  disabled?: boolean;
+  size?: SizeKey;
+  /**
+   * Raises the field's minimum height to a literal 44px, the touch target the
+   * invite page asks for on a phone. Padding, text, and borders stay at the size's.
+   */
+  touch?: boolean;
+  placeholder?: string;
+  /** Form field name; password managers and form posts read it. Web only. */
+  name?: string;
+  /** `email` brings up the email keyboard and, on the web, `type="email"`. */
+  type?: 'text' | 'email';
+  autoComplete?: 'username' | 'current-password' | 'new-password' | 'email' | 'name' | 'off';
+  autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
+  autoCorrect?: boolean;
+  spellCheck?: boolean;
+  id?: string;
+  testID?: string;
+  webHook?: string;
+  /**
+   * Which color the focused border takes: the app's focus ring (the default, the
+   * stronger dark-scheme border index.css gives inputs) or the plain primary color.
+   */
+  focusBorder?: 'app' | 'primary';
+  /** Web-only CSS and test hook on the field element itself (`data-ui`). */
+  inputWebHook?: string;
+  'aria-label'?: string;
+  /** Shared by PasswordInput: a control laid over the right end of the field. */
+  rightSection?: ReactNode;
+  /** Width of that control, in design pixels; defaults to the field height minus its borders. */
+  rightSectionWidth?: number;
+  secureTextEntry?: boolean;
+  style?: StyleProp<ViewStyle>;
+}
+
+/** Mantine's field label: a bold label, with a red asterisk when required. */
+export function FieldLabel({ id, htmlFor, size, required, theme, children }: {
+  id: string;
+  htmlFor?: string;
+  size: SizeKey;
+  required?: boolean;
+  theme: Theme;
+  children: ReactNode;
+}) {
+  const ref = useRef<ComponentRef<typeof NativeText>>(null);
+  useDomAttributes(ref, { for: htmlFor });
+  const fontSize = theme.length(`--mantine-font-size-${size}`);
+  return (
+    <NativeText
+      ref={ref}
+      id={id}
+      {...webProps({ role: 'label' })}
+      style={[
+        labelBase,
+        {
+          fontSize,
+          lineHeight: theme.lineHeight('--mantine-line-height', fontSize),
+          fontWeight: String(theme.number('--mantine-font-weight-medium')) as TextStyle['fontWeight'],
+          color: theme.color('--mantine-color-text'),
+        },
+      ]}
+    >
+      {children}
+      {required ? (
+        <NativeText aria-hidden style={{ color: theme.color('--mantine-color-error') }}>{' *'}</NativeText>
+      ) : null}
+    </NativeText>
+  );
+}
+
+/** Mantine's field message: the description or the error under a field. */
+export function FieldMessage({ id, tone, size, theme, children }: {
+  id: string;
+  tone: 'error' | 'description';
+  size: SizeKey;
+  theme: Theme;
+  children: ReactNode;
+}) {
+  return (
+    <NativeText
+      id={id}
+      style={[
+        messageBase,
+        {
+          color: theme.color(tone === 'error' ? '--mantine-color-error' : '--mantine-color-dimmed'),
+          fontSize: theme.lengthMinus(`--mantine-font-size-${size}`, 2),
+        },
+      ]}
+    >
+      {children}
+    </NativeText>
+  );
+}
+
+/** Mantine's TextInput: a labelled single-line field in the app's input style. */
+export function TextInput({
+  value,
+  onChangeText,
+  label,
+  description,
+  error,
+  required = false,
+  disabled = false,
+  size = 'sm',
+  touch,
+  placeholder,
+  name,
+  type = 'text',
+  autoComplete,
+  autoCapitalize,
+  autoCorrect,
+  spellCheck,
+  id,
+  testID,
+  webHook,
+  inputWebHook,
+  focusBorder = 'app',
+  'aria-label': ariaLabel,
+  rightSection,
+  rightSectionWidth,
+  secureTextEntry,
+  style,
+}: TextInputProps) {
+  const theme = useTheme();
+  const generated = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const inputId = id ?? `ui-input-${generated}`;
+  const labelId = `${inputId}-label`;
+  const descriptionId = `${inputId}-description`;
+  const errorId = `${inputId}-error`;
+  const input = useRef<ComponentRef<typeof NativeTextInput>>(null);
+  const [focused, setFocused] = useState(false);
+
+  useDomAttributes(input, { name, required });
+
+  const height = inputHeight(size);
+  const fontSize = theme.length(`--mantine-font-size-${size}`);
+  const hasError = error !== undefined && error !== '';
+  const borderColor = hasError
+    ? theme.color('--mantine-color-error')
+    : focused
+      ? theme.color(focusBorder === 'primary' ? '--mantine-primary-color-filled' : '--ui-input-bd-focus')
+      : theme.color('--ui-input-bd');
+  const describedBy = [description ? descriptionId : '', hasError ? errorId : ''].filter(Boolean).join(' ') || undefined;
+  const sectionWidth = rightSectionWidth ?? (touch && rightSection ? 44 : height - 2);
+  const sectionLength = touch && rightSection ? theme.px(sectionWidth) : theme.rem(sectionWidth);
+
+  return (
+    <View
+      {...webHookProps(webHook)}
+      style={[rootBase, style]}
+    >
+      {label ? (
+        <FieldLabel id={labelId} htmlFor={inputId} size={size} required={required} theme={theme}>{label}</FieldLabel>
+      ) : null}
+      {description ? <FieldMessage id={descriptionId} tone="description" size={size} theme={theme}>{description}</FieldMessage> : null}
+      <View
+        style={[
+          wrapperBase,
+          {
+            marginTop: description ? theme.lengthTimes('--mantine-spacing-xs', 0.5) : 0,
+            marginBottom: hasError ? theme.lengthTimes('--mantine-spacing-xs', 0.5) : 0,
+          },
+        ]}
+      >
+        <NativeTextInput
+          ref={input}
+          id={inputId}
+          testID={testID}
+          value={value}
+          onChangeText={onChangeText}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          placeholder={placeholder}
+          placeholderTextColor={theme.color('--mantine-color-placeholder')}
+          editable={!disabled}
+          inputMode={type === 'email' ? 'email' : undefined}
+          secureTextEntry={secureTextEntry}
+          autoComplete={autoComplete}
+          autoCapitalize={autoCapitalize}
+          autoCorrect={autoCorrect}
+          spellCheck={spellCheck}
+          aria-label={ariaLabel}
+          aria-labelledby={label ? labelId : undefined}
+          aria-invalid={hasError || undefined}
+          aria-required={required || undefined}
+          {...webProps({ 'aria-describedby': describedBy, disabled: disabled || undefined })}
+          {...webHookProps(inputWebHook)}
+          style={[
+            inputBase,
+            {
+              height: theme.rem(height),
+              minHeight: touch ? theme.px(44) : theme.rem(height),
+              paddingLeft: theme.rem(height / 3),
+              paddingRight: rightSection ? sectionLength : theme.rem(height / 3),
+              borderWidth: theme.rem(1),
+              borderStyle: 'solid',
+              borderColor,
+              borderRadius: theme.length('--mantine-radius-default'),
+              backgroundColor: disabled ? theme.color('--mantine-color-disabled') : theme.color('--ui-input-bg'),
+              color: disabled
+                ? theme.color('--mantine-color-disabled-color')
+                : hasError
+                  ? theme.color('--mantine-color-error')
+                  : theme.color('--mantine-color-text'),
+              fontSize,
+              lineHeight: theme.rem(height - 2),
+              opacity: disabled ? 0.6 : 1,
+            },
+            webStyle({ cursor: disabled ? 'not-allowed' : 'text' }),
+          ]}
+        />
+        {rightSection ? (
+          <View
+            pointerEvents="box-none"
+            style={[
+              sectionBase,
+              {
+                width: sectionLength,
+                top: theme.rem(1),
+                bottom: theme.rem(1),
+                right: theme.rem(1),
+                borderTopRightRadius: theme.length('--mantine-radius-default'),
+                borderBottomRightRadius: theme.length('--mantine-radius-default'),
+              },
+            ]}
+          >
+            {rightSection}
+          </View>
+        ) : null}
+      </View>
+      {hasError ? <FieldMessage id={errorId} tone="error" size={size} theme={theme}>{error}</FieldMessage> : null}
+    </View>
+  );
+}
+
+// Mantine's wrapper is a plain block with the body line height, so an inline-block
+// label sits on the same baseline grid as the field below it.
+const rootBase = webStyle({ display: 'block', lineHeight: 'var(--mantine-line-height)' });
+const wrapperBase = [{ position: 'relative' } as ViewStyle, webStyle({ display: 'block' })];
+const labelBase = webStyle({
+  display: 'inline-block',
+  fontFamily: 'inherit',
+  overflowWrap: 'break-word',
+  cursor: 'default',
+  WebkitTapHighlightColor: 'transparent',
+});
+const messageBase = webStyle({
+  display: 'block',
+  fontFamily: 'inherit',
+  lineHeight: '1.2',
+  margin: '0',
+  padding: '0',
+  wordWrap: 'break-word',
+});
+const inputBase = [
+  { width: '100%' } as TextStyle,
+  webStyle({
+    display: 'block',
+    fontFamily: 'var(--mantine-font-family)',
+    outlineStyle: 'none',
+    appearance: 'none',
+    WebkitTapHighlightColor: 'transparent',
+  }),
+];
+const sectionBase = [
+  { position: 'absolute', alignItems: 'center', justifyContent: 'center' } as ViewStyle,
+  webStyle({ zIndex: 1 }),
+];

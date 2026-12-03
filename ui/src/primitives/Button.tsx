@@ -1,6 +1,7 @@
-import { useCallback, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { useCallback, useContext, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Platform, Pressable, Text as NativeText, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
-import { focusRingProps, useTheme, webProps, webStyle } from '../theme';
+import { focusRingProps, useDomAttributes, useTheme, webProps, webStyle } from '../theme';
+import { FormContext } from './Form';
 import type { SizeKey, ThemeColor } from '../theme/themeVars';
 import { Loader } from './Loader';
 import { marginStyle, type MarginProps } from './spacing';
@@ -27,6 +28,11 @@ export interface ButtonProps extends MarginProps {
   loading?: boolean;
   disabled?: boolean;
   fullWidth?: boolean;
+  /**
+   * Submits the enclosing Form. On the web this is `type="submit"`, so the
+   * browser validates and submits; on native it calls the form's onSubmit.
+   */
+  submit?: boolean;
   leftSection?: ReactNode;
   rightSection?: ReactNode;
   id?: string;
@@ -51,6 +57,7 @@ export function Button({
   loading = false,
   disabled = false,
   fullWidth = false,
+  submit = false,
   leftSection,
   rightSection,
   id,
@@ -80,15 +87,21 @@ export function Button({
   // On the web the handler stays stable and reads the latest state, and the
   // DOM `disabled` attribute is set in the same commit. Native keeps Pressable's.
   const web = Platform.OS === 'web';
+  const form = useContext(FormContext);
   const host = useRef<ComponentRef<typeof View>>(null);
-  const latest = useRef({ inert, onPress });
+  const latest = useRef({ inert, onPress, submit, form });
   useLayoutEffect(() => {
-    latest.current = { inert, onPress };
+    latest.current = { inert, onPress, submit, form };
     if (web && host.current) (host.current as unknown as HTMLButtonElement).disabled = inert;
   });
+  useDomAttributes(host, { type: submit ? 'submit' : 'button' });
   const press = useCallback(() => {
-    if (!latest.current.inert) latest.current.onPress?.();
-  }, []);
+    const current = latest.current;
+    if (current.inert) return;
+    current.onPress?.();
+    // The browser submits a form from a type="submit" click; native has no form to do it.
+    if (current.submit && !web) current.form?.submit();
+  }, [web]);
   const ink = muted ? theme.color('--mantine-color-disabled-color') : colors.color;
   const labelInk = {
     color: ink,
