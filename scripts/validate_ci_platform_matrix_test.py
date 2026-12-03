@@ -258,6 +258,31 @@ class MutationTests(unittest.TestCase):
 
         self._assert_mutation_fails(mutate)
 
+    def test_gate_must_need_every_job_it_covers(self) -> None:
+        def mutate(d):
+            d["jobs"]["shell-gate"]["needs"].remove("deploy-tests")
+
+        self._assert_mutation_fails(mutate)
+
+    def test_gate_must_read_every_need_result(self) -> None:
+        def mutate(d):
+            step = d["jobs"]["shell-gate"]["steps"][0]
+            del step["env"]["DEPLOY"]
+
+        self._assert_mutation_fails(mutate)
+
+    def test_gate_must_run_after_a_failed_need(self) -> None:
+        def mutate(d):
+            del d["jobs"]["e2e"]["if"]
+
+        self._assert_mutation_fails(mutate)
+
+    def test_required_check_name_stays_on_the_gate(self) -> None:
+        def mutate(d):
+            d["jobs"]["shell"]["name"] = "Shell script linting"
+
+        self._assert_mutation_fails(mutate)
+
     def test_survivor_publish_needs_includes_macos(self) -> None:
         def mutate(d):
             d["jobs"]["docker-publish"]["needs"] = list(

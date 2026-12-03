@@ -44,6 +44,16 @@ CHANGES_PR_GUARD = 'if [ "${{ github.event_name }}" = "pull_request" ]; then'
 CHANGES_ALL = "python3 scripts/ci_areas.py --all"
 
 
+# Required checks that are gate jobs over jobs that may skip. Each gate must
+# run even when a need failed, and must read every need's result: a gate that
+# drops one passes while that job fails. Keyed by the required check's name.
+REQUIRED_GATES = {
+    "Frontend e2e": ("e2e", frozenset({"changes", "e2e-shard"})),
+    "Shell script linting": ("shell-gate", frozenset({"changes", "shell", "deploy-tests"})),
+}
+GATE_IF = "${{ !cancelled() }}"
+
+
 class WorkflowValidationError(Exception):
     pass
 
@@ -218,6 +228,22 @@ def validate_workflow(
         )
     if need_set & FORBIDDEN_PUBLISH_NEEDS:
         raise WorkflowValidationError("docker-publish must not need optional platform jobs")
+
+    for check, (job_id, gate_needs) in REQUIRED_GATES.items():
+        gate = jobs.get(job_id)
+        if not isinstance(gate, dict) or gate.get("name") != check:
+            raise WorkflowValidationError(f"required check {check!r} must be job {job_id}")
+        others = [j for j, job in jobs.items() if j != job_id and isinstance(job, dict) and job.get("name") == check]
+        if others:
+            raise WorkflowValidationError(f"only {job_id} may be named {check!r}, also {others}")
+        if set(gate.get("needs") or []) != gate_needs:
+            raise WorkflowValidationError(f"{job_id} must need exactly {sorted(gate_needs)}")
+        require_exact_job_if(gate.get("if"), GATE_IF, job=job_id)
+        text = " ".join(str(v) for step in gate.get("steps") or [] for v in (step.get("env") or {}).values())
+        text += " ".join(str(step.get("run", "")) for step in gate.get("steps") or [])
+        for need in gate_needs:
+            if f"needs.{need}.result" not in text:
+                raise WorkflowValidationError(f"{job_id} must check needs.{need}.result")
 
     docker = jobs.get("docker")
     if isinstance(docker, dict):
