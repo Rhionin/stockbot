@@ -7,6 +7,14 @@ name: Test metrics
 # continue-on-error flags below keep that failure from blocking merge.
 on:
   pull_request:
+    # Docs-only changes cannot move the densities.
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+  # Each master commit is measured once and cached, so pull requests restore
+  # their base report instead of re-running both suites on the base tree.
+  push:
+    branches: [master]
   schedule:
     # Monday 16:00 UTC (10:00 MDT, 09:00 MST).
     - cron: "0 16 * * 1"
@@ -17,7 +25,8 @@ permissions:
 
 concurrency:
   group: test-metrics-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # A master run that finishes is a base cache entry every later PR reuses.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # The pull_request merge ref is built against one base commit. The event's
@@ -94,6 +103,14 @@ jobs:
           path: repo
           fetch-depth: 1
 
+      # The key names the measured commit and the counting scripts, so a PR
+      # that changes the scripts measures its base again instead of mixing rules.
+      - name: Key the base report cache
+        id: base-key
+        run: |
+          scripts_hash=$(cat repo/scripts/count-tests.py repo/scripts/collect-test-metrics.sh | sha256sum | cut -c1-16)
+          echo "key=test-metrics-base-v2-${{ needs.pin.outputs.head_sha }}-${scripts_hash}" >> "$GITHUB_OUTPUT"
+
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
@@ -164,6 +181,13 @@ jobs:
           retention-days: 30
           if-no-files-found: warn
 
+      - name: Save this master commit as a base report
+        if: github.event_name == 'push' && steps.collect.outputs.ok == 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ steps.collect.outputs.out }}
+          key: ${{ steps.base-key.outputs.key }}
+
   measure-base:
     name: Metrics (base)
     needs: pin
@@ -206,12 +230,20 @@ jobs:
           cache: npm
           cache-dependency-path: repo/frontend/package-lock.json
 
+      # The key names the measured commit and the counting scripts, so a PR
+      # that changes the scripts measures its base again instead of mixing rules.
+      - name: Key the base report cache
+        id: base-key
+        run: |
+          scripts_hash=$(cat tooling/scripts/count-tests.py tooling/scripts/collect-test-metrics.sh | sha256sum | cut -c1-16)
+          echo "key=test-metrics-base-v2-${{ needs.pin.outputs.base_sha }}-${scripts_hash}" >> "$GITHUB_OUTPUT"
+
       - name: Restore base coverage cache
         id: base-coverage-cache
         uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/test-metrics
-          key: test-metrics-base-v1-${{ needs.pin.outputs.base_sha }}
+          key: ${{ steps.base-key.outputs.key }}
 
       - name: Collect coverage and write the report
         id: collect
