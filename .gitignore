@@ -66,3 +66,6 @@ Thumbs.db
 *.suo
 *.sw?
 *.bak
+
+# Python bytecode from scripts/*.py
+__pycache__/

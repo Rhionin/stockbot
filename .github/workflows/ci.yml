@@ -39,29 +39,69 @@ permissions:
   packages: write
 
 jobs:
+  # Decides which jobs a pull request can affect (scripts/ci_areas.py). Every
+  # other event, release validation included, turns every area on. A gated
+  # job that skips counts as passed for required checks.
+  changes:
+    name: Changed areas
+    runs-on: ubuntu-latest
+    outputs:
+      go: ${{ steps.areas.outputs.go }}
+      frontend: ${{ steps.areas.outputs.frontend }}
+      e2e: ${{ steps.areas.outputs.e2e }}
+      deploy_tests: ${{ steps.areas.outputs.deploy_tests }}
+      docker: ${{ steps.areas.outputs.docker }}
+      watch_worker: ${{ steps.areas.outputs.watch_worker }}
+      firmware: ${{ steps.areas.outputs.firmware }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          # The pull_request merge commit and its first parent, the base it
+          # was built against.
+          fetch-depth: 2
+
+      - name: Classify changed files
+        id: areas
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            # --no-renames lists both sides of a move, so the old path counts.
+            git diff --name-only --no-renames HEAD^1 HEAD > "$RUNNER_TEMP/changed.txt"
+            python3 scripts/ci_areas.py < "$RUNNER_TEMP/changed.txt" > "$RUNNER_TEMP/areas.txt"
+          else
+            python3 scripts/ci_areas.py --all > "$RUNNER_TEMP/areas.txt"
+          fi
+          cat "$RUNNER_TEMP/areas.txt" >> "$GITHUB_OUTPUT"
+          echo "Areas: $(grep '=true' "$RUNNER_TEMP/areas.txt" | cut -d= -f1 | paste -sd' ' -)"
+
   firmware:
     name: Firmware
+    needs: changes
+    if: needs.changes.outputs.firmware == 'true'
     uses: ./.github/workflows/firmware-rust.yml
 
   go:
     name: Go tests and coverage
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
-      
+
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
           cache: true
-      
+
       - name: Install bc (required by coverage script)
         run: sudo apt-get update && sudo apt-get install -y bc
-      
+
       - name: Run Go tests with coverage
         run: ./scripts/test-coverage.sh
-  
+
   go-build-linux:
     name: Go build on ubuntu-latest
     runs-on: ubuntu-latest
@@ -75,8 +115,10 @@ jobs:
           go-version-file: go.mod
           cache: true
 
-      - name: Build all packages
-        run: go build ./...
+      # The coverage job compiles every package too; vet adds the checks a
+      # plain build skips, for about ten seconds.
+      - name: Build and vet all packages
+        run: go build ./... && go vet ./...
 
   go-build-macos:
     name: Go build on macos-latest
@@ -119,23 +161,50 @@ jobs:
 
   shell:
     name: Shell script linting
+    needs: changes
     runs-on: ubuntu-latest
+    env:
+      DEPLOY_TESTS: ${{ needs.changes.outputs.deploy_tests }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      
+
       - name: Install shellcheck
         run: sudo apt-get update && sudo apt-get install -y shellcheck
-      
-      - name: Lint deploy shell scripts
-        run: shellcheck deploy/setup.sh deploy/systemd/pantry-update.sh deploy/systemd/pantry-backup.sh deploy/setup_apply_test.sh deploy/host_setup_transaction_test.sh deploy/pantry_update_test.sh deploy/publish-mode.sh deploy/check-publish-modes.sh deploy/check-deploy-hook.sh deploy/runtime-setup.sh deploy/backup/install.sh deploy/backup/restore-drill.sh deploy/backup/install_test.sh deploy/backup/restore-drill_test.sh deploy/backup/pantry-backup_test.sh deploy/backup/timer_test.sh scripts/check-stockbot-names.sh scripts/publish-moving-tags.sh scripts/publish-moving-tags_test.sh scripts/test-coverage.sh scripts/test-coverage_test.sh scripts/agent-checks.sh scripts/agent-checks_test.sh scripts/wait-for-checks.sh scripts/wait-for-checks_test.sh scripts/firmware_rust_esp_ci.sh scripts/firmware_rust_esp_ci_test.sh
 
-      - name: Setup script syntax and behavior
-        run: bash -n deploy/setup.sh deploy/systemd/pantry-update.sh deploy/systemd/pantry-backup.sh deploy/publish-mode.sh deploy/check-publish-modes.sh deploy/check-deploy-hook.sh deploy/runtime-setup.sh deploy/backup/install.sh deploy/backup/restore-drill.sh deploy/host_setup_transaction_test.sh deploy/pantry_update_test.sh scripts/publish-moving-tags.sh scripts/publish-moving-tags_test.sh scripts/test-coverage.sh scripts/test-coverage_test.sh scripts/agent-checks.sh scripts/agent-checks_test.sh scripts/wait-for-checks.sh scripts/wait-for-checks_test.sh scripts/firmware_rust_esp_ci.sh scripts/firmware_rust_esp_ci_test.sh && bash deploy/setup_apply_test.sh && bash deploy/host_setup_transaction_test.sh && bash deploy/pantry_update_test.sh && bash deploy/backup/install_test.sh && bash deploy/backup/restore-drill_test.sh && bash deploy/backup/pantry-backup_test.sh && bash deploy/backup/timer_test.sh && bash scripts/publish-moving-tags_test.sh && bash scripts/test-coverage_test.sh && bash scripts/agent-checks_test.sh && bash scripts/wait-for-checks_test.sh && bash scripts/firmware_rust_esp_ci_test.sh
+      - name: Lint every tracked shell script
+        run: git ls-files -z '*.sh' | xargs -0 shellcheck
+
+      - name: Shell syntax
+        run: git ls-files -z '*.sh' | xargs -0 -n1 bash -n
+
+      - name: Script tests
+        run: |
+          set -e
+          for t in scripts/*_test.sh; do bash "$t"; done
+
+      - name: Deploy setup apply
+        if: env.DEPLOY_TESTS == 'true'
+        run: bash deploy/setup_apply_test.sh
+
+      - name: Host setup transaction
+        if: env.DEPLOY_TESTS == 'true'
+        run: bash deploy/host_setup_transaction_test.sh
+
+      - name: Pantry update
+        if: env.DEPLOY_TESTS == 'true'
+        run: bash deploy/pantry_update_test.sh
+
+      - name: Backup install, restore drill, backup wrapper, timer
+        if: env.DEPLOY_TESTS == 'true'
+        run: |
+          set -e
+          for t in deploy/backup/*_test.sh; do bash "$t"; done
 
       - name: Publish modes compose config and Caddyfile adapt
+        if: env.DEPLOY_TESTS == 'true'
         run: bash deploy/check-publish-modes.sh
 
       - name: Deploy hook contract
@@ -144,14 +213,19 @@ jobs:
       - name: Module path and names that stay pantry
         run: bash scripts/check-stockbot-names.sh
 
-      - name: Validate CI Linux-default platform matrix
-        run: python3 scripts/validate_ci_platform_matrix.py && python3 scripts/validate_ci_platform_matrix_test.py
-
-      - name: Workflow path filters cover test fixtures
-        run: python3 scripts/check_workflow_path_filters.py && python3 scripts/check_workflow_path_filters_test.py
+      - name: CI contracts (platform matrix, path filters, changed areas)
+        run: |
+          set -e
+          python3 scripts/validate_ci_platform_matrix.py
+          python3 scripts/validate_ci_platform_matrix_test.py
+          python3 scripts/check_workflow_path_filters.py
+          python3 scripts/check_workflow_path_filters_test.py
+          python3 scripts/ci_areas_test.py
 
   frontend:
     name: Frontend tests and linting
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -159,55 +233,64 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
-      
+
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
           node-version-file: frontend/.nvmrc
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      
+
       - name: Install dependencies
         run: npm ci
-      
+
       - name: Type check
         run: npm run typecheck
-      
+
       - name: Lint code
         run: npm run lint
-      
-      - name: Run tests
-        run: npx vitest --run
 
-  e2e:
-    name: Frontend e2e
+      - name: Run tests
+        run: npx vitest --run --reporter=dot
+
+  # One server and one SQLite database per runner, so each shard keeps the
+  # single-worker rule in playwright.config.ts. The required check is the
+  # "Frontend e2e" job below.
+  e2e-shard:
+    name: Frontend e2e (${{ matrix.shard }})
+    needs: changes
+    if: needs.changes.outputs.e2e == 'true'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [ordered, 1/3, 2/3, 3/3]
     defaults:
       run:
         working-directory: frontend
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
-      
+
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
           cache: true
-      
+
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
           node-version-file: frontend/.nvmrc
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      
+
       - name: Install dependencies
         run: npm ci
 
       - name: Install Poppler (pdftoppm for print ruler e2e)
         run: sudo apt-get update && sudo apt-get install -y poppler-utils
-      
+
       - name: Cache Playwright browsers
         id: playwright-cache
         uses: actions/cache@v6
@@ -222,31 +305,72 @@ jobs:
       - name: Install Playwright browser system dependencies
         if: steps.playwright-cache.outputs.cache-hit == 'true'
         run: npx playwright install-deps chromium
-      
+
       - name: Build server binary
         run: go build -o ../bin/stockbot-server ../cmd/server
 
       # One worker, this order. These specs share the suite database, and the
       # full run can hide a leak when another spec resets state between them.
       - name: Run contrast-a11y then shopping-list in order
+        if: matrix.shard == 'ordered'
         run: npx playwright test e2e/contrast-a11y.spec.ts e2e/shopping-list.spec.ts --workers=1
 
-      - name: Run Playwright e2e tests
-        run: npx playwright test $(ls e2e/*.spec.ts | grep -Ev 'e2e/(contrast-a11y|shopping-list)\.spec\.ts')
-      
+      - name: Run Playwright e2e shard ${{ matrix.shard }}
+        if: matrix.shard != 'ordered'
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: npx playwright test $(ls e2e/*.spec.ts | grep -Ev 'e2e/(contrast-a11y|shopping-list)\.spec\.ts') --shard="$SHARD"
+
+      - name: Name the report
+        if: failure()
+        id: report
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: echo "name=playwright-report-${SHARD//\//-of-}" >> "$GITHUB_OUTPUT"
+
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report
+          name: ${{ steps.report.outputs.name }}
           path: frontend/playwright-report
           retention-days: 7
 
+  # Also the merge guard for the changes job: if it fails, every gated job
+  # skips (and a skipped required check passes), but this one fails.
+  e2e:
+    name: Frontend e2e
+    needs: [changes, e2e-shard]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every shard passed, or e2e was not affected
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          SHARDS: ${{ needs.e2e-shard.result }}
+        run: |
+          if [ "$CHANGES" != success ]; then
+            echo "Changed areas job: ${CHANGES}"
+            exit 1
+          fi
+          case "$SHARDS" in
+            success | skipped) echo "e2e shards: ${SHARDS}" ;;
+            *) echo "e2e shards: ${SHARDS}"; exit 1 ;;
+          esac
+
   denver:
     name: America/Denver tests
+    needs: changes
+    if: >-
+      needs.changes.outputs.go == 'true' ||
+      needs.changes.outputs.frontend == 'true' ||
+      needs.changes.outputs.e2e == 'true'
     runs-on: ubuntu-latest
     env:
       TZ: America/Denver
+      GO_AREA: ${{ needs.changes.outputs.go }}
+      FRONTEND_AREA: ${{ needs.changes.outputs.frontend }}
+      E2E_AREA: ${{ needs.changes.outputs.e2e }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -258,6 +382,7 @@ jobs:
           cache: true
 
       - name: Set up Node.js
+        if: env.FRONTEND_AREA == 'true' || env.E2E_AREA == 'true'
         uses: actions/setup-node@v7
         with:
           node-version-file: frontend/.nvmrc
@@ -265,17 +390,24 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
 
       - name: Run Go tests
-        run: go test ./...
+        if: env.GO_AREA == 'true'
+        # Passing packages print one line each; show only what failed.
+        run: |
+          set -o pipefail
+          go test ./... 2>&1 | { grep -vE '^(ok|\?) ' || true; }
 
       - name: Install dependencies
+        if: env.FRONTEND_AREA == 'true' || env.E2E_AREA == 'true'
         working-directory: frontend
         run: npm ci
 
       - name: Run Vitest
+        if: env.FRONTEND_AREA == 'true'
         working-directory: frontend
-        run: npx vitest --run
+        run: npx vitest --run --reporter=dot
 
       - name: Cache Playwright browsers
+        if: env.E2E_AREA == 'true'
         id: playwright-cache
         uses: actions/cache@v6
         with:
@@ -283,20 +415,22 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}
 
       - name: Install Playwright browsers
-        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        if: env.E2E_AREA == 'true' && steps.playwright-cache.outputs.cache-hit != 'true'
         working-directory: frontend
         run: npx playwright install --with-deps chromium
 
       - name: Install Playwright browser system dependencies
-        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        if: env.E2E_AREA == 'true' && steps.playwright-cache.outputs.cache-hit == 'true'
         working-directory: frontend
         run: npx playwright install-deps chromium
 
       - name: Build server binary
+        if: env.E2E_AREA == 'true'
         working-directory: frontend
         run: go build -o ../bin/stockbot-server ../cmd/server
 
       - name: Run shopping-list e2e
+        if: env.E2E_AREA == 'true'
         working-directory: frontend
         run: npx playwright test e2e/shopping-list.spec.ts
 
@@ -310,6 +444,8 @@ jobs:
 
   watch-worker:
     name: Watch worker
+    needs: changes
+    if: needs.changes.outputs.watch_worker == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -336,9 +472,13 @@ jobs:
 
   docker:
     name: Build and push container image
+    needs: changes
     runs-on: ubuntu-latest
     # Pull requests verify the multi-arch Dockerfile without waiting for e2e.
-    if: inputs.publish_image != 'skip' && github.event_name == 'pull_request' && github.repository == 'Rhionin/stockbot'
+    if: >-
+      inputs.publish_image != 'skip' && github.event_name == 'pull_request' &&
+      github.repository == 'Rhionin/stockbot' &&
+      needs.changes.outputs.docker == 'true'
     concurrency:
       group: image-${{ github.run_id }}
       cancel-in-progress: false

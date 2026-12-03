@@ -32,8 +32,16 @@ ALLOWED_DOCKER_PUBLISH_IF = (
 )
 ALLOWED_DOCKER_PR_IF = (
     "inputs.publish_image != 'skip' && github.event_name == 'pull_request' "
-    "&& github.repository == 'Rhionin/stockbot'"
+    "&& github.repository == 'Rhionin/stockbot' "
+    "&& needs.changes.outputs.docker == 'true'"
 )
+# Firmware is skipped only on a pull request that changes none of its inputs.
+# The changes job turns every area on for any other event, so release
+# validation always runs it.
+ALLOWED_FIRMWARE_IF = "needs.changes.outputs.firmware == 'true'"
+CHANGES_STEP = "Classify changed files"
+CHANGES_PR_GUARD = 'if [ "${{ github.event_name }}" = "pull_request" ]; then'
+CHANGES_ALL = "python3 scripts/ci_areas.py --all"
 
 
 class WorkflowValidationError(Exception):
@@ -173,8 +181,27 @@ def validate_workflow(
     firmware = jobs.get("firmware")
     if not isinstance(firmware, dict) or firmware.get("uses") != "./.github/workflows/firmware-rust.yml":
         raise WorkflowValidationError("CI must call the firmware workflow")
-    if "if" in firmware:
-        raise WorkflowValidationError("firmware validation must run for every CI invocation")
+    require_exact_job_if(firmware.get("if"), ALLOWED_FIRMWARE_IF, job="firmware")
+    changes = jobs.get("changes")
+    if not isinstance(changes, dict):
+        raise WorkflowValidationError("ci.yml: missing changes job")
+    if "if" in changes:
+        raise WorkflowValidationError("changes must not have job-level if:")
+    run = next(
+        (str(step.get("run", "")) for step in changes.get("steps") or [] if step.get("name") == CHANGES_STEP),
+        None,
+    )
+    if run is None:
+        raise WorkflowValidationError(f"changes job is missing the {CHANGES_STEP!r} step")
+    lines = [line.strip() for line in run.splitlines()]
+    # Pull requests classify their diff; every other event, release included,
+    # must take the --all branch so no area is skipped before a deploy.
+    if CHANGES_PR_GUARD not in lines or "else" not in lines:
+        raise WorkflowValidationError("changes must classify only pull_request diffs")
+    if lines.index("else") < lines.index(CHANGES_PR_GUARD) or not any(
+        line.startswith(CHANGES_ALL) for line in lines[lines.index("else") + 1 :]
+    ):
+        raise WorkflowValidationError("changes must turn every area on outside pull requests")
     if not isinstance(publish, dict):
         raise WorkflowValidationError("ci.yml: missing docker-publish job")
     require_exact_job_if(
