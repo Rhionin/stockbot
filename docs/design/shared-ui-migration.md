@@ -23,6 +23,7 @@ React Native Web's `TextInput` does not forward `name` or `required`, and a brow
 - `touch` on a field or radio is the invite page's phone rule (a literal 44px minimum height, with the radio row and password toggle to match). Use `useNarrow()` to switch it on at Mantine's `sm` breakpoint.
 - A surface can recolor its shared buttons from CSS: a rule on `[data-ui-variant='light']` sets `--ui-button-color` and `--ui-button-bg`, and the button falls back to its variant colors (see `restock.css`). Hover keeps the variant's hover color.
 - `Checkbox` is `role="checkbox"` with `onChange(checked)` (not an event). A surface can darken its unchecked border for contrast by setting `--ui-checkbox-bd` (see `restock.css` and `groups.css`). Tests click it with `fireEvent.click` (React Native Web updates after the event, so a bare `element.click()` followed by a synchronous assertion does not see the change) and check `aria-disabled` rather than `toBeDisabled()`.
+- `Modal` is a `role="dialog"` named by its title (`aria-labelledby`), portaled to `document.body` (or `portalTarget`). It closes on Escape, the close button (`aria-label="Close"`), and a press on the overlay (`closeOnClickOutside={false}` turns that off); Tab stays inside, page scroll is locked, and focus returns to what opened it. Width follows `size` (`xs` 320 to `xl` 780). On native it is React Native's `Modal`.
 - `webHook`/`inputWebHook` give e2e tests and web-only CSS a stable `data-ui` name. The radio group, row, and label carry `radio-group`, `radio-row`, and `radio-label` themselves.
 
 ## Parity gate
@@ -71,6 +72,8 @@ React Native Web's `TextInput` does not forward `name` or `required`, and a brow
 | `auth/SetupPage` | Full, including the recovery flow |
 | `auth/ResetPasswordPage` | Full |
 | `auth/InviteAcceptPage` | Full, with the phone touch targets; the e2e helpers accept either Mantine's or the shared controls' parts |
+| `inventory/WipeInventoryDialog` | Full: modal, form, fields, buttons |
+| `inventory/AddInstanceModal` | Full, including the date field (`TextInput type="date"`) |
 
 ## Evidence (2026-12-02)
 
@@ -92,9 +95,10 @@ React Native Web's `TextInput` does not forward `name` or `required`, and a brow
 ## Known gaps
 
 - Not yet on device: native rendering is type-checked, not run. The Android shell is a later, separate decision (ADR-004).
-- Primitives still missing for the next slices: number input, select, switch, modal/drawer, menu, and anchors that route (`Anchor` takes an `href`, not a router `to`).
+- Primitives still missing for the next slices: number input, select, switch, drawer, menu, and anchors that route (`Anchor` takes an `href`, not a router `to`).
 - The sign-in pages' shells (`main`, card, logo, gradient) are still web CSS; Android needs its own container around the shared form.
 - Native stand-ins: the password toggle shows the words Show/Hide on native, and the radio dot is a view. An icon choice belongs with the Android shell decision.
 - Three Mantine quirks were dropped on purpose: the password field now takes the same focus border as every other field in the dark scheme, the invite page's password toggle is the standard size (24px, not 28px), and a focused field with an error stays red.
 - On the web, `Button` sets the DOM `disabled` attribute itself and reads its latest props when pressed. react-native-web updates Pressable's press handler in a passive effect, which dropped a retry click that landed right after the button re-enabled (`offlineNotice.test.tsx` caught it).
 - Shared buttons render the label inside a `div` (React Native `Text`); Mantine used `span`s. Browsers and screen readers treat them the same.
+- Dialogs not yet migrated: `WallBarcodeSheetModal` and `PairingDialog` (their print CSS in `kitPrint.css` selects `.mantine-Modal-*`), `RemoveStoreAppDialog` and `StoreLinkPreStepDialog` (a header `role=group` and a custom close label), `StopDialog`, and `KrogerAppSetupModal`. `Modal` has no custom close label or autofocus target yet.

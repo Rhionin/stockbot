@@ -29,7 +29,7 @@ export interface TextInputProps {
   /** Form field name; password managers and form posts read it. Web only. */
   name?: string;
   /** `email` brings up the email keyboard and, on the web, `type="email"`. */
-  type?: 'text' | 'email';
+  type?: 'text' | 'email' | 'date';
   autoComplete?: 'username' | 'current-password' | 'new-password' | 'email' | 'name' | 'off';
   autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
   autoCorrect?: boolean;
@@ -144,7 +144,8 @@ export function TextInput({
   const input = useRef<ComponentRef<typeof NativeTextInput>>(null);
   const [focused, setFocused] = useState(false);
 
-  useDomAttributes(input, { name, required });
+  // A date field is a native date input on the web; native falls back to plain text.
+  useDomAttributes(input, { name, required, ...(type === 'date' ? { type: 'date' } : {}) });
 
   const height = inputHeight(size);
   const fontSize = theme.length(`--mantine-font-size-${size}`);
