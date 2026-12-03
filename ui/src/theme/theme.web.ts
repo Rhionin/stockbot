@@ -12,6 +12,11 @@ export interface Theme {
   length(name: LengthVar): number;
   number(name: NumberVar): number;
   rem(px: number): number;
+  /**
+   * A color a surface's stylesheet may override by setting the CSS variable `name`;
+   * `fallback` applies otherwise. Native has no stylesheets, so it is the fallback.
+   */
+  override(name: string, fallback: string): string;
   /** A literal pixel length that does not scale with the root font size (Mantine's own `44px` overrides). */
   px(px: number): number;
   lineHeight(multiplier: NumberVar, fontSize: number): number;
@@ -69,6 +74,7 @@ const WEB_THEME: Theme = {
   number: (name) => css(cssVar(name)),
   rem: (px) => css(`calc(${px / 16}rem * var(--mantine-scale))`),
   px: (px) => css(`${px}px`),
+  override: (name, fallback) => `var(${name}, ${fallback})`,
   lineHeight: (multiplier) => css(cssVar(multiplier)),
   multiple: (lineHeight) => css(String(lineHeight)),
   lengthTimes: (name, factor) => css(`calc(${cssVar(name)} * ${factor})`),
