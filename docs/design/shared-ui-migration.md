@@ -19,11 +19,18 @@ React Native Web's `TextInput` does not forward `name` or `required`, and a brow
 - `Form` renders a real `<form>`. Enter submits, the browser validates `required` fields, and password managers see a sign-in form. `onSubmit` runs once per submit.
 - `Button submit` is `type="submit"` on the web (the browser submits; a loading or disabled button blocks it). On native there is no browser form, so a submit `Button` calls the enclosing `Form`'s `onSubmit`. Keep other buttons plain: they are `type="button"` and never submit.
 - `TextInput` and `PasswordInput` put `name`, `required`, `autocomplete`, and `type` on the DOM `<input>` (through `useDomAttributes`, which does nothing on native) and link the label with `<label for>`. `PasswordInput`'s toggle keeps focus in the field and stays out of the tab order, as Mantine's did.
+- `RadioGroup` and `Radio` take a `description` (a quieter line that describes them).
 - `RadioGroup`/`Radio` follow the ARIA radio pattern: one tab stop (the selected radio, or the first), arrow keys move and select, and pressing the label text or the space around the circle selects too. They are `role="radio"` elements, not `<input type="radio">`; tests find them by role.
 - `touch` on a field or radio is the invite page's phone rule (a literal 44px minimum height, with the radio row and password toggle to match). Use `useNarrow()` to switch it on at Mantine's `sm` breakpoint.
 - A surface can recolor its shared buttons from CSS: a rule on `[data-ui-variant='light']` sets `--ui-button-color` and `--ui-button-bg`, and the button falls back to its variant colors (see `restock.css`). Hover keeps the variant's hover color.
 - `Checkbox` is `role="checkbox"` with `onChange(checked)` (not an event). A surface can darken its unchecked border for contrast by setting `--ui-checkbox-bd` (see `restock.css` and `groups.css`). Tests click it with `fireEvent.click` (React Native Web updates after the event, so a bare `element.click()` followed by a synchronous assertion does not see the change) and check `aria-disabled` rather than `toBeDisabled()`.
 - `Modal` is a `role="dialog"` named by its title (`aria-labelledby`), portaled to `document.body` (or `portalTarget`). It closes on Escape, the close button (`aria-label="Close"`), and a press on the overlay (`closeOnClickOutside={false}` turns that off); Tab stays inside, page scroll is locked, and focus returns to what opened it. Width follows `size` (`xs` 320 to `xl` 780). On native it is React Native's `Modal`.
+- `Modal` also takes `fullScreen` (the pairing dialog on a narrow phone), `closeLabel`, and `closeWebHook`/`titleWebHook`/`bodyWebHook`. A `Button autoFocus` is where focus lands when the dialog opens. The header is a `div`, not a `<header>`, so a dialog adds no second banner landmark. Its parts carry `data-ui` names (`modal-root`, `modal-overlay`, `modal`, `modal-header`, `modal-title`, `modal-close`, `modal-body`) for print CSS and e2e.
+- `Drawer` is the same dialog frame (`drawer-*` names) as a bottom sheet or a right-hand panel, `size` `xs` to `xl`, capped at the viewport. Mantine's `size="auto"` was not a size: it fell back to full height, so the shared Drawer has no `auto`.
+- `Menu` is the ARIA menu button. Its `target` is a function that gets the trigger's props (`ref`, `onPress`, `aria-haspopup`, `aria-expanded`, `aria-controls`), so any pressable can open it. The dropdown is portaled and placed below the trigger (above when there is no room), and focus moves to the first item when a user opens it. Arrow keys, Home and End move between items; Escape and a press outside close it and return focus. `MenuItem to="/path"` is a real link (`<a href>`) that moves through the app's router; `color` and `disabled` follow Mantine's. `dropdownWebHook` names the dropdown for CSS (`bin-member-menu`).
+- `ActionIcon` (with `ref`, `stopPointerDown`, and the `--ui-action-icon-color`/`--ui-action-icon-bg` overrides), `CloseButton`, `UnstyledButton`, `VisuallyHidden`, and `Tooltip` (web only; native shows the child alone) cover the small pieces. `Text span` is an inline run that keeps its parent's size.
+- Routing: `Anchor to` and `MenuItem to` navigate through `NavigationProvider`, which `App.tsx` wires to react-router (`sharedUi/RouterNavigation.tsx`). Without a provider (a test under a bare `MemoryRouter`), they are plain links.
+- `Button` also reads `--ui-button-bd`, `--ui-button-hover`, and `--ui-button-fw`, so a surface such as `.shelf-select` can restyle it from CSS.
 - `webHook`/`inputWebHook` give e2e tests and web-only CSS a stable `data-ui` name. The radio group, row, and label carry `radio-group`, `radio-row`, and `radio-label` themselves.
 
 ## Parity gate
@@ -56,8 +63,6 @@ React Native Web's `TextInput` does not forward `name` or `required`, and a brow
 | `household/ScannersSection` | Layout, copy, alert, and buttons; dialogs still Mantine |
 | `settings/SettingsPage` | All but the rule `Select` |
 | `diagnostics/DiagnosticsPage` | All but the tables |
-| `queue/StockOutInstanceSelector` | Loading, error, and empty states; the radio group is still Mantine |
-| `queue/BatchReviewPanel` | All but the visually hidden heading |
 | `restock/SuggestionsPage` | All but the back link and checkboxes |
 | `product/ProductEditor` | Full |
 | `groups/GroupGoalStatusCard` | Full; the 44px fix buttons moved into styles |
@@ -74,6 +79,13 @@ React Native Web's `TextInput` does not forward `name` or `required`, and a brow
 | `auth/InviteAcceptPage` | Full, with the phone touch targets; the e2e helpers accept either Mantine's or the shared controls' parts |
 | `inventory/WipeInventoryDialog` | Full: modal, form, fields, buttons |
 | `inventory/AddInstanceModal` | Full, including the date field (`TextInput type="date"`) |
+| `restock/StopDialog`, `household/storeApp/StoreLinkPreStepDialog`, `RemoveStoreAppDialog` | Full |
+| `household/PairingDialog`, `WallBarcodeSheetModal` | Full; print CSS in `kitPrint.css` targets the `modal-*` hooks |
+| `inventory/AddItemSheet`, `AddToGroupSheet`, `queue/FindItemSheet` | Full: shared `Drawer`, fields, and the `SheetChoice` rows |
+| `inventory/InventoryPage` | The suggestions drawer; the rest of the page is still Mantine |
+| `inventory/ItemRow`, `GroupRow`, `restock/CategoryPage`, `RestockSettings` | Their row menus (`RowMenuButton` in the inventory rows) |
+| `household/HouseholdPage`, `HouseholdsPage`, `deviceScannerShared`, `queue/StockOutInstanceSelector` | Their radio groups; `StockOutInstanceSelector` is now full |
+| `queue/BatchReviewPanel`, `scanner/BarcodeInputField`, `groups/InGroupInlineAlert`, `shopping/ShoppingListEditedTag` | Full |
 
 ## Evidence (2026-12-02)
 
@@ -95,10 +107,11 @@ React Native Web's `TextInput` does not forward `name` or `required`, and a brow
 ## Known gaps
 
 - Not yet on device: native rendering is type-checked, not run. The Android shell is a later, separate decision (ADR-004).
-- Primitives still missing for the next slices: number input, select, switch, drawer, menu, and anchors that route (`Anchor` takes an `href`, not a router `to`).
+- Primitives still missing for the next slices: number input, select, segmented control, switch, tabs, and table. `RulePicker` (a drawer with a select) waits for the select; `AppMenu` waits for the shell (burger and indicator).
 - The sign-in pages' shells (`main`, card, logo, gradient) are still web CSS; Android needs its own container around the shared form.
 - Native stand-ins: the password toggle shows the words Show/Hide on native, and the radio dot is a view. An icon choice belongs with the Android shell decision.
 - Three Mantine quirks were dropped on purpose: the password field now takes the same focus border as every other field in the dark scheme, the invite page's password toggle is the standard size (24px, not 28px), and a focused field with an error stays red.
 - On the web, `Button` sets the DOM `disabled` attribute itself and reads its latest props when pressed. react-native-web updates Pressable's press handler in a passive effect, which dropped a retry click that landed right after the button re-enabled (`offlineNotice.test.tsx` caught it).
 - Shared buttons render the label inside a `div` (React Native `Text`); Mantine used `span`s. Browsers and screen readers treat them the same.
-- Dialogs not yet migrated: `WallBarcodeSheetModal` and `PairingDialog` (their print CSS in `kitPrint.css` selects `.mantine-Modal-*`), `RemoveStoreAppDialog` and `StoreLinkPreStepDialog` (a header `role=group` and a custom close label), `StopDialog`, and `KrogerAppSetupModal`. `Modal` has no custom close label or autofocus target yet.
+- `KrogerAppSetupModal` is the one dialog left on Mantine: it needs a segmented control, and its CSS selects Mantine's parts.
+- The shared modal's close button is named ("Close"); Mantine's header close button had no name. Tests that pick a "Close" button in a dialog with a second Close action take the last one.

@@ -1,4 +1,5 @@
-.bin-page {
+.bin-page,
+[data-ui~='bin-page'] {
   --bin-ink: var(--mantine-color-dark-9);
   --bin-muted: var(--mantine-color-gray-7);
   --bin-well: var(--mantine-color-gray-1);
@@ -20,7 +21,7 @@
   --mantine-color-anchor: var(--bin-link);
 }
 
-:where([data-mantine-color-scheme='dark']) .bin-page {
+:where([data-mantine-color-scheme='dark']) :is(.bin-page, [data-ui~='bin-page']) {
   --bin-ink: var(--mantine-color-gray-0);
   --bin-muted: var(--mantine-color-gray-3);
   --bin-well: var(--mantine-color-dark-6);
@@ -37,6 +38,11 @@
   --suggestion-danger: var(--mantine-color-red-4);
 }
 
+/* A shared sheet paints its own ink inline; a bin-page sheet keeps the bin ink. */
+[data-ui~='bin-page'][data-ui~='drawer'] {
+  color: var(--bin-ink) !important;
+}
+
 .bin-page .bin-action {
   color: var(--bin-ink);
   font-weight: 650;
@@ -44,12 +50,14 @@
 }
 
 .bin-page .mantine-Drawer-header,
-.bin-page .mantine-Drawer-title {
+.bin-page .mantine-Drawer-title,
+[data-ui~='bin-page'] :is([data-ui~='drawer-header'], [data-ui~='drawer-title']) {
   color: var(--mantine-color-dark-9);
 }
 
 :where([data-mantine-color-scheme='dark']) .bin-page .mantine-Drawer-header,
-:where([data-mantine-color-scheme='dark']) .bin-page .mantine-Drawer-title {
+:where([data-mantine-color-scheme='dark']) .bin-page .mantine-Drawer-title,
+:where([data-mantine-color-scheme='dark']) [data-ui~='bin-page'] :is([data-ui~='drawer-header'], [data-ui~='drawer-title']) {
   color: var(--mantine-color-gray-0);
 }
 
@@ -92,6 +100,13 @@
 }
 
 /* Pin the field ink and border. A gray-4 edge is about 1.5:1 on white, and a gray-5 placeholder is about 2:1. */
+/* Shared TextInput reads these on its own field. */
+:is(.bin-page, [data-ui~='bin-page']) input {
+  --ui-input-bd: var(--bin-line);
+  --mantine-color-text: var(--bin-ink);
+  --mantine-color-placeholder: var(--bin-muted);
+}
+
 .bin-page .mantine-Input-input {
   --input-bd: var(--bin-line) !important;
   --input-color: var(--bin-ink) !important;

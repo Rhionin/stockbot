@@ -26,6 +26,7 @@ import { LedgerPage } from './components/history/LedgerPage';
 import { AppMenu } from './components/shell/AppMenu';
 import { ServerNoticeBanner } from './components/shell/ServerNoticeBanner';
 import { CredentialsRevisionContext } from './credentialsRefresh';
+import { RouterNavigation } from './sharedUi/RouterNavigation';
 import { reportRoute } from './telemetry/client';
 import './App.css';
 
@@ -115,7 +116,9 @@ function PublicEntry() {
 function App() {
   return (
     <BrowserRouter>
-      <PublicEntry />
+      <RouterNavigation>
+        <PublicEntry />
+      </RouterNavigation>
     </BrowserRouter>
   );
 }

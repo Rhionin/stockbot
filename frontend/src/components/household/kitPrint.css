@@ -310,8 +310,8 @@
   right: 0;
 }
 
-.storage-barcode-badge-lg {
-  font-size: 12pt;
+[data-ui~=storage-barcode-badge-lg] {
+  font-size: 12pt !important;
 }
 
 .kit-print-hint {
@@ -340,7 +340,8 @@
     display: none !important;
   }
 
-  .mantine-Modal-overlay {
+  .mantine-Modal-overlay,
+  [data-ui~=modal-overlay] {
     display: none !important;
   }
 
@@ -378,6 +379,7 @@
   .pairing-screen-only,
   .wall-sheet-screen-extra,
   .mantine-Modal-header,
+  [data-ui~=modal-header],
   .kit-print-hint,
   .mantine-Group-root {
     display: none !important;
@@ -387,7 +389,11 @@
   .mantine-Modal-root,
   .mantine-Modal-inner,
   .mantine-Modal-content,
-  .mantine-Modal-body {
+  .mantine-Modal-body,
+  [data-ui~=modal-root],
+  [data-ui~=modal-inner],
+  [data-ui~=modal],
+  [data-ui~=modal-body] {
     position: static !important;
     transform: none !important;
     overflow: visible !important;

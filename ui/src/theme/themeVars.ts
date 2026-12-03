@@ -48,6 +48,13 @@ export const SCHEME_VARS = {
   // index.css moves the dark-scheme focus border to the app's focus ring color.
   '--ui-input-bd-focus': { light: 'var(--mantine-primary-color-filled)', dark: 'var(--stock-focus-ring)' },
   '--ui-button-loading-veil': { light: 'rgba(255, 255, 255, 0.15)', dark: 'rgba(0, 0, 0, 0.15)' },
+  // Mantine's Popover/Menu dropdown border, Menu item hover, and Menu divider.
+  '--ui-popover-bg': { light: 'var(--mantine-color-white)', dark: 'var(--mantine-color-dark-6)' },
+  '--ui-popover-border': { light: 'var(--mantine-color-gray-2)', dark: 'var(--mantine-color-dark-4)' },
+  '--ui-menu-item-hover': { light: 'var(--mantine-color-gray-1)', dark: 'var(--mantine-color-dark-4)' },
+  // Mantine's Tooltip: dark on light pages, light on dark ones.
+  '--ui-tooltip-bg': { light: 'var(--mantine-color-gray-9)', dark: 'var(--mantine-color-gray-2)' },
+  '--ui-tooltip-color': { light: 'var(--mantine-color-white)', dark: 'var(--mantine-color-black)' },
 } as const;
 
 export const COLOR_VARS = [

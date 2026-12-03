@@ -44,6 +44,8 @@ export interface ButtonProps extends MarginProps {
   'aria-expanded'?: boolean;
   'aria-controls'?: string;
   'aria-pressed'?: boolean;
+  /** Takes focus when an enclosing Modal or Drawer opens (web: `data-autofocus`). */
+  autoFocus?: boolean;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -73,6 +75,7 @@ export function Button({
   'aria-expanded': ariaExpanded,
   'aria-controls': ariaControls,
   'aria-pressed': ariaPressed,
+  autoFocus,
   ...margins
 }: ButtonProps) {
   const theme = useTheme();
@@ -110,7 +113,7 @@ export function Button({
   const labelInk = {
     color: ink,
     fontSize,
-    fontWeight: String(theme.number('--mantine-font-weight-medium')) as TextStyle['fontWeight'],
+    fontWeight: theme.override('--ui-button-fw', String(theme.number('--mantine-font-weight-medium'))) as TextStyle['fontWeight'],
   };
 
   return (
@@ -127,7 +130,7 @@ export function Button({
         'aria-controls': ariaControls,
         'aria-pressed': ariaPressed,
       })}
-      {...focusRingProps({ ui: webHook, uiVariant: variant, loading: loading ? '' : undefined, disabled: muted ? '' : undefined })}
+      {...focusRingProps({ ui: webHook, uiVariant: variant, loading: loading ? '' : undefined, disabled: muted ? '' : undefined, autofocus: autoFocus ? '' : undefined })}
       onPress={press}
       onHoverIn={() => setHovered(true)}
       onHoverOut={() => setHovered(false)}
@@ -140,10 +143,10 @@ export function Button({
           borderRadius: theme.length('--mantine-radius-default'),
           borderWidth: theme.rem(1),
           borderStyle: 'solid',
-          borderColor: muted ? 'transparent' : colors.border,
+          borderColor: muted ? 'transparent' : theme.override('--ui-button-bd', colors.border),
           backgroundColor: muted
             ? theme.color('--mantine-color-disabled')
-            : !inert && (hovered || pressed) ? colors.hover : theme.override('--ui-button-bg', colors.background),
+            : !inert && (hovered || pressed) ? theme.override('--ui-button-hover', colors.hover) : theme.override('--ui-button-bg', colors.background),
           alignSelf: fullWidth ? 'stretch' : undefined,
           transform: !inert && pressed ? [{ translateY: theme.rem(1) }] : undefined,
         },

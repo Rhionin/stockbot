@@ -26,6 +26,11 @@ export interface TextProps extends MarginProps {
   truncate?: boolean;
   /** Renders a block (`div`) on the web instead of a paragraph. */
   block?: boolean;
+  /**
+   * Inline text inside another Text: a `span` on the web that keeps its parent's size
+   * and line height unless `size` or `fz` is given.
+   */
+  span?: boolean;
   id?: string;
   'aria-label'?: string;
   'aria-hidden'?: boolean;
@@ -42,7 +47,7 @@ export interface TextProps extends MarginProps {
 /** Mantine's Text: a paragraph at a theme size that inherits color unless `c` is set. */
 export function Text({
   children,
-  size = 'md',
+  size,
   fz,
   lh,
   c,
@@ -50,6 +55,7 @@ export function Text({
   ta,
   truncate,
   block,
+  span,
   id,
   role,
   title,
@@ -62,7 +68,9 @@ export function Text({
   ...margins
 }: TextProps) {
   const theme = useTheme();
-  const fontSize = fz !== undefined ? theme.rem(fz) : theme.length(`--mantine-font-size-${size}`);
+  const sized = !span || size !== undefined || fz !== undefined;
+  const sizeKey = size ?? 'md';
+  const fontSize = fz !== undefined ? theme.rem(fz) : theme.length(`--mantine-font-size-${sizeKey}`);
   return (
     <NativeText
       id={id}
@@ -73,12 +81,12 @@ export function Text({
       aria-hidden={ariaHidden}
       aria-live={ariaLive}
       numberOfLines={truncate ? 1 : undefined}
-      {...webProps({ role: role ?? (block ? undefined : 'paragraph'), title })}
+      {...webProps({ role: role ?? (block || span ? undefined : 'paragraph'), title })}
       style={[
-        textBase,
+        span ? spanBase : textBase,
         {
-          fontSize,
-          lineHeight: lh !== undefined ? theme.multiple(lh, fontSize) : theme.lineHeight(`--mantine-line-height-${size}`, fontSize),
+          fontSize: sized ? fontSize : undefined,
+          lineHeight: lh !== undefined ? theme.multiple(lh, fontSize) : sized ? theme.lineHeight(`--mantine-line-height-${sizeKey}`, fontSize) : undefined,
           fontWeight: fw === undefined ? undefined : (String(fw) as TextStyle['fontWeight']),
           color: textColor(theme, c),
           textAlign: ta,
@@ -99,3 +107,6 @@ export const textBase = webStyle({
   fontWeight: 'var(--mantine-font-weight-regular)',
   whiteSpace: 'normal',
 });
+
+/** An inline run inside a paragraph: it keeps the paragraph's font. */
+const spanBase = webStyle({ display: 'inline', fontFamily: 'inherit' });

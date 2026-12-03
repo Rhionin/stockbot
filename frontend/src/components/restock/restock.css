@@ -10,10 +10,6 @@
   color: var(--mantine-color-text);
 }
 
-.restock-stop-title {
-  color: var(--mantine-color-text);
-}
-
 .restock-target,
 .restock-card {
   border: 1px solid var(--mantine-color-default-border);
@@ -203,7 +199,8 @@
   text-underline-offset: 0.16em;
 }
 
-.restock-stop-after {
+.restock-stop-after,
+[data-ui~='restock-stop-after'] {
   color: var(--mantine-color-text);
 }
 

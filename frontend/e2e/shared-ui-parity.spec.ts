@@ -169,6 +169,8 @@ for (const scheme of ['light', 'dark'] as const) {
       const section = sections.nth(index)
       const name = `${scheme} ${await section.getAttribute('data-parity-case')}`
       await section.scrollIntoViewIfNeeded()
+      // Popovers re-place on the scroll event, which lands a frame after the scroll.
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
       const mantine = await sideReport(section.locator('[data-parity-side="mantine"]'))
       const shared = await sideReport(section.locator('[data-parity-side="shared"]'))
       compareReports(name, mantine, shared)
