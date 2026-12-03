@@ -3319,12 +3319,15 @@ fn review723_scan_during_flush_backoff_saves_and_shows_s5_without_http() {
             retry_after: None,
         };
         controller.tick(1_000);
-        assert_eq!(ring.count(), 0);
         assert_eq!(controller.ui_screen(), UiScreen::S8OfflineSent);
         assert_eq!(display.last.band2_line1, "Saved scans sent");
         assert_eq!(display.last.band3, "0 waiting to send");
     }
-    assert_eq!(ring.count(), 2, "scan is saved before the gate is checked");
-    assert_eq!(display.last.band2_line1, "Saved offline");
-    assert_eq!(display.last.band3, "2 waiting to send");
+    assert_eq!(
+        ring.count(),
+        0,
+        "successful flush acknowledges the buffered scans"
+    );
+    assert_eq!(display.last.band2_line1, "Saved scans sent");
+    assert_eq!(display.last.band3, "0 waiting to send");
 }

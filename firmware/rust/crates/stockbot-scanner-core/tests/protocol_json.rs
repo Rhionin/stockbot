@@ -87,17 +87,16 @@ fn test_protocol_json_smoke() {
         0,
     )
     .unwrap();
-    let diagnostic_hb =
-        stockbot_scanner_core::protocol_json::build_heartbeat_request_json_with_diagnostics(
-            "1.0.0",
-            "boot-1",
-            1,
-            0,
-            -1,
-            false,
-            true,
-            &[event],
-        );
+    let diagnostic_hb = stockbot_scanner_core::build_heartbeat_request_json_with_diagnostics(
+        "1.0.0",
+        "boot-1",
+        1,
+        0,
+        -1,
+        false,
+        true,
+        &[event],
+    );
     assert!(diagnostic_hb.contains("\"code\":\"reset_brownout\""));
     assert!(!diagnostic_hb.contains("barcode"));
     assert!(parse_heartbeat_response_json(

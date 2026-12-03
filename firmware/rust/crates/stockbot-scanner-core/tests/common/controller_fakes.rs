@@ -463,12 +463,12 @@ impl DeviceClient for MockClient {
         queued: usize,
         battery_pct: i32,
         charging: bool,
-        diagnostics: &[crate::diagnostics::DiagnosticEvent],
+        diagnostics: &[stockbot_scanner_core::diagnostics::DiagnosticEvent],
         out: &mut HeartbeatParsed,
     ) -> HttpCallResult {
         self.send_heartbeat_calls += 1;
         self.last_heartbeat_body =
-            crate::protocol_json::build_heartbeat_request_json_with_diagnostics(
+            stockbot_scanner_core::build_heartbeat_request_json_with_diagnostics(
                 hub_version,
                 boot_id,
                 uptime_s,
@@ -554,7 +554,7 @@ impl DeviceClient for SharedMockClient {
         queued: usize,
         battery_pct: i32,
         charging: bool,
-        diagnostics: &[crate::diagnostics::DiagnosticEvent],
+        diagnostics: &[stockbot_scanner_core::diagnostics::DiagnosticEvent],
         out: &mut HeartbeatParsed,
     ) -> HttpCallResult {
         self.0.borrow_mut().send_heartbeat(
