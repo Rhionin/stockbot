@@ -9,8 +9,19 @@ The web app renders React Native components through react-native-web. Nothing el
 
 - `frontend/vite.config.ts` aliases `react-native` to `react-native-web` and prefers `.web.ts(x)` files. `frontend/tsconfig.app.json` does the same for types (`moduleSuffixes`) against React Native 0.88's real types. `mobile/`'s `tsc` type-checks the same files with the native twins.
 - `ui/src/theme` is the theme. Components ask for values by the web app's CSS variable name (`theme.color('--mantine-color-dimmed')`, `theme.length('--mantine-spacing-xs')`, `theme.rem(44)`). On the web each call returns `var(...)`, so a shared component paints with whatever Mantine resolves for the active scheme. On native the same names come from `nativeTheme.generated.ts`, which `frontend/src/sharedUi/nativeTheme.test.ts` generates from `frontend/src/theme.ts` and fails on drift. After changing the web theme or `themeVars.ts`, run `npx vitest --run src/sharedUi/nativeTheme.test.ts -u` in `frontend/`.
-- `ui/src/primitives` holds the Mantine replacements: `Text`, `Title`, `Stack`, `Group`, `Button`, `Badge`, `Alert`, `Card`, `Loader`. Props follow Mantine's names (`size`, `c`, `fw`, `gap`, `mt`, `variant`, `color`, `fz`, `lh`, `maw`) so a migration is mostly an import swap. The rendered HTML keeps Mantine's semantics: `p`, `h1`–`h6`, `button type="button"`, `article`, and alerts labelled by their title.
+- `ui/src/primitives` holds the Mantine replacements: `Text`, `Title`, `Anchor`, `Stack`, `Group`, `Button`, `Badge`, `Alert`, `Card`, `Loader`, and the form controls `Form`, `TextInput`, `PasswordInput`, `RadioGroup`/`Radio`. Props follow Mantine's names (`size`, `c`, `fw`, `gap`, `mt`, `variant`, `color`, `fz`, `lh`, `maw`) so a migration is mostly an import swap; text fields take `onChangeText` (React Native's) instead of an event. The rendered HTML keeps Mantine's semantics: `p`, `h1`–`h6`, `button`, `a href`, `article`, `form`, labelled `input`s, and alerts labelled by their title.
 - The web app may import only `@stockbot/ui/primitives` and `@stockbot/ui/theme`. `frontend/src/importBoundary.test.ts` enforces that, and keeps the Tamagui prototype out of those folders.
+
+## Form controls
+
+React Native Web's `TextInput` does not forward `name` or `required`, and a browser `<form>` only works when the form, its fields, and its submit button are real elements. So:
+
+- `Form` renders a real `<form>`. Enter submits, the browser validates `required` fields, and password managers see a sign-in form. `onSubmit` runs once per submit.
+- `Button submit` is `type="submit"` on the web (the browser submits; a loading or disabled button blocks it). On native there is no browser form, so a submit `Button` calls the enclosing `Form`'s `onSubmit`. Keep other buttons plain: they are `type="button"` and never submit.
+- `TextInput` and `PasswordInput` put `name`, `required`, `autocomplete`, and `type` on the DOM `<input>` (through `useDomAttributes`, which does nothing on native) and link the label with `<label for>`. `PasswordInput`'s toggle keeps focus in the field and stays out of the tab order, as Mantine's did.
+- `RadioGroup`/`Radio` follow the ARIA radio pattern: one tab stop (the selected radio, or the first), arrow keys move and select, and pressing the label text or the space around the circle selects too. They are `role="radio"` elements, not `<input type="radio">`; tests find them by role.
+- `touch` on a field or radio is the invite page's phone rule (a literal 44px minimum height, with the radio row and password toggle to match). Use `useNarrow()` to switch it on at Mantine's `sm` breakpoint.
+- `webHook`/`inputWebHook` give e2e tests and web-only CSS a stable `data-ui` name. The radio group, row, and label carry `radio-group`, `radio-row`, and `radio-label` themselves.
 
 ## Parity gate
 
@@ -19,7 +30,7 @@ The web app renders React Native components through react-native-web. Nothing el
 ## Migrating a component
 
 1. Swap the `@mantine/core` import for `@stockbot/ui/primitives` for the pieces the primitives cover. Leave the rest (inputs, menus, modals, drawers, tables) on Mantine in the same file; a partial migration is fine.
-2. `onClick` becomes `onPress`. Shared buttons are not form submit buttons: keep `type="submit"` buttons on Mantine until forms are migrated.
+2. `onClick` becomes `onPress`. A button that submits a form becomes `<Button submit>` inside a `<Form onSubmit>`; the handler takes no event, so drop `event.preventDefault()`.
 3. React Native has no `className`. For each class the component used:
    - CSS that is really the component's own look (min touch size, font, flex sizing) moves into the component's `style`, so Android gets it too. Use `theme.rem(px)` for Mantine-style rem lengths and `webStyle({...})` for properties only browsers have (`overflowWrap`, `wordBreak`).
    - CSS that only makes sense on the web (media queries, sibling or list context, flash animations) stays in the stylesheet and targets `webHook`. `webHook="name"` renders `data-ui="name"`, and the selector becomes `[data-ui~='name']`. Where unmigrated components still use the class, list both selectors.
@@ -45,6 +56,10 @@ The web app renders React Native components through react-native-web. Nothing el
 | `queue/StockOutInstanceSelector` | Loading, error, and empty states; the radio group is still Mantine |
 | `queue/BatchReviewPanel` | All but the visually hidden heading |
 | `restock/SuggestionsPage` | All but the back link and checkboxes |
+| `auth/AccountLoginPage` | Full: form, fields, and link. The page shell (`main`, card, logo) is still web CSS |
+| `auth/SetupPage` | Full, including the recovery flow |
+| `auth/ResetPasswordPage` | Full |
+| `auth/InviteAcceptPage` | Full, with the phone touch targets; the e2e helpers accept either Mantine's or the shared controls' parts |
 
 ## Evidence (2026-12-02)
 
@@ -54,9 +69,21 @@ The web app renders React Native components through react-native-web. Nothing el
 - e2e: the specs covering the migrated surfaces pass, except failures that reproduce on master in the same local environment (`build-footer` inventory scan, `restock-targets` OS-scheme scan, `stock-out-oldest`, and the `focus-ring-a11y` household-name strict-mode locator).
 - Production bundle: JavaScript grows from 422.1 KB to 452.7 KB gzip (+30.6 KB, +7%), almost all of it the one-time react-native-web runtime. CSS is unchanged. Mantine stays in the bundle until its last use goes.
 
+## Evidence (2026-12-03, form controls and sign-in pages)
+
+- Parity spec: 9 tests, all passing. New cases cover the text input (label, required, filled, placeholder, description and error, disabled, touch), the password input (sizes, required, disabled), the radio group (checked and disabled), and the anchor, in both schemes. Behavior checks compare the focused and error borders and the keyboard focus ring on radios with Mantine's.
+- Sign-in pages: login, login with an error, login with the password revealed and a focused field, setup, setup recovery, reset, and the invite page (start and join, with a radio selected) at 1280 and 390 px in both schemes, on master and on this branch: 0 differing pixels in all 36 pairs.
+- e2e: all 29 `admin-server-households` tests (including the invite page's 44px touch targets, tap points, and 125% text), `stage1-household`, and the notice and offline specs pass.
+- Unit tests: 1,514 frontend tests pass (17 new in `sharedUi/controls.test.tsx`: attributes, validation, submit, the password toggle, radio keyboard behavior, the anchor). `mobile/` type-check, lint, and Jest pass with the native twins.
+- Production bundle against master (which already carries react-native-web): JavaScript 453.0 KB to 459.0 KB gzip (+6.1 KB, +1.3%); CSS 52.3 KB to 52.0 KB. The parity page is not in the build.
+- A bug the e2e run caught: the first `Anchor` called `Linking.openURL` on press as well as rendering an `<a href>`, which opened a second tab on the web and left the first one throttled in the background. The anchor now leaves navigation to the browser on the web; `controls.test.tsx` locks that.
+
 ## Known gaps
 
 - Not yet on device: native rendering is type-checked, not run. The Android shell is a later, separate decision (ADR-004).
-- Primitives still missing for the next slices: text input, checkbox, radio, select, modal/drawer, menu, and anchors that route.
+- Primitives still missing for the next slices: checkbox, number input, select, switch, modal/drawer, menu, and anchors that route (`Anchor` takes an `href`, not a router `to`).
+- The sign-in pages' shells (`main`, card, logo, gradient) are still web CSS; Android needs its own container around the shared form.
+- Native stand-ins: the password toggle shows the words Show/Hide on native, and the radio dot is a view. An icon choice belongs with the Android shell decision.
+- Three Mantine quirks were dropped on purpose: the password field now takes the same focus border as every other field in the dark scheme, the invite page's password toggle is the standard size (24px, not 28px), and a focused field with an error stays red.
 - On the web, `Button` sets the DOM `disabled` attribute itself and reads its latest props when pressed. react-native-web updates Pressable's press handler in a passive effect, which dropped a retry click that landed right after the button re-enabled (`offlineNotice.test.tsx` caught it).
 - Shared buttons render the label inside a `div` (React Native `Text`); Mantine used `span`s. Browsers and screen readers treat them the same.

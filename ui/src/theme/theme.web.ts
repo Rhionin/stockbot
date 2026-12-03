@@ -1,7 +1,7 @@
 // Web theme access: every value is the web app's own CSS custom property, so a
 // shared component paints with whatever Mantine resolves for the active scheme
 // and stays in step with the Mantine screens around it. Native twin: theme.ts.
-import { createContext, useContext } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 import { SCHEME_VARS, type ColorVar, type LengthVar, type NumberVar } from './themeVars';
 
 export type ColorScheme = 'light' | 'dark';
@@ -12,7 +12,13 @@ export interface Theme {
   length(name: LengthVar): number;
   number(name: NumberVar): number;
   rem(px: number): number;
+  /** A literal pixel length that does not scale with the root font size (Mantine's own `44px` overrides). */
+  px(px: number): number;
   lineHeight(multiplier: NumberVar, fontSize: number): number;
+  /** A theme length times a factor (Mantine's calc(var(--x) / 2)). */
+  lengthTimes(name: LengthVar, factor: number): number;
+  /** A theme length minus design pixels (Mantine's calc(var(--x) - rem(px))). */
+  lengthMinus(name: LengthVar, px: number): number;
   /** A literal unitless line height: kept unitless on the web, multiplied on native. */
   multiple(lineHeight: number, fontSize: number): number;
   inheritedColor: string | undefined;
@@ -62,8 +68,11 @@ const WEB_THEME: Theme = {
   length: (name) => css(cssVar(name)),
   number: (name) => css(cssVar(name)),
   rem: (px) => css(`calc(${px / 16}rem * var(--mantine-scale))`),
+  px: (px) => css(`${px}px`),
   lineHeight: (multiplier) => css(cssVar(multiplier)),
   multiple: (lineHeight) => css(String(lineHeight)),
+  lengthTimes: (name, factor) => css(`calc(${cssVar(name)} * ${factor})`),
+  lengthMinus: (name, px) => css(`calc(${cssVar(name)} - calc(${px / 16}rem * var(--mantine-scale)))`),
   // CSS inheritance already carries the parent's color.
   inheritedColor: 'inherit',
 };
@@ -93,4 +102,29 @@ export function webProps(props: Record<string, unknown>): object {
 
 export function webHookProps(hook: string | undefined): object {
   return hook ? { dataSet: { ui: hook } } : {};
+}
+
+export function useDomAttributes(ref: RefObject<unknown>, attrs: Record<string, string | boolean | undefined>): void {
+  useLayoutEffect(() => {
+    const node = ref.current as HTMLElement | null;
+    if (!node || typeof node.setAttribute !== 'function') return;
+    for (const [name, value] of Object.entries(attrs)) {
+      if (value === undefined || value === false) node.removeAttribute(name);
+      else node.setAttribute(name, value === true ? '' : value);
+    }
+  });
+}
+
+export function useDomEvent(ref: RefObject<unknown>, type: string, handler: (event: Event) => void): void {
+  const latest = useRef(handler);
+  useLayoutEffect(() => {
+    latest.current = handler;
+  });
+  useEffect(() => {
+    const node = ref.current as HTMLElement | null;
+    if (!node || typeof node.addEventListener !== 'function') return;
+    const listener = (event: Event) => latest.current(event);
+    node.addEventListener(type, listener);
+    return () => node.removeEventListener(type, listener);
+  }, [ref, type]);
 }

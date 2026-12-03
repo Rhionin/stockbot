@@ -1,8 +1,9 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Alert, Button, PasswordInput, Stack, Text, Title } from '@mantine/core';
+import { Alert, Button, Form, PasswordInput, Stack, Text, Title } from '@stockbot/ui/primitives';
 import { PASSWORD_TOO_SHORT, hostedErrorSentence, inlineFailure } from '@stockbot/shared/contract';
 import { ApiError, resetPassword } from '../../api/client';
+import { loginLede } from './loginStyles';
 
 export const ResetPasswordPage = ({ code: codeProp }: { code?: string }) => {
   const params = useParams();
@@ -12,8 +13,7 @@ export const ResetPasswordPage = ({ code: codeProp }: { code?: string }) => {
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
 
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const submit = async () => {
     if (password.length < 10) {
       setError(PASSWORD_TOO_SHORT);
       return;
@@ -35,14 +35,14 @@ export const ResetPasswordPage = ({ code: codeProp }: { code?: string }) => {
     <main className="login-screen">
       <section className="login-card" aria-labelledby="reset-title">
         <Title id="reset-title" order={1} size="h2">Choose a new password</Title>
-        <Text className="login-lede">This link works once.</Text>
-        <form aria-label="Reset password" onSubmit={(event) => { void submit(event); }}>
+        <Text ta="center" lh={1.45} style={loginLede}>This link works once.</Text>
+        <Form aria-label="Reset password" onSubmit={() => { void submit(); }}>
           <Stack gap="sm">
             {error !== '' && <Alert color="red" variant="light" role="alert">{error}</Alert>}
-            <PasswordInput label="New password" value={password} onChange={(event) => setPassword(event.currentTarget.value)} required disabled={pending} />
-            <Button type="submit" loading={pending}>Save password</Button>
+            <PasswordInput label="New password" value={password} onChangeText={setPassword} required disabled={pending} />
+            <Button submit loading={pending}>Save password</Button>
           </Stack>
-        </form>
+        </Form>
       </section>
     </main>
   );

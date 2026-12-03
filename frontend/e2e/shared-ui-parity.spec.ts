@@ -235,3 +235,76 @@ test('shared buttons activate from the keyboard', async ({ page }) => {
   const disabled = page.locator('[data-parity-case="button-disabled"] [data-parity-side="shared"] button')
   await expect(disabled).toBeDisabled()
 })
+
+// The border a field paints: its own, or the bordered box around it (Mantine's PasswordInput).
+const fieldBorderColor = (field: Locator) => field.evaluate((input) => {
+  for (let el: Element | null = input; el; el = el.parentElement) {
+    const style = getComputedStyle(el)
+    if (parseFloat(style.borderTopWidth) > 0 && style.borderTopColor !== 'rgba(0, 0, 0, 0)') return style.borderTopColor
+  }
+  return ''
+})
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`shared inputs take the focus and error borders Mantine does in the ${scheme} scheme`, async ({ page }) => {
+    await page.goto(`/shared-ui-parity.html?scheme=${scheme}`)
+    await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', scheme)
+    await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; }' })
+    let textFocused = ''
+    for (const name of ['textinput-label-sm', 'passwordinput-sm', 'textinput-description-error']) {
+      const section = page.locator(`[data-parity-case="${name}"]`)
+      const mantine = section.locator('[data-parity-side="mantine"] input').first()
+      const shared = section.locator('[data-parity-side="shared"] input').first()
+      const idle = await fieldBorderColor(mantine)
+      expect(await fieldBorderColor(shared), `${name} idle border`).toBe(idle)
+      await shared.focus()
+      const sharedFocused = await fieldBorderColor(shared)
+      if (name.includes('error')) {
+        // index.css's dark-scheme focus rule outranks Mantine's error border, so a focused
+        // Mantine field with an error shows teal there (no shipped page has one). The shared
+        // field keeps the error color while focused.
+        expect(sharedFocused, `${name} stays the error color when focused`).toBe(idle)
+      } else if (name.startsWith('password')) {
+        // Mantine's password box never got the app's dark-scheme focus border; the shared one
+        // focuses like every other field.
+        expect(sharedFocused, `${name} focuses like a text field`).toBe(textFocused)
+      } else {
+        await mantine.focus()
+        textFocused = sharedFocused
+        expect(sharedFocused, `${name} focused border`).toBe(await fieldBorderColor(mantine))
+        expect(sharedFocused, `${name} focus changes the border`).not.toBe(idle)
+      }
+      // Moving focus away returns the field to its idle border.
+      await page.locator('body').click({ position: { x: 1, y: 1 } })
+      expect(await fieldBorderColor(shared), `${name} blurred border`).toBe(idle)
+    }
+  })
+
+  test(`shared radios show the keyboard focus ring Mantine does in the ${scheme} scheme`, async ({ page }) => {
+    await page.goto(`/shared-ui-parity.html?scheme=${scheme}`)
+    await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', scheme)
+    await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; }' })
+    const section = page.locator('[data-parity-case="radiogroup"]')
+    const mantine = section.locator('[data-parity-side="mantine"] input[type="radio"]').first()
+    const shared = section.locator('[data-parity-side="shared"] [role="radio"]').first()
+    const ring = (radio: Locator) => radio.evaluate((element) => {
+      const style = getComputedStyle(element)
+      return style.outlineStyle === 'none' ? 'none' : `${style.outlineStyle} ${style.outlineWidth} ${style.outlineColor} ${style.outlineOffset}`
+    })
+    for (const radio of [mantine, shared]) {
+      await radio.focus()
+      await page.keyboard.press('Shift+Tab')
+      await page.keyboard.press('Tab')
+      await expect(radio).toBeFocused()
+    }
+    await mantine.focus()
+    await page.keyboard.press('Shift+Tab')
+    await page.keyboard.press('Tab')
+    const expected = await ring(mantine)
+    expect(expected).toMatch(/^solid 2px/)
+    await shared.focus()
+    await page.keyboard.press('Shift+Tab')
+    await page.keyboard.press('Tab')
+    expect(await ring(shared)).toBe(expected)
+  })
+}
