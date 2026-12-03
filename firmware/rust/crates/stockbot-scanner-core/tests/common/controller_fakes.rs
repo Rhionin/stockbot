@@ -449,7 +449,20 @@ impl DeviceClient for MockClient {
         self.last_flush_boot = boot_id.to_owned();
         self.last_flush_now_ms = now_ms;
         self.last_flush_body = build_batch_scans_request_json(batch, boot_id, now_ms);
-        let scripted = self.pop_scan();
+        let mut scripted = self.pop_scan();
+        if scripted.result.body == "__ack_all__" {
+            let results = batch
+                .iter()
+                .map(|record| {
+                    format!(
+                        r#"{{"id":"{}","status":"created"}}"#,
+                        stockbot_scanner_core::c_str_from_fixed(&record.client_scan_id)
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join(",");
+            scripted.result.body = format!(r#"{{"results":[{results}]}}"#);
+        }
         *out = scripted.scan_body;
         self.log_http("flush", &scripted.result);
         scripted.result

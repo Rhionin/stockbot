@@ -3315,7 +3315,7 @@ fn review723_scan_during_flush_backoff_saves_and_shows_s5_without_http() {
         client_rc.borrow_mut().next_scan = HttpCallResult {
             transport_ok: true,
             http_status: 200,
-            body: r#"{"results":[{"id":"s-1-1-0","status":"created"},{"id":"s-1-2-200","status":"created"}]}"#.to_owned(),
+            body: "__ack_all__".to_owned(),
             retry_after: None,
         };
         controller.tick(1_000);
