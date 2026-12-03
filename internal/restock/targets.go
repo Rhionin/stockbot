@@ -199,6 +199,13 @@ func Load(ctx context.Context, scope tenant.Scope, q Queryer) (Snapshot, error) 
 			}
 		}
 	}
+	// items is a map, so restore the query's name order for stable output.
+	sort.Slice(snap.Items, func(i, j int) bool {
+		if snap.Items[i].Name != snap.Items[j].Name {
+			return snap.Items[i].Name < snap.Items[j].Name
+		}
+		return snap.Items[i].ItemID < snap.Items[j].ItemID
+	})
 	snap.AppliesTo = applies
 	snap.ItemCount = len(snap.Items)
 
