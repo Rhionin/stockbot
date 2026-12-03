@@ -589,15 +589,20 @@ fi
 exit 0
 EOF
   chmod +x "$bin/docker" "$bin/curl"
+  # One ln per directory, no basename fork: this runs for every case, and a
+  # fork per binary cost seconds each time.
+  local d p cmd links
   for d in /usr/bin /bin; do
     [[ -d "$d" ]] || continue
+    links=()
     for p in "$d"/*; do
       [[ -x "$p" ]] || continue
-      cmd=$(basename "$p")
+      cmd=${p##*/}
       case "$cmd" in docker|curl|mv|cp|chmod|flock|systemd-analyze) continue ;; esac
       [[ -e "$bin/$cmd" ]] && continue
-      ln -sf "$p" "$bin/$cmd"
+      links+=("$p")
     done
+    [[ ${#links[@]} -eq 0 ]] || ln -sf -- "${links[@]}" "$bin/"
   done
 }
 
