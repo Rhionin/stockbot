@@ -61,7 +61,7 @@ describe('shared primitives on the web', () => {
     render(<Button variant="light" onPress={() => {}}>Edit</Button>);
     const button = screen.getByRole('button', { name: 'Edit' });
     expect(button).toHaveAttribute('data-ui-variant', 'light');
-    expect(button.style.backgroundColor).toMatch(/^var\(--ui-button-bg, var\(--mantine-color-teal-light\)\)$/);
+    expect(button.style.backgroundColor).toMatch(/^var\(--ui-button-bg, var\(--mantine-primary-color-light\)\)$/);
     expect(button.querySelector('div')?.style.color).toMatch(/^var\(--ui-button-color, /);
   });
 
