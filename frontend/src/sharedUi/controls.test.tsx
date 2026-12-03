@@ -6,6 +6,7 @@ import {
   Button,
   Checkbox,
   Form,
+  Modal,
   PasswordInput,
   Radio,
   RadioGroup,
@@ -277,5 +278,75 @@ describe('Checkbox', () => {
     fireEvent.click(screen.getByText('Include'));
     expect(screen.getByTestId('on')).toHaveTextContent('false');
     expect(screen.getByRole('checkbox', { name: 'Include' })).toHaveAttribute('aria-disabled', 'true');
+  });
+});
+
+describe('Modal', () => {
+  function Opener({ closeOnClickOutside = true }: { closeOnClickOutside?: boolean }) {
+    const [open, setOpen] = useState(false);
+    return (
+      <>
+        <button type="button" onClick={() => setOpen(true)}>Open</button>
+        <Modal opened={open} onClose={() => setOpen(false)} title="Wipe inventory" closeOnClickOutside={closeOnClickOutside}>
+          <TextInput label="Confirm" value="" onChangeText={() => {}} />
+          <Button onPress={() => {}}>Go</Button>
+        </Modal>
+      </>
+    );
+  }
+
+  it('is a modal dialog named by its title, and gone when closed', () => {
+    render(<Opener />);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText('Open'));
+    const dialog = screen.getByRole('dialog', { name: 'Wipe inventory' });
+    expect(dialog).toHaveAttribute('aria-modal', 'true');
+    expect(screen.getByRole('heading', { name: 'Wipe inventory' })).toBeInTheDocument();
+    expect(document.body.contains(dialog)).toBe(true);
+  });
+
+  it('closes from the close button, Escape, and a click outside', () => {
+    render(<Opener />);
+    fireEvent.click(screen.getByText('Open'));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByText('Open'));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByText('Open'));
+    const dialog = screen.getByRole('dialog');
+    fireEvent.mouseDown(dialog);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    fireEvent.mouseDown(dialog.parentElement as HTMLElement);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('can ignore a click outside', () => {
+    render(<Opener closeOnClickOutside={false} />);
+    fireEvent.click(screen.getByText('Open'));
+    fireEvent.mouseDown(screen.getByRole('dialog').parentElement as HTMLElement);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('moves focus in, keeps Tab inside, locks page scroll, and gives focus back', () => {
+    render(<Opener />);
+    const opener = screen.getByText('Open');
+    opener.focus();
+    fireEvent.click(opener);
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    expect(document.body.style.overflow).toBe('hidden');
+    const items = [...dialog.querySelectorAll<HTMLElement>('button, input')];
+    const last = items[items.length - 1];
+    last.focus();
+    fireEvent.keyDown(last, { key: 'Tab' });
+    expect(document.activeElement).toBe(items[0]);
+    fireEvent.keyDown(items[0], { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(last);
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(document.body.style.overflow).not.toBe('hidden');
+    expect(document.activeElement).toBe(opener);
   });
 });

@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react';
-import { Alert, Button, Group, Modal, Stack, TextInput } from '@mantine/core';
+import { useState } from 'react';
+import { Alert, Button, Form, Group, Modal, Stack, TextInput } from '@stockbot/ui/primitives';
 import { addItemInstance } from '../../api/client';
 import { inlineFailure } from '@stockbot/shared/contract';
 
@@ -29,8 +29,7 @@ export const AddInstanceModal = ({
     onClose();
   };
 
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const handleSubmit = async () => {
     setSubmitting(true);
     setError('');
     try {
@@ -46,14 +45,14 @@ export const AddInstanceModal = ({
 
   return (
     <Modal opened={opened} onClose={closeModal} title="Add item instance">
-      <form onSubmit={(event) => void handleSubmit(event)}>
+      <Form onSubmit={() => void handleSubmit()}>
         <Stack gap="sm">
           <TextInput
             label="Expiration date"
             type="date"
             required
             value={expiryDate}
-            onChange={(event) => setExpiryDate(event.currentTarget.value)}
+            onChangeText={setExpiryDate}
           />
           {error !== '' && (
             <Alert color="red" py="xs">
@@ -61,13 +60,13 @@ export const AddInstanceModal = ({
             </Alert>
           )}
           <Group justify="flex-end">
-            <Button size="xs" variant="default" onClick={closeModal}>Cancel</Button>
-            <Button size="xs" type="submit" loading={submitting} disabled={expiryDate === ''}>
+            <Button size="xs" variant="default" onPress={closeModal}>Cancel</Button>
+            <Button size="xs" submit loading={submitting} disabled={expiryDate === ''}>
               Add instance
             </Button>
           </Group>
         </Stack>
-      </form>
+      </Form>
     </Modal>
   );
 };
