@@ -30,10 +30,15 @@
   color: var(--mantine-color-text);
 }
 
-.store-app-modal-close,
-[data-ui~='store-app-modal-close'] {
+.store-app-modal-close {
   min-width: 44px;
   min-height: 44px;
+}
+
+/* The shared close button sizes itself inline. */
+[data-ui~='store-app-modal-close'] {
+  min-width: 44px !important;
+  min-height: 44px !important;
 }
 
 .store-app-secret-toggle {
