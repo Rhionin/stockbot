@@ -273,7 +273,7 @@
     {
       "at_ms": 6050,
       "operational_state": "Paired",
-      "ui_screen": "S5_OfflineBuffered",
+      "ui_screen": "S8_OfflineSent",
       "ring_count": 0,
       "ring_barcodes": [],
       "http_requests": [
@@ -286,9 +286,9 @@
       ],
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
-      "band3": "1 waiting to send"
+      "band2_line1": "Saved scans sent",
+      "band2_line2": "",
+      "band3": "0 waiting to send"
     }
   ]
 }
