@@ -58,6 +58,37 @@ func cedarScope(t *testing.T, db *sql.DB) tenant.Scope {
 	return scope
 }
 
+func TestItemCountLabelDoesNotUseProductSizeUnit(t *testing.T) {
+	targets, db := newTestTargets(t)
+	scope := primaryScope(t, db)
+	hid := scope.HouseholdID()
+	insertProduct(t, db, "beans-label", "Beans")
+	if _, err := db.Exec(`UPDATE products SET unit_of_measure = 'oz' WHERE id = 'beans-label'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO items (id, user_id, household_id, product_id) VALUES ('beans-label-item', ?, ?, 'beans-label')`, hid, hid); err != nil {
+		t.Fatal(err)
+	}
+	if err := targets.SetItem(context.Background(), scope, "beans-label-item", Target{Kind: KindAmount, Value: 2}); err != nil {
+		t.Fatal(err)
+	}
+	snap, err := targets.Snapshot(context.Background(), scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, item := range snap.Items {
+		if item.ItemID == "beans-label-item" {
+			for _, cell := range item.Chain {
+				if cell.Key == "item" && cell.Value == "2 items" {
+					return
+				}
+			}
+			t.Fatalf("item goal should be a count: %#v", item.Chain)
+		}
+	}
+	t.Fatal("item not found")
+}
+
 func TestCopyLegacyKeepsCurrentBehavior(t *testing.T) {
 	targets, db := newTestTargets(t)
 	ctx := context.Background()

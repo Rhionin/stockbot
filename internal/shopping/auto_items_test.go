@@ -159,8 +159,8 @@ func TestSavePlannedLinesSnapshotsAutoRowsAndLeavesManuals(t *testing.T) {
 			continue
 		}
 		found = true
-		if row.ID == autoRow.ID || row.Quantity != 3 || row.PurchasedAt != nil {
-			t.Fatalf("changed plan should add a new unpurchased line, got %#v", row)
+		if row.ID == autoRow.ID || row.Quantity != 1 || row.PurchasedAt != nil {
+			t.Fatalf("changed plan should credit two already purchased items, got %#v", row)
 		}
 	}
 	if !found {

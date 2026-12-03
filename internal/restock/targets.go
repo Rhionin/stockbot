@@ -43,30 +43,30 @@ type Membership struct {
 
 // ItemView is one item's resolved target, ready for a screen.
 type ItemView struct {
-	ItemID      string       `json:"itemId"`
-	ProductID   string       `json:"productId"`
-	Name        string       `json:"name"`
-	Unit        string       `json:"unit"`
-	GroupID     string       `json:"groupId,omitempty"`
-	GroupName   string       `json:"groupName,omitempty"`
+	ItemID    string `json:"itemId"`
+	ProductID string `json:"productId"`
+	Name      string `json:"name"`
+	Unit      string `json:"unit"`
+	GroupID   string `json:"groupId,omitempty"`
+	GroupName string `json:"groupName,omitempty"`
 	// GroupTarget is the goal of the item's group; nil means the group
 	// follows the household default described by DefaultKind/DefaultMonths.
-	GroupTarget   *GroupGoal `json:"groupTarget,omitempty"`
-	DefaultKind   string     `json:"defaultKind,omitempty"`
-	DefaultMonths *int       `json:"defaultMonths,omitempty"`
-	Target      Target       `json:"target"`
-	Level       Level        `json:"level"`
-	LevelName   string       `json:"levelName,omitempty"`
-	SourceLabel string       `json:"sourceLabel"`
-	ValueLabel  string       `json:"valueLabel"`
-	QuietLine   string       `json:"quietLine,omitempty"`
-	RowSource   string       `json:"rowSource"`
-	Chain       []ChainCell  `json:"chain"`
-	UseAction   string       `json:"useAction,omitempty"`
-	UseHint     string       `json:"useHint,omitempty"`
-	Categories  []Membership `json:"categories"`
-	SetLabel    string       `json:"setLabel"`
-	Input       Input        `json:"-"`
+	GroupTarget   *GroupGoal   `json:"groupTarget,omitempty"`
+	DefaultKind   string       `json:"defaultKind,omitempty"`
+	DefaultMonths *int         `json:"defaultMonths,omitempty"`
+	Target        Target       `json:"target"`
+	Level         Level        `json:"level"`
+	LevelName     string       `json:"levelName,omitempty"`
+	SourceLabel   string       `json:"sourceLabel"`
+	ValueLabel    string       `json:"valueLabel"`
+	QuietLine     string       `json:"quietLine,omitempty"`
+	RowSource     string       `json:"rowSource"`
+	Chain         []ChainCell  `json:"chain"`
+	UseAction     string       `json:"useAction,omitempty"`
+	UseHint       string       `json:"useHint,omitempty"`
+	Categories    []Membership `json:"categories"`
+	SetLabel      string       `json:"setLabel"`
+	Input         Input        `json:"-"`
 }
 
 // CategorySummary is one row of the settings category list.
@@ -1329,7 +1329,10 @@ func groupTarget(goalItems, window sql.NullInt64, quantity sql.NullFloat64, dime
 
 func unitForAmount(unit string, res Resolution) string {
 	if res.Level == LevelItem && res.Target.Kind == KindAmount && res.Target.Value > 0 {
-		return unit
+		if res.Target.Value == 1 {
+			return "item"
+		}
+		return "items"
 	}
 	return ""
 }

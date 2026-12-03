@@ -257,8 +257,8 @@ func TestTargetChangeLeavesThePurchasedRow(t *testing.T) {
 	lines = fillShopping(t, handler)
 	assertPurchasedRow(t, env, bought.ID, 3)
 	planned := shopLineByItem(lines, "item-bought")
-	if planned == nil || planned.ID == bought.ID || planned.Source != "auto" || planned.Quantity != 7 {
-		t.Errorf("changing the target should add a new unpurchased planned line of 7 and leave the purchased row, got %+v", lines)
+	if planned == nil || planned.ID == bought.ID || planned.Source != "auto" || planned.Quantity != 4 {
+		t.Errorf("changing the target should credit the three purchased items and leave four to buy, got %+v", lines)
 	}
 }
 
