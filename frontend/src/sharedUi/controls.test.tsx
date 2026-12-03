@@ -99,6 +99,20 @@ describe('PasswordInput', () => {
   });
 });
 
+describe('Button', () => {
+  it('renders a label with an interpolated count as one text label', () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const count = 3;
+    render(<Button onPress={() => {}}>Confirm {count}</Button>);
+    const label = screen.getByText('Confirm 3');
+    expect(label.textContent).toBe('Confirm 3');
+    expect(screen.getByRole('button', { name: 'Confirm 3' })).toContainElement(label);
+    const textNodeWarnings = errors.mock.calls.filter((args) => String(args[0]).includes('Unexpected text node'));
+    errors.mockRestore();
+    expect(textNodeWarnings).toEqual([]);
+  });
+});
+
 describe('Form', () => {
   const renderForm = (props: { loading?: boolean; required?: boolean } = {}) => {
     const onSubmit = vi.fn();

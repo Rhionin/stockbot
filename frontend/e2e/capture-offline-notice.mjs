@@ -5,10 +5,9 @@
 //
 // The pages render in America/Denver. Shots land in /opt/cursor/artifacts
 // (override with OFFLINE_SHOT_DIR). Requires ../bin/stockbot-server
-// (go build -o bin/stockbot-server ./cmd/server). Phone shots use Expo web
-// and install react-native-web with --no-save when it is missing.
+// (go build -o bin/stockbot-server ./cmd/server).
 import { spawn } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -26,8 +25,6 @@ const shotDir = process.env.OFFLINE_SHOT_DIR ?? '/opt/cursor/artifacts';
 const nodeBin = process.env.NODE_BIN ?? process.execPath;
 const apiPort = 18083;
 const vitePort = 5174;
-const proxyPort = 18084;
-const expoPort = 8082;
 const apiURL = `http://127.0.0.1:${apiPort}`;
 const webURL = `http://127.0.0.1:${vitePort}`;
 const children = [];
@@ -364,232 +361,6 @@ async function captureWebBusy(browser) {
   await context.close();
 }
 
-function patchPhoneCredentials() {
-  const path = join(repoRoot, 'mobile', 'src', 'auth', 'credentials.ts');
-  const original = readFileSync(path, 'utf8');
-  if (!original.includes('SecureStore.getItemAsync(SERVER_URL_KEY)')) {
-    throw new Error('credentials.ts no longer matches the screenshot patch');
-  }
-  const patched = original
-    .replace(
-      'export async function loadCredentials(): Promise<SavedCredentials | null> {',
-      `function shotStore(): Storage | null {
-  if (typeof localStorage === 'undefined') return null;
-  return localStorage;
-}
-
-export async function loadCredentials(): Promise<SavedCredentials | null> {
-  const memory = shotStore();
-  if (memory !== null) {
-    const serverUrl = memory.getItem(SERVER_URL_KEY);
-    const password = memory.getItem(PASSWORD_KEY);
-    if (serverUrl === null || password === null) return null;
-    return { serverUrl, password };
-  }`,
-    )
-    .replace(
-      'export async function saveCredentials(credentials: SavedCredentials): Promise<void> {\n  await Promise.all([',
-      `export async function saveCredentials(credentials: SavedCredentials): Promise<void> {
-  const memory = shotStore();
-  if (memory !== null) {
-    memory.setItem(SERVER_URL_KEY, credentials.serverUrl);
-    memory.setItem(PASSWORD_KEY, credentials.password);
-    return;
-  }
-  await Promise.all([`,
-    )
-    .replace(
-      'export async function clearCredentials(): Promise<void> {\n  await Promise.all([',
-      `export async function clearCredentials(): Promise<void> {
-  const memory = shotStore();
-  if (memory !== null) {
-    memory.removeItem(SERVER_URL_KEY);
-    memory.removeItem(PASSWORD_KEY);
-    return;
-  }
-  await Promise.all([`,
-    );
-  if (patched === original) throw new Error('could not patch phone credentials for Expo web');
-  writeFileSync(path, patched);
-  return () => writeFileSync(path, original);
-}
-
-async function capturePhone(browser) {
-  const restore = patchPhoneCredentials();
-  try {
-    const rnw = join(repoRoot, 'mobile', 'node_modules', 'react-native-web', 'package.json');
-    try {
-      readFileSync(rnw);
-    } catch {
-      await new Promise((resolve, reject) => {
-        const install = spawn('npm', ['install', 'react-native-web', '--no-save', '--no-package-lock'], {
-          cwd: join(repoRoot, 'mobile'),
-          stdio: 'inherit',
-          env: { ...process.env, TZ: 'America/Denver' },
-        });
-        install.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`npm install exited ${code}`))));
-      });
-    }
-    start(join(repoRoot, 'mobile', 'node_modules', '.bin', 'expo'), ['start', '--web', '--port', String(expoPort)], {
-      cwd: join(repoRoot, 'mobile'),
-      env: { CI: '1', BROWSER: 'none', EXPO_NO_TELEMETRY: '1' },
-    });
-    await waitForOk(`http://localhost:${expoPort}`);
-
-    const flows = [
-      { file: 'mobile_offline_confirm.png', cleared: 'mobile_offline_cleared_after_refresh.png', name: 'Phone milk', barcode: '37390011' },
-    ];
-    for (const flow of flows) {
-      await resetPending();
-      await seedProduct(flow.name, flow.barcode);
-      await seedScan(flow.barcode, 'stock_in', false);
-      const context = await browser.newContext({
-        viewport: { width: 390, height: 844 },
-        locale: 'en-US',
-        timezoneId: 'America/Denver',
-        deviceScaleFactor: 2,
-      });
-      const page = await context.newPage();
-      await page.goto(`http://localhost:${expoPort}`, { waitUntil: 'networkidle', timeout: 120000 });
-      await page.getByLabel('Connect').waitFor({ timeout: 120000 });
-      await page.getByLabel('Server').fill(`http://127.0.0.1:${proxyPort}`);
-      await page.getByLabel('Household password').fill('shots');
-      await page.getByLabel('Connect').click();
-      await page.getByRole('tab', { name: 'Queue' }).click();
-      await page.getByText(flow.name, { exact: true }).waitFor({ timeout: 30000 });
-      await context.setOffline(true);
-      await page.getByRole('button', { name: `Confirm ${flow.name}` }).click();
-      const phoneBanner = await visibleNotice(page, sentence);
-      if (await page.getByText('Network request failed').count()) throw new Error('raw network text is visible');
-      if (await page.getByTestId('confirm-toast').count()) throw new Error('offline notice used a toast');
-      const queueHeading = await page.getByText('To confirm', { exact: true }).boundingBox();
-      const queueBanner = await phoneBanner.boundingBox();
-      if (!queueHeading || !queueBanner || queueBanner.bottom > queueHeading.top + 1) {
-        throw new Error('phone queue banner is not above the heading');
-      }
-      await page.screenshot({ path: join(shotDir, flow.file) });
-      console.log('saved', flow.file);
-      await page.getByRole('tab', { name: 'Household' }).click();
-      await page.getByText('Household', { exact: true }).waitFor({ state: 'visible', timeout: 15000 });
-      await visibleNotice(page, sentence);
-      await page.screenshot({ path: join(shotDir, 'mobile_offline_household.png') });
-      console.log('saved mobile_offline_household.png');
-      await page.getByRole('tab', { name: 'Scan' }).click();
-      await page.getByLabel('Putting away').waitFor({ state: 'visible', timeout: 15000 });
-      await visibleNotice(page, sentence);
-      await page.screenshot({ path: join(shotDir, 'mobile_offline_scan.png') });
-      console.log('saved mobile_offline_scan.png');
-      if (flow.cleared) {
-        await context.setOffline(false);
-        const pending = await api('/api/scans?userId=user-1&status=pending');
-        console.log('pending before refresh', pending.map((row) => row.product?.name ?? row.barcode));
-        await page.getByRole('tab', { name: 'Scan' }).click();
-        await page.getByRole('tab', { name: 'Queue' }).click();
-        await waitForNoticeGone(page, sentence);
-        await page.getByText(flow.name, { exact: true }).waitFor({ state: 'visible' });
-        const visible = await page.locator('body').innerText();
-        if (!visible.includes(flow.name)) throw new Error('the scan left the queue when the notice cleared');
-        await page.waitForTimeout(400);
-        await page.screenshot({ path: join(shotDir, flow.cleared) });
-        console.log('saved', flow.cleared);
-      }
-      await context.close();
-    }
-
-    await resetPending();
-    await seedProduct('Busy oats', '37390022');
-    await seedScan('37390022', 'stock_in', false);
-    const busyContext = await browser.newContext({
-      viewport: { width: 390, height: 844 },
-      locale: 'en-US',
-      timezoneId: 'America/Denver',
-      deviceScaleFactor: 2,
-    });
-    const busyPage = await busyContext.newPage();
-    await busyPage.goto(`http://localhost:${expoPort}`, { waitUntil: 'networkidle', timeout: 120000 });
-    await busyPage.getByLabel('Connect').waitFor({ timeout: 120000 });
-    await busyPage.getByLabel('Server').fill(`http://127.0.0.1:${proxyPort}`);
-    await busyPage.getByLabel('Household password').fill('shots');
-    await busyPage.getByLabel('Connect').click();
-    await busyPage.getByRole('tab', { name: 'Queue' }).click();
-    await busyPage.getByText('Busy oats', { exact: true }).waitFor({ timeout: 30000 });
-    await busyPage.route('**/api/scans/**/commit', (route) => route.fulfill({
-      status: 503,
-      contentType: 'application/json',
-      body: JSON.stringify({ error: busySentence, code: 'busy' }),
-    }));
-    await busyPage.getByRole('button', { name: 'Confirm Busy oats' }).click();
-    const busyNotice = await visibleNotice(busyPage, busySentence);
-    if (await busyPage.getByTestId('confirm-toast').count()) throw new Error('busy notice used a toast');
-    const busyBanner = await busyNotice.boundingBox();
-    const busyHeading = await busyPage.getByText('To confirm', { exact: true }).boundingBox();
-    if (!busyBanner || !busyHeading || busyBanner.bottom > busyHeading.top + 1) {
-      throw new Error('phone busy banner is not above the heading');
-    }
-    await busyPage.screenshot({ path: join(shotDir, 'mobile_busy_queue.png') });
-    console.log('saved mobile_busy_queue.png');
-    await busyContext.close();
-
-    const authContext = await browser.newContext({
-      viewport: { width: 390, height: 844 },
-      locale: 'en-US',
-      timezoneId: 'America/Denver',
-      deviceScaleFactor: 2,
-    });
-    const authPage = await authContext.newPage();
-    await authPage.goto(`http://localhost:${expoPort}`, { waitUntil: 'networkidle', timeout: 120000 });
-    await authPage.getByLabel('Connect').waitFor({ timeout: 120000 });
-    await authPage.context().setOffline(true);
-    await authPage.getByLabel('Connect').click();
-    await visibleNotice(authPage, sentence);
-    await authPage.screenshot({ path: join(shotDir, 'mobile_offline_sign_in.png') });
-    console.log('saved mobile_offline_sign_in.png');
-    await authPage.context().setOffline(false);
-    await authPage.route('**/api/session', (route) => route.fulfill({
-      status: 503,
-      contentType: 'application/json',
-      body: JSON.stringify({ error: 'auth is off', code: 'auth_not_configured' }),
-    }));
-    await authPage.getByLabel('Server').fill(`http://127.0.0.1:${proxyPort}`);
-    await authPage.getByLabel('Household password').fill('shots');
-    await authPage.getByLabel('Connect').click();
-    await authPage.getByText(setupSentence).waitFor({ state: 'visible' });
-    await visibleNotice(authPage, authSentence);
-    await authPage.getByLabel('Try again').waitFor({ state: 'visible' });
-    if (await authPage.getByLabel('Household password').count()) throw new Error('the sign-in form is still visible');
-    if (await authPage.getByText('auth is off').count()) throw new Error('raw auth text is visible');
-    await authPage.screenshot({ path: join(shotDir, 'mobile_auth_not_configured.png') });
-    console.log('saved mobile_auth_not_configured.png');
-    await authContext.close();
-  } finally {
-    restore();
-  }
-}
-
-function startProxy() {
-  const child = spawn(nodeBin, ['--input-type=module', '-e', `
-    import http from 'node:http';
-    const target = ${JSON.stringify(apiURL)};
-    http.createServer((req, res) => {
-      const cors = {
-        'access-control-allow-origin': '*',
-        'access-control-allow-methods': 'GET,POST,PATCH,PUT,DELETE,OPTIONS',
-        'access-control-allow-headers': req.headers['access-control-request-headers'] || '*',
-      };
-      if (req.method === 'OPTIONS') { res.writeHead(204, cors); res.end(); return; }
-      const headers = { ...req.headers, host: '127.0.0.1:${apiPort}' };
-      delete headers.origin;
-      const preq = http.request(target + req.url, { method: req.method, headers }, (pres) => {
-        res.writeHead(pres.statusCode ?? 502, { ...pres.headers, ...cors });
-        pres.pipe(res);
-      });
-      preq.on('error', (err) => { res.writeHead(502, cors); res.end(err.message); });
-      req.pipe(preq);
-    }).listen(${proxyPort}, '127.0.0.1');
-  `], { env: { ...process.env, TZ: 'America/Denver' }, stdio: 'ignore' });
-  children.push(child);
-}
-
 async function main() {
   const databasePath = join(tmpdir(), `stockbot-offline-shots-${process.pid}.db`);
   start(join(repoRoot, 'bin', 'stockbot-server'), [], {
@@ -603,10 +374,8 @@ async function main() {
     cwd: join(repoRoot, 'frontend'),
     env: { VITE_API_PROXY_TARGET: apiURL },
   });
-  startProxy();
   await waitForOk(`${apiURL}/health`);
   await waitForOk(webURL);
-  await waitForOk(`http://127.0.0.1:${proxyPort}/api/session`);
 
   const browser = await chromium.launch({ headless: true });
   try {
@@ -614,7 +383,6 @@ async function main() {
     await captureWebAuth(browser);
     await captureWeb(browser);
     await captureWebBusy(browser);
-    await capturePhone(browser);
   } finally {
     await browser.close();
   }

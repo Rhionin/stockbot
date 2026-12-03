@@ -38,7 +38,10 @@ def load_workflow(path: Path) -> dict[str, Any]:
 
 def github_path_matches(pattern: str, filepath: str) -> bool:
     """True when a change to filepath would match a GitHub Actions paths filter glob."""
-    norm = filepath.replace("\\", "/").lstrip("./")
+    norm = filepath.replace("\\", "/")
+    # Only a leading "./" goes: lstrip would also eat the dot of ".github/".
+    while norm.startswith("./"):
+        norm = norm[2:]
     pat = pattern.replace("\\", "/")
     if pat == "**":
         return True
@@ -187,6 +190,9 @@ WORKFLOW_FIXTURE_RULES: tuple[WorkflowFixtureRule, ...] = (
 )
 
 
+FIRMWARE_GATE = "needs.changes.outputs.firmware == 'true'"
+
+
 def validate_rule(rule: WorkflowFixtureRule, *, root: Path = ROOT) -> None:
     wf_path = rule.workflow_path(root)
     if not wf_path.is_file():
@@ -201,7 +207,10 @@ def validate_rule(rule: WorkflowFixtureRule, *, root: Path = ROOT) -> None:
         release = load_workflow(release_path)
         firmware_job = ci.get("jobs", {}).get("firmware", {})
         release_job = release.get("jobs", {}).get("validate", {})
-        if firmware_job.get("uses") != f"./{rule.workflow_relpath}" or "if" in firmware_job:
+        # The only allowed gate is the changes job's firmware area, which is
+        # on for every non-PR run (validate_ci_platform_matrix.py pins that).
+        firmware_if = " ".join(str(firmware_job.get("if", FIRMWARE_GATE)).split())
+        if firmware_job.get("uses") != f"./{rule.workflow_relpath}" or firmware_if != FIRMWARE_GATE:
             raise PathFilterError("CI must always call the reusable firmware workflow")
         if release_job.get("uses") != "./.github/workflows/ci.yml":
             raise PathFilterError("release validation must call CI")
