@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Checkbox, NativeSelect, Stack, Switch, Text } from '@mantine/core';
+import { NativeSelect, Stack, Switch, Text } from '@mantine/core';
+import { Checkbox } from '@stockbot/ui/primitives';
 import { getContributionSettings, updateContributionSettings } from '../../api/client';
 import type { ExternalSource } from '@stockbot/shared/types';
 import { DATABASE_NAMES } from './databaseNames';
@@ -89,7 +90,7 @@ export const ContributeFields = ({ onChange, allowProductOptIn = true }: Contrib
           <Checkbox
             label="Contribute this product"
             checked={checked}
-            onChange={(event) => setChecked(event.currentTarget.checked)}
+            onChange={(on) => setChecked(on)}
           />
           {checked && (
             <NativeSelect
