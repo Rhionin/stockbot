@@ -50,7 +50,7 @@ AGENT_CONFIG = [
 RUN_ALL = [".github/**", "scripts/ci_areas.py", "scripts/check_workflow_path_filters.py"]
 
 STATIC_AREAS: dict[str, list[str]] = {
-    # Go tests, coverage, and the Denver go test.
+    # Go tests, coverage, and the Denver Go tests.
     "go": [
         "**",
         "!docs/**",

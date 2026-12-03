@@ -272,7 +272,7 @@ class WorkflowContractTests(unittest.TestCase):
     def test_test_commands_remain_direct_and_unchanged(self):
         jobs = load_workflow(ROOT / ".github/workflows/ci.yml")["jobs"]
         expected = {
-            ("denver", "Run Go tests"): "go test ./...",
+            ("denver-go", "Run Go tests"): "go test ./...",
             ("denver", "Run Vitest"): "npx vitest --run --reporter=dot",
             ("denver", "Run shopping-list e2e"): "npx playwright test e2e/shopping-list.spec.ts",
             ("e2e-shard", "Run contrast-a11y then shopping-list in order"):
