@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Stack, Table, Text, Title } from '@mantine/core';
+import { Table } from '@mantine/core';
+import { Stack, Text, Title } from '@stockbot/ui/primitives';
 import { applyHttpResponse, inlineFailure, noticeForDisposition, notifyApiSuccess, raiseOfflineBanner, stockbotCode, unreachableFrom, unreadableResponse } from '@stockbot/shared/contract';
 
 interface LatencySnapshot {

@@ -239,7 +239,7 @@ test('restock headings follow the app theme when the OS scheme differs', async (
     await page.goto('/shopping')
     const cartNote = page.getByText('This forgets what was already sent and clears checked-off lines.')
     await expect(cartNote).toBeVisible()
-    await expectContrast(page, '.cart-reset-note')
+    await expectContrast(page, "[data-ui~='cart-reset-note']")
     await expectToken(cartNote, '--mantine-color-dimmed')
     await page.getByRole('button', { name: /the list$/ }).click()
     await expect(page.getByRole('heading', { name: 'Add an item' })).toBeVisible()

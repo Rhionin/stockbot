@@ -157,8 +157,8 @@ fn poll_rejects_bad_lengths_and_clears_the_status() {
 }
 
 #[test]
-fn poll_ignores_status_not_ready_read_again_and_unknown() {
-    for status in [0u8, 2, 3, 0xFF] {
+fn poll_ignores_status_not_ready_and_unknown() {
+    for status in [0u8, 3, 0xFF] {
         let mut unit = FakeUnit::ready(b"0123456789012", 13);
         unit.regs[0x0010] = status;
         assert_eq!(u173::poll(&mut unit), Ok(None), "status {status}");
@@ -182,4 +182,14 @@ fn bus_errors_propagate() {
     assert_eq!(u173::begin(&mut unit), Err(I2cError));
     assert_eq!(u173::set_decoding(&mut unit, true), Err(I2cError));
     assert_eq!(u173::poll(&mut unit), Err(I2cError));
+}
+
+#[test]
+fn poll_clears_read_again_status_for_a_new_scan() {
+    let mut unit = FakeUnit::ready(b"0123456789012", 13);
+    unit.regs[0x0010] = u173::STATUS_READ_AGAIN;
+    assert_eq!(u173::poll(&mut unit), Ok(None));
+    assert_eq!(unit.writes(), vec![&vec![0x10, 0x00, 0x00]]);
+    unit.regs[0x0010] = u173::STATUS_DATA_GOOD;
+    assert_eq!(u173::poll(&mut unit), Ok(Some("0123456789012".to_owned())));
 }

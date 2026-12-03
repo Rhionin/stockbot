@@ -37,6 +37,22 @@ const DOCK_BANNER_MS: u64 = 2_000;
 const BUFFER_FULL_FEEDBACK_MIN_INTERVAL_MS: u64 = 1_500;
 const BUFFER_REFUSAL_TRANSIENT_MS: u64 = 4_000;
 
+fn battery_bars(percent: i32) -> String {
+    let count = ((percent.clamp(0, 100) + 24) / 25) as usize;
+    format!("B[{}{}]", "|".repeat(count), ".".repeat(4 - count))
+}
+
+#[cfg(test)]
+#[test]
+fn battery_bars_cover_empty_full_and_boundaries() {
+    assert_eq!(battery_bars(-1), "B[....]");
+    assert_eq!(battery_bars(1), "B[|...]");
+    assert_eq!(battery_bars(25), "B[|...]");
+    assert_eq!(battery_bars(26), "B[||..]");
+    assert_eq!(battery_bars(100), "B[||||]");
+    assert_eq!(battery_bars(101), "B[||||]");
+}
+
 fn parse_scan_status_kind(scan_status: &str) -> ScanStatusKind {
     match scan_status {
         "queued" => ScanStatusKind::Queued,
@@ -669,12 +685,11 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
             };
             if let Some(pct) = ps.battery_pct {
                 right.push(' ');
-                right.push_str(&pct.to_string());
-                right.push('%');
+                right.push_str(&battery_bars(pct));
             }
             bands.band1_right = right;
         } else if let Some(pct) = ps.battery_pct {
-            bands.band1_right = format!("{pct}%");
+            bands.band1_right = battery_bars(pct);
         }
 
         apply_display_band_colors(&mut bands);

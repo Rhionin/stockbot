@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Alert, Loader, Radio, Stack, Text } from '@mantine/core';
+import { Radio, Stack } from '@mantine/core';
+import { Alert, Loader, Text } from '@stockbot/ui/primitives';
 import { listItemInstances } from '../../api/client';
 import type { ItemInstanceWithStatus } from '@stockbot/shared/types';
 import { formatExpiryDate, sortInstancesUseOldestFirst } from './queueUtils';

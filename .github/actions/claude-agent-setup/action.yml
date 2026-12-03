@@ -2,7 +2,9 @@ name: Claude agent toolchains
 description: >-
   Installs the toolchains a Claude builder or reviewer needs to run this repo's
   checks: the pinned Rust toolchain from firmware/rust, Go from go.mod and Node
-  from frontend/.nvmrc. Each one is skipped when its pin file is absent.
+  from frontend/.nvmrc. Each one is skipped when its pin file is absent. It also
+  installs Go modules and frontend/node_modules, so the agent doesn't spend
+  turns (and context) on installs.
 
 runs:
   using: composite
@@ -18,6 +20,19 @@ runs:
       uses: actions/setup-node@v7
       with:
         node-version-file: frontend/.nvmrc
+        cache: npm
+        cache-dependency-path: frontend/package-lock.json
+
+    - name: Download Go modules
+      if: hashFiles('go.mod') != ''
+      shell: bash
+      run: go mod download
+
+    - name: Install frontend dependencies
+      if: hashFiles('frontend/package-lock.json') != ''
+      shell: bash
+      working-directory: frontend
+      run: npm ci --no-audit --no-fund
 
     - name: Install Rust toolchain
       if: hashFiles('firmware/rust/rust-toolchain.toml') != ''
@@ -38,3 +53,18 @@ runs:
       uses: Swatinem/rust-cache@v2.9.3
       with:
         workspaces: firmware/rust
+
+    # From the checkout made before the agent runs `gh pr checkout`, so an
+    # older PR branch without these scripts still has them.
+    - name: Put agent helper scripts on PATH
+      shell: bash
+      run: |
+        set -euo pipefail
+        bin="${RUNNER_TEMP}/agent-bin"
+        mkdir -p "${bin}"
+        for f in scripts/agent-checks.sh scripts/wait-for-checks.sh; do
+          if [ -f "${f}" ]; then
+            install -m 0755 "${f}" "${bin}/"
+          fi
+        done
+        echo "${bin}" >> "${GITHUB_PATH}"

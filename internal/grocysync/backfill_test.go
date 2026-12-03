@@ -336,6 +336,9 @@ func fullDriverError(t *testing.T) error {
 }
 
 func TestApplyHistoryRefusesWhenDatabaseIsNotWritable(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root can write a read-only file, so this guard cannot be exercised as root")
+	}
 	path := filepath.Join(t.TempDir(), "grocy.db")
 	db := openGrocyDB(t, path)
 	db.Close()

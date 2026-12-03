@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Button, Group, Stack, Text, Title } from '@mantine/core';
+import { Button, Group, Stack, Text, Title } from '@stockbot/ui/primitives';
 import { hostedErrorSentence, type Device } from '@stockbot/shared/contract';
 import { CONNECT_SCANNER_OR_HUB_LABEL, resolveWallBarcodeSettings } from './kitCopy456';
 import { ApiError, listDevices } from '../../api/client';
@@ -8,6 +8,7 @@ import { DeviceScannerList } from './deviceScannerShared';
 import { useLiveHint } from './liveHints';
 import { PairingDialog } from './PairingDialog';
 import { WallBarcodeSheetModal } from './WallBarcodeSheetModal';
+import { deviceTouchTarget } from './touchTarget';
 
 export function DevicesPage() {
   const { auth } = useHouseholdSession();
@@ -35,12 +36,12 @@ export function DevicesPage() {
   useLiveHint(['devices'], load, 10_000);
 
   return (
-    <Stack className="household-page" gap="lg">
+    <Stack maw={672} gap="lg">
       <Group justify="space-between" wrap="wrap">
         <Title order={2}>Devices</Title>
         <Group gap="sm" wrap="wrap">
-          <Button className="device-touch-target" onClick={() => setPairing(true)}>{CONNECT_SCANNER_OR_HUB_LABEL}</Button>
-          <Button className="device-touch-target" variant="default" onClick={() => setWallSheet(true)}>
+          <Button style={deviceTouchTarget} onPress={() => setPairing(true)}>{CONNECT_SCANNER_OR_HUB_LABEL}</Button>
+          <Button style={deviceTouchTarget} variant="default" onPress={() => setWallSheet(true)}>
             Print wall barcodes
           </Button>
         </Group>

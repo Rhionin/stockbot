@@ -140,6 +140,7 @@ for path in "${PROTECTED[@]}"; do
 done
 
 HOST_SETUP_ALLOWED_CHANGED=(
+  cmd/server/public_compose_test.go
   deploy/systemd/pantry-update.sh
   deploy/systemd/pantry-backup.sh
   deploy/backup/pantry-backup_test.sh
@@ -148,6 +149,7 @@ HOST_SETUP_ALLOWED_CHANGED=(
   deploy/backup/README.md
   deploy/README.md
   deploy/.env.example
+  deploy/check-publish-modes.sh
   deploy/docker-compose.tunnel.yml
   .github/workflows/ci.yml
   .github/workflows/firmware-rust.yml
@@ -198,9 +200,12 @@ host_setup_pr_allowlist_gate() {
 
   while IFS= read -r f; do
     [[ -z "$f" ]] && continue
-    if host_setup_path_in_allowlist "$f"; then
-      touched_setup=1
-    fi
+    case "$f" in
+      deploy/host_setup_transaction_test.sh) ;;
+      deploy/*|cmd/server/public_compose_test.go)
+        if host_setup_path_in_allowlist "$f"; then touched_setup=1; fi
+        ;;
+    esac
   done <<<"$changed"
 
   if [[ "$touched_setup" -eq 0 ]]; then
@@ -2523,6 +2528,23 @@ test_pr_allowlist_gate_skips_unrelated_only_diff() {
   rm -rf "$repo"
 }
 
+test_pr_allowlist_gate_skips_ci_and_firmware_diff() {
+  local repo out
+  repo=$(mktemp -d)
+  host_setup_init_allowlist_gate_repo "$repo"
+  git -C "$repo" checkout -q -b pr-firmware
+  echo '# firmware job' >>"$repo/.github/workflows/ci.yml"
+  mkdir -p "$repo/firmware"
+  echo firmware >"$repo/firmware/README.md"
+  git -C "$repo" add -A
+  git -C "$repo" commit -qm 'firmware CI'
+  out=$(HOST_SETUP_ALLOWLIST_CHECK=1 host_setup_pr_allowlist_gate "$repo" 2>&1) \
+    || { rm -rf "$repo"; fail "CI and firmware-only diff must pass gate"; }
+  grep -q 'skipped: no host-setup paths changed' <<<"$out" \
+    || fail "CI and firmware-only diff must skip allowlist gate (out=$out)"
+  rm -rf "$repo"
+}
+
 test_pr_allowlist_gate_rejects_setup_plus_foreign_file() {
   local repo rc
   repo=$(mktemp -d)
@@ -2555,6 +2577,7 @@ test_pr_allowlist_gate_accepts_setup_only_diff() {
 
 for fn in \
   pr_allowlist_gate_skips_unrelated_only_diff \
+  pr_allowlist_gate_skips_ci_and_firmware_diff \
   pr_allowlist_gate_rejects_setup_plus_foreign_file \
   pr_allowlist_gate_accepts_setup_only_diff \
   entry_order_recovery_before_publish_mode_sources_and_flags \

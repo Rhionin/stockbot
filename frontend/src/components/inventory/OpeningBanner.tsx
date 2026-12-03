@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Button, Group, Text } from '@mantine/core';
+import { Alert, Button, Group, Text } from '@stockbot/ui/primitives';
 import { completeOnboarding } from '../../api/client';
 import { inlineFailure } from '@stockbot/shared/contract';
 
@@ -31,7 +31,7 @@ export const OpeningBanner = ({ onComplete }: OpeningBannerProps) => {
       </Text>
       {error !== '' && <Text size="sm" c="red" mt="xs">{error}</Text>}
       <Group mt="sm">
-        <Button size="xs" loading={saving} onClick={() => void complete()}>
+        <Button size="xs" loading={saving} onPress={() => void complete()}>
           This scan is complete
         </Button>
       </Group>

@@ -15,7 +15,7 @@ CI_PATH = ROOT / ".github/workflows/ci.yml"
 RELEASE_PATH = ROOT / ".github/workflows/release.yml"
 
 REQUIRED_PUBLISH_NEEDS = frozenset(
-    {"go", "frontend", "shell", "e2e", "denver", "watch-worker"}
+    {"go", "frontend", "shell", "e2e", "denver", "watch-worker", "firmware"}
 )
 FORBIDDEN_PUBLISH_NEEDS = frozenset(
     {"go-build-linux", "go-build-macos", "go-build-windows", "go-build-all-platforms"}
@@ -170,6 +170,11 @@ def validate_workflow(
         raise WorkflowValidationError("forbidden three-OS matrix line present")
 
     publish = jobs.get("docker-publish")
+    firmware = jobs.get("firmware")
+    if not isinstance(firmware, dict) or firmware.get("uses") != "./.github/workflows/firmware-rust.yml":
+        raise WorkflowValidationError("CI must call the firmware workflow")
+    if "if" in firmware:
+        raise WorkflowValidationError("firmware validation must run for every CI invocation")
     if not isinstance(publish, dict):
         raise WorkflowValidationError("ci.yml: missing docker-publish job")
     require_exact_job_if(

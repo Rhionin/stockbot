@@ -161,7 +161,8 @@
   align-self: center;
 }
 
-.page-cluster {
+.page-cluster,
+[data-ui~='page-cluster'] {
   width: min(100%, 42rem);
   max-width: 100%;
 }
@@ -518,7 +519,7 @@ a.group-row {
 }
 
 @media (max-width: 22.499em) {
-  .provider-start-new-cart {
+  [data-ui~='provider-start-new-cart'] {
     width: 100%;
   }
 }
@@ -837,40 +838,12 @@ button.rule-badge-button {
   min-height: 32px;
 }
 
-.zero-for-trip-nudge-button.mantine-Button-root,
 .zero-for-trip-change-amount.mantine-Button-root {
   min-height: 44px;
 }
 
-.zero-for-trip-nudge-button.mantine-Button-root {
-  min-width: 7.5rem;
-}
-
-.zero-for-trip-nudge-button-label {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 5.5rem;
-}
-
-.zero-for-trip-nudge {
-  align-items: flex-start;
-}
-
-.zero-for-trip-nudge-prompt {
-  flex: 1 1 12rem;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
 .shopping-not-on-list-toggle.mantine-Button-root {
   min-height: 44px;
-}
-
-.zero-for-trip-nudge-error {
-  flex: 1 1 12rem;
-  max-width: min(100%, 14rem);
-  overflow-wrap: anywhere;
 }
 
 .shopping-not-on-list {

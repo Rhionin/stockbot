@@ -211,6 +211,18 @@ class MutationTests(unittest.TestCase):
 
         self._assert_mutation_fails(mutate)
 
+    def test_firmware_must_gate_publish(self) -> None:
+        def mutate(d):
+            d["jobs"]["docker-publish"]["needs"].remove("firmware")
+
+        self._assert_mutation_fails(mutate)
+
+    def test_firmware_must_run_in_ci(self) -> None:
+        def mutate(d):
+            d["jobs"]["firmware"]["if"] = "false"
+
+        self._assert_mutation_fails(mutate)
+
     def test_survivor_publish_needs_includes_macos(self) -> None:
         def mutate(d):
             d["jobs"]["docker-publish"]["needs"] = list(

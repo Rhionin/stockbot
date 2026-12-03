@@ -12,7 +12,7 @@ The captive portal advertises a Wi-Fi network named `Scanner-Setup-XXXX`, where 
 
 **Mode 1 (default — zero extra wiring)**
 
-- Connect `U173` to the StickS3 bottom Grove port (`HY2.0-4P`): `SDA` → `GPIO2`, `SCL` → `GPIO1`, `5V`, `GND` (`I2C @ 0x21`).
+- Set the U173 switch to **I²C** and plug it into the StickS3's bottom Grove port with the supplied cable. The StickS3 uses `GPIO9` for SDA and `GPIO10` for SCL. See [the StickS3 hardware notes](rust/crates/stockbot-scanner-esp/HARDWARE-sticks3.md).
 - **BtnA** (`GPIO11`): scan trigger (software trigger / continuous read on `U173`).
 - **BtnB** (`GPIO12`): toggle `Stock out` ↔ `Stock in`.
 - Dock sense uses `M5PM1` **VBUS**; scans are suppressed for **1.5 s** after dock/undock. While docked, the `BMI270` jostle guard pauses hands-free reads while `|‖a‖ − 1 g| ≥ 0.08 g`, and for 0.5 s after the last such reading.
@@ -49,6 +49,8 @@ The pinned host toolchain is in `firmware/rust/rust-toolchain.toml`.
 
 ## Device build
 
+For your first StickS3 flash on Windows, follow the [PowerShell walkthrough](#first-flash-on-windows-sticks3).
+
 Install the ESP toolchain with `espup` at the versions pinned in `firmware/rust/esp-toolchain.env`, then build one target at a time from the ESP crate:
 
 ```bash
@@ -58,9 +60,83 @@ cargo build --release --features sticks3_u173
 
 Targets (cargo features): `sticks3_u173`, `sticks3_u173_uart`, `atoms3lite_u173_bench`, `atoms3lite_symcode_hid`.
 
+## First flash on Windows (StickS3)
+
+From the repository root, the experimental PowerShell helper can install tools and build, then rebuild and flash on later runs:
+
+```powershell
+.\firmware\stockbot.ps1 Setup
+.\firmware\stockbot.ps1 BuildFlash
+```
+
+Use `Build` to compile without flashing. The helper prompts you to confirm the device port. The StickS3 can appear on a different COM port in download mode, so check Device Manager after entering that mode. To supply the port explicitly, use `BuildFlash -Port COM4` with the port currently assigned to your board. If Python 3.11 is installed but cannot be found, pass `-PythonPath C:\path\to\python.exe` to `Setup`, `Build`, or `BuildFlash`.
+
+### Install the tools
+
+On an Intel or AMD Windows PC, install Git, [Rustup](https://rustup.rs/), Python 3.11, and Visual Studio Build Tools with the **Desktop development with C++** workload. If you use the Windows Python Install Manager, run `py install 3.11`. Open PowerShell in the root of your Stockbot checkout. The versions below come from [the firmware toolchain pins](rust/esp-toolchain.env).
+
+```powershell
+rustup toolchain install 1.86.0 --profile minimal
+cargo +1.86.0 install ldproxy --locked --version 0.3.5
+
+$cargoBin = Join-Path $HOME '.cargo\bin'
+Invoke-WebRequest 'https://github.com/esp-rs/espup/releases/download/v0.19.0/espup-x86_64-pc-windows-msvc.exe' -OutFile "$cargoBin\espup.exe"
+Invoke-WebRequest 'https://github.com/esp-rs/espflash/releases/download/v3.3.0/espflash-x86_64-pc-windows-msvc.zip' -OutFile "$env:TEMP\stockbot-espflash.zip"
+Expand-Archive "$env:TEMP\stockbot-espflash.zip" -DestinationPath $cargoBin -Force
+& "$cargoBin\espup.exe" install --targets esp32s3 --toolchain-version 1.86.0.0
+```
+
+### Build and flash
+
+Once `espup` finishes, reopen your terminal and return to the root of your checkout. Windows picks up the environment set by `espup` when you open a new terminal. The first build downloads and compiles ESP-IDF, so allow some time for it. [espup environment setup](https://github.com/esp-rs/espup/tree/v0.19.0#environment-variables)
+
+ESP-IDF limits the length of its build output path on Windows. Use a short Cargo output directory such as `C:\sbt`. You can keep your checkout where it is.
+
+ESP-IDF 5.3.2 runs `python` from your PATH. Put Python 3.11 first for this PowerShell session. If the setup fails with pip's `ResolutionImpossible` and the traceback mentions `idf5.3_py3.15_env`, check that `python --version` prints `Python 3.11.x` before rebuilding. ESP-IDF creates a separate virtual environment for 3.11.
+
+```powershell
+Set-Location firmware\rust\crates\stockbot-scanner-esp
+$python311 = 'C:\path\to\Python311\python.exe' # Replace with your installed Python 3.11 executable.
+& $python311 --version
+$env:Path = "$(Split-Path -Parent $python311);$env:Path"
+python --version
+```
+
+When the version shows `Python 3.11.x`, build in the same window.
+
+```powershell
+$env:CARGO_TARGET_DIR = 'C:\sbt'
+$env:ESP_IDF_VERSION = 'v5.3.2'
+cargo build --release --locked --features sticks3_u173
+```
+
+After the build succeeds, plug the StickS3 into your PC with a USB-C data cable. You can leave the U173 unplugged for the first boot. In the same PowerShell window, run the block below to flash the build with Stockbot's bootloader and partition table and open the serial monitor.
+
+```powershell
+$release = Join-Path $env:CARGO_TARGET_DIR 'xtensa-esp32s3-espidf\release'
+$bootloaders = @(Get-ChildItem "$release\build" -Recurse -File -Filter bootloader.bin |
+    Where-Object { $_.FullName -like '*esp-idf-sys*' })
+if ($bootloaders.Count -eq 1) {
+& "$HOME\.cargo\bin\espflash.exe" flash --flash-size 8mb --before usb-reset --confirm-port --bootloader $bootloaders[0].FullName --partition-table .\partitions_8mb_ota.csv --monitor "$release\stockbot-scanner-esp"
+} else {
+    Write-Error "Expected one ESP-IDF bootloader, found $($bootloaders.Count). Check the build output before flashing."
+}
+```
+
+If prompted, pick the COM port that appeared when you plugged in the StickS3. Check **Ports (COM & LPT)** in Device Manager. If the port is missing, try another USB data cable. If flashing can't connect, hold the StickS3's power button until the green LED blinks, release it, then retry. [M5Stack download mode](https://docs.m5stack.com/en/core/StickS3#download-mode)
+
+### Check that it works
+
+1. Look for `stockbot-scanner-esp boot` and `target=sticks3_u173` in the serial monitor. A fresh board should show `READY TO SET UP`. A regular reflash keeps saved Wi-Fi and pairing.
+2. On your phone, join `Scanner-Setup-XXXX`. If the setup page doesn't open, visit `http://192.168.4.1`. Save your Wi-Fi details and leave the optional pairing code blank until the scanner is online.
+3. In Stockbot, go to **Menu → Devices → Scanners → Connect a scanner**. Type the `SBP-…` code into the serial monitor and press Enter. Then type a known product barcode and press Enter. In queue mode, it should appear in **Scan Queue**.
+4. Restart the StickS3 and confirm it reconnects without asking you to pair again. Then plug in the U173 in I²C mode and try a real barcode.
+
 ## First bench flash (StickS3)
 
-The image runs the shared `ScannerController` on the real clock, NVS, Wi-Fi and HTTPS. The barcode reader and buzzer are stand-ins (the StickS3 targets read the real M5PM1 power chip since #741, draw on the built-in screen since #742, and play cues on the speaker since #744) behind the `bench-serial` feature, which every target feature turns on until the driver tickets (#741 to #745) land: each line typed on the USB serial console is one scan. The `atoms3lite_u173_bench` target draws on the U120 since #747; the `atoms3lite_symcode_hid` target has no screen driver yet, so it prints the three display bands to the log, and reads the Symcode dongle over USB host since #748 (which turns its console off). The offline queue is in memory only (flash storage is #469), so a reboot drops unsent scans but keeps the pairing.
+The StickS3 uses its built-in display and speaker. The `sticks3_u173` target accepts scans from the U173 and from the USB serial monitor, where each line you type acts as one scan. A reboot keeps pairing but drops unsent scans because the offline queue is currently held in memory (#469).
+
+Windows users can use the [PowerShell walkthrough](#first-flash-on-windows-sticks3) to build and flash, then use the bench steps below.
 
 **Build.** Install the toolchain from `firmware/rust/esp-toolchain.env`: `espup install --targets esp32s3 --toolchain-version <ESP_RUST_VERSION>`, then source the export file it writes. Install `ldproxy` and `espflash` at the pinned versions, then:
 
@@ -75,7 +151,7 @@ cargo build --release --features sticks3_u173
 ./flash.sh sticks3_u173
 ```
 
-It runs `espflash flash --bootloader <bootloader.bin> --partition-table partitions_8mb_ota.csv --monitor target/xtensa-esp32s3-espidf/release/stockbot-scanner-esp`. That command is unverified until the first bench run.
+It runs `espflash flash --flash-size 8mb --before usb-reset --bootloader <bootloader.bin> --partition-table partitions_8mb_ota.csv --monitor target/xtensa-esp32s3-espidf/release/stockbot-scanner-esp`.
 
 **Bench steps.** Type into the serial monitor, one line per scan, then Enter.
 

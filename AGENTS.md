@@ -1,5 +1,11 @@
 # Agent Guidelines
 
+This file is the single source of agent instructions for every harness. `CLAUDE.md` only imports it. Put new guidance here, not in harness-specific files.
+
+## Models
+
+Never use fast mode at any time, including urgent or verification work: no `-fast` model slugs, no `fast: "true"`, no Claude Code `/fast`. Cursor's per-role model routing (pstack) lives in `.cursor/rules/pstack-models.mdc`.
+
 ## Avoid Asking
 Never use shell find or grep for discovery; use built-in search tools. If there's already a way to find / modify code, use that instead of asking to use gated tools like sed, find, and grep. I want to make as few approvals as possible.
 
@@ -7,9 +13,19 @@ Never use shell find or grep for discovery; use built-in search tools. If there'
 
 Use built-in file editing tools (read_file, write_file, str_replace) to read and modify code directly. Do not fall back to shell commands (cat, echo, heredocs, python -c, etc.) for file I/O — that requires unnecessary user approval and is more error-prone.
 
+## Keeping context small
+
+Agent runs on this repo are billed by tokens, and most waste comes from command output and whole-file reads.
+
+- Search before you read. Files over ~1,000 lines (`deploy/systemd/pantry-update.sh`, `docs/design/api-contract.md` and the largest test files) cost 20k–50k tokens to read whole: find the spot, then read that slice.
+- `.ignore` keeps lockfiles, recorded scanner traces and long-line firmware fixtures out of search. Open them by path, or search them on purpose with `rg --no-ignore-dot <pattern> <path>`.
+- Wait for a PR's CI with `scripts/wait-for-checks.sh <pr>`, not `gh pr checks --watch`. For a failed job, read only the tail of its log: `gh run view <run-id> --log-failed | tail -n 150`.
+
 ## Testing
 
-After each task list, run `./scripts/test-coverage.sh` to enforce coverage thresholds. The script auto-updates its threshold when coverage increases, so that it can be committed with the rest of the code changes and enforced.
+CI is the gate: work is done when the PR's checks pass. If you want one local run of everything your branch can break, `scripts/agent-checks.sh` runs the checks for just the areas you changed.
+
+CI's Go job runs `./scripts/test-coverage.sh`, which fails below the coverage threshold. When you run it locally and coverage has risen, it raises the threshold in the script; commit that change with your code.
 
 Prefer API tests using the apitest framework in `internal/server/`. These exercise behavior from the customer's perspective and often eliminate the need for lower-level unit tests. Write unit tests only when API tests are insufficient (e.g., testing internal algorithms, edge cases in pure functions).
 
@@ -92,14 +108,20 @@ Error messages should be user-friendly without function names. Avoid redundant c
 
 ## UI work
 
-The web UI is React, Vite, and Mantine (`@mantine/core`, plus dates, hooks, and notifications). `frontend/src/main.tsx` wraps the app in `MantineProvider`. Build and revise screens with Mantine components and this repo's existing theme and layout patterns.
+The existing web app in `frontend/` is the product and design source of truth. It currently uses React, Vite, and Mantine; `frontend/src/main.tsx` wraps the app in `MantineProvider`. CJ clarified the migration direction on 2026-12-02: evolve this web app incrementally from Mantine to React Native-compatible components, then derive Android from the same migrated UI. Read [ADR-004](docs/design/adr-004-web-led-react-native-migration.md) and the [readiness plan](docs/design/android-readiness-plan.md) before any web/mobile migration work.
+
+Do not replace web routes with the existing `mobile/` Expo screens, use that prototype's appearance as the target, or rebuild the product in a new mobile application. That attempt is rejected. ADR-003's `mobile/`-replaces-`frontend/` direction and the Q10 route swap are withdrawn. Existing prototype code is not authority to continue that work.
+
+For ordinary work on unmigrated screens, keep Mantine and the established web theme/layout. For explicitly scoped migration work, replace rendering incrementally inside the working web app with React Native-compatible shared components, preserving its appearance, workflows, accessibility, and regression tests. Prove the migrated UI in the web app before consuming it from an Android shell. Do not bundle a redesign or a web build/router replacement into the component migration.
+
+The shared components live in `ui/src/primitives` and `ui/src/theme` (React Native rendered on the web through react-native-web; ADR-002's amendment records why not Tamagui). Follow [shared-ui-migration.md](docs/design/shared-ui-migration.md) to migrate a component: what moves into component styles, what stays as a `data-ui` web hook, and the parity spec to run.
 
 Also follow the `frontend-design` skill when the work is visual: new UI, or a reshape of an existing screen. The skill is the upstream Anthropic skill, unmodified, including `LICENSE.txt`:
 
 - `.cursor/skills/frontend-design/SKILL.md`
 - `.agents/skills/frontend-design/SKILL.md` (same files, installed with `npx skills add anthropics/skills --skill frontend-design`; `skills-lock.json` records the source)
 
-Apply that skill's guidance on palette, type, layout, copy, and critique through Mantine components, the existing theme, and the conventions in this file. The skill complements Mantine; screens stay on Mantine components and the project theme.
+Apply that skill through the existing web design and the conventions in this file. A migration is not permission to invent a new visual direction: preserve the web app's palette, type, layout, copy, and interaction details in the replacement components. Unmigrated screens stay on Mantine; migrated components follow ADR-004's parity gates.
 
 ## Running the app for Playwright MCP
 

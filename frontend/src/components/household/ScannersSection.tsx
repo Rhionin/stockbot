@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Button, Group, Stack, Text, Title } from '@mantine/core';
+import { Alert, Button, Group, Stack, Text, Title } from '@stockbot/ui/primitives';
 import { hostedErrorSentence, type Device } from '@stockbot/shared/contract';
 import { resolveWallBarcodeSettings } from './kitCopy456';
 import { ApiError, listDevices } from '../../api/client';
@@ -7,6 +7,7 @@ import { useLiveHint } from './liveHints';
 import { DeviceScannerList } from './deviceScannerShared';
 import { PairingDialog } from './PairingDialog';
 import { WallBarcodeSheetModal } from './WallBarcodeSheetModal';
+import { deviceTouchTarget } from './touchTarget';
 
 export function ScannersSection({
   householdName,
@@ -49,19 +50,19 @@ export function ScannersSection({
       </Text>
       {activeScanners.length > 0 && (
         <Group gap="sm" wrap="wrap" mt="sm">
-          <Button className="device-touch-target" onClick={() => setPairing(true)}>Connect a scanner</Button>
-          <Button className="device-touch-target" variant="default" onClick={() => setWallSheet(true)}>
+          <Button style={deviceTouchTarget} onPress={() => setPairing(true)}>Connect a scanner</Button>
+          <Button style={deviceTouchTarget} variant="default" onPress={() => setWallSheet(true)}>
             Print wall barcodes
           </Button>
         </Group>
       )}
-      {scannersError !== '' && <Alert color="red" variant="light" role="alert" mt="sm">{scannersError}</Alert>}
+      {scannersError !== '' && <Alert color="red" variant="light" mt="sm">{scannersError}</Alert>}
       {activeScanners.length === 0 ? (
         <Stack gap="sm" mt="md">
           <Text>
             No scanners yet. Connect one to scan items in and out right at the shelf.
           </Text>
-          <Button className="device-touch-target" onClick={() => setPairing(true)}>Connect a scanner</Button>
+          <Button style={deviceTouchTarget} onPress={() => setPairing(true)}>Connect a scanner</Button>
         </Stack>
       ) : (
         <DeviceScannerList

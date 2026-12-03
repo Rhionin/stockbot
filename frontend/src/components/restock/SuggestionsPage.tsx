@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Alert, Anchor, Badge, Button, Checkbox, Group, Loader, Stack, Text, Title } from '@mantine/core';
+import { Anchor, Checkbox } from '@mantine/core';
+import { Alert, Badge, Button, Group, Loader, Stack, Text, Title } from '@stockbot/ui/primitives';
 import { applyCategorySuggestions, dismissCategorySuggestions, getCategorySuggestions } from '../../api/client';
 import type { SuggestionCard } from '../../restock/types';
 import { restockCopy } from '../../restock/copy';
@@ -47,7 +48,7 @@ export function SuggestionsPage() {
   if (loading) return <Loader aria-label="Loading suggestions" />;
 
   return (
-    <Stack gap="md" className="shelf-page">
+    <Stack gap="md" webHook="shelf-page">
       <Anchor component={Link} to="/settings" className="history-back">Settings</Anchor>
       <div>
         <Title order={1} size="h3">Category suggestions</Title>
@@ -89,11 +90,11 @@ export function SuggestionsPage() {
               <Button
                 size="xs"
                 disabled={chosen.length === 0}
-                onClick={() => void applyCategorySuggestions(card.category, chosen).then(() => load())}
+                onPress={() => void applyCategorySuggestions(card.category, chosen).then(() => load())}
               >
                 {`Add ${chosen.length} to ${card.category}`}
               </Button>
-              <Button size="xs" variant="default" onClick={() => void dismissCategorySuggestions(card.category, card.items.map((item) => item.itemId)).then(setCards)}>
+              <Button size="xs" variant="default" onPress={() => void dismissCategorySuggestions(card.category, card.items.map((item) => item.itemId)).then(setCards)}>
                 Not now
               </Button>
             </Group>

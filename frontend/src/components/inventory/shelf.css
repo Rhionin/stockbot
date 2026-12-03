@@ -1,4 +1,5 @@
-.shelf-page {
+.shelf-page,
+[data-ui~='shelf-page'] {
   max-width: 42rem;
 }
 
@@ -376,7 +377,8 @@
 }
 
 @media (min-width: 80em) {
-  .shelf-page {
+  .shelf-page,
+  [data-ui~='shelf-page'] {
     max-width: 46rem;
   }
 }
