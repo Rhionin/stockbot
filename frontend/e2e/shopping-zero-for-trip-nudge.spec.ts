@@ -450,7 +450,7 @@ test.describe('zero for trip screenshots (synthetic)', () => {
         const button = page.getByRole('button', { name: "Don't restock Synth Tea" });
         const beforeWidth = (await button.boundingBox())!.width;
         await button.click();
-        await expect(page.locator('.zero-for-trip-nudge-spinner')).toBeVisible();
+        await expect(page.locator("[data-ui~='zero-for-trip-nudge-spinner']")).toBeVisible();
         const duringWidth = (await button.boundingBox())!.width;
         expect(Math.abs(beforeWidth - duringWidth)).toBeLessThanOrEqual(0.5);
         await row.screenshot({ path: join(shotDir, `679-nudge-loading${suffix}.png`) });

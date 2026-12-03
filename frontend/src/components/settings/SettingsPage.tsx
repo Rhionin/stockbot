@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Select, Stack, Text, Title } from '@mantine/core';
+import { Select } from '@mantine/core';
+import { Alert, Stack, Text, Title } from '@stockbot/ui/primitives';
 import { getDefaultGroupRule, getSupplySettings, setDefaultGroupRule } from '../../api/client';
 import { ruleLabels } from '../groups/copy';
 import { WipeInventoryDialog } from '../inventory/WipeInventoryDialog';

@@ -1,0 +1,96 @@
+// Web theme access: every value is the web app's own CSS custom property, so a
+// shared component paints with whatever Mantine resolves for the active scheme
+// and stays in step with the Mantine screens around it. Native twin: theme.ts.
+import { createContext, useContext } from 'react';
+import { SCHEME_VARS, type ColorVar, type LengthVar, type NumberVar } from './themeVars';
+
+export type ColorScheme = 'light' | 'dark';
+
+export interface Theme {
+  scheme: ColorScheme;
+  color(name: ColorVar): string;
+  length(name: LengthVar): number;
+  number(name: NumberVar): number;
+  rem(px: number): number;
+  lineHeight(multiplier: NumberVar, fontSize: number): number;
+  /** A literal unitless line height: kept unitless on the web, multiplied on native. */
+  multiple(lineHeight: number, fontSize: number): number;
+  inheritedColor: string | undefined;
+}
+
+export const ColorSchemeContext = createContext<ColorScheme | null>(null);
+
+const InheritedColorContext = createContext<ColorVar | null>(null);
+export const InheritedColorProvider = InheritedColorContext.Provider;
+
+// React Native style types want numbers for lengths. On the web a CSS string
+// is what react-native-web passes through, so lengths are typed as numbers
+// here and carry CSS text at runtime.
+const css = (text: string) => text as unknown as number;
+const cssVar = (name: string) => `var(${name})`;
+
+const UI_STYLE_ID = 'stockbot-ui-theme';
+
+export const UI_FOCUS_ATTRIBUTE = 'data-ui-focus';
+
+function themeStyleSheet(): string {
+  const scheme = (key: 'light' | 'dark') =>
+    Object.entries(SCHEME_VARS).map(([name, values]) => `${name}: ${values[key]};`).join(' ');
+  return [
+    `:root, :root[data-mantine-color-scheme='light'] { ${scheme('light')} }`,
+    `:root[data-mantine-color-scheme='dark'] { ${scheme('dark')} }`,
+    // Mantine's .mantine-focus-auto with the app's ring color (index.css).
+    `[${UI_FOCUS_ATTRIBUTE}]:focus { outline: none; }`,
+    `[${UI_FOCUS_ATTRIBUTE}]:focus-visible { outline: 2px solid var(--stock-focus-ring); outline-offset: calc(0.125rem * var(--mantine-scale)); }`,
+    `@keyframes ui-loader-spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }`,
+  ].join('\n');
+}
+
+function installThemeStyles() {
+  if (typeof document === 'undefined' || document.getElementById(UI_STYLE_ID)) return;
+  const style = document.createElement('style');
+  style.id = UI_STYLE_ID;
+  style.textContent = themeStyleSheet();
+  document.head.appendChild(style);
+}
+
+installThemeStyles();
+
+const WEB_THEME: Theme = {
+  scheme: 'light',
+  color: cssVar,
+  length: (name) => css(cssVar(name)),
+  number: (name) => css(cssVar(name)),
+  rem: (px) => css(`calc(${px / 16}rem * var(--mantine-scale))`),
+  lineHeight: (multiplier) => css(cssVar(multiplier)),
+  multiple: (lineHeight) => css(String(lineHeight)),
+  // CSS inheritance already carries the parent's color.
+  inheritedColor: 'inherit',
+};
+
+export function useTheme(): Theme {
+  // Kept as a hook so call sites match native, where the scheme is read here.
+  useContext(InheritedColorContext);
+  return WEB_THEME;
+}
+
+export function webOr<T>(webCss: string, _native: T): T {
+  return css(webCss) as unknown as T;
+}
+
+/** Spread onto a focusable element to get the app's keyboard focus ring (plus any data attributes). */
+export function focusRingProps(dataSet: Record<string, string | undefined> = {}): object {
+  return { dataSet: { ...dataSet, uiFocus: '' } };
+}
+
+export function webStyle(style: Record<string, string | number>): object {
+  return style;
+}
+
+export function webProps(props: Record<string, unknown>): object {
+  return props;
+}
+
+export function webHookProps(hook: string | undefined): object {
+  return hook ? { dataSet: { ui: hook } } : {};
+}

@@ -114,6 +114,8 @@ Do not replace web routes with the existing `mobile/` Expo screens, use that pro
 
 For ordinary work on unmigrated screens, keep Mantine and the established web theme/layout. For explicitly scoped migration work, replace rendering incrementally inside the working web app with React Native-compatible shared components, preserving its appearance, workflows, accessibility, and regression tests. Prove the migrated UI in the web app before consuming it from an Android shell. Do not bundle a redesign or a web build/router replacement into the component migration.
 
+The shared components live in `ui/src/primitives` and `ui/src/theme` (React Native rendered on the web through react-native-web; ADR-002's amendment records why not Tamagui). Follow [shared-ui-migration.md](docs/design/shared-ui-migration.md) to migrate a component: what moves into component styles, what stays as a `data-ui` web hook, and the parity spec to run.
+
 Also follow the `frontend-design` skill when the work is visual: new UI, or a reshape of an existing screen. The skill is the upstream Anthropic skill, unmodified, including `LICENSE.txt`:
 
 - `.cursor/skills/frontend-design/SKILL.md`

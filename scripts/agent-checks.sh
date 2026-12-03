@@ -55,7 +55,7 @@ while IFS= read -r f; do
         # Golden scenarios and fixtures are read by Go, Rust and frontend tests.
         testdata/*) go=true; rust=true; frontend=true ;;
         *.go | go.mod | go.sum | cmd/* | internal/* | scripts/test-coverage.sh) go=true ;;
-        frontend/* | shared/*) frontend=true ;;
+        frontend/* | shared/* | ui/*) frontend=true ;;
         *) ci_only+=("$f") ;;
     esac
 done <<<"$files"
