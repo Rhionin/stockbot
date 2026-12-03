@@ -152,7 +152,7 @@ export function Modal({
   return createPortal(content, portalTarget ?? document.body);
 }
 
-const overlay = { position: 'fixed', inset: 0, background: 'rgba(0, 0, 0, 0.6)', zIndex: 200 } as const;
+const overlay = { position: 'fixed', inset: 0, background: 'color-mix(in srgb, black 60%, transparent)', zIndex: 200 } as const;
 const inner = {
   position: 'fixed',
   inset: 0,

@@ -12,8 +12,9 @@ export function Modal({ opened, onClose, title, size = 'md', children, withClose
       <Pressable
         accessible={false}
         onPress={closeOnClickOutside ? onClose : undefined}
-        style={{ flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.6)', justifyContent: centered ? 'center' : 'flex-start', alignItems: 'center', paddingTop: centered ? 0 : 24 }}
+        style={{ flex: 1, justifyContent: centered ? 'center' : 'flex-start', alignItems: 'center', paddingTop: centered ? 0 : 24 }}
       >
+        <View pointerEvents="none" style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'black', opacity: 0.6 }} />
         <Pressable
           role="dialog"
           aria-modal
