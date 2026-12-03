@@ -28,7 +28,7 @@ expect_groups go-only $'internal/scan/commit.go\ngo.sum' "go"
 expect_groups frontend-and-shared $'frontend/src/App.tsx\nshared/contract.ts' "frontend"
 expect_groups testdata-feeds-all $'testdata/scenarios/a.trace.json' "rust go frontend"
 expect_groups coverage-script $'scripts/test-coverage.sh' "go"
-expect_groups ci-only $'deploy/setup.sh\nmobile/src/App.tsx\n.github/workflows/ci.yml\nAGENTS.md' ""
+expect_groups ci-only $'deploy/setup.sh\nfirmware/README.md\n.github/workflows/ci.yml\nAGENTS.md' ""
 expect_groups mixed $'AGENTS.md\ncmd/server/main.go\nfirmware/rust/Cargo.toml' "rust go"
 
 # Nothing locally checkable -> exit 0 without running anything.

@@ -3,6 +3,6 @@
   "private": true,
   "version": "0.0.0",
   "scripts": {
-    "lint": "../mobile/node_modules/.bin/eslint -c eslint.config.cjs ."
+    "lint": "../frontend/node_modules/.bin/eslint -c eslint.config.cjs ."
   }
 }

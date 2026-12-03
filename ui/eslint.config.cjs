@@ -1,21 +1,16 @@
 const path = require('node:path');
 
-function resolveFromFrontendOrMobile(moduleName) {
-  for (const pkg of ['../mobile', '../frontend']) {
-    try {
-      return require(require.resolve(moduleName, {
-        paths: [path.join(__dirname, pkg)],
-      }));
-    } catch {
-      // try the other app install tree
-    }
+function resolveFromFrontend(moduleName) {
+  try {
+    return require(require.resolve(moduleName, {
+      paths: [path.join(__dirname, '../frontend')],
+    }));
+  } catch {
+    throw new Error(`${moduleName} is not installed; run npm ci in frontend/.`);
   }
-  throw new Error(
-    `${moduleName} is not installed; run npm ci in mobile/ or frontend/.`,
-  );
 }
 
-const tsParser = resolveFromFrontendOrMobile('@typescript-eslint/parser');
+const tsParser = resolveFromFrontend('@typescript-eslint/parser');
 
 /** @type {import('eslint').Linter.Config[]} */
 module.exports = [
@@ -37,10 +32,6 @@ module.exports = [
         patterns: [
           {
             regex: '(^|/)frontend(/|$)',
-            message: '@stockbot/ui may only import @stockbot/shared from this repo.',
-          },
-          {
-            regex: '(^|/)mobile(/|$)',
             message: '@stockbot/ui may only import @stockbot/shared from this repo.',
           },
         ],
