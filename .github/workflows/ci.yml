@@ -153,6 +153,9 @@ jobs:
       - name: Browser setup recovery contract
         run: bash -n scripts/ci-browser-setup.sh && shellcheck scripts/ci-browser-setup.sh && python3 scripts/ci_browser_setup_test.py
 
+      - name: CI setup metrics collector
+        run: python3 scripts/ci_setup_metrics_test.py
+
   frontend:
     name: Frontend tests and linting
     runs-on: ubuntu-latest
