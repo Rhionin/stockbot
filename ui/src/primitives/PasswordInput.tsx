@@ -9,26 +9,21 @@ import { VisibilityIcon } from './VisibilityIcon';
 const BUTTON: Record<SizeKey, number> = { xs: 22, sm: 26, md: 28, lg: 32, xl: 40 };
 const ICON: Record<SizeKey, number> = { xs: 16, sm: 20, md: 22, lg: 24, xl: 28 };
 
-export type PasswordInputProps = Omit<TextInputProps, 'secureTextEntry' | 'rightSection' | 'rightSectionWidth' | 'type'> & {
-  /** Overrides the toggle button's size, in design pixels (ActionIcon's own default is 28). */
-  toggleSize?: number;
-};
+export type PasswordInputProps = Omit<TextInputProps, 'secureTextEntry' | 'rightSection' | 'rightSectionWidth' | 'type'>;
 
 /** Mantine's PasswordInput: a text input with a show/hide toggle at its right end. */
-export function PasswordInput({ size = 'sm', touch, disabled, autoComplete = 'off', toggleSize, ...rest }: PasswordInputProps) {
+export function PasswordInput({ size = 'sm', touch, disabled, autoComplete = 'off', ...rest }: PasswordInputProps) {
   const theme = useTheme();
   const [visible, setVisible] = useState(false);
   const [hovered, setHovered] = useState(false);
   const len = touch ? theme.px : theme.rem;
-  const button = touch ? 44 : (toggleSize ?? BUTTON[size]);
+  const button = touch ? 44 : BUTTON[size];
   const sectionWidth = inputHeight(size) - 2;
 
   return (
     <TextInput
       {...rest}
       inputWebHook="password-field"
-      // Mantine's password box never got index.css's dark-scheme focus border; keep that.
-      focusBorder="primary"
       size={size}
       touch={touch}
       disabled={disabled}

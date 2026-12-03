@@ -112,8 +112,7 @@ export const InviteAcceptPage = ({
                 <>
                   <TextInput label="Name" value={name} onChangeText={setName} required disabled={pending} touch={touch} />
                   <TextInput label="Email" type="email" value={email} onChangeText={setEmail} required disabled={pending} touch={touch} />
-                  {/* Mantine's markup here replaced the toggle's own class, so it kept ActionIcon's 28px default. */}
-                  <PasswordInput label="Password" value={password} onChangeText={setPassword} required disabled={pending} touch={touch} toggleSize={28} />
+                  <PasswordInput label="Password" value={password} onChangeText={setPassword} required disabled={pending} touch={touch} />
                 </>
               )}
               {preview.kind === 'start_household' && (

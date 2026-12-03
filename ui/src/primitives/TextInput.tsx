@@ -37,11 +37,6 @@ export interface TextInputProps {
   id?: string;
   testID?: string;
   webHook?: string;
-  /**
-   * Which color the focused border takes: the app's focus ring (the default, the
-   * stronger dark-scheme border index.css gives inputs) or the plain primary color.
-   */
-  focusBorder?: 'app' | 'primary';
   /** Web-only CSS and test hook on the field element itself (`data-ui`). */
   inputWebHook?: string;
   'aria-label'?: string;
@@ -134,7 +129,6 @@ export function TextInput({
   testID,
   webHook,
   inputWebHook,
-  focusBorder = 'app',
   'aria-label': ariaLabel,
   rightSection,
   rightSectionWidth,
@@ -158,7 +152,7 @@ export function TextInput({
   const borderColor = hasError
     ? theme.color('--mantine-color-error')
     : focused
-      ? theme.color(focusBorder === 'primary' ? '--mantine-primary-color-filled' : '--ui-input-bd-focus')
+      ? theme.color('--ui-input-bd-focus')
       : theme.color('--ui-input-bd');
   const describedBy = [description ? descriptionId : '', hasError ? errorId : ''].filter(Boolean).join(' ') || undefined;
   const sectionWidth = rightSectionWidth ?? (touch && rightSection ? 44 : height - 2);

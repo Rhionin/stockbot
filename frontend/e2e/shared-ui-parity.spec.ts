@@ -250,6 +250,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.goto(`/shared-ui-parity.html?scheme=${scheme}`)
     await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', scheme)
     await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; }' })
+    let textFocused = ''
     for (const name of ['textinput-label-sm', 'passwordinput-sm', 'textinput-description-error']) {
       const section = page.locator(`[data-parity-case="${name}"]`)
       const mantine = section.locator('[data-parity-side="mantine"] input').first()
@@ -263,8 +264,13 @@ for (const scheme of ['light', 'dark'] as const) {
         // Mantine field with an error shows teal there (no shipped page has one). The shared
         // field keeps the error color while focused.
         expect(sharedFocused, `${name} stays the error color when focused`).toBe(idle)
+      } else if (name.startsWith('password')) {
+        // Mantine's password box never got the app's dark-scheme focus border; the shared one
+        // focuses like every other field.
+        expect(sharedFocused, `${name} focuses like a text field`).toBe(textFocused)
       } else {
         await mantine.focus()
+        textFocused = sharedFocused
         expect(sharedFocused, `${name} focused border`).toBe(await fieldBorderColor(mantine))
         expect(sharedFocused, `${name} focus changes the border`).not.toBe(idle)
       }

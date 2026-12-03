@@ -708,7 +708,7 @@ test('invite accept control layout matches master at 1280x800', async ({ page })
   // The shared field is one bordered input; Mantine's was an input inset 1px inside a bordered box.
   expectBoxLayout('Password inner', passwordInner, fieldPin)
   expectBoxLayout('Radio row', radioBody, { x: 459, width: 362, height: 18.75 })
-  expectBoxLayout('Password toggle', toggle, { x: 791, width: 26.25, height: 26.25 })
+  expectBoxLayout('Password toggle', toggle, { x: 791.94, width: 24.375, height: 24.375 })
   await assertRadioRowTapPoints(page, '.invite-accept-page', PM_HOUSEHOLD_RESTOCK_LABELS[0])
   await assertRadioRowsDoNotOverlap(page, '.invite-accept-page')
   await expect(page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).resolves.toBe(true)
