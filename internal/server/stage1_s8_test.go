@@ -166,19 +166,13 @@ func TestStage1SoftDeleteRestorePurgeAndDeviceRevoke(t *testing.T) {
 	ctx, cancel := context.WithCancel(req.Context())
 	defer cancel()
 	req = req.WithContext(ctx)
-	rec := httptest.NewRecorder()
+	rec := newStreamRecorder()
 	done := make(chan struct{})
 	go func() {
 		handler.ServeHTTP(rec, req)
 		close(done)
 	}()
-	deadline := time.Now().Add(2 * time.Second)
-	for !strings.Contains(rec.Body.String(), ": ok\n\n") && time.Now().Before(deadline) {
-		time.Sleep(10 * time.Millisecond)
-	}
-	if !strings.Contains(rec.Body.String(), ": ok\n\n") {
-		t.Fatalf("events did not start %d %s", rec.Code, rec.Body.String())
-	}
+	waitBody(t, rec, ": ok\n\n")
 
 	if bad := owner.authed(http.MethodDelete, "/api/households/"+house, map[string]string{"confirmation": "nope"}); bad.Code != http.StatusBadRequest || !strings.Contains(bad.Body.String(), `"code":"confirmation_mismatch"`) {
 		t.Fatalf("mismatch %d %s", bad.Code, bad.Body.String())

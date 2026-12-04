@@ -2,7 +2,7 @@
 // timestamp of the last recorded scan so the pre-selected direction can
 // auto-clear after a period of scanner inactivity (Requirement 1.5).
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
-import { SegmentedControl } from '@mantine/core';
+import { SegmentedControl } from '@stockbot/ui/primitives';
 import type { ScanDirection } from '@stockbot/shared/types';
 
 // A pre-selected scan direction stays in effect until 5 minutes have elapsed

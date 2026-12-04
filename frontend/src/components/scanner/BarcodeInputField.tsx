@@ -3,7 +3,7 @@
 // terminator keystroke (Enter). This component buffers keystrokes and fires
 // onScan when the terminator is detected, then clears itself for the next scan.
 import { useEffect, useRef, useState } from 'react';
-import { VisuallyHidden } from '@mantine/core';
+import { VisuallyHidden } from '@stockbot/ui/primitives';
 
 export interface BarcodeInputFieldProps {
   onScan: (barcode: string) => void;

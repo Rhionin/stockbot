@@ -710,16 +710,19 @@ EOF
 
   chmod +x "$bin/docker" "$bin/curl" "$bin/chown" "$bin/mv" "$bin/cp"
   if [[ -n "${PANTRY_TEST_PATH_WITHOUT_JQ:-}" ]]; then
-    local cmd p d
+    # One ln per directory, no basename fork per binary.
+    local cmd p d links
     for d in /usr/bin /bin; do
       [[ -d "$d" ]] || continue
+      links=()
       for p in "$d"/*; do
         [[ -x "$p" ]] || continue
-        cmd=$(basename "$p")
+        cmd=${p##*/}
         [[ "$cmd" == jq ]] && continue
         [[ -e "$bin/$cmd" ]] && continue
-        ln -sf "$p" "$bin/$cmd"
+        links+=("$p")
       done
+      [[ ${#links[@]} -eq 0 ]] || ln -sf -- "${links[@]}" "$bin/"
     done
   fi
 }

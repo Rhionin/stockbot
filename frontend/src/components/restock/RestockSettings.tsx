@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ActionIcon, Button, Group, Menu, Modal, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Button, Group, Modal, Stack, Text, TextInput, Title } from '@mantine/core';
+import { ActionIcon, Menu, MenuItem } from '@stockbot/ui/primitives';
 import { createCategory, deleteCategory, getRestock, setHouseholdTarget } from '../../api/client';
 import type { RestockSnapshot, RestockTarget } from '../../restock/types';
 import { restockCopy } from '../../restock/copy';
@@ -82,21 +83,19 @@ export function RestockSettings() {
             {category.valueLabel}
             <span>{category.sourceLabel}</span>
           </div>
-          <Menu position="bottom-end">
-            <Menu.Target>
-              <ActionIcon variant="subtle" aria-label={`Actions for ${category.name}`}><Kebab /></ActionIcon>
-            </Menu.Target>
-            <Menu.Dropdown>
-              <Menu.Item component={Link} to={`/inventory/categories/${category.id}`}>Restock target…</Menu.Item>
-              <Menu.Item color="red" onClick={() => {
-                if (window.confirm(`Delete ${category.name}? Items stay in inventory.`)) {
-                  void deleteCategory(category.id).then(() => load());
-                }
-              }}
-              >
-                Delete category…
-              </Menu.Item>
-            </Menu.Dropdown>
+          <Menu
+            position="bottom-end"
+            target={(props) => <ActionIcon {...props} variant="subtle" aria-label={`Actions for ${category.name}`}><Kebab /></ActionIcon>}
+          >
+            <MenuItem to={`/inventory/categories/${category.id}`}>Restock target…</MenuItem>
+            <MenuItem color="red" onPress={() => {
+              if (window.confirm(`Delete ${category.name}? Items stay in inventory.`)) {
+                void deleteCategory(category.id).then(() => load());
+              }
+            }}
+            >
+              Delete category…
+            </MenuItem>
           </Menu>
         </div>
       ))}

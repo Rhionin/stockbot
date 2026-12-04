@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button, Drawer, Stack, Text, TextInput } from '@mantine/core';
+import { Button, Drawer, Form, Stack, Text, TextInput } from '@stockbot/ui/primitives';
 import { createProduct } from '../../api/client';
 import type { ProductWriteResult } from '@stockbot/shared/types';
 import { ADD_IT_AND_TAKE_IT_OUT, inlineFailure } from '@stockbot/shared/contract';
@@ -89,55 +89,37 @@ export function AddItemSheet({
   };
 
   return (
-    <Drawer.Root opened={opened} onClose={close} position="bottom" transitionProps={{ duration: 0 }}>
-      <Drawer.Overlay />
-      <Drawer.Content className="bin-page shelf-sheet">
-        <Drawer.Header component="div">
-          <Drawer.Title>{ADD_ITEM_TITLE}</Drawer.Title>
-          <Drawer.CloseButton aria-label="Close" />
-        </Drawer.Header>
-        <Drawer.Body className="shelf-sheet-body">
-          <Stack gap="sm" component="form" onSubmit={(event) => {
-            event.preventDefault();
-            void save();
-          }}
-          >
-            <TextInput
-              label="Name"
-              required
-              value={name}
-              error={nameError !== '' ? nameError : undefined}
-              onChange={(event) => {
-                setName(event.currentTarget.value);
-                if (nameError !== '') setNameError('');
-              }}
-            />
-            <TextInput
-              label="Brand"
-              value={brand}
-              onChange={(event) => setBrand(event.currentTarget.value)}
-            />
-            <TextInput
-              label="Size"
-              placeholder={SIZE_PLACEHOLDER}
-              value={size}
-              onChange={(event) => setSize(event.currentTarget.value)}
-            />
-            <TextInput
-              label="Category"
-              value={category}
-              onChange={(event) => setCategory(event.currentTarget.value)}
-            />
-            {error !== '' && <Text size="sm" c="red">{error}</Text>}
-            <Button type="submit" loading={saving}>
-              {submitLabel[mode]}
-            </Button>
-            <Button variant="default" disabled={saving} onClick={close}>
-              Cancel
-            </Button>
-          </Stack>
-        </Drawer.Body>
-      </Drawer.Content>
-    </Drawer.Root>
+    <Drawer
+      opened={opened}
+      onClose={close}
+      title={ADD_ITEM_TITLE}
+      webHook="bin-page shelf-sheet"
+      bodyWebHook="shelf-sheet-body"
+    >
+      <Form onSubmit={() => void save()}>
+        <Stack gap="sm">
+          <TextInput
+            label="Name"
+            required
+            value={name}
+            error={nameError !== '' ? nameError : undefined}
+            onChangeText={(text) => {
+              setName(text);
+              if (nameError !== '') setNameError('');
+            }}
+          />
+          <TextInput label="Brand" value={brand} onChangeText={setBrand} />
+          <TextInput label="Size" placeholder={SIZE_PLACEHOLDER} value={size} onChangeText={setSize} />
+          <TextInput label="Category" value={category} onChangeText={setCategory} />
+          {error !== '' && <Text size="sm" c="red">{error}</Text>}
+          <Button submit loading={saving}>
+            {submitLabel[mode]}
+          </Button>
+          <Button variant="default" disabled={saving} onPress={close}>
+            Cancel
+          </Button>
+        </Stack>
+      </Form>
+    </Drawer>
   );
 }

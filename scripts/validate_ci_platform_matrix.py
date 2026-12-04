@@ -15,7 +15,7 @@ CI_PATH = ROOT / ".github/workflows/ci.yml"
 RELEASE_PATH = ROOT / ".github/workflows/release.yml"
 
 REQUIRED_PUBLISH_NEEDS = frozenset(
-    {"go", "frontend", "shell", "e2e", "denver", "watch-worker", "firmware"}
+    {"go", "frontend", "shell", "deploy-tests", "e2e", "denver", "denver-go", "watch-worker", "firmware"}
 )
 FORBIDDEN_PUBLISH_NEEDS = frozenset(
     {"go-build-linux", "go-build-macos", "go-build-windows", "go-build-all-platforms"}
@@ -32,8 +32,26 @@ ALLOWED_DOCKER_PUBLISH_IF = (
 )
 ALLOWED_DOCKER_PR_IF = (
     "inputs.publish_image != 'skip' && github.event_name == 'pull_request' "
-    "&& github.repository == 'Rhionin/stockbot'"
+    "&& github.repository == 'Rhionin/stockbot' "
+    "&& needs.changes.outputs.docker == 'true'"
 )
+# Firmware is skipped only on a pull request that changes none of its inputs.
+# The changes job turns every area on for any other event, so release
+# validation always runs it.
+ALLOWED_FIRMWARE_IF = "needs.changes.outputs.firmware == 'true'"
+CHANGES_STEP = "Classify changed files"
+CHANGES_PR_GUARD = 'if [ "${{ github.event_name }}" = "pull_request" ]; then'
+CHANGES_ALL = "python3 scripts/ci_areas.py --all"
+
+
+# Required checks that are gate jobs over jobs that may skip. Each gate must
+# run even when a need failed, and must read every need's result: a gate that
+# drops one passes while that job fails. Keyed by the required check's name.
+REQUIRED_GATES = {
+    "Frontend e2e": ("e2e", frozenset({"changes", "e2e-shard"})),
+    "Shell script linting": ("shell-gate", frozenset({"changes", "shell", "deploy-tests"})),
+}
+GATE_IF = "${{ !cancelled() }}"
 
 
 class WorkflowValidationError(Exception):
@@ -173,8 +191,27 @@ def validate_workflow(
     firmware = jobs.get("firmware")
     if not isinstance(firmware, dict) or firmware.get("uses") != "./.github/workflows/firmware-rust.yml":
         raise WorkflowValidationError("CI must call the firmware workflow")
-    if "if" in firmware:
-        raise WorkflowValidationError("firmware validation must run for every CI invocation")
+    require_exact_job_if(firmware.get("if"), ALLOWED_FIRMWARE_IF, job="firmware")
+    changes = jobs.get("changes")
+    if not isinstance(changes, dict):
+        raise WorkflowValidationError("ci.yml: missing changes job")
+    if "if" in changes:
+        raise WorkflowValidationError("changes must not have job-level if:")
+    run = next(
+        (str(step.get("run", "")) for step in changes.get("steps") or [] if step.get("name") == CHANGES_STEP),
+        None,
+    )
+    if run is None:
+        raise WorkflowValidationError(f"changes job is missing the {CHANGES_STEP!r} step")
+    lines = [line.strip() for line in run.splitlines()]
+    # Pull requests classify their diff; every other event, release included,
+    # must take the --all branch so no area is skipped before a deploy.
+    if CHANGES_PR_GUARD not in lines or "else" not in lines:
+        raise WorkflowValidationError("changes must classify only pull_request diffs")
+    if lines.index("else") < lines.index(CHANGES_PR_GUARD) or not any(
+        line.startswith(CHANGES_ALL) for line in lines[lines.index("else") + 1 :]
+    ):
+        raise WorkflowValidationError("changes must turn every area on outside pull requests")
     if not isinstance(publish, dict):
         raise WorkflowValidationError("ci.yml: missing docker-publish job")
     require_exact_job_if(
@@ -191,6 +228,22 @@ def validate_workflow(
         )
     if need_set & FORBIDDEN_PUBLISH_NEEDS:
         raise WorkflowValidationError("docker-publish must not need optional platform jobs")
+
+    for check, (job_id, gate_needs) in REQUIRED_GATES.items():
+        gate = jobs.get(job_id)
+        if not isinstance(gate, dict) or gate.get("name") != check:
+            raise WorkflowValidationError(f"required check {check!r} must be job {job_id}")
+        others = [j for j, job in jobs.items() if j != job_id and isinstance(job, dict) and job.get("name") == check]
+        if others:
+            raise WorkflowValidationError(f"only {job_id} may be named {check!r}, also {others}")
+        if set(gate.get("needs") or []) != gate_needs:
+            raise WorkflowValidationError(f"{job_id} must need exactly {sorted(gate_needs)}")
+        require_exact_job_if(gate.get("if"), GATE_IF, job=job_id)
+        text = " ".join(str(v) for step in gate.get("steps") or [] for v in (step.get("env") or {}).values())
+        text += " ".join(str(step.get("run", "")) for step in gate.get("steps") or [])
+        for need in gate_needs:
+            if f"needs.{need}.result" not in text:
+                raise WorkflowValidationError(f"{job_id} must check needs.{need}.result")
 
     docker = jobs.get("docker")
     if isinstance(docker, dict):

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Alert, Button, Group, Radio, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Alert, Button, Group, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Radio, RadioGroup } from '@stockbot/ui/primitives';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   HOUSEHOLD_DELETE_SENTENCE,
@@ -402,12 +403,12 @@ export function HouseholdPage() {
         <form aria-label="Create invite" onSubmit={(event) => { void create(event); }}>
           <Group align="flex-end">
             {owner && (
-              <Radio.Group label="Role" value={inviteRole} onChange={(value) => setInviteRole(value as 'member' | 'owner')}>
+              <RadioGroup label="Role" value={inviteRole} onChange={(value) => setInviteRole(value as 'member' | 'owner')}>
                 <Group mt="xs">
                   <Radio value="member" label="Member" />
                   <Radio value="owner" label="Owner" />
                 </Group>
-              </Radio.Group>
+              </RadioGroup>
             )}
             <Button type="submit" loading={inviteLoading}>Create invite</Button>
           </Group>

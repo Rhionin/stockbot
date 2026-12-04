@@ -305,6 +305,27 @@ class MainCliReplayTests(unittest.TestCase):
             with self.assertRaisesRegex(PathFilterError, "CI must always call"):
                 validate_rule(rule, root=root)
 
+    def test_firmware_job_gate_is_only_the_changed_areas_output(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            workflows = root / ".github/workflows"
+            workflows.mkdir(parents=True)
+            for name in ("firmware-rust.yml", "ci.yml", "release.yml"):
+                (workflows / name).write_text(
+                    (ROOT / ".github/workflows" / name).read_text(encoding="utf-8"),
+                    encoding="utf-8",
+                )
+            rule = WorkflowFixtureRule(
+                workflow_relpath=".github/workflows/firmware-rust.yml", scan_dirs=()
+            )
+            ci = workflows / "ci.yml"
+            ci.write_text(ci.read_text(encoding="utf-8").replace(
+                "    if: needs.changes.outputs.firmware == 'true'",
+                "    if: github.event_name == 'pull_request'",
+            ), encoding="utf-8")
+            with self.assertRaisesRegex(PathFilterError, "CI must always call"):
+                validate_rule(rule, root=root)
+
     def test_cli_fails_on_poisoned_temp_workflow(self) -> None:
         script = Path(__file__).resolve().parent / "check_workflow_path_filters.py"
         wf_path = ROOT / ".github/workflows/firmware-rust.yml"
