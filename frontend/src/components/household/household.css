@@ -255,30 +255,27 @@
   color: #134e4a;
 }
 
-.pairing-spaced,
-.mantine-Text-root.pairing-spaced {
-  white-space: nowrap;
+[data-ui~=pairing-spaced] {
+  white-space: nowrap !important;
   max-width: 100%;
-  overflow: hidden;
-  font-size: clamp(0.7rem, 3.6vw, 2.4rem);
+  overflow: hidden !important;
+  font-size: clamp(0.7rem, 3.6vw, 2.4rem) !important;
   letter-spacing: clamp(0.02em, 0.28vw, 0.18em);
-  line-height: 1.2;
-  font-weight: 650;
+  line-height: 1.2 !important;
+  font-weight: 650 !important;
 }
 
-.pairing-expiry-line,
-.mantine-Text-root.pairing-expiry-line {
-  color: #0F766E;
-  font-size: max(14px, 0.875rem);
-  font-weight: 700;
+[data-ui~=pairing-expiry-line] {
+  color: #0F766E !important;
+  font-size: max(14px, 0.875rem) !important;
+  font-weight: 700 !important;
   margin: 6px 0 10px;
 }
 
-.pairing-print-size-hint,
-.mantine-Text-root.pairing-print-size-hint {
-  color: #64748B;
-  font-size: max(13px, 0.8125rem);
-  line-height: 1.35;
+[data-ui~=pairing-print-size-hint] {
+  color: #64748B !important;
+  font-size: max(13px, 0.8125rem) !important;
+  line-height: 1.35 !important;
   max-width: 62ch;
 }
 
@@ -320,44 +317,43 @@
 }
 
 @media (max-width: 399px) {
-  .pairing-spaced,
-  .mantine-Text-root.pairing-spaced {
-    font-size: max(18px, 1.125rem);
+  [data-ui~=pairing-spaced] {
+    font-size: max(18px, 1.125rem) !important;
     letter-spacing: 0.06em;
   }
 
-  .pairing-dialog-modal-body {
-    padding-left: 8px;
-    padding-right: 8px;
+  [data-ui~=pairing-dialog-modal-body] {
+    padding-left: 8px !important;
+    padding-right: 8px !important;
   }
 }
 
 @media (min-width: 360px) and (max-width: 399px) {
-  .pairing-dialog-modal-body {
-    padding-left: 16px;
-    padding-right: 16px;
+  [data-ui~=pairing-dialog-modal-body] {
+    padding-left: 16px !important;
+    padding-right: 16px !important;
   }
 }
 
 /* Below 320px (the no-barcode case) the 18px code would be clipped; keep every character visible. */
 @media (max-width: 319px) {
-  .pairing-spaced,
-  .mantine-Text-root.pairing-spaced {
-    font-size: max(16px, 1rem);
+  [data-ui~=pairing-spaced] {
+    font-size: max(16px, 1rem) !important;
     letter-spacing: 0;
-    white-space: normal;
-    overflow: visible;
+    white-space: normal !important;
+    overflow: visible !important;
   }
 }
 
-.mantine-Modal-root:has(.pairing-dialog-modal-body) .pairing-dialog-close {
-  min-width: 44px;
-  min-height: 44px;
-  width: 44px;
-  height: 44px;
+/* The shared close button sizes itself inline; the phone dialog wants a 44px target. */
+[data-ui~=pairing-dialog-close] {
+  min-width: 44px !important;
+  min-height: 44px !important;
+  width: 44px !important;
+  height: 44px !important;
 }
 
-.pairing-dialog-actions .pairing-touch-target {
+[data-ui~=pairing-dialog-actions] [data-ui~=pairing-touch-target] {
   min-height: 44px;
   min-width: 44px;
   padding-block: 11px;
@@ -388,7 +384,8 @@
   font-weight: 600;
 }
 
-.device-scanner-settings .mantine-Radio-root {
+.device-scanner-settings .mantine-Radio-root,
+.device-scanner-settings [data-ui~='radio-root'] {
   min-height: 44px;
   align-items: flex-start;
 }
@@ -459,14 +456,14 @@
   border: 1px dashed #64748B;
 }
 
-.storage-barcode-badge {
+.storage-barcode-badge, [data-ui~=storage-barcode-badge] {
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  font-size: 0.75rem;
+  font-size: 0.75rem !important;
   margin-bottom: 8px;
 }
 
-.pairing-wifi-setup {
+[data-ui~=pairing-wifi-setup] {
   padding: 12px 14px;
   border-radius: 8px;
   background: #f0fdfa;
@@ -479,7 +476,7 @@
 }
 
 .pairing-print-copy,
-.pairing-keyboard {
+[data-ui~=pairing-keyboard] {
   max-width: 62ch;
 }
 
@@ -515,7 +512,8 @@
     display: none !important;
   }
 
-  .mantine-Modal-overlay {
+  .mantine-Modal-overlay,
+  [data-ui~=modal-overlay] {
     display: none !important;
   }
 

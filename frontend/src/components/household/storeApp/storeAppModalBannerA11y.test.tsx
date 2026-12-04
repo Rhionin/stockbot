@@ -55,16 +55,16 @@ describe('store app modal banner landmarks', () => {
       unmount();
     });
 
-    it(`StoreLinkPreStepDialog header is role=group with clean landmark-no-duplicate-banner in ${colorScheme} mode`, async () => {
+    it(`StoreLinkPreStepDialog header is not a banner landmark, with clean landmark-no-duplicate-banner in ${colorScheme} mode`, async () => {
       const { unmount } = render(
         <MantineProvider env="test" forceColorScheme={colorScheme}>
+          <header>Page banner</header>
           <StoreLinkPreStepDialog opened onClose={() => undefined} onContinue={() => undefined} />
         </MantineProvider>,
       );
-      await waitFor(() => {
-        const header = document.querySelector('.store-app-pre-step-modal .mantine-Modal-header');
-        expect(header?.getAttribute('role')).toBe('group');
-      });
+      const dialog = await screen.findByRole('dialog', { name: krogerAppCopy.rowTitle });
+      expect(dialog.querySelector('header')).toBeNull();
+      expect(screen.getAllByRole('banner')).toHaveLength(1);
       await expectNoDuplicateBanner();
       unmount();
     });

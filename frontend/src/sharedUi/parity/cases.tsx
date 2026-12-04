@@ -30,6 +30,15 @@ function Contained({ children }: { children: (target: HTMLElement) => ReactNode 
 }
 const body = 'This first scan is a snapshot of what is already here.';
 
+// eslint-disable-next-line react-refresh/only-export-components -- parity fixtures, not an app module
+function Pencil() {
+  return (
+    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+      <path fill="currentColor" d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75L3 17.25zM20.7 7.04a1 1 0 0 0 0-1.41l-2.33-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.82-1.83z" />
+    </svg>
+  );
+}
+
 export const PARITY_CASES: ParityCase[] = [
   ...(['xs', 'sm', 'md'] as const).map((size) => ({
     name: `text-${size}`,
@@ -392,6 +401,127 @@ export const PARITY_CASES: ParityCase[] = [
     ),
     pixelTolerance: 0.01,
   })),
+  ...(
+    [
+      ['subtle', 'gray', 'md'],
+      ['subtle', 'dark', 'md'],
+      ['filled', undefined, 'sm'],
+      ['light', 'red', 'lg'],
+      ['default', undefined, 'md'],
+    ] as const
+  ).map(([variant, color, size]) => ({
+    name: `action-icon-${variant}-${color ?? 'primary'}-${size}`,
+    mantine: <M.Group><M.ActionIcon variant={variant} color={color} size={size} aria-label="Rename"><Pencil /></M.ActionIcon></M.Group>,
+    shared: <U.Group><U.ActionIcon variant={variant} color={color} size={size} aria-label="Rename" onPress={noop}><Pencil /></U.ActionIcon></U.Group>,
+    pixelTolerance: 0.01,
+  })),
+  {
+    name: 'close-button',
+    mantine: <M.Group><M.CloseButton aria-label="Close" /></M.Group>,
+    shared: <U.Group><U.CloseButton onPress={noop} /></U.Group>,
+    pixelTolerance: 0.01,
+  },
+  {
+    name: 'radio-description',
+    mantine: (
+      <M.Radio.Group label="When an item is scanned" description="Scans wait until you confirm them." value="queue" onChange={noop}>
+        <M.Stack gap="xs" mt="xs">
+          <M.Radio value="queue" label="Require review" description="Scans wait in the Scan Queue." />
+          <M.Radio value="immediate" label="Adjust stock immediately" />
+        </M.Stack>
+      </M.Radio.Group>
+    ),
+    shared: (
+      <U.RadioGroup label="When an item is scanned" description="Scans wait until you confirm them." value="queue" onChange={noop}>
+        <U.Stack gap="xs" mt="xs">
+          <U.Radio value="queue" label="Require review" description="Scans wait in the Scan Queue." />
+          <U.Radio value="immediate" label="Adjust stock immediately" />
+        </U.Stack>
+      </U.RadioGroup>
+    ),
+    pixelTolerance: 0.01,
+  },
+  ...(
+    [
+      ['bottom', 'md'],
+      ['bottom', 'sm'],
+      ['right', 'xs'],
+    ] as const
+  ).map(([position, size]) => ({
+    name: `drawer-${position}-${size}`,
+    mantine: (
+      <Contained>
+        {(target) => (
+          <M.Drawer.Root opened onClose={noop} position={position} size={size} portalProps={{ target }} transitionProps={{ duration: 0 }}>
+            <M.Drawer.Overlay />
+            <M.Drawer.Content>
+              <M.Drawer.Header component="div">
+                <M.Drawer.Title>Find an item</M.Drawer.Title>
+                <M.Drawer.CloseButton aria-label="Close" />
+              </M.Drawer.Header>
+              <M.Drawer.Body>
+                <M.Text size="sm">{body}</M.Text>
+              </M.Drawer.Body>
+            </M.Drawer.Content>
+          </M.Drawer.Root>
+        )}
+      </Contained>
+    ),
+    shared: (
+      <Contained>
+        {(target) => (
+          <U.Drawer opened onClose={noop} position={position} size={size} title="Find an item" portalTarget={target}>
+            <U.Text size="sm">{body}</U.Text>
+          </U.Drawer>
+        )}
+      </Contained>
+    ),
+    pixelTolerance: 0.01,
+  })),
+  {
+    name: 'menu-open',
+    mantine: (
+      <Contained>
+        {(target) => (
+          <M.Group justify="flex-end" p="md">
+            <M.Menu defaultOpened trapFocus={false} position="bottom-end" portalProps={{ target }} transitionProps={{ duration: 0 }} withInitialFocusPlaceholder={false}>
+              <M.Menu.Target>
+                <M.ActionIcon variant="subtle" aria-label="Actions"><Pencil /></M.ActionIcon>
+              </M.Menu.Target>
+              <M.Menu.Dropdown>
+                <M.Menu.Item>Restock target…</M.Menu.Item>
+                <M.Menu.Divider />
+                <M.Menu.Label>Group</M.Menu.Label>
+                <M.Menu.Item>Rename</M.Menu.Item>
+                <M.Menu.Item color="red">Delete category…</M.Menu.Item>
+              </M.Menu.Dropdown>
+            </M.Menu>
+          </M.Group>
+        )}
+      </Contained>
+    ),
+    shared: (
+      <Contained>
+        {(target) => (
+          <U.Group justify="flex-end" style={{ padding: 'var(--mantine-spacing-md)' as unknown as number, width: '100%' }}>
+            <U.Menu
+              defaultOpened
+              position="bottom-end"
+              portalTarget={target}
+              target={(props) => <U.ActionIcon {...props} variant="subtle" aria-label="Actions"><Pencil /></U.ActionIcon>}
+            >
+              <U.MenuItem onPress={noop}>Restock target…</U.MenuItem>
+              <U.MenuDivider />
+              <U.MenuLabel>Group</U.MenuLabel>
+              <U.MenuItem onPress={noop}>Rename</U.MenuItem>
+              <U.MenuItem color="red" onPress={noop}>Delete category…</U.MenuItem>
+            </U.Menu>
+          </U.Group>
+        )}
+      </Contained>
+    ),
+    pixelTolerance: 0.02,
+  },
   {
     name: 'anchor',
     mantine: <M.Text><M.Anchor href="/setup">Set up Stockbot</M.Anchor></M.Text>,

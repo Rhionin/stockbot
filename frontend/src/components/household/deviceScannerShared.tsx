@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
-import { Button, Group, Modal, Radio, Stack, Text, TextInput } from '@mantine/core';
+import { Button, Group, Modal, Stack, Text, TextInput } from '@mantine/core';
+import { Radio, RadioGroup } from '@stockbot/ui/primitives';
 import { notifications } from '@mantine/notifications';
 import {
   deviceKindLabel,
@@ -122,7 +123,7 @@ export function DeviceScannerList({
                 </div>
                 {showScannerSettings(device) && (
                   <Stack className="device-scanner-settings" gap="sm" mt="sm">
-                    <Radio.Group
+                    <RadioGroup
                       label="When an item is scanned"
                       value={commitMode}
                       onChange={(value) => {
@@ -144,8 +145,8 @@ export function DeviceScannerList({
                           disabled={settingsDisabled}
                         />
                       </Stack>
-                    </Radio.Group>
-                    <Radio.Group
+                    </RadioGroup>
+                    <RadioGroup
                       label="Default mode"
                       value={defaultDirection}
                       onChange={(value) => {
@@ -165,8 +166,8 @@ export function DeviceScannerList({
                           disabled={settingsDisabled}
                         />
                       </Stack>
-                    </Radio.Group>
-                    <Radio.Group
+                    </RadioGroup>
+                    <RadioGroup
                       label="Return to default mode after"
                       description="After switching modes on the scanner, it automatically returns to the default mode once idle."
                       value={String(inactivityRevertSeconds)}
@@ -182,7 +183,7 @@ export function DeviceScannerList({
                         <Radio value="300" label="5 minutes" disabled={settingsDisabled} />
                         <Radio value="600" label="10 minutes" disabled={settingsDisabled} />
                       </Stack>
-                    </Radio.Group>
+                    </RadioGroup>
                     {settingsDisabled && <Text size="sm">Saving…</Text>}
                     {savedDeviceId === device.id && !settingsDisabled && (
                       <Text role="status" size="sm" c="teal">Scanner settings saved.</Text>

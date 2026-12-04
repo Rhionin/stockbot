@@ -35,6 +35,12 @@
   min-height: 44px;
 }
 
+/* The shared close button sizes itself inline. */
+[data-ui~='store-app-modal-close'] {
+  min-width: 44px !important;
+  min-height: 44px !important;
+}
+
 .store-app-secret-toggle {
   min-width: 44px;
   min-height: 44px;
@@ -87,7 +93,8 @@
   color: var(--mantine-color-red-text);
 }
 
-.store-app-rm-body {
+.store-app-rm-body,
+[data-ui~='store-app-rm-body'] {
   color: var(--mantine-color-text);
 }
 

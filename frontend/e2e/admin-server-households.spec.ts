@@ -861,7 +861,7 @@ for (const { viewportWidth, viewportHeight, font125, captureScreenshots } of [
 test('admin households select a restock radio when tapping the label padding', async ({ page }) => {
   await openAdmin(page, 390, 844)
   await page.goto('/households')
-  const row = page.locator('.households-admin-page .mantine-Radio-root', { hasText: 'Ask before restocking new items' })
+  const row = page.locator(`.households-admin-page ${RADIO_ROOT}`, { hasText: 'Ask before restocking new items' })
   const body = row.locator(RADIO_BODY)
   await expect(body).toBeVisible()
   const box = await body.boundingBox()
