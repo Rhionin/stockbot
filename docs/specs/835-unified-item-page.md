@@ -1,6 +1,6 @@
-# #835 Unified item page: technical design (Architect, rev 4)
+# #835 Unified item page: technical design (Architect, rev 4.2)
 
-Status: rev 4 delta for PM acceptance. Rev 3 (sha `74a3cb83`, PM-accepted) is kept at `/workspace/835-design.rev3.md`. Planning only.
+Status: rev 4.2, test-plan tightening only (SDET NO-GO on PR #838, exact `d3d26d44`). No design change. Rev 4.1 (sha `8f2d156e`, with A1.1) is kept at `/workspace/835-design.rev4.1.md`. Planning only.
 Sources:
 - master `00b04523`. The only change since `4eaab7a0` is #836.
 - PR #734 head `d7a86316`. #734 is still **open and not merged**. `P734:` marks lines read there.
@@ -26,6 +26,7 @@ Rev 3 is kept at `/workspace/835-design.rev3.md` (sha `74a3cb83`). UX spec v2 (o
 | 8 | **`#history`** scrolls the pane's or right column's own scroller, not the shell main. | §9.3 |
 | 9 | **Backend: no change from rev 3.** `shelved`, the `itemId` fields and `productId` are all still needed. `itemId` on moves and members now also feeds Prev/Next. | §9.5 |
 | 10 | **Tickets: still 3.** Ticket 1 content is retargeted. Ticket 2 is unchanged. Ticket 3 swaps the route for a shared pane host on the 7 host routes and adds Prev/Next. | §9.6 |
+| 11 | **Rev 4.2.** SDET docs NO-GO on PR #838 (`d3d26d44`). Test-plan tightening only: named tenant fixtures and leak assertions, A1.1 two-group + direct-load case, `history.length` locks for seed/redirects/scanAlert/F28, and named tests for N2, `#history`, and Show more. No design change. | §4.1, §5, §9.6 |
 
 **Unchanged from rev 3:** item id as the URL key; no-item-row references stay untappable; history with no new endpoint, no paging and client-side Show more over 40; the composite single-item load with the history read's 404 as the N2 check; wiped items open the view; block 4 omitted for wiped items from `shelved`; the ProductLink guard and its X1–X5 allow-list; child-overlay rules; no person shown.
 
@@ -214,7 +215,7 @@ export interface ProductLinkProps {
 
 - `productId` on the view: lets a direct load fetch photo, category and barcodes from `GET /api/products/{productId}` (§6 Q5). The item row already joins `products` (`internal/history/journal.go:78-82`).
 - `itemId` on `moves[]`: for group history rows (E8). The query already filters on `m.item_id` (`internal/history/journal.go:236`).
-- The `PATCH`/`DELETE /api/moves/{id}` responses reuse `View` (`internal/history/correct.go:68,110`), so they gain the same additive field.
+- The `PATCH`/`DELETE /api/moves/{id}` responses reuse `View` (`internal/history/correct.go:68,110`), so they gain the same additive field. Tests that name this are in §5: same-household `TestHistoryHandler/patch-move-returns-additive-view-fields` and `TestHistoryHandler/delete-move-returns-additive-view-fields` assert the additive fields on the 200 `View`. Tenant 404 + no-write is already locked by `TestHouseholdCannotReadOrChangeAnotherHouseholdsMoves` (`internal/history/scope_test.go`) and `TestJournalUndoCrossHousehold` (`internal/history/correct_test.go`). A missing or other-household *move* uses `"That move is no longer in the history."` (`internal/history/journal.go:275`), not the §4.2 product-history body.
 
 ### 4.2 Errors (existing shapes, F13)
 
@@ -253,12 +254,17 @@ Acceptance criteria:
 - Existing fields and status codes are unchanged. The new fields are additive.
 - Group members include `itemId`, also for shelved members (F14). `null` only when the household has no item row for that product (F20).
 - Ledger moves and history moves include `itemId`. The history view includes `productId` and `shelved`.
-- Another household's item on `GET /api/items/{itemId}/history` returns 404 `not_found`, never 403. This is existing behaviour (F9), pinned by a test.
+- Another household's item on `GET /api/items/{itemId}/history` returns 404 `not_found`, never 403, with the exact §4.2 body and no leaked fields. This is existing behaviour (F9), pinned by `TestHistoryHandler/other-household-item-is-not-found`.
 
 Tests:
-- Go contract tests for the new fields on each response, including a shelved group member and `shelved: true`/`false` on the history view.
-- Cross-household 404 for item history.
-- **Mutation-style check (tenant scoping is risky):** drop `i.household_id = ?` from the item lookup in `productView` (`internal/history/journal.go:82`). Also drop the household filter from the new `itemId` subqueries for group members. The cross-household tests must fail. Command: `go test ./internal/history/... ./internal/group/... ./internal/server/... -run 'Household|Scope'`.
+- Go contract tests for the new fields on each GET response, including a shelved group member and `shelved: true`/`false` on the history view.
+- `TestHistoryHandler/other-household-item-is-not-found` (`internal/server/handler_history_test.go`): household A has a real item X with moves; the caller is a legitimate member of household B. `GET /api/items/{X}/history` as B. Assert status 404, `code` is `not_found` (never 403), body exactly `{"error":"That product was not found.","code":"not_found"}` (server string verified at `internal/history/journal.go:84`, already pinned in §4.2), and no household-A fields in the body (`name`, `productId`, `onHand`, `moves`). A missing id is not a sufficient fixture.
+- `TestGroupMembersItemIdScopedToHousehold`: same catalog product P in two households; A has item id IA; B has group G containing P, with B's item IB, plus a second case where B has no item row. `GET /api/groups/{G}` as a B member. Assert `members[].itemId` is IB, or `null` when B has no row, and never IA.
+- Same-household `PATCH` and `DELETE /api/moves/{id}`: `TestHistoryHandler/patch-move-returns-additive-view-fields` and `TestHistoryHandler/delete-move-returns-additive-view-fields` assert the 200 body is a `View` and includes additive `productId`, `shelved`, and `moves[].itemId`. Ticket 2 does not change those handlers; they reuse `View` (`internal/history/correct.go:68,110`).
+- Tenant 404 + no-write for `PATCH`/`DELETE` of another household's move is already locked at the journal layer (a missing move uses `"That move is no longer in the history."`, `internal/history/journal.go:275`, not the §4.2 product-history body):
+  - `TestHouseholdCannotReadOrChangeAnotherHouseholdsMoves` (`internal/history/scope_test.go`): `SetQuantity` and `Undo` of the other household's move return `*NotFoundError`, and the move quantities are unchanged.
+  - `TestJournalUndoCrossHousehold` (`internal/history/correct_test.go`): `Undo` of the other household's move returns `*NotFoundError`.
+- **Mutation-style check (tenant scoping is risky):** drop `i.household_id = ?` from the item lookup in `productView` (`internal/history/journal.go:82`); `TestHistoryHandler/other-household-item-is-not-found` and `TestHouseholdCannotReadOrChangeAnotherHouseholdsMoves` must fail. Drop the household filter from the new `itemId` subquery for group members; `TestGroupMembersItemIdScopedToHousehold` must fail. Command: `go test ./internal/history ./internal/group ./internal/server -run 'TestHistoryHandler/other-household-item-is-not-found|TestHistoryHandler/patch-move-returns-additive-view-fields|TestHistoryHandler/delete-move-returns-additive-view-fields|TestGroupMembersItemIdScopedToHousehold|TestHouseholdCannotReadOrChangeAnotherHouseholdsMoves|TestJournalUndoCrossHousehold'`.
 
 **Ticket 3: Frontend web** (after PR734 merges and ticket 1 is accepted).
 - `/items/:itemId` route rendering PR734's sheet content as a page.
@@ -569,7 +575,7 @@ Still **3 tickets**.
 
 **Ticket 1: contract, docs-only PR `docs/specs/835-unified-item-page.md`.** Replace rev 3's §2 content with rev 4 §9.1–§9.4. §3 (ProductLink and guard) is updated for the host-relative `href`. §4.1–§4.3 (additive fields) are unchanged.
 
-**Ticket 2: Backend, additive fields.** Unchanged from rev 3: `itemId` on group members, ledger moves and history moves; `productId` and `shelved` on the history view. Same ACs and tests, including the tenant-scoping mutation check.
+**Ticket 2: Backend, additive fields.** Unchanged from rev 3: `itemId` on group members, ledger moves and history moves; `productId` and `shelved` on the history view. ACs and tests are the tightened §5 list (named tenant fixtures, leak assertions, named PATCH/DELETE additive-field tests, and the exact `-run` names).
 
 **Ticket 3: Frontend web** (after PR734 merges and ticket 1 is accepted). Changes from rev 3:
 - Remove: the `/items/:itemId` page route.
@@ -581,7 +587,7 @@ Acceptance criteria (delta):
 - The address is `<host>?item={itemId}` on every host in UX §10 (1), at every width. `/items/{id}` and `/inventory/{id}/history` land on `/inventory?item={id}` (with `#history` for the history route) with no extra history entry. Back from there lands on bare `/inventory` with `filter` kept.
 - A direct load or reload of any `<host>?item=X` seeds once. A reload does not stack host entries, including `/?scanAlert=…&item=X`.
 - Open pushes one entry. Prev/Next and choosing another row replace. One Back, Close or Esc closes the pane and keeps the host's place. Focus returns to the last viewed `ProductLink`.
-- Prev/Next follows the host's visible order at open, frozen, deduped by first occurrence, with no stepper for rows that have no item id. The ends are disabled with no wrap. The stepper is hidden when the open item is not in the sequence (wiped on Inventory, filtered out). A reloaded collapsed-group member auto-expands only its group first (UX A1.1); test: reload `/inventory?item=<member>` expands just that group, the row is in the peek, and Prev/Next steps through the post-expansion order. No Prev/Next on desktop.
+- Prev/Next follows the host's visible order at open, frozen, deduped by first occurrence, with no stepper for rows that have no item id. The ends are disabled with no wrap. The stepper is hidden when the open item is not in the sequence (wiped on Inventory, filtered out). A direct load or reload of a collapsed-group member auto-expands only its group first (UX A1.1); the A1.1 test in the list below uses a two-group fixture and covers both direct load and reload. No Prev/Next on desktop.
 - The pane content comes from the composite item-keyed reads. A wiped item opens. A 404 shows N2. Block 4 is omitted for wiped items, from `shelved`.
 - Host query params (`filter`, `review`, `scanAlert`, `connected`, `kroger`) are kept by open, step and seed, except PR734's rule that opening the pane deletes `review` and `suggestion`.
 
@@ -589,10 +595,16 @@ Tests (Playwright unless noted):
 - Per host (7): open from a row, step Next and Previous to the ends, then one Back. Assert the host URL, that the pane is closed, and that scroll, filter or tab are kept.
 - Dedup: an E7 ledger with repeated items gives a sequence of unique items, and a repeated scan in E6 likewise.
 - Wiped item via direct `/inventory?item=X`: the pane opens, the stepper is hidden, no N2, and no block 4 at 390.
-- Reload of `/shopping?item=X`, `/?item=X` and `/inventory?filter=low&item=X`: one seed, and Back lands on the bare host with `filter` kept.
-- `/?scanAlert=stock_in&item=X`: no stacked entries.
-- Redirects: `/inventory/{id}/history` and `/items/{id}` (with and without `#history`).
-- Close after a deep link equals Back (F28 case).
+- **A1.1 collapsed-group reload and direct load.** Fixture: Inventory with at least two collapsed groups (G1 members A then B; G2 member C) plus an ungrouped row U, all visible under default (empty) search. Direct load **and** reload of `/inventory?item=A` at phone width. Assert: only G1 is expanded, G2 stays collapsed, A is visible in the peek, the stepper is shown, and Prev/Next walks the post-expansion visible order (U and G1's members in render order; C is not a step). Mutants that expand every group, build the sequence before expansion, or auto-expand only on reload (not direct load) must fail.
+- **Seed, reload, and redirects (`history.length`).** PaneHost is shared. Required fixtures: direct load of `/shopping?item=X`, `/?item=X`, and `/inventory?filter=low&item=X`; and redirects `/inventory/{id}/history`, `/items/{id}`, and `/items/{id}#history` (keep `filter` when present). After the two-step seed, `history.length` equals the length just after the first document load (replace + push nets 0); the URL is the host plus `?item=` (and `#history` when that was requested). One Back lands on the bare host with `filter` kept; a second Back leaves that bare host (it does not stay on a second seeded bare entry). Then reload the item URL: `history.length` is unchanged, and the same one-Back / second-Back assertions still hold. A double-seed mutant (`[bare, item, bare, item]`) must fail.
+- **`scanAlert` defenses, tested separately.** Fixture: real item X, direct load of `/?scanAlert=stock_in&item=X`, then the cleanup runs. (1) After cleanup, `history.state.stockbotPaneSeeded === true` (and/or `seeded`); `scanAlert` is removed and `item` is kept; then the seed/reload `history.length` / one-Back / second-Back checks above. (2) Wipe-state case: after seed, apply `replaceState(null, '', url)` as F25 does, re-run the seed effect (or reload if state is gone); `history.length` must not grow. (3) Vitest on the E6 cleanup: it calls `replaceState(window.history.state, …)`, not `replaceState(null, …)`.
+- **F28 Close after a deep link.** After a deep-link seed, Close (and Esc) pop: `history.length` decreases by 1, the URL is the bare host, and Forward restores the item entry (`item`, `#history` if any, and seed markers) and reopens the pane. The same assertions hold for Back. A mutant that `replace`s `item` off the URL (PR734's current Close-after-deep-link path) must fail.
+- **N2 on a 404.** Fixture: an unknown, deleted, or other-household item id on `/inventory?item=X`. The pane body shows N2, "This product is no longer in your inventory." (UX §3.1, approved Nov 19); the host list stays behind it; no item fields from another household are rendered. (The wiped 200 / no-N2 case is already tested above.)
+- **`#history` scroll and focus.** After load of `/inventory?item=X#history` and after the `/inventory/{id}/history` redirect, once the history block has loaded: the pane or right-column scroller (not the shell main) has the History heading below the sticky pane header, and that heading is focused. Skip the scroll if the person scrolled first. A Prev/Next step drops `#history` and opens the new item at the top.
+- **Show more** (UX §2.3): the first 5 loaded moves are shown; each click reveals the next 5 (5 → 10 → …) up to the loaded cap of 40; the button goes away at the end; when fewer than 5 remain, they are all shown and the button is gone.
+- Choose another row while the pane is open (phone peek and desktop): `history.length` is unchanged, `?item=` changes, and one Back closes the pane.
+- Frozen stepper across a filter change: open an item, change Inventory `filter`; the pane stays open, and Next still follows the original frozen order (it does not reshuffle).
+- Desktop (48em and up): no Prev/Next is visible; choosing a row still replaces `?item=`.
 - Child overlay: Esc and Back close the overlay first, then the pane.
 - Route-out from the pane and Back: the pane reopens at its saved scroll, and the host place is kept.
 - Vitest: unit tests for sequence normalization (null ids dropped, dedup, frozen snapshot, disappeared ids skipped). The guard test is unchanged except that it checks the host-relative `href`.
