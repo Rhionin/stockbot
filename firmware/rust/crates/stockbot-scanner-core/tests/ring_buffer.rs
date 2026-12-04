@@ -1,7 +1,31 @@
 mod common;
 
 use common::memory_ring_storage::MemoryRingStorage;
-use stockbot_scanner_core::{c_str_from_fixed, Direction, RingBuffer, RING_CAPACITY};
+use stockbot_scanner_core::{
+    c_str_from_fixed, Direction, RingBuffer, RingEnqueueError, RingIoError, RingScanRecord,
+    RingStorage, RING_CAPACITY,
+};
+
+#[derive(Default)]
+struct FailingStorage {
+    records: Vec<RingScanRecord>,
+    fail_next_write: bool,
+}
+
+impl RingStorage for FailingStorage {
+    fn read_all(&mut self) -> Result<Vec<RingScanRecord>, RingIoError> {
+        Ok(self.records.clone())
+    }
+
+    fn write_all(&mut self, records: &[RingScanRecord]) -> Result<(), RingIoError> {
+        if self.fail_next_write {
+            self.fail_next_write = false;
+            return Err(RingIoError::IoFailed);
+        }
+        self.records = records.to_vec();
+        Ok(())
+    }
+}
 
 fn try_enqueue(
     ring: &mut RingBuffer<MemoryRingStorage>,
@@ -66,4 +90,35 @@ fn ring_buffer() {
     let mut corrupt = RingBuffer::new(storage3);
     assert!(corrupt.recover_from_storage());
     assert_eq!(corrupt.count(), 0);
+}
+
+#[test]
+fn failed_persistence_keeps_memory_and_storage_consistent() {
+    let mut ring = RingBuffer::new(FailingStorage::default());
+    assert!(ring.recover_from_storage());
+    let first = ring
+        .enqueue("4011", Direction::StockOut, 1, 1)
+        .unwrap();
+
+    let mut storage = ring.into_storage();
+    storage.fail_next_write = true;
+    let mut ring = RingBuffer::new(storage);
+    assert!(ring.recover_from_storage());
+    assert_eq!(
+        ring.enqueue("4012", Direction::StockOut, 2, 1),
+        Err(RingEnqueueError::PersistFailed)
+    );
+    assert_eq!(ring.count(), 1);
+
+    let mut storage = ring.into_storage();
+    storage.fail_next_write = true;
+    let mut ring = RingBuffer::new(storage);
+    assert!(ring.recover_from_storage());
+    assert!(!ring.acknowledge(&first));
+    assert_eq!(ring.count(), 1);
+    assert_eq!(c_str_from_fixed(&ring.peek_batch(1)[0].client_scan_id), first);
+    let storage = ring.into_storage();
+    let mut recovered = RingBuffer::new(storage);
+    assert!(recovered.recover_from_storage());
+    assert_eq!(recovered.count(), 1);
 }
