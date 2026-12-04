@@ -82,3 +82,4 @@ try {
 } finally {
     Remove-Item $root -Recurse -Force
 }
+exit 0
