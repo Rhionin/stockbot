@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { eventText } from '../../api/eventPayload';
 import { trackEventSource } from '../../telemetry/client';
 import { Alert, Button, Drawer, Group, Stack, Text, TextInput, Title, UnstyledButton } from '@stockbot/ui/primitives';
@@ -18,6 +18,7 @@ import { GroupRow } from './GroupRow';
 import { GroupSelectBar } from './GroupSelectBar';
 import { ItemDetailSheet } from './ItemDetailSheet';
 import { loadItemDetail, type ItemDetailData } from './loadItemDetail';
+import { usePaneNavigation } from './usePaneNavigation';
 import { ItemRow } from './ItemRow';
 import { useListView } from './listViewContext';
 import {
@@ -41,13 +42,6 @@ import '../groups/groups.css';
 import './shelf.css';
 import '../history/history.css';
 
-interface InventoryNavState {
-  fromList?: boolean;
-  seeded?: boolean;
-  overlay?: 'target' | 'group';
-  section?: 'instances' | 'categories';
-}
-
 const formatKnownAt = (timestamp: number): string =>
   new Date(timestamp).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 
@@ -61,9 +55,8 @@ const chips: { id: ShelfFilter; label: string }[] = [
 
 export const InventoryPage = () => {
   const navigate = useNavigate();
-  const location = useLocation();
   const listView = useListView();
-  const navState = (location.state ?? null) as InventoryNavState | null;
+  const { state: navState, openItem, openChild, close: closeSheet } = usePaneNavigation();
   const initialView = listView.peek();
   const pendingSnapshot = useRef<ListViewSnapshot | null>(initialView);
   const restorePending = useRef(initialView !== null);
@@ -338,38 +331,6 @@ export const InventoryPage = () => {
     setParams(updated, { replace: true });
   };
 
-  const openItem = (id: string, section?: 'instances' | 'categories') => {
-    const updated = new URLSearchParams(params);
-    updated.set('item', id);
-    updated.delete('review');
-    updated.delete('suggestion');
-    void navigate(
-      { pathname: '/inventory', search: updated.toString() },
-      { replace: itemParam !== null, state: { fromList: navState?.fromList ?? itemParam === null, seeded: navState?.seeded, section } satisfies InventoryNavState },
-    );
-  };
-
-  const openChild = (overlay: 'target' | 'group') => {
-    void navigate(
-      { pathname: '/inventory', search: params.toString() },
-      { state: { fromList: navState?.fromList === true, seeded: navState?.seeded, section: navState?.section, overlay } satisfies InventoryNavState },
-    );
-  };
-
-  const closeSheet = () => {
-    if (navState?.overlay) {
-      void navigate(-1);
-      return;
-    }
-    if (navState?.fromList || navState?.seeded) {
-      void navigate(-1);
-      return;
-    }
-    const updated = new URLSearchParams(params);
-    updated.delete('item');
-    setParams(updated, { replace: true });
-  };
-
   const toggleChecked = (productId: string, next: boolean) => {
     setChecked((current) => next ? [...new Set([...current, productId])] : current.filter((id) => id !== productId));
   };
@@ -437,36 +398,6 @@ export const InventoryPage = () => {
   const lastItemRef = useRef<string | null>(initialView?.lastItemId ?? null);
   const itemWas = useRef<string | null>(itemParam);
   const openedFromList = useRef(false);
-  const deepLinkSeeded = useRef(false);
-
-  useLayoutEffect(() => {
-    if (!itemParam) {
-      deepLinkSeeded.current = false;
-      return;
-    }
-    if (navState?.fromList === true || navState?.seeded === true || deepLinkSeeded.current) return;
-    deepLinkSeeded.current = true;
-    const id = itemParam;
-    const section = navState?.section;
-    const bare = new URLSearchParams(params);
-    bare.delete('item');
-    bare.delete('review');
-    bare.delete('suggestion');
-    const bareSearch = bare.toString();
-    void navigate(
-      { pathname: '/inventory', search: bareSearch },
-      { replace: true, state: null },
-    );
-    const withItem = new URLSearchParams(params);
-    withItem.set('item', id);
-    queueMicrotask(() => {
-      void navigate(
-        { pathname: '/inventory', search: withItem.toString(), hash: location.hash },
-        { state: { seeded: true, section } satisfies InventoryNavState },
-      );
-    });
-  }, [itemParam, navState, navigate, params, location.hash]);
-
   const empty = !loading && !offlineLoad && error === '' && inventoryItems.length === 0 && groups.length === 0;
 
   const live = useRef({
