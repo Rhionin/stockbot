@@ -1,5 +1,5 @@
-.history-page,
-.ledger-page {
+:is(.history-page, [data-ui~='history-page']),
+:is(.ledger-page, [data-ui~='ledger-page']) {
   --history-used: #8f1d1d;
   --history-used-bg: #fde8e8;
   --history-in: #0b6b3a;
@@ -7,15 +7,15 @@
   --history-line: #0b6b3a;
 }
 
-.history-page {
+:is(.history-page, [data-ui~='history-page']) {
   display: flex;
   flex-direction: column;
   gap: var(--mantine-spacing-md);
   padding-bottom: var(--mantine-spacing-md);
 }
 
-:where([data-mantine-color-scheme='dark']) .history-page,
-:where([data-mantine-color-scheme='dark']) .ledger-page {
+:where([data-mantine-color-scheme='dark']) :is(.history-page, [data-ui~='history-page']),
+:where([data-mantine-color-scheme='dark']) :is(.ledger-page, [data-ui~='ledger-page']) {
   --history-used: #ffc9c9;
   --history-used-bg: #4a1e1e;
   --history-in: #c6f6d5;
@@ -157,7 +157,7 @@
 
 .history-filter:focus-visible,
 .history-back:focus-visible,
-.history-menu:focus-visible {
+:is(.history-menu, [data-ui~='history-menu']):focus-visible {
   outline: 2px solid var(--bin-focus);
   outline-offset: 2px;
 }
@@ -224,15 +224,14 @@
   background: var(--history-in-bg);
 }
 
-.history-menu {
-  flex: none;
-  width: 2.75rem;
-  height: 2.75rem;
-  color: var(--bin-ink);
+[data-ui~='history-menu'] {
+  flex: none !important;
+  --ui-action-icon-color: var(--bin-ink);
 }
 
-.history-quantity {
-  font-size: 1rem;
+/* 16px keeps iOS from zooming into the field. */
+[data-ui~='history-quantity'] {
+  font-size: 16px !important;
 }
 
 .history-empty {
@@ -256,16 +255,12 @@
   cursor: pointer;
 }
 
-.history-quantity input {
-  font-size: 16px;
-}
-
-.ledger-page {
+:is(.ledger-page, [data-ui~='ledger-page']) {
   padding-bottom: 1.5rem;
 }
 
-.ledger-title {
-  margin: 0 0 1.25rem;
+[data-ui~='ledger-title'] {
+  margin: 0 0 1.25rem !important;
 }
 
 .ledger-tools {
@@ -275,8 +270,8 @@
   margin-bottom: 1.25rem;
 }
 
-.ledger-search input {
-  font-size: 16px;
+[data-ui~='ledger-search'] input {
+  font-size: 16px !important;
 }
 
 .ledger-days {

@@ -285,8 +285,22 @@ code {
 }
 
 .scan-alert-label {
+  display: inline-block;
   max-width: calc(100% - 48px - 16px);
+  color: var(--mantine-color-text);
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 500;
+  overflow-wrap: break-word;
   cursor: pointer;
+}
+
+.scan-alert-scope {
+  display: block;
+  margin: 0;
+  color: var(--mantine-color-dimmed);
+  font-size: var(--mantine-font-size-xs);
+  line-height: 1.2;
+  overflow-wrap: break-word;
 }
 
 .scan-alert-label[data-disabled] {
@@ -649,6 +663,12 @@ code {
   user-select: text;
   cursor: text;
   overflow-wrap: anywhere;
+}
+
+[data-ui~='copyable-barcode'] {
+  user-select: text !important;
+  cursor: text;
+  overflow-wrap: anywhere !important;
 }
 
 .scan-session-card {

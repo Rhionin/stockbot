@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  ActionIcon, Alert, Button, Collapse, Group, Loader, Menu, Modal, Stack, TextInput, Title,
-} from '@mantine/core';
+  ActionIcon, Alert, Button, Collapse, Group, Loader, Menu, MenuItem, Modal, NumberInput, Stack, TextInput, Title,
+} from '@stockbot/ui/primitives';
 import { getHouseholdHistory, setMoveQuantity, undoMove } from '../../api/client';
 import { inlineFailure, pairStockInMoveId, pairUndoCopy, pairUndoHideLine, quantityLocked } from '@stockbot/shared/contract';
 import type { LedgerMove } from '@stockbot/shared/types';
@@ -30,6 +30,8 @@ async function readLedger(direction: Direction, query: string) {
   const wider = await getHouseholdHistory({ q });
   return { moves: next.moves, lockMoves: wider.moves, setupAt: next.setupAt };
 }
+
+const grow = { flex: 1 };
 
 const filters: { id: Direction; label: string }[] = [
   { id: 'all', label: 'All' },
@@ -142,14 +144,14 @@ export function LedgerPage() {
   const showEmpty = !loading && error === '' && moves !== null && groups.length === 0;
 
   return (
-    <Stack className="bin-page ledger-page" gap={0}>
-      <Title order={1} size="h3" className="ledger-title">History</Title>
+    <Stack webHook="bin-page ledger-page" gap={0}>
+      <Title order={1} size="h3" webHook="ledger-title">History</Title>
       <div className="ledger-tools">
         <TextInput
-          className="ledger-search"
+          webHook="ledger-search"
           label="Search products or groups"
           value={query}
-          onChange={(event) => setQuery(event.currentTarget.value)}
+          onChangeText={setQuery}
           autoComplete="off"
         />
         <div className="history-filters" role="group" aria-label="Which moves to show">
@@ -199,27 +201,23 @@ export function LedgerPage() {
                         <span className="ledger-figure">{deltaText(move.direction, move.quantity)}</span>
                         <span className="ledger-word">{word}</span>
                       </span>
-                      <Menu position="bottom-end" withinPortal withInitialFocusPlaceholder={false} transitionProps={{ duration: 0 }}>
-                        <Menu.Target>
-                          <ActionIcon
-                            variant="subtle"
-                            className="history-menu"
-                            aria-label={`Actions for ${move.productName}, ${deltaName(move.direction, move.quantity)}, ${clock}`}
-                          >
+                      <Menu
+                        position="bottom-end"
+                        target={(props) => (
+                          <ActionIcon {...props} variant="subtle" size={44} webHook="history-menu" aria-label={`Actions for ${move.productName}, ${deltaName(move.direction, move.quantity)}, ${clock}`}>
                             <KebabIcon />
                           </ActionIcon>
-                        </Menu.Target>
-                        <Menu.Dropdown>
+                        )}
+                      >
                           {!quantityLocked(move, lockMoves) && (
-                            <Menu.Item onClick={() => { setQuantity(String(move.quantity)); setError(''); setEditing(move); }}>
+                            <MenuItem onPress={() => { setQuantity(String(move.quantity)); setError(''); setEditing(move); }}>
                               Change quantity
-                            </Menu.Item>
+                            </MenuItem>
                           )}
-                          <Menu.Item onClick={() => { setError(''); setUndoing(move); }}>
+                          <MenuItem onPress={() => { setError(''); setUndoing(move); }}>
                             {move.direction === 'in' ? 'Undo this stock in' : 'Undo this use'}
-                          </Menu.Item>
-                        </Menu.Dropdown>
-                      </Menu>
+                          </MenuItem>
+                                              </Menu>
                     </li>
                   );
                 })}
@@ -232,22 +230,22 @@ export function LedgerPage() {
         opened={editing !== null}
         onClose={() => { if (!pending) setEditing(null); }}
         title="Change quantity"
-        closeButtonProps={{ 'aria-label': 'Close' }}
       >
         {editing && (
           <Stack gap="sm">
-            <TextInput
-              className="history-quantity"
-              type="number"
-              inputMode="numeric"
+            <NumberInput
+              inputWebHook="history-quantity"
               min={1}
               max={999}
+              allowDecimal={false}
+              hideControls
+              clampBehavior="none"
               label={quantityPrompt(editing.direction)}
               value={quantity}
-              onChange={(event) => setQuantity(event.currentTarget.value)}
+              onChange={(value) => setQuantity(String(value))}
             />
             {error !== '' && <Alert color="red">{error}</Alert>}
-            <Button loading={pending} onClick={() => void saveQuantity()}>Save quantity</Button>
+            <Button loading={pending} onPress={() => void saveQuantity()}>Save quantity</Button>
           </Stack>
         )}
       </Modal>
@@ -255,27 +253,23 @@ export function LedgerPage() {
         opened={undoing !== null}
         onClose={() => { if (!pending) setUndoing(null); }}
         title={pairCopy?.title ?? undo?.title ?? 'Undo this move?'}
-        closeButtonProps={{ 'aria-label': 'Close' }}
       >
         {(pairCopy ?? undo) && (
           <Stack gap="sm">
             <p className="ledger-empty">{(pairCopy ?? undo)?.body}</p>
             <Collapse
               expanded={pairCopy !== null && pairCopy.hideLine !== ''}
-              keepMounted
-              keepMountedMode="display-none"
-              transitionDuration={0}
             >
               {undoing !== null && pair && (
                 <p className="ledger-empty">{pairUndoHideLine(undoing.productName)}</p>
               )}
             </Collapse>
             {error !== '' && <Alert color="red">{error}</Alert>}
-            <Group gap="sm" grow>
-              <Button variant="default" disabled={pending} onClick={() => setUndoing(null)}>
+            <Group gap="sm" wrap="nowrap">
+              <Button variant="default" disabled={pending} style={grow} onPress={() => setUndoing(null)}>
                 {pairCopy?.cancel ?? 'Keep it'}
               </Button>
-              <Button color="red" loading={pending} onClick={() => void confirmUndo()}>
+              <Button color="red" loading={pending} style={grow} onPress={() => void confirmUndo()}>
                 {(pairCopy ?? undo)?.confirm}
               </Button>
             </Group>

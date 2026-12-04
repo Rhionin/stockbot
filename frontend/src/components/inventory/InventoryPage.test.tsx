@@ -399,7 +399,7 @@ describe('InventoryPage', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'View instances' }));
 
     const barcode = await within(article).findByText('Barcode: 012345678905, 998877665544');
-    expect(barcode).toHaveClass('copyable-barcode');
+    expect(barcode).toHaveAttribute('data-ui', 'copyable-barcode');
     expect(barcode.closest('button')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Actions for Sourdough' }));

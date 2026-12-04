@@ -266,11 +266,6 @@
       "count": 3
     }
   },
-  "src/components/household/HouseholdsPage.adminCounts.test.tsx": {
-    "@typescript-eslint/no-unnecessary-type-conversion": {
-      "count": 1
-    }
-  },
   "src/components/household/HouseholdsPage.tsx": {
     "@typescript-eslint/no-deprecated": {
       "count": 1

@@ -135,7 +135,7 @@ test.describe('stage-1 household screens', () => {
     const queuedDialog = page.getByRole('dialog', { name: 'Disconnect hub' })
     await expect(queuedDialog.getByText("Disconnect Kitchen hub? 3 scans it hasn't sent yet will be lost.")).toBeVisible()
     await expect(queuedDialog.getByRole('button', { name: 'Disconnect' })).toBeVisible()
-    await expect(queuedDialog.getByRole('button', { name: 'Disconnect' })).toHaveClass(/household-danger/)
+    await expect(queuedDialog.getByRole('button', { name: 'Disconnect' })).toHaveAttribute('data-ui', /household-danger/)
     await expect(queuedDialog.getByRole('button', { name: 'Cancel' })).toBeVisible()
     await shot(page, 'disconnect-n3', width, false)
     await queuedDialog.getByRole('button', { name: 'Cancel' }).click()

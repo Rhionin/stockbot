@@ -804,7 +804,7 @@ describe('B11 kroger-app contract (merged #532)', () => {
     fireEvent.click(await screen.findByRole('button', { name: krogerAppCopy.menuMore }));
     fireEvent.click(screen.getByRole('menuitem', { name: krogerAppCopy.menuTest }));
     const notice = await screen.findByText(krogerAppCopy.errTooMany);
-    expect(notice).toHaveClass('store-app-note-unknown');
+    expect(notice).toHaveAttribute('data-ui', 'store-app-note-unknown');
     expect(screen.getByRole('button', { name: krogerAppCopy.menuTest })).not.toBeDisabled();
   });
 

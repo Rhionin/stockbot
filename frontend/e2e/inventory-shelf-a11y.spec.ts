@@ -41,7 +41,7 @@ async function setScheme(page: Page, scheme: 'light' | 'dark') {
 }
 
 async function expectClean(page: Page, extra: string[] = []) {
-  let builder = new AxeBuilder({ page }).include('.shelf-page')
+  let builder = new AxeBuilder({ page }).include("[data-ui~='shelf-page']")
   for (const selector of extra) builder = builder.include(selector)
   const results = await builder.analyze()
   expect(results.violations, violationText(results.violations)).toEqual([])

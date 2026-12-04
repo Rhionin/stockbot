@@ -25,6 +25,7 @@ export function Loader({ size = 'md', color, colorVar, ink: inkProp, testID, web
       {...webHookProps(webHook)}
       aria-label={ariaLabel}
       role={ariaLabel ? 'progressbar' : undefined}
+      aria-hidden={ariaLabel ? undefined : true}
       style={{
         width: px,
         height: px,
