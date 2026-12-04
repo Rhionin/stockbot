@@ -35,7 +35,7 @@ export const InviteAcceptPage = ({
   onAccepted?: () => void;
 }) => {
   const params = useParams();
-  const code = codeProp ?? params.code ?? '';
+  const code = codeProp ?? params['code'] ?? '';
   const navigate = useNavigate();
   // On a phone every control on this page is a 44px touch target.
   const touch = useNarrow();
@@ -86,7 +86,7 @@ export const InviteAcceptPage = ({
         ...(preview?.kind === 'start_household' ? { household: { name: householdName.trim(), restockMode } } : {}),
       });
       if (onAccepted) onAccepted();
-      else navigate('/');
+      else void navigate('/');
     } catch (requestError) {
       const hosted = requestError instanceof ApiError ? requestError.code : '';
       setError(hosted !== '' ? hostedErrorSentence(hosted) : (inlineFailure(requestError, hostedErrorSentence('invite_expired')) ?? ''));

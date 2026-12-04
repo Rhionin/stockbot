@@ -41,25 +41,26 @@ function later(aTime: number, a: RestockMember, bTime: number, b: RestockMember)
 }
 
 function pickSame(members: RestockMember[]): RestockPick {
-  if (members.length === 0) return { productId: '', because: '' };
-  const consumed = members.filter((member) => millis(member.lastConsumedAt) !== null);
-  if (consumed.length > 0) {
-    let best = consumed[0];
-    for (const member of consumed.slice(1)) {
+  const [firstMember, ...otherMembers] = members;
+  if (firstMember === undefined) return { productId: '', because: '' };
+  const [firstConsumed, ...otherConsumed] = members.filter((member) => millis(member.lastConsumedAt) !== null);
+  if (firstConsumed !== undefined) {
+    let best = firstConsumed;
+    for (const member of otherConsumed) {
       if (later(millis(member.lastConsumedAt) ?? 0, member, millis(best.lastConsumedAt) ?? 0, best)) best = member;
     }
     return { productId: best.productId, because: `The last one used up was ${best.name}.` };
   }
-  const stocked = members.filter((member) => millis(member.lastStockedAt) !== null);
-  if (stocked.length > 0) {
-    let best = stocked[0];
-    for (const member of stocked.slice(1)) {
+  const [firstStocked, ...otherStocked] = members.filter((member) => millis(member.lastStockedAt) !== null);
+  if (firstStocked !== undefined) {
+    let best = firstStocked;
+    for (const member of otherStocked) {
       if (later(millis(member.lastStockedAt) ?? 0, member, millis(best.lastStockedAt) ?? 0, best)) best = member;
     }
     return { productId: best.productId, because: 'Nothing has run out yet. This is the one you stocked last.' };
   }
-  let best = members[0];
-  for (const member of members.slice(1)) {
+  let best = firstMember;
+  for (const member of otherMembers) {
     if (member.productId < best.productId) best = member;
   }
   return { productId: best.productId, because: 'Nothing has run out yet.' };
@@ -75,8 +76,10 @@ function boughtEarlier(a: RestockMember, b: RestockMember): boolean {
 }
 
 function variety(members: RestockMember[]): RestockPick {
-  let best = members[0];
-  for (const member of members.slice(1)) {
+  const [first, ...rest] = members;
+  if (first === undefined) return { productId: '', because: '' };
+  let best = first;
+  for (const member of rest) {
     if (boughtEarlier(member, best)) best = member;
   }
   return { productId: best.productId, because: `Next up: ${best.name} · rotates through ${members.length}` };
@@ -98,18 +101,18 @@ function pickBest(members: RestockMember[], pin: string, deals: RestockDeal[]): 
     const price = dealPrice(member, deals);
     return price === null ? [] : [{ member, price }];
   });
-  if (priced.length === 0) {
-    const pinned = byId(members, pin);
-    if (pinned) return { productId: pinned.productId, because: `Nothing is on sale. Otherwise buy ${pinned.name}.` };
-    const same = pickSame(members);
-    return { productId: same.productId, because: `Nothing is on sale and no fallback is set. ${same.because}` };
-  }
   priced.sort((a, b) => {
     if (a.price !== b.price) return a.price - b.price;
     if (a.member.name !== b.member.name) return a.member.name < b.member.name ? -1 : 1;
     return a.member.productId < b.member.productId ? -1 : 1;
   });
-  const winner = priced[0];
+  const [winner] = priced;
+  if (winner === undefined) {
+    const pinned = byId(members, pin);
+    if (pinned) return { productId: pinned.productId, because: `Nothing is on sale. Otherwise buy ${pinned.name}.` };
+    const same = pickSame(members);
+    return { productId: same.productId, because: `Nothing is on sale and no fallback is set. ${same.because}` };
+  }
   return { productId: winner.member.productId, because: `On sale for ${money(winner.price)}.` };
 }
 

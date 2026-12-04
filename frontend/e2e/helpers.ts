@@ -1,4 +1,14 @@
+import type AxeBuilder from '@axe-core/playwright'
 import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test'
+
+type AxeViolations = Awaited<ReturnType<AxeBuilder['analyze']>>['violations']
+
+/** One line per axe violation with the selectors it hit, for an assertion message. */
+export function violationText(violations: AxeViolations): string {
+  return violations.map((violation) => (
+    `${violation.id}: ${violation.help} (${violation.nodes.map((node) => `${JSON.stringify(node.target)} ${node.html.slice(0, 140)}`).join('; ')})`
+  )).join('\n')
+}
 
 interface Product {
   id: string

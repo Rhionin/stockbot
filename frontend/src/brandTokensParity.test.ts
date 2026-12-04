@@ -67,7 +67,7 @@ function cssVar(name: string): string | null {
 describe('web brand token parity', () => {
   it('preserves pre-refactor Mantine teal and amber 10-shade scales', () => {
     expect(normScale(fullTheme.colors?.teal)).toEqual([...WEB_BASELINE_TEAL_SCALE]);
-    expect(normScale(fullTheme.colors?.amber)).toEqual([...WEB_BASELINE_AMBER_SCALE]);
+    expect(normScale(fullTheme.colors?.['amber'])).toEqual([...WEB_BASELINE_AMBER_SCALE]);
   });
 
   it('preserves pre-refactor stock swatches wired through stockState', () => {

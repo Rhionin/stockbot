@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { nth } from '@stockbot/shared/indexed';
 import { report } from '../../telemetry/client';
 import {
   backgroundAlertsEnabled,
@@ -232,9 +233,9 @@ describe('ensurePushSubscription', () => {
     await ensurePushSubscription();
     await ensurePushSubscription();
     expect(posted).toHaveLength(2);
-    expect(posted[0].userId).toBe('user-1');
-    expect(posted[0].deviceId).toBeTruthy();
-    expect(posted[1].deviceId).toBe(posted[0].deviceId);
+    expect(nth(posted, 0).userId).toBe('user-1');
+    expect(nth(posted, 0).deviceId).toBeTruthy();
+    expect(nth(posted, 1).deviceId).toBe(nth(posted, 0).deviceId);
   });
 
   it('does not subscribe or warn when this device is off', async () => {

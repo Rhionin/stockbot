@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MantineProvider } from '@mantine/core';
 import { describe, expect, it, vi } from 'vitest';
+import { nth } from '@stockbot/shared/indexed';
 import type { ItemInstanceWithStatus } from '@stockbot/shared/types';
 import { ItemInstanceList } from './ItemInstanceList';
 
@@ -52,16 +53,16 @@ describe('ItemInstanceList', () => {
     renderList(3);
 
     const rows = await screen.findAllByRole('listitem');
-    expect(within(rows[0]).getByText('Expired')).toBeInTheDocument();
-    expect(within(rows[1]).getByText('Near expiry')).toBeInTheDocument();
-    expect(within(rows[2]).getByText('No expiration date')).toBeInTheDocument();
-    expect(within(rows[2]).queryByText('Expired')).not.toBeInTheDocument();
+    expect(within(nth(rows, 0)).getByText('Expired')).toBeInTheDocument();
+    expect(within(nth(rows, 1)).getByText('Near expiry')).toBeInTheDocument();
+    expect(within(nth(rows, 2)).getByText('No expiration date')).toBeInTheDocument();
+    expect(within(nth(rows, 2)).queryByText('Expired')).not.toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/inventory/item-1/instances',
       expect.any(Object),
     );
-    expect(within(rows[0]).queryByRole('button', { name: 'Stock in' })).not.toBeInTheDocument();
-    expect(within(rows[0]).queryByRole('button', { name: 'Stock out' })).not.toBeInTheDocument();
+    expect(within(nth(rows, 0)).queryByRole('button', { name: 'Stock in' })).not.toBeInTheDocument();
+    expect(within(nth(rows, 0)).queryByRole('button', { name: 'Stock out' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Stock out' })).toBeEnabled();
     expect(screen.queryByText('There is nothing on hand.')).not.toBeInTheDocument();
   });

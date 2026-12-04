@@ -48,7 +48,7 @@ export function HouseholdSwitcher() {
       onChange={(value) => {
         if (!value) return;
         if (value === OTHER_HOUSEHOLDS_VALUE) {
-          navigate('/households');
+          void navigate('/households');
           return;
         }
         if (value === auth.activeHouseholdId) return;

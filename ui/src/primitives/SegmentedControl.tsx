@@ -59,6 +59,7 @@ export function SegmentedControl({
     if (index < 0) return;
     event.preventDefault();
     const next = enabled[(index + step + enabled.length) % enabled.length];
+    if (next === undefined) return;
     const track = host.current as unknown as HTMLElement | null;
     track?.querySelector<HTMLElement>(`[data-value="${CSS.escape(next.value)}"]`)?.focus();
     onChange(next.value);

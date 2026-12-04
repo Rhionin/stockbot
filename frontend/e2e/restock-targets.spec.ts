@@ -1,15 +1,9 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { commitSelectedScan, createKnownProduct, inventoryRow, resetToStockIn, scanBarcode, setScannerMode } from './helpers'
+import { commitSelectedScan, createKnownProduct, inventoryRow, resetToStockIn, scanBarcode, setScannerMode, violationText } from './helpers'
 
 const barcode = '210000231231'
 const productName = 'Restock Oats'
-
-function violationText(violations: { id: string; help: string; nodes: { html: string; target: string[] }[] }[]) {
-  return violations.map((violation) => (
-    `${violation.id}: ${violation.help} (${violation.nodes.map((node) => node.target.join(' ')).join('; ')})`
-  )).join('\n')
-}
 
 async function expectContrast(page: Page, selector: string) {
   const results = await new AxeBuilder({ page }).include(selector).withRules(['color-contrast']).analyze()

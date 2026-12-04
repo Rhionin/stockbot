@@ -1,3 +1,4 @@
+import { nth } from '@stockbot/shared/indexed';
 import { ledgerDayKey } from './format';
 
 export const pulseRanges = [7, 30, 90] as const;
@@ -209,8 +210,9 @@ export function pulseDays(moves: PulseMove[], start: Date, end: Date, now: Date)
 }
 
 export function pulseDayFor(days: PulseDay[], at: number): PulseDay | null {
-  if (days.length === 0) return null;
-  let chosen = days[0];
+  const [first] = days;
+  if (first === undefined) return null;
+  let chosen = first;
   for (const day of days) {
     if (day.at <= at) chosen = day;
   }
@@ -290,27 +292,30 @@ export function monotoneSlopes(xs: number[], ys: number[]): number[] {
   if (count < 2) return slopes;
   const secants: number[] = [];
   for (let i = 0; i < count - 1; i += 1) {
-    const dx = xs[i + 1] - xs[i];
-    secants.push(dx === 0 ? 0 : (ys[i + 1] - ys[i]) / dx);
+    const dx = nth(xs, i + 1) - nth(xs, i);
+    secants.push(dx === 0 ? 0 : (nth(ys, i + 1) - nth(ys, i)) / dx);
   }
-  slopes[0] = secants[0];
-  slopes[count - 1] = secants[count - 2];
+  slopes[0] = nth(secants, 0);
+  slopes[count - 1] = nth(secants, count - 2);
   for (let i = 1; i < count - 1; i += 1) {
-    slopes[i] = secants[i - 1] * secants[i] <= 0 ? 0 : (secants[i - 1] + secants[i]) / 2;
+    const before = nth(secants, i - 1);
+    const after = nth(secants, i);
+    slopes[i] = before * after <= 0 ? 0 : (before + after) / 2;
   }
   for (let i = 0; i < count - 1; i += 1) {
-    if (secants[i] === 0) {
+    const secant = nth(secants, i);
+    if (secant === 0) {
       slopes[i] = 0;
       slopes[i + 1] = 0;
       continue;
     }
-    const alpha = slopes[i] / secants[i];
-    const beta = slopes[i + 1] / secants[i];
+    const alpha = nth(slopes, i) / secant;
+    const beta = nth(slopes, i + 1) / secant;
     const sum = alpha * alpha + beta * beta;
     if (sum > 9) {
       const scale = 3 / Math.sqrt(sum);
-      slopes[i] = scale * alpha * secants[i];
-      slopes[i + 1] = scale * beta * secants[i];
+      slopes[i] = scale * alpha * secant;
+      slopes[i + 1] = scale * beta * secant;
     }
   }
   return slopes;
@@ -321,15 +326,19 @@ export function monotoneCurve(points: PlotPoint[]): string {
   const xs = points.map((point) => point.x);
   const ys = points.map((point) => point.y);
   const slopes = monotoneSlopes(xs, ys);
-  let path = `M ${coord(xs[0])} ${coord(ys[0])}`;
+  let path = `M ${coord(nth(xs, 0))} ${coord(nth(ys, 0))}`;
   for (let i = 0; i < points.length - 1; i += 1) {
-    const dx = xs[i + 1] - xs[i];
+    const x0 = nth(xs, i);
+    const y0 = nth(ys, i);
+    const x1 = nth(xs, i + 1);
+    const y1 = nth(ys, i + 1);
+    const dx = x1 - x0;
     if (dx === 0) continue;
-    const c1x = xs[i] + dx / 3;
-    const c1y = ys[i] + slopes[i] * dx / 3;
-    const c2x = xs[i + 1] - dx / 3;
-    const c2y = ys[i + 1] - slopes[i + 1] * dx / 3;
-    path += ` C ${coord(c1x)} ${coord(c1y)} ${coord(c2x)} ${coord(c2y)} ${coord(xs[i + 1])} ${coord(ys[i + 1])}`;
+    const c1x = x0 + dx / 3;
+    const c1y = y0 + nth(slopes, i) * dx / 3;
+    const c2x = x1 - dx / 3;
+    const c2y = y1 - nth(slopes, i + 1) * dx / 3;
+    path += ` C ${coord(c1x)} ${coord(c1y)} ${coord(c2x)} ${coord(c2y)} ${coord(x1)} ${coord(y1)}`;
   }
   return path;
 }
@@ -340,8 +349,8 @@ export function monotoneCurve(points: PlotPoint[]): string {
 export function pulseSidePaths(points: PlotPoint[], baselineY: number): { fill: string; stroke: string } | null {
   if (points.length < 2 || points.every((point) => point.y === baselineY)) return null;
   const curve = monotoneCurve(points);
-  const first = points[0];
-  const last = points[points.length - 1];
+  const first = nth(points, 0);
+  const last = nth(points, points.length - 1);
   const fill = `${curve} L ${coord(last.x)} ${coord(baselineY)} L ${coord(first.x)} ${coord(baselineY)} Z`;
   const pieces: string[] = [];
   let run: PlotPoint[] = [];
@@ -353,13 +362,13 @@ export function pulseSidePaths(points: PlotPoint[], baselineY: number): { fill: 
     pieces.push(monotoneCurve(run));
     run = [];
   };
-  for (let i = 0; i < points.length; i += 1) {
-    const off = points[i].y !== baselineY;
+  for (const [i, point] of points.entries()) {
+    const off = point.y !== baselineY;
     if (off) {
-      if (run.length === 0 && i > 0) run.push(points[i - 1]);
-      run.push(points[i]);
+      if (run.length === 0 && i > 0) run.push(nth(points, i - 1));
+      run.push(point);
     } else if (run.length > 0) {
-      run.push(points[i]);
+      run.push(point);
       flush();
     }
   }

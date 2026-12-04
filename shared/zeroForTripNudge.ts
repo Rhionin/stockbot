@@ -52,7 +52,7 @@ export function restockTargetAlreadyZero(target: RestockTarget | undefined): boo
 export function shouldShowZeroForTripNudge(
   line: RestockNudgeTarget,
   restock: RestockSnapshotLike | null | undefined,
-  groups?: ShoppingGroupTargetLike[] | null | undefined,
+  groups?: ShoppingGroupTargetLike[] | null  ,
 ): boolean {
   const groupName = line.groupName?.trim();
   if (line.groupId != null && line.groupId !== '' && groupName) {

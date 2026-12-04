@@ -1,3 +1,5 @@
+import { nth } from './indexed'
+
 // WCAG 2.1 AA for normal text. Large text may use 3:1; these tokens are body size.
 export const bodyContrastMinimum = 4.5
 
@@ -11,13 +13,13 @@ const luminance = (red: number, green: number, blue: number) =>
 
 export const parseHex = (color: string): [number, number, number] => {
   const trimmed = color.trim()
-  const short = /^#([0-9a-f]{3})$/i.exec(trimmed)
-  const full = short
-    ? `#${short[1][0]}${short[1][0]}${short[1][1]}${short[1][1]}${short[1][2]}${short[1][2]}`
+  const shortDigits = /^#([0-9a-f]{3})$/i.exec(trimmed)?.[1]
+  const full = shortDigits
+    ? `#${[...shortDigits].map((digit) => digit + digit).join('')}`
     : trimmed
-  const match = /^#([0-9a-f]{6})$/i.exec(full)
-  if (!match) throw new Error(`expected a hex color, got ${color}`)
-  const value = Number.parseInt(match[1], 16)
+  const digits = /^#([0-9a-f]{6})$/i.exec(full)?.[1]
+  if (digits === undefined) throw new Error(`expected a hex color, got ${color}`)
+  const value = Number.parseInt(digits, 16)
   return [(value >> 16) & 255, (value >> 8) & 255, value & 255]
 }
 
@@ -57,7 +59,7 @@ export const readableShade = (
   minimum = bodyContrastMinimum,
 ): number => {
   for (let index = Math.max(0, start); index < colors.length; index += 1) {
-    if (contrastRatio(colors[index], background) >= minimum) return index
+    if (contrastRatio(nth(colors, index), background) >= minimum) return index
   }
   return -1
 }
@@ -74,7 +76,7 @@ export const readableLightShade = (
   minimum = bodyContrastMinimum,
 ): number => {
   for (let index = Math.min(start, colors.length - 1); index >= 0; index -= 1) {
-    if (contrastRatio(colors[index], background) >= minimum) return index
+    if (contrastRatio(nth(colors, index), background) >= minimum) return index
   }
   return -1
 }
