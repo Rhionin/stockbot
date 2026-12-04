@@ -2,9 +2,8 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(clippy::undocumented_unsafe_blocks)]
 
-use esp_idf_svc::fs::littlefs::Littlefs;
-use esp_idf_svc::io::vfs::MountedLittlefs;
 use esp_idf_svc::partition::EspPartition;
+use esp_idf_svc::sys;
 use esp_idf_svc::sys::{EspError, ESP_ERR_INVALID_STATE, ESP_ERR_NOT_FOUND};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -16,7 +15,6 @@ const MOUNT: &str = "/stockbot-queue";
 
 pub struct PersistentRing {
     files: Option<FileRingStorage<DirectorySnapshots>>,
-    _mount: Option<MountedLittlefs<Littlefs<()>>>,
 }
 
 impl PersistentRing {
@@ -25,27 +23,29 @@ impl PersistentRing {
             return Err(EspError::from_infallible::<ESP_ERR_INVALID_STATE>());
         }
         let blank = partition_is_blank()?;
-        // SAFETY: TAKEN grants exclusive ownership of the fixed littlefs partition for
-        // the process lifetime. No raw partition handle remains after the blank check.
-        let mut filesystem = unsafe { Littlefs::<()>::new_partition("littlefs") }?;
         if blank {
-            filesystem.format()?;
+            // SAFETY: TAKEN owns this partition exclusively, the entire partition is
+            // erased, and the static NUL-terminated label remains valid for the call.
+            sys::esp!(unsafe { sys::esp_littlefs_format(b"littlefs\0".as_ptr().cast()) })?;
         }
-        let mounted = MountedLittlefs::mount(filesystem, MOUNT)?;
+        let config = sys::esp_vfs_littlefs_conf_t {
+            base_path: b"/stockbot-queue\0".as_ptr().cast(),
+            partition_label: b"littlefs\0".as_ptr().cast(),
+            ..Default::default()
+        };
+        // SAFETY: this is the sole mount owner; label and path are static C strings.
+        // The zeroed flags disable automatic formatting. Mount lasts until reboot.
+        sys::esp!(unsafe { sys::esp_vfs_littlefs_register(&config) })?;
         Ok(Self {
             files: Some(FileRingStorage::new(DirectorySnapshots::new(Path::new(
                 MOUNT,
             )))),
-            _mount: Some(mounted),
         })
     }
 
     /// Continue setup and diagnostics while refusing scans when storage cannot mount.
     pub fn unavailable() -> Self {
-        Self {
-            files: None,
-            _mount: None,
-        }
+        Self { files: None }
     }
 }
 
