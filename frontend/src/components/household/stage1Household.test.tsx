@@ -780,7 +780,8 @@ describe('devices, pairing, and live hints', () => {
     }));
     renderStage(<DevicesPage />, session('member'));
     expect(await screen.findByRole('button', { name: CONNECT_SCANNER_OR_HUB_LABEL })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Rename' })).toBeVisible();
+    // The device row comes from /api/devices, separately from the page chrome.
+    expect(await screen.findByRole('button', { name: 'Rename' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Disconnect' })).not.toBeInTheDocument();
   });
 
@@ -1111,7 +1112,8 @@ describe('devices, pairing, and live hints', () => {
     renderStage(<DevicesPage />, session('member'));
     expect(await screen.findByRole('button', { name: CONNECT_SCANNER_OR_HUB_LABEL })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Print wall barcodes' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Rename' })).toBeVisible();
+    // The device row comes from /api/devices, separately from the page chrome.
+    expect(await screen.findByRole('button', { name: 'Rename' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Disconnect' })).not.toBeInTheDocument();
   });
 });
