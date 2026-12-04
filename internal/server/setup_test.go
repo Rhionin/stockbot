@@ -4,7 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -39,8 +42,76 @@ func pantryTestDSN(dsn string) string {
 	return dsn + "?_pragma=journal_mode(WAL)"
 }
 
+// A file-backed test database used to replay every migration, about 120 ms
+// each and ten times that under the race detector. The first one builds a
+// migrated file and every later one starts as a copy of it, as RunMigrations
+// does for :memory: (internal/app/migrate_clone.go). Every copy has the same
+// primary household id, where a replayed database draws a new one.
+var migratedFile struct {
+	once sync.Once
+	data []byte
+	err  error
+}
+
+func migratedFileImage() ([]byte, error) {
+	migratedFile.once.Do(func() {
+		dir, err := os.MkdirTemp("", "stockbot-migrated-")
+		if err != nil {
+			migratedFile.err = err
+			return
+		}
+		defer os.RemoveAll(dir)
+		path := filepath.Join(dir, "migrated.db")
+		conn, err := app.OpenSQLite(pantryTestDSN(path))
+		if err != nil {
+			migratedFile.err = err
+			return
+		}
+		conn.SetMaxOpenConns(1)
+		if err := app.RunMigrations(conn); err != nil {
+			conn.Close()
+			migratedFile.err = err
+			return
+		}
+		// Fold the write-ahead log into the main file so the copy is complete.
+		if _, err := conn.Exec(`PRAGMA wal_checkpoint(TRUNCATE)`); err != nil {
+			conn.Close()
+			migratedFile.err = err
+			return
+		}
+		if err := conn.Close(); err != nil {
+			migratedFile.err = err
+			return
+		}
+		migratedFile.data, migratedFile.err = os.ReadFile(path)
+	})
+	return migratedFile.data, migratedFile.err
+}
+
+// seedMigratedFile starts a new file-backed database as a copy of the migrated
+// one. The DSN is a plain path, optionally followed by ?options. It leaves an
+// existing file and an in-memory or URI DSN alone, and falls back to replaying
+// the migrations if the copy fails.
+func seedMigratedFile(dsn string) {
+	path, _, _ := strings.Cut(dsn, "?")
+	if path == "" || path == ":memory:" || strings.HasPrefix(path, "file:") {
+		return
+	}
+	if _, err := os.Stat(path); err == nil {
+		return
+	}
+	data, err := migratedFileImage()
+	if err != nil {
+		return
+	}
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		os.Remove(path)
+	}
+}
+
 func openMigratedDB(t *testing.T, dsn string) *sql.DB {
 	t.Helper()
+	seedMigratedFile(dsn)
 	conn, err := app.OpenSQLite(pantryTestDSN(dsn))
 	if err != nil {
 		t.Fatalf("open SQLite: %v", err)
