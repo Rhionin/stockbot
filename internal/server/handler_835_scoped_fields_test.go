@@ -152,35 +152,64 @@ func Test835MoveCorrectionAdditiveFields(t *testing.T) {
 
 func Test835ForeignMoveCorrectionReturnsNotFound(t *testing.T) {
 	fx := newTwoHouseholds(t)
-	const moveID = "move-alder-835-b3"
-	seed835HouseholdItemPage(t, fx, fx.Alder, "item-alder-835-b3", "group-alder-835-b3", moveID)
+	const (
+		moveID   = "move-alder-835-b3"
+		itemID   = "item-alder-835-b3"
+	)
+	seed835HouseholdItemPage(t, fx, fx.Alder, itemID, "group-alder-835-b3", moveID)
 	seed835HouseholdItemPage(t, fx, fx.Birch, "item-birch-835-b3", "group-birch-835-b3", "move-birch-835-b3")
 
-	before := moveQuantity(t, fx.DB, moveID, fx.Alder.ID)
-	for _, tc := range []struct {
-		method  string
-		payload string
-	}{
-		{http.MethodPatch, `{"quantity":99}`},
-		{http.MethodDelete, ""},
-	} {
-		t.Run(tc.method, func(t *testing.T) {
-			body := householdRequest(t, fx, fx.Birch, tc.method, "/api/moves/"+moveID, tc.payload, http.StatusNotFound)
-			if !bytes.Equal(body, []byte(moveNotFoundJSON)) {
-				t.Fatalf("body = %s want %s", body, moveNotFoundJSON)
+	assertForeignMoveNotFound := func(t *testing.T, method, path, payload string) {
+		t.Helper()
+		beforeMove, moveOK := loadStockMoveRow(t, fx.DB, moveID, fx.Alder.ID)
+		if !moveOK {
+			t.Fatal("fixture move missing before request")
+		}
+		beforeOnHand := onHandInstances(t, fx.DB, itemID, fx.Alder.ID)
+		status, body := householdRequestStatus(t, fx, fx.Birch, method, path, payload)
+		if status == http.StatusForbidden {
+			t.Fatalf("%s %s returned 403", method, path)
+		}
+		if status != http.StatusNotFound {
+			t.Fatalf("%s %s status %d body %s", method, path, status, body)
+		}
+		if !bytes.Equal(body, []byte(moveNotFoundJSON)) {
+			t.Fatalf("body = %s want %s", body, moveNotFoundJSON)
+		}
+		for _, forbidden := range []string{`"productId"`, `"itemId"`, `"shelved"`, `"moves"`, `"onHand"`, moveID, fx.Alder.ProductID, itemID} {
+			if bytes.Contains(body, []byte(forbidden)) {
+				t.Fatalf("body leaks %q: %s", forbidden, body)
 			}
-			for _, forbidden := range []string{`"productId"`, `"itemId"`, `"shelved"`, `"moves"`, `"onHand"`, moveID, fx.Alder.ProductID, "item-alder-835-b3"} {
-				if bytes.Contains(body, []byte(forbidden)) {
-					t.Fatalf("body leaks %q: %s", forbidden, body)
-				}
-			}
-			assertNoLeak(t, body, fx.Alder)
-			after := moveQuantity(t, fx.DB, moveID, fx.Alder.ID)
-			if after != before {
-				t.Fatalf("move quantity changed %d -> %d", before, after)
-			}
-		})
+		}
+		assertNoLeak(t, body, fx.Alder)
+		afterMove, afterOK := loadStockMoveRow(t, fx.DB, moveID, fx.Alder.ID)
+		if !afterOK {
+			t.Fatal("foreign request removed or hid the move row")
+		}
+		if afterMove != beforeMove {
+			t.Fatalf("move row changed:\nbefore %+v\nafter  %+v", beforeMove, afterMove)
+		}
+		afterOnHand := onHandInstances(t, fx.DB, itemID, fx.Alder.ID)
+		if afterOnHand != beforeOnHand {
+			t.Fatalf("on-hand instances %d -> %d", beforeOnHand, afterOnHand)
+		}
 	}
+
+	t.Run("PATCH", func(t *testing.T) {
+		assertForeignMoveNotFound(t, http.MethodPatch, "/api/moves/"+moveID, `{"quantity":99}`)
+	})
+	t.Run("DELETE", func(t *testing.T) {
+		assertForeignMoveNotFound(t, http.MethodDelete, "/api/moves/"+moveID, "")
+	})
+	t.Run("DELETE missing", func(t *testing.T) {
+		status, body := householdRequestStatus(t, fx, fx.Birch, http.MethodDelete, "/api/moves/missing-move-835-b3", "")
+		if status != http.StatusNotFound {
+			t.Fatalf("status %d body %s", status, body)
+		}
+		if !bytes.Equal(body, []byte(moveNotFoundJSON)) {
+			t.Fatalf("body = %s", body)
+		}
+	})
 }
 
 func seedBirchGroupMember(t *testing.T, fx *twoHouseholds, groupID, productID, name, nameKey string) {
@@ -200,6 +229,15 @@ func seedBirchGroupMember(t *testing.T, fx *twoHouseholds, groupID, productID, n
 
 func householdRequest(t *testing.T, fx *twoHouseholds, h fixtureHousehold, method, path, payload string, want int) []byte {
 	t.Helper()
+	status, body := householdRequestStatus(t, fx, h, method, path, payload)
+	if status != want {
+		t.Fatalf("%s %s as %s: status %d want %d body %s", method, path, h.Name, status, want, body)
+	}
+	return body
+}
+
+func householdRequestStatus(t *testing.T, fx *twoHouseholds, h fixtureHousehold, method, path, payload string) (int, []byte) {
+	t.Helper()
 	req := httptest.NewRequest(method, path, bytes.NewReader([]byte(payload)))
 	if payload != "" {
 		req.Header.Set("Content-Type", "application/json")
@@ -207,19 +245,62 @@ func householdRequest(t *testing.T, fx *twoHouseholds, h fixtureHousehold, metho
 	stampHousehold(t, req, h)
 	rec := httptest.NewRecorder()
 	fx.Handler.ServeHTTP(rec, req)
-	if rec.Code != want {
-		t.Fatalf("%s %s as %s: status %d want %d body %s", method, path, h.Name, rec.Code, want, rec.Body.Bytes())
-	}
-	return rec.Body.Bytes()
+	return rec.Code, rec.Body.Bytes()
 }
 
-func moveQuantity(t *testing.T, db *sql.DB, moveID, householdID string) int {
+type stockMoveRow struct {
+	ID           string
+	ItemID       string
+	ProductID    string
+	Direction    string
+	Quantity     int
+	At           string
+	Source       string
+	ScanEntryID  string
+	Tracked      int
+	Unshelved    int
+	HouseholdID  string
+	CreatedAt    string
+}
+
+func loadStockMoveRow(t *testing.T, db *sql.DB, moveID, householdID string) (stockMoveRow, bool) {
 	t.Helper()
-	var qty int
-	if err := db.QueryRow(`SELECT quantity FROM stock_moves WHERE id = ? AND household_id = ?`, moveID, householdID).Scan(&qty); err != nil {
+	var row stockMoveRow
+	var at, created time.Time
+	var scanEntry sql.NullString
+	err := db.QueryRow(`
+		SELECT id, item_id, product_id, direction, quantity, at, source, scan_entry_id,
+			tracked, unshelved, household_id, created_at
+		FROM stock_moves WHERE id = ? AND household_id = ?`, moveID, householdID).Scan(
+		&row.ID, &row.ItemID, &row.ProductID, &row.Direction, &row.Quantity, &at, &row.Source,
+		&scanEntry, &row.Tracked, &row.Unshelved, &row.HouseholdID, &created,
+	)
+	if err == sql.ErrNoRows {
+		return stockMoveRow{}, false
+	}
+	if err != nil {
 		t.Fatal(err)
 	}
-	return qty
+	row.At = at.UTC().Format(time.RFC3339)
+	row.CreatedAt = created.UTC().Format(time.RFC3339)
+	if scanEntry.Valid {
+		row.ScanEntryID = scanEntry.String
+	}
+	return row, true
+}
+
+func onHandInstances(t *testing.T, db *sql.DB, itemID, householdID string) int {
+	t.Helper()
+	var n int
+	err := db.QueryRow(`
+		SELECT COUNT(*) FROM item_instances ii
+		JOIN items i ON i.id = ii.item_id AND i.household_id = ii.household_id
+		WHERE ii.item_id = ? AND i.household_id = ? AND ii.removed_at IS NULL`,
+		itemID, householdID).Scan(&n)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return n
 }
 
 func assertHistoryViewAdditiveFields(t *testing.T, body []byte, itemID, productID string, shelved bool) {
