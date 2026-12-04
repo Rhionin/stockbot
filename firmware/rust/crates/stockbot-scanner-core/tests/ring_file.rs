@@ -1,7 +1,7 @@
 use std::cell::RefCell;
 use std::io::{self, Write};
 use std::rc::Rc;
-use stockbot_scanner_core::ring_file::{FileRingStorage, SnapshotFiles};
+use stockbot_scanner_core::ring_file::{DirectorySnapshots, FileRingStorage, SnapshotFiles};
 use stockbot_scanner_core::{c_str_from_fixed, Direction, RingBuffer};
 
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
@@ -134,4 +134,40 @@ fn five_scans_keep_order_and_ids_through_reboot_and_drain() {
     let mut ring = RingBuffer::new(FileRingStorage::new(files));
     assert!(ring.recover_from_storage());
     assert_eq!(ring.count(), 0);
+}
+
+#[test]
+fn real_files_ignore_orphan_temp_and_preserve_queue_when_temp_cannot_open() {
+    let directory = std::env::temp_dir().join(format!(
+        "stockbot-ring-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    std::fs::create_dir(&directory).unwrap();
+    let mut ring = RingBuffer::new(FileRingStorage::new(DirectorySnapshots::new(&directory)));
+    assert!(ring.recover_from_storage());
+    let id = ring.enqueue("4011", Direction::StockOut, 10, 1).unwrap();
+    drop(ring);
+    // An interrupted write can leave a partial temporary file; it must never be replayed.
+    std::fs::write(directory.join("scan_ring.tmp"), b"partial snapshot").unwrap();
+    let mut ring = RingBuffer::new(FileRingStorage::new(DirectorySnapshots::new(&directory)));
+    assert!(ring.recover_from_storage());
+    assert_eq!(c_str_from_fixed(&ring.records()[0].client_scan_id), id);
+    std::fs::remove_file(directory.join("scan_ring.tmp")).unwrap();
+    std::fs::create_dir(directory.join("scan_ring.tmp")).unwrap();
+    assert!(ring.enqueue("4012", Direction::StockOut, 20, 2).is_err());
+    drop(ring);
+    let mut ring = RingBuffer::new(FileRingStorage::new(DirectorySnapshots::new(&directory)));
+    assert!(ring.recover_from_storage());
+    assert_eq!(ring.count(), 1);
+    assert_eq!(c_str_from_fixed(&ring.records()[0].client_scan_id), id);
+    drop(ring);
+    std::fs::write(directory.join("scan_ring.bin"), b"unknown format").unwrap();
+    let mut ring = RingBuffer::new(FileRingStorage::new(DirectorySnapshots::new(&directory)));
+    assert!(ring.recover_from_storage());
+    assert_eq!(ring.count(), 0);
+    std::fs::remove_dir_all(directory).unwrap();
 }
