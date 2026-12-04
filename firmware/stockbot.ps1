@@ -98,7 +98,8 @@ function Cache-IdfTools {
         if ((Test-Path $archive) -and (Get-Item $archive).Length -eq $download.size -and (Get-FileHash $archive -Algorithm SHA256).Hash -eq $download.sha256) { continue }
         $temporary = "$archive.stockbot-download"
         try {
-            Run-Tool 'curl.exe' @('--fail', '--location', '--retry', '2', '--output', $temporary, $download.url)
+            $windowsCurl = Join-Path $env:SystemRoot 'System32\curl.exe'
+            Run-Tool $windowsCurl @('--fail', '--location', '--retry', '2', '--output', $temporary, $download.url)
             if ((Get-Item $temporary).Length -ne $download.size -or (Get-FileHash $temporary -Algorithm SHA256).Hash -ne $download.sha256) {
                 throw "Downloaded archive failed verification: $($download.url)"
             }
