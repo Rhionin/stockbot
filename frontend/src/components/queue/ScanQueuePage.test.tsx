@@ -769,6 +769,7 @@ describe('ScanQueuePage', () => {
 
     // Verify clicking Stock_In tab changes the content
     await clickTab('Stock in');
+    await expectScannerMode('stock_in');
 
     // The open stock-in session shows the barcode as secondary text.
     await findScan('222');
@@ -894,6 +895,7 @@ describe('ScanQueuePage', () => {
     // Let the seeded stock_out view settle, then switch to Stock_In_View.
     await screen.findByText('Barcode: 222');
     await clickTab('Stock in');
+    await expectScannerMode('stock_in');
 
     // Verify only the stock_in entry is rendered
     await findScan('111');
@@ -993,6 +995,7 @@ describe('ScanQueuePage', () => {
 
     // Switch to Stock_In_View
     await clickTab('Stock in');
+    await expectScannerMode('stock_in');
 
     // Wait for the stock_in entry to appear and verify stock_out/null entries disappear
     await findScan('111');
@@ -1037,6 +1040,7 @@ describe('ScanQueuePage', () => {
 
       // Switch to Stock_In_View
       await clickTab('Stock in');
+      await expectScannerMode('stock_in');
 
       // Verify Stock_In_View displays the stock_in entry
       await findScan('111');
@@ -1072,6 +1076,7 @@ describe('ScanQueuePage', () => {
       // Let the seeded stock_out view settle, then switch to Stock_In_View.
       await screen.findByText('Barcode: 222');
       await clickTab('Stock in');
+      await expectScannerMode('stock_in');
 
       // Verify Stock_In_View displays the stock_in entry
       await findScan('111');
@@ -1086,6 +1091,7 @@ describe('ScanQueuePage', () => {
 
       // Switch back to Stock_Out_View
       await clickTab('Stock out');
+      await expectScannerMode('stock_out');
 
       // Verify Stock_Out_View displays the stock_out entry
       await screen.findByText('Barcode: 222');
@@ -1149,6 +1155,7 @@ describe('ScanQueuePage', () => {
 
       // Switch to Stock_In_View
       await clickTab('Stock in');
+      await expectScannerMode('stock_in');
 
       // Verify Stock_In_View is now active and shows stock_in entries
       await findScan('111');
@@ -1193,6 +1200,7 @@ describe('ScanQueuePage', () => {
 
       // Switch to Stock_In_View
       await clickTab('Stock in');
+      await expectScannerMode('stock_in');
 
       // Verify selection was cleared
       await findScan('111');
@@ -1206,6 +1214,7 @@ describe('ScanQueuePage', () => {
 
       // Switch back to Stock_Out_View
       await clickTab('Stock out');
+      await expectScannerMode('stock_out');
 
       // Verify selection was cleared again
       await screen.findByText('Barcode: 222');
@@ -1266,6 +1275,7 @@ describe('ScanQueuePage', () => {
 
       // Switch to Stock_In_View
       await clickTab('Stock in');
+      await expectScannerMode('stock_in');
 
       // Verify stock_in entries are not selected (selection was cleared)
       await findScan('111');
@@ -1444,6 +1454,7 @@ describe('ScanQueuePage', () => {
 
       // Switch to Stock_In_View (clears selection per Requirement 11)
       await clickTab('Stock in');
+      await expectScannerMode('stock_in');
 
       // Verify we're now showing only the stock_in entry
       await findScan('111');
@@ -1619,6 +1630,7 @@ describe('ScanQueuePage', () => {
 
       // Switch to Stock_In_View
       await clickTab('Stock in');
+      await expectScannerMode('stock_in');
 
       selectAllCheckbox = screen.getByRole('checkbox', { name: 'Select all eligible scans for batch approval' });
       

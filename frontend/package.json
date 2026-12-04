@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "typecheck": "tsc -b && tsc -p tsconfig.test.json --noEmit && tsc -p tsconfig.e2e.json --noEmit",
+    "typecheck": "tsc --version && tsc -b && tsc -p tsconfig.test.json --noEmit && tsc -p tsconfig.e2e.json --noEmit",
     "lint": "eslint . ../shared ../ui/src/primitives ../ui/src/theme",
     "lint:prune": "eslint . ../shared ../ui/src/primitives ../ui/src/theme --prune-suppressions",
     "preview": "vite preview",
@@ -48,8 +48,9 @@
     "pdfjs-dist": "^6.5.438",
     "pngjs": "^7.0.0",
     "react-native": "0.88.1",
-    "typescript": "~6.0.2",
-    "typescript-eslint": "^8.74.0",
+    "typescript": "npm:@typescript/typescript6@6.0.2",
+    "@typescript/native": "npm:typescript@7.0.2",
+    "typescript-eslint": "8.74.1-alpha.11",
     "vite": "^8.4.0",
     "vitest": "5.1.2"
   }
