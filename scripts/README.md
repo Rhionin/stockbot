@@ -7,7 +7,7 @@
 | `ci_areas.py` | Maps changed files to the CI areas they can affect (go, frontend, e2e, deploy_tests, docker, watch_worker, firmware). CI's `changes` job uses it on pull requests; every other event runs every area. An area is skipped only when every changed file is on its exclusion list, and `ci_areas_test.py` locks the cross-tree reads (Go reads `deploy/` and `shared/contract.ts`, Vitest reads a scanner-core source file, and so on). Search the area's tests for reads of a path before you exclude it. |
 | `agent-checks.sh` | Optional local run of the rust, go and frontend checks for the areas `ci_areas.py` picks from your diff against `origin/master`. `--list` prints the groups without running them. |
 | `wait-for-checks.sh <pr>` | Waits for a PR's checks quietly, then prints one summary and a `--log-failed | tail` command per failure. Use it instead of `gh pr checks --watch`. |
-| `test-coverage.sh` | CI's Go job: `go test` with `-coverpkg` across the module, failing below `COVERAGE_THRESHOLD`. When coverage is more than 0.5 points above the threshold it raises the threshold in the script; commit that change. Prints only failing tests and the total. |
+| `test-coverage.sh` | CI's Go job: `go test -race -shuffle=on` with `-coverpkg` across the module, failing below `COVERAGE_THRESHOLD`. When coverage is more than 0.5 points above the threshold it raises the threshold in the script; commit that change. Prints only failing tests and the total. |
 | `check-stockbot-names.sh` | Fails on old product names outside the places that must stay `pantry`. |
 | `publish-moving-tags.sh` | Release only: moves the image's branch tags when the commit is still the tip. |
 | `firmware_rust_esp_ci.sh` | The ESP32-S3 build's detect, pin-loading and verification steps. |
