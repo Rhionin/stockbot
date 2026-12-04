@@ -31,6 +31,11 @@ React Native Web's `TextInput` does not forward `name` or `required`, and a brow
 - `ActionIcon` (with `ref`, `stopPointerDown`, and the `--ui-action-icon-color`/`--ui-action-icon-bg` overrides), `CloseButton`, `UnstyledButton`, `VisuallyHidden`, and `Tooltip` (web only; native shows the child alone) cover the small pieces. `Text span` is an inline run that keeps its parent's size.
 - Routing: `Anchor to` and `MenuItem to` navigate through `NavigationProvider`, which `App.tsx` wires to react-router (`sharedUi/RouterNavigation.tsx`). Without a provider (a test under a bare `MemoryRouter`), they are plain links.
 - `Button` also reads `--ui-button-bd`, `--ui-button-hover`, and `--ui-button-fw`, so a surface such as `.shelf-select` can restyle it from CSS.
+- `Select` is the browser's own `<select>` on the web, in the field style (label, description, error, a chevron), not a copy of Mantine's dropdown: the list is the platform picker, a system sheet on a phone. On native it opens the options in a sheet. `value` is a string or `null`; `placeholder` shows while nothing is chosen, and `allowDeselect` lets the person pick it again to clear the choice. Its role is `combobox`; tests choose with `fireEvent.change(select, { target: { value } })` or Playwright's `selectOption({ label })`, and read the choice with `toHaveDisplayValue` (the DOM value is the option's value, not its label). It is exempt from pixel parity by choice.
+- `NumberInput` is a `TextInput` that takes digits only (and a point when `allowDecimal`), brings up the number keyboard, steps with the arrow keys and its step buttons (`hideControls` hides them), and pulls an out-of-range number into range on blur (`clampBehavior="none"` leaves it). `onChange` gets a number, `''`, or the text while it is not yet one ("1."); `onBlur` gets the field's text. It stays a `textbox`.
+- `TextInput` (so `NumberInput` too) takes `onBlur`, `onFocus`, `onKeyDown(key, preventDefault)`, `autoFocus`, `inputMode`, `enterKeyHint`, `aria-invalid`, `aria-describedby` (added to its own), and a `ref` with `focus()`/`blur()`. An `aria-label` names the field even when it also has a visible label, as Mantine's did.
+- `SegmentedControl` is a `radiogroup` of `radio` segments: one tab stop, arrow keys move the choice. `fullWidth` stretches it; `touch` raises each segment to 44px.
+- `Switch` is `role="switch"` with `onChange(checked)`; the whole row (track and label) toggles it.
 - `webHook`/`inputWebHook` give e2e tests and web-only CSS a stable `data-ui` name. The radio group, row, and label carry `radio-group`, `radio-row`, and `radio-label` themselves.
 
 ## Parity gate
@@ -86,6 +91,12 @@ React Native Web's `TextInput` does not forward `name` or `required`, and a brow
 | `inventory/ItemRow`, `GroupRow`, `restock/CategoryPage`, `RestockSettings` | Their row menus (`RowMenuButton` in the inventory rows) |
 | `household/HouseholdPage`, `HouseholdsPage`, `deviceScannerShared`, `queue/StockOutInstanceSelector` | Their radio groups; `StockOutInstanceSelector` is now full |
 | `queue/BatchReviewPanel`, `scanner/BarcodeInputField`, `groups/InGroupInlineAlert`, `shopping/ShoppingListEditedTag` | Full |
+| `settings/SettingsPage`, `restock/SuggestionsPage`, `restock/TargetEditor`, `scanner/ScanDirectionToggle` | Full |
+| `groups/RulePicker`, `Seesaw`, `GroupGoalEditor`, `InboxPage`, `GroupedProductSettings` | Full |
+| `product/NetSizeFields`, `ContributeFields`, `SupplyOverride` | Full |
+| `household/HouseholdSwitcher`, `inventory/GroupSelectBar`, `inventory/ItemRow`, `shopping/ChangeAmountWithSkipConfirm` | Full |
+| `shopping/ShoppingListPage` | Its selects and number fields; the rest of the page is still Mantine |
+| `household/storeApp/KrogerAppSetupModal` | Its pickup/delivery segmented control; the rest of the dialog is still Mantine |
 
 ## Evidence (2026-12-02)
 
@@ -104,14 +115,21 @@ React Native Web's `TextInput` does not forward `name` or `required`, and a brow
 - Production bundle against master (which already carries react-native-web): JavaScript 453.0 KB to 459.0 KB gzip (+6.1 KB, +1.3%); CSS 52.3 KB to 52.0 KB. The parity page is not in the build.
 - A bug the e2e run caught: the first `Anchor` called `Linking.openURL` on press as well as rendering an `<a href>`, which opened a second tab on the web and left the first one throttled in the background. The anchor now leaves navigation to the browser on the web; `controls.test.tsx` locks that.
 
+## Evidence (2026-12-04, select, number input, segmented control, switch)
+
+- Parity spec: 9 tests pass in both schemes, with new cases for the switch (on and off), the segmented control, and the number input. The select is left out of pixel parity by choice: it is the browser's own control.
+- Unit tests: 1,560 frontend tests pass, 10 new in `sharedUi/choiceControls.test.tsx` (number entry, refusal of letters, clamping on blur, arrow-key steps, select values and deselect, segmented-control keyboard focus, switch toggling and disabled).
+- e2e: households, group goal and page, group restock and suggestions, Kroger store app and v5.3 flows, product groups, shopping list and zero-for-trip, stage 1, and target editor specs pass locally (89 tests). `restock-targets`' theme test fails locally on master too, at its scanner-mode reset, before any migrated control is touched.
+
 ## Known gaps
 
 - Not yet on device: native rendering is type-checked (`frontend/tsconfig.native.json`, part of `npx tsc -b`, resolves each primitive to its native twin), not run. `sharedUi/colorLiteralRatchet.test.ts` keeps hex and `rgba()` literals out of `ui/`. The Android shell is a later, separate decision (ADR-004).
-- Primitives still missing for the next slices: number input, select, segmented control, switch, tabs, and table. `RulePicker` (a drawer with a select) waits for the select; `AppMenu` waits for the shell (burger and indicator).
+- Primitives still missing for the next slices: tabs, table, collapse, paper, simple grid, skeleton, avatar, fieldset, and a searchable combobox (`ScanEntryCard`, `FlaggedEntryResolver`). `AppMenu` waits for the shell (burger and indicator).
+- The household switcher was a Mantine dropdown and is now a native select: the e2e check that a long name is cut off measures the name against the field instead of reading `scrollWidth`, which a select does not report.
 - The sign-in pages' shells (`main`, card, logo, gradient) are still web CSS; Android needs its own container around the shared form.
 - Native stand-ins: the password toggle shows the words Show/Hide on native, and the radio dot is a view. An icon choice belongs with the Android shell decision.
 - Three Mantine quirks were dropped on purpose: the password field now takes the same focus border as every other field in the dark scheme, the invite page's password toggle is the standard size (24px, not 28px), and a focused field with an error stays red.
 - On the web, `Button` sets the DOM `disabled` attribute itself and reads its latest props when pressed. react-native-web updates Pressable's press handler in a passive effect, which dropped a retry click that landed right after the button re-enabled (`offlineNotice.test.tsx` caught it).
 - Shared buttons render the label inside a `div` (React Native `Text`); Mantine used `span`s. Browsers and screen readers treat them the same.
-- `KrogerAppSetupModal` is the one dialog left on Mantine: it needs a segmented control, and its CSS selects Mantine's parts.
+- `KrogerAppSetupModal` is the one dialog left on Mantine; its segmented control is shared, the rest waits for collapse.
 - The shared modal's close button is named ("Close"); Mantine's header close button had no name. Tests that pick a "Close" button in a dialog with a second Close action take the last one.

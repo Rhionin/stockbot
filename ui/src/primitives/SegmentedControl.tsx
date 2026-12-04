@@ -98,8 +98,8 @@ export function SegmentedControl({
             onPress={() => {
               if (!active) onChange(option.value);
             }}
-            {...webProps({ tabIndex: active && !optionDisabled ? 0 : -1, 'data-value': option.value })}
-            {...focusRingProps({ ui: 'segmented-control' })}
+            {...webProps({ tabIndex: active && !optionDisabled ? 0 : -1 })}
+            {...focusRingProps({ ui: 'segmented-control', value: option.value })}
             style={[
               segmentBase,
               {
