@@ -1,6 +1,6 @@
 # CI setup metrics
 
-Data through 2026-12-03T04:27:23Z (earliest 2026-11-02T16:06:50Z). 2096 setup-step invocations from the `ci.yml` workflow.
+Data through 2026-12-04T06:34:27Z (earliest 2026-11-02T16:06:50Z). 2512 setup-step invocations from the `ci.yml` workflow.
 
 This is observational evidence, not a savings estimate. Rates carry their counts; small samples are not extrapolated. Adoption, keep and revert decisions stay with a human reviewer.
 
@@ -21,12 +21,12 @@ This is observational evidence, not a savings estimate. Rates carry their counts
 
 | Metric | Value |
 | --- | --- |
-| Terminal DNS failures / observed invocations | 18/2096 (0.9%) |
+| Terminal DNS failures / observed invocations | 18/2512 (0.7%) |
 | Recovered / invocations with an initial DNS failure | n/a (no observations) |
-| Elapsed seconds, successful steps (includes retry wait): median | 8 s (n=2077) |
+| Elapsed seconds, successful steps (includes retry wait): median | 9 s (n=2480) |
 | Elapsed seconds: p95 | 34 s |
-| Non-DNS timeouts (status 124, no DNS evidence): rollout guardrail | 0 |
-| Collection coverage (observed / all invocations) | 2096/2096 (100.0%) |
+| Non-DNS timeouts (status 124, no DNS evidence): rollout guardrail | 13 |
+| Collection coverage (observed / all invocations) | 2512/2512 (100.0%) |
 | Not classified: cancelled / no final record / unknown | 0 / 0 / 0 |
 
 ### Before: direct install (baseline), n=2084
@@ -43,19 +43,19 @@ This is observational evidence, not a savings estimate. Rates carry their counts
 
 First observed: 2026-11-02T16:06:50Z ([run](https://github.com/Rhionin/stockbot/actions/runs/41478066894)). Events: pull_request=2078, workflow_dispatch=6.
 
-### After: bounded retry wrapper, n=12
+### After: bounded retry wrapper, n=428
 
 | Metric | Value |
 | --- | --- |
-| Terminal DNS failures / observed invocations | 0/12 (0.0%) |
+| Terminal DNS failures / observed invocations | 0/428 (0.0%) |
 | Recovered / invocations with an initial DNS failure | n/a (no observations) |
-| Elapsed seconds, successful steps (includes retry wait): median | 13.5 s (n=12) |
-| Elapsed seconds: p95 | insufficient samples (n=12, need 20) |
-| Non-DNS timeouts (status 124, no DNS evidence): rollout guardrail | 0 |
-| Collection coverage (observed / all invocations) | 12/12 (100.0%) |
+| Elapsed seconds, successful steps (includes retry wait): median | 10 s (n=415) |
+| Elapsed seconds: p95 | 35 s |
+| Non-DNS timeouts (status 124, no DNS evidence): rollout guardrail | 13 |
+| Collection coverage (observed / all invocations) | 428/428 (100.0%) |
 | Not classified: cancelled / no final record / unknown | 0 / 0 / 0 |
 
-First observed: 2026-12-03T00:25:41Z ([run](https://github.com/Rhionin/stockbot/actions/runs/47003104383)). Events: pull_request=12.
+First observed: 2026-12-03T00:25:41Z ([run](https://github.com/Rhionin/stockbot/actions/runs/47003104383)). Events: pull_request=419, workflow_dispatch=9.
 
 ## By mode and cache path
 
@@ -64,9 +64,9 @@ First observed: 2026-12-03T00:25:41Z ([run](https://github.com/Rhionin/stockbot/
 | direct | poppler | n/a | 710 | 9 | 0 | 8 | 701 |
 | direct | chromium | cold (cache miss) | 39 | 0 | 0 | 17 | 39 |
 | direct | chromium-deps | warm (cache hit) | 1335 | 9 | 0 | 8 | 1325 |
-| wrapper | poppler | n/a | 4 | 0 | 0 | 15 | 4 |
-| wrapper | chromium | cold (cache miss) | 2 | 0 | 0 | 14.5 | 2 |
-| wrapper | chromium-deps | warm (cache hit) | 6 | 0 | 0 | 9.5 | 6 |
+| wrapper | poppler | n/a | 181 | 0 | 0 | 11 | 181 |
+| wrapper | chromium | cold (cache miss) | 20 | 0 | 0 | 14 | 19 |
+| wrapper | chromium-deps | warm (cache hit) | 227 | 0 | 0 | 8 | 215 |
 
 ## Outage episodes
 
@@ -78,10 +78,23 @@ Initial DNS failures starting within 60 minutes of each other are one episode: t
 
 ## Non-healthy invocations
 
-Most recent 19 of 19. Every row links to its source run and job.
+Most recent 32 of 32. Every row links to its source run and job.
 
 | Started | Outcome | Era | Mode | Event | Attempt | Source |
 | --- | --- | --- | --- | --- | ---: | --- |
+| 2026-12-04T06:26:38Z | timeout_no_dns | wrapper | chromium-deps | pull_request | 1 | [job](https://github.com/Rhionin/stockbot/actions/runs/47281157937/job/144866870495) |
+| 2026-12-04T06:14:48Z | timeout_no_dns | wrapper | chromium-deps | workflow_dispatch | 1 | [job](https://github.com/Rhionin/stockbot/actions/runs/47277923627/job/144856656392) |
+| 2026-12-04T06:11:38Z | timeout_no_dns | wrapper | chromium-deps | pull_request | 1 | [job](https://github.com/Rhionin/stockbot/actions/runs/47277816140/job/144856458572) |
+| 2026-12-04T05:56:44Z | timeout_no_dns | wrapper | chromium-deps | pull_request | 1 | [job](https://github.com/Rhionin/stockbot/actions/runs/47275998350/job/144849951341) |
+| 2026-12-04T05:47:44Z | timeout_no_dns | wrapper | chromium-deps | pull_request | 1 | [job](https://github.com/Rhionin/stockbot/actions/runs/47275507906/job/144848900015) |
+| 2026-12-04T05:44:55Z | timeout_no_dns | wrapper | chromium-deps | pull_request | 1 | [job](https://github.com/Rhionin/stockbot/actions/runs/47275507906/job/144848899852) |
+| 2026-12-04T05:31:00Z | timeout_no_dns | wrapper | chromium-deps | pull_request | 1 | [job](https://github.com/Rhionin/stockbot/actions/runs/47274065223/job/144843515969) |
+| 2026-12-04T05:28:51Z | timeout_no_dns | wrapper | chromium | pull_request | 1 | [job](https://github.com/Rhionin/stockbot/actions/runs/47274065223/job/144843515928) |
+| 2026-12-04T03:48:08Z | timeout_no_dns | wrapper | chromium-deps | pull_request | 1 | [job](https://github.com/Rhionin/stockbot/actions/runs/47261581382/job/144802120005) |
+| 2026-12-04T03:47:48Z | timeout_no_dns | wrapper | chromium-deps | pull_request | 1 | [job](https://github.com/Rhionin/stockbot/actions/runs/47261581382/job/144802120104) |
+| 2026-12-04T03:41:38Z | timeout_no_dns | wrapper | chromium-deps | pull_request | 1 | [job](https://github.com/Rhionin/stockbot/actions/runs/47260847267/job/144799671720) |
+| 2026-12-03T06:59:18Z | timeout_no_dns | wrapper | chromium-deps | pull_request | 1 | [job](https://github.com/Rhionin/stockbot/actions/runs/47052922828/job/144069077105) |
+| 2026-12-03T06:49:38Z | timeout_no_dns | wrapper | chromium-deps | pull_request | 1 | [job](https://github.com/Rhionin/stockbot/actions/runs/47049640865/job/144066619524) |
 | 2026-12-01T14:40:41Z | failed_non_dns | direct | chromium-deps | pull_request | 1 | [job](https://github.com/Rhionin/stockbot/actions/runs/46669923646/job/142722019948) |
 | 2026-11-11T16:42:38Z | terminal_dns | direct | chromium-deps | pull_request | 1 | [job](https://github.com/Rhionin/stockbot/actions/runs/43060151190/job/130660177542) |
 | 2026-11-11T16:38:26Z | terminal_dns | direct | poppler | pull_request | 1 | [job](https://github.com/Rhionin/stockbot/actions/runs/43060151190/job/130660177383) |
