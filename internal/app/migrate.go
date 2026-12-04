@@ -19,7 +19,7 @@ var migrationsFS embed.FS
 
 // prepareMigrationSQL returns the SQL applied for a migration. Tests replace
 // it to append a statement that fails partway through.
-var prepareMigrationSQL = func(_ string, sqlText string) string { return sqlText }
+var prepareMigrationSQL = defaultPrepareMigrationSQL
 
 // showMigrationProgress is set by tests that check the wording of the
 // progress lines. Test binaries leave it false: each fresh database would
@@ -45,6 +45,13 @@ func RunMigrationsThrough(db *sql.DB, stopBefore string) error {
 }
 
 func runMigrations(db *sql.DB, stopBefore string) error {
+	if canLoadMigratedCopy(db, stopBefore) && loadMigratedCopy(db) {
+		return nil
+	}
+	return applyMigrations(db, stopBefore)
+}
+
+func applyMigrations(db *sql.DB, stopBefore string) error {
 	// Ensure the tracking table exists.
 	if _, err := db.Exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
 		filename TEXT PRIMARY KEY,
@@ -140,7 +147,7 @@ func runMigrations(db *sql.DB, stopBefore string) error {
 		// 030 adds nullable columns and new store tables. CJ approved B1 only when
 		// 030 runs in a single transaction (applyMigrationTx): every statement and
 		// the schema_migrations row commit together or roll back entirely.
-		if name == targetsChangeMigration || name == shelveChangeMigration || name == backfillSourceMigration || name == backfillUnshelveMigration || name == householdKeyMigration || name == pushUserMigration || name == multiStoreMigration || name == tripScopedSkipsMigration {
+		if name == targetsChangeMigration || name == shelveChangeMigration || name == backfillSourceMigration || name == backfillUnshelveMigration || name == householdKeyMigration || name == pushUserMigration || name == multiStoreMigration || name == tripScopedSkipsMigration || name == groupGoalsMigration {
 			if err := applyMigrationTx(db, name, sqlText); err != nil {
 				return fmt.Errorf("apply migration %q: %w", name, err)
 			}
@@ -173,6 +180,10 @@ const multiStoreMigration = "030_multi_store.sql"
 
 // tripScopedSkipsMigration adds household trip_seq and one-trip skip expiry (#571 W1).
 const tripScopedSkipsMigration = "031_trip_scoped_skips.sql"
+
+// groupGoalsMigration moves member targets into group goals and adds one-trip
+// list edits (#771). Backup rows, DDL and data commit together.
+const groupGoalsMigration = "032_group_goals.sql"
 
 // fillPrimaryHousehold writes the seeded household id into {{household}}.
 // Later migrations keep that id as the column default household 1 already had.

@@ -2,6 +2,7 @@ import type { ComponentProps } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MantineProvider } from '@mantine/core';
 import { describe, expect, it, vi } from 'vitest';
+import { nth } from '@stockbot/shared/indexed';
 import type { ProviderInfo, ProvisionReport, ShoppingListEntry } from '@stockbot/shared/types';
 import { CODE_CONFLICT, CODE_PROVIDER_UNAVAILABLE, CODE_RECONNECT_REQUIRED, hostedErrorSentence } from '@stockbot/shared/contract';
 import { krogerAppCopy } from '@stockbot/shared/krogerAppCopy';
@@ -715,7 +716,7 @@ describe('ProvisionButton check-row undo window (ledger advance is not reversibl
     fireEvent.click(within(panel).getByRole('button', { name: "It's in my cart: Oats" }));
     act(() => { window.dispatchEvent(new Event('pagehide')); });
     await waitFor(() => expect(api.order).toEqual(['export', 'resolve']));
-    expect(api.inits[0].keepalive).toBe(true);
+    expect(nth(api.inits, 0).keepalive).toBe(true);
   });
 
   it('records the pending choice before the new export starts', async () => {
@@ -726,7 +727,7 @@ describe('ProvisionButton check-row undo window (ledger advance is not reversibl
     fireEvent.click(within(panel).getByRole('button', { name: "It's in my cart: Oats" }));
     fireEvent.click(screen.getByRole('button', { name: 'Send to Kroger' }));
     await waitFor(() => expect(api.order).toEqual(['export', 'resolve', 'export']));
-    expect(api.inits[0].keepalive).toBe(true);
+    expect(nth(api.inits, 0).keepalive).toBe(true);
   });
 
   it('keeps the panel and does not send again when the pending save fails', async () => {
@@ -777,10 +778,10 @@ describe('ProvisionButton check-row undo window (ledger advance is not reversibl
     try {
       fireEvent.click(within(panel).getByRole('button', { name: "It's in my cart: Oats" }));
       within(row).getByRole('button', { name: 'Undo: Oats' }).focus();
-      const markedGroup = within(row).getByText('Marked as in your cart').closest('.provision-check-marked') as HTMLElement;
+      const markedGroup = within(row).getByText('Marked as in your cart').closest("[data-ui~='provision-check-marked']") as HTMLElement;
       const heightBefore = markedGroup.getBoundingClientRect().height;
       await act(async () => { vi.advanceTimersByTime(PROVISION_RESOLVE_UNDO_MS); });
-      expect(row.querySelector('.provision-row-saving-spinner')).toHaveAttribute('aria-hidden', 'true');
+      expect(row.querySelector("[data-ui~='provision-row-saving-spinner']")).toHaveAttribute('aria-hidden', 'true');
       expect(within(row).queryByRole('button', { name: 'Undo: Oats' })).not.toBeInTheDocument();
       expect(within(row).getByText('Marked as in your cart')).toBeInTheDocument();
       expect(markedGroup.getBoundingClientRect().height).toBeCloseTo(heightBefore, 0);
@@ -926,7 +927,7 @@ describe('ProvisionButton blocked send and failed saves (63cf468 review)', () =>
     fireEvent.click(within(panel).getByRole('button', { name: 'Dismiss cart send result' }));
     await waitFor(() => expect(within(panel).getByRole('button', { name: 'Try again: Oats' })).toBeInTheDocument());
     expect(screen.queryByText(ONE_HINT)).not.toBeInTheDocument();
-    expect(document.querySelector('.provision-blocked-send-hint')).toBeNull();
+    expect(document.querySelector("[data-ui~='provision-blocked-send-hint']")).toBeNull();
   });
 
   it('a blocked Send shows the Send hint alert under the Send control', async () => {
@@ -937,7 +938,7 @@ describe('ProvisionButton blocked send and failed saves (63cf468 review)', () =>
     fireEvent.click(within(panel).getByRole('button', { name: "It's in my cart: Oats" }));
     sendNow();
     await waitFor(() => expect(screen.getByText(ONE_HINT)).toBeInTheDocument());
-    const hint = document.querySelector('.provision-blocked-send-hint');
+    const hint = document.querySelector("[data-ui~='provision-blocked-send-hint']");
     expect(hint).toHaveAttribute('role', 'alert');
     expect(hint).toHaveTextContent(ONE_HINT);
   });
@@ -957,7 +958,7 @@ describe('ProvisionButton blocked send and failed saves (63cf468 review)', () =>
     await waitFor(() => expect(screen.queryByText(TWO_HINT)).not.toBeInTheDocument());
     await waitFor(() => expect(screen.queryByText(ONE_HINT)).not.toBeInTheDocument());
     expect(screen.queryByText(/0 items didn't save/)).not.toBeInTheDocument();
-    expect(document.querySelector('.provision-blocked-send-hint')).toBeNull();
+    expect(document.querySelector("[data-ui~='provision-blocked-send-hint']")).toBeNull();
     expect(calls.filter((c) => c.startsWith('resolve:')).length).toBeGreaterThanOrEqual(2);
   });
 

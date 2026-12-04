@@ -34,8 +34,8 @@ func TestLogoutAndSessionDeleteCloseTheEventStream(t *testing.T) {
 	}
 	reviewCall(t, handler, http.MethodPost, "/api/scanner/mode", tokenB, map[string]string{"mode": "stock_out"})
 	waitDone(t, doneA, "logout left the event stream open")
-	if strings.Contains(streamA.Body.String(), "event:") || strings.Contains(streamA.Body.String(), "scanner_mode") || strings.Contains(streamA.Body.String(), "Widget") {
-		t.Fatalf("logged-out stream received a later event: %q", streamA.Body.String())
+	if strings.Contains(streamA.Body(), "event:") || strings.Contains(streamA.Body(), "scanner_mode") || strings.Contains(streamA.Body(), "Widget") {
+		t.Fatalf("logged-out stream received a later event: %q", streamA.Body())
 	}
 	waitBody(t, streamB, "scanner_mode")
 
@@ -50,8 +50,8 @@ func TestLogoutAndSessionDeleteCloseTheEventStream(t *testing.T) {
 	}
 	reviewCall(t, handler, http.MethodPost, "/api/scanner/mode", tokenB, map[string]string{"mode": "stock_in"})
 	waitDone(t, doneB, "session delete left the event stream open")
-	if strings.Count(streamB.Body.String(), "scanner_mode") != 1 {
-		t.Fatalf("revoked session received a later event: %q", streamB.Body.String())
+	if strings.Count(streamB.Body(), "scanner_mode") != 1 {
+		t.Fatalf("revoked session received a later event: %q", streamB.Body())
 	}
 }
 
@@ -87,8 +87,8 @@ func TestRemovedMemberEventStreamCloses(t *testing.T) {
 	}
 	reviewCall(t, handler, http.MethodPost, "/api/scanner/mode", owner, map[string]string{"mode": "stock_out"})
 	waitDone(t, done, "removing a member left their event stream open")
-	if strings.Contains(stream.Body.String(), "event:") || strings.Contains(stream.Body.String(), "scanner_mode") {
-		t.Fatalf("removed member received a later event: %q", stream.Body.String())
+	if strings.Contains(stream.Body(), "event:") || strings.Contains(stream.Body(), "scanner_mode") {
+		t.Fatalf("removed member received a later event: %q", stream.Body())
 	}
 }
 
@@ -139,12 +139,12 @@ func TestAccountStreamsAreCappedPerSession(t *testing.T) {
 			cancel()
 		}
 	})
-	open := func(sessionID string) *httptest.ResponseRecorder {
+	open := func(sessionID string) *streamRecorder {
 		ctx, cancel := context.WithCancel(context.Background())
 		cancels = append(cancels, cancel)
 		req := httptest.NewRequest(http.MethodGet, "/api/events", nil)
 		req = req.WithContext(auth.WithPrincipal(ctx, auth.Principal{Kind: "account", UserID: "user-1", SessionID: sessionID, HouseholdID: "house-1"}))
-		rec := httptest.NewRecorder()
+		rec := newStreamRecorder()
 		go handler.Handle(rec, req)
 		return rec
 	}
@@ -186,8 +186,8 @@ func TestAccountStreamsAreCappedPerSession(t *testing.T) {
 	for streams.Live(other) < 1 && time.Now().Before(deadline) {
 		time.Sleep(5 * time.Millisecond)
 	}
-	if streams.Live(other) != 1 || second.Code == http.StatusTooManyRequests {
-		t.Fatalf("second session live %d status %d", streams.Live(other), second.Code)
+	if streams.Live(other) != 1 || second.Status() == http.StatusTooManyRequests {
+		t.Fatalf("second session live %d status %d", streams.Live(other), second.Status())
 	}
 }
 
@@ -204,7 +204,7 @@ func TestEventStreamReceivesHintFrames(t *testing.T) {
 	req = req.WithContext(auth.WithPrincipal(ctx, auth.Principal{
 		Kind: "account", UserID: "user-alpha", HouseholdID: house, SessionID: "session-hash",
 	}))
-	rec := httptest.NewRecorder()
+	rec := newStreamRecorder()
 	done := make(chan struct{})
 	go func() {
 		handler.Handle(rec, req)
@@ -215,7 +215,7 @@ func TestEventStreamReceivesHintFrames(t *testing.T) {
 	waitBody(t, rec, `"type":"stock"`)
 	broadcaster.PublishHint(house, "devices")
 	waitBody(t, rec, `"type":"devices"`)
-	body := rec.Body.String()
+	body := rec.Body()
 	stock := sseData(t, body, `"type":"stock"`)
 	if len(stock) < 65 || !strings.Contains(stock, `"cursor"`) {
 		t.Fatalf("stock hint %q", stock)
@@ -384,12 +384,12 @@ func reviewCall(t *testing.T, handler http.Handler, method, path, token string, 
 	return rec
 }
 
-func reviewOpenEvents(t *testing.T, handler http.Handler, token string) (*httptest.ResponseRecorder, <-chan struct{}) {
+func reviewOpenEvents(t *testing.T, handler http.Handler, token string) (*streamRecorder, <-chan struct{}) {
 	t.Helper()
 	req := stage1Request(http.MethodGet, "/api/events", "", nil, app.EntryPublic, "192.0.2.40:443")
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("X-Stockbot-Client", "expo/1.2.3")
-	rec := httptest.NewRecorder()
+	rec := newStreamRecorder()
 	done := make(chan struct{})
 	go func() {
 		handler.ServeHTTP(rec, req)
@@ -398,28 +398,28 @@ func reviewOpenEvents(t *testing.T, handler http.Handler, token string) (*httpte
 	return rec, done
 }
 
-func waitBody(t *testing.T, rec *httptest.ResponseRecorder, needle string) {
+func waitBody(t *testing.T, rec *streamRecorder, needle string) {
 	t.Helper()
 	deadline := time.Now().Add(3 * time.Second)
 	for time.Now().Before(deadline) {
-		if strings.Contains(rec.Body.String(), needle) {
+		if strings.Contains(rec.Body(), needle) {
 			return
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	t.Fatalf("body missing %q: %q", needle, rec.Body.String())
+	t.Fatalf("body missing %q: %q", needle, rec.Body())
 }
 
-func waitCode(t *testing.T, rec *httptest.ResponseRecorder, want int) {
+func waitCode(t *testing.T, rec *streamRecorder, want int) {
 	t.Helper()
 	deadline := time.Now().Add(3 * time.Second)
 	for time.Now().Before(deadline) {
-		if rec.Code == want {
+		if rec.Status() == want {
 			return
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	t.Fatalf("status %d, want %d, body %s", rec.Code, want, rec.Body.String())
+	t.Fatalf("status %d, want %d, body %s", rec.Status(), want, rec.Body())
 }
 
 func waitDone(t *testing.T, done <-chan struct{}, message string) {

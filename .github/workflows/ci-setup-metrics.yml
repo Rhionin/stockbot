@@ -1,0 +1,101 @@
+name: CI setup metrics
+
+# Reads CI logs through the Actions API (never checks out or runs inspected
+# branches), then commits a machine-readable dataset and a report to the
+# ci-setup-metrics branch. See docs/ci-setup-metrics.md.
+on:
+  schedule:
+    - cron: "23 10 * * *"
+  workflow_dispatch:
+    inputs:
+      since:
+        description: >-
+          First run date to collect (YYYY-MM-DD). Empty collects the last 14
+          days; an earlier date backfills as far as log retention allows.
+        type: string
+        required: false
+        default: ""
+      until:
+        description: >-
+          Last run date to collect (YYYY-MM-DD). Empty means today. Backfill in
+          chunks with since and until if the API rate limit slows a long window;
+          runs already collected are skipped, so a repeat dispatch resumes.
+        type: string
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-setup-metrics
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    name: Collect CI setup metrics
+    runs-on: ubuntu-latest
+    timeout-minutes: 130
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Checkout the collector
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Check out the data branch, or start it on first run
+        id: data-branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          mkdir data
+          git -C data init -q
+          git -C data remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          if git -C data -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" \
+              fetch -q --depth=1 origin ci-setup-metrics; then
+            git -C data checkout -q -B ci-setup-metrics FETCH_HEAD
+          else
+            git -C data checkout -q --orphan ci-setup-metrics
+          fi
+
+      # The token allows about 1,000 API calls an hour; a long backfill waits out
+      # the limit. The step has its own timeout so the commit step below still
+      # publishes whatever was collected.
+      - name: Collect setup invocations and write the report
+        timeout-minutes: 110
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SINCE: ${{ inputs.since }}
+          UNTIL: ${{ inputs.until }}
+        run: |
+          args=(--data-dir data)
+          if [ -n "$SINCE" ]; then
+            args+=(--since "$SINCE")
+          fi
+          if [ -n "$UNTIL" ]; then
+            args+=(--until "$UNTIL")
+          fi
+          python3 scripts/ci_setup_metrics.py "${args[@]}" --summary
+
+      - name: Commit the dataset and report to the ci-setup-metrics branch
+        if: always() && steps.data-branch.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd data
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "No changes to publish."
+            exit 0
+          fi
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          git add invocations.jsonl report.md README.md
+          git -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Update CI setup metrics"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" \
+            push -q origin HEAD:ci-setup-metrics

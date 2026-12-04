@@ -1,6 +1,8 @@
 import { useState } from 'react';
-import { Button, Group, Modal, NumberInput, SegmentedControl, Stack } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
+import { Button, Drawer, Group, Modal, NumberInput, SegmentedControl, Stack } from '@stockbot/ui/primitives';
 import type { RestockTarget } from '../../restock/types';
+import { ApiError } from '../../api/client';
 import { inlineFailure, OFFLINE_SENTENCE, UnreachableError } from '@stockbot/shared/contract';
 
 function TargetEditorForm({
@@ -29,6 +31,9 @@ function TargetEditorForm({
       await onSave({ kind, value: next });
       onClose();
     } catch (requestError) {
+      if (requestError instanceof ApiError && requestError.code === 'in_group') {
+        throw requestError;
+      }
       const message = inlineFailure(requestError, 'Unable to save the target.');
       setError(message ?? (requestError instanceof UnreachableError ? OFFLINE_SENTENCE : ''));
     } finally {
@@ -40,7 +45,9 @@ function TargetEditorForm({
     <Stack gap="sm">
       <SegmentedControl
         value={kind}
-        onChange={(next) => setKind(next as 'months' | 'amount')}
+        onChange={(next) => {
+          if (next === 'months' || next === 'amount') setKind(next);
+        }}
         data={[
           { value: 'months', label: 'Months of supply' },
           { value: 'amount', label: 'Fixed amount' },
@@ -57,8 +64,8 @@ function TargetEditorForm({
       />
       {error !== '' && <span className="restock-quiet">{error}</span>}
       <Group justify="flex-end">
-        <Button variant="default" onClick={onClose}>Cancel</Button>
-        <Button loading={busy} onClick={() => void save()}>Save</Button>
+        <Button variant="default" onPress={onClose}>Cancel</Button>
+        <Button loading={busy} onPress={() => void save()}>Save</Button>
       </Group>
     </Stack>
   );
@@ -80,7 +87,6 @@ export function TargetEditor({
   sessionId,
   onClose,
   onSave,
-  zIndex = 400,
 }: {
   opened: boolean;
   title: string;
@@ -89,25 +95,39 @@ export function TargetEditor({
   sessionId?: string;
   onClose: () => void;
   onSave: (target: RestockTarget) => Promise<void>;
-  zIndex?: number;
 }) {
+  const phone = useMediaQuery('(max-width: 47.99em)');
+  const form = opened ? (
+    <TargetEditorForm
+      key={targetEditorSessionKey(opened, sessionId ?? title)}
+      initial={initial}
+      onClose={onClose}
+      onSave={onSave}
+    />
+  ) : null;
+
+  if (phone) {
+    return (
+      <Drawer
+        opened={opened}
+        onClose={onClose}
+        title={title}
+        webHook="inventory-child-overlay restock-target-editor"
+        bodyWebHook="restock-target-editor-body"
+      >
+        {form}
+      </Drawer>
+    );
+  }
+
   return (
     <Modal
       opened={opened}
       onClose={onClose}
       title={title}
-      zIndex={zIndex}
-      classNames={{ root: 'inventory-child-overlay restock-target-editor' }}
-      transitionProps={{ duration: 0 }}
+      webHook="inventory-child-overlay restock-target-editor"
     >
-      {opened ? (
-        <TargetEditorForm
-          key={targetEditorSessionKey(opened, sessionId ?? title)}
-          initial={initial}
-          onClose={onClose}
-          onSave={onSave}
-        />
-      ) : null}
+      {form}
     </Modal>
   );
 }

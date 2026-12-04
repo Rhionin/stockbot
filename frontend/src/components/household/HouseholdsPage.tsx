@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { Alert, Badge, Button, Group, Loader, Paper, Radio, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Alert, Badge, Button, Card, Group, Loader, Radio, RadioGroup, Stack, Text, TextInput, Title } from '@stockbot/ui/primitives';
 import { useNavigate } from 'react-router-dom';
 import { hostedErrorSentence, type RestockMode } from '@stockbot/shared/contract';
 import {
@@ -175,10 +175,10 @@ export function HouseholdsPage() {
   };
 
   return (
-    <Stack className="household-page households-admin-page" gap="lg">
+    <Stack webHook="household-page households-admin-page" gap="lg">
       <Title order={2}>Households</Title>
 
-      <Paper withBorder p="md" radius="md" className="household-card" component="section" aria-labelledby="your-households-heading">
+      <Card surface="paper" withBorder padding="md" radius="md" webHook="household-card" role="region" aria-labelledby="your-households-heading">
         <Title id="your-households-heading" order={3}>Your households</Title>
         {switchError !== '' && <Alert color="red" variant="light" role="alert" mt="sm">{switchError}</Alert>}
         {switchNotice !== '' && <Alert color="teal" variant="light" role="status" mt="sm">{switchNotice}</Alert>}
@@ -193,7 +193,7 @@ export function HouseholdsPage() {
                   <span>{household.role === 'owner' ? 'Owner' : 'Member'}</span>
                   {isCurrent && <Badge variant="light">Current</Badge>}
                   {isCurrent ? (
-                    <Button size="compact-sm" variant="default" onClick={() => navigate('/household')}>
+                    <Button size="compact-sm" variant="default" onPress={() => navigate('/household')}>
                       Manage household
                     </Button>
                   ) : (
@@ -201,7 +201,7 @@ export function HouseholdsPage() {
                       size="compact-sm"
                       variant="default"
                       loading={switchingId === household.id}
-                      onClick={() => { void switchTo(household.id, household.name); }}
+                      onPress={() => { void switchTo(household.id, household.name); }}
                     >
                       Switch
                     </Button>
@@ -211,48 +211,51 @@ export function HouseholdsPage() {
             );
           })}
         </ul>
-      </Paper>
+      </Card>
 
-      <Paper withBorder p="md" radius="md" className="household-card" component="section" aria-labelledby="start-household-heading">
+      <Card surface="paper" withBorder padding="md" radius="md" webHook="household-card" role="region" aria-labelledby="start-household-heading">
         <Title id="start-household-heading" order={3}>Start a household</Title>
         <form aria-label="Start a household" onSubmit={(event) => { void startHousehold(event); }}>
           <Stack gap="sm" mt="sm">
             <TextInput
               label="Household name"
+              touch
               value={startName}
-              onChange={(event) => setStartName(event.currentTarget.value)}
+              onChangeText={setStartName}
               required
             />
-            <Radio.Group label="When a new item shows up" value={restockMode} onChange={(value) => setRestockMode(value as RestockMode)}>
+            <RadioGroup label="When a new item shows up" value={restockMode} onChange={(value) => setRestockMode(value as RestockMode)}>
               <Stack gap="xs" mt="xs">
-                {HOUSEHOLD_RESTOCK_CHOICES.map((choice) => <Radio key={choice.value} value={choice.value} label={choice.label} />)}
+                {HOUSEHOLD_RESTOCK_CHOICES.map((choice) => <Radio key={choice.value} value={choice.value} label={choice.label} touch />)}
               </Stack>
-            </Radio.Group>
+            </RadioGroup>
             <TextInput
               label="Invite code"
+              touch
               description={operator
                 ? 'Optional for admins. Leave it blank to create a household directly, or paste an invite code or link.'
                 : 'Paste an invite code or invite link.'}
               value={startCode}
-              onChange={(event) => setStartCode(event.currentTarget.value)}
+              onChangeText={setStartCode}
               required={inviteRequired}
             />
             {startError !== '' && <Alert color="red" variant="light" role="alert">{startError}</Alert>}
             {startNotice !== '' && <Alert color="teal" variant="light" role="status">{startNotice}</Alert>}
-            <Button type="submit" loading={startLoading}>Create household</Button>
+            <Button submit loading={startLoading}>Create household</Button>
           </Stack>
         </form>
-      </Paper>
+      </Card>
 
       {operator && (
-        <Paper
+        <Card
+          surface="paper"
           withBorder
-          p="md"
+          padding="md"
           radius="md"
-          className="household-card"
-          component="section"
+          webHook="household-card"
+          role="region"
           aria-labelledby="operator-households-heading"
-          data-testid="operator-households-section"
+          testID="operator-households-section"
         >
           <Title id="operator-households-heading" order={3}>All households (Admin)</Title>
           {operatorHouseholdsError !== '' && (
@@ -260,14 +263,12 @@ export function HouseholdsPage() {
               <Alert color="red" variant="light" role="alert" mt="sm">{operatorHouseholdsError}</Alert>
               {operatorHouseholdsServerError && (
                 <Button
-                  type="button"
                   variant="default"
                   mt="sm"
-                  className="admin-household-retry"
-                  mod={{ loading: operatorHouseholdsRetryLoading }}
-                  disabled={operatorHouseholdsRetryLoading}
-                  aria-busy={operatorHouseholdsRetryLoading || undefined}
-                  onClick={() => { void loadOperatorHouseholds({ retry: true }); }}
+                  webHook="admin-household-retry"
+                  busy={operatorHouseholdsRetryLoading}
+                  style={{ alignSelf: 'flex-start' }}
+                  onPress={() => { void loadOperatorHouseholds({ retry: true }); }}
                 >
                   <span className="admin-household-retry-label-stack">
                     <span
@@ -280,7 +281,9 @@ export function HouseholdsPage() {
                       className="admin-household-retry-label-busy"
                       aria-hidden={operatorHouseholdsRetryLoading ? undefined : true}
                     >
-                      <Loader size={14} color="currentColor" aria-hidden />
+                      <span className="admin-household-retry-spinner" aria-hidden="true">
+                        <Loader size={14} ink="currentColor" />
+                      </span>
                       Trying again…
                     </span>
                   </span>
@@ -297,7 +300,7 @@ export function HouseholdsPage() {
               <li key={row.id}>
                 <Stack gap="xs">
                   <Group gap="xs" wrap="wrap">
-                    <Text fw={600} className="admin-household-name">{row.name}</Text>
+                    <Text fw={600} webHook="admin-household-name">{row.name}</Text>
                     {householdStatusBadges(row)}
                     <Text size="sm" c="dimmed">{formatOperatorHouseholdRestockLabel(row.restockMode)}</Text>
                     <Text size="sm" c="dimmed">{formatOperatorHouseholdCreated(row.createdAt)}</Text>
@@ -307,19 +310,19 @@ export function HouseholdsPage() {
               </li>
             ))}
           </ul>
-        </Paper>
+        </Card>
       )}
 
       {operator && (
-        <Paper withBorder p="md" radius="md" className="household-card" component="section" aria-labelledby="operator-invite-heading">
+        <Card surface="paper" withBorder padding="md" radius="md" webHook="household-card" role="region" aria-labelledby="operator-invite-heading">
           <Title id="operator-invite-heading" order={3}>Invite someone else to start a household</Title>
           <Text mt="sm">Create a one-time invite link to send to someone else so they can start their own household.</Text>
           <Button
-            type="button"
             variant="default"
             mt="sm"
+            style={{ alignSelf: 'flex-start' }}
             loading={operatorInviteLoading}
-            onClick={() => { void createOperatorInvite(); }}
+            onPress={() => { void createOperatorInvite(); }}
           >
             Create a start-household invite
           </Button>
@@ -327,12 +330,12 @@ export function HouseholdsPage() {
           {operatorInviteUrl !== '' && (
             <Group gap="xs" mt="sm" wrap="wrap">
               <Text role="status">Invite link: {operatorInviteUrl}</Text>
-              <Button size="compact-sm" variant="default" onClick={() => copyLink(operatorInviteUrl)}>
+              <Button size="compact-sm" variant="default" onPress={() => copyLink(operatorInviteUrl)}>
                 Copy link
               </Button>
             </Group>
           )}
-        </Paper>
+        </Card>
       )}
     </Stack>
   );

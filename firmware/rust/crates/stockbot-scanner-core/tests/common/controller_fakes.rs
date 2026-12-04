@@ -4,11 +4,10 @@ use std::rc::Rc;
 
 use serde_json::Value;
 use stockbot_scanner_core::{
-    build_batch_scans_request_json, build_heartbeat_request_json, AudioCue, BacklightLevel,
-    CaptivePortalHal, CaptivePortalSubmission, DeviceClient, DisplayBands, DisplayHal, FeedbackHal,
-    HeartbeatParsed, HttpCallResult, NvsConfig, NvsStore, PairCompleteParsed,
-    ParsedDeviceScanResponse, PowerHal, PowerStatus, RingScanRecord, ScanLine, ScannerHal,
-    WifiStationHal,
+    build_batch_scans_request_json, AudioCue, BacklightLevel, CaptivePortalHal,
+    CaptivePortalSubmission, DeviceClient, DisplayBands, DisplayHal, FeedbackHal, HeartbeatParsed,
+    HttpCallResult, NvsConfig, NvsStore, PairCompleteParsed, ParsedDeviceScanResponse, PowerHal,
+    PowerStatus, RingScanRecord, ScanLine, ScannerHal, WifiStationHal,
 };
 
 #[derive(Default)]
@@ -16,6 +15,8 @@ pub struct MockScanner {
     pub one_d_calls: u32,
     pub one_d_enabled: bool,
     pub continuous: bool,
+    /// Every `set_continuous_mode` argument, in call order.
+    pub continuous_calls: Vec<bool>,
 }
 
 impl ScannerHal for MockScanner {
@@ -30,6 +31,7 @@ impl ScannerHal for MockScanner {
 
     fn set_continuous_mode(&mut self, enabled: bool) {
         self.continuous = enabled;
+        self.continuous_calls.push(enabled);
     }
 }
 
@@ -98,6 +100,8 @@ pub struct MockNvs {
     pub factory_reset_calls: u32,
     pub stockbot_strings: HashMap<String, String>,
     pub stockbot_u32s: HashMap<String, u32>,
+    /// When set, `save` leaves the stored config untouched and returns false.
+    pub fail_saves: bool,
 }
 
 impl NvsStore for MockNvs {
@@ -107,6 +111,9 @@ impl NvsStore for MockNvs {
     }
 
     fn save(&mut self, cfg: &NvsConfig) -> bool {
+        if self.fail_saves {
+            return false;
+        }
         self.cfg = cfg.clone();
         true
     }
@@ -124,9 +131,10 @@ impl NvsStore for MockNvs {
         self.stockbot_strings.get(key).cloned()
     }
 
-    fn stockbot_set_str(&mut self, key: &str, value: &str) {
+    fn stockbot_set_str(&mut self, key: &str, value: &str) -> bool {
         self.stockbot_strings
             .insert(key.to_owned(), value.to_owned());
+        true
     }
 
     fn stockbot_remove(&mut self, key: &str) {
@@ -243,6 +251,10 @@ pub struct MockClient {
     pub pair_queue: VecDeque<MockHttpScriptEntry>,
     pub scan_queue: VecDeque<MockHttpScriptEntry>,
     pub hb_queue: VecDeque<MockHttpScriptEntry>,
+    /// Scripted `rotate_token` results; an empty queue answers with a transport failure.
+    pub rotate_queue: VecDeque<HttpCallResult>,
+    /// The bearer token the client held at each `rotate_token` call.
+    pub rotate_call_tokens: Vec<String>,
     pub now_ms: u64,
     pub http_log: Vec<HttpRequestRecord>,
     pub last_send_barcode: String,
@@ -437,7 +449,20 @@ impl DeviceClient for MockClient {
         self.last_flush_boot = boot_id.to_owned();
         self.last_flush_now_ms = now_ms;
         self.last_flush_body = build_batch_scans_request_json(batch, boot_id, now_ms);
-        let scripted = self.pop_scan();
+        let mut scripted = self.pop_scan();
+        if scripted.result.body == "__ack_all__" {
+            let results = batch
+                .iter()
+                .map(|record| {
+                    format!(
+                        r#"{{"id":"{}","status":"created"}}"#,
+                        stockbot_scanner_core::c_str_from_fixed(&record.client_scan_id)
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join(",");
+            scripted.result.body = format!(r#"{{"results":[{results}]}}"#);
+        }
         *out = scripted.scan_body;
         self.log_http("flush", &scripted.result);
         scripted.result
@@ -451,18 +476,21 @@ impl DeviceClient for MockClient {
         queued: usize,
         battery_pct: i32,
         charging: bool,
+        diagnostics: &[stockbot_scanner_core::diagnostics::DiagnosticEvent],
         out: &mut HeartbeatParsed,
     ) -> HttpCallResult {
         self.send_heartbeat_calls += 1;
-        self.last_heartbeat_body = build_heartbeat_request_json(
-            hub_version,
-            boot_id,
-            uptime_s,
-            queued,
-            battery_pct,
-            charging,
-            true,
-        );
+        self.last_heartbeat_body =
+            stockbot_scanner_core::build_heartbeat_request_json_with_diagnostics(
+                hub_version,
+                boot_id,
+                uptime_s,
+                queued,
+                battery_pct,
+                charging,
+                true,
+                diagnostics,
+            );
         let scripted = self.pop_hb();
         if !stockbot_scanner_core::parse_heartbeat_response_json(
             scripted.result.http_status,
@@ -473,6 +501,13 @@ impl DeviceClient for MockClient {
         }
         self.log_http("heartbeat", &scripted.result);
         scripted.result
+    }
+
+    fn rotate_token(&mut self) -> HttpCallResult {
+        self.rotate_call_tokens.push(self.token.clone());
+        let result = self.rotate_queue.pop_front().unwrap_or_default();
+        self.log_http("rotate", &result);
+        result
     }
 }
 
@@ -532,6 +567,7 @@ impl DeviceClient for SharedMockClient {
         queued: usize,
         battery_pct: i32,
         charging: bool,
+        diagnostics: &[stockbot_scanner_core::diagnostics::DiagnosticEvent],
         out: &mut HeartbeatParsed,
     ) -> HttpCallResult {
         self.0.borrow_mut().send_heartbeat(
@@ -541,8 +577,13 @@ impl DeviceClient for SharedMockClient {
             queued,
             battery_pct,
             charging,
+            diagnostics,
             out,
         )
+    }
+
+    fn rotate_token(&mut self) -> HttpCallResult {
+        self.0.borrow_mut().rotate_token()
     }
 }
 
@@ -569,8 +610,8 @@ impl NvsStore for SharedMockNvs {
         self.0.borrow().stockbot_get_str(key)
     }
 
-    fn stockbot_set_str(&mut self, key: &str, value: &str) {
-        self.0.borrow_mut().stockbot_set_str(key, value);
+    fn stockbot_set_str(&mut self, key: &str, value: &str) -> bool {
+        self.0.borrow_mut().stockbot_set_str(key, value)
     }
 
     fn stockbot_remove(&mut self, key: &str) {

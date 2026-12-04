@@ -124,13 +124,14 @@ export function resolveWallBarcodeSettings(
   devices: Pick<Device, 'kind' | 'revokedAt' | 'inactivityRevertSeconds' | 'defaultDirection'>[],
 ): WallBarcodeSettings {
   const scanners = devices.filter((row) => row.kind === 'esp32_scanner' && row.revokedAt == null);
-  if (scanners.length === 0) return defaultWallBarcodeSettings();
+  const [firstScanner, ...otherScanners] = scanners;
+  if (firstScanner === undefined) return defaultWallBarcodeSettings();
   const settingsFor = (row: (typeof scanners)[number]): WallBarcodeSettings => ({
     inactivityRevertSeconds: row.inactivityRevertSeconds ?? 300,
     defaultDirection: row.defaultDirection ?? 'stock_out',
   });
-  if (scanners.length === 1) return settingsFor(scanners[0]);
-  const first = settingsFor(scanners[0]);
+  if (otherScanners.length === 0) return settingsFor(firstScanner);
+  const first = settingsFor(firstScanner);
   const allMatch = scanners.every((row) => {
     const next = settingsFor(row);
     return next.inactivityRevertSeconds === first.inactivityRevertSeconds

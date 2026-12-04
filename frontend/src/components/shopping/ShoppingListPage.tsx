@@ -1,22 +1,30 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { HOUSEHOLD_SWITCH_EVENT } from '../household/liveHints';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import {
   ActionIcon,
   Alert,
   Anchor,
   Badge,
   Button,
+  Collapse,
   Group,
   Loader,
   Menu,
-  NativeSelect,
-  NumberInput,
+  Form,
+  MenuItem,
+  NumberInput as SharedNumberInput,
+  Select as SharedSelect,
   Stack,
   Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
   Text,
   Title,
-} from '@mantine/core';
+} from '@stockbot/ui/primitives';
 import {
   addShoppingListItem,
   clearItemDeal,
@@ -26,6 +34,7 @@ import {
   getInventoryList,
   getRestock,
   getShoppingList,
+  getShoppingListStatus,
   previewCategoryTarget,
   setCategoryTarget,
   setItemTarget,
@@ -37,10 +46,20 @@ import {
   swapShoppingLine,
   saveItemDeal,
   setShoppingListAdjustment,
+  setGroupTarget,
+  listGroups,
+  currentAuthSession,
 } from '../../api/client';
 import type { ProviderListEntry } from '@stockbot/shared/providerList';
 import { krogerDisabledOnProviderList, providerListEntries } from '@stockbot/shared/providerList';
-import type { InventoryItem, ShoppingListEntry } from '@stockbot/shared/types';
+import type { InGroupErrorMembers, InventoryItem, ProductGroup, ShoppingListEntry, ShoppingListEntryW3, ShoppingListStatusResponse } from '@stockbot/shared/types';
+import { restockItemIsGrouped } from '../groups/groupedProductGoal';
+import { groupTargetForUndo } from '../groups/groupGoalModel';
+import { groupGoalCopy } from '../groups/groupGoalCopy';
+import { ShoppingListEditedTag } from './ShoppingListEditedTag';
+import { InGroupInlineAlert } from '../groups/InGroupInlineAlert';
+import { ApiError } from '../../api/client';
+import { eventText } from '../../api/eventPayload';
 import type { RestockSnapshot } from '../../restock/types';
 import { restockCopy } from '../../restock/copy';
 import { StopDialog } from '../restock/StopDialog';
@@ -49,6 +68,12 @@ import { showUndo } from '../restock/undo';
 import type { RestockPreview, RestockTarget } from '../../restock/types';
 import { ruleLabel } from '../groups/copy';
 import { TripBuyPicker, SWAP_ERROR } from './TripBuyPicker';
+import { ChangeAmountWithSkipConfirm } from './ChangeAmountWithSkipConfirm';
+import { ZeroForTripStatusBlock } from './ZeroForTripStatusBlock';
+import { ZERO_FOR_TRIP_DONT_RESTOCK_ERROR, ZERO_FOR_TRIP_DONT_RESTOCK_UNDO_DETAIL, zeroForTripDisplayName } from '@stockbot/shared/zeroForTripCopy';
+import type { RestockNudgeTarget } from '@stockbot/shared/zeroForTripNudge';
+import { zeroForTripActorRole } from './zeroForTripActorRole';
+import { shoppingListHasRestockRow } from '@stockbot/shared/shoppingRestockGate';
 import { useCredentialsRevision } from '../../credentialsRefresh';
 import { stockState } from '../../stockState';
 import { ProviderPanel } from './ProviderPanel';
@@ -66,13 +91,18 @@ import {
 const requestErrorMessage = (error: unknown, fallback: string) =>
   inlineFailure(error, fallback) ?? '';
 
+const formGap = { gap: 10 };
+const fitContent = { alignSelf: 'flex-start' } as const;
+
 export const ShoppingListPage = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const [entries, setEntries] = useState<ShoppingListEntry[]>([]);
   const [providers, setProviders] = useState<ProviderListEntry[]>([]);
   const [inventory, setInventory] = useState<InventoryItem[]>([]);
   const [restock, setRestock] = useState<RestockSnapshot | null>(null);
+  const [groups, setGroups] = useState<ProductGroup[]>([]);
   const [editorId, setEditorId] = useState('');
+  const [targetInGroup, setTargetInGroup] = useState<InGroupErrorMembers | null>(null);
   const [preview, setPreview] = useState<RestockPreview | null>(null);
   const [pendingCategory, setPendingCategory] = useState('');
   const [selectedItemId, setSelectedItemId] = useState('');
@@ -88,6 +118,14 @@ export const ShoppingListPage = () => {
   const [swapErrorByLine, setSwapErrorByLine] = useState<Record<string, string>>({});
   const [krogerNotice, setKrogerNotice] = useState('');
   const [krogerNoticeIsError, setKrogerNoticeIsError] = useState(false);
+  const [listStatus, setListStatus] = useState<ShoppingListStatusResponse | null>(null);
+  const [notOnListOpen, setNotOnListOpen] = useState(false);
+  const [inlineSkipConfirm, setInlineSkipConfirm] = useState<Record<string, boolean>>({});
+  const [nudgeLoadingKey, setNudgeLoadingKey] = useState<string | null>(null);
+  const [nudgeErrorByRow, setNudgeErrorByRow] = useState<Record<string, string>>({});
+  const [offline, setOffline] = useState(
+    typeof navigator !== 'undefined' ? !navigator.onLine : false,
+  );
   const [storeCanConnect, setStoreCanConnect] = useState(true);
   const [linkedStoreName, setLinkedStoreName] = useState<string | null>(null);
   const connectNoticeCtx = useMemo(() => storeNameCtx(linkedStoreName), [linkedStoreName]);
@@ -123,10 +161,14 @@ export const ShoppingListPage = () => {
     const providerList = await listProviders();
     const providerRows = providerListEntries(providerList);
     const target = providerRows.find((row) => row.credentialsConfigured) ?? providerRows[0];
-    const [shoppingEntries, inventoryItems, snapshot, storesResult] = await Promise.all([
+    const statusPromise = target?.id
+      ? getShoppingListStatus(target.id).catch(() => null)
+      : Promise.resolve(null);
+    const [shoppingEntries, inventoryItems, snapshot, status, storesResult] = await Promise.all([
       getShoppingList(target?.id),
       getInventoryList(),
       getRestock().catch(() => null),
+      statusPromise,
       listStores()
         .then((stores) => ({ ok: true as const, stores }))
         .catch(() => ({ ok: false as const })),
@@ -140,6 +182,21 @@ export const ShoppingListPage = () => {
     setEntries(shoppingEntries);
     setInventory(inventoryItems);
     setRestock(snapshot);
+    setListStatus(status !== null && typeof status === 'object' && !Array.isArray(status) ? status : null);
+    void listGroups()
+      .then((data) => setGroups(Array.isArray(data) ? data : []))
+      .catch(() => setGroups([]));
+  }, []);
+
+  useEffect(() => {
+    const onOnline = () => setOffline(false);
+    const onOffline = () => setOffline(true);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
   }, []);
 
   const loadShoppingList = useCallback(async () => {
@@ -177,7 +234,7 @@ export const ShoppingListPage = () => {
       source.addEventListener('hint', (event) => {
         let hint: { type?: string };
         try {
-          hint = JSON.parse((event as MessageEvent).data) as { type?: string };
+          hint = JSON.parse(eventText(event)) as { type?: string };
         } catch {
           return;
         }
@@ -226,11 +283,76 @@ export const ShoppingListPage = () => {
     setError('');
     try {
       await setShoppingListAdjustment(entry.id, entry.provider || targetProvider.id, nextQuantity);
-      await loadShoppingList();
+      if (nextQuantity === 0) {
+        setInlineSkipConfirm((prev) => ({ ...prev, [entry.id]: true }));
+      } else {
+        setInlineSkipConfirm((prev) => {
+          const next = { ...prev };
+          delete next[entry.id];
+          return next;
+        });
+      }
+      await refresh();
     } catch (requestError) {
       setError(requestErrorMessage(requestError, 'Unable to save the quantity adjustment.'));
     }
   };
+
+  const zeroAdjustmentEntryIds = useMemo(
+    () => new Set(entries.filter((row) => row.id !== '' && row.adjustment === 0).map((row) => row.id)),
+    [entries],
+  );
+  const zeroForTripOffList = useMemo(
+    () => listStatus?.offList?.filter((row) => {
+      if (row.offListReason !== 'zero_for_trip') return false;
+      const entryId = row.zeroForTrip?.entryId;
+      return entryId == null || entryId === '' || !zeroAdjustmentEntryIds.has(entryId);
+    }) ?? [],
+    [listStatus, zeroAdjustmentEntryIds],
+  );
+
+  const inlineSkipVisible = useCallback(
+    (entry: ShoppingListEntry) => entry.adjustment === 0 || Boolean(inlineSkipConfirm[entry.id]),
+    [inlineSkipConfirm],
+  );
+
+  const runDontRestockNudge = useCallback(async (line: RestockNudgeTarget, rowKey: string) => {
+    if (offline || nudgeLoadingKey !== null) return;
+    setNudgeLoadingKey(rowKey);
+    setNudgeErrorByRow((prev) => {
+      const next = { ...prev };
+      delete next[rowKey];
+      return next;
+    });
+    const productName = zeroForTripDisplayName(line.productName);
+    const groupName = line.groupName?.trim();
+    try {
+      if (line.groupId != null && line.groupId !== '' && groupName) {
+        const group = groups.find((entry) => entry.id === line.groupId);
+        const previous = group ? groupTargetForUndo(group) : { clear: true };
+        const version = group?.version ?? '';
+        await setGroupTarget(line.groupId, version === '' ? { dontRestock: true } : { dontRestock: true, expectedVersion: version });
+        showUndo(groupName, ZERO_FOR_TRIP_DONT_RESTOCK_UNDO_DETAIL, () => {
+          void setGroupTarget(line.groupId!, previous).then(() => refresh());
+        });
+      } else if (line.itemId != null && line.itemId !== '') {
+        const result = await dontRestockItem(line.itemId);
+        showUndo(result.title ?? productName, result.detail, () => {
+          void (result.previous ? setItemTarget(line.itemId!, result.previous) : clearItemTarget(line.itemId!)).then(() => refresh());
+        });
+      }
+      await refresh();
+    } catch {
+      setNudgeErrorByRow((prev) => ({ ...prev, [rowKey]: ZERO_FOR_TRIP_DONT_RESTOCK_ERROR }));
+    } finally {
+      setNudgeLoadingKey(null);
+    }
+  }, [offline, nudgeLoadingKey, refresh, groups]);
+
+  const groupTargets = useMemo(
+    () => groups.map((group) => ({ id: group.id, target: group.target })),
+    [groups],
+  );
 
   const inventoryByItemId = useMemo(
     () => new Map(inventory.map((inventoryItem) => [inventoryItem.item.id, inventoryItem])),
@@ -243,7 +365,7 @@ export const ShoppingListPage = () => {
     })),
     [inventory],
   );
-  const showDecisions = decisionsOpen || entries.length > 0;
+  const showDecisions = decisionsOpen || entries.length > 0 || zeroForTripOffList.length > 0;
   const listAction = entries.length > 0 ? 'Update the list' : 'Build the list';
   const manualQuantity = typeof quantity === 'number' ? quantity : Number(quantity);
   const manualQuantityIsValid = quantity !== '' && Number.isInteger(manualQuantity) && manualQuantity >= 1;
@@ -342,15 +464,15 @@ export const ShoppingListPage = () => {
   };
 
   return (
-    <Stack gap="sm" className="page-wide">
+    <Stack gap="sm" webHook="page-wide">
       <div className="shopping-toolbar">
-        <Title order={1} size="h3" className="shopping-toolbar-title">Shopping plan</Title>
+        <Title order={1} size="h3" webHook="shopping-toolbar-title">Shopping plan</Title>
         <div className="shopping-toolbar-actions">
           <Button
-            className="shopping-fill"
+            webHook="shopping-fill"
             loading={filling}
             disabled={loading}
-            onClick={() => void fillCart()}
+            onPress={() => void fillCart()}
           >
             {listAction}
           </Button>
@@ -373,16 +495,18 @@ export const ShoppingListPage = () => {
         connectNoticeCtx={connectNoticeCtx}
       />
       {!loading && showDecisions && (
-        <Alert className="page-cluster" variant="light" color="teal" title="Note a sale">
-          <Group align="end" gap="xs" wrap="wrap">
-            <NativeSelect
+        <Alert webHook="page-cluster" variant="light" color="teal" title="Note a sale">
+          <Group align="flex-end" gap="xs" wrap="wrap">
+            <SharedSelect
               size="xs"
               label="Brand on sale"
-              value={saleItemId}
-              onChange={(event) => setSaleItemId(event.currentTarget.value)}
-              data={[{ value: '', label: 'Choose a brand' }, ...saleBrands]}
+              value={saleItemId === '' ? null : saleItemId}
+              onChange={(value) => setSaleItemId(value ?? '')}
+              placeholder="Choose a brand"
+              allowDeselect
+              data={saleBrands}
             />
-            <NumberInput
+            <SharedNumberInput
               size="xs"
               label="Sale price in cents"
               min={0}
@@ -390,42 +514,38 @@ export const ShoppingListPage = () => {
               allowDecimal={false}
               value={salePrice}
               onChange={setSalePrice}
-              w={160}
+              style={{ width: 160 }}
             />
-            <Button size="xs" variant="light" disabled={saleItemId === '' || !salePriceIsValid} onClick={() => void noteSale()}>
+            <Button size="xs" variant="light" disabled={saleItemId === '' || !salePriceIsValid} onPress={() => void noteSale()}>
               Note sale
             </Button>
             <Button
               size="xs"
               variant="default"
               disabled={saleItemId === ''}
-              onClick={() => void clearSale()}
+              onPress={() => void clearSale()}
             >
               Clear sale
             </Button>
           </Group>
         </Alert>
       )}
-      {showDecisions && <Stack className="page-cluster" component="form" gap="xs" onSubmit={(event) => {
-        event.preventDefault();
-        void addManualItem();
-      }}>
+      {showDecisions && <Form webHook="page-cluster" style={formGap} onSubmit={() => void addManualItem()}>
         <Title order={2} size="h5">Add an item</Title>
-        <Group align="end" gap="xs" wrap="wrap">
-          <NativeSelect
+        <Group align="flex-end" gap="xs" wrap="wrap">
+          <SharedSelect
             size="xs"
             label="Pantry item"
-            value={selectedItemId}
-            onChange={(event) => setSelectedItemId(event.currentTarget.value)}
-            data={[
-              { value: '', label: 'Choose an item' },
-              ...inventory.map((inventoryItem) => ({
-                value: inventoryItem.item.id,
-                label: inventoryItem.item.product.name,
-              })),
-            ]}
+            value={selectedItemId === '' ? null : selectedItemId}
+            onChange={(value) => setSelectedItemId(value ?? '')}
+            placeholder="Choose an item"
+            allowDeselect
+            data={inventory.map((inventoryItem) => ({
+              value: inventoryItem.item.id,
+              label: inventoryItem.item.product.name,
+            }))}
           />
-          <NumberInput
+          <SharedNumberInput
             size="xs"
             label="Quantity"
             min={1}
@@ -433,18 +553,18 @@ export const ShoppingListPage = () => {
             allowDecimal={false}
             value={quantity}
             onChange={setQuantity}
-            w={100}
+            style={{ width: 100 }}
           />
           <Button
             size="xs"
-            type="submit"
+            submit
             loading={saving}
             disabled={selectedItemId === '' || !manualQuantityIsValid}
           >
             Add to shopping list
           </Button>
         </Group>
-      </Stack>}
+      </Form>}
       {loading && <Loader aria-label="Loading shopping plan" />}
       {krogerNotice !== '' && (
         <Alert
@@ -460,31 +580,43 @@ export const ShoppingListPage = () => {
           {error}
         </Alert>
       )}
-      {!loading && showDecisions && entries.length > 0 && (
+      {!loading && showDecisions && (entries.length > 0 || zeroForTripOffList.length > 0) && (
         <div className="shopping-entries-scroll">
-          <Table className="shopping-entries" aria-label="Shopping plan entries">
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>Item</Table.Th>
-                <Table.Th>Quantity</Table.Th>
-                <Table.Th>Source</Table.Th>
-                <Table.Th>Actions</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
+          {entries.length > 0 && (
+          <Table webHook="shopping-entries" aria-label="Shopping plan entries">
+            <TableHead>
+              <TableRow>
+                <TableHeader>Item</TableHeader>
+                <TableHeader>Quantity</TableHeader>
+                <TableHeader>Source</TableHeader>
+                <TableHeader>Actions</TableHeader>
+              </TableRow>
+            </TableHead>
+            <TableBody>
               {entries.map((entry) => {
                 const inventoryItem = inventoryByItemId.get(entry.itemId);
                 const productName = inventoryItem?.item.product.name ?? `Item ${entry.itemId}`;
                 const title = entry.group ? entry.group.name : productName;
                 const unit = inventoryItem?.item.product.unitOfMeasure ?? 'units';
+                const restockRow = restock?.items.find((item) => item.itemId === entry.itemId);
+                const groupedLine = Boolean(entry.group) || (restockRow != null && restockItemIsGrouped(restockRow));
+                const groupSettingsId = entry.group?.id ?? restockRow?.groupId;
                 return (
-                  <Table.Tr key={entry.id === '' ? `auto-${entry.itemId}` : entry.id}>
-                    <Table.Td>
+                  <TableRow key={entry.id === '' ? `auto-${entry.itemId}` : entry.id}>
+                    <TableCell>
                       <Stack gap={2}>
-                        <Text fw={600}>{title}</Text>
+                        <Group gap="xs" align="center">
+                          <Text fw={600}>{title}</Text>
+                          {(entry as ShoppingListEntryW3).touched && (entry as ShoppingListEntryW3).edited && (
+                            <ShoppingListEditedTag
+                              edited={(entry as ShoppingListEntryW3).edited!}
+                              session={currentAuthSession()}
+                            />
+                          )}
+                        </Group>
                         {entry.group && <Text size="sm">{productName}</Text>}
                         {entry.group && (
-                          <Badge variant="light" color={entry.group.ruleConfirmed ? undefined : 'yellow'} w="fit-content">
+                          <Badge variant="light" color={entry.group.ruleConfirmed ? undefined : 'yellow'} style={fitContent}>
                             {entry.group.ruleConfirmed ? ruleLabel(entry.group.rule) : 'Pick a rule'}
                           </Badge>
                         )}
@@ -501,108 +633,199 @@ export const ShoppingListPage = () => {
                           />
                         )}
                       </Stack>
-                    </Table.Td>
-                    <Table.Td data-label="Quantity">
+                    </TableCell>
+                    <TableCell dataLabel="Quantity">
                       <Stack gap={4}>
                         <Text>{entry.quantity} {unit}</Text>
                         {entry.adjustment !== undefined && entry.computedQuantity !== undefined && (
                           <Text size="sm" c="dimmed">Computed {entry.computedQuantity} {unit}</Text>
                         )}
                         {entry.id !== '' && targetProvider !== null && (
-                          <NumberInput
-                            size="xs"
-                            aria-label={`Provision quantity for ${productName}`}
-                            min={0}
-                            max={999}
-                            step={1}
-                            allowDecimal={false}
-                            defaultValue={entry.quantity}
-                            key={`${entry.id}-${entry.quantity}`}
-                            onBlur={(event) => void changeAdjustment(entry, event.currentTarget.value)}
-                            w={120}
+                          <ChangeAmountWithSkipConfirm
+                            entryId={entry.id}
+                            productName={productName}
+                            line={{
+                              itemId: entry.itemId,
+                              groupId: entry.group?.id,
+                              productName,
+                              groupName: entry.group?.name,
+                            }}
+                            restock={restock}
+                            groups={groupTargets}
+                            defaultQuantity={entry.quantity}
+                            inputKey={`${entry.id}-${entry.quantity}-${inlineSkipVisible(entry)}`}
+                            showInlineConfirm={inlineSkipVisible(entry)}
+                            onBlurSave={(value) => void changeAdjustment(entry, value)}
+                            nudge={{
+                              offline,
+                              loading: nudgeLoadingKey === entry.id,
+                              error: nudgeErrorByRow[entry.id] ?? '',
+                              onDontRestock: () => void runDontRestockNudge({
+                                itemId: entry.itemId,
+                                groupId: entry.group?.id,
+                                productName,
+                                groupName: entry.group?.name,
+                              }, entry.id),
+                            }}
                           />
                         )}
                         {entry.basis && (
-                          <Text
-                            size="xs"
-                            className={`stock-note stock-note--${stockState(entry.basis.instanceCount, entry.basis.instanceCount > 0)}`}
-                          >
-                            {`${entry.basis.instanceCount} on hand`}
-                            {restock?.items.find((item) => item.itemId === entry.itemId)?.rowSource
-                              ? ` · ${restock.items.find((item) => item.itemId === entry.itemId)?.rowSource}`
-                              : ''}
+                          <Text size="xs">
+                            <span className={`stock-note stock-note--${stockState(entry.basis.instanceCount, entry.basis.instanceCount > 0)}`}>
+                              {`${entry.basis.instanceCount} on hand`}
+                              {restock?.items.find((item) => item.itemId === entry.itemId)?.rowSource
+                                ? ` · ${restock.items.find((item) => item.itemId === entry.itemId)?.rowSource}`
+                                : ''}
+                            </span>
                           </Text>
                         )}
                       </Stack>
-                    </Table.Td>
-                    <Table.Td data-label="Source"><Badge variant="light">{entry.source === 'auto' ? 'Derived' : 'Manual'}</Badge></Table.Td>
-                    <Table.Td data-label="Actions">
+                    </TableCell>
+                    <TableCell dataLabel="Source"><Badge variant="light">{entry.source === 'auto' ? 'Derived' : 'Manual'}</Badge></TableCell>
+                    <TableCell dataLabel="Actions">
                       {entry.id === '' ? (
                         <Text size="sm" c="dimmed">Updates when inventory changes</Text>
                       ) : (
                         <Group gap="xs">
-                          {restock?.items.some((item) => item.itemId === entry.itemId) && (
-                            <Menu position="bottom-end">
-                              <Menu.Target>
-                                <ActionIcon variant="subtle" aria-label={`Actions for ${productName}`}>⋮</ActionIcon>
-                              </Menu.Target>
-                              <Menu.Dropdown>
-                                <Menu.Item onClick={() => setEditorId(entry.itemId)}>Change target…</Menu.Item>
-                                <Menu.Item onClick={() => {
-                                  const view = restock.items.find((item) => item.itemId === entry.itemId);
-                                  if (!view) return;
-                                  void dontRestockItem(view.itemId).then((result) => {
-                                    showUndo(result.title, result.detail, () => {
-                                      void (result.previous ? setItemTarget(view.itemId, result.previous) : clearItemTarget(view.itemId)).then(() => refresh());
-                                    });
-                                    void refresh();
-                                  });
-                                }}
+                          {restock !== null && shoppingListHasRestockRow({ itemId: entry.itemId }, restock)
+                            ? (() => {
+                              const snapshot = restock;
+                              const row = snapshot.items.find((item) => item.itemId === entry.itemId);
+                              const category = row?.categories[0];
+                              return (
+                                <Menu
+                                  position="bottom-end"
+                                  target={(props) => (
+                                    <ActionIcon {...props} variant="subtle" aria-label={`Actions for ${productName}`}>
+                                      <Text span aria-hidden>⋮</Text>
+                                    </ActionIcon>
+                                  )}
                                 >
-                                  {`Don't restock ${productName}`}
-                                </Menu.Item>
-                                {restock.items.find((item) => item.itemId === entry.itemId)?.categories[0] && (
-                                  <Menu.Item onClick={() => {
-                                    const category = restock.items.find((item) => item.itemId === entry.itemId)?.categories[0];
-                                    if (!category) return;
-                                    void previewCategoryTarget(category.id, { kind: 'months', value: 0 }).then((next) => {
-                                      setPendingCategory(category.id);
-                                      setPreview(next);
-                                    });
-                                  }}
-                                  >
-                                    {`Don't restock ${restock.items.find((item) => item.itemId === entry.itemId)?.categories[0]?.name}…`}
-                                  </Menu.Item>
-                                )}
-                              </Menu.Dropdown>
-                            </Menu>
-                          )}
-                          <Button size="xs" onClick={() => void updateEntry(entry, 'purchase')}>
+                                    {groupedLine && groupSettingsId ? (
+                                      <MenuItem to={`/groups/${groupSettingsId}#keep`}>
+                                        {groupGoalCopy.openGroupSettings}
+                                      </MenuItem>
+                                    ) : (
+                                      <MenuItem onPress={() => setEditorId(entry.itemId)}>Change target…</MenuItem>
+                                    )}
+                                    <MenuItem onPress={() => {
+                                      if (row == null) return;
+                                      void dontRestockItem(row.itemId).then((result) => {
+                                        showUndo(result.title, result.detail, () => {
+                                          void (result.previous ? setItemTarget(row.itemId, result.previous) : clearItemTarget(row.itemId)).then(() => refresh());
+                                        });
+                                        void refresh();
+                                      });
+                                    }}
+                                    >
+                                      {`Don't restock ${productName}`}
+                                    </MenuItem>
+                                    {category && (
+                                      <MenuItem onPress={() => {
+                                        void previewCategoryTarget(category.id, { kind: 'months', value: 0 }).then((next) => {
+                                          setPendingCategory(category.id);
+                                          setPreview(next);
+                                        });
+                                      }}
+                                      >
+                                        {`Don't restock ${category.name}…`}
+                                      </MenuItem>
+                                    )}
+                                </Menu>
+                              );
+                            })()
+                            : null}
+                          <Button size="xs" onPress={() => void updateEntry(entry, 'purchase')}>
                             Mark {productName} purchased
                           </Button>
                           <Button
                             size="xs"
                             color="red"
                             variant="light"
-                            className="shopping-row-remove"
-                            onClick={() => void updateEntry(entry, 'remove')}
+                            webHook="shopping-row-remove"
+                            onPress={() => void updateEntry(entry, 'remove')}
                           >
                             Remove {productName}
                           </Button>
                         </Group>
                       )}
-                    </Table.Td>
-                  </Table.Tr>
+                    </TableCell>
+                  </TableRow>
                 );
               })}
-            </Table.Tbody>
+            </TableBody>
           </Table>
+          )}
+          {zeroForTripOffList.length > 0 && (
+            <section className="shopping-not-on-list" aria-label="Not on the list">
+              <Button
+                variant="subtle"
+                webHook="shopping-not-on-list-toggle"
+                aria-expanded={notOnListOpen}
+                onPress={() => setNotOnListOpen((open) => !open)}
+              >
+                {`Not on the list (${zeroForTripOffList.length})`}
+              </Button>
+              <Collapse expanded={notOnListOpen}>
+                <Stack gap="md" webHook="shopping-not-on-list-rows">
+                  {zeroForTripOffList.map((row) => {
+                    const zft = row.zeroForTrip;
+                    const actorFields = {
+                      actorUserId: zft?.actorUserId,
+                      actorDisplayName: zft?.actorDisplayName,
+                      setAt: zft?.setAt,
+                      groupName: row.groupId ? row.name : undefined,
+                      actorRole: zeroForTripActorRole(zft?.actorUserId, currentAuthSession()),
+                    };
+                    const rowKey = row.id;
+                    const itemId = row.itemId ?? '';
+                    const lineTitle = zeroForTripDisplayName(row.name);
+                    const nudgeLine: RestockNudgeTarget = {
+                      itemId: row.itemId,
+                      groupId: row.groupId,
+                      productName: lineTitle,
+                      groupName: row.groupId ? row.name?.trim() || undefined : undefined,
+                    };
+                    const entryId = zft?.entryId ?? '';
+                    const providerId = zft?.providerId ?? targetProvider?.id ?? '';
+                    return (
+                      <article key={rowKey} className="shopping-not-on-list-row" data-row-key={rowKey}>
+                        <Text fw={600}>{lineTitle}</Text>
+                        <ZeroForTripStatusBlock
+                          row={row}
+                          actorFields={actorFields}
+                          restock={restock}
+                          groups={groupTargets}
+                          changeAmount={entryId !== '' && providerId !== '' ? {
+                            entryId,
+                            defaultQuantity: 0,
+                            inputKey: `offlist-${entryId}-${rowKey}`,
+                            productName: lineTitle,
+                            onBlurSave: (value) => {
+                              const provider = targetProvider?.id ?? providerId;
+                              void setShoppingListAdjustment(entryId, provider, typeof value === 'number' ? value : Number(value)).then(() => refresh());
+                            },
+                          } : undefined}
+                          nudge={(itemId !== '' || row.groupId) ? {
+                            offline,
+                            loading: nudgeLoadingKey === rowKey,
+                            error: nudgeErrorByRow[rowKey] ?? '',
+                            onDontRestock: () => void runDontRestockNudge(nudgeLine, rowKey),
+                          } : undefined}
+                        />
+                      </article>
+                    );
+                  })}
+                </Stack>
+              </Collapse>
+            </section>
+          )}
         </div>
       )}
       {restock && restock.notRestocked > 0 && (
         <Text size="sm" c="dimmed">
           {restockCopy.notRestocked(restock.notRestocked)}{' '}
-          <Anchor component={Link} to="/inventory?filter=restock">{restockCopy.review}</Anchor>
+          <Anchor to="/inventory?filter=restock">{restockCopy.review}</Anchor>
         </Text>
       )}
       <TargetEditor
@@ -610,12 +833,25 @@ export const ShoppingListPage = () => {
         sessionId={editorId}
         title="Restock target"
         initial={restock?.items.find((item) => item.itemId === editorId)?.target}
-        onClose={() => setEditorId('')}
+        onClose={() => {
+          setEditorId('');
+          setTargetInGroup(null);
+        }}
         onSave={async (target: RestockTarget) => {
-          await setItemTarget(editorId, target);
-          await refresh();
+          setTargetInGroup(null);
+          try {
+            await setItemTarget(editorId, target);
+            await refresh();
+          } catch (requestError) {
+            if (requestError instanceof ApiError && requestError.code === 'in_group' && requestError.inGroup) {
+              setTargetInGroup(requestError.inGroup);
+              throw requestError;
+            }
+            throw requestError;
+          }
         }}
       />
+      {targetInGroup && <InGroupInlineAlert members={targetInGroup} />}
       <StopDialog
         opened={preview !== null}
         preview={preview}

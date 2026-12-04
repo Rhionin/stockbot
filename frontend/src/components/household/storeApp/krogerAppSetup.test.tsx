@@ -593,8 +593,8 @@ describe('kroger app vitest mutants', () => {
     fireEvent.click(screen.getByRole('button', { name: krogerAppCopy.s6Test }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
     const putCall = fetchMock.mock.calls.find((call) => {
-      const init = call[1] as RequestInit | undefined;
-      return apiPath(call[0] as string) === `/api/households/${householdId}/kroger-app` && init?.method === 'PUT';
+      const init = call[1];
+      return apiPath(call[0]) === `/api/households/${householdId}/kroger-app` && init?.method === 'PUT';
     });
     expect(putCall).toBeDefined();
     expect(JSON.parse(String((putCall?.[1] as RequestInit).body))).toEqual({
@@ -804,7 +804,7 @@ describe('B11 kroger-app contract (merged #532)', () => {
     fireEvent.click(await screen.findByRole('button', { name: krogerAppCopy.menuMore }));
     fireEvent.click(screen.getByRole('menuitem', { name: krogerAppCopy.menuTest }));
     const notice = await screen.findByText(krogerAppCopy.errTooMany);
-    expect(notice).toHaveClass('store-app-note-unknown');
+    expect(notice).toHaveAttribute('data-ui', 'store-app-note-unknown');
     expect(screen.getByRole('button', { name: krogerAppCopy.menuTest })).not.toBeDisabled();
   });
 
@@ -1219,7 +1219,8 @@ describe('UX v5.3 GO blockers', () => {
     fireEvent.click(screen.getByRole('button', { name: krogerAppCopy.s6Test }));
     const status = await screen.findByText(krogerAppCopy.s6Ok);
     expect(status).toHaveAttribute('role', 'status');
-    await waitFor(() => expect(document.activeElement).toBe(status));
+    // The save re-renders step 7, so compare against the status line as it stands now.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByText(krogerAppCopy.s6Ok)));
   });
 
   it('T53 members do not see the unknown product access note', async () => {

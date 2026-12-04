@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { eventText } from '../../api/eventPayload';
 import { trackEventSource } from '../../telemetry/client';
-import { Alert, Button, Drawer, Group, Stack, Text, TextInput, Title, UnstyledButton } from '@mantine/core';
+import { Alert, Button, Drawer, Group, Stack, Text, TextInput, Title, UnstyledButton } from '@stockbot/ui/primitives';
 import {
   addItemCategory, clearItemTarget, createGroup, dontRestockItem, getInventoryList, getRestock, getSupplySettings,
   listGroups, listProducts, listSuggestions, removeItemCategory, rescanSuggestions, setItemTarget, stage1AuthActive,
@@ -195,7 +196,7 @@ export const InventoryPage = () => {
       eventSource = new EventSource('/api/events');
       trackEventSource(eventSource);
     eventSource.addEventListener('inventory', (message) => {
-      const inventoryItem = JSON.parse((message as MessageEvent).data) as InventoryItem;
+      const inventoryItem = JSON.parse(eventText(message)) as InventoryItem;
       const current = itemsRef.current;
       const touchesGroup = inventoryItem.group != null || current.some((item) =>
         item.group != null && item.item.productId === inventoryItem.item.productId);
@@ -208,7 +209,7 @@ export const InventoryPage = () => {
     eventSource.addEventListener('hint', (message) => {
       let hint: { type?: string };
       try {
-        hint = JSON.parse((message as MessageEvent).data) as { type?: string };
+        hint = JSON.parse(eventText(message)) as { type?: string };
       } catch {
         return;
       }
@@ -561,24 +562,24 @@ export const InventoryPage = () => {
   }, [loading, error, offlineLoad, rows, listView]);
 
   return (
-    <Stack gap="sm" className="page-wide bin-page shelf-page">
-      <Group className="page-cluster" justify="space-between" align="center" wrap="nowrap">
+    <Stack gap="sm" webHook="page-wide bin-page shelf-page">
+      <Group webHook="page-cluster" justify="space-between" align="center" wrap="nowrap">
         <Title id="inventory-heading" order={1} size="h3" tabIndex={-1}>Inventory</Title>
-        <Button size="xs" variant="default" onClick={() => setAddItemOpen(true)}>
+        <Button size="xs" variant="default" onPress={() => setAddItemOpen(true)}>
           {ADD_ITEM_BUTTON}
         </Button>
       </Group>
       {opening && <OpeningBanner onComplete={() => setOpening(false)} />}
-      <Group className="page-cluster" gap="xs" align="flex-end" wrap="nowrap">
+      <Group webHook="page-cluster" gap="xs" align="flex-end" wrap="nowrap">
         <TextInput
           size="xs"
           label="Search products or groups"
           placeholder="Search products or groups"
           value={searchQuery}
-          onChange={(event) => setSearchQuery(event.currentTarget.value)}
+          onChangeText={setSearchQuery}
           style={{ flex: 1 }}
         />
-        <Button size="xs" variant="default" className="shelf-select" onClick={() => {
+        <Button size="xs" variant="default" webHook="shelf-select" onPress={() => {
           if (selecting) {
             setSelecting(false);
             setChecked([]);
@@ -594,9 +595,9 @@ export const InventoryPage = () => {
         {chips.map((chip) => (
           <UnstyledButton
             key={chip.id}
-            className="bin-chip"
+            webHook="bin-chip"
             aria-pressed={filter === chip.id}
-            onClick={() => setFilter(chip.id)}
+            onPress={() => setFilter(chip.id)}
           >
             {chip.label}
             {chip.id === 'restock' && restock && restock.notRestocked > 0 ? ` ${restock.notRestocked}` : ''}
@@ -604,7 +605,7 @@ export const InventoryPage = () => {
         ))}
       </div>
       {filter === 'groups' && (
-        <Button size="sm" variant="default" className="suggestion-rescan" loading={scanning} onClick={() => void rescan()}>
+        <Button size="sm" variant="default" webHook="suggestion-rescan" loading={scanning} onPress={() => void rescan()}>
           Look for more groups
         </Button>
       )}
@@ -618,7 +619,7 @@ export const InventoryPage = () => {
       {!loading && filter === 'categories' && restock && (
         <Stack gap={0}>
           {restock.categories.map((category) => (
-            <UnstyledButton key={category.id} className="restock-row" onClick={() => navigate(`/inventory/categories/${category.id}`)}>
+            <UnstyledButton key={category.id} webHook="restock-row" onPress={() => navigate(`/inventory/categories/${category.id}`)}>
               <span className="name"><b>{category.name}</b><span>{`${category.items} items`}</span></span>
               <span className="value">{category.valueLabel}<span>{category.sourceLabel}</span></span>
             </UnstyledButton>
@@ -710,7 +711,6 @@ export const InventoryPage = () => {
       {(sheet || childOverlay === 'group') && (
         <AddToGroupSheet
           opened
-          zIndex={childOverlay === 'group' ? 400 : undefined}
           productId={childOverlay === 'group' ? (detailItem?.item.productId ?? sheet?.productId ?? '') : (sheet?.productId ?? '')}
           productName={childOverlay === 'group' ? (detailItem?.item.product.name ?? sheet?.name ?? '') : (sheet?.name ?? '')}
           fromGroupId={childOverlay === 'group' ? detailItem?.group?.id : sheet?.fromGroupId}
@@ -776,19 +776,9 @@ export const InventoryPage = () => {
         }}
         onQuietSaved={() => { void loadInventory(true); }}
       />
-      <Drawer.Root opened={reviewOpen} onClose={closeReview} position="right" size="md">
-        <Drawer.Overlay />
-        <Drawer.Content className="bin-page">
-          {/* A header element here is a second banner landmark beside the app bar. */}
-          <Drawer.Header component="div">
-            <Drawer.Title>Suggestions</Drawer.Title>
-            <Drawer.CloseButton aria-label="Close" />
-          </Drawer.Header>
-          <Drawer.Body>
-            <InboxPage embedded focusId={suggestionId} />
-          </Drawer.Body>
-        </Drawer.Content>
-      </Drawer.Root>
+      <Drawer opened={reviewOpen} onClose={closeReview} position="right" size="md" title="Suggestions" webHook="bin-page">
+        <InboxPage embedded focusId={suggestionId} />
+      </Drawer>
     </Stack>
   );
 };

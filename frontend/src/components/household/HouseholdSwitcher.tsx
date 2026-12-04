@@ -1,4 +1,4 @@
-import { Select } from '@mantine/core';
+import { Select } from '@stockbot/ui/primitives';
 import { useNavigate } from 'react-router-dom';
 import { switchHousehold } from '../../api/client';
 import { useHouseholdSession } from '../auth/householdSession';
@@ -40,16 +40,15 @@ export function HouseholdSwitcher() {
   const data = [...options, { value: OTHER_HOUSEHOLDS_VALUE, label: 'Other households…' }];
   return (
     <Select
-      className="household-switch"
+      webHook="household-switch"
       aria-label="Household"
       title={activeLabel}
       data={data}
       value={auth.activeHouseholdId}
-      allowDeselect={false}
       onChange={(value) => {
         if (!value) return;
         if (value === OTHER_HOUSEHOLDS_VALUE) {
-          navigate('/households');
+          void navigate('/households');
           return;
         }
         if (value === auth.activeHouseholdId) return;

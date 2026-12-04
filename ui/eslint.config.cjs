@@ -1,46 +1,25 @@
 const path = require('node:path');
 
-function resolveFromFrontendOrMobile(moduleName) {
-  for (const pkg of ['../mobile', '../frontend']) {
-    try {
-      return require(require.resolve(moduleName, {
-        paths: [path.join(__dirname, pkg)],
-      }));
-    } catch {
-      // try the other app install tree
-    }
-  }
-  throw new Error(
-    `${moduleName} is not installed; run npm ci in mobile/ or frontend/.`,
-  );
-}
-
-const tsParser = resolveFromFrontendOrMobile('@typescript-eslint/parser');
+// frontend/ lints this tree (npm run lint there) and owns the install and the
+// TypeScript lint policy, so this config spreads it rather than restating it.
+// The path is built at run time because this tree must not import frontend/
+// as code (src/importBoundary.test.ts). require() of an ES module needs
+// Node 22.12+; frontend/ requires Node 24.
+const { typedLint } = require(path.join(__dirname, '../frontend/eslint.typed.js'));
 
 /** @type {import('eslint').Linter.Config[]} */
 module.exports = [
   {
     ignores: ['node_modules/**'],
   },
+  ...typedLint,
   {
     files: ['**/*.{js,jsx,ts,tsx}'],
-    languageOptions: {
-      parser: tsParser,
-      parserOptions: {
-        ecmaVersion: 'latest',
-        sourceType: 'module',
-        ecmaFeatures: { jsx: true },
-      },
-    },
     rules: {
       'no-restricted-imports': ['error', {
         patterns: [
           {
             regex: '(^|/)frontend(/|$)',
-            message: '@stockbot/ui may only import @stockbot/shared from this repo.',
-          },
-          {
-            regex: '(^|/)mobile(/|$)',
             message: '@stockbot/ui may only import @stockbot/shared from this repo.',
           },
         ],

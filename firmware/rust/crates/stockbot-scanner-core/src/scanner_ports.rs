@@ -92,7 +92,7 @@ pub trait NvsStore {
     fn factory_reset(&mut self);
     /// Namespace `stockbot` string keys (firmware-ota.md §9).
     fn stockbot_get_str(&self, key: &str) -> Option<String>;
-    fn stockbot_set_str(&mut self, key: &str, value: &str);
+    fn stockbot_set_str(&mut self, key: &str, value: &str) -> bool;
     fn stockbot_remove(&mut self, key: &str);
     fn stockbot_get_u32(&self, key: &str) -> Option<u32>;
     fn stockbot_set_u32(&mut self, key: &str, value: u32);
@@ -140,8 +140,11 @@ pub trait DeviceClient {
         queued: usize,
         battery_pct: i32,
         charging: bool,
+        diagnostics: &[crate::diagnostics::DiagnosticEvent],
         out: &mut HeartbeatParsed,
     ) -> HttpCallResult;
+    /// `POST /api/device/token/rotate` with the current bearer and an empty body.
+    fn rotate_token(&mut self) -> HttpCallResult;
 }
 
 pub trait WifiStationHal {

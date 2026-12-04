@@ -353,7 +353,7 @@ fn resume_at_40_percent_after_transport_failure() {
     );
     let ranges = c.http_ctl.open_ranges.borrow().clone();
     assert!(
-        ranges.iter().any(|&r| r == 400),
+        ranges.contains(&400),
         "must resume mid-stream, got {ranges:?}"
     );
 }
@@ -953,10 +953,7 @@ fn resume_416_restarts_from_byte_zero() {
     assert!(!c.slots_ctl.rebooted.get());
 
     let ranges_after_416 = c.http_ctl.open_ranges.borrow().clone();
-    assert!(
-        ranges_after_416.iter().any(|&r| r == 400),
-        "resume attempt used Range"
-    );
+    assert!(ranges_after_416.contains(&400), "resume attempt used Range");
     let _ = opens_before_416;
 
     ctl.tick(&ctx);

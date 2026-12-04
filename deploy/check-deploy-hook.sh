@@ -86,7 +86,13 @@ have deploy/README.md 'deploy-master' "README documents the master publish queue
 have deploy/README.md 'queue: max' "README documents the waiting queue"
 have deploy/README.md 'Re-run the master workflow' "README documents re-running the tip"
 have deploy/README.md 'cancelled' "README says a cancelled waiting job is not a failure"
-if grep -q 'git fetch' scripts/publish-moving-tags.sh .github/workflows/ci.yml; then
+# Other jobs may fetch history (the shell job's merge-base tests do); the
+# publish job and its script must ask the remote for the tip instead.
+publish_job=$(awk '/^  docker-publish:$/ { on = 1; print; next } on && /^  [A-Za-z0-9_-]+:$/ { exit } on' .github/workflows/ci.yml)
+if [ -z "$publish_job" ]; then
+  fail "docker-publish job is missing from ci.yml"
+fi
+if grep -q 'git fetch' scripts/publish-moving-tags.sh || printf '%s\n' "$publish_job" | grep -q 'git fetch'; then
   fail "tip guard still fetches master"
 fi
 if grep -q "TAGS=\"\$TAGS,ghcr.io/rhionin/pantry:latest" .github/workflows/ci.yml; then

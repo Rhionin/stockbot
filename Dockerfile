@@ -7,13 +7,15 @@ ARG BUILD_TIME=
 ARG VERSION=dev
 
 # Frontend build stage
-FROM --platform=$BUILDPLATFORM node:24-alpine AS frontend
+FROM --platform=$BUILDPLATFORM node:26-alpine AS frontend
 WORKDIR /src/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
-# The web build imports @stockbot/shared, which resolves to /src/shared next
-# to this WORKDIR. Copy it before the production bundle.
+# The web build imports @stockbot/shared and the React Native shared UI in
+# @stockbot/ui, which resolve to /src/shared and /src/ui next to this WORKDIR.
+# Copy them before the production bundle.
 COPY shared/ /src/shared/
+COPY ui/ /src/ui/
 COPY frontend/ ./
 RUN npm run build
 

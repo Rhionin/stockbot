@@ -1,16 +1,18 @@
-import { Button, Group, Stack, Text } from '@mantine/core';
+import { Button, Group, Stack, Text } from '@stockbot/ui/primitives';
 import type { GroupTarget, TargetConflictMember } from '@stockbot/shared/types';
 import { conflictLine, targetChoices, type GroupSupply } from './copy';
 
 export interface TargetConflictPromptProps {
   group: GroupSupply | null;
   members: TargetConflictMember[];
+  amountAvailable?: boolean;
+  amountUnit?: 'oz' | 'fl oz' | null;
   onChoose: (target: GroupTarget) => void;
   onCancel: () => void;
 }
 
-export const TargetConflictPrompt = ({ group, members, onChoose, onCancel }: TargetConflictPromptProps) => {
-  const choices = targetChoices(group, members);
+export const TargetConflictPrompt = ({ group, members, amountAvailable, amountUnit, onChoose, onCancel }: TargetConflictPromptProps) => {
+  const choices = targetChoices(group, members, { amountAvailable, amountUnit });
   return (
     <Stack gap={4}>
       <Text size="sm" fw={600}>
@@ -21,11 +23,11 @@ export const TargetConflictPrompt = ({ group, members, onChoose, onCancel }: Tar
       ))}
       <Group gap="xs" wrap="wrap">
         {choices.map((choice) => (
-          <Button key={choice.label} size="xs" variant="light" onClick={() => onChoose(choice.target)}>
+          <Button key={choice.label} size="xs" variant="light" onPress={() => onChoose(choice.target)}>
             {choice.label}
           </Button>
         ))}
-        <Button size="xs" variant="default" onClick={onCancel}>Cancel</Button>
+        <Button size="xs" variant="default" onPress={onCancel}>Cancel</Button>
       </Group>
     </Stack>
   );

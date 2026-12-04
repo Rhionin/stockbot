@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Loader, Radio, Stack, Text } from '@mantine/core';
+import { Alert, Loader, Radio, RadioGroup, Stack, Text } from '@stockbot/ui/primitives';
 import { listItemInstances } from '../../api/client';
 import type { ItemInstanceWithStatus } from '@stockbot/shared/types';
 import { formatExpiryDate, sortInstancesUseOldestFirst } from './queueUtils';
@@ -55,7 +55,7 @@ export const StockOutInstanceSelector = ({
   if (instances.length === 0) return <Text c="dimmed">No available instances.</Text>;
 
   return (
-    <Radio.Group
+    <RadioGroup
       label="Instance to remove"
       description="Instances are ordered by earliest expiration date."
       value={value}
@@ -67,6 +67,6 @@ export const StockOutInstanceSelector = ({
           <Radio key={instance.id} value={instance.id} label={formatInstanceLabel(instance)} />
         ))}
       </Stack>
-    </Radio.Group>
+    </RadioGroup>
   );
 };

@@ -3,6 +3,8 @@
 #
 # CI-only hooks read by scripts/test-coverage.sh (never set in production):
 #   STOCKBOT_COVERAGE_SKIP_GO_TEST — skip go test; inject cover output instead
+#   STOCKBOT_GO_TEST_CMD           — run this shell command instead of go test
+#                                   (its output goes through the same filter)
 #   STOCKBOT_COVER_FUNC_OUTPUT      — use this string as go tool cover -func stdout
 #                                   (variable must be set, including to empty)
 #   STOCKBOT_COVER_FUNC_CMD         — run this shell command instead of go tool cover
@@ -145,6 +147,64 @@ if want_case f; then
   ratchet_dir=$(run_script "$script" 0 ratchet-up)
   grep -q 'Threshold updated' "$ratchet_dir/stdout" || fail "ratchet-up missing update notice"
   assert_threshold_equals "$script" 'COVERAGE_THRESHOLD=90.0' ratchet-up
+fi
+
+run_go_test_cmd() {
+  local cmd="$1"
+  local expect="$2"
+  local dir="$tmp/cases/${3:?}"
+  mkdir -p "$dir"
+  set +e
+  STOCKBOT_GO_TEST_CMD="$cmd" \
+    STOCKBOT_COVER_FUNC_OUTPUT=$'total: (statements) 85.5%' \
+    STOCKBOT_COVERAGE_SELF="$script" \
+    bash "$script" >"$dir/stdout" 2>"$dir/stderr"
+  local code=$?
+  set -e
+  if [ "$code" -ne "$expect" ]; then
+    echo "stdout: $(cat "$dir/stdout")" >&2
+    echo "stderr: $(cat "$dir/stderr")" >&2
+    fail "${3} exited $code, want $expect"
+  fi
+  printf '%s' "$dir"
+}
+
+if want_case g; then
+  # (g) passing go test: only the one-line summary is printed. Passing-package
+  # lines, per-package coverage and module downloads are all dropped.
+  make_copy 85.1 "$script"
+  unset STOCKBOT_COVER_FUNC_OUTPUT STOCKBOT_COVER_FUNC_CMD
+  quiet=$(run_go_test_cmd "$(cat <<'CMD'
+echo "go: downloading github.com/google/uuid v1.6.0" >&2
+printf 'ok  \tgithub.com/x/a\t1.0s\tcoverage: 1.4%% of statements in github.com/x/a, github.com/x/b\n'
+printf '?   \tgithub.com/x/c\t[no test files]\n'
+printf 'ok  \tgithub.com/x/b\t0.5s\tcoverage: 9.9%% of statements in github.com/x/a, github.com/x/b'
+CMD
+)" 0 quiet-output)
+  [ "$(cat "$quiet/stdout")" = 'PASS: coverage 85.5% (threshold 85.1%)' ] \
+    || fail "quiet-output: want only the summary line, got: $(cat "$quiet/stdout")"
+fi
+
+if want_case h; then
+  # (h) failing go test -> non-zero exit; the failing test, its message and
+  # the failing package are shown, the passing package is not; no ratchet.
+  make_copy 85.1 "$script"
+  before_h=$(threshold_line "$script")
+  unset STOCKBOT_COVER_FUNC_OUTPUT STOCKBOT_COVER_FUNC_CMD
+  failing=$(run_go_test_cmd "$(cat <<'CMD'
+printf 'ok  \tgithub.com/x/b\t0.5s\tcoverage: 9.9%% of statements in github.com/x/a, github.com/x/b\n'
+printf -- '--- FAIL: TestX (0.01s)\n    x_test.go:9: boom\n'
+printf 'FAIL\ncoverage: 4.1%% of statements in github.com/x/a, github.com/x/b\n'
+printf 'FAIL\tgithub.com/x/a\t0.1s\n'
+exit 1
+CMD
+)" 1 go-test-fail)
+  grep -q -- '--- FAIL: TestX' "$failing/stdout" || fail "go-test-fail hid the failing test"
+  grep -q 'x_test.go:9: boom' "$failing/stdout" || fail "go-test-fail hid the failure message"
+  grep -q $'^FAIL\tgithub.com/x/a' "$failing/stdout" || fail "go-test-fail hid the failing package"
+  grep -q 'github.com/x/b' "$failing/stdout" && fail "go-test-fail showed a passing package"
+  grep -q 'PASS:' "$failing/stdout" && fail "go-test-fail went on to pass the threshold check"
+  assert_threshold_unchanged "$script" "$before_h" go-test-fail
 fi
 
 echo "test-coverage_test ok"

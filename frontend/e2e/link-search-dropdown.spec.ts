@@ -99,7 +99,7 @@ test('link search shows at least five rows at 390px when the field is at the bot
   expect(gapBelow).toBeLessThan(80)
 
   await search.click()
-  const dropdown = card.locator('.mantine-Combobox-dropdown')
+  const dropdown = card.locator("[data-ui~='combobox-dropdown']")
   const option = dropdown.getByRole('option').first()
   await expect(option).toBeVisible()
   const visibleHeight = await dropdown.evaluate((element) => {

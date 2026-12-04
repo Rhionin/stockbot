@@ -393,7 +393,7 @@ describe('InventoryPage', () => {
 
     const dialog = await screen.findByRole('dialog', { name: 'Sourdough' });
     const barcode = await within(dialog).findByText('Barcode: 012345678905, 998877665544');
-    expect(barcode).toHaveClass('copyable-barcode');
+    expect(barcode).toHaveAttribute('data-ui', 'copyable-barcode');
     expect(barcode.closest('button')).toBeNull();
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));

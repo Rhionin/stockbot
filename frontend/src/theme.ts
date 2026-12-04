@@ -9,6 +9,7 @@ import {
 } from '@mantine/core';
 import { flatten, readableLightShade, readableShade, towardContrast, contrastRatio, parseHex } from '@stockbot/shared/contrast';
 import { amberScale, tealScale, type ColorScale10 } from '@stockbot/shared/brandTokens';
+import { nth } from '@stockbot/shared/indexed';
 
 const UI_FOCUS_MIN = 3;
 
@@ -22,7 +23,7 @@ const amber = mantineScale(amberScale);
 const primaryShadeIndex = (theme: MantineTheme, scheme: 'light' | 'dark') =>
   typeof theme.primaryShade === 'number' ? theme.primaryShade : theme.primaryShade[scheme];
 
-const colorScale = (value: MantineTheme['colors'][string]): readonly string[] | null =>
+const colorScale = (value: MantineTheme['colors'][string] | undefined): readonly string[] | null =>
   Array.isArray(value) && value.length >= 10 && typeof value[0] === 'string' ? value : null;
 
 /** Error ink on light surfaces never goes above #E03131 (WCAG AA on white). */
@@ -76,7 +77,7 @@ const readableInk = (
     ? readableShade(scale, background, start)
     : readableLightShade(scale, background, start);
   if (index >= 0) return `var(--mantine-color-${name}-${index})`;
-  const ink = direction === 'darker' ? scale[scale.length - 1] : scale[0];
+  const ink = direction === 'darker' ? nth(scale, scale.length - 1) : nth(scale, 0);
   const target = direction === 'darker' ? '#000000' : '#ffffff';
   return towardContrast(ink, target, background);
 };
@@ -96,13 +97,13 @@ export const cssVariablesResolver: CSSVariablesResolver = (theme) => {
   for (const name of Object.keys(theme.colors)) {
     const scale = colorScale(theme.colors[name]);
     if (!scale) continue;
-    const lightWash = flatten(scale[lightShade], 0.1, theme.white);
+    const lightWash = flatten(nth(scale, lightShade), 0.1, theme.white);
     resolved.light[`--mantine-color-${name}-light-color`] = readableInk(name, scale, lightWash, lightShade, 'darker');
     const lightOnPaper = readableInk(name, scale, theme.white, lightShade, 'darker');
     resolved.light[`--mantine-color-${name}-text`] = lightOnPaper;
     resolved.light[`--mantine-color-${name}-outline`] = lightOnPaper;
 
-    const darkWash = flatten(scale[Math.max(0, darkShade - 2)], 0.15, darkPaper);
+    const darkWash = flatten(nth(scale, Math.max(0, darkShade - 2)), 0.15, darkPaper);
     resolved.dark[`--mantine-color-${name}-light-color`] = readableInk(
       name,
       scale,
@@ -132,9 +133,10 @@ export const cssVariablesResolver: CSSVariablesResolver = (theme) => {
   const resolveVarColor = (value: string | undefined): string => {
     if (value?.startsWith('#')) return value;
     const match = /^var\(--mantine-color-([a-z0-9]+)-(\d)\)$/.exec(value ?? '');
-    if (!match) return RED_INK_FLOOR;
-    const scale = colorScale(theme.colors[match[1]]);
-    return scale ? scale[Number(match[2])] : RED_INK_FLOOR;
+    const [, name, step] = match ?? [];
+    if (name === undefined || step === undefined) return RED_INK_FLOOR;
+    const scale = colorScale(theme.colors[name]);
+    return scale ? nth(scale, Number(step)) : RED_INK_FLOOR;
   };
 
   for (const key of [
@@ -146,7 +148,7 @@ export const cssVariablesResolver: CSSVariablesResolver = (theme) => {
   }
 
   const redScale = colorScale(theme.colors.red);
-  const redDarkWash = redScale ? flatten(redScale[Math.max(0, darkShade - 2)], 0.15, darkPaper) : darkPaper;
+  const redDarkWash = redScale ? flatten(nth(redScale, Math.max(0, darkShade - 2)), 0.15, darkPaper) : darkPaper;
   resolved.dark['--mantine-color-red-light-color'] = redInkOnDark(
     resolveVarColor(resolved.dark['--mantine-color-red-light-color']),
     redDarkWash,
@@ -171,8 +173,8 @@ export const cssVariablesResolver: CSSVariablesResolver = (theme) => {
     const index = direction === 'darker'
       ? readableShade(scale, paper, start, UI_FOCUS_MIN)
       : readableLightShade(scale, paper, start, UI_FOCUS_MIN);
-    return index >= 0 ? scale[index] : towardContrast(
-      scale[Math.min(start, scale.length - 1)],
+    return index >= 0 ? nth(scale, index) : towardContrast(
+      nth(scale, Math.min(start, scale.length - 1)),
       paper === theme.white ? '#000000' : '#ffffff',
       paper,
       UI_FOCUS_MIN,

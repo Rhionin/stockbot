@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { lookup } from '@stockbot/shared/indexed';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MantineProvider } from '@mantine/core';
 import { notifications, Notifications } from '@mantine/notifications';
@@ -916,8 +917,8 @@ interface BatchContract {
 }
 
 const batchContract = JSON.parse(scanBatchCommitPartialJson) as BatchContract;
-const fullCount = batchContract.body.stockOutCounts['scan-batch-full'];
-const partialCount = batchContract.body.stockOutCounts['scan-batch-partial'];
+const fullCount = lookup(batchContract.body.stockOutCounts, 'scan-batch-full');
+const partialCount = lookup(batchContract.body.stockOutCounts, 'scan-batch-partial');
 
 const fixtureCard = (
   id: string,
@@ -967,8 +968,7 @@ const laterPartial = {
 };
 
 const partialBatchRows = (): OutcomeCase[] => {
-  const omitted = { ...batchContract.body } as Record<string, unknown>;
-  delete omitted.stockOutCounts;
+  const { stockOutCounts: _stockOutCounts, ...omitted } = batchContract.body as Record<string, unknown>;
   return [
     {
       name: 'one partial card names the item in the batch banner',
@@ -1421,7 +1421,7 @@ describe('scan commit outcomes', () => {
     if (row.holdSecondBatch) {
       await waitFor(() => {
         expect(screen.queryByText(row.thenSee?.[0] ?? '')).not.toBeInTheDocument();
-        expect(document.querySelector('.scan-batch-banner--success')).toBeNull();
+        expect(document.querySelector(":is(.scan-batch-banner--success, [data-ui~='scan-batch-banner--success'])")).toBeNull();
       });
       releaseSecondBatch();
     }
@@ -1453,14 +1453,14 @@ describe('scan commit outcomes', () => {
       const search = await within(milkCard).findByLabelText('Search products');
       if (row.searchLook.toggle) {
         fireEvent.focus(search);
-        expect(search).toHaveAttribute('data-expanded', 'true');
+        expect(search).toHaveAttribute('aria-expanded', 'true');
         for (const name of row.searchLook.present) {
           expect(await within(milkCard).findByRole('option', { name, hidden: true })).toBeInTheDocument();
         }
         fireEvent.blur(search);
-        expect(search.getAttribute('data-expanded')).not.toBe('true');
+        expect(search.getAttribute('aria-expanded')).not.toBe('true');
         fireEvent.click(search);
-        expect(search).toHaveAttribute('data-expanded', 'true');
+        expect(search).toHaveAttribute('aria-expanded', 'true');
       }
       if (row.searchLook.query !== '') {
         fireEvent.change(search, { target: { value: row.searchLook.query } });
@@ -1512,11 +1512,11 @@ describe('scan commit outcomes', () => {
         expect(extra).toEqual([]);
       }
       if (row.bannerGone) {
-        expect(document.querySelector('.scan-batch-banner--success')).toBeNull();
-        expect(document.querySelector('.scan-batch-banner')).toBeNull();
+        expect(document.querySelector(":is(.scan-batch-banner--success, [data-ui~='scan-batch-banner--success'])")).toBeNull();
+        expect(document.querySelector(":is(.scan-batch-banner, [data-ui~='scan-batch-banner'])")).toBeNull();
       }
       if (row.skippedLine !== undefined) {
-        const skipped = document.querySelector('.scan-nothing-skipped');
+        const skipped = document.querySelector(":is(.scan-nothing-skipped, [data-ui~='scan-nothing-skipped'])");
         expect(skipped?.textContent?.replace(/\s+/g, ' ').trim()).toBe(row.skippedLine);
       }
       if (row.instanceFetches !== undefined) {
@@ -1531,7 +1531,7 @@ describe('scan commit outcomes', () => {
             const text = alert.textContent ?? '';
             return text.includes(fallback) || text.startsWith('Only ') || text.includes('cards had fewer');
           }),
-          ...document.querySelectorAll('.scan-batch-banner--success, .scan-batch-partial'),
+          ...document.querySelectorAll(":is(.scan-batch-banner--success, [data-ui~='scan-batch-banner--success'], .scan-batch-partial, [data-ui~='scan-batch-partial'])"),
         ];
         expect(pinned.length).toBeGreaterThan(0);
         for (const notice of pinned) {
@@ -1540,17 +1540,17 @@ describe('scan commit outcomes', () => {
       }
       if (row.bannerKind === 'success') {
         const line = screen.getByText(row.bannerLine ?? '');
-        expect(line).toHaveClass('scan-batch-banner--success');
+        expect(line).toHaveAttribute('data-ui', expect.stringMatching(/\bscan-batch-banner--success\b/));
         expect(line).toHaveAttribute('role', 'status');
         expect(line).not.toHaveAttribute('role', 'alert');
         expect(line.className).not.toMatch(/error|red/i);
         expect(line.closest('[role="alert"]')).toBeNull();
         expect(line.textContent?.replace(/\s+/g, ' ').trim()).toBe(row.bannerLine);
-        const failureBanners = screen.queryAllByRole('alert').filter((alert) => alert.classList.contains('scan-batch-banner'));
+        const failureBanners = screen.queryAllByRole('alert').filter((alert) => alert.matches(":is(.scan-batch-banner, [data-ui~='scan-batch-banner'])"));
         expect(failureBanners).toEqual([]);
       }
       if (row.bannerKind === 'failure') {
-        const alerts = screen.getAllByRole('alert').filter((alert) => alert.classList.contains('scan-batch-banner'));
+        const alerts = screen.getAllByRole('alert').filter((alert) => alert.matches(":is(.scan-batch-banner, [data-ui~='scan-batch-banner'])"));
         expect(alerts).toHaveLength(1);
         const bannerText = alerts[0]?.textContent?.replace(/\s+/g, ' ').trim();
         expect(bannerText?.startsWith(fallback)).toBe(true);
@@ -1560,15 +1560,15 @@ describe('scan commit outcomes', () => {
         expect(line.closest('[role="alert"]')).toBe(alerts[0]);
         expect(line).not.toHaveAttribute('role', 'alert');
         expect(line.className).not.toMatch(/error|red/i);
-        expect(document.querySelectorAll('.scan-batch-banner--success')).toHaveLength(0);
+        expect(document.querySelectorAll(":is(.scan-batch-banner--success, [data-ui~='scan-batch-banner--success'])")).toHaveLength(0);
         const head = within(alerts[0] as HTMLElement).getByText(fallback);
         expect(head.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       }
       if (row.bannerExact !== undefined) {
-        const alerts = screen.getAllByRole('alert').filter((alert) => alert.classList.contains('scan-batch-banner'));
+        const alerts = screen.getAllByRole('alert').filter((alert) => alert.matches(":is(.scan-batch-banner, [data-ui~='scan-batch-banner'])"));
         expect(alerts).toHaveLength(1);
         expect(alerts[0]?.textContent?.replace(/\s+/g, ' ').trim()).toBe(row.bannerExact);
-        expect(alerts[0]?.querySelector('.scan-batch-partial')).toBeNull();
+        expect(alerts[0]?.querySelector(":is(.scan-batch-partial, [data-ui~='scan-batch-partial'])")).toBeNull();
       }
       if (row.toast !== undefined) {
         const leaves = screen.getAllByText(row.toast).filter((node) => node.childElementCount === 0);

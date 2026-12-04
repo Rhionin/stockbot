@@ -959,11 +959,13 @@ The hub reports liveness. A flush also counts as contact. This does not remove `
 | Auth | Device bearer |
 | Role | Device |
 | X-Household-Id | Omit |
-| Request | `{ "version": string, "bootId": string, "uptimeS": number, "queued": number, "droppedCount"?: number, "clockSynced": boolean, "batteryPct"?: number, "charging"?: boolean, "rollback"?: boolean, "fwTarget"?: string, "otaState"?: string, "otaReleaseId"?: string, "otaError"?: string, "otaProgressPct"?: number }` |
-| Response | `200` `{ "serverTime": string, "config": DeviceHubConfig, "heartbeatSeconds": 60, "rotateToken": boolean, "update"?: FirmwareUpdate }` |
+| Request | `{ "version": string, "bootId": string, "uptimeS": number, "queued": number, "droppedCount"?: number, "clockSynced": boolean, "batteryPct"?: number, "charging"?: boolean, "diagnostics"?: DeviceDiagnosticInput[], "rollback"?: boolean, "fwTarget"?: string, "otaState"?: string, "otaReleaseId"?: string, "otaError"?: string, "otaProgressPct"?: number }` |
+| Response | `200` `{ "serverTime": string, "config": DeviceHubConfig, "heartbeatSeconds": 60, "rotateToken": boolean, "diagnosticsAccepted": boolean, "update"?: FirmwareUpdate }` |
 | Errors | `unauthorized`, `device_revoked`, `validation`, `rate_limited`, `busy` |
 
 `heartbeatSeconds` is 60. `online` flips when contact is newer or older than 300 seconds. A change publishes a `devices` hint. `queued` is how many scans the device has not sent yet (0–500 on `esp32_scanner`). On `pi_hub` and `box_hub`, optional `droppedCount` on heartbeat reports scans dropped from the offline buffer since the previous heartbeat. An `esp32_scanner` always sends `droppedCount: 0`. Optional **`batteryPct`** (integer 0–100) and **`charging`** (boolean) update the device row when present; out-of-range `batteryPct` is `validation`. The response **`config`** is the full `DeviceHubConfig` after applying any pending settings (`label`, `controlBarcodes`, `defaultDirection`, `inactivityRevertSeconds`, `commitMode`, `configVersion`). The firmware fields (`rollback`, `fwTarget`, `otaState`, `otaReleaseId`, `otaError`, `otaProgressPct`) and the `update` object are defined in [Firmware updates](#firmware-updates).
+
+`diagnostics` is optional and accepts at most four events per heartbeat. Each event contains only a stable event id, boot id, allowlisted low-cardinality code, and uptime seconds; scan contents, credentials, SSIDs, and free-form text are not accepted. Event ids are idempotent, the server retains at most 100 events per device, and `diagnosticsAccepted: true` confirms receipt so firmware can remove the acknowledged batch from its bounded NVS journal. The household device list exposes the five newest events per scanner.
 
 ### POST /api/device/token/rotate
 
@@ -992,7 +994,7 @@ Any other `4xx` is not retried.
 
 ## Firmware updates
 
-Decided by CJ on 2026-10-29 (#452). The design is [firmware-ota.md](firmware-ota.md), and the decision record is [ADR-001](adr-001-firmware-ota.md). This section applies to `kind: "esp32_scanner"` devices only. Pi hub updates are unchanged. Every field here is language independent, and the C++ and Rust scanner firmware implement it the same way.
+Decided by CJ on 2026-10-29 (#452). The design is [firmware-ota.md](firmware-ota.md), and the decision record is [ADR-001](adr-001-firmware-ota.md). This section applies to `kind: "esp32_scanner"` devices only. Pi hub updates are unchanged. Every field here is language independent, and the Rust scanner firmware implements it.
 
 ### Heartbeat firmware fields
 
@@ -1849,6 +1851,147 @@ interface LiveFallbackRules {
 - Reconnect backs off exponentially with jitter. An expired ticket is refreshed with a new `POST /api/live/ticket` and is not shown as an error.
 - The client connects with the subprotocols `aws-appsync-event-ws` and `header-<base64url>`. The value is base64url of `{"Authorization":"<ticket>","host":"<AppSync HTTP domain>"}` with no `=` padding and no `Bearer` prefix. `host` is the AppSync HTTP domain, the same host as `LiveConfig.appsync.httpUrl`, not the realtime domain. Each subscribe message carries `"authorization":{"Authorization":"<ticket>"}`, again with no `Bearer` prefix. This is the [AppSync Events WebSocket protocol](https://docs.aws.amazon.com/appsync/latest/eventapi/event-api-websocket-protocol.html).
 
+## Product groups (#771)
+
+Normative detail: [`docs/specs/771-group-goals.md`](../specs/771-group-goals.md) §6–8. This section records the Pi JSON contract the backend ships in T1.
+
+Auth: session (or household password during changeover). `X-Household-Id` optional when `activeHouseholdId` is set. Role **Member**. Group routes keep today’s 400 `validation` for shape errors on non-target endpoints; `PUT /api/groups/{id}/target` uses the 422 codes below.
+
+### Types (§8.1 read model)
+
+```ts
+type GroupGoalKind = 'items' | 'months' | 'amount' | 'dont_restock';
+type GroupGoalUnit = 'items' | 'months' | 'oz' | 'fl oz';
+type GroupGoalStatus = 'ok' | 'size_missing' | 'units_mismatch';
+type DefaultKind = 'months' | 'amount' | 'dont_restock';
+
+interface GroupBlocker {
+  productId: string;
+  name: string;
+  reason: 'size_missing' | 'units_mismatch';
+  sizeKind?: 'weight' | 'volume' | null;
+}
+
+interface GroupMemberSize {
+  amount: number;
+  unit: 'oz' | 'fl oz';
+}
+
+interface GroupMember {
+  productId: string;
+  name: string;
+  onHand: number;
+  noRestock?: boolean;
+  sizeKind?: 'weight' | 'volume' | null;
+  size?: GroupMemberSize | null;
+}
+
+interface GroupGoal {
+  kind: GroupGoalKind;
+  value: number;
+  unit: GroupGoalUnit | null;
+  status: GroupGoalStatus;
+  blockers: GroupBlocker[];
+}
+
+interface GroupUsage {
+  perMonth: number;
+  unit: 'oz' | 'fl oz' | 'items';
+}
+
+/** GET /api/groups/{id}, list rows, and 200 from PUT …/target */
+interface Group {
+  id: string;
+  name: string;
+  rule: string;
+  ruleConfirmed: boolean;
+  pinnedProductId?: string;
+  members: GroupMember[];
+  runningLow: boolean;
+  target: GroupGoal | null;
+  amountAvailable: boolean;
+  amountUnit: 'oz' | 'fl oz' | null;
+  amountBlockers: GroupBlocker[];
+  defaultKind: DefaultKind;
+  defaultMonths: number;
+  usage?: GroupUsage | null;
+  version: string;
+  // legacy until web T2 migrates:
+  windowMonths?: number | null;
+  quantity?: number | null;
+  dimension?: string;
+}
+```
+
+`target: null` means the group follows `defaultKind` / `defaultMonths` (household default). `defaultMonths` is `0` only when `defaultKind` is `dont_restock` (household months 0 or amount 0 per §5.6).
+
+### `PUT /api/groups/{id}/target` (§6.2, §8.2)
+
+Body, exactly one shape:
+
+```jsonc
+{"kind":"items","value":2}
+{"kind":"months","value":3}
+{"kind":"amount","value":24}
+{"dontRestock":true}
+{"clear":true}
+// optional on any of the above:
+"expectedVersion":"<version from GET>"
+// legacy (transition):
+{"windowMonths":0..12}
+{"quantity":24}
+{"quantity":24,"dimension":"mass"|"volume"}
+```
+
+The server derives `oz` / `fl oz`; client `unit` is ignored. Legacy `dimension` must agree with member sizes.
+
+| Status | code | Extras (top-level on error envelope) |
+|---|---|---|
+| 200 | — | full `Group` (same as GET) |
+| 404 | `not_found` | — |
+| 409 | `conflict` | stale `expectedVersion` |
+| 422 | `invalid` | `field` |
+| 422 | `amount_unavailable` | `blockers[]` |
+| 422 | `units_mismatch` | `blockers[]` |
+
+Join prompt (409 `target_decision_required` on member add/create): top-level `amountAvailable`, `amountUnit`; `members[]` keeps existing `quantity` (items kept on hand). Choice `{kind:"items",value:n}` is accepted.
+
+### Item targets and `in_group` (§6.3)
+
+`PUT /api/restock/items/{itemId}`, `PUT /api/products/{id}/supply-override`, and any future `SetItem` caller: value `> 0` on a grouped product → **409** `in_group`:
+
+```json
+{"error":"This product is in a group. Change what the group keeps on hand.","code":"in_group","members":{"groupId":"…","groupName":"…"}}
+```
+
+Value `0`, dont-restock, DELETE, and `PUT …/members/{productId}/restock` stay allowed.
+
+### `GET /api/restock` grouped rows (§6.5)
+
+Grouped items keep `level:"group"`, `groupId`, `groupName`, and their resolved `target` (item-level only). Additive:
+
+- `groupTarget: GroupGoal | null` — saved group goal; `dont_restock` and `items` included.
+- When `groupTarget` is null: `defaultKind`, `defaultMonths`.
+- Grouped items **skip category targets** in resolution (group → household).
+
+### Shopping list (§6.4, §8.5)
+
+Auto lines: `touched` means edited **this trip** (`touched_expires_trip > trip_seq`). Per-store quantity does not set `touched`.
+
+```ts
+interface ListEdit {
+  actorUserId: string | null;
+  actorDisplayName: string | null;
+  at: string | null;
+}
+// on each list item:
+edited?: ListEdit | null;
+```
+
+Off-list `group:G` rows add `blockers[]` (`GroupBlocker` with names) and `goal: { kind, value, unit }` when the saved amount goal cannot be counted (`group_goal_size_missing` / `group_goal_units_mismatch`).
+
+T1 documents these shapes here; `shared/types.ts` additions (`ErrorBody.field`, `blockers`, `amountAvailable`, `amountUnit`, `members` by `code`, group fields above) ship with T2 consumption — **not edited in T1**.
+
 ## Stores and multi-store sourcing
 
 Added for [#481](https://github.com/Rhionin/stockbot/issues/481). The design, data model and rules are in [multi-store-sourcing.md](multi-store-sourcing.md). Auth is Session, `X-Household-Id` required, role **Member** unless stated. Errors use `{error, code, field?}`. Every route can also return `unauthorized`, `not_found`, `busy` and `internal`. New error codes are in the [error code registry](#error-code-registry).
@@ -2101,7 +2244,7 @@ The TypeScript union `HostedErrorCode` matches this table. PM approved the sente
 | `scan_not_found` | 404 | This scan is no longer in the queue. | Existing scan-queue sentence. Unchanged. |
 | `direction_unset` | 400 | Choose stock in or stock out first. | Existing scan-queue sentence. Unchanged. |
 | `internal` | 500 | Something went wrong. Try again. | Existing sentence, `clientmsg.Generic`. The Pi omits `code` on a generic 5xx and keeps it on commit and stock-out. Hosted sends `code` `internal` on every such 5xx. |
-| `last_owner` | 409 | You're the only owner. Make someone else an owner first, or delete the household. | Rewritten by PM. Not a code design §6 names. Architect confirmed it stays a stable code. |
+| `last_owner` | 409 | You're the only household admin. Make another member a household admin first, or delete the household. | CJ §F (#571). Demoting or removing yourself as the last household admin may use a route-specific sentence with the same code. Architect confirmed it stays a stable code. |
 | `household_not_empty` | 409 | You can only import into an empty household. This one already has items. | Rewritten by PM. Not a code design §6 names. Architect confirmed it stays a stable code. |
 | `confirmation_mismatch` | 400 | That doesn't match. Check the spelling and try again. | Rewritten by PM. Not a code design §6 names. Architect confirmed it stays a stable code. |
 | `rate_limited` | 429 | Too many tries. Wait a moment and try again. | Attempt limit on login, reset, invite preview, invite accept, pairing complete, stage-1 `POST /api/households`, and `POST /setup`. `POST /setup` (first setup and recover) uses the same per-IP limit as login, keyed on `RemoteAddr` on `:8080`. Every `rate_limited` response sends `Retry-After` in seconds, `POST /setup` included. `POST /api/device/scans` uses it at 600 scans per minute per device, with `Retry-After`, and writes nothing. The 11th `GET /api/events` stream is `rate_limited` per principal, and per source IP for the LAN principal, and includes `Retry-After` in seconds, like the other `rate_limited` responses. Store search and manual store checks use it when the household's store app's daily budget is used up. `PUT` and `POST .../kroger-app/test` share a per-household cap of 10 key tests per hour (counts both test-and-save and re-test), with `Retry-After`; the counter is kept in memory and resets when the server process restarts ([multi-store sourcing](multi-store-sourcing.md)). |

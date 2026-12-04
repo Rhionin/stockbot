@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { Alert } from '@mantine/core';
+import { Alert } from '@stockbot/ui/primitives';
 import { serverNoticeText, subscribeOfflineBanner } from '@stockbot/shared/contract';
 import {
   NOTICE_BANNER_EDGE,
@@ -61,7 +61,7 @@ export function ServerNoticeBanner({
         variant="light"
         py={4}
         icon={<NoticeIcon />}
-        className="scan-batch-banner"
+        webHook="scan-batch-banner"
         style={bannerStyle}
       >
         <div style={{ color: NOTICE_BANNER_TEXT }}>{shown}</div>

@@ -1,4 +1,4 @@
-//! Scanner LCD band model (240×135, three bands) ported from `display_model.cpp`.
+//! Scanner LCD band model (240×135, three bands).
 use crate::barcode::Direction;
 use crate::ring_buffer::RING_CAPACITY;
 use crate::scanner_state::CommitMode;
@@ -16,9 +16,11 @@ pub enum UiScreen {
     S3ScanResult,
     S4UnknownBarcode,
     S5OfflineBuffered,
+    S8OfflineSent,
     S6DockReminder,
     S7HardError,
     S7OfflineBufferRefused,
+    SStorageUnavailable,
     SConnected,
     SPairingExpired,
     SPairingTooManyTries,
@@ -512,6 +514,15 @@ pub fn build_display_model(in_val: &DisplayModelInput) -> DisplayBands {
             out.audio = AudioCue::Silent;
             return out;
         }
+        UiScreen::SStorageUnavailable => {
+            out.band1 = "NOT SAVED".to_string();
+            style_band1(&mut out, "#DC2626", 0xFFFF);
+            out.band2_line1 = "Couldn't save scan".to_string();
+            out.band2_line2 = format_band2_barcode_keep_end(&in_val.last_scan.barcode);
+            out.band3 = "Storage error - try again".to_string();
+            out.audio = AudioCue::Silent;
+            return out;
+        }
         UiScreen::S7OfflineBufferRefused => {
             out.band1 = "NOT SAVED".to_string();
             style_band1(&mut out, "#DC2626", 0xFFFF);
@@ -552,6 +563,18 @@ pub fn build_display_model(in_val: &DisplayModelInput) -> DisplayBands {
             out.audio = AudioCue::ScanBeepLowTick;
             return out;
         }
+        UiScreen::S8OfflineSent => {
+            out.band1 = direction_band_label(in_val.active_direction).to_string();
+            if in_val.active_direction == Direction::StockIn {
+                style_band1(&mut out, "#0D9488", 0xFFFF);
+            } else {
+                style_band1(&mut out, "#F59E0B", 0x2104);
+            }
+            out.band2_line1 = "Saved scans sent".to_string();
+            out.band3 = "0 waiting to send".to_string();
+            out.audio = AudioCue::Silent;
+            return out;
+        }
         UiScreen::S4UnknownBarcode => {
             out.band1 = "NEW BARCODE".to_string();
             style_band1(&mut out, "#D97706", 0xFFFF);
@@ -573,20 +596,22 @@ pub fn build_display_model(in_val: &DisplayModelInput) -> DisplayBands {
             } else {
                 style_band1(&mut out, "#F59E0B", 0x2104);
             }
-            if in_val.vbus_present && in_val.battery_pct.is_some() {
-                let pct = in_val.battery_pct.unwrap();
-                out.band2_line1 = format!("Charging {pct}%");
-                out.band3 = "Hands-free ready".to_string();
-                out.audio = AudioCue::DockTick;
-            } else {
-                out.band2_line1 = "Put me back on".to_string();
-                out.band2_line2 = "the dock to charge".to_string();
-                out.band3 = if let Some(pct) = in_val.battery_pct {
-                    format!("Battery {pct}%")
-                } else {
-                    "Battery: no reading".to_string()
-                };
-                out.audio = AudioCue::OffDockChirp;
+            match in_val.battery_pct {
+                Some(pct) if in_val.vbus_present => {
+                    out.band2_line1 = format!("Charging {pct}%");
+                    out.band3 = "Hands-free ready".to_string();
+                    out.audio = AudioCue::DockTick;
+                }
+                battery_pct => {
+                    out.band2_line1 = "Put me back on".to_string();
+                    out.band2_line2 = "the dock to charge".to_string();
+                    out.band3 = if let Some(pct) = battery_pct {
+                        format!("Battery {pct}%")
+                    } else {
+                        "Battery: no reading".to_string()
+                    };
+                    out.audio = AudioCue::OffDockChirp;
+                }
             }
             return out;
         }

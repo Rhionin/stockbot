@@ -1,45 +1,22 @@
 const path = require('node:path');
 
-function resolveFromFrontendOrMobile(moduleName) {
-  for (const pkg of ['../frontend', '../mobile']) {
-    try {
-      return require(require.resolve(moduleName, {
-        paths: [path.join(__dirname, pkg)],
-      }));
-    } catch {
-      // try the other app install tree
-    }
-  }
-  throw new Error(
-    `${moduleName} is not installed; run npm ci in frontend/ or mobile/.`,
-  );
-}
-
-const tsParser = resolveFromFrontendOrMobile('@typescript-eslint/parser');
+// frontend/ lints this tree (npm run lint there) and owns the install and the
+// TypeScript lint policy, so this config spreads it rather than restating it.
+// The path is built at run time because this tree must not import frontend/
+// as code (src/importBoundary.test.ts). require() of an ES module needs
+// Node 22.12+; frontend/ requires Node 24.
+const { typedLint } = require(path.join(__dirname, '../frontend/eslint.typed.js'));
 
 /** @type {import('eslint').Linter.Config[]} */
 module.exports = [
-  {
-    ignores: ['**/*.test.ts', '**/*.test.tsx'],
-  },
+  ...typedLint,
   {
     files: ['**/*.{js,jsx,ts,tsx}'],
-    languageOptions: {
-      parser: tsParser,
-      parserOptions: {
-        ecmaVersion: 'latest',
-        sourceType: 'module',
-      },
-    },
     rules: {
       'no-restricted-imports': ['error', {
         patterns: [
           {
             regex: '(^|/)frontend(/|$)',
-            message: 'shared/ is a leaf and must not import app trees.',
-          },
-          {
-            regex: '(^|/)mobile(/|$)',
             message: 'shared/ is a leaf and must not import app trees.',
           },
           {

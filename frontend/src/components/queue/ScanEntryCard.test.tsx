@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { nth } from '@stockbot/shared/indexed';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MantineProvider } from '@mantine/core';
 import { notifications, Notifications } from '@mantine/notifications';
@@ -10,8 +11,8 @@ import { ServerNoticeBanner } from '../shell/ServerNoticeBanner';
 const authNotConfigured = JSON.parse(
   readFileSync(join(process.cwd(), '../testdata/contract/auth_not_configured.json'), 'utf8'),
 ) as { code: string };
-import { formatExpiryDate } from './queueUtils';
 import type { ItemInstanceWithStatus, ScanEntry } from '@stockbot/shared/types';
+import { formatExpiryDate } from './queueUtils';
 
 const entry: ScanEntry = {
   id: 'scan-1',
@@ -86,7 +87,7 @@ describe('ScanEntryCard stock-out review', () => {
     expect(within(card).getByText('!')).toBeInTheDocument();
     expect(within(card).queryByRole('button', { name: 'Confirm' })).not.toBeInTheDocument();
     const offer = within(card).getByRole('button', { name: 'Add it and take it out' });
-    expect(offer).toHaveClass('scan-entry-offer');
+    expect(offer).toHaveAttribute('data-ui', expect.stringMatching(/\bscan-entry-offer\b/));
     expect(within(card).getByRole('button', { name: 'Increase unit count' })).toBeEnabled();
     expect(within(card).getByRole('textbox', { name: 'Unit count' })).toBeEnabled();
     fireEvent.click(within(card).getByRole('button', { name: 'Increase unit count' }));
@@ -96,7 +97,7 @@ describe('ScanEntryCard stock-out review', () => {
     fireEvent.click(within(card).getByRole('button', { name: 'More' }));
     expect(within(card).getByRole('button', { name: 'Remove' })).toBeInTheDocument();
     const checkbox = within(card).getByRole('checkbox', { name: 'Select scan for batch approval' });
-    expect(checkbox).toBeDisabled();
+    expect(checkbox).toHaveAttribute('aria-disabled', 'true');
     expect(checkbox).toHaveAttribute('aria-describedby', within(card).getByText('The app shows none on hand. If you had 2 anyway, this adds them and takes them out in one step.').id);
     expect(screen.queryByLabelText('Expiration date')).not.toBeInTheDocument();
   });
@@ -144,8 +145,14 @@ describe('ScanEntryCard stock-out review', () => {
     const options = await screen.findAllByRole('radio');
     expect(screen.getByRole('button', { name: 'More', expanded: true })).toBeInTheDocument();
     expect(screen.queryByLabelText('Expiration date')).not.toBeInTheDocument();
-    expect(options.map((option) => option.getAttribute('value'))).toEqual(['', 'oldest', 'later', 'undated']);
-    fireEvent.click(options[2]);
+    const inOrder = [
+      'Use oldest available automatically',
+      `Expires ${formatExpiryDate('2026-04-01T00:00:00Z')}`,
+      `Expires ${formatExpiryDate('2026-05-01T00:00:00Z')}`,
+      'No expiration date',
+    ].map((name) => screen.getByRole('radio', { name }));
+    expect(options).toEqual(inOrder);
+    fireEvent.click(nth(options, 2));
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
 
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
@@ -552,7 +559,7 @@ describe('ScanEntryCard direct numeric input', () => {
     
     const patchCalls = fetchMock.mock.calls.filter(([url]) => url.includes('/scans/scan-1'));
     expect(patchCalls.length).toBe(1);
-    expect(JSON.parse(patchCalls[0][1]?.body as string)).toEqual({ unitCount: 2 });
+    expect(JSON.parse(nth(patchCalls, 0)[1]?.body as string)).toEqual({ unitCount: 2 });
   });
 
   it('shows error and reverts to previously confirmed count on failed PATCH', async () => {
@@ -1247,7 +1254,7 @@ describe('ScanEntryCard stock-in confirmation', () => {
     expect(row).not.toHaveClass('mantine-Card-root');
     expect(screen.getByRole('heading', { name: 'Milk' })).toBeInTheDocument();
     const barcode = screen.getByText('Barcode: 123');
-    expect(barcode).toHaveClass('copyable-barcode');
+    expect(barcode).toHaveAttribute('data-ui', expect.stringMatching(/\bcopyable-barcode\b/));
     expect(barcode.closest('button')).toBeNull();
     expect(screen.getByRole('button', { name: 'Decrease unit count' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Increase unit count' })).toBeEnabled();
@@ -1641,7 +1648,7 @@ describe('ScanEntryCard unmatched stock-out', () => {
       'Sliced Pears3 in stockLink',
       'Pear Slices1 in stockLink',
     ]);
-    expect(within(rows[0]).getByText('3 in stock')).toHaveClass('stock-note--full');
+    expect(within(nth(rows, 0)).getByText('3 in stock')).toHaveClass('stock-note--full');
     expect(onChanged).not.toHaveBeenCalled();
 
     fireEvent.click(within(offer).getByRole('button', { name: 'Link Sliced Pears' }));

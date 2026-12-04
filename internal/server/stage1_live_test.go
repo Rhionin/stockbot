@@ -24,18 +24,15 @@ func TestEventsWriteOKBeforeTheFirstEvent(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	req := httptest.NewRequest(http.MethodGet, "/api/events", nil).WithContext(ctx)
-	rec := httptest.NewRecorder()
+	rec := newStreamRecorder()
 	done := make(chan struct{})
 	go func() {
 		handler.Handle(rec, req)
 		close(done)
 	}()
-	deadline := time.Now().Add(2 * time.Second)
-	for !strings.Contains(rec.Body.String(), ": ok\n\n") && time.Now().Before(deadline) {
-		time.Sleep(10 * time.Millisecond)
-	}
-	if !strings.HasPrefix(rec.Body.String(), ": ok\n\n") {
-		t.Fatalf("body %q", rec.Body.String())
+	waitBody(t, rec, ": ok\n\n")
+	if !strings.HasPrefix(rec.Body(), ": ok\n\n") {
+		t.Fatalf("body %q", rec.Body())
 	}
 	cancel()
 	select {
@@ -218,9 +215,9 @@ func TestDeletesMoveStockScanAndGroupCursors(t *testing.T) {
 		t.Fatalf("scans %d %s", scansRec.Code, scansRec.Body.String())
 	}
 
-	qty := 2.0
+	goal := 2
 	groups := group.NewGroups(env.DB)
-	made, err := groups.Create(ctx, scope, "Widget set", []string{"prod-widget-b", "prod-widget-c"}, &group.TargetInput{Quantity: &qty})
+	made, err := groups.Create(ctx, scope, "Widget set", []string{"prod-widget-b", "prod-widget-c"}, &group.TargetInput{Items: &goal})
 	if err != nil {
 		t.Fatal(err)
 	}

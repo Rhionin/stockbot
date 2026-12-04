@@ -1,5 +1,16 @@
 # Agent Guidelines
 
+This file holds the agent instructions every task needs, for every harness; `CLAUDE.md` only imports it. Guidance for one part of the repo lives in that folder's `AGENTS.md`, which loads when you work there (Claude Code reads it through the folder's `CLAUDE.md` import):
+
+- `internal/AGENTS.md`: Go handler tests, test databases, data-access naming.
+- `frontend/AGENTS.md`: UI work and the React Native migration, running the app for Playwright, Node 26. `ui/` points there too.
+
+Put new guidance in the narrowest of these files that covers it, not in harness-specific files.
+
+## Models
+
+Never use fast mode at any time, including urgent or verification work: no `-fast` model slugs, no `fast: "true"`, no Claude Code `/fast`. Cursor's per-role model routing (pstack) lives in `.cursor/rules/pstack-models.mdc`.
+
 ## Avoid Asking
 Never use shell find or grep for discovery; use built-in search tools. If there's already a way to find / modify code, use that instead of asking to use gated tools like sed, find, and grep. I want to make as few approvals as possible.
 
@@ -7,48 +18,25 @@ Never use shell find or grep for discovery; use built-in search tools. If there'
 
 Use built-in file editing tools (read_file, write_file, str_replace) to read and modify code directly. Do not fall back to shell commands (cat, echo, heredocs, python -c, etc.) for file I/O — that requires unnecessary user approval and is more error-prone.
 
+## Keeping context small
+
+Agent runs on this repo are billed by tokens, and most waste comes from command output and whole-file reads.
+
+- Search before you read. Files over ~1,000 lines (`deploy/systemd/pantry-update.sh`, `docs/design/api-contract.md` and the largest test files) cost 20k–50k tokens to read whole: find the spot, then read that slice.
+- `.ignore` keeps lockfiles, recorded scanner traces and long-line firmware fixtures out of search. Open them by path, or search them on purpose with `rg --no-ignore-dot <pattern> <path>`.
+- Wait for a PR's CI with `scripts/wait-for-checks.sh <pr>`, not `gh pr checks --watch`. For a failed job, read only the tail of its log: `gh run view <run-id> --log-failed | tail -n 150`.
+
 ## Testing
 
-After each task list, run `./scripts/test-coverage.sh` to enforce coverage thresholds. The script auto-updates its threshold when coverage increases, so that it can be committed with the rest of the code changes and enforced.
+CI is the gate: work is done when the PR's checks pass. If you want one local run of everything your branch can break, `scripts/agent-checks.sh` runs the checks for just the areas you changed.
 
-Prefer API tests using the apitest framework in `internal/server/`. These exercise behavior from the customer's perspective and often eliminate the need for lower-level unit tests. Write unit tests only when API tests are insufficient (e.g., testing internal algorithms, edge cases in pure functions).
+CI runs the Go tests with `-race -shuffle=on` and Vitest with shuffled files and tests. A data race or an order-dependent test fails the pull request that adds it. A failing Go package prints `-test.shuffle <seed>` and the Vitest step prints its seed: replay with `go test -race -shuffle=<seed> ./internal/<pkg>` or `npx vitest --run --sequence.shuffle.files --sequence.shuffle.tests --sequence.seed=<seed>`, and fix the cause rather than the test's order.
 
-Test reproducible errors (bad requests, validation failures) but skip internal error paths (database errors, network timeouts) that API callers can't trigger. Focus coverage on customer-facing behavior.
+CI skips the jobs a pull request cannot affect, using `scripts/ci_areas.py`; pushes to master run everything. If you add a test that reads a file from another top-level folder (a Go test reading `shared/` or `deploy/`, a Vitest test reading `firmware/`), make sure `ci_areas.py` still runs that test's area when the file changes, and add a case to `scripts/ci_areas_test.py`.
 
-Handler tests use a declarative table-driven framework with HTTP exchanges. Use `afterRequest: exchanges()` to verify behavior through subsequent HTTP requests rather than direct database queries. Test the HTTP contract, not implementation details. Direct DB queries in `afterRequest` are only acceptable when the data being verified is not exposed through any API endpoint.
+CI's Go job runs `./scripts/test-coverage.sh` (needs `bc` and the Go version in `go.mod`), which fails below the coverage threshold. When you run it locally and coverage has risen, it raises the threshold in the script; commit that change with your code.
 
-### Handler test framework
-
-Handler tests use `handlerTestCase` and `runHandlerTests` (defined in `test_runner_test.go`). Do not introduce separate test case types.
-
-The `setup` and `afterRequest` callbacks both receive a `testEnv` struct:
-
-```go
-type testEnv struct {
-    T             *testing.T
-    DB            *sql.DB
-    ProductStore  *product.Catalog
-    OpenFoodFacts *fakeOpenFoodFacts
-    Res           *http.Response // populated only inside afterRequest callbacks
-}
-```
-
-The `testEnv.DB` is the **same connection** the handler under test uses, so rows inserted in `setup` are immediately visible to the handler.
-
-```go
-handlerTestCase{
-    name: "example",
-    setup: func(env testEnv) {
-        // seed state — env.DB, env.ProductStore, env.T all available
-    },
-    httpExchange: httpExchange{...},
-    afterRequest: exchanges(
-        httpExchange{...}, // verify state through HTTP, not DB queries
-    ),
-}
-```
-
-Use `exchanges()` for `afterRequest` whenever the effect is observable via the HTTP API. Direct DB queries are a last resort for internal state that no endpoint exposes (e.g. timestamp precision checks).
+Test reproducible errors (bad requests, validation failures) but skip internal error paths (database errors, network timeouts) that callers can't trigger. Focus coverage on customer-facing behavior.
 
 ### Negative-path locks (guards and refusals)
 
@@ -68,61 +56,6 @@ Brief examples: PR #580 (`useItemIds` identity map vs swap-only 422), PR #582 (d
 
 Brief example: `internal/backup/wrapper_parse_test.go` (PR #600).
 
-## Database Setup in Tests
-
-Use `app.RunMigrations(conn)` to initialize test databases—never duplicate the schema inline. The `newTestPantry` helper in `internal/inventory/inventory_test.go` is the canonical pattern for the inventory package. Other packages follow the same convention (see `newTestCatalog` in `internal/product/product_test.go`, `newTestQueue` in `internal/scan/scan_test.go`, `newTestConsumptionLog` in `internal/suggestion/suggestion_test.go`).
-
-## Naming
-
-Data-access types are named for *what* they store, not *how* they store it — never `Repo` or generic `Store`. Each feature package has exactly one data-access type, named after its domain concept:
-
-| Package      | Type              | Constructor           |
-|---------------|--------------------|------------------------|
-| `product`     | `Catalog`          | `NewCatalog`           |
-| `inventory`   | `Pantry`           | `NewPantry`            |
-| `scan`        | `Queue`            | `NewQueue`             |
-| `suggestion`  | `ConsumptionLog`   | `NewConsumptionLog`    |
-| `shopping`    | `Store`            | `NewStore`             |
-
-`shopping.Store` is acceptable because it's namespaced by the `shopping` package (there's no ambiguity about what it stores) and that package has only one data-access type. Outside its own package, or in a handler struct field, disambiguate by what it holds — e.g. a handler depending on the shopping store names the field `ShoppingList`, not `Store`. Local variables follow the same rule: `catalog`, `pantry`, `scanQueue`, `consumptionLog`, `shoppingList` — never `repo` or generic `store`.
-
 ## Code Style
 
 Error messages should be user-friendly without function names. Avoid redundant comments that restate code—keep godoc and WHY comments, remove WHAT comments and numbered steps.
-
-## UI work
-
-The web UI is React, Vite, and Mantine (`@mantine/core`, plus dates, hooks, and notifications). `frontend/src/main.tsx` wraps the app in `MantineProvider`. Build and revise screens with Mantine components and this repo's existing theme and layout patterns.
-
-Also follow the `frontend-design` skill when the work is visual: new UI, or a reshape of an existing screen. The skill is the upstream Anthropic skill, unmodified, including `LICENSE.txt`:
-
-- `.cursor/skills/frontend-design/SKILL.md`
-- `.agents/skills/frontend-design/SKILL.md` (same files, installed with `npx skills add anthropics/skills --skill frontend-design`; `skills-lock.json` records the source)
-
-Apply that skill's guidance on palette, type, layout, copy, and critique through Mantine components, the existing theme, and the conventions in this file. The skill complements Mantine; screens stay on Mantine components and the project theme.
-
-## Running the app for Playwright MCP
-
-Local development is two processes. From the repository root, start the API:
-
-```bash
-go run ./cmd/server
-```
-
-It listens on `ADDR` (default `:8080`). In another terminal, from `frontend/`:
-
-```bash
-npm run dev
-```
-
-Vite serves the live UI, usually at `http://127.0.0.1:5173`, and proxies `/api` and `/brand` to the Go server (`frontend/vite.config.ts`, override with `VITE_API_PROXY_TARGET`). Open that Vite URL for layout checks. During development the Go address serves the placeholder assets document; the live UI is the Vite origin.
-
-Playwright MCP is the `playwright` server in `.cursor/mcp.json`. The server command is `npx @playwright/mcp@latest`, matching the [Playwright MCP getting-started guide](https://playwright.dev/docs/next/getting-started-mcp). After both processes are up, point that browser at the Vite origin (the URL Vite printed, typically `http://127.0.0.1:5173`) and use its snapshot and screenshot tools to check layout. That origin proxies API calls, so the page is the running app. On a machine with no display, add `--headless` to the server args in `.cursor/mcp.json`.
-
-## Frontend Node version
-
-The frontend requires Node.js 24. `frontend/.nvmrc` pins `24`. Vitest crashes under Node 20 (jsdom/undici). `frontend/package.json` sets `"engines": { "node": ">=24" }` and `frontend/.npmrc` sets `engine-strict=true`, so `npm ci` on an older Node fails immediately.
-
-## Cursor Cloud specific instructions
-
-Go coverage is `./scripts/test-coverage.sh` (needs `bc` and the Go version in `go.mod`). Frontend checks from `frontend/` need Node 24 (`frontend/.nvmrc`; Vitest crashes under Node 20): `npm test` (`vitest --run`), `npm run lint`, and `npx tsc -b`. `npm ci` installs frontend dependencies. The Cloud Agent image is `.cursor/Dockerfile`, referenced by `.cursor/environment.json`.

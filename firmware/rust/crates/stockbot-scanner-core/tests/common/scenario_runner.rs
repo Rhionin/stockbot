@@ -1,5 +1,5 @@
 //! Replays `firmware/test/scenarios/*.json` through `ScannerController` and builds trace JSON
-//! matching the C++ `run_scenario_traces.cpp` harness.
+//! compared against the goldens in `testdata/scenarios/`.
 
 use std::cell::RefCell;
 use std::path::Path;
@@ -71,9 +71,11 @@ fn ui_screen_str(s: UiScreen) -> &'static str {
         UiScreen::S3ScanResult => "S3_ScanResult",
         UiScreen::S4UnknownBarcode => "S4_UnknownBarcode",
         UiScreen::S5OfflineBuffered => "S5_OfflineBuffered",
+        UiScreen::S8OfflineSent => "S8_OfflineSent",
         UiScreen::S6DockReminder => "S6_DockReminder",
         UiScreen::S7HardError => "S7_HardError",
         UiScreen::S7OfflineBufferRefused => "S7_OfflineBufferRefused",
+        UiScreen::SStorageUnavailable => "S_StorageUnavailable",
         UiScreen::SConnected => "S_Connected",
         UiScreen::SPairingExpired => "S_PairingExpired",
         UiScreen::SPairingTooManyTries => "S_PairingTooManyTries",

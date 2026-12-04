@@ -429,7 +429,7 @@ test('long names wrap without horizontal overflow at 320px', async ({ page }) =>
   await page.setViewportSize({ width: 320, height: 720 })
   await installShoppingMocks(page, { exportBody: exportBodies.overflow })
   await openShoppingAndSend(page)
-  const item = page.locator('.provision-result-item').first()
+  const item = page.locator("[data-ui~='provision-result-item']").first()
   await expect(item).toBeVisible()
   await expect.poll(() => item.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBe(true)
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
@@ -483,11 +483,11 @@ test('blocked Send waits for resolve before export and shows hint', async ({ pag
   )
   await page.getByRole('button', { name: 'Send to Kroger' }).click()
   await blockedResolve
-  await expect(page.locator('.provision-blocked-send-hint')).toHaveText("One item didn't save. Fix it below, then send again.")
+  await expect(page.locator("[data-ui~='provision-blocked-send-hint']")).toHaveText("One item didn't save. Fix it below, then send again.")
   await expect.poll(() => order).toEqual(['export', 'resolve'])
   // The hint sits right under the Send hint, above the result panel, so it is on screen.
-  const sendHintBox = await page.locator('.shopping-send-hint').boundingBox()
-  const hintBox = await page.locator('.provision-blocked-send-hint').boundingBox()
+  const sendHintBox = await page.locator("[data-ui~='shopping-send-hint']").boundingBox()
+  const hintBox = await page.locator("[data-ui~='provision-blocked-send-hint']").boundingBox()
   const panelBox = await panel.boundingBox()
   expect(hintBox!.y).toBeGreaterThanOrEqual(sendHintBox!.y + sendHintBox!.height - 1)
   expect(hintBox!.y + hintBox!.height).toBeLessThanOrEqual(panelBox!.y + 1)
@@ -565,7 +565,7 @@ for (const scenario of [
       await openShoppingAndSend(page)
       const panel = page.getByRole('status', { name: 'Cart send result' })
       await expect(panel).toBeVisible()
-      const controls = page.locator('.shopping-send, .provision-result-panel button, .provision-result-panel a')
+      const controls = page.locator("[data-ui~='shopping-send'], [data-ui~='provision-result-panel'] button, [data-ui~='provision-result-panel'] [role=button], [data-ui~='provision-result-panel'] a")
       const count = await controls.count()
       expect(count).toBeGreaterThan(0)
       for (let i = 0; i < count; i += 1) {
@@ -604,7 +604,7 @@ test('saving keeps the row height and focus in the row; Try again takes focus an
   const before = (await row.boundingBox())?.height ?? 0
   // Let the undo window end on its own while Undo has focus.
   await page.waitForRequest((request) => request.url().includes('unknown-resolution'), { timeout: 20_000 })
-  await expect(row.locator('.provision-row-saving-spinner')).toBeVisible()
+  await expect(row.locator("[data-ui~='provision-row-saving-spinner']")).toBeVisible()
   await expect(undo).toHaveCount(0)
   expect(Math.abs(((await row.boundingBox())?.height ?? 0) - before)).toBeLessThan(1)
   await expect.poll(() => page.evaluate(() => document.activeElement?.className ?? '')).toContain('provision-check-row')

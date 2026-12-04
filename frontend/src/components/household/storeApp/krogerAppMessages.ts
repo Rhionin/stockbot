@@ -119,7 +119,7 @@ export function testCodeMessage(
 }
 
 export function rowLoadFailureMessage(error: unknown): string {
-  void error;
+  error;
   return krogerAppCopy.rowLoadFailed;
 }
 

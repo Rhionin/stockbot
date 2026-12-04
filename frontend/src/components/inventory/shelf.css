@@ -645,6 +645,45 @@
     max-height: calc(100dvh - 112px - var(--mantine-spacing-md));
     margin: 0;
   }
+
+  [data-ui='modal-root']:has([data-ui~='restock-target-editor']) [data-ui='modal-inner'] {
+    align-items: flex-start !important;
+    justify-content: flex-start !important;
+    padding: 112px var(--mantine-spacing-md) var(--mantine-spacing-md) !important;
+  }
+
+  [data-ui~='restock-target-editor'][data-ui~='modal'] {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+    margin-top: 112px !important;
+    max-height: calc(100dvh - 112px - var(--mantine-spacing-md)) !important;
+    height: auto !important;
+  }
+}
+
+[data-ui~='inventory-child-overlay'] button[data-ui~='modal-close'],
+[data-ui~='inventory-child-overlay'] button[data-ui~='drawer-close'] {
+  width: 44px !important;
+  height: 44px !important;
+  min-width: 44px !important;
+  min-height: 44px !important;
+}
+
+[data-ui~='inventory-child-overlay'] button:not([data-ui~='modal-close']):not([data-ui~='drawer-close']),
+[data-ui~='inventory-child-overlay'] [data-ui~='shelf-sheet-choice'] {
+  min-height: 44px !important;
+}
+
+[data-ui~='inventory-child-overlay'] input {
+  min-height: 44px !important;
+  height: 44px !important;
+  box-sizing: border-box;
+}
+
+[data-ui~='shelf-sheet-body'] {
+  padding-bottom: calc(var(--mantine-spacing-md) + env(safe-area-inset-bottom)) !important;
 }
 
 .shelf-sheet-body {

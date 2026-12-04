@@ -211,6 +211,78 @@ class MutationTests(unittest.TestCase):
 
         self._assert_mutation_fails(mutate)
 
+    def test_firmware_must_gate_publish(self) -> None:
+        def mutate(d):
+            d["jobs"]["docker-publish"]["needs"].remove("firmware")
+
+        self._assert_mutation_fails(mutate)
+
+    def test_firmware_must_run_in_ci(self) -> None:
+        def mutate(d):
+            d["jobs"]["firmware"]["if"] = "false"
+
+        self._assert_mutation_fails(mutate)
+
+    def test_firmware_gate_is_pinned(self) -> None:
+        def mutate(d):
+            d["jobs"]["firmware"]["if"] = "needs.changes.outputs.go == 'true'"
+
+        self._assert_mutation_fails(mutate)
+
+    def test_docker_pr_gate_is_pinned(self) -> None:
+        def mutate(d):
+            d["jobs"]["docker"]["if"] = d["jobs"]["docker"]["if"].replace("docker", "go", 1)
+
+        self._assert_mutation_fails(mutate)
+
+    def _changes_step(self, d: dict) -> dict:
+        return next(s for s in d["jobs"]["changes"]["steps"] if s.get("name") == "Classify changed files")
+
+    def test_changes_must_turn_everything_on_outside_pull_requests(self) -> None:
+        def mutate(d):
+            step = self._changes_step(d)
+            step["run"] = step["run"].replace("ci_areas.py --all", "ci_areas.py")
+
+        self._assert_mutation_fails(mutate)
+
+    def test_changes_must_not_classify_other_events(self) -> None:
+        def mutate(d):
+            step = self._changes_step(d)
+            step["run"] = step["run"].replace('= "pull_request"', '!= "workflow_dispatch"')
+
+        self._assert_mutation_fails(mutate)
+
+    def test_changes_job_cannot_be_skipped(self) -> None:
+        def mutate(d):
+            d["jobs"]["changes"]["if"] = "false"
+
+        self._assert_mutation_fails(mutate)
+
+    def test_gate_must_need_every_job_it_covers(self) -> None:
+        def mutate(d):
+            d["jobs"]["shell-gate"]["needs"].remove("deploy-tests")
+
+        self._assert_mutation_fails(mutate)
+
+    def test_gate_must_read_every_need_result(self) -> None:
+        def mutate(d):
+            step = d["jobs"]["shell-gate"]["steps"][0]
+            del step["env"]["DEPLOY"]
+
+        self._assert_mutation_fails(mutate)
+
+    def test_gate_must_run_after_a_failed_need(self) -> None:
+        def mutate(d):
+            del d["jobs"]["e2e"]["if"]
+
+        self._assert_mutation_fails(mutate)
+
+    def test_required_check_name_stays_on_the_gate(self) -> None:
+        def mutate(d):
+            d["jobs"]["shell"]["name"] = "Shell script linting"
+
+        self._assert_mutation_fails(mutate)
+
     def test_survivor_publish_needs_includes_macos(self) -> None:
         def mutate(d):
             d["jobs"]["docker-publish"]["needs"] = list(

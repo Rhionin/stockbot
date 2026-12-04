@@ -310,7 +310,7 @@ describe('CameraScanner', () => {
       const stops = [vi.fn(), vi.fn()];
       getUserMedia.mockResolvedValue({
         getTracks: () => stops.map((stopTrack) => ({ stop: stopTrack })),
-      } as unknown as MediaStream);
+      });
       renderScanner({ onScan: vi.fn(), createDecoder: async () => decoderReturning([]) });
 
       fireEvent.click(screen.getByRole('button', { name: 'Scan with camera' }));

@@ -1,14 +1,16 @@
-//! Scanner orchestration (`firmware/src/core/scanner_controller.cpp`).
+//! Scanner orchestration: scans, pairing, offline ring buffer, flush and heartbeat policy.
 
 use crate::barcode::{
     accept_with_duplicate_cooldown, classify_barcode, is_pairing_code, BarcodeKind, Direction,
     DuplicateCooldownState, OperationalState,
 };
 use crate::button_hold_tracker::{ButtonHoldTracker, ModeButtonHoldPhase, ModeButtonReleaseAction};
+use crate::diagnostics::{DiagnosticCode, DiagnosticJournal, FaultSignals, JOURNAL_KEY};
 use crate::display_model::{
     apply_display_band_colors, build_display_model, AudioCue, DisplayModelInput, ScanResultView,
     ScanStatusKind, UiScreen,
 };
+use crate::motion::MotionGuard;
 use crate::nvs_config::NvsConfig;
 use crate::protocol_json::{
     http_failure_is_retryable, pairing_complete_failure_is_client_rejected,
@@ -35,6 +37,22 @@ const TRANSIENT_LONG_MS: u64 = 5_000;
 const DOCK_BANNER_MS: u64 = 2_000;
 const BUFFER_FULL_FEEDBACK_MIN_INTERVAL_MS: u64 = 1_500;
 const BUFFER_REFUSAL_TRANSIENT_MS: u64 = 4_000;
+
+fn battery_bars(percent: i32) -> String {
+    let count = ((percent.clamp(0, 100) + 24) / 25) as usize;
+    format!("B[{}{}]", "|".repeat(count), ".".repeat(4 - count))
+}
+
+#[cfg(test)]
+#[test]
+fn battery_bars_cover_empty_full_and_boundaries() {
+    assert_eq!(battery_bars(-1), "B[....]");
+    assert_eq!(battery_bars(1), "B[|...]");
+    assert_eq!(battery_bars(25), "B[|...]");
+    assert_eq!(battery_bars(26), "B[||..]");
+    assert_eq!(battery_bars(100), "B[||||]");
+    assert_eq!(battery_bars(101), "B[||||]");
+}
 
 fn parse_scan_status_kind(scan_status: &str) -> ScanStatusKind {
     match scan_status {
@@ -71,7 +89,10 @@ pub struct ScannerController<'a, RS: RingStorage> {
     boot_ms: u64,
     transient_until_ms: u64,
     last_heartbeat_ms: u64,
+    storage_retry_after_ms: u64,
     last_vbus: bool,
+    /// Last continuous-mode value sent to the reader (it boots in manual trigger mode).
+    continuous_applied: bool,
     wifi_online: bool,
     device_revoked: bool,
     last_buffer_full_buzz_ms: Option<u64>,
@@ -84,6 +105,9 @@ pub struct ScannerController<'a, RS: RingStorage> {
     mode_button_shown_phase: Option<ModeButtonHoldPhase>,
     manual_retrigger_pending: bool,
     trigger_continuous: bool,
+    motion: MotionGuard,
+    /// The jostle guard is on; refreshed from `motion` on every sample and tick.
+    moving: bool,
     ap_suffix: String,
     connected_household_name: String,
     boot_id: String,
@@ -91,6 +115,10 @@ pub struct ScannerController<'a, RS: RingStorage> {
     retry_rng: SplitMix64,
     /// Host scenario/tests pin jitter draws (`1000` => wait equals envelope).
     host_test_permille_override: Option<u32>,
+    hub_version: String,
+    diagnostics: DiagnosticJournal,
+    fault_signals: FaultSignals,
+    reset_reason: DiagnosticCode,
 }
 
 impl<'a, RS: RingStorage> ScannerController<'a, RS> {
@@ -124,7 +152,9 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
             boot_ms: 0,
             transient_until_ms: 0,
             last_heartbeat_ms: 0,
+            storage_retry_after_ms: 0,
             last_vbus: false,
+            continuous_applied: false,
             wifi_online: false,
             device_revoked: false,
             last_buffer_full_buzz_ms: None,
@@ -137,13 +167,32 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
             mode_button_shown_phase: None,
             manual_retrigger_pending: false,
             trigger_continuous: false,
+            motion: MotionGuard::default(),
+            moving: false,
             ap_suffix: String::new(),
             connected_household_name: String::new(),
             boot_id: String::new(),
             retry_state: RetryState::default(),
             retry_rng: SplitMix64::new(0),
             host_test_permille_override: None,
+            hub_version: HUB_VERSION.to_owned(),
+            diagnostics: DiagnosticJournal::default(),
+            fault_signals: FaultSignals::default(),
+            reset_reason: DiagnosticCode::ResetUnknown,
         }
+    }
+
+    pub fn set_fault_signals(&mut self, signals: FaultSignals) {
+        self.fault_signals = signals;
+    }
+
+    pub fn set_reset_reason(&mut self, reason: DiagnosticCode) {
+        self.reset_reason = reason;
+    }
+
+    /// Overrides the firmware version reported in pairing and heartbeat requests.
+    pub fn set_hub_version(&mut self, version: &str) {
+        self.hub_version = version.to_owned();
     }
 
     /// Pin equal-jitter draws for golden scenario traces (`Some(1000)` => upper bound).
@@ -196,7 +245,7 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
     }
 
     fn device_may_send_flush_traffic(&self, now_ms: u64) -> bool {
-        if self.config.device_token.is_empty() {
+        if self.config.device_token.is_empty() || now_ms < self.storage_retry_after_ms {
             return false;
         }
         may_send(&self.retry_state, Op::Flush, now_ms)
@@ -221,7 +270,7 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
         self.ui_screen
     }
 
-    /// Offline queue depth for trace/scenario harnesses (mirrors C++ trace runner).
+    /// Offline queue depth for trace/scenario harnesses (used by the scenario trace tests).
     pub fn ring_count(&self) -> usize {
         self.ring.count()
     }
@@ -317,7 +366,7 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
             let res = self.client.complete_pairing(
                 &submission.pairing_code,
                 &self.config.label,
-                HUB_VERSION,
+                &self.hub_version,
                 &self.boot_id,
                 &mut paired,
             );
@@ -350,6 +399,7 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
         self.retry_state = RetryState::default();
         self.state.operational = OperationalState::Paired;
         self.scanner.enable_1d_only(true);
+        self.apply_continuous_mode();
         self.one_d_locked = true;
         self.state.active_direction = self.config.default_direction;
         self.state.default_direction = self.config.default_direction;
@@ -401,6 +451,7 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
                 self.config.device_token.clear();
                 self.client.set_device_token("");
                 self.device_revoked = true;
+                self.apply_continuous_mode();
                 self.connected_household_name.clear();
                 self.ui_screen = UiScreen::S7HardError;
                 self.play(AudioCue::TripleErrorBuzz);
@@ -431,7 +482,7 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
         let res = self.client.complete_pairing(
             &norm,
             &self.config.label,
-            HUB_VERSION,
+            &self.hub_version,
             &self.boot_id,
             &mut paired,
         );
@@ -455,6 +506,21 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
         self.show_pairing_cant_connect(now_ms);
     }
 
+    /// Hands-free while docked on USB power, paired and still; otherwise the reader follows the
+    /// trigger.
+    fn apply_continuous_mode(&mut self) {
+        let want = (self.docked_hands_free() && !self.moving) || self.trigger_continuous;
+        if want != self.continuous_applied {
+            self.continuous_applied = want;
+            self.scanner.set_continuous_mode(want);
+        }
+    }
+
+    fn docked_hands_free(&self) -> bool {
+        let paired = self.state.operational == OperationalState::Paired && !self.device_revoked;
+        paired && self.last_vbus
+    }
+
     fn play(&mut self, cue: AudioCue) {
         if cue != AudioCue::Silent {
             self.feedback.play(cue);
@@ -466,6 +532,7 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
         self.ui_screen = UiScreen::S0Unprovisioned;
         self.one_d_locked = false;
         self.scanner.enable_1d_only(false);
+        self.apply_continuous_mode();
         self.wifi.disconnect_station();
         if !self.portal_active {
             self.portal.start(&self.ap_suffix);
@@ -479,6 +546,7 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
         self.state.operational = OperationalState::Pairing;
         self.ui_screen = UiScreen::S1Pairing;
         self.scanner.enable_1d_only(false);
+        self.apply_continuous_mode();
         self.one_d_locked = false;
         if self.portal_active {
             self.portal.stop();
@@ -491,6 +559,7 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
         self.state.operational = OperationalState::Paired;
         self.ui_screen = UiScreen::S2Idle;
         self.scanner.enable_1d_only(true);
+        self.apply_continuous_mode();
         self.one_d_locked = true;
         self.state.active_direction = self.config.default_direction;
         self.state.default_direction = self.config.default_direction;
@@ -500,6 +569,7 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
 
     pub fn begin(&mut self, now_ms: u64, hw_random_nonce: u32, mac_override: &str) {
         self.boot_ms = now_ms;
+        self.storage_retry_after_ms = 0;
         let mac = if mac_override.is_empty() {
             "00:00:00:00:00:00"
         } else {
@@ -543,6 +613,11 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
             self.boot_id = format!("b{}-{}", self.config.boot_count, now_ms);
         }
 
+        self.diagnostics
+            .load(self.nvs.stockbot_get_str(JOURNAL_KEY));
+        self.diagnostics.record(&self.boot_id, self.reset_reason, 0);
+        self.diagnostics.persist(self.nvs, now_ms);
+
         self.ring.recover_from_storage();
         self.ring
             .seed_id_counter_from_records(self.config.boot_count);
@@ -567,8 +642,10 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
                 UiScreen::S3ScanResult
                     | UiScreen::S4UnknownBarcode
                     | UiScreen::S5OfflineBuffered
+                    | UiScreen::S8OfflineSent
                     | UiScreen::S6DockReminder
                     | UiScreen::S7OfflineBufferRefused
+                    | UiScreen::SStorageUnavailable
                     | UiScreen::SConnected
                     | UiScreen::SPairingExpired
                     | UiScreen::SPairingTooManyTries
@@ -633,12 +710,11 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
             };
             if let Some(pct) = ps.battery_pct {
                 right.push(' ');
-                right.push_str(&pct.to_string());
-                right.push('%');
+                right.push_str(&battery_bars(pct));
             }
             bands.band1_right = right;
         } else if let Some(pct) = ps.battery_pct {
-            bands.band1_right = format!("{pct}%");
+            bands.band1_right = battery_bars(pct);
         }
 
         apply_display_band_colors(&mut bands);
@@ -670,17 +746,17 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
         }
         self.state.on_scan_or_activity(now_ms);
 
-        if self
-            .ring
-            .enqueue(
-                barcode,
-                self.state.active_direction,
-                now_ms,
-                self.config.boot_count,
-            )
-            .is_err()
-        {
+        if let Err(error) = self.ring.enqueue(
+            barcode,
+            self.state.active_direction,
+            now_ms,
+            self.config.boot_count,
+        ) {
             self.feedback_offline_buffer_refused(barcode, now_ms);
+            if error == crate::RingEnqueueError::PersistFailed {
+                self.ui_screen = UiScreen::SStorageUnavailable;
+                self.render(now_ms);
+            }
             return false;
         }
 
@@ -752,8 +828,19 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
 
             if scan_delivery_status_should_ack(&parsed.status) {
                 self.apply_retry_outcome(Op::Flush, Outcome::Ok, None, now_ms);
-                self.ring
-                    .acknowledge(&c_str_from_fixed(&record.client_scan_id));
+                if !self
+                    .ring
+                    .acknowledge(&c_str_from_fixed(&record.client_scan_id))
+                {
+                    self.storage_retry_after_ms = now_ms.saturating_add(5_000);
+                    self.last_scan.barcode = barcode.to_owned();
+                    self.last_scan.direction = self.state.active_direction;
+                    self.ui_screen = UiScreen::S5OfflineBuffered;
+                    self.transient_until_ms = now_ms + TRANSIENT_LONG_MS;
+                    self.play(AudioCue::ScanBeepLowTick);
+                    self.render(now_ms);
+                    return true;
+                }
             } else {
                 self.apply_retry_outcome(Op::Flush, Outcome::Reachable4xx, None, now_ms);
                 break;
@@ -825,6 +912,10 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
         if self.state.is_scan_suppressed(now_ms) {
             return;
         }
+        // A read the reader latched just before the guard turned it off is dropped too.
+        if self.docked_hands_free() && self.moving && !self.trigger_continuous {
+            return;
+        }
 
         if self.device_revoked {
             let norm = normalize_scan(raw_line).unwrap_or_else(|| trim_ascii(raw_line));
@@ -868,7 +959,7 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
                     let res = self.client.complete_pairing(
                         &setup.code,
                         &self.config.label,
-                        HUB_VERSION,
+                        &self.hub_version,
                         &self.boot_id,
                         &mut paired,
                     );
@@ -1015,20 +1106,26 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
         }
     }
 
+    /// One accelerometer reading in milli-g (#744). While docked hands-free, a moving board stops
+    /// the reader until it has been still for [`crate::motion::MOTION_HOLD_MS`]; holding the
+    /// trigger still scans.
+    pub fn on_accel_sample(&mut self, accel_mg: [i32; 3], now_ms: u64) {
+        self.motion.sample(accel_mg, now_ms);
+        self.moving = self.motion.is_moving(now_ms);
+        self.apply_continuous_mode();
+    }
+
     pub fn on_trigger_button_changed(&mut self, pressed: bool, now_ms: u64) {
         if pressed {
             self.state.wake_backlight(now_ms);
             self.manual_retrigger_pending = true;
             self.trigger_continuous = true;
-            self.scanner.set_continuous_mode(true);
+            self.apply_continuous_mode();
             self.render(now_ms);
             return;
         }
         self.trigger_continuous = false;
-        let ps = self.power.read();
-        if !ps.vbus_present {
-            self.scanner.set_continuous_mode(false);
-        }
+        self.apply_continuous_mode();
     }
 
     fn flush_offline_batch(&mut self, now_ms: u64) {
@@ -1069,10 +1166,22 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
             return;
         }
         self.apply_retry_outcome(Op::Flush, Outcome::Ok, None, now_ms);
+        let was_offline_saved = self.ui_screen == UiScreen::S5OfflineBuffered;
+        let mut acknowledged = false;
         for item in items {
             if scan_delivery_status_should_ack(&item.status) {
-                self.ring.acknowledge(&item.id);
+                if self.ring.acknowledge(&item.id) {
+                    acknowledged = true;
+                } else {
+                    self.storage_retry_after_ms = now_ms.saturating_add(5_000);
+                    break;
+                }
             }
+        }
+        if was_offline_saved && acknowledged && self.ring.count() == 0 {
+            self.ui_screen = UiScreen::S8OfflineSent;
+            self.transient_until_ms = now_ms + TRANSIENT_SCAN_MS;
+            self.render(now_ms);
         }
     }
 
@@ -1090,14 +1199,16 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
         self.last_heartbeat_ms = now_ms;
         let ps = self.power.read();
         let battery = ps.battery_pct.unwrap_or(-1);
+        let diagnostics = self.diagnostics.pending();
         let mut hb = crate::protocol_json::HeartbeatParsed::default();
         let res = self.client.send_heartbeat(
-            HUB_VERSION,
+            &self.hub_version,
             &self.boot_id,
             ((now_ms - self.boot_ms) / 1000) as u32,
             self.ring.count(),
             battery,
             ps.charging,
+            &diagnostics,
             &mut hb,
         );
         self.wifi_online = res.transport_ok;
@@ -1117,6 +1228,11 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
             self.apply_retry_outcome(Op::Heartbeat, Outcome::Reachable4xx, None, now_ms);
             return;
         }
+        if hb.parse_ok && hb.diagnostics_accepted {
+            let acked: Vec<String> = diagnostics.iter().map(|event| event.id.clone()).collect();
+            self.diagnostics.acknowledge(&acked);
+            self.diagnostics.persist(self.nvs, now_ms);
+        }
         if hb.parse_ok && hb.config.config_version > self.config.config_version {
             self.apply_hub_config(&hb.config);
             self.nvs.save(&self.config);
@@ -1126,11 +1242,48 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
                 self.config.device_token = token.clone();
                 self.client.set_device_token(&self.config.device_token);
                 self.nvs.save(&self.config);
+            } else {
+                self.rotate_device_token(now_ms);
             }
         }
     }
 
+    /// Asks the server for a fresh device token after `rotateToken: true`. The old token stays
+    /// in use unless the new one is saved first, so a failed save or request just retries on the
+    /// next heartbeat (the server keeps asking).
+    fn rotate_device_token(&mut self, now_ms: u64) {
+        let res = self.client.rotate_token();
+        if res.http_status == 401 {
+            self.handle_device_auth_401(&res.body, now_ms, Op::Heartbeat);
+            return;
+        }
+        let Some(token) =
+            crate::protocol_json::parse_rotate_token_response_json(res.http_status, &res.body)
+        else {
+            return;
+        };
+        let mut rotated = self.config.clone();
+        rotated.device_token = token;
+        if self.nvs.save(&rotated) {
+            self.config = rotated;
+            self.client.set_device_token(&self.config.device_token);
+        }
+    }
+
     pub fn tick(&mut self, now_ms: u64) {
+        let fault_mask = self.fault_signals.take();
+        if fault_mask != 0 {
+            for code in DiagnosticCode::ALL {
+                if fault_mask & (1u32 << code as u8) != 0 {
+                    self.diagnostics.record(
+                        &self.boot_id,
+                        code,
+                        ((now_ms.saturating_sub(self.boot_ms)) / 1000) as u32,
+                    );
+                }
+            }
+        }
+        self.diagnostics.persist(self.nvs, now_ms);
         if self.portal_active {
             self.portal.loop_portal();
             let mut submission = CaptivePortalSubmission::default();
@@ -1155,6 +1308,8 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
             });
             self.render(now_ms);
         }
+        self.moving = self.motion.is_moving(now_ms);
+        self.apply_continuous_mode();
 
         let mut scan_lines = Vec::new();
         self.scanner.poll(now_ms, &mut scan_lines);

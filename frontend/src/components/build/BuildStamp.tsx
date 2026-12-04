@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Text } from '@mantine/core';
+import { Text } from '@stockbot/ui/primitives';
+import { webStyle } from '@stockbot/ui/theme';
 import { getBuildInfo } from '../../api/client';
 import type { BuildInfo } from '@stockbot/shared/types';
 import { formatBuildLabel } from '../../utils/buildLabel';
@@ -31,14 +32,15 @@ export function BuildStamp() {
 
   return (
     <Text
-      component="div"
       size="xs"
       c="dimmed"
       role="note"
       aria-label={label.accessibleName}
       title={label.title}
       ta="left"
-      style={{ width: '100%', minWidth: 0, lineHeight: 1.3, overflowWrap: 'anywhere' }}
+      lh={1.3}
+      block
+      style={[{ width: '100%', minWidth: 0 }, webStyle({ overflowWrap: 'anywhere' })]}
     >
       {label.subject !== '' ? <span style={{ display: 'block' }}>{label.subject}</span> : null}
       {label.version !== '' ? (

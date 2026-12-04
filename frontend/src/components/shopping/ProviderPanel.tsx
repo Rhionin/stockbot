@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Badge, Button, Group, Stack, Text } from '@mantine/core';
+import { Badge, Button, Group, Stack, Text } from '@stockbot/ui/primitives';
 import {
   authorizeProvider,
   resetProviderLedger,
@@ -65,7 +65,7 @@ export const ProviderPanel = ({
   };
 
   return (
-    <Stack className="page-cluster" gap="xs" aria-label="Grocery providers">
+    <Stack webHook="page-cluster" gap="xs" aria-label="Grocery providers">
       {rows.map((provider) => (
         <ProviderRow
           key={provider.id}
@@ -116,12 +116,12 @@ const ProviderRow = ({
         </Group>
         <Group gap="xs">
           {canConnect && showConnect && (
-            <Button size="xs" loading={busy} onClick={onConnect}>
+            <Button size="xs" loading={busy} onPress={onConnect}>
               Connect
             </Button>
           )}
           {canConnect && showReconnect && (
-            <Button size="xs" loading={busy} onClick={onConnect}>
+            <Button size="xs" loading={busy} onPress={onConnect}>
               Reconnect
             </Button>
           )}
@@ -133,13 +133,13 @@ const ProviderRow = ({
               <Button
                 size="xs"
                 variant="light"
-                className="provider-start-new-cart"
+                webHook="provider-start-new-cart"
                 loading={pending === `${provider.id}-ledger`}
-                onClick={onResetLedger}
+                onPress={onResetLedger}
               >
                 Start a new cart
               </Button>
-              <Text size="xs" c="dimmed" className="cart-reset-note">This forgets what was already sent and clears checked-off lines.</Text>
+              <Text size="xs" c="dimmed" webHook="cart-reset-note">This forgets what was already sent and clears checked-off lines.</Text>
             </Stack>
           )}
         </Group>

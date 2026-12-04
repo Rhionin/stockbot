@@ -24,6 +24,7 @@ var HouseholdTables = []string{
 	"category_targets",
 	"change_versions",
 	"consumption_events",
+	"device_diagnostics",
 	"device_tokens",
 	"devices",
 	"device_scan_receipts",
@@ -68,6 +69,9 @@ var HouseholdTables = []string{
 	"attention_marks",
 	"stock_moves",
 	"supply_overrides",
+	"migration_backup_item_targets",
+	"migration_backup_group_goals",
+	"migration_backup_list_edits",
 }
 
 // GlobalTables are shared on purpose. A statement that only touches these
@@ -299,7 +303,7 @@ func ScanRepo(root string) ([]string, error) {
 		}
 		if entry.IsDir() {
 			switch entry.Name() {
-			case ".git", "frontend", "mobile", "web", "vendor", "node_modules":
+			case ".git", "frontend", "web", "vendor", "node_modules":
 				return filepath.SkipDir
 			}
 			return nil

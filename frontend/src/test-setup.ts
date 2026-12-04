@@ -2,16 +2,28 @@
 // Extends expect() with jest-dom matchers for component tests.
 import '@testing-library/jest-dom/vitest';
 import { afterEach } from 'vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
+import { notifications } from '@mantine/notifications';
 import { clearServerNotice } from '@stockbot/shared/contract';
 import { resetStage1Client } from './api/client';
+
+// findBy* and waitFor give up after one second by default. Many jsdom files run
+// at once on a CI runner, and a render that takes a moment longer than that
+// failed the test although the page was about to be right. This only widens how
+// long a passing test may wait; a wrong page still fails, at this limit. It
+// stays under Vitest's five second test timeout.
+configure({ asyncUtilTimeout: 4000 });
 
 // vite.config.ts does not set test.globals, so React Testing Library's
 // automatic afterEach cleanup (which relies on a global afterEach) never
 // registers. Wire it up explicitly so each test starts with a clean DOM.
+// Mantine keeps its toasts in a module-level store, so unmounting the
+// <Notifications /> host does not clear them: a toast one test shows would
+// otherwise appear in whichever test renders a host next.
 afterEach(() => {
   resetStage1Client();
   clearServerNotice();
+  notifications.clean();
   cleanup();
 });
 
@@ -28,7 +40,7 @@ if (typeof window.matchMedia !== 'function') {
     addEventListener: () => {},
     removeEventListener: () => {},
     dispatchEvent: () => false,
-  }) as unknown as MediaQueryList;
+  });
 }
 
 // jsdom does not implement ResizeObserver, but Mantine's SegmentedControl

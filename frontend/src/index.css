@@ -71,10 +71,6 @@
   background: var(--accent-bg);
 }
 
-.cart-reset-note {
-  color: var(--mantine-color-dimmed);
-}
-
 .stock-note--full {
   color: var(--stock-full-ink);
 }
@@ -128,7 +124,7 @@ code {
   background: var(--code-bg);
 }
 
-.scan-page {
+:is(.scan-page, [data-ui~='scan-page']) {
   flex: 1 1 auto;
   min-height: 0;
   overflow: hidden;
@@ -154,7 +150,7 @@ code {
 /* The shell main is also a scrollport. On a phone a touch over the queue
    latches onto that outer box, and it has nothing to scroll while the queue
    is the flex child that actually overflows. */
-.app-shell:has(.scan-page) > .mantine-AppShell-main {
+.app-shell:has(:is(.scan-page, [data-ui~='scan-page'])) > .mantine-AppShell-main {
   overflow: hidden;
 }
 
@@ -181,24 +177,24 @@ code {
   min-width: 0;
 }
 
-.scan-toolbar .scan-toolbar-title {
+.scan-toolbar :is(.scan-toolbar-title, [data-ui~='scan-toolbar-title']) {
   margin: 0;
   font-size: 1.05rem;
   line-height: 1.2;
   font-weight: 650;
 }
 
-.scan-direction-hint {
+:is(.scan-direction-hint, [data-ui~='scan-direction-hint']) {
   margin: 0 0 0 auto;
   font-weight: 650;
   line-height: 1.2;
 }
 
-.scan-direction-hint--stock_in {
+:is(.scan-direction-hint--stock_in, [data-ui~='scan-direction-hint--stock_in']) {
   color: var(--mantine-color-blue-text);
 }
 
-.scan-direction-hint--stock_out {
+:is(.scan-direction-hint--stock_out, [data-ui~='scan-direction-hint--stock_out']) {
   color: var(--mantine-color-orange-text);
 }
 
@@ -222,13 +218,13 @@ code {
   border: 0;
 }
 
-.scan-toolbar-primary > .camera-scanner-region {
+.scan-toolbar-primary > :is(.camera-scanner-region, [data-ui~='camera-scanner-region']) {
   flex: none;
   min-width: 0;
 }
 
 .scan-toolbar-primary:has(.camera-preview),
-.scan-toolbar-primary:has(.camera-scanner-fallback) {
+.scan-toolbar-primary:has(:is(.camera-scanner-fallback, [data-ui~='camera-scanner-fallback'])) {
   display: grid;
   grid-template-columns: minmax(0, 480px);
   grid-template-areas:
@@ -240,33 +236,33 @@ code {
   row-gap: 4px;
 }
 
-.scan-toolbar-primary:has(.camera-preview) > .scan-toolbar-title,
-.scan-toolbar-primary:has(.camera-scanner-fallback) > .scan-toolbar-title {
+.scan-toolbar-primary:has(.camera-preview) > :is(.scan-toolbar-title, [data-ui~='scan-toolbar-title']),
+.scan-toolbar-primary:has(:is(.camera-scanner-fallback, [data-ui~='camera-scanner-fallback'])) > :is(.scan-toolbar-title, [data-ui~='scan-toolbar-title']) {
   grid-area: title;
 }
 
-.scan-toolbar-primary:has(.camera-preview) > .scan-direction-hint,
-.scan-toolbar-primary:has(.camera-scanner-fallback) > .scan-direction-hint {
+.scan-toolbar-primary:has(.camera-preview) > :is(.scan-direction-hint, [data-ui~='scan-direction-hint']),
+.scan-toolbar-primary:has(:is(.camera-scanner-fallback, [data-ui~='camera-scanner-fallback'])) > :is(.scan-direction-hint, [data-ui~='scan-direction-hint']) {
   grid-area: hint;
   margin-left: 0;
 }
 
-.scan-toolbar-primary:has(.camera-preview) > .camera-scanner-region,
-.scan-toolbar-primary:has(.camera-scanner-fallback) > .camera-scanner-region {
+.scan-toolbar-primary:has(.camera-preview) > :is(.camera-scanner-region, [data-ui~='camera-scanner-region']),
+.scan-toolbar-primary:has(:is(.camera-scanner-fallback, [data-ui~='camera-scanner-fallback'])) > :is(.camera-scanner-region, [data-ui~='camera-scanner-region']) {
   grid-area: camera;
   width: 100%;
 }
 
-.scan-status {
+:is(.scan-status, [data-ui~='scan-status']) {
   margin: 0;
   line-height: 1.3;
 }
 
-.scan-status--on {
+:is(.scan-status--on, [data-ui~='scan-status--on']) {
   color: var(--stock-full-ink);
 }
 
-.scan-status--off {
+:is(.scan-status--off, [data-ui~='scan-status--off']) {
   color: var(--mantine-color-red-text);
 }
 
@@ -289,8 +285,22 @@ code {
 }
 
 .scan-alert-label {
+  display: inline-block;
   max-width: calc(100% - 48px - 16px);
+  color: var(--mantine-color-text);
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 500;
+  overflow-wrap: break-word;
   cursor: pointer;
+}
+
+.scan-alert-scope {
+  display: block;
+  margin: 0;
+  color: var(--mantine-color-dimmed);
+  font-size: var(--mantine-font-size-xs);
+  line-height: 1.2;
+  overflow-wrap: break-word;
 }
 
 .scan-alert-label[data-disabled] {
@@ -435,75 +445,60 @@ code {
   }
 }
 
-.scan-view-tabs .mantine-Tabs-list {
-  flex-wrap: nowrap;
+/* The tabs share the row; the shared tab pads itself inline. */
+[data-ui~='scan-view-tabs'] [data-ui~='tab'] {
+  padding-top: 6px !important;
+  padding-bottom: 6px !important;
 }
 
-.scan-view-tabs .mantine-Tabs-tab {
-  flex: 1 1 0;
-  justify-content: center;
-  padding-top: 6px;
-  padding-bottom: 6px;
+[data-ui~='scan-view-tabs'] {
+  --ui-tab-active-weight: 700;
 }
 
-.scan-view-tabs .mantine-Tabs-tab[data-active] {
-  font-weight: 700;
+[data-ui~='scan-view-tabs--stock_in'] {
+  --ui-tab-active-color: var(--mantine-color-blue-9);
+  --ui-tab-active-bg: var(--mantine-color-blue-1);
+  --ui-tab-active-bd: var(--mantine-color-blue-6);
 }
 
-.scan-view-tabs--stock_in .mantine-Tabs-tab[data-active] {
-  color: var(--mantine-color-blue-9);
-  background-color: var(--mantine-color-blue-1);
-  border-color: var(--mantine-color-blue-6);
-}
-
-.scan-view-tabs--stock_out .mantine-Tabs-tab[data-active] {
-  color: var(--mantine-color-orange-9);
-  background-color: var(--mantine-color-orange-1);
-  border-color: var(--mantine-color-orange-6);
+[data-ui~='scan-view-tabs--stock_out'] {
+  --ui-tab-active-color: var(--mantine-color-orange-9);
+  --ui-tab-active-bg: var(--mantine-color-orange-1);
+  --ui-tab-active-bd: var(--mantine-color-orange-6);
 }
 
 /* A circle badge locks its width to its height and ellipsizes the label, so
    "32" paints as "3.." and "99+" as "9..". The count is already capped at
-   99+, and the section must not shrink when the two tabs share a phone row. */
-.scan-view-tabs .mantine-Tabs-tabSection {
-  flex: none;
+   99+, and it must not shrink when the two tabs share a phone row. */
+[data-ui~='scan-view-tabs'] [data-ui~='scan-tab-count'] {
+  flex: none !important;
+  width: max-content !important;
+  max-width: none !important;
+  overflow: visible !important;
 }
 
-.scan-view-tabs .scan-tab-count {
-  flex: none;
-  width: max-content;
-  min-width: var(--badge-height);
-  max-width: none;
-  overflow: visible;
-  text-overflow: clip;
+[data-ui~='scan-view-tabs'] [data-ui~='scan-tab-count'] * {
+  overflow: visible !important;
+  text-overflow: clip !important;
 }
 
-.scan-view-tabs .scan-tab-count .mantine-Badge-label {
-  overflow: visible;
-  text-overflow: clip;
-}
-
-.scan-batch-row {
+:is(.scan-batch-row, [data-ui~='scan-batch-row']) {
   min-height: 0;
 }
 
 /* All-commit is the brand teal wash with the same 1px edge as mobile.
    A mixed batch keeps one red alert and puts this line inside it as body text. */
-.scan-page-queue .scan-batch-banner--success {
+.scan-page-queue :is(.scan-batch-banner--success, [data-ui~='scan-batch-banner--success']) {
   padding: 4px var(--mantine-spacing-md);
   border-radius: var(--mantine-radius-default);
   background: var(--mantine-color-teal-light);
   border: 1px solid var(--accent-border);
 }
 
-.scan-page-queue .scan-batch-partial {
+.scan-page-queue :is(.scan-batch-partial, [data-ui~='scan-batch-partial']) {
   margin: 0;
   color: var(--mantine-color-text);
   overflow-wrap: anywhere;
-}
-
-.scan-batch-approve {
-  flex: none;
 }
 
 .scan-entry-layout {
@@ -519,7 +514,7 @@ code {
   justify-content: center;
 }
 
-.scan-entry-avatar {
+:is(.scan-entry-avatar, [data-ui~='scan-entry-avatar']) {
   flex: none;
 }
 
@@ -548,7 +543,7 @@ code {
   gap: 1px 8px;
 }
 
-.scan-entry-hint {
+:is(.scan-entry-hint, [data-ui~='scan-entry-hint']) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -556,12 +551,12 @@ code {
   margin-top: 4px;
 }
 
-.scan-entry-actions {
+:is(.scan-entry-actions, [data-ui~='scan-entry-actions']) {
   margin-top: 6px;
 }
 
 /* The offer is the action on an empty shelf: a full-width teal bar under the count. */
-.scan-entry-actions--offer {
+:is(.scan-entry-actions--offer, [data-ui~='scan-entry-actions--offer']) {
   align-items: stretch;
 }
 
@@ -573,7 +568,7 @@ code {
   min-width: 0;
 }
 
-.scan-entry-offer {
+:is(.scan-entry-offer, [data-ui~='scan-entry-offer']) {
   flex: 1 1 auto;
   min-height: 44px;
   height: 44px;
@@ -593,41 +588,41 @@ code {
   padding: 8px 0 2px;
 }
 
-.scan-entry-row .scan-entry-actions {
+.scan-entry-row :is(.scan-entry-actions, [data-ui~='scan-entry-actions']) {
   margin-top: 0;
 }
 
-.scan-entry-row-controls {
+:is(.scan-entry-row-controls, [data-ui~='scan-entry-row-controls']) {
   width: 100%;
 }
 
-.scan-entry-list--flat > .processing-scan-card {
+.scan-entry-list--flat > [data-ui~='processing-scan-card'] {
   margin: 6px 0;
 }
 
 /* A laptop column is wide enough to read a scan. An ultrawide should not
    draw that same row across the whole monitor. */
 @media (min-width: 64em) and (max-width: 99.99em) {
-  .scan-page {
+  :is(.scan-page, [data-ui~='scan-page']) {
     width: min(100%, 52rem);
     margin-inline: auto;
     align-self: center;
   }
 
-  .app-shell:has(.scan-page) .app-header {
+  .app-shell:has(:is(.scan-page, [data-ui~='scan-page'])) .app-header {
     width: min(100%, 52rem);
     margin-inline: auto;
   }
 }
 
 @media (min-width: 64em) {
-  .scan-view-tabs {
+  :is(.scan-view-tabs, [data-ui~='scan-view-tabs']) {
     max-width: 28rem;
   }
 }
 
 @media (min-width: 100em) {
-  .scan-toolbar-primary:not(:has(.camera-preview)):not(:has(.camera-scanner-fallback)) .scan-direction-hint {
+  .scan-toolbar-primary:not(:has(.camera-preview)):not(:has(:is(.camera-scanner-fallback, [data-ui~='camera-scanner-fallback']))) :is(.scan-direction-hint, [data-ui~='scan-direction-hint']) {
     margin-left: 12px;
   }
 
@@ -648,7 +643,7 @@ code {
     padding: 8px 10px 10px;
   }
 
-  .processing-scan-card {
+  [data-ui~='processing-scan-card'] {
     max-width: 32rem;
   }
 }
@@ -659,25 +654,31 @@ code {
   overflow-wrap: anywhere;
 }
 
-.scan-session-card {
+[data-ui~='copyable-barcode'] {
+  user-select: text !important;
+  cursor: text;
+  overflow-wrap: anywhere !important;
+}
+
+:is(.scan-session-card, [data-ui~='scan-session-card']) {
   /* overflow:hidden is a scroll container. The open session is as tall as its
      rows, so it cannot move, and iOS gives the pan to the card instead of the
      queue. clip keeps the rounded corners. flex: 0 0 auto keeps a long session
      from shrinking away the queue's overflow. */
-  flex: 0 0 auto;
-  border-left-width: 3px;
-  border-left-color: var(--mantine-color-blue-filled);
-  overflow: clip;
+  flex: 0 0 auto !important;
+  border-left-width: 3px !important;
+  border-left-color: var(--mantine-color-blue-filled) !important;
+  overflow: clip !important;
   touch-action: pan-y;
 }
 
-.scan-session-card--collapsed {
-  border-left-color: var(--mantine-color-gray-5);
+:is(.scan-session-card--collapsed, [data-ui~='scan-session-card--collapsed']) {
+  border-left-color: var(--mantine-color-gray-5) !important;
 }
 
-.scan-session-card--flagged {
-  border-left-color: var(--mantine-color-red-filled);
-  background: var(--mantine-color-red-light);
+:is(.scan-session-card--flagged, [data-ui~='scan-session-card--flagged']) {
+  border-left-color: var(--mantine-color-red-filled) !important;
+  background: var(--mantine-color-red-light) !important;
 }
 
 .scan-session-toggle {
@@ -697,7 +698,7 @@ code {
   cursor: pointer;
 }
 
-.scan-session-card--expanded .scan-session-toggle {
+:is(.scan-session-card--expanded, [data-ui~='scan-session-card--expanded']) .scan-session-toggle {
   border-bottom: 1px solid var(--mantine-color-default-border);
 }
 
@@ -735,7 +736,7 @@ code {
   transform: rotate(-45deg);
 }
 
-.scan-session-card--expanded .scan-session-chevron {
+:is(.scan-session-card--expanded, [data-ui~='scan-session-card--expanded']) .scan-session-chevron {
   transform: rotate(45deg);
   margin-top: -4px;
 }
@@ -766,25 +767,25 @@ code {
   }
 }
 
-.scan-entry-qty {
+:is(.scan-entry-qty, [data-ui~='scan-entry-qty']) {
   width: 4.6rem;
   flex: none;
 }
 
-.scan-entry-expiry {
-  width: 8.6rem;
-  flex: none;
-  min-width: 0;
+:is(.scan-entry-expiry, [data-ui~='scan-entry-expiry']) {
+  width: 8.6rem !important;
+  flex: none !important;
+  min-width: 0 !important;
 }
 
-.scan-entry-actions .scan-entry-qty .mantine-Input-input,
-.scan-entry-actions .scan-entry-expiry .mantine-Input-input {
-  min-height: 30px;
-  height: 30px;
+:is(.scan-entry-actions, [data-ui~='scan-entry-actions']) :is(.scan-entry-qty, [data-ui~='scan-entry-qty']) input,
+:is(.scan-entry-actions, [data-ui~='scan-entry-actions']) :is(.scan-entry-expiry, [data-ui~='scan-entry-expiry']) input {
+  min-height: 30px !important;
+  height: 30px !important;
 }
 
-.scan-entry-expiry .mantine-Input-input {
-  min-width: 0;
+:is(.scan-entry-expiry, [data-ui~='scan-entry-expiry']) input {
+  min-width: 0 !important;
 }
 
 .scan-entry-stepper {
@@ -794,10 +795,9 @@ code {
   flex: none;
 }
 
-.scan-entry-stepper-value {
-  width: 2.25rem;
-  flex: none;
-  --input-height: 44px;
+:is(.scan-entry-stepper-value, [data-ui~='scan-entry-stepper-value']) {
+  width: 2.25rem !important;
+  flex: none !important;
 }
 
 .scan-entry-stepper-btn {
@@ -837,21 +837,19 @@ code {
   outline-offset: 2px;
 }
 
-.scan-entry-stepper .mantine-Input-wrapper {
-  --input-bd: transparent;
-  --input-bg: transparent;
-}
-
-.scan-entry-stepper .mantine-Input-input {
-  min-height: 44px;
-  height: 44px;
-  text-align: center;
-  font-size: 1.15rem;
-  font-weight: 650;
-  padding-inline: 0;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
+/* The count reads as a bold number between − and +, not as a boxed field. */
+.scan-entry-stepper [data-ui~='scan-entry-stepper-input'] {
+  min-height: 44px !important;
+  height: 44px !important;
+  width: 100% !important;
+  text-align: center !important;
+  font-size: 1.15rem !important;
+  font-weight: 650 !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+  border-width: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
 }
 
 .scan-entry-expiry-slot {
@@ -938,7 +936,7 @@ code {
 
 /* The list is pinned to the side of the queue that has room. Floating-ui's
    inline top would put it in the leftover gap under a field at the bottom. */
-.scan-link-search .mantine-Combobox-dropdown {
+.scan-link-search [data-ui~='combobox-dropdown'] {
   position: absolute !important;
   left: 0 !important;
   width: 100% !important;
@@ -946,19 +944,19 @@ code {
   overflow-y: auto;
 }
 
-.scan-link-search[data-open-up='true'] .mantine-Combobox-dropdown {
+.scan-link-search[data-open-up='true'] [data-ui~='combobox-dropdown'] {
   top: auto !important;
   bottom: calc(100% + 4px) !important;
 }
 
-.scan-link-search[data-open-up='false'] .mantine-Combobox-dropdown {
+.scan-link-search[data-open-up='false'] [data-ui~='combobox-dropdown'] {
   bottom: auto !important;
   top: calc(100% + 4px) !important;
 }
 
-.scan-session-card:has(.scan-link-search),
-.mantine-Card-root:has(.scan-link-search) {
-  overflow: visible;
+:is(.scan-session-card, [data-ui~='scan-session-card']):has(.scan-link-search),
+[data-ui~='scan-entry-card-box']:has(.scan-link-search) {
+  overflow: visible !important;
 }
 
 .scan-link-offer-copy {
@@ -1006,11 +1004,6 @@ code {
 
 .scan-link-new .mantine-TextInput-root {
   align-self: stretch;
-}
-
-.processing-scan-card .mantine-Title-root {
-  font-size: 0.92rem;
-  line-height: 1.25;
 }
 
 /* iOS sizes a <video> from its intrinsic frame and ignores max-height, which
@@ -1117,7 +1110,7 @@ code {
 }
 
 .scan-entry-card--just-captured,
-.processing-scan-card--just-captured {
+[data-ui~='processing-scan-card--just-captured'] {
   outline: 3px solid var(--stock-full);
   animation: scan-entry-captured-flash 1.2s ease-out;
 }
@@ -1126,8 +1119,21 @@ code {
   animation: scan-entry-changed-flash 600ms ease-out;
 }
 
-.scan-entry-card--changed-static {
-  background-color: var(--accent-bg);
+.scan-entry-card--changed-static,
+.scan-entry-card--changed-static > [data-ui~='scan-entry-card-box'] {
+  background-color: var(--accent-bg) !important;
+}
+
+/* The flagged card's box holds the background, so the flash paints it. */
+.scan-entry-card--changed-animated > [data-ui~='scan-entry-card-box'] {
+  animation: scan-entry-changed-flash 600ms ease-out;
+}
+
+[data-ui~='scan-entry-title'] {
+  margin: 0 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
 }
 
 /* Attention, not an error. The same amber ink has to clear AA on the wash
@@ -1258,7 +1264,7 @@ code {
 @media (prefers-reduced-motion: reduce) {
   .camera-preview-flash,
   .scan-entry-card--just-captured,
-  .processing-scan-card--just-captured {
+  [data-ui~='processing-scan-card--just-captured'] {
     animation: none;
   }
 }

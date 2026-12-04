@@ -452,8 +452,8 @@ describe('nothing on hand copy', () => {
   });
 
   it.each([
-    { name: 'onHand 0', onHand: 0 as number | undefined, direction: 'stock_out' as const, offer: true },
-    { name: 'onHand 3', onHand: 3 as number | undefined, direction: 'stock_out' as const, offer: false },
+    { name: 'onHand 0', onHand: 0, direction: 'stock_out' as const, offer: true },
+    { name: 'onHand 3', onHand: 3, direction: 'stock_out' as const, offer: false },
     { name: 'omitted on a stock-out', onHand: undefined, direction: 'stock_out' as const, offer: false },
     { name: 'omitted on a stock-in', onHand: undefined, direction: 'stock_in' as const, offer: false },
   ])('$name', ({ onHand, direction, offer }) => {
@@ -879,16 +879,16 @@ describe('ShoppingListExportResultEntry types', () => {
       status: 'skipped',
       reason: 'batch_rejected',
     };
-    void failedMissingReason;
-    void failedUnknownReason;
-    void unknownInvalidLine;
-    void skippedBatchRejected;
+    failedMissingReason;
+    failedUnknownReason;
+    unknownInvalidLine;
+    skippedBatchRejected;
     // @ts-expect-error provider_unavailable is never a per-line unknown reason
     const unknownProviderUnavailable: ShoppingListExportResultEntry = { entryId: 'e4', itemId: 'i4', name: 'Tea', quantity: 1, status: 'unknown', reason: 'provider_unavailable' };
     // @ts-expect-error reconnect_required is failed-only per line
     const unknownReconnectRequired: ShoppingListExportResultEntry = { entryId: 'e5', itemId: 'i5', name: 'Soup', quantity: 1, status: 'unknown', reason: 'reconnect_required' };
-    void unknownProviderUnavailable;
-    void unknownReconnectRequired;
+    unknownProviderUnavailable;
+    unknownReconnectRequired;
   });
 });
 
@@ -997,7 +997,7 @@ describe('stage-1 household copy', () => {
       'The shared household password no longer signs in. Use your email and password.',
     );
     expect(hostedErrorSentence('last_owner')).toBe(
-      "You're the only owner. Make someone else an owner first, or delete the household.",
+      "You're the only household admin. Make another member a household admin first, or delete the household.",
     );
     expect(hostedErrorSentence('forbidden_role')).toBe('Only a household admin can do that.');
     expect(hostedErrorSentence('rate_limited')).toBe('Too many tries. Wait a moment and try again.');
@@ -1016,11 +1016,16 @@ describe('stage-1 household copy', () => {
   });
 
   it('keeps scanner setup SSID prefix aligned with firmware', () => {
-    const header = readFileSync(
-      join(__dirname, '../firmware/src/core/scanner_setup_network.h'),
+    const source = readFileSync(
+      join(
+        __dirname,
+        '../firmware/rust/crates/stockbot-scanner-core/src/setup_network.rs',
+      ),
       'utf8',
     );
-    const match = header.match(/kScannerSetupApPrefix\[\]\s*=\s*"([^"]+)"/);
+    const match = source.match(
+      /pub const SCANNER_SETUP_AP_PREFIX: &str = "([^"]+)";/,
+    );
     expect(match?.[1]).toBe(SCANNER_SETUP_SSID_PREFIX);
   });
 });

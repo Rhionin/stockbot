@@ -69,18 +69,24 @@ test.describe.serial('item detail sheet and list view', () => {
     await resetSharedState(request)
   })
 
-  test('spec overlay: child restock modal and group drawer targets and header clearance at 390', async ({ page }) => {
+  for (const width of [320, 390] as const) {
+    test(`spec overlay: child overlays targets and modal header clearance at ${width}`, async ({ page }) => {
     const minTarget = 43.99
     const assertDialogTargets = async (dialog: Locator, includeNumberSteppers = false) => {
       await expect(dialog).toBeVisible()
-      const buttonSelector = includeNumberSteppers
-        ? 'button'
-        : 'button:not(.mantine-NumberInput-control)'
-      const boxes = await dialog.evaluate((root, { buttonSelector }) => {
+      const boxes = await dialog.evaluate((root, { includeNumberSteppers }) => {
         const controls = root.querySelectorAll(
-          `${buttonSelector}, input:not([type="hidden"]), .mantine-Modal-close, .mantine-Drawer-close`,
+          'button, input:not([type="hidden"]), [data-ui~="modal-close"], [data-ui~="drawer-close"], .mantine-Modal-close, .mantine-Drawer-close',
         )
         return [...controls]
+          .filter((element) => {
+            if (element.getAttribute('aria-hidden') === 'true') return false
+            if (!includeNumberSteppers && element.tagName === 'BUTTON') {
+              const parent = element.closest('[data-ui~="number-input"], .mantine-NumberInput-root')
+              if (parent && !element.matches('[data-ui~="modal-close"], [data-ui~="drawer-close"]')) return false
+            }
+            return true
+          })
           .map((element) => {
             const box = element.getBoundingClientRect()
             const style = getComputedStyle(element)
@@ -104,7 +110,7 @@ test.describe.serial('item detail sheet and list view', () => {
           })
           .filter((box) => box.visible)
           .map(({ label, height, width, input }) => ({ label, height, width, input }))
-      }, { buttonSelector })
+      }, { includeNumberSteppers })
       expect(boxes.length).toBeGreaterThan(0)
       for (const box of boxes) {
         expect(box.height, `${box.label} height`).toBeGreaterThanOrEqual(minTarget)
@@ -116,14 +122,17 @@ test.describe.serial('item detail sheet and list view', () => {
     const assertModalBelowHeader = async () => {
       const cleared = await page.evaluate(() => {
         const header = document.querySelector('.app-shell > .mantine-AppShell-header')
-        const content = document.querySelector('.restock-target-editor .mantine-Modal-content')
+        const content =
+          document.querySelector('[data-ui~="restock-target-editor"][data-ui~="modal"]')
+          ?? document.querySelector('[data-ui~="restock-target-editor"][data-ui~="drawer"]')
+          ?? document.querySelector('.restock-target-editor .mantine-Modal-content')
         if (!(header instanceof HTMLElement) || !(content instanceof HTMLElement)) return false
         return content.getBoundingClientRect().top >= header.getBoundingClientRect().bottom - 1
       })
       expect(cleared).toBe(true)
     }
 
-    await page.setViewportSize({ width: 390, height: 844 })
+    await page.setViewportSize({ width, height: width === 320 ? 700 : 844 })
     await page.goto(`/inventory?item=${items[7].itemId}`)
     const sheet = page.getByRole('dialog', { name: 'Synth detail 08' })
     await expect(sheet).toBeVisible()
@@ -136,9 +145,10 @@ test.describe.serial('item detail sheet and list view', () => {
     await expect(editorDialog).toHaveCount(0)
 
     await sheet.getByRole('button', { name: 'Add to a group…' }).click()
-    const groupDialog = page.locator('.shelf-sheet.inventory-child-overlay[role="dialog"]')
+    const groupDialog = page.locator('[data-ui~="inventory-child-overlay"][role="dialog"]')
     await assertDialogTargets(groupDialog)
   })
+  }
 
   test('spec 26/z-index: Inventory nav tab resets list at 390 while sheet is open', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
