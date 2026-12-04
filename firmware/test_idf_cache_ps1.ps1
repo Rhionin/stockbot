@@ -28,7 +28,9 @@ try {
     $script:downloads = 0
     function Run-Tool {
         param([string]$Name, [string[]]$Arguments)
-        if ($Name -ne 'curl.exe') { throw "Unexpected download tool $Name" }
+        if ($Name -ne (Join-Path $env:SystemRoot 'System32\curl.exe')) {
+            throw "Certificate recovery must use Windows curl, found $Name"
+        }
         $position = [Array]::IndexOf($Arguments, '--output')
         if ($position -lt 0) { throw 'Missing output path.' }
         Copy-Item -LiteralPath $source -Destination $Arguments[$position + 1]
