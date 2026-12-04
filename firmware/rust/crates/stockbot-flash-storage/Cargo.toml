@@ -7,7 +7,10 @@ license = "MIT OR Apache-2.0"
 
 [dependencies]
 stockbot-scanner-core = { path = "../stockbot-scanner-core" }
-esp-idf-svc = { version = "=0.51.0", features = ["std", "experimental"] }
+esp-idf-svc = { version = "=0.51.0", features = ["std"] }
 
 [[package.metadata.esp-idf-sys.extra_components]]
-remote_component = { name = "joltwallet/littlefs", version = "==1.23.4" }
+# An unnamespaced git component avoids enabling the incompatible LittleFS wrappers
+# in esp-idf-svc 0.51 (i8 versus Xtensa c_char=u8). The C component is unchanged.
+remote_component = { name = "littlefs", git = "https://github.com/joltwallet/esp_littlefs.git", version = "v1.23.4" }
+bindings_header = "bindings.h"
