@@ -75,8 +75,12 @@ function Get-FlashTool {
     return $exe
 }
 
+function Get-CurrentSerialPorts {
+    return @([IO.Ports.SerialPort]::GetPortNames() | Sort-Object)
+}
+
 function Select-TargetPort {
-    $names = @([IO.Ports.SerialPort]::GetPortNames() | Sort-Object)
+    $names = @(Get-CurrentSerialPorts)
     if ($names.Count -eq 0) { throw 'No serial ports found. Connect the StickS3, enter download mode, and retry.' }
     Get-CimInstance Win32_SerialPort -ErrorAction SilentlyContinue | ForEach-Object {
         Write-Host "$($_.DeviceID): $($_.Name) [$($_.PNPDeviceID)]"
@@ -141,6 +145,7 @@ function Invoke-BenchReport {
     }
     $lines = @('# StickS3 bench report', '', "Commit: $($manifest.sourceSha)", "CI run: $($manifest.runId)",
         "Port at start: $selected", "Started: $([DateTime]::UtcNow.ToString('o'))", '', '| Check | Result |', '|---|---|')
+    $lines | Set-Content -LiteralPath (Join-Path $ReportDirectory 'results.md') -Encoding UTF8
     foreach ($entry in $tests.GetEnumerator()) {
         Write-Host $entry.Value
         do { $result = Read-Host "$($entry.Key): pass / fail / skipped" } while ($result -notin @('pass', 'fail', 'skipped'))

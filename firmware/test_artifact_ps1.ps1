@@ -6,6 +6,7 @@ foreach ($name in @('stockbot.ps1', 'artifact.ps1')) {
     if ($errors.Count) { throw "$name parse failed: $errors" }
 }
 . (Join-Path $PSScriptRoot 'artifact.ps1')
+$realPortSelector = ${function:Select-TargetPort}
 $pins = @{ ESPFLASH_VERSION = '3.3.0' }
 $root = Join-Path $env:TEMP "stockbot-bundle-test-$([guid]::NewGuid().ToString('N'))"
 New-Item -ItemType Directory $root | Out-Null
@@ -55,6 +56,28 @@ try {
         if (-not $rejected -or $script:commands.Count) { throw "Invalid bundle reached flash: $failure" }
         if ($failure -eq 'missingFile') { Rename-Item (Join-Path $root 'bootloader.hidden') 'bootloader.bin' }
     }
+    # The real helper must route artifact actions before looking for Python or Cargo.
+    $manifest.target = 'wrong_target'
+    $manifest | ConvertTo-Json -Depth 6 | Set-Content $manifestPath
+    $pwsh = (Get-Process -Id $PID).Path
+    $output = & $pwsh -NoProfile -File (Join-Path $PSScriptRoot 'stockbot.ps1') FlashArtifact -BundlePath $root -PythonPath 'missing-python.exe' 2>&1
+    if ($LASTEXITCODE -eq 0 -or ($output | Out-String) -notmatch 'Unsupported or mismatched') {
+        throw 'Artifact dispatch must validate the bundle before any build-tool setup.'
+    }
+    $LASTEXITCODE = 0
+    # Re-enumeration must reject the old COM port after a download-mode transition.
+    Set-Item function:Select-TargetPort $realPortSelector
+    $script:ports = @('COM3')
+    function Get-CurrentSerialPorts { return $script:ports }
+    function Get-CimInstance { return @() }
+    $Port = 'COM3'
+    if ((Select-TargetPort) -ne 'COM3') { throw 'Explicit normal-mode port should work.' }
+    $script:ports = @('COM4')
+    $rejected = $false
+    try { Select-TargetPort | Out-Null } catch { $rejected = $true }
+    if (-not $rejected) { throw 'Stale COM3 must fail after the device moves to COM4.' }
+    $Port = 'COM4'
+    if ((Select-TargetPort) -ne 'COM4') { throw 'New download-mode port should work.' }
     Write-Host 'Artifact generator, manifest validation and flash dispatch tests passed.'
 } finally {
     Remove-Item $root -Recurse -Force
