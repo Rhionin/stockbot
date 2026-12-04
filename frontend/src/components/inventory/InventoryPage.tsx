@@ -76,7 +76,12 @@ export const InventoryPage = () => {
   const reviewOpen = itemParam === null && (params.get('review') === '1' || params.get('suggestion') !== null);
   const suggestionId = itemParam === null ? params.get('suggestion') ?? undefined : undefined;
   const [inventoryItems, setInventoryItems] = useState<InventoryItem[]>([]);
-  const [detailFallback, setDetailFallback] = useState<{ id: string; key: string; data: ItemDetailData | null; error: string } | null>(null);
+  const [fallbackItemId, setFallbackItemId] = useState(itemParam);
+  const [detailFallback, setDetailFallback] = useState<{ id: string; data: ItemDetailData | null; error: string } | null>(null);
+  if (fallbackItemId !== itemParam) {
+    setFallbackItemId(itemParam);
+    setDetailFallback(null);
+  }
   const [detailRevision, setDetailRevision] = useState(0);
   const [groups, setGroups] = useState<ProductGroup[]>([]);
   const [suggestions, setSuggestions] = useState<GroupSuggestion[]>([]);
@@ -408,15 +413,15 @@ export const InventoryPage = () => {
     if (!itemParam || listedDetail || loading) return undefined;
     let active = true;
     void loadItemDetail(itemParam).then((data) => {
-      if (active) setDetailFallback({ id: itemParam, key: location.key, data, error: '' });
+      if (active) setDetailFallback({ id: itemParam, data, error: '' });
     }).catch((requestError: unknown) => {
       if (!active) return;
       const missing = requestError instanceof ApiError && requestError.status === 404;
-      setDetailFallback({ id: itemParam, key: location.key, data: null, error: missing ? '' : (inlineFailure(requestError, 'Unable to load item.') ?? '') });
+      setDetailFallback({ id: itemParam, data: null, error: missing ? '' : (inlineFailure(requestError, 'Unable to load item.') ?? '') });
     });
     return () => { active = false; };
-  }, [itemParam, listedDetail, loading, detailRevision, location.key]);
-  const fallback = detailFallback?.id === itemParam && detailFallback.key === location.key ? detailFallback : null;
+  }, [itemParam, listedDetail, loading, detailRevision]);
+  const fallback = detailFallback?.id === itemParam ? detailFallback : null;
   const fallbackData = fallback?.data ?? null;
   const fallbackItem: InventoryItem | null = fallbackData && itemParam ? {
     item: { id: itemParam, productId: fallbackData.product.id, product: fallbackData.product, userId: '', targetQuantity: null, createdAt: fallbackData.product.createdAt },
