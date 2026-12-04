@@ -204,6 +204,7 @@ export interface HistoryPace {
 
 export interface HistoryMove {
   id: string;
+  itemId?: string;
   direction: 'in' | 'out';
   quantity: number;
   at: string;
@@ -215,6 +216,8 @@ export interface HistoryMove {
 export interface HistoryView {
   kind: 'product' | 'group';
   id: string;
+  productId?: string;
+  shelved?: boolean;
   name: string;
   detail?: string;
   onHand: number;
@@ -224,6 +227,7 @@ export interface HistoryView {
 
 export interface LedgerMove {
   id: string;
+  itemId?: string;
   direction: 'in' | 'out';
   quantity: number;
   at: string;
@@ -628,6 +632,7 @@ export type SuggestionKind = 'looks_alike' | 'from_scan' | 'from_old_plan';
 
 export interface GroupMember {
   productId: string;
+  itemId?: string | null;
   name: string;
   onHand: number;
   noRestock?: boolean;
