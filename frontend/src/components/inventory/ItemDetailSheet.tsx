@@ -11,6 +11,7 @@ import type { RestockItem } from '../../restock/types';
 import { ItemInstanceList } from './ItemInstanceList';
 import { ProductPhoto } from './ProductPhoto';
 import { visibleCategory } from './inventoryUtils';
+import { HistoryPage } from '../history/HistoryPage';
 
 const formatDate = (value: string): string =>
   new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(value));
@@ -259,8 +260,11 @@ export function ItemDetailSheet({
               </div>
               <div className="item-detail-actions">
                 <Button id="item-detail-group-opener" variant="default" onClick={onAddToGroup}>Add to a group…</Button>
-                <Button component={Link} to={`/inventory/${item.item.id}/history`} variant="default">History</Button>
               </div>
+              <section id="history" aria-labelledby="item-detail-history-heading">
+                <h2 id="item-detail-history-heading">History</h2>
+                <HistoryPage key={item.item.id} inlineItemId={item.item.id} onChanged={onQuietSaved} />
+              </section>
               <div className="item-detail-instances">
                 <ItemInstanceList
                   itemId={item.item.id}

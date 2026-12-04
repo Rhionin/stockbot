@@ -90,6 +90,9 @@ function installFetch(items: InventoryItem[], options?: { restockMonths?: number
     const url = String(input);
     if (options?.fail) return Promise.resolve(json({ error: 'Unable to load inventory.' }, 500));
     if (url === '/api/inventory') return Promise.resolve(json(items));
+    if (/^\/api\/items\/[^/]+\/history$/.test(url)) {
+      return Promise.resolve(json({ kind: 'product', id: 'item', name: 'Item', onHand: 0, pace: { known: false, daysLeftKnown: false, sparkline: [] }, moves: [] }));
+    }
     if (url === '/api/restock' && items[0] && options?.restockMonths !== undefined) {
       return Promise.resolve(json(restockFor(items[0].item.id, items[0].item.product.name, options.restockMonths)));
     }
@@ -276,7 +279,7 @@ describe('item detail sheet', () => {
     expect(await within(dialog).findByText('Barcode: 000111222333')).toBeInTheDocument();
     expect(within(dialog).getByRole('heading', { name: 'Sourdough instances' })).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Edit product' })).toBeInTheDocument();
-    expect(within(dialog).getByRole('link', { name: 'History' })).toHaveAttribute('href', '/inventory/bread/history');
+    expect(within(dialog).getByRole('heading', { name: 'History' })).toBeInTheDocument();
   });
 
   it('spec 12: a detail photo with no image says No photo', () => {
@@ -446,6 +449,7 @@ describe('group members without an item row', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
       const url = String(input);
       if (url === '/api/inventory') return Promise.resolve(json([loose]));
+      if (/^\/api\/items\/[^/]+\/history$/.test(url)) return Promise.resolve(json({ kind: 'product', id: 'item-loose', name: 'Loose beans', onHand: 0, pace: { known: false, daysLeftKnown: false, sparkline: [] }, moves: [] }));
       if (url === '/api/groups') {
         return Promise.resolve(json([syntheticGroup({
           id: 'group-1',

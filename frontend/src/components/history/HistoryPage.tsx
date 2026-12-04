@@ -79,11 +79,11 @@ function PaceBlock({ view }: { view: HistoryView }) {
   );
 }
 
-export function HistoryPage() {
+export function HistoryPage({ inlineItemId, onChanged }: { inlineItemId?: string; onChanged?: () => void } = {}) {
   const listView = useListView();
   const { itemId, groupId } = useParams();
-  const subjectId = itemId ?? groupId ?? '';
-  const grouped = groupId !== undefined;
+  const subjectId = inlineItemId ?? itemId ?? groupId ?? '';
+  const grouped = inlineItemId === undefined && groupId !== undefined;
   const [view, setView] = useState<HistoryView | null>(null);
   const [filter, setFilter] = useState<Filter>('recent');
   const [loading, setLoading] = useState(true);
@@ -92,6 +92,7 @@ export function HistoryPage() {
   const [quantity, setQuantity] = useState('1');
   const [undoing, setUndoing] = useState<HistoryMove | null>(null);
   const [pending, setPending] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(5);
 
   const load = useCallback(async () => {
     setError('');
@@ -126,6 +127,7 @@ export function HistoryPage() {
       await setMoveQuantity(editing.id, next);
       setEditing(null);
       await load();
+      onChanged?.();
     } catch (requestError) {
       setError(inlineFailure(requestError, 'Unable to change that quantity.') ?? '');
     } finally {
@@ -141,6 +143,7 @@ export function HistoryPage() {
       await undoMove(undoing.id);
       setUndoing(null);
       await load();
+      onChanged?.();
     } catch (requestError) {
       setError(inlineFailure(requestError, 'Unable to undo that move.') ?? '');
     } finally {
@@ -158,17 +161,17 @@ export function HistoryPage() {
 
   return (
     <Stack webHook="bin-page history-page" gap="md">
-      <Anchor webHook="history-back" to={grouped ? `/groups/${subjectId}` : listView.rememberedUrl('/inventory')}>
+      {inlineItemId === undefined && <Anchor webHook="history-back" to={grouped ? `/groups/${subjectId}` : listView.rememberedUrl('/inventory')}>
         {grouped ? 'Group' : 'Inventory'}
-      </Anchor>
+      </Anchor>}
       {loading && <Loader aria-label="Loading history" />}
       {error !== '' && editing === null && undoing === null && <Alert color="red">{error}</Alert>}
       {view && (
         <>
-          <div className="history-heading">
+          {inlineItemId === undefined && <div className="history-heading">
             <h1 className="history-name">{view.name}</h1>
             {view.detail && <p className="history-detail">{view.detail}</p>}
-          </div>
+          </div>}
           <PaceBlock view={view} />
           <div className="history-filters" role="group" aria-label="Which moves to show">
             {filters.map((item) => (
@@ -177,7 +180,7 @@ export function HistoryPage() {
                 type="button"
                 className="history-filter"
                 aria-pressed={filter === item.id}
-                onClick={() => setFilter(item.id)}
+                onClick={() => { setFilter(item.id); setVisibleCount(5); }}
               >
                 {item.label}
               </button>
@@ -193,7 +196,7 @@ export function HistoryPage() {
           )}
           {shown.length > 0 && (
             <ol className="history-trail">
-              {shown.map((move) => {
+              {(inlineItemId === undefined ? shown : shown.slice(0, visibleCount)).map((move) => {
                 const when = formatMoveWhen(new Date(move.at), now, move.source);
                 const title = moveTitle(move.direction, move.quantity);
                 return (
@@ -230,6 +233,9 @@ export function HistoryPage() {
                 );
               })}
             </ol>
+          )}
+          {inlineItemId !== undefined && shown.length > visibleCount && (
+            <Button variant="default" onPress={() => setVisibleCount((count) => count + 5)}>Show more</Button>
           )}
         </>
       )}

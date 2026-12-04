@@ -83,6 +83,25 @@ describe('HistoryPage', () => {
     getGroupHistory.mockResolvedValue({ ...view, kind: 'group', name: 'Beans' });
   });
 
+  it('reveals inline history five moves at a time after filtering', async () => {
+    const moves = Array.from({ length: 12 }, (_, index) => ({
+      ...view.moves[0]!, id: `move-${index}`, quantity: index + 1,
+      direction: index < 7 ? 'out' as const : 'in' as const,
+    }));
+    getItemHistory.mockResolvedValue({ ...view, moves });
+    render(<MantineProvider env="test"><MemoryRouter><HistoryPage inlineItemId="item-1" /></MemoryRouter></MantineProvider>);
+
+    await screen.findByText('Used 1');
+    expect(screen.getAllByRole('listitem')).toHaveLength(5);
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
+    expect(screen.getAllByRole('listitem')).toHaveLength(10);
+    fireEvent.click(screen.getByRole('button', { name: 'Used' }));
+    expect(screen.getAllByRole('listitem')).toHaveLength(5);
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
+    expect(screen.getAllByRole('listitem')).toHaveLength(7);
+    expect(screen.queryByRole('button', { name: 'Show more' })).not.toBeInTheDocument();
+  });
+
   it('leads with pace and then the recent moves', async () => {
     renderHistory();
 
