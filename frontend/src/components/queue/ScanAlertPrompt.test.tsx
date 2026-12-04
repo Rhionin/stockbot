@@ -100,7 +100,7 @@ describe('ScanQueuePage scan alerts', () => {
 
   it('selects the tab named by a service worker open', async () => {
     const modePosts: string[] = [];
-    window.history.replaceState(null, '', '/?scanAlert=stock_out');
+    window.history.replaceState({ stockbotPaneSeeded: true }, '', '/?scanAlert=stock_out&item=item-1#history');
     vi.stubGlobal('EventSource', FakeEventSource);
     vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
@@ -127,5 +127,8 @@ describe('ScanQueuePage scan alerts', () => {
     expect(await screen.findByRole('tab', { name: /^Stock out/ })).toHaveAttribute('aria-selected', 'true');
     await waitFor(() => expect(modePosts).toEqual(['stock_out']));
     expect(window.location.search).not.toContain('scanAlert');
+    expect(window.location.search).toContain('item=item-1');
+    expect(window.location.hash).toBe('#history');
+    expect(window.history.state).toEqual({ stockbotPaneSeeded: true });
   });
 });

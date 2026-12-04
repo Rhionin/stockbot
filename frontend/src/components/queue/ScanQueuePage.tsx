@@ -473,7 +473,7 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
       params.delete('scanAlert');
       const rest = params.toString();
       const path = window.location.pathname || '/';
-      window.history.replaceState(null, '', rest === '' ? path : `${path}?${rest}`);
+      window.history.replaceState(window.history.state, '', `${rest === '' ? path : `${path}?${rest}`}${window.location.hash}`);
     }
     openDirection(fromQuery === 'stock_in' || fromQuery === 'stock_out' ? fromQuery : takeScanAlertDirection());
     const onOpen = (event: Event) => {
