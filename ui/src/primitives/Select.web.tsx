@@ -60,11 +60,9 @@ export function Select({
     }`,
     borderRadius: theme.length('--mantine-radius-default'),
     backgroundColor: disabled ? theme.color('--mantine-color-disabled') : theme.color('--ui-input-bg'),
-    color: disabled
-      ? theme.color('--mantine-color-disabled-color')
-      : chosen === null
-        ? theme.color('--mantine-color-placeholder')
-        : theme.color('--mantine-color-text'),
+    // The placeholder is the select's shown text, so it keeps the text color: the
+    // input placeholder gray fails the 4.5:1 text contrast a select is held to.
+    color: disabled ? theme.color('--mantine-color-disabled-color') : theme.color('--mantine-color-text'),
     fontFamily: 'var(--mantine-font-family)',
     fontSize: theme.length(`--mantine-font-size-${size}`),
     lineHeight: 'normal',
@@ -76,7 +74,6 @@ export function Select({
     opacity: disabled ? 0.6 : 1,
     WebkitTapHighlightColor: 'transparent',
   } as unknown as CSSProperties;
-  // Options take the text color: a placeholder-gray select must not gray its list.
   const optionStyle = { color: theme.color('--mantine-color-text'), backgroundColor: theme.color('--ui-input-bg') } as CSSProperties;
 
   return (
