@@ -9,9 +9,13 @@ export type { MenuItemProps, MenuProps, MenuTargetProps } from './menuTypes';
 const MenuContext = createContext<{ close: () => void } | null>(null);
 
 /** Native twin of the web Menu: the target opens an action sheet over a dimmed screen. */
-export function Menu({ target, children, defaultOpened = false }: MenuProps) {
+export function Menu({ target, children, defaultOpened = false, onOpenChange }: MenuProps) {
   const theme = useTheme();
-  const [opened, setOpened] = useState(defaultOpened);
+  const [opened, setOpenedState] = useState(defaultOpened);
+  const setOpened = (next: boolean) => {
+    setOpenedState(next);
+    onOpenChange?.(next);
+  };
   const targetProps: MenuTargetProps = {
     ref: () => undefined,
     onPress: () => setOpened(true),
@@ -33,7 +37,7 @@ export function Menu({ target, children, defaultOpened = false }: MenuProps) {
   );
 }
 
-export function MenuItem({ children, onPress, to, color, disabled = false }: MenuItemProps) {
+export function MenuItem({ children, onPress, to, color, disabled = false, rightSection }: MenuItemProps) {
   const theme = useTheme();
   const menu = useContext(MenuContext);
   const navigate = useAppNavigate();
@@ -47,9 +51,10 @@ export function MenuItem({ children, onPress, to, color, disabled = false }: Men
         if (to !== undefined && navigate) navigate(to);
         else onPress?.();
       }}
-      style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: theme.length('--mantine-spacing-sm') }}
+      style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', paddingHorizontal: theme.length('--mantine-spacing-sm') }}
     >
-      <Text style={{ color: theme.color(color ? `--mantine-color-${color}-text` : '--mantine-color-text'), opacity: disabled ? 0.6 : 1 }}>{children}</Text>
+      <Text style={{ flex: 1, color: theme.color(color ? `--mantine-color-${color}-text` : '--mantine-color-text'), opacity: disabled ? 0.6 : 1 }}>{children}</Text>
+      {rightSection}
     </Pressable>
   );
 }

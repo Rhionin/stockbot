@@ -296,7 +296,7 @@
   },
   "src/components/household/storeApp/KrogerAppSetupModal.tsx": {
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 4
+      "count": 3
     }
   },
   "src/components/household/storeApp/StoreAppSection.tsx": {

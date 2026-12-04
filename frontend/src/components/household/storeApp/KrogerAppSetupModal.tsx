@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useWindowDimensions } from 'react-native';
 import {
   Alert,
   Anchor,
@@ -7,13 +8,14 @@ import {
   Group,
   Modal,
   PasswordInput,
+  SegmentedControl as SharedSegmentedControl,
   Stack,
   Text,
   TextInput,
   Title,
-} from '@mantine/core';
-import { useMediaQuery } from '@mantine/hooks';
-import { SegmentedControl as SharedSegmentedControl } from '@stockbot/ui/primitives';
+  type FocusHandle,
+  type TextInputHandle,
+} from '@stockbot/ui/primitives';
 import { krogerAppCopy, krogerAppModalityHelp } from '@stockbot/shared/krogerAppCopy';
 import { krogerLabels } from '@stockbot/shared/krogerLabels';
 import {
@@ -72,13 +74,13 @@ export function KrogerAppSetupModal({
   onNotConfigured,
 }: KrogerAppSetupModalProps) {
   const ctx = storeNameCtx(linkedStoreName);
-  const compact = useMediaQuery('(max-width: 600px)');
-  const stepHeadingRef = useRef<HTMLHeadingElement>(null);
-  const statusRef = useRef<HTMLParagraphElement>(null);
-  const removedStartAgainRef = useRef<HTMLButtonElement>(null);
+  const compact = useWindowDimensions().width <= 600;
+  const stepHeadingRef = useRef<FocusHandle>(null);
+  const statusRef = useRef<FocusHandle>(null);
+  const removedStartAgainRef = useRef<FocusHandle>(null);
   const focusRemovedOnNoticeRef = useRef(false);
-  const clientIdRef = useRef<HTMLInputElement>(null);
-  const clientSecretRef = useRef<HTMLInputElement>(null);
+  const clientIdRef = useRef<TextInputHandle>(null);
+  const clientSecretRef = useRef<TextInputHandle>(null);
   const preservePassStatusRef = useRef(false);
   const [step, setStep] = useState(1);
   const [done, setDone] = useState<number[]>([]);
@@ -462,11 +464,11 @@ export function KrogerAppSetupModal({
     <Text
       ref={statusRef}
       role="status"
-      tabIndex={-1}
-      {...(statusFocusTarget ? { 'data-autofocus': true } : {})}
+      focusable
+      dialogAutoFocus={statusFocusTarget}
       c="teal"
       size="sm"
-      className="store-app-inline-status"
+      webHook="store-app-inline-status"
     >
       {status}
     </Text>
@@ -476,7 +478,7 @@ export function KrogerAppSetupModal({
     <Stack gap="xs">
       <Text role="alert" c="red" size="sm">{error}</Text>
       {error === krogerAppCopy.errWrongKeys && (
-        <Button variant="subtle" className="store-app-touch-target store-app-touch-target-wide" onClick={() => goStep(5)}>
+        <Button variant="subtle" webHook="store-app-touch-target store-app-touch-target-wide" onPress={() => goStep(5)}>
           {krogerAppCopy.goStep5}
         </Button>
       )}
@@ -484,7 +486,7 @@ export function KrogerAppSetupModal({
   );
 
   const amberBlock = amberNotice !== '' && (
-    <Text role="status" size="sm" className="store-app-note-unknown">{amberNotice}</Text>
+    <Text role="status" size="sm" webHook="store-app-note-unknown">{amberNotice}</Text>
   );
 
   const removedBlock = removedNotice && (
@@ -493,8 +495,8 @@ export function KrogerAppSetupModal({
       <Button
         ref={removedStartAgainRef}
         variant="subtle"
-        className="store-app-touch-target store-app-touch-target-wide"
-        onClick={() => {
+        webHook="store-app-touch-target store-app-touch-target-wide"
+        onPress={() => {
           setRemovedNotice(false);
           resetFields();
           goStep(1);
@@ -506,22 +508,21 @@ export function KrogerAppSetupModal({
   );
 
   const accessNoteBlock = accessNote !== '' && (
-    <Text role="status" size="sm" className="store-app-note-unknown">{accessNote}</Text>
+    <Text role="status" size="sm" webHook="store-app-note-unknown">{accessNote}</Text>
   );
 
   return (
     <>
       <Modal
-        className="store-app-setup-modal"
+        webHook="store-app-setup-modal"
+        bodyWebHook="store-app-setup-modal-body"
         opened={opened}
         onClose={requestClose}
         title={replaceMode ? krogerAppCopy.menuReplace : krogerAppCopy.title}
         size="lg"
-        fullScreen={compact ?? false}
-        closeButtonProps={{
-          'aria-label': krogerAppCopy.closeLabel,
-          className: 'store-app-modal-close',
-        }}
+        fullScreen={compact}
+        closeLabel={krogerAppCopy.closeLabel}
+        closeWebHook="store-app-modal-close"
       >
         <Stack gap="sm">
           <Text size="sm" c="dimmed">{krogerAppCopy.progress(step)}</Text>
@@ -533,8 +534,8 @@ export function KrogerAppSetupModal({
           )}
           <Button
             variant="subtle"
-            className="store-app-touch-target store-app-touch-target-wide"
-            onClick={() => setStepsOpen((v) => !v)}
+            webHook="store-app-touch-target store-app-touch-target-wide"
+            onPress={() => setStepsOpen((v) => !v)}
           >
             {krogerAppCopy.stepsDisclosure}
           </Button>
@@ -547,9 +548,9 @@ export function KrogerAppSetupModal({
                     key={n}
                     size="compact-xs"
                     variant={n === step ? 'filled' : 'default'}
-                    className="store-app-touch-target store-app-touch-target-wide"
+                    webHook="store-app-touch-target store-app-touch-target-wide"
                     disabled={!allowed}
-                    onClick={() => { if (allowed) goStep(n); }}
+                    onPress={() => { if (allowed) goStep(n); }}
                   >
                     {done.includes(n) ? krogerAppCopy.stepDone : krogerAppCopy.goStep(n)}
                   </Button>
@@ -559,7 +560,7 @@ export function KrogerAppSetupModal({
           </Collapse>
 
           <div className="store-app-setup-body">
-            <Title order={2} ref={stepHeadingRef} tabIndex={-1}>
+            <Title order={2} ref={stepHeadingRef} focusable>
               {stepTitle}
             </Title>
 
@@ -568,10 +569,9 @@ export function KrogerAppSetupModal({
                 <Text size="sm">{s1Body}</Text>
                 <Text size="sm">{krogerLabels.s1Account}</Text>
                 <Anchor
-                  className="store-app-external-link store-app-touch-target-wide"
+                  webHook="store-app-external-link store-app-touch-target-wide"
                   href={krogerLabels.urlHome}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  external
                   aria-label={krogerAppCopy.s1OpenA11y}
                 >
                   {krogerAppCopy.s1Open}
@@ -645,58 +645,46 @@ export function KrogerAppSetupModal({
                 <Text size="sm">{krogerAppCopy.s6Body}</Text>
                 <TextInput
                   ref={clientIdRef}
-                  w="100%"
-                  classNames={{ input: 'store-app-credential-input' }}
-                  styles={{ input: { minHeight: 48, height: 48, boxSizing: 'border-box' } }}
+                  inputWebHook="store-app-credential-input"
                   label={krogerLabels.fId}
                   description={app.clientIdLast4 ? krogerAppCopy.s6SavedId(app.clientIdLast4) : krogerLabels.fIdHint}
                   value={clientId}
                   error={idFieldError || undefined}
                   autoComplete="off"
                   spellCheck={false}
-                  autoCapitalize="off"
+                  autoCapitalize="none"
                   readOnly={testing}
-                  onChange={(event) => {
+                  onChangeText={(text) => {
                     typedSecrets.current = true;
-                    setClientId(event.currentTarget.value);
+                    setClientId(text);
                   }}
                   onBlur={() => setClientId((v) => normalizeKrogerCredential(v))}
                 />
                 <PasswordInput
                   ref={clientSecretRef}
-                  w="100%"
                   id="store-app-client-secret"
-                  classNames={{ input: 'store-app-credential-input', innerInput: 'store-app-credential-input' }}
-                  styles={{
-                    root: { maxWidth: '100%' },
-                    wrapper: { maxWidth: '100%' },
-                    input: { minHeight: 48, height: 48, boxSizing: 'border-box', overflow: 'hidden' },
-                    innerInput: { minWidth: 0, minHeight: 48, height: 48, boxSizing: 'border-box' },
-                    section: { width: 44, maxWidth: 44, minWidth: 44 },
-                  }}
+                  inputWebHook="store-app-credential-input"
+                  touch
                   label={krogerLabels.fSecret}
                   description={app.configured ? krogerAppCopy.s6SavedSecret : krogerLabels.fSecretHint}
                   error={secretFieldError || undefined}
                   aria-invalid={secretFieldError ? true : undefined}
                   visible={showSecret}
                   onVisibilityChange={setShowSecret}
-                  visibilityToggleButtonProps={{
-                    'aria-label': showSecret ? krogerAppCopy.s6Hide : krogerAppCopy.s6Show,
-                    className: 'store-app-secret-toggle',
-                  }}
+                  toggleLabel={showSecret ? krogerAppCopy.s6Hide : krogerAppCopy.s6Show}
                   value={clientSecret}
                   autoComplete="off"
                   spellCheck={false}
-                  autoCapitalize="off"
+                  autoCapitalize="none"
                   readOnly={testing}
-                  onChange={(event) => {
+                  onChangeText={(text) => {
                     typedSecrets.current = true;
-                    setClientSecret(event.currentTarget.value);
+                    setClientSecret(text);
                   }}
                   onBlur={() => setClientSecret((v) => normalizeKrogerCredential(v))}
                 />
                 <Stack gap={4}>
-                  <Text size="sm" fw={500} component="div" id="store-app-modality-label">
+                  <Text size="sm" fw={500} block id="store-app-modality-label">
                     {krogerAppCopy.modalityLabel}
                   </Text>
                   <SharedSegmentedControl
@@ -719,7 +707,7 @@ export function KrogerAppSetupModal({
                     <Text
                       role={modalityError === krogerAppCopy.errTooMany ? 'status' : 'alert'}
                       size="sm"
-                      className={modalityError === krogerAppCopy.errTooMany ? 'store-app-note-unknown' : 'store-app-modality-error'}
+                      webHook={modalityError === krogerAppCopy.errTooMany ? 'store-app-note-unknown' : 'store-app-modality-error'}
                     >
                       {modalityError}
                     </Text>
@@ -739,8 +727,8 @@ export function KrogerAppSetupModal({
                 {accessNote !== '' && (
                   <Button
                     variant="subtle"
-                    className="store-app-touch-target store-app-touch-target-wide"
-                    onClick={() => goStep(2)}
+                    webHook="store-app-touch-target store-app-touch-target-wide"
+                    onPress={() => goStep(2)}
                   >
                     {krogerAppCopy.noteNoProductsFix}
                   </Button>
@@ -760,22 +748,22 @@ export function KrogerAppSetupModal({
           <div className="store-app-setup-footer">
             <Group justify="space-between" wrap="wrap">
               {step > 1 && step < 7 ? (
-                <Button className="store-app-touch-target store-app-touch-target-wide" variant="default" onClick={() => goStep(step - 1)}>
+                <Button webHook="store-app-touch-target store-app-touch-target-wide" variant="default" onPress={() => goStep(step - 1)}>
                   {krogerAppCopy.back}
                 </Button>
               ) : <span />}
               <Group gap="sm">
                 {replaceMode && step >= 6 && (
-                  <Button className="store-app-touch-target store-app-touch-target-wide" variant="default" onClick={onClose}>
+                  <Button webHook="store-app-touch-target store-app-touch-target-wide" variant="default" onPress={onClose}>
                     {krogerAppCopy.replaceCancel}
                   </Button>
                 )}
                 {step < 6 && (
                   <Button
-                    className="store-app-touch-target store-app-touch-target-wide"
+                    webHook="store-app-touch-target store-app-touch-target-wide"
                     disabled={step === 3 && noAddress}
                     aria-describedby={step === 3 && noAddress ? 'store-app-no-address' : undefined}
-                    onClick={() => {
+                    onPress={() => {
                       markDone(step);
                       goStep(step + 1);
                     }}
@@ -785,20 +773,20 @@ export function KrogerAppSetupModal({
                 )}
                 {step === 6 && (
                   <Button
-                    className="store-app-touch-target store-app-touch-target-wide store-app-busy-button"
+                    webHook="store-app-touch-target store-app-touch-target-wide store-app-busy-button"
                     loading={testing}
                     aria-busy={testing}
-                    onClick={() => { void testAndSave(); }}
+                    onPress={() => { void testAndSave(); }}
                   >
                     {testing ? krogerAppCopy.s6Testing : krogerAppCopy.s6Test}
                   </Button>
                 )}
                 {step === 7 && canConnect && !removedNotice && (
                   <Button
-                    className="store-app-touch-target store-app-touch-target-wide store-app-busy-button"
+                    webHook="store-app-touch-target store-app-touch-target-wide store-app-busy-button"
                     loading={connectBusy}
                     aria-busy={connectBusy || undefined}
-                    onClick={() => { void connect(); }}
+                    onPress={() => { void connect(); }}
                   >
                     {connectLabel}
                   </Button>
@@ -810,24 +798,20 @@ export function KrogerAppSetupModal({
       </Modal>
 
       <Modal
-        className="store-app-close-confirm-modal"
+        webHook="store-app-close-confirm-modal"
         opened={closeConfirm}
         onClose={() => setCloseConfirm(false)}
         title={krogerAppCopy.closeConfirmTitle}
         size="sm"
         withCloseButton={false}
-        closeButtonProps={{
-          'aria-label': krogerAppCopy.closeLabel,
-          className: 'store-app-modal-close',
-        }}
       >
         <Stack gap="md">
           <Text size="sm">{krogerAppCopy.closeConfirmBody}</Text>
           <Group justify="flex-end">
-            <Button variant="default" className="store-app-touch-target store-app-touch-target-wide" onClick={() => setCloseConfirm(false)}>
+            <Button variant="default" webHook="store-app-touch-target store-app-touch-target-wide" onPress={() => setCloseConfirm(false)}>
               {krogerAppCopy.closeConfirmKeep}
             </Button>
-            <Button className="store-app-touch-target store-app-touch-target-wide" onClick={confirmClose}>
+            <Button webHook="store-app-touch-target store-app-touch-target-wide" onPress={confirmClose}>
               {krogerAppCopy.closeConfirmClose}
             </Button>
           </Group>

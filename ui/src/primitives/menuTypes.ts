@@ -21,6 +21,8 @@ export interface MenuProps {
   /** Web only: render into this element instead of the page body (the parity page's frames). */
   /** Opens on first render (the parity page). */
   defaultOpened?: boolean;
+  /** Called when the menu opens or closes. */
+  onOpenChange?: (opened: boolean) => void;
   portalTarget?: HTMLElement | null;
 }
 
@@ -33,6 +35,8 @@ export interface MenuItemProps {
   color?: ThemeColor;
   disabled?: boolean;
   leftSection?: ReactNode;
+  /** At the end of the item (a count badge). */
+  rightSection?: ReactNode;
   webHook?: string;
   'aria-expanded'?: boolean;
   'aria-controls'?: string;

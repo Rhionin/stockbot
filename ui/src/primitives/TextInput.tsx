@@ -19,6 +19,8 @@ export interface TextInputProps {
   error?: string;
   required?: boolean;
   disabled?: boolean;
+  /** Keeps the value and focus but refuses typing (a field while its value is checked). */
+  readOnly?: boolean;
   size?: SizeKey;
   /**
    * Raises the field's minimum height to a literal 44px, the touch target the
@@ -121,7 +123,8 @@ export function FieldMessage({ id, tone, size, theme, children }: {
       style={[
         messageBase,
         {
-          color: theme.color(tone === 'error' ? '--mantine-color-error' : '--mantine-color-dimmed'),
+          // A surface may darken its errors for contrast (`--ui-field-error`).
+          color: tone === 'error' ? theme.override('--ui-field-error', theme.color('--mantine-color-error')) : theme.color('--mantine-color-dimmed'),
           fontSize: theme.lengthMinus(`--mantine-font-size-${size}`, 2),
         },
       ]}
@@ -140,6 +143,7 @@ export function TextInput({
   error,
   required = false,
   disabled = false,
+  readOnly = false,
   size = 'sm',
   touch,
   placeholder,
@@ -234,7 +238,7 @@ export function TextInput({
           enterKeyHint={enterKeyHint}
           placeholder={placeholder}
           placeholderTextColor={theme.color('--mantine-color-placeholder')}
-          editable={!disabled}
+          editable={!disabled && !readOnly}
           inputMode={inputMode ?? (type === 'email' ? 'email' : undefined)}
           secureTextEntry={secureTextEntry}
           autoComplete={autoComplete}

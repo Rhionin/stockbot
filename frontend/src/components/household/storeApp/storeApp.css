@@ -30,33 +30,24 @@
   --ui-action-icon-color: var(--mantine-color-text);
 }
 
-.store-app-modal-close {
-  min-width: 44px;
-  min-height: 44px;
-}
-
 /* The shared close button sizes itself inline. */
 [data-ui~='store-app-modal-close'] {
   min-width: 44px !important;
   min-height: 44px !important;
 }
 
-.store-app-secret-toggle {
-  min-width: 44px;
-  min-height: 44px;
-}
-
-.store-app-external-link {
-  display: inline-flex;
+[data-ui~='store-app-external-link'] {
+  display: inline-flex !important;
   align-items: center;
+  align-self: flex-start;
   min-height: 44px;
-  padding-block: var(--mantine-spacing-xs);
-  color: var(--mantine-color-teal-9);
-  text-decoration: underline;
+  padding-block: var(--mantine-spacing-xs) !important;
+  color: var(--mantine-color-teal-9) !important;
+  text-decoration: underline !important;
 }
 
-[data-mantine-color-scheme='dark'] .store-app-external-link {
-  color: var(--mantine-color-teal-4);
+[data-mantine-color-scheme='dark'] [data-ui~='store-app-external-link'] {
+  color: var(--mantine-color-teal-4) !important;
 }
 
 :is(.store-app-note-unknown, [data-ui~='store-app-note-unknown']) {
@@ -67,8 +58,8 @@
   min-height: 44px !important;
 }
 
-.store-app-modality-error {
-  color: var(--mantine-color-red-text);
+[data-ui~='store-app-modality-error'] {
+  color: var(--mantine-color-red-text) !important;
 }
 
 .store-app-rm-body,
@@ -76,22 +67,19 @@
   color: var(--mantine-color-text);
 }
 
-.store-app-setup-modal {
-  --input-height: 44px;
+/* Field errors take the darker red ink, for contrast on the dialog's paper. */
+[data-ui~='store-app-setup-modal'] {
+  --ui-field-error: var(--mantine-color-red-text);
 }
 
-.store-app-setup-modal .store-app-credential-input {
-  min-height: 48px;
-  height: 48px;
+[data-ui~='store-app-credential-input'] {
+  min-height: 48px !important;
+  height: 48px !important;
   box-sizing: border-box;
 }
 
-.store-app-setup-modal .mantine-InputWrapper-error {
-  color: var(--mantine-color-red-text);
-}
-
-.store-app-setup-modal .mantine-Modal-body {
-  padding-bottom: 0;
+[data-ui~='store-app-setup-modal-body'] {
+  padding-bottom: 0 !important;
 }
 
 .store-app-setup-body {
@@ -104,36 +92,10 @@
   min-width: 0;
 }
 
-.store-app-setup-modal .mantine-Modal-content,
-.store-app-setup-modal .mantine-Modal-body {
+[data-ui~='store-app-setup-modal'],
+[data-ui~='store-app-setup-modal-body'] {
   overflow-x: clip;
   max-width: 100%;
-}
-
-.store-app-setup-modal .mantine-PasswordInput-root {
-  width: 100%;
-  max-width: 100%;
-  min-width: 0;
-}
-
-.store-app-setup-modal .mantine-PasswordInput-wrapper {
-  max-width: 100%;
-}
-
-.store-app-setup-modal .mantine-PasswordInput-input {
-  box-sizing: border-box;
-  width: 100%;
-  max-width: 100%;
-}
-
-.store-app-setup-modal .mantine-PasswordInput-section {
-  box-sizing: border-box;
-}
-
-.store-app-setup-modal .mantine-TextInput-root {
-  width: 100%;
-  max-width: 100%;
-  min-width: 0;
 }
 
 .store-app-setup-footer {

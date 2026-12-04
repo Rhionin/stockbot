@@ -1,6 +1,7 @@
-import type { ReactNode } from 'react';
+import { useRef, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { Text as NativeText, type StyleProp, type TextStyle } from 'react-native';
-import { useTheme, webHookProps, webProps, webStyle } from '../theme';
+import { useDomAttributes, useTheme, webHookProps, webProps, webStyle } from '../theme';
+import { useFocusHandle, type FocusHandle } from './focusHandle';
 import type { HeadingOrder, SizeKey } from '../theme/themeVars';
 import { marginStyle, type MarginProps } from './spacing';
 import { textColor, type TextColor } from './Text';
@@ -25,12 +26,23 @@ export interface TitleProps extends MarginProps {
   tabIndex?: number;
   /** Web-only CSS hook (`data-ui`); see webHookProps. */
   webHook?: string;
+  /** Focus the heading from code (a step change moves focus to it). */
+  ref?: Ref<FocusHandle>;
+  /** Focusable from code but not in the tab order (`tabIndex=-1`). */
+  focusable?: boolean;
   style?: StyleProp<TextStyle>;
 }
 
 /** Mantine's Title: an h1–h6 in the heading font. */
-export function Title({ children, order = 1, size, fz, lh, c, ta, id, testID, tabIndex, webHook, style, ...margins }: TitleProps) {
+export function Title({
+  children, order = 1, size, fz, lh, c, ta, id, testID, tabIndex, webHook, style, ref, focusable = false, ...margins
+}: TitleProps) {
   const theme = useTheme();
+  const node = useRef<ComponentRef<typeof NativeText>>(null);
+  useFocusHandle(ref, node);
+  useDomAttributes(node, {
+    tabindex: tabIndex !== undefined ? String(tabIndex) : focusable ? '-1' : undefined,
+  });
   const scale: HeadingOrder = size !== undefined && size.startsWith('h') ? (Number(size.slice(1)) as HeadingOrder) : order;
   const fontSize = fz !== undefined
     ? theme.rem(fz)
@@ -41,11 +53,12 @@ export function Title({ children, order = 1, size, fz, lh, c, ta, id, testID, ta
   const color = c !== undefined ? textColor(theme, c) : order === 2 ? theme.color('--mantine-color-text') : theme.inheritedColor;
   return (
     <NativeText
+      ref={node}
       role="heading"
       id={id}
       testID={testID}
       {...webHookProps(webHook)}
-      {...webProps({ 'aria-level': order, ...(tabIndex !== undefined ? { tabIndex } : {}) })}
+      {...webProps({ 'aria-level': order })}
       style={[
         headingBase,
         {
