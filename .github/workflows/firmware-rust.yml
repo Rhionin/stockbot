@@ -20,10 +20,12 @@ on:
     branches-ignore: [master]
     paths:
       - 'firmware/rust/**'
+      - 'firmware/*.ps1'
       - 'firmware/partitions_8mb_ota.csv'
       - 'firmware/VERSION'
       - 'firmware/keys/**'
       - 'scripts/firmware_rust_esp_ci.sh'
+      - 'scripts/firmware_bundle.py'
       - 'scripts/testdata/firmware_rust_esp/**'
       - 'testdata/pairing-codes.json'
       - 'testdata/device-protocol/**'
