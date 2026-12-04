@@ -105,6 +105,11 @@ class CiAreasTest(unittest.TestCase):
     def test_firmware_list_is_the_firmware_workflow_filter(self) -> None:
         self.assertIn("firmware/rust/**", ci_areas.areas()["firmware"])
 
+    def test_flash_bundle_and_helper_changes_run_firmware_checks(self) -> None:
+        for path in ("scripts/firmware_bundle.py", "firmware/artifact.ps1", "firmware/test_artifact_ps1.ps1"):
+            with self.subTest(path=path):
+                self.assertIn("firmware", running(path))
+
     def test_every_literal_path_exists(self) -> None:
         # A re-include that names a moved or deleted file is a silent false
         # negative. The firmware list belongs to firmware-rust.yml, which names

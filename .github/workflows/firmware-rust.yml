@@ -20,10 +20,12 @@ on:
     branches-ignore: [master]
     paths:
       - 'firmware/rust/**'
+      - 'firmware/*.ps1'
       - 'firmware/partitions_8mb_ota.csv'
       - 'firmware/VERSION'
       - 'firmware/keys/**'
       - 'scripts/firmware_rust_esp_ci.sh'
+      - 'scripts/firmware_bundle.py'
       - 'scripts/testdata/firmware_rust_esp/**'
       - 'testdata/pairing-codes.json'
       - 'testdata/device-protocol/**'
@@ -56,6 +58,14 @@ jobs:
       - name: Test PowerShell setup and build commands
         shell: pwsh
         run: ./firmware/test_stockbot_ps1.ps1
+
+      - name: Test CI bundle verification and flash dispatch
+        shell: pwsh
+        run: ./firmware/test_artifact_ps1.ps1
+
+      - name: Test ESP-IDF certificate cache recovery
+        shell: pwsh
+        run: ./firmware/test_idf_cache_ps1.ps1
 
   rust-core:
     name: Firmware Rust core (cargo test)
@@ -301,6 +311,12 @@ jobs:
           grep -qx 'CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y' "${sdkconfig}"
           grep -qx 'CONFIG_ESP_BROWNOUT_DET=y' "${sdkconfig}"
           (cd "${ESP_ARTIFACT_DIR}" && sha256sum firmware.bin stockbot-scanner-esp bootloader.bin partitions_8mb_ota.csv sdkconfig > SHA256SUMS)
+
+      - name: Describe complete flash bundle
+        if: steps.esp.outputs.ready == 'true'
+        env:
+          FIRMWARE_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python3 scripts/firmware_bundle.py "${ESP_ARTIFACT_DIR}" "${{ matrix.target }}"
 
       - name: Upload unsigned firmware image
         if: steps.esp.outputs.ready == 'true'
