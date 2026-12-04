@@ -104,6 +104,8 @@ export function NumberInput({
   const accept = (typed: string) => {
     const negative = min === undefined || min < 0;
     let cleaned = typed.replace(',', '.');
+    // A whole-number field keeps the whole part of a typed or pasted decimal ("2.5" is 2).
+    if (!allowDecimal && /^-?\d+\.\d*$/.test(cleaned)) cleaned = cleaned.slice(0, cleaned.indexOf('.'));
     const pattern = allowDecimal ? /^-?\d*\.?\d*$/ : /^-?\d*$/;
     if (!pattern.test(cleaned)) return;
     if (!negative && cleaned.startsWith('-')) return;

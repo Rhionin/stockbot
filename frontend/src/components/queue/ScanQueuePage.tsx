@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { notifications } from '@mantine/notifications';
 import { trackEventSource } from '../../telemetry/client';
-import { Alert, Badge, Button, Group, Loader, Tabs, Stack, Text, Title } from '@mantine/core';
-import { Checkbox } from '@stockbot/ui/primitives';
+import { Alert, Badge, Button, Checkbox, Group, Loader, Stack, Tabs, Text, Title } from '@stockbot/ui/primitives';
 import { createScanEntry, getInventoryList, getScannerConfig, listScanEntries, setScannerMode, stage1AuthActive } from '../../api/client';
 import { eventText } from '../../api/eventPayload';
 import { clearOfflineNotice } from './offlineNotice';
@@ -61,6 +60,8 @@ const reconcilePins = (
   }
   return changed ? next : current;
 };
+
+const queueColumn = { display: 'flex', flexDirection: 'column', gap: 8 } as const;
 
 export type QueueView = 'stock_in' | 'stock_out';
 
@@ -615,14 +616,14 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
   const offline = useSyncExternalStore(subscribeOfflineBanner, offlineBannerActive, () => false);
 
   return (
-    <Stack gap={6} className="scan-page">
+    <Stack gap={6} webHook="scan-page">
       <div className="scan-page-tools scan-toolbar">
         <BarcodeInputField onScan={(barcode) => void captureBarcode(barcode)} />
         <div className="scan-toolbar-primary">
-          <Title order={1} className="scan-toolbar-title">Scan queue</Title>
+          <Title order={1} webHook="scan-toolbar-title">Scan queue</Title>
           <Text
             size="xs"
-            className={`scan-direction-hint scan-direction-hint--${scannerMode}`}
+            webHook={`scan-direction-hint scan-direction-hint--${scannerMode}`}
             role="status"
           >
             {scannerMode === 'stock_in' ? 'Scans add to stock' : 'Scans remove from stock'}
@@ -638,8 +639,8 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
           <Button
             size="xs"
             variant="default"
-            className="scan-find-item"
-            onClick={() => {
+            webHook="scan-find-item"
+            onPress={() => {
               setFindItemSession((session) => session + 1);
               setFindItemOpen(true);
             }}
@@ -653,14 +654,14 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
           </Alert>
         )}
         {scannerConnected === true && !cameraOpen && (
-          <Text size="xs" className="scan-status scan-status--on">
+          <Text size="xs" webHook="scan-status scan-status--on">
             Scanner connected
           </Text>
         )}
         {scannerConnected === false && !cameraOpen && !offline && (
           <Text
             size="xs"
-            className="scan-status scan-status--off"
+            webHook="scan-status scan-status--off"
           >
             <span>Scanner disconnected</span>
             {'. You can scan with this device\'s camera instead.'}
@@ -670,29 +671,27 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
           value={scannerMode}
           onChange={handleViewChange}
           color={scannerMode === 'stock_in' ? 'blue' : 'orange'}
-          className={`scan-view-tabs scan-view-tabs--${scannerMode}`}
-        >
-          <Tabs.List>
-            <Tabs.Tab
-              value="stock_in"
-              rightSection={stockInCount > 0
-                ? <Badge size="sm" className="scan-tab-count" aria-hidden>{formatReviewCount(stockInCount)}</Badge>
-                : undefined}
-            >
-              Stock in
-            </Tabs.Tab>
-            <Tabs.Tab
-              value="stock_out"
-              rightSection={stockOutCount > 0
-                ? <Badge size="sm" className="scan-tab-count" aria-hidden>{formatReviewCount(stockOutCount)}</Badge>
-                : undefined}
-            >
-              Stock out
-            </Tabs.Tab>
-          </Tabs.List>
-        </Tabs>
+          grow
+          webHook={`scan-view-tabs scan-view-tabs--${scannerMode}`}
+          data={[
+            {
+              value: 'stock_in',
+              label: 'Stock in',
+              rightSection: stockInCount > 0
+                ? <Badge size="sm" webHook="scan-tab-count" aria-hidden>{formatReviewCount(stockInCount)}</Badge>
+                : undefined,
+            },
+            {
+              value: 'stock_out',
+              label: 'Stock out',
+              rightSection: stockOutCount > 0
+                ? <Badge size="sm" webHook="scan-tab-count" aria-hidden>{formatReviewCount(stockOutCount)}</Badge>
+                : undefined,
+            },
+          ]}
+        />
         {sessionEntries.length > 0 && (
-          <Group className="scan-batch-row" justify="flex-start" align="center" wrap="wrap" gap="xs">
+          <Group webHook="scan-batch-row" justify="flex-start" align="center" wrap="wrap" gap="xs">
             <Checkbox
               size="xs"
               label="Select all"
@@ -721,7 +720,7 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
           </Group>
         )}
       </div>
-      <Stack gap={8} className="scan-page-queue" aria-label="Scan queue entries" ref={queueRef}>
+      <div className="scan-page-queue" aria-label="Scan queue entries" ref={queueRef} style={queueColumn}>
         <ServerNoticeBanner
           shell
           text={batchFailureBannerText(blockingFailures, confirmedCount) ?? ''}
@@ -730,7 +729,7 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
         {!offline && blockingFailures.length === 0 && skippedBanner !== null && (
           <Text
             role="status"
-            className="scan-batch-banner scan-batch-banner--success scan-nothing-skipped"
+            webHook="scan-batch-banner scan-batch-banner--success scan-nothing-skipped"
             style={{ flexShrink: 0 }}
           >
             <strong>{`${batchTakenOut} taken out.`}</strong>
@@ -741,7 +740,7 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
         {!offline && blockingFailures.length === 0 && partialLine !== null && (
           <Text
             role="status"
-            className="scan-batch-banner scan-batch-banner--success scan-batch-partial"
+            webHook="scan-batch-banner scan-batch-banner--success scan-batch-partial"
             style={{ flexShrink: 0 }}
           >
             {partialLine}
@@ -819,7 +818,7 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
             </ScanSessionCard>
           );
         })}
-      </Stack>
+      </div>
       <FindItemSheet
         key={findItemSession}
         opened={findItemOpen}

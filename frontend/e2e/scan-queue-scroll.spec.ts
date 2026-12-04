@@ -47,7 +47,7 @@ test('desktop scan queue scrolls to the bottom and keeps newest-first order afte
   }))
   expect(metrics.scrollHeight).toBeGreaterThan(metrics.clientHeight + 1)
 
-  const clipped = await page.locator('.scan-session-card--expanded').evaluate((element) =>
+  const clipped = await page.locator("[data-ui~='scan-session-card--expanded']").evaluate((element) =>
     element.scrollHeight > element.clientHeight + 2)
   expect(clipped).toBe(false)
 
@@ -164,8 +164,8 @@ test.describe('phone touch scroll', () => {
 
     const queue = page.locator('.scan-page-queue')
     await expect.poll(() => queue.evaluate((element) => element.scrollHeight > element.clientHeight + 1)).toBe(true)
-    await expect(page.locator('.scan-session-card').first()).toHaveClass(/scan-session-card--expanded/)
-    await expect.poll(() => page.locator('.scan-session-card').first().evaluate((element) => getComputedStyle(element).overflowY)).toBe('clip')
+    await expect(page.locator("[data-ui~='scan-session-card']").first()).toHaveAttribute('data-ui', /scan-session-card--expanded/)
+    await expect.poll(() => page.locator("[data-ui~='scan-session-card']").first().evaluate((element) => getComputedStyle(element).overflowY)).toBe('clip')
     await expect.poll(() => page.locator('.mantine-AppShell-main').evaluate((element) => getComputedStyle(element).overflowY)).toBe('hidden')
     await expect(page.locator('.scan-page-queue article').first()).toHaveAttribute(
       'aria-label',
@@ -175,9 +175,9 @@ test.describe('phone touch scroll', () => {
     await swipeQueue(page)
 
     await page.locator('.scan-session-toggle').first().click()
-    await expect(page.locator('.scan-session-card--expanded')).toHaveCount(0)
+    await expect(page.locator("[data-ui~='scan-session-card--expanded']")).toHaveCount(0)
     await page.locator('.scan-session-toggle').first().click()
-    await expect(page.locator('.scan-session-card--expanded')).toHaveCount(1)
+    await expect(page.locator("[data-ui~='scan-session-card--expanded']")).toHaveCount(1)
     await queue.evaluate((element) => {
       element.scrollTop = 0
     })

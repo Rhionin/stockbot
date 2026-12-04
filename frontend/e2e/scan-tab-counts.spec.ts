@@ -64,10 +64,12 @@ const cancelCreated = async (request: APIRequestContext) => {
 let expectedStockIn = ''
 let expectedStockOut = ''
 
-const countIsFullyVisible = async (tab: Locator) => tab.locator('.mantine-Badge-label').evaluate((label) => {
-  const badge = label.closest('.mantine-Badge-root')
-  const tabEl = label.closest('[role="tab"]')
-  if (!(badge instanceof HTMLElement) || !(tabEl instanceof HTMLElement)) return false
+const tabCount = "[data-ui~='scan-tab-count']"
+
+const countIsFullyVisible = async (tab: Locator) => tab.locator(tabCount).evaluate((badge) => {
+  const label = badge.firstElementChild
+  const tabEl = badge.closest('[role="tab"]')
+  if (!(badge instanceof HTMLElement) || !(label instanceof HTMLElement) || !(tabEl instanceof HTMLElement)) return false
   const textClipped = label.scrollWidth > label.clientWidth + 1
     || badge.scrollWidth > badge.clientWidth + 1
   const tabBox = tabEl.getBoundingClientRect()
@@ -79,8 +81,8 @@ const countIsFullyVisible = async (tab: Locator) => tab.locator('.mantine-Badge-
 const expectFullCounts = async (page: Page) => {
   const stockIn = page.getByRole('tab', { name: /Stock in/ })
   const stockOut = page.getByRole('tab', { name: /Stock out/ })
-  await expect(stockIn.locator('.mantine-Badge-label')).toHaveText(expectedStockIn)
-  await expect(stockOut.locator('.mantine-Badge-label')).toHaveText(expectedStockOut)
+  await expect(stockIn.locator(tabCount)).toHaveText(expectedStockIn)
+  await expect(stockOut.locator(tabCount)).toHaveText(expectedStockOut)
   await expect.poll(() => countIsFullyVisible(stockIn)).toBe(true)
   await expect.poll(() => countIsFullyVisible(stockOut)).toBe(true)
 }

@@ -60,6 +60,8 @@ export interface TextInputProps {
   'aria-invalid'?: boolean;
   /** Extra ids that describe the field, added to its own description and error. */
   'aria-describedby'?: string;
+  /** Extra DOM attributes on the `<input>` (a combobox's ARIA state). Web only. */
+  inputAttributes?: Record<string, string | boolean | undefined>;
   /** Focus and blur the field from outside. */
   ref?: Ref<TextInputHandle>;
   style?: StyleProp<ViewStyle>;
@@ -163,6 +165,7 @@ export function TextInput({
   enterKeyHint,
   'aria-invalid': ariaInvalid,
   'aria-describedby': ariaDescribedBy,
+  inputAttributes,
   ref,
   style,
 }: TextInputProps) {
@@ -180,7 +183,7 @@ export function TextInput({
   }), []);
 
   // A date field is a native date input on the web; native falls back to plain text.
-  useDomAttributes(input, { name, required, ...(type === 'date' ? { type: 'date' } : {}) });
+  useDomAttributes(input, { name, required, ...(type === 'date' ? { type: 'date' } : {}), ...inputAttributes });
 
   const height = inputHeight(size);
   const fontSize = theme.length(`--mantine-font-size-${size}`);

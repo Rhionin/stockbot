@@ -48,6 +48,15 @@ React Native Web's `TextInput` does not forward `name` or `required`, and a brow
 - `Button busy` refuses presses and sets `aria-busy` and `data-busy` without the disabled look (Mantine's `data-loading` with a custom label). The label carries `data-ui-label`, so a page can let it wrap (`.shopping-toolbar` on a phone) and a test can measure it. The button's own `color` is its ink, so `currentColor` children and contrast probes read it.
 - A `Loader` without an `aria-label` is decorative (`aria-hidden`); with one it is a `progressbar`.
 
+## Pickers and grouping
+
+- `Tabs` is Mantine's default (underline) tab bar: a labelled `tablist` of `tab`s with roving `tabIndex`, arrow, Home and End keys, and `grow` for equal widths. There are no panels: the page renders the view for `value`. A page recolors the active tab through `--ui-tab-active-color`, `--ui-tab-active-bg`, `--ui-tab-active-bd` and `--ui-tab-active-weight` (the scan queue's blue and orange). A tab's `rightSection` holds a count `Badge`; mark it `aria-hidden` so the tab's name stays its label.
+- `Combobox` is the searchable picker: the shared `TextInput` as a `combobox` that owns a `listbox`, with `aria-activedescendant` for the highlight, Enter to pick, Escape to close. It opens on focus, a click or typing, and closes on blur. The list is not portaled; it carries `data-ui="combobox-dropdown …"` (`dropdownWebHook`), so a page can pin it above or below the field (`.scan-link-search`). The listbox has no name of its own, so `getByLabelText` finds only the field.
+- `Avatar` shows a picture, or light gray initials when there is none or it fails to load. It is decorative.
+- `Fieldset` is a real `<fieldset>` and `<legend>` on the web (a named `group` on native), with Mantine's default padding unless `padding` is given.
+- `Alert icon` puts a 20px icon left of the message. `Badge` and `Text` take `aria-hidden`.
+- `NumberInput` without `allowDecimal` keeps the whole part of a typed or pasted decimal (`2.5` becomes `2`), as Mantine did; a lone point is still refused.
+
 ## Parity gate
 
 `frontend/shared-ui-parity.html` is a dev-only page (Vite builds `index.html` alone, so it never ships). It renders every Mantine usage the primitives replace next to its replacement, under the real theme. `frontend/e2e/shared-ui-parity.spec.ts` compares each pair in both schemes: the text runs (position, size, font, color), painted boxes (including Mantine's `::before`/`::after` paint), pixels, hover color, the keyboard focus ring, and keyboard activation. Add a case to `src/sharedUi/parity/cases.tsx` whenever a primitive gains a prop or a migrated component composes them in a new way.
@@ -86,7 +95,12 @@ React Native Web's `TextInput` does not forward `name` or `required`, and a brow
 | `restock/TargetCard` | Buttons and actions row; recolored through the button override variables |
 | `restock/undo` | The toast's Undo button |
 | `restock/SuggestionsPage` (checkboxes) | Now complete except the back link |
-| `queue/ScanQueuePage`, `ScanSessionCard`, `ScanEntryCard` | Their checkboxes; the rest of those files is still Mantine |
+| `queue/ScanQueuePage` | Full except its toasts (`@mantine/notifications`, which waits for the shell). The view tabs are shared `Tabs grow` with count badges |
+| `queue/ScanSessionCard` | Full (`Card role="region"`) |
+| `queue/ScanEntryCard` | Full. A flagged entry's `article` wraps a shared `Card` (`scan-entry-card-box`), so the flash and highlight classes stay on the `article`; the product-link search is the shared `Combobox`; the unit count is a borderless `NumberInput` |
+| `queue/FlaggedEntryResolver` | Full: `Combobox` search and a `Fieldset` for the new product |
+| `scanner/CameraScanner` | Full; the manual barcode row is a shared `Form` |
+| `shell/ServerNoticeBanner` | Full: `Alert` with an icon |
 | `inventory/ItemRow`, `product/ContributeFields`, `groups/AddToGroup`, `groups/InboxPage` | Their checkboxes |
 | `auth/AccountLoginPage` | Full: form, fields, and link. The page shell (`main`, card, logo) is still web CSS |
 | `auth/SetupPage` | Full, including the recovery flow |
@@ -144,15 +158,21 @@ React Native Web's `TextInput` does not forward `name` or `required`, and a brow
 - e2e: shopping export result, theme layout (toolbar stacking at 320 and 359 px with 125% text), contrast, admin households, stage 1, group page and suggestions, group restock, inventory shelf, Kroger store app and v5.3, product groups, diagnostics, build footer, and parity pass locally. `restock-targets`' theme test still fails locally on master too.
 - A bug the unit tests caught: the first `Button to` passed `onClick` through Pressable, which replaced it, so a link did a full page load instead of moving through the router.
 
+## Evidence (2026-12-04, pickers and the scan queue)
+
+- Parity spec: 9 tests pass in both schemes, with new cases for tabs and the fieldset. They caught two drifts that were then fixed: Mantine's tabs are regular weight (the scan page's bold active tab is its own override), and its 2px tab line rounds to 1px at the app's 0.9375 scale, so the shared bar draws the line as a box under the tabs (as Mantine's `::before` does) instead of a border plus a negative margin. The fieldset now keeps the browser's 2px side margin and legend padding, and Mantine's default padding.
+- Unit tests: all frontend tests pass, 12 new in `sharedUi/pickerPrimitives.test.tsx` (tab semantics and keys, combobox open/close, keyboard highlight and submit, press, Escape, empty message, avatar initials and picture, fieldset group, alert icon, hidden badge, whole-number input).
+- e2e: the scan queue family (backfill, flagged resolution, link search dropdown, nothing on hand, rescan order, confirm toast, queue scroll and pins, tab counts, stock in), contrast, theme layout, and parity pass locally (165 tests). `resetToStockIn` now waits for the page's requests to settle before it reads the mode: the queue shows stock-in until the scanner config arrives, so a server left in stock-out by the previous spec could skip the switch.
+
 ## Known gaps
 
 - Not yet on device: native rendering is type-checked (`frontend/tsconfig.native.json`, part of `npx tsc -b`, resolves each primitive to its native twin), not run. `sharedUi/colorLiteralRatchet.test.ts` keeps hex and `rgba()` literals out of `ui/`. The Android shell is a later, separate decision (ADR-004).
-- Still on Mantine: the scan queue (`ScanQueuePage`, `ScanSessionCard`, `ScanEntryCard`, `FlaggedEntryResolver`, `CameraScanner`), `KrogerAppSetupModal`, and the shell (`App`, `AppMenu`, `ServerNoticeBanner`, `main.tsx`'s `MantineProvider`). Primitives still missing for them: tabs, avatar, fieldset, and a searchable combobox. `AppMenu` waits for the shell (burger and indicator).
+- Still on Mantine: `KrogerAppSetupModal` and the shell (`App`, `AppMenu`, `main.tsx`'s `MantineProvider`, and the `@mantine/notifications` toasts the scan queue and others raise). `AppMenu` waits for the shell (burger and indicator).
 - The household switcher was a Mantine dropdown and is now a native select: the e2e check that a long name is cut off measures the name against the field instead of reading `scrollWidth`, which a select does not report.
 - The sign-in pages' shells (`main`, card, logo, gradient) are still web CSS; Android needs its own container around the shared form.
 - Native stand-ins: the password toggle shows the words Show/Hide on native, and the radio dot is a view. An icon choice belongs with the Android shell decision.
 - Three Mantine quirks were dropped on purpose: the password field now takes the same focus border as every other field in the dark scheme, the invite page's password toggle is the standard size (24px, not 28px), and a focused field with an error stays red.
 - On the web, `Button` sets the DOM `disabled` attribute itself and reads its latest props when pressed. react-native-web updates Pressable's press handler in a passive effect, which dropped a retry click that landed right after the button re-enabled (`offlineNotice.test.tsx` caught it).
 - Shared buttons render the label inside a `div` (React Native `Text`); Mantine used `span`s. Browsers and screen readers treat them the same.
-- `KrogerAppSetupModal` is the one dialog left on Mantine; its segmented control is shared. Collapse now exists, so it is next with the scan queue.
+- `KrogerAppSetupModal` is the one dialog left on Mantine; its segmented control is shared. Its tests and the contrast and theme-layout e2e read `.mantine-Modal-*`, so it moves with those selectors in its own batch.
 - The shared modal's close button is named ("Close"); Mantine's header close button had no name. Tests that pick a "Close" button in a dialog with a second Close action take the last one.
