@@ -447,15 +447,19 @@ describe('group members without an item row', () => {
       const url = String(input);
       if (url === '/api/inventory') return Promise.resolve(json([loose]));
       if (url === '/api/groups') {
-        return Promise.resolve(json([{
+        return Promise.resolve(json([syntheticGroup({
           id: 'group-1',
           name: 'Beans',
           rule: 'same_as_ran_out',
           ruleConfirmed: true,
-          members: [{ productId: 'product-item-loose', name: 'Loose beans' }],
-        }]));
+          members: [{ productId: 'product-item-loose', name: 'Loose beans', onHand: 1 }],
+        })]));
       }
       if (url === '/api/restock') return Promise.resolve(json(restockFor('item-loose', 'Loose beans', 3)));
+      if (url === '/api/products/product-item-loose') {
+        return Promise.resolve(json(productBody('item-loose', 'Loose beans')));
+      }
+      if (/\/instances$/.test(url)) return Promise.resolve(json([]));
       if (url === '/api/settings/supply') return Promise.resolve(json({ months: 3, opening: false, wipePhrase: 'WIPE INVENTORY' }));
       return Promise.resolve(json([]));
     }));

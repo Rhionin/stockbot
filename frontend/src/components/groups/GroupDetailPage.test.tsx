@@ -4,6 +4,7 @@ import { Notifications, notifications } from '@mantine/notifications';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import type { InventoryItem, Product, ProductGroup } from '@stockbot/shared/types';
+import { ListViewProvider } from '../inventory/ListViewProvider';
 import { GroupDetailPage } from './GroupDetailPage';
 import { goalTarget } from './syntheticGroup';
 
@@ -79,12 +80,14 @@ const renderDetail = (
     // and jsdom elements have no box, so the rule sheet's options never open.
     <MantineProvider env="test">
       <Notifications />
-      <MemoryRouter initialEntries={['/groups/g1']}>
-        <Routes>
-          <Route path="/groups/:id" element={<GroupDetailPage />} />
-          <Route path="/inventory" element={<InventoryLanding />} />
-        </Routes>
-      </MemoryRouter>
+      <ListViewProvider>
+        <MemoryRouter initialEntries={['/groups/g1']}>
+          <Routes>
+            <Route path="/groups/:id" element={<GroupDetailPage />} />
+            <Route path="/inventory" element={<InventoryLanding />} />
+          </Routes>
+        </MemoryRouter>
+      </ListViewProvider>
     </MantineProvider>,
   );
 };

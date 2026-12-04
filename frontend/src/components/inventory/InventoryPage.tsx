@@ -564,7 +564,7 @@ export const InventoryPage = () => {
   return (
     <Stack gap="sm" webHook="page-wide bin-page shelf-page">
       <Group webHook="page-cluster" justify="space-between" align="center" wrap="nowrap">
-        <Title id="inventory-heading" order={1} size="h3">Inventory</Title>
+        <Title id="inventory-heading" order={1} size="h3" tabIndex={-1}>Inventory</Title>
         <Button size="xs" variant="default" onPress={() => setAddItemOpen(true)}>
           {ADD_ITEM_BUTTON}
         </Button>
