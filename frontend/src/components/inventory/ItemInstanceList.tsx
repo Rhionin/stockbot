@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
-import { Alert, Badge, Button, Group, Loader, Paper, SimpleGrid, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Alert, Badge, Button, Card, Group, Loader, SimpleGrid, Stack, Text, TextInput, Title } from '@stockbot/ui/primitives';
+import { useTheme } from '@stockbot/ui/theme';
 import { addItemInstance, listItemInstances, stockOutItem } from '../../api/client';
 import type { ExpiryStatus, ItemInstanceWithStatus } from '@stockbot/shared/types';
 import { computeExpiryStatus } from '../../utils/expiry';
@@ -23,6 +24,8 @@ const sortUseOldestFirst = (
     return new Date(left.expiresAt).getTime() - new Date(right.expiresAt).getTime();
   });
 
+const listReset = { margin: 0, padding: 0 };
+
 const formatDate = (value: string): string =>
   new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(value));
 
@@ -39,6 +42,7 @@ export const ItemInstanceList = ({
   onHandChange,
   onInventoryChanged,
 }: ItemInstanceListProps) => {
+  const theme = useTheme();
   const nothingOnHandId = useId();
   const [instances, setInstances] = useState<ItemInstanceWithStatus[]>([]);
   const [evaluatedAt, setEvaluatedAt] = useState(() => new Date());
@@ -107,9 +111,9 @@ export const ItemInstanceList = ({
   const nothingOnHand = onHand === 0;
 
   return (
-    <Stack id={`inventory-item-${itemId}`} component="section" aria-labelledby={`instances-${itemId}`} gap="xs">
+    <Stack id={`inventory-item-${itemId}`} role="region" aria-labelledby={`instances-${itemId}`} gap="xs">
       <SimpleGrid cols={2} spacing="xs">
-        <Button size="xl" fullWidth loading={pending === 'in'} disabled={pending !== null} onClick={() => void stockIn()}>
+        <Button size="xl" fullWidth loading={pending === 'in'} disabled={pending !== null} onPress={() => void stockIn()}>
           Stock in
         </Button>
         <Button
@@ -119,7 +123,7 @@ export const ItemInstanceList = ({
           loading={pending === 'out'}
           disabled={nothingOnHand || pending !== null}
           aria-describedby={nothingOnHand ? nothingOnHandId : undefined}
-          onClick={() => void stockOut()}
+          onPress={() => void stockOut()}
         >
           Stock out
         </Button>
@@ -131,10 +135,10 @@ export const ItemInstanceList = ({
           label="Expiration date"
           description="Optional"
           value={expiryDate}
-          onChange={(event) => setExpiryDate(event.currentTarget.value)}
+          onChangeText={setExpiryDate}
         />
       ) : (
-        <Button variant="subtle" color="gray" size="compact-sm" px={4} onClick={() => setExpiryOpen(true)}>
+        <Button variant="subtle" color="gray" size="compact-sm" style={{ paddingLeft: theme.rem(4), paddingRight: theme.rem(4) }} onPress={() => setExpiryOpen(true)}>
           Add expiration
         </Button>
       )}
@@ -152,9 +156,9 @@ export const ItemInstanceList = ({
         <Text c="dimmed">No item instances.</Text>
       )}
       {!loading && error === '' && instances.length > 0 && (
-        <Stack component="ol" gap="xs">
+        <Stack role="list" gap="xs" style={listReset}>
           {instances.map((instance) => (
-            <Paper component="li" key={instance.id} withBorder p="xs">
+            <Card role="listitem" key={instance.id} withBorder padding="xs" radius="sm">
               <Group justify="flex-start" align="center" wrap="wrap">
                 <Group gap="xs">
                   <Text size="sm">Stocked in {formatDate(instance.stockInAt)}</Text>
@@ -166,7 +170,7 @@ export const ItemInstanceList = ({
                 </Group>
                 {expiryBadge(instanceStatuses.get(instance.id) ?? 'ok')}
               </Group>
-            </Paper>
+            </Card>
           ))}
         </Stack>
       )}

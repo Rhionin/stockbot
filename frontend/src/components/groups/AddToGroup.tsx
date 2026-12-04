@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Button, Group, Stack, Text, TextInput } from '@mantine/core';
-import { Checkbox } from '@stockbot/ui/primitives';
+import { Button, Checkbox, Group, Stack, Text, TextInput } from '@stockbot/ui/primitives';
+import { webStyle } from '@stockbot/ui/theme';
 import { addGroupMembers, ApiError } from '../../api/client';
 import type { GroupTarget, TargetConflictMember } from '@stockbot/shared/types';
 import type { AddCandidate } from './candidates';
@@ -78,9 +78,9 @@ export const AddToGroup = ({ groupId, group, candidates, onAdded, showHeading = 
             label="Search products"
             placeholder="Products not in a group"
             value={query}
-            onChange={(event) => setQuery(event.currentTarget.value)}
+            onChangeText={setQuery}
           />
-          <Stack gap={6} mah={240} style={{ overflowY: 'auto' }} role="group" aria-label="Products not in a group">
+          <Stack gap={6} style={[{ maxHeight: 240 }, webStyle({ overflowY: 'auto' })]} role="group" aria-label="Products not in a group">
             {shown.length === 0 && <Text size="sm" c="dimmed">No matching products.</Text>}
             {shown.map((candidate) => (
               <Checkbox
@@ -102,7 +102,7 @@ export const AddToGroup = ({ groupId, group, candidates, onAdded, showHeading = 
             />
           )}
           <Group gap="xs" align="center">
-            <Button size="xs" loading={adding} disabled={selected.length === 0} onClick={() => void add()}>
+            <Button size="xs" loading={adding} disabled={selected.length === 0} onPress={() => void add()}>
               Add to this group
             </Button>
             {selected.length > 0 && <Text size="sm">{selected.length} selected</Text>}

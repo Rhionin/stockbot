@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState, type CSSProperties } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useCallback, useEffect, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import {
-  ActionIcon, Alert, Anchor, Button, Group, Loader, Menu, Modal, Stack, Text, TextInput, Tooltip,
-} from '@mantine/core';
+  ActionIcon, Alert, Anchor, Button, Group, Loader, Menu, MenuDivider, MenuItem, MenuLabel, Modal, Stack, Text, TextInput, Tooltip,
+  type MenuTargetProps,
+} from '@stockbot/ui/primitives';
 import {
   addGroupMembers, deleteGroup, getGroup, getInventoryList, getProduct, getSupplySettings, listGroups, listProducts, previewGroupTarget, removeGroupMember, renameGroup, setGroupTarget, setMemberRestock,
 } from '../../api/client';
@@ -27,13 +28,6 @@ import { inlineFailure } from '@stockbot/shared/contract';
 import { showUndo } from '../restock/undo';
 import '../history/history.css';
 
-const closeButton = { 'aria-label': 'Close' };
-
-const iconInk = {
-  '--ai-color': 'var(--bin-ink)',
-  '--ai-hover-color': 'var(--bin-ink)',
-  color: 'var(--bin-ink)',
-} as CSSProperties;
 
 function KebabIcon() {
   return (
@@ -42,6 +36,14 @@ function KebabIcon() {
       <circle cx="8" cy="8" r="1.35" fill="currentColor" />
       <circle cx="8" cy="12.9" r="1.35" fill="currentColor" />
     </svg>
+  );
+}
+
+function BinIconButton({ 'aria-label': ariaLabel, ...target }: MenuTargetProps & { 'aria-label': string }) {
+  return (
+    <ActionIcon {...target} variant="subtle" color="dark" size={44} webHook="bin-icon-button" aria-label={ariaLabel}>
+      <KebabIcon />
+    </ActionIcon>
   );
 }
 
@@ -73,41 +75,34 @@ function MemberRows({
           <Text size="xs" c="dimmed">Barcode: {(member.barcodes ?? []).join(', ')}</Text>
         )}
       </div>
-      <Menu position="bottom-end" withInitialFocusPlaceholder={false} transitionProps={{ duration: 0 }}>
-        <Menu.Target>
+      <Menu
+        position="bottom-end"
+        dropdownWebHook="bin-member-menu"
+        target={(props) => (
           <Tooltip label="Remove or move">
-            <ActionIcon
-              variant="subtle"
-              color="dark"
-              className="bin-icon-button"
-              style={iconInk}
-              aria-label={`Remove or move ${member.name}`}
-            >
-              <KebabIcon />
-            </ActionIcon>
+            <BinIconButton {...props} aria-label={`Remove or move ${member.name}`} />
           </Tooltip>
-        </Menu.Target>
-        <Menu.Dropdown className="bin-member-menu">
-          {member.noRestock ? (
-            <Menu.Item onClick={() => onRestock(member.productId, false)}>Keep in rotation</Menu.Item>
-          ) : (
-            <Menu.Item onClick={() => onRestock(member.productId, true)}>
-              <span className="bin-menu-label">Don't restock</span>
-              <span className="bin-menu-hint">Stays in the group and counts toward stock</span>
-            </Menu.Item>
-          )}
-          <Menu.Item onClick={() => onRemove(member.productId)}>Remove</Menu.Item>
-          {others.length > 0 && <Menu.Label>Move to</Menu.Label>}
-          {others.map((item) => (
-            <Menu.Item
-              key={item.id}
-              disabled={moving === member.productId}
-              onClick={() => onMove(member.productId, item.id)}
-            >
-              {item.name}
-            </Menu.Item>
-          ))}
-        </Menu.Dropdown>
+        )}
+      >
+        {member.noRestock ? (
+          <MenuItem onPress={() => onRestock(member.productId, false)}>Keep in rotation</MenuItem>
+        ) : (
+          <MenuItem onPress={() => onRestock(member.productId, true)}>
+            <span className="bin-menu-label">Don't restock</span>
+            <span className="bin-menu-hint">Stays in the group and counts toward stock</span>
+          </MenuItem>
+        )}
+        <MenuItem onPress={() => onRemove(member.productId)}>Remove</MenuItem>
+        {others.length > 0 && <MenuLabel>Move to</MenuLabel>}
+        {others.map((item) => (
+          <MenuItem
+            key={item.id}
+            disabled={moving === member.productId}
+            onPress={() => onMove(member.productId, item.id)}
+          >
+            {item.name}
+          </MenuItem>
+        ))}
       </Menu>
     </article>
   ));
@@ -294,59 +289,50 @@ export const GroupDetailPage = () => {
   const stock = group ? groupStock(unitsOnHand, group.runningLow, members.length) : undefined;
 
   return (
-    <Stack gap="lg" className="bin-page">
+    <Stack gap="lg" webHook="bin-page">
       <Group justify="space-between">
         <Group gap="md">
-          <Anchor className="history-back" component={Link} to="/inventory?filter=groups">Inventory</Anchor>
+          <Anchor webHook="history-back" to="/inventory?filter=groups">Inventory</Anchor>
           {group && (
-            <Anchor className="history-back" component={Link} to={`/groups/${group.id}/history`}>History</Anchor>
+            <Anchor webHook="history-back" to={`/groups/${group.id}/history`}>History</Anchor>
           )}
         </Group>
         {group && (
-          <Menu position="bottom-end" withInitialFocusPlaceholder={false} transitionProps={{ duration: 0 }}>
-            <Menu.Target>
-              <ActionIcon
-                variant="subtle"
-                color="dark"
-                className="bin-icon-button"
-                style={iconInk}
-                aria-label={`Actions for ${group.name}`}
-              >
-                <KebabIcon />
-              </ActionIcon>
-            </Menu.Target>
-            <Menu.Dropdown className="bin-member-menu">
+          <Menu
+            position="bottom-end"
+            dropdownWebHook="bin-member-menu"
+            target={(props) => <BinIconButton {...props} aria-label={`Actions for ${group.name}`} />}
+          >
               {resolved?.target?.kind !== 'dont_restock' && (
-                <Menu.Item
-                  onClick={() => {
+                <MenuItem
+                  onPress={() => {
                     void previewGroupTarget(group.id, { kind: 'months', value: 0 }).then(setGroupPreview);
                   }}
                 >
                   <span className="bin-menu-label">Don't restock…</span>
                   <span className="bin-menu-hint">{restockCopy.previewHint(group.members.length)}</span>
-                </Menu.Item>
+                </MenuItem>
               )}
               {resolved && resolved.target !== null && resolved.target.kind !== 'dont_restock' && (
-                <Menu.Item onClick={() => void clearToHouseholdDefault()}>
+                <MenuItem onPress={() => void clearToHouseholdDefault()}>
                   <span className="bin-menu-label">{groupGoalCopy.useHouseholdDefault}</span>
-                </Menu.Item>
+                </MenuItem>
               )}
               {resolved?.target?.kind === 'dont_restock' && (
-                <Menu.Item onClick={() => void clearToHouseholdDefault()}>
+                <MenuItem onPress={() => void clearToHouseholdDefault()}>
                   <span className="bin-menu-label">{groupGoalCopy.useHouseholdDefault}</span>
-                </Menu.Item>
+                </MenuItem>
               )}
-              <Menu.Divider />
-              <Menu.Item
+              <MenuDivider />
+              <MenuItem
                 color="red"
-                onClick={() => {
+                onPress={() => {
                   setDeleting(true);
                   setDeleteError('');
                 }}
               >
                 Delete group…
-              </Menu.Item>
-            </Menu.Dropdown>
+              </MenuItem>
           </Menu>
         )}
       </Group>
@@ -360,7 +346,6 @@ export const GroupDetailPage = () => {
             }
           }}
           title={`Delete ${group.name}?`}
-          closeButtonProps={closeButton}
         >
           <Stack gap="sm">
             {group.members.length > 0 ? (
@@ -375,14 +360,14 @@ export const GroupDetailPage = () => {
               <Button
                 variant="default"
                 disabled={deleteLoading}
-                onClick={() => {
+                onPress={() => {
                   setDeleting(false);
                   setDeleteError('');
                 }}
               >
                 Cancel
               </Button>
-              <Button color="red" loading={deleteLoading} onClick={() => void confirmDelete()}>
+              <Button color="red" loading={deleteLoading} onPress={() => void confirmDelete()}>
                 Delete group
               </Button>
             </Group>
@@ -482,24 +467,22 @@ export const GroupDetailPage = () => {
               </>
             )}
           </div>
-          <Button color="dark" w="fit-content" onClick={() => setAdding(true)}>Add a product</Button>
+          <Button color="dark" style={{ alignSelf: 'flex-start' }} onPress={() => setAdding(true)}>Add a product</Button>
           <Modal
             opened={renaming}
             onClose={() => setRenaming(false)}
             title="Rename"
-            closeButtonProps={closeButton}
           >
             <Stack gap="sm">
-              <TextInput label="Name" value={name} onChange={(event) => setName(event.currentTarget.value)} />
+              <TextInput label="Name" value={name} onChangeText={setName} />
               {error !== '' && <Text size="sm" c="red">{error}</Text>}
-              <Button onClick={() => void rename()} disabled={name.trim() === ''}>Rename</Button>
+              <Button onPress={() => void rename()} disabled={name.trim() === ''}>Rename</Button>
             </Stack>
           </Modal>
           <Modal
             opened={adding}
             onClose={() => setAdding(false)}
             title="Add a product"
-            closeButtonProps={closeButton}
           >
             {adding && (
               <AddToGroup

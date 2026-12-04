@@ -344,7 +344,7 @@ describe('household management', () => {
     }));
     const { unmount: unmountOperator } = renderStage(<HouseholdsPage />, { ...session('owner'), operator: true });
     expect(await screen.findByTestId('operator-households-section')).toBeVisible();
-    expect(screen.getByText('Test Household', { selector: '.admin-household-name' })).toBeVisible();
+    expect(screen.getByText('Test Household', { selector: "[data-ui~='admin-household-name']" })).toBeVisible();
     expect(screen.getByText(/Scanners: 1 online/)).toBeVisible();
     expect(screen.getByText(/1 scan this week/)).toBeVisible();
     expect(screen.queryByText('dee@example.com')).not.toBeInTheDocument();
@@ -744,7 +744,7 @@ describe('devices, pairing, and live hints', () => {
     const queuedDialog = await screen.findByRole('dialog', { name: 'Disconnect hub' });
     expect(within(queuedDialog).getByText("Disconnect Porch hub? 3 scans it hasn't sent yet will be lost.")).toBeVisible();
     const disconnect = within(queuedDialog).getByRole('button', { name: 'Disconnect' });
-    expect(disconnect).toHaveClass('household-danger');
+    expect(disconnect).toHaveAttribute('data-ui', 'household-danger');
     fireEvent.click(within(queuedDialog).getByRole('button', { name: 'Cancel' }));
 
     const shed = screen.getByText('Shed hub').closest('li');

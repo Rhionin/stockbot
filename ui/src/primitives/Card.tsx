@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
-import { useTheme, webHookProps, webStyle } from '../theme';
+import { useTheme, webHookProps, webProps, webStyle } from '../theme';
 import type { SizeKey } from '../theme/themeVars';
 import { spacing, type Spacing } from './spacing';
 
@@ -9,17 +9,18 @@ export interface CardProps {
   padding?: Spacing;
   radius?: SizeKey;
   withBorder?: boolean;
-  role?: 'article' | 'region' | 'group';
+  role?: 'article' | 'region' | 'group' | 'listitem';
   id?: string;
   testID?: string;
   /** Web-only CSS hook (`data-ui`); see webHookProps. */
   webHook?: string;
   'aria-label'?: string;
+  'aria-labelledby'?: string;
   'aria-busy'?: boolean;
   style?: StyleProp<ViewStyle>;
 }
 
-/** Mantine's Card (a Paper with padding): the app's surface color, optional hairline border. */
+/** Mantine's Card and Paper (a Paper with padding): the app's surface color, optional hairline border. */
 export function Card({
   children,
   padding = 'md',
@@ -31,6 +32,7 @@ export function Card({
   webHook,
   style,
   'aria-label': ariaLabel,
+  'aria-labelledby': ariaLabelledBy,
   'aria-busy': ariaBusy,
 }: CardProps) {
   const theme = useTheme();
@@ -42,6 +44,7 @@ export function Card({
       role={role}
       aria-label={ariaLabel}
       aria-busy={ariaBusy}
+      {...webProps({ 'aria-labelledby': ariaLabelledBy })}
       style={[
         {
           position: 'relative',

@@ -54,6 +54,8 @@ function themeStyleSheet(): string {
     `[${UI_FOCUS_ATTRIBUTE}]:focus { outline: none; }`,
     `[${UI_FOCUS_ATTRIBUTE}]:focus-visible { outline: 2px solid var(--stock-focus-ring); outline-offset: calc(0.125rem * var(--mantine-scale)); }`,
     `@keyframes ui-loader-spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }`,
+    `@keyframes ui-skeleton-fade { 0%, 100% { opacity: 0.4; } 50% { opacity: 1; } }`,
+    `@media (prefers-reduced-motion: reduce) { [data-ui~='skeleton'] { animation: none !important; } }`,
   ].join('\n');
 }
 

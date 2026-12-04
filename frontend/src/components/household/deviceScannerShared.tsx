@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
-import { Button, Group, Modal, Stack, Text, TextInput } from '@mantine/core';
-import { Radio, RadioGroup } from '@stockbot/ui/primitives';
+import { Button, Group, Modal, Radio, RadioGroup, Stack, Text, TextInput } from '@stockbot/ui/primitives';
+import { deviceTouchTarget } from './touchTarget';
 import { notifications } from '@mantine/notifications';
 import {
   deviceKindLabel,
@@ -122,7 +122,7 @@ export function DeviceScannerList({
                   )}
                 </div>
                 {showScannerSettings(device) && (
-                  <Stack className="device-scanner-settings" gap="sm" mt="sm">
+                  <Stack webHook="device-scanner-settings" gap="sm" mt="sm">
                     <RadioGroup
                       label="When an item is scanned"
                       value={commitMode}
@@ -198,8 +198,8 @@ export function DeviceScannerList({
                     <Button
                       size="compact-sm"
                       variant="default"
-                      className="device-touch-target"
-                      onClick={() => {
+                      style={deviceTouchTarget}
+                      onPress={() => {
                         setRenameId(device.id);
                         setRenameKind(device.kind);
                         setLabel(device.label ?? '');
@@ -212,8 +212,8 @@ export function DeviceScannerList({
                         size="compact-sm"
                         color="red"
                         variant="subtle"
-                        className="device-touch-target"
-                        onClick={() => setDisconnecting(device)}
+                        style={deviceTouchTarget}
+                        onPress={() => setDisconnecting(device)}
                       >
                         Disconnect
                       </Button>
@@ -226,11 +226,11 @@ export function DeviceScannerList({
         })}
       </ul>
       <Modal opened={renameId !== null} onClose={() => setRenameId(null)} title={renameDeviceModalTitle(renameKind)}>
-        <TextInput label="Name" value={label} onChange={(event) => setLabel(event.currentTarget.value)} />
+        <TextInput label="Name" value={label} onChangeText={setLabel} />
         <Group justify="flex-end" mt="md">
-          <Button variant="default" onClick={() => setRenameId(null)}>Cancel</Button>
+          <Button variant="default" onPress={() => setRenameId(null)}>Cancel</Button>
           <Button
-            onClick={() => {
+            onPress={() => {
               if (renameId === null) return;
               void renameDevice(renameId, label.trim()).then(() => {
                 setRenameId(null);
@@ -251,11 +251,11 @@ export function DeviceScannerList({
           <Text>{disconnectHubConfirm(displayName(disconnecting), disconnecting.queued ?? 0)}</Text>
         )}
         <Group justify="flex-end" mt="md">
-          <Button variant="default" onClick={() => setDisconnecting(null)}>Cancel</Button>
+          <Button variant="default" onPress={() => setDisconnecting(null)}>Cancel</Button>
           <Button
-            className="household-danger"
+            webHook="household-danger"
             color="red"
-            onClick={() => {
+            onPress={() => {
               if (disconnecting === null) return;
               const name = displayName(disconnecting);
               void revokeDevice(disconnecting.id).then(() => {

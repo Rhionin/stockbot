@@ -800,7 +800,7 @@ async function assertTryAgainButtonSizing(
     const rightSpace = buttonBox.right - text.right
     return Math.abs(leftSpace - rightSpace) <= 1
   }), 'Idle Try again text is centered in the button').resolves.toBe(true)
-  await expect(tryAgain.locator('.admin-household-retry-label-busy .mantine-Loader-root').evaluate((el) => {
+  await expect(tryAgain.locator('.admin-household-retry-label-busy .admin-household-retry-spinner').evaluate((el) => {
     const busy = el.closest('.admin-household-retry-label-busy') as HTMLElement | null
     return busy !== null && getComputedStyle(busy).visibility === 'hidden'
   }), 'Idle Try again hides the busy spinner').resolves.toBe(true)
@@ -810,7 +810,7 @@ async function assertTryAgainButtonSizing(
   const clickPromise = tryAgain.click()
   const busyButton = section.getByRole('button', { name: 'Trying again…' })
   await expect(busyButton).toHaveAccessibleName('Trying again…')
-  await expect(busyButton).toHaveAttribute('data-loading', 'true')
+  await expect(busyButton).toHaveAttribute('data-busy', '')
   await expect(busyButton).toHaveAttribute('aria-busy', 'true')
   await expect(busyButton).toBeDisabled()
   await expect(busyButton.locator('.admin-household-retry-label-stack span').first()).toHaveAttribute('aria-hidden', 'true')
@@ -819,13 +819,13 @@ async function assertTryAgainButtonSizing(
     const style = getComputedStyle(el)
     return { opacity: style.opacity, visibility: style.visibility }
   })).resolves.toEqual({ opacity: '1', visibility: 'visible' })
-  await expect(busyButton.locator('.admin-household-retry-label-busy .mantine-Loader-root').evaluate((el) => {
+  await expect(busyButton.locator('.admin-household-retry-label-busy .admin-household-retry-spinner').evaluate((el) => {
     const box = el.getBoundingClientRect()
     const busy = el.closest('.admin-household-retry-label-busy') as HTMLElement | null
     const busyStyle = busy ? getComputedStyle(busy) : getComputedStyle(el)
     return box.width > 0 && box.height > 0 && busyStyle.visibility === 'visible'
   }), 'Busy Try again shows a visible spinner').resolves.toBe(true)
-  const busySpinner = busyButton.locator('.admin-household-retry-label-busy .mantine-Loader-root')
+  const busySpinner = busyButton.locator('.admin-household-retry-label-busy .admin-household-retry-spinner')
   await expect(busySpinner, 'Busy spinner itself is visible').toBeVisible()
   await expect(busySpinner).toHaveAttribute('aria-hidden', 'true')
   await expect(busySpinner.evaluate((el) => {

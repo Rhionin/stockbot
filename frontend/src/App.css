@@ -140,7 +140,7 @@
 
 /* A list row should not stretch from one bezel to the other. Reading pages
    (settings, a single suggestion, a group) stay in one centered column.
-   List pages opt into .page-wide and spend extra width on .card-grid. */
+   List pages opt into page-wide and spend extra width on .card-grid. */
 .page-frame {
   width: 100%;
   min-width: 0;
@@ -155,13 +155,13 @@
   overflow: hidden;
 }
 
-.page-frame:not(:has(.page-wide)):not(:has(.scan-page)) {
+.page-frame:not(:has(:is(.page-wide, [data-ui~='page-wide']))):not(:has(.scan-page)) {
   width: min(100%, 46rem);
   margin-inline: auto;
   align-self: center;
 }
 
-.page-cluster,
+:is(.page-cluster, [data-ui~='page-cluster']),
 [data-ui~='page-cluster'] {
   width: min(100%, 42rem);
   max-width: 100%;
@@ -175,7 +175,7 @@
 }
 
 @media (min-width: 48em) {
-  .app-shell:not(:has(.page-wide)):not(:has(.scan-page)) .app-header {
+  .app-shell:not(:has(:is(.page-wide, [data-ui~='page-wide']))):not(:has(.scan-page)) .app-header {
     width: min(100%, 46rem);
     margin-inline: auto;
   }

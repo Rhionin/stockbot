@@ -115,7 +115,7 @@ describe('HouseholdsPage admin server list', () => {
     renderAdminPage(session(true));
     const section = await screen.findByTestId('operator-households-section');
     expect(section).toBeVisible();
-    expect(screen.getByText('Test Household', { selector: '.admin-household-name' })).toBeVisible();
+    expect(screen.getByText('Test Household', { selector: "[data-ui~='admin-household-name']" })).toBeVisible();
     const stats = screen.getByTestId('operator-household-stats');
     const statLines = stats.querySelectorAll('.admin-household-stat-line');
     expect(statLines).toHaveLength(4);
@@ -189,7 +189,7 @@ describe('HouseholdsPage admin server list', () => {
     await waitFor(() => expect(calls).toBe(2));
     const retry = within(section).getByRole('button', { name: 'Trying again…' });
     expect(retry).toHaveAccessibleName('Trying again…');
-    await waitFor(() => expect(retry).toHaveAttribute('data-loading', 'true'));
+    await waitFor(() => expect(retry).toHaveAttribute('data-busy'));
     expect(retry).toHaveAttribute('aria-busy', 'true');
     expect(retry).toBeDisabled();
     const busyLabels = retry.querySelectorAll('.admin-household-retry-label-stack span');
@@ -202,7 +202,8 @@ describe('HouseholdsPage admin server list', () => {
     await waitFor(() => {
       const spinner = activeBusyLabel!.firstElementChild;
       expect(spinner).not.toBeNull();
-      expect(String(spinner!.className)).toMatch(/Loader/i);
+      expect(spinner).toHaveClass('admin-household-retry-spinner');
+      expect(spinner!.querySelector('[role="presentation"], svg, div')).not.toBeNull();
       expect(spinner).toHaveAttribute('aria-hidden', 'true');
     });
     expect(within(section).getByRole('alert')).toHaveTextContent(SERVER_ERROR_FALLBACK);
@@ -260,7 +261,7 @@ describe('HouseholdsPage admin server list', () => {
     expect(await within(section).findByRole('alert')).toHaveTextContent(SERVER_ERROR_FALLBACK);
     const retry = within(section).getByRole('button', { name: 'Try again' });
     fireEvent.click(retry);
-    await waitFor(() => expect(screen.getByText('Test Household', { selector: '.admin-household-name' })).toBeVisible());
+    await waitFor(() => expect(screen.getByText('Test Household', { selector: "[data-ui~='admin-household-name']" })).toBeVisible());
     expect(calls).toBe(2);
     expect(within(section).queryByRole('alert')).not.toBeInTheDocument();
   });
@@ -310,14 +311,14 @@ describe('HouseholdsPage admin server list', () => {
       </MantineProvider>
     );
     const { rerender } = render(view(session(true)));
-    await screen.findByText('Test Household', { selector: '.admin-household-name' });
+    await screen.findByText('Test Household', { selector: "[data-ui~='admin-household-name']" });
     rerender(view(session(false)));
     fail = true;
     rerender(view(session(true)));
     const section = await screen.findByTestId('operator-households-section');
     await waitFor(() => expect(within(section).getByRole('alert')).toHaveTextContent(SERVER_ERROR_FALLBACK));
     expect(within(section).getByRole('button', { name: 'Try again' })).toBeEnabled();
-    expect(within(section).queryByText('Test Household', { selector: '.admin-household-name' })).not.toBeInTheDocument();
+    expect(within(section).queryByText('Test Household', { selector: "[data-ui~='admin-household-name']" })).not.toBeInTheDocument();
     expect(within(section).queryByTestId('operator-household-stats')).not.toBeInTheDocument();
   });
 
@@ -346,10 +347,10 @@ describe('HouseholdsPage admin server list', () => {
     await waitFor(() => expect(calls).toBeGreaterThanOrEqual(2));
     resolveSecond(json({ households: [testHouseholdRow] }));
     const section = await screen.findByTestId('operator-households-section');
-    await screen.findByText('Test Household', { selector: '.admin-household-name' });
+    await screen.findByText('Test Household', { selector: "[data-ui~='admin-household-name']" });
     resolveFirst(json({ error: 'boom', code: 'internal' }, 500));
     await waitFor(() => expect(within(section).queryByRole('alert')).not.toBeInTheDocument());
-    expect(within(section).getByText('Test Household', { selector: '.admin-household-name' })).toBeVisible();
+    expect(within(section).getByText('Test Household', { selector: "[data-ui~='admin-household-name']" })).toBeVisible();
   });
 
   it('keeps loading visible until a newer in-flight load settles when an older request finishes first', async () => {
@@ -378,12 +379,12 @@ describe('HouseholdsPage admin server list', () => {
     expect(screen.getByText('Loading households…')).toBeVisible();
     resolveFirst(json({ households: [{ ...testHouseholdRow, name: 'Stale Household' }] }));
     await waitFor(() => {
-      expect(screen.queryByText('Stale Household', { selector: '.admin-household-name' })).not.toBeInTheDocument();
+      expect(screen.queryByText('Stale Household', { selector: "[data-ui~='admin-household-name']" })).not.toBeInTheDocument();
     });
     expect(screen.getByText('Loading households…')).toBeVisible();
     resolveSecond(json({ households: [testHouseholdRow] }));
     await waitFor(() => expect(screen.queryByText('Loading households…')).not.toBeInTheDocument());
-    expect(screen.getByText('Test Household', { selector: '.admin-household-name' })).toBeVisible();
+    expect(screen.getByText('Test Household', { selector: "[data-ui~='admin-household-name']" })).toBeVisible();
   });
 
   it('does not reset a newer successful load when an older request settles late', async () => {
@@ -411,11 +412,11 @@ describe('HouseholdsPage admin server list', () => {
     await waitFor(() => expect(calls).toBeGreaterThanOrEqual(2));
     resolveSecond(json({ households: [testHouseholdRow] }));
     const section = await screen.findByTestId('operator-households-section');
-    await screen.findByText('Test Household', { selector: '.admin-household-name' });
+    await screen.findByText('Test Household', { selector: "[data-ui~='admin-household-name']" });
     expect(screen.queryByText('Loading households…')).not.toBeInTheDocument();
     resolveFirst(json({ error: 'boom', code: 'internal' }, 500));
     await waitFor(() => expect(within(section).queryByRole('alert')).not.toBeInTheDocument());
-    expect(within(section).getByText('Test Household', { selector: '.admin-household-name' })).toBeVisible();
+    expect(within(section).getByText('Test Household', { selector: "[data-ui~='admin-household-name']" })).toBeVisible();
     expect(screen.queryByText('Loading households…')).not.toBeInTheDocument();
   });
 
@@ -445,9 +446,9 @@ describe('HouseholdsPage admin server list', () => {
     resolveSecond(json({ error: 'boom', code: 'internal' }, 500));
     const section = await screen.findByTestId('operator-households-section');
     await waitFor(() => expect(within(section).getByRole('alert')).toHaveTextContent(SERVER_ERROR_FALLBACK));
-    expect(within(section).queryByText('Test Household', { selector: '.admin-household-name' })).not.toBeInTheDocument();
+    expect(within(section).queryByText('Test Household', { selector: "[data-ui~='admin-household-name']" })).not.toBeInTheDocument();
     resolveFirst(json({ households: [testHouseholdRow] }));
-    await waitFor(() => expect(within(section).queryByText('Test Household', { selector: '.admin-household-name' })).not.toBeInTheDocument());
+    await waitFor(() => expect(within(section).queryByText('Test Household', { selector: "[data-ui~='admin-household-name']" })).not.toBeInTheDocument());
     expect(within(section).getByRole('alert')).toHaveTextContent(SERVER_ERROR_FALLBACK);
   });
 
@@ -475,7 +476,7 @@ describe('HouseholdsPage admin server list', () => {
     renderAdminPage(session(true));
     const section = await screen.findByTestId('operator-households-section');
     const title = await screen.findByText(longName);
-    expect(title).toHaveClass('admin-household-name');
+    expect(title).toHaveAttribute('data-ui', 'admin-household-name');
     expect(screen.getByTestId('operator-household-stats')).toHaveTextContent('Scanners: 0 online · 0 offline');
     expectNoMemberPii(section, ['leak@example.com', 'Leak Person']);
   });

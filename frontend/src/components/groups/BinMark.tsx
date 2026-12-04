@@ -1,5 +1,5 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import { ActionIcon, Title, Tooltip } from '@mantine/core';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { ActionIcon, Tooltip } from '@stockbot/ui/primitives';
 import { binColor, type BinView } from './copy';
 import type { StockState } from '../../stockState';
 import { placeOnHandLabel, type LabelPlacement } from './placeLabel';
@@ -96,12 +96,6 @@ function OnHandLabel({ text, percent }: { text: string; percent: number }) {
   );
 }
 
-const iconInk = {
-  '--ai-color': 'var(--bin-ink)',
-  '--ai-hover-color': 'var(--bin-ink)',
-  color: 'var(--bin-ink)',
-} as CSSProperties;
-
 export function BinMark({
   view,
   members,
@@ -156,16 +150,16 @@ export function BinMark({
     <div className="bin bin-hero">
       <div className="bin-head">
         <div className="bin-head-name">
-          <Title order={1} className="bin-name">{name}</Title>
+          <h1 className="bin-name">{name}</h1>
           {onRename && (
             <Tooltip label="Rename">
               <ActionIcon
                 variant="subtle"
                 color="dark"
-                className="bin-icon-button"
-                style={iconInk}
+                size={44}
+                webHook="bin-icon-button"
                 aria-label="Rename"
-                onClick={onRename}
+                onPress={onRename}
               >
                 <PencilIcon />
               </ActionIcon>
