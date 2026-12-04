@@ -18,7 +18,8 @@ import { GroupRow } from './GroupRow';
 import { GroupSelectBar } from './GroupSelectBar';
 import { ItemDetailSheet } from './ItemDetailSheet';
 import { loadItemDetail, type ItemDetailData } from './loadItemDetail';
-import { usePaneNavigation } from './usePaneNavigation';
+import { PaneHost } from './PaneHost';
+import { usePaneHost } from './paneContext';
 import { ItemRow } from './ItemRow';
 import { useListView } from './listViewContext';
 import {
@@ -53,10 +54,12 @@ const chips: { id: ShelfFilter; label: string }[] = [
   { id: 'restock', label: 'Not restocked' },
 ];
 
-export const InventoryPage = () => {
+export const InventoryPage = () => <PaneHost><InventoryContent /></PaneHost>;
+
+const InventoryContent = () => {
   const navigate = useNavigate();
   const listView = useListView();
-  const { state: navState, openItem, openChild, close: closeSheet } = usePaneNavigation();
+  const { state: navState, openItem, openChild, close: closeSheet } = usePaneHost();
   const initialView = listView.peek();
   const pendingSnapshot = useRef<ListViewSnapshot | null>(initialView);
   const restorePending = useRef(initialView !== null);

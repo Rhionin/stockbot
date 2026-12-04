@@ -34,13 +34,18 @@ export function usePaneNavigation() {
   }, [itemId, state, navigate, location.pathname, location.search, location.hash]);
 
   const openItem = (id: string, section?: PaneNavigationState['section']) => {
+    const link = itemLink(id, section);
+    void navigate(link.to, { replace: link.replace, state: link.state });
+  };
+  const itemLink = (id: string, section?: PaneNavigationState['section']) => {
     const next = new URLSearchParams(location.search);
     next.set('item', id);
     if (location.pathname === '/inventory') { next.delete('review'); next.delete('suggestion'); }
-    void navigate({ pathname: location.pathname, search: next.toString() }, {
+    return {
+      to: { pathname: location.pathname, search: next.toString() },
       replace: itemId !== null,
       state: { fromList: state?.fromList ?? itemId === null, seeded: state?.seeded, section } satisfies PaneNavigationState,
-    });
+    };
   };
   const openChild = (overlay: NonNullable<PaneNavigationState['overlay']>) => {
     void navigate({ pathname: location.pathname, search: location.search, hash: location.hash }, {
@@ -53,5 +58,5 @@ export function usePaneNavigation() {
     next.delete('item');
     void navigate({ pathname: location.pathname, search: next.toString() }, { replace: true });
   };
-  return { itemId, state, openItem, openChild, close };
+  return { itemId, state, itemLink, openItem, openChild, close };
 }
