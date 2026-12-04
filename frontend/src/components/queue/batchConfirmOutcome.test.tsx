@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { lookup } from '@stockbot/shared/indexed';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MantineProvider } from '@mantine/core';
 import { notifications, Notifications } from '@mantine/notifications';
@@ -916,8 +917,8 @@ interface BatchContract {
 }
 
 const batchContract = JSON.parse(scanBatchCommitPartialJson) as BatchContract;
-const fullCount = batchContract.body.stockOutCounts['scan-batch-full'];
-const partialCount = batchContract.body.stockOutCounts['scan-batch-partial'];
+const fullCount = lookup(batchContract.body.stockOutCounts, 'scan-batch-full');
+const partialCount = lookup(batchContract.body.stockOutCounts, 'scan-batch-partial');
 
 const fixtureCard = (
   id: string,
@@ -967,8 +968,7 @@ const laterPartial = {
 };
 
 const partialBatchRows = (): OutcomeCase[] => {
-  const omitted = { ...batchContract.body } as Record<string, unknown>;
-  delete omitted.stockOutCounts;
+  const { stockOutCounts: _stockOutCounts, ...omitted } = batchContract.body as Record<string, unknown>;
   return [
     {
       name: 'one partial card names the item in the batch banner',

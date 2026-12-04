@@ -22,7 +22,7 @@ export function rulePillLabel(
   members: { productId: string; name: string }[],
 ): string {
   if (!group.ruleConfirmed) return 'Pick a rule';
-  if (group.rule === 'same_as_ran_out') return ruleLabels.same_as_ran_out;
+  if (group.rule === 'same_as_ran_out') return ruleChoices[0].label;
   if (group.rule === 'favorite') {
     return members.find((member) => member.productId === group.pinnedProductId)?.name ?? 'Favorite';
   }
@@ -220,7 +220,7 @@ export const targetChoices = (
       target: choice.target,
     });
   }
-  void options;
+  options;
   return choices;
 };
 

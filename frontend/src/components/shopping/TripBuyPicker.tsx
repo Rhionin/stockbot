@@ -1,5 +1,4 @@
 import { type KeyboardEvent, useId, useMemo, useRef, useState } from 'react';
-import { Text } from '@mantine/core';
 import type { ShoppingListGroupMember } from '@stockbot/shared/types';
 import { ProductPhoto } from '../inventory/ProductPhoto';
 import { buildTripBuyViews } from './tripBuyDifferentiator';
@@ -114,13 +113,11 @@ export function TripBuyPicker({
                 }}
               />
               <span className="trip-buy-picker__copy">
-                <Text component="span" size="sm" className="trip-buy-picker__name">
+                <span className="trip-buy-picker__name">
                   {view.displayName}
-                </Text>
+                </span>
                 {view.differentiator !== undefined && (
-                  <Text
-                    component="span"
-                    size="xs"
+                  <span
                     className={
                       view.differentiatorField === 'onHand' && view.differentiator === '0 on hand'
                         ? 'trip-buy-picker__diff stock-note stock-note--out'
@@ -128,7 +125,7 @@ export function TripBuyPicker({
                     }
                   >
                     {view.differentiator}
-                  </Text>
+                  </span>
                 )}
               </span>
             </label>
@@ -136,9 +133,9 @@ export function TripBuyPicker({
         })}
       </div>
       {errorMessage !== undefined && errorMessage !== '' && (
-        <Text id={errorId} role="alert" size="sm" c="red" className="trip-buy-picker__error">
+        <p id={errorId} role="alert" className="trip-buy-picker__error">
           {errorMessage}
-        </Text>
+        </p>
       )}
     </fieldset>
   );

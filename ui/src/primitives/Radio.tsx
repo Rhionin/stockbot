@@ -10,7 +10,7 @@ import {
   type ComponentRef,
   type ReactNode,
 } from 'react';
-import { Pressable, Text as NativeText, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { Pressable, Text as NativeText, View, type StyleProp, type ViewStyle } from 'react-native';
 import { focusRingProps, useDomAttributes, useDomEvent, useTheme, webHookProps, webStyle } from '../theme';
 import type { SizeKey } from '../theme/themeVars';
 import { RadioDot } from './RadioDot';
@@ -69,6 +69,7 @@ export function RadioGroup({ value, onChange, label, description, children, id, 
     if (index < 0) return;
     event.preventDefault();
     const next = radios[(index + step + radios.length) % radios.length];
+    if (next === undefined) return;
     next.focus();
     next.click();
   });
@@ -194,7 +195,7 @@ export function Radio({ value, label, description, size = 'sm', disabled = false
         >
           {checked ? (
             <RadioDot
-              size={dot as unknown as number}
+              size={dot}
               color={disabled ? theme.color('--mantine-color-disabled-color') : theme.color('--mantine-color-white')}
             />
           ) : null}
@@ -218,7 +219,7 @@ export function Radio({ value, label, description, size = 'sm', disabled = false
                 fontSize: theme.length(`--mantine-font-size-${size}`),
                 lineHeight,
                 color: disabled ? theme.color('--mantine-color-disabled-color') : theme.inheritedColor,
-              } as TextStyle,
+              },
             ]}
           >
             {label}

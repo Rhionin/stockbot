@@ -138,7 +138,7 @@ fn sdkconfig_value(body: &str, key: &str) -> Option<String> {
         .filter_map(|l| l.split_once('='))
         .filter(|(k, _)| *k == key)
         .map(|(_, v)| v.trim().to_string())
-        .last()
+        .next_back()
 }
 
 #[derive(Debug, PartialEq, Eq)]

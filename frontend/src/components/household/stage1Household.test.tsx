@@ -3,6 +3,7 @@ import { MantineProvider } from '@mantine/core';
 import { Notifications } from '@mantine/notifications';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { nth } from '@stockbot/shared/indexed';
 import {
   HOUSEHOLD_DELETE_SENTENCE,
   OFFLINE_SENTENCE,
@@ -344,7 +345,7 @@ describe('household management', () => {
     }));
     const { unmount: unmountOperator } = renderStage(<HouseholdsPage />, { ...session('owner'), operator: true });
     expect(await screen.findByTestId('operator-households-section')).toBeVisible();
-    expect(screen.getByText('Test Household', { selector: '.admin-household-name' })).toBeVisible();
+    expect(screen.getByText('Test Household', { selector: "[data-ui~='admin-household-name']" })).toBeVisible();
     expect(screen.getByText(/Scanners: 1 online/)).toBeVisible();
     expect(screen.getByText(/1 scan this week/)).toBeVisible();
     expect(screen.queryByText('dee@example.com')).not.toBeInTheDocument();
@@ -733,7 +734,7 @@ describe('devices, pairing, and live hints', () => {
     const directRow = screen.getByText('Counter').closest('li');
     expect(directRow && within(directRow).queryByRole('button', { name: 'Rename' })).toBeNull();
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'Rename' })[0]);
+    fireEvent.click(nth(screen.getAllByRole('button', { name: 'Rename' }), 0));
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Porch hub' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Porch hub')).toBeVisible();
@@ -744,7 +745,7 @@ describe('devices, pairing, and live hints', () => {
     const queuedDialog = await screen.findByRole('dialog', { name: 'Disconnect hub' });
     expect(within(queuedDialog).getByText("Disconnect Porch hub? 3 scans it hasn't sent yet will be lost.")).toBeVisible();
     const disconnect = within(queuedDialog).getByRole('button', { name: 'Disconnect' });
-    expect(disconnect).toHaveClass('household-danger');
+    expect(disconnect).toHaveAttribute('data-ui', 'household-danger');
     fireEvent.click(within(queuedDialog).getByRole('button', { name: 'Cancel' }));
 
     const shed = screen.getByText('Shed hub').closest('li');

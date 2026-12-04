@@ -1,5 +1,4 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Input } from '@mantine/core';
 import {
   disableScanAlerts,
   ensurePushSubscription,
@@ -118,9 +117,9 @@ export function ScanAlertSetting() {
   return (
     <div className="scan-alert-setting">
       <div className="scan-alert-head">
-        <Input.Label htmlFor={switchId} className="scan-alert-label" data-disabled={blocked || undefined}>
+        <label htmlFor={switchId} className="scan-alert-label" data-disabled={blocked || undefined}>
           Scan alerts on this device
-        </Input.Label>
+        </label>
         <span className="scan-alert-switch">
           <input
             id={switchId}
@@ -133,9 +132,9 @@ export function ScanAlertSetting() {
           />
           <span className="scan-alert-switch-track" aria-hidden="true" />
         </span>
-        <Input.Description id="scan-alert-scope">
+        <p id="scan-alert-scope" className="scan-alert-scope">
           {scanAlertScopeCopy}
-        </Input.Description>
+        </p>
       </div>
       <p id="scan-alert-status" role="status" className={`scan-alert-status scan-alert-status--${status.tone}`}>
         {status.text}

@@ -43,7 +43,6 @@ GlobalWorkerOptions.workerSrc = join(pdfjsDir, 'pdf.worker.mjs')
 async function renderPdfPageToPng(pdf: Buffer, scale = 3.5): Promise<Buffer> {
   const doc = await getDocument({
     data: new Uint8Array(pdf),
-    disableWorker: true,
     useSystemFonts: true,
   }).promise
   const page = await doc.getPage(1)
@@ -51,6 +50,7 @@ async function renderPdfPageToPng(pdf: Buffer, scale = 3.5): Promise<Buffer> {
   const canvas = createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height))
   const context = canvas.getContext('2d')
   await page.render({
+    canvas: null,
     canvasContext: context as unknown as CanvasRenderingContext2D,
     viewport,
   }).promise
@@ -176,7 +176,6 @@ export async function assertPdfRulerContinuousLineMm(pdf: Buffer): Promise<void>
 export async function pdfVisibleText(pdf: Buffer): Promise<string> {
   const doc = await getDocument({
     data: new Uint8Array(pdf),
-    disableWorker: true,
     useSystemFonts: true,
   }).promise
   const page = await doc.getPage(1)

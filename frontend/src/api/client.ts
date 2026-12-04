@@ -126,8 +126,7 @@ function dropUserId(path: string, options?: RequestInit): { path: string; init?:
     if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed) || !('userId' in parsed)) {
       return { path: nextPath, init: options };
     }
-    const copy = { ...(parsed as Record<string, unknown>) };
-    delete copy.userId;
+    const { userId: _userId, ...copy } = parsed as Record<string, unknown>;
     return { path: nextPath, init: { ...options, body: JSON.stringify(copy) } };
   } catch {
     return { path: nextPath, init: options };

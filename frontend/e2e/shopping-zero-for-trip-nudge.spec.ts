@@ -357,7 +357,7 @@ async function openOffList(page: import('@playwright/test').Page) {
     let node = el.parentElement;
     while (node != null && node !== document.body) {
       const style = getComputedStyle(node);
-      const inlineHeight = (node as HTMLElement).style.height;
+      const inlineHeight = (node).style.height;
       if (inlineHeight !== '') {
         const duration = style.transitionDuration;
         if (duration !== '0s' && duration !== '0ms') return false;

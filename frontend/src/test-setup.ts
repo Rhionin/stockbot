@@ -33,7 +33,7 @@ if (typeof window.matchMedia !== 'function') {
     addEventListener: () => {},
     removeEventListener: () => {},
     dispatchEvent: () => false,
-  }) as unknown as MediaQueryList;
+  });
 }
 
 // jsdom does not implement ResizeObserver, but Mantine's SegmentedControl

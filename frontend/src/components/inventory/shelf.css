@@ -1,4 +1,4 @@
-.shelf-page,
+:is(.shelf-page, [data-ui~='shelf-page']),
 [data-ui~='shelf-page'] {
   max-width: 42rem;
 }
@@ -11,7 +11,7 @@
   --ui-button-fw: 650;
 }
 
-.bin-page .shelf-select {
+:is(.bin-page, [data-ui~='bin-page']) :is(.shelf-select, [data-ui~='shelf-select']) {
   --button-bg: var(--bin-well);
   --button-hover: var(--bin-row-hover);
   --button-color: var(--bin-ink);
@@ -343,7 +343,7 @@
 .shelf-settings:focus-visible,
 .shelf-sheet-choice:focus-visible,
 [data-ui~='shelf-sheet-choice']:focus-visible,
-.bin-page .bin-chip:focus-visible {
+:is(.bin-page, [data-ui~='bin-page']) :is(.bin-chip, [data-ui~='bin-chip']):focus-visible {
   outline: 2px solid var(--bin-focus);
   outline-offset: 2px;
 }
@@ -401,7 +401,7 @@
 }
 
 @media (min-width: 80em) {
-  .shelf-page,
+  :is(.shelf-page, [data-ui~='shelf-page']),
   [data-ui~='shelf-page'] {
     max-width: 46rem;
   }

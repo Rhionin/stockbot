@@ -1,9 +1,10 @@
 import { useCallback, useContext, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Platform, Pressable, Text as NativeText, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
-import { focusRingProps, useDomAttributes, useTheme, webProps, webStyle } from '../theme';
+import { focusRingProps, useDomAttributes, useDomEvent, useTheme, webProps, webStyle } from '../theme';
 import { FormContext } from './Form';
 import type { SizeKey, ThemeColor } from '../theme/themeVars';
 import { Loader } from './Loader';
+import { useAppNavigate } from './navigation';
 import { marginStyle, type MarginProps } from './spacing';
 import { variantColors, type Variant } from './variantColors';
 
@@ -26,6 +27,11 @@ export interface ButtonProps extends MarginProps {
   color?: ThemeColor;
   size?: ButtonSize;
   loading?: boolean;
+  /**
+   * Inert and announced busy (`aria-busy`), but drawn as enabled and with its
+   * label in place: for a button that shows its own progress in its label.
+   */
+  busy?: boolean;
   disabled?: boolean;
   fullWidth?: boolean;
   /**
@@ -33,6 +39,11 @@ export interface ButtonProps extends MarginProps {
    * browser validates and submits; on native it calls the form's onSubmit.
    */
   submit?: boolean;
+  /**
+   * An in-app path: the button is a link (`<a href>` on the web) that moves
+   * through the app's NavigationProvider; a modified click is left to the browser.
+   */
+  to?: string;
   leftSection?: ReactNode;
   rightSection?: ReactNode;
   id?: string;
@@ -62,9 +73,11 @@ export function Button({
   color,
   size = 'sm',
   loading = false,
+  busy = false,
   disabled = false,
   fullWidth = false,
   submit = false,
+  to,
   leftSection,
   rightSection,
   id,
@@ -83,12 +96,12 @@ export function Button({
   const theme = useTheme();
   const [hovered, setHovered] = useState(false);
   const colors = variantColors(theme, variant, color);
-  const inert = disabled || loading;
+  const inert = disabled || loading || busy;
   const height = theme.rem(HEIGHT[size]);
   const paddingX = theme.rem(PADDING_X[size]);
   const sectionPadding = theme.rem(PADDING_X[size] / 1.5);
   const fontSize = theme.length(`--mantine-font-size-${size.replace('compact-', '') as SizeKey}`);
-  const muted = disabled && !loading;
+  const muted = disabled && !loading && !busy;
 
   // react-native-web hands Pressable's `disabled` to its press handler in a
   // passive effect, so a click right after a button re-enables (a retry after
@@ -98,19 +111,35 @@ export function Button({
   const web = Platform.OS === 'web';
   const form = useContext(FormContext);
   const host = useRef<ComponentRef<typeof View>>(null);
-  const latest = useRef({ inert, onPress, submit, form });
+  const navigate = useAppNavigate();
+  const link = to !== undefined;
+  const latest = useRef({ inert, onPress, submit, form, to, navigate });
   useLayoutEffect(() => {
-    latest.current = { inert, onPress, submit, form };
-    if (web && host.current) (host.current as unknown as HTMLButtonElement).disabled = inert;
+    latest.current = { inert, onPress, submit, form, to, navigate };
+    if (web && host.current && !link) (host.current as unknown as HTMLButtonElement).disabled = inert;
   });
-  useDomAttributes(host, { type: submit ? 'submit' : 'button' });
+  useDomAttributes(host, { type: link ? undefined : submit ? 'submit' : 'button', 'aria-disabled': link && inert ? 'true' : undefined });
   const press = useCallback(() => {
     const current = latest.current;
     if (current.inert) return;
     current.onPress?.();
     // The browser submits a form from a type="submit" click; native has no form to do it.
     if (current.submit && !web) current.form?.submit();
+    // The web link navigates from its click handler, where it can see modifier keys.
+    if (current.to !== undefined && !web) current.navigate?.(current.to);
   }, [web]);
+  // Pressable supplies its own onClick, so the link listens on the element itself.
+  useDomEvent(host, 'click', (event) => {
+    if (to === undefined) return;
+    const click = event as MouseEvent;
+    if (inert) {
+      click.preventDefault();
+      return;
+    }
+    if (!navigate || click.defaultPrevented || click.button !== 0 || click.metaKey || click.ctrlKey || click.shiftKey || click.altKey) return;
+    click.preventDefault();
+    navigate(to);
+  });
   const ink = muted ? theme.color('--mantine-color-disabled-color') : theme.override('--ui-button-color', colors.color);
   const labelInk = {
     color: ink,
@@ -120,20 +149,21 @@ export function Button({
 
   return (
     <Pressable
-      role="button"
+      role={link ? 'link' : 'button'}
       id={id}
       testID={testID}
       ref={host}
       disabled={web ? false : inert}
       aria-label={ariaLabel}
       aria-expanded={ariaExpanded}
+      {...webProps(link ? { href: to } : {})}
       {...webProps({
         'aria-describedby': ariaDescribedBy,
         'aria-controls': ariaControls,
         'aria-pressed': ariaPressed,
-        'aria-busy': ariaBusy,
+        'aria-busy': ariaBusy ?? (busy || undefined),
       })}
-      {...focusRingProps({ ui: webHook, uiVariant: variant, loading: loading ? '' : undefined, disabled: muted ? '' : undefined, autofocus: autoFocus ? '' : undefined })}
+      {...focusRingProps({ ui: webHook, uiVariant: variant, loading: loading ? '' : undefined, busy: busy ? '' : undefined, disabled: muted ? '' : undefined, autofocus: autoFocus ? '' : undefined })}
       onPress={press}
       onHoverIn={() => setHovered(true)}
       onHoverOut={() => setHovered(false)}
@@ -154,7 +184,7 @@ export function Button({
           transform: !inert && pressed ? [{ translateY: theme.rem(1) }] : undefined,
         },
         fullWidth ? fullWidthWeb : null,
-        webStyle({ cursor: inert ? 'not-allowed' : 'pointer' }),
+        webStyle({ cursor: busy ? 'progress' : inert ? 'not-allowed' : 'pointer', color: ink }),
         marginStyle(theme, margins),
         style,
       ]}
@@ -170,11 +200,11 @@ export function Button({
       <View style={[inner, loading ? hiddenInner : null]}>
         {leftSection ? <View style={[section, { marginRight: theme.length('--mantine-spacing-xs') }]}>{leftSection}</View> : null}
         {isTextLabel(children) ? (
-          <NativeText style={[labelBase, labelInk]}>{children}</NativeText>
+          <NativeText {...labelHook} style={[labelBase, labelInk]}>{children}</NativeText>
         ) : (
           // Composed content (a spinner, a label pair): the label box without a text
           // node. The web inherits the label font; native children set their own.
-          <View style={[labelBox, webStyle({ color: ink, fontSize: fontSize as unknown as string, fontWeight: labelInk.fontWeight as string })]}>{children}</View>
+          <View {...labelHook} style={[labelBox, webStyle({ color: ink, fontSize: fontSize, fontWeight: labelInk.fontWeight as string })]}>{children}</View>
         )}
         {rightSection ? <View style={[section, { marginLeft: theme.length('--mantine-spacing-xs') }]}>{rightSection}</View> : null}
       </View>
@@ -190,6 +220,8 @@ function isTextLabel(children: ReactNode): boolean {
   return isText(children) || (Array.isArray(children) && children.length > 0 && children.every(isText));
 }
 
+// `data-ui-label`: lets a page wrap or measure the label without a class.
+const labelHook = webProps({ dataSet: { uiLabel: '' } });
 const buttonBase = [
   { overflow: 'hidden', position: 'relative', justifyContent: 'center' } as ViewStyle,
   webStyle({

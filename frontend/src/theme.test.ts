@@ -1,5 +1,6 @@
 import { DEFAULT_THEME, mergeMantineTheme } from '@mantine/core';
 import { describe, expect, it } from 'vitest';
+import { nth } from '@stockbot/shared/indexed';
 import { contrastRatio, flatten, parseHex } from '@stockbot/shared/contrast';
 import { cssVariablesResolver, theme } from './theme';
 
@@ -18,9 +19,11 @@ const token = (value: string | undefined, colors: typeof fullTheme.colors) => {
   if (value?.startsWith('#')) return value;
   const match = /^var\(--mantine-color-([a-z0-9]+)-(\d)\)$/.exec(value ?? '');
   if (!match) throw new Error(`unresolved token ${value}`);
-  const scale = colors[match[1]];
-  if (!Array.isArray(scale)) throw new Error(`missing scale ${match[1]}`);
-  return scale[Number(match[2])];
+  const [, name, step] = match;
+  if (name === undefined || step === undefined) throw new Error(`unresolved token ${value}`);
+  const scale = colors[name];
+  if (!Array.isArray(scale)) throw new Error(`missing scale ${name}`);
+  return nth(scale as readonly string[], Number(step));
 };
 
 describe('theme', () => {
@@ -28,7 +31,7 @@ describe('theme', () => {
     expect(theme.primaryColor).toBe('teal');
     expect(theme.colors?.teal?.[6]).toBe('#0d9488');
     expect(theme.colors?.teal?.[7]).toBe('#0f766e');
-    expect(theme.colors?.amber?.[6]).toBe('#f59e0b');
+    expect(theme.colors?.['amber']?.[6]).toBe('#f59e0b');
   });
 
   it('uses teal-700 for filled primary buttons in light and dark mode', () => {
@@ -58,8 +61,8 @@ describe('theme', () => {
     expect(lightError.toLowerCase()).toBe('#dc2626');
     expect(contrastRatio(lightError, fullTheme.white)).toBeGreaterThanOrEqual(4.6);
     expect(darkError?.startsWith('#')).toBe(true);
-    expect(contrastRatio(darkError!, paper)).toBeGreaterThanOrEqual(4.5);
-    expect(relativeLuminance(darkError!)).toBeLessThanOrEqual(relativeLuminance('#fa5252') + 1e-6);
+    expect(contrastRatio(darkError, paper)).toBeGreaterThanOrEqual(4.5);
+    expect(relativeLuminance(darkError)).toBeLessThanOrEqual(relativeLuminance('#fa5252') + 1e-6);
   });
 
   it('pins error red ink to #E03131 or darker in light mode and readable ink on dark paper', () => {

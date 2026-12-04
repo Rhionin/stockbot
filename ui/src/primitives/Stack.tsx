@@ -13,7 +13,7 @@ export interface StackProps extends MarginProps {
   testID?: string;
   /** Web-only CSS hook (`data-ui`); see webHookProps. */
   webHook?: string;
-  role?: 'group' | 'list' | 'region' | 'status' | 'note';
+  role?: 'group' | 'list' | 'region' | 'status' | 'note' | 'alert';
   'aria-label'?: string;
   'aria-labelledby'?: string;
   'aria-live'?: 'polite' | 'assertive' | 'off';

@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Badge, Button, Text } from '@mantine/core';
-import { Menu, MenuItem } from '@stockbot/ui/primitives';
+import { Badge, Button, Menu, MenuItem, Text } from '@stockbot/ui/primitives';
 import { RowMenuButton } from './RowMenuButton';
 import { b4A11y, b4Label, b5A11y, b5Label } from '../groups/groupGoalCopy';
 import { removeGroupMember, setMemberRestock } from '../../api/client';
@@ -87,7 +86,6 @@ export function GroupRow({ row, expanded, onToggle, onMove, onChanged, onHandCha
                 <Button
                   size="compact-xs"
                   variant="light"
-                  component={Link}
                   to={`/products/${row.goalWarning.singleBlocker.productId}`}
                   aria-label={
                     row.goalWarning.singleBlocker.reason === 'size_missing'
@@ -142,7 +140,7 @@ export function GroupRow({ row, expanded, onToggle, onMove, onChanged, onHandCha
                 {member.nearExpiryCount > 0 && <Badge size="sm" color="yellow">{member.nearExpiryCount} near expiry</Badge>}
                 {member.expiredCount > 0 && <Badge size="sm" color="red">{member.expiredCount} expired</Badge>}
                 {(member.barcodes ?? []).length > 0 && (
-                  <Text size="xs" c="dimmed" className="copyable-barcode">Barcode: {(member.barcodes ?? []).join(', ')}</Text>
+                  <Text size="xs" c="dimmed" webHook="copyable-barcode">Barcode: {(member.barcodes ?? []).join(', ')}</Text>
                 )}
                 {instancesFor === member.productId && member.itemId && (
                   <>

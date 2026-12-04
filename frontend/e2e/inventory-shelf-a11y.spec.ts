@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { violationText } from './helpers'
 
 async function createProduct(
   request: APIRequestContext,
@@ -39,14 +40,8 @@ async function setScheme(page: Page, scheme: 'light' | 'dark') {
   await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-mantine-color-scheme'))).toBe(scheme)
 }
 
-function violationText(violations: { id: string; help: string; nodes: { target: string[] }[] }[]) {
-  return violations.map((violation) => (
-    `${violation.id}: ${violation.help} (${violation.nodes.map((node) => node.target.join(' ')).join('; ')})`
-  )).join('\n')
-}
-
 async function expectClean(page: Page, extra: string[] = []) {
-  let builder = new AxeBuilder({ page }).include('.shelf-page')
+  let builder = new AxeBuilder({ page }).include("[data-ui~='shelf-page']")
   for (const selector of extra) builder = builder.include(selector)
   const results = await builder.analyze()
   expect(results.violations, violationText(results.violations)).toEqual([])

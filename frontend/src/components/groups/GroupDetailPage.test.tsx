@@ -121,7 +121,8 @@ describe('GroupDetailPage', () => {
     expect(emptyMeter).toHaveAttribute('aria-valuemax', '1');
     expect(emptyMeter).toHaveAttribute('aria-valuetext', 'No sizes listed');
     expect(screen.getByRole('button', { name: 'Pick a rule' })).toBeInTheDocument();
-    expect(screen.queryByText('Still using Same product until you pick a rule.')).not.toBeInTheDocument();
+    // The rule's detail is the pill's tooltip: in the page as its description, hidden until hover or focus.
+    expect(screen.getByText('Still using Same product until you pick a rule.')).not.toBeVisible();
     expect(screen.queryByRole('button', { name: 'Change target' })).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Ounces')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /3 mo default/ }));
@@ -144,7 +145,7 @@ describe('GroupDetailPage', () => {
 
     fireEvent.click(within(picker).getByRole('radio', { name: 'Favorite' }));
     const productSelect = within(picker).getByRole('combobox', { name: 'Product' });
-    const punch = within(productSelect).getByRole('option', { name: 'Fruit punch thirst quencher powder' }) as HTMLOptionElement;
+    const punch = within(productSelect).getByRole<HTMLOptionElement>('option', { name: 'Fruit punch thirst quencher powder' });
     fireEvent.change(productSelect, { target: { value: punch.value } });
     fireEvent.click(within(picker).getByRole('button', { name: 'Save' }));
 

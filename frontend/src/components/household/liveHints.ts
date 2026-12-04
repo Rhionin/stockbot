@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { EVENTS_PATH, type LiveHint, type LiveHintType } from '@stockbot/shared/contract';
+import { eventText } from '../../api/eventPayload';
 
 export const HOUSEHOLD_SWITCH_EVENT = 'stockbot-household-switch';
 
@@ -39,7 +40,7 @@ export function useLiveHint(types: readonly LiveHintType[], onHint: () => void, 
       source?.close();
       source = new EventSource(EVENTS_PATH);
       source.addEventListener('hint', (event) => {
-        deliver(parseHint((event as MessageEvent).data));
+        deliver(parseHint(eventText(event)));
       });
       source.onerror = () => {
         source?.close();

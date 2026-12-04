@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Button, Loader, Stack, Text } from '@mantine/core';
+import { Button, Loader, Stack, Text, Title } from '@stockbot/ui/primitives';
 import { authorizeProvider, exportShoppingList, resolveUnknownProvision, currentAuthSession } from '../../api/client';
 import type { ProviderInfo, ProvisionReport, ShoppingListEntry } from '@stockbot/shared/types';
 import { inlineFailure } from '@stockbot/shared/contract';
@@ -15,6 +15,8 @@ import {
 import type { StoreNameContext } from '@stockbot/shared/krogerAppCopy';
 import { provisionQuantity } from './outcome';
 import { ProvisionResultPanel } from './ProvisionResultPanel';
+
+const headingWeight = { fontWeight: '600' } as const;
 
 export interface ProvisionButtonProps {
   provider: ProviderInfo | null;
@@ -143,25 +145,25 @@ export const ProvisionButton = ({
   return (
     <div className="provision-control">
       <Button
-        className="shopping-send"
-        leftSection={inFlight ? <Loader size="xs" color="currentColor" /> : undefined}
+        webHook="shopping-send"
+        leftSection={inFlight ? <Loader size="xs" ink="currentColor" /> : undefined}
         aria-busy={inFlight || undefined}
         aria-label={inFlight ? 'Sending…' : sendLabel}
         disabled={!enabled || inFlight}
-        onClick={() => void provision()}
+        onPress={() => void provision()}
       >
         {inFlight ? 'Sending…' : sendLabel}
       </Button>
-      <Text className="shopping-send-hint" size="sm" c="dimmed">
+      <Text webHook="shopping-send-hint" size="sm" c="dimmed">
         {provisionSendHint(storeLabel)}
       </Text>
       {blockedSendHint !== '' && (
-        <Text className="provision-blocked-send-hint" size="sm" c="red" role="alert">
+        <Text webHook="provision-blocked-send-hint" size="sm" c="red" role="alert">
           {blockedSendHint}
         </Text>
       )}
       {hasNotices && (
-        <Stack className="provision-notices" gap="sm">
+        <Stack webHook="provision-notices" gap="sm">
           {showEmpty && (
             <Text size="sm">{provisionEmptyListNote(storeLabel)}</Text>
           )}
@@ -170,11 +172,11 @@ export const ProvisionButton = ({
           )}
           {showHttpError && (
             <Stack gap="xs" role="status" aria-live="polite" aria-label="Cart send result">
-              <Text component="h3" size="sm" fw={600} m={0}>
+              <Title order={3} size="sm" style={headingWeight}>
                 Cart send result
-              </Text>
+              </Title>
               <Text size="sm" c="red">{requestError}</Text>
-              <Button className="provision-result-action" variant="light" onClick={() => void provision()}>
+              <Button webHook="provision-result-action" variant="light" onPress={() => void provision()}>
                 Try again
               </Button>
             </Stack>

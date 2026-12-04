@@ -93,11 +93,11 @@
   }
 }
 
-.household-page {
+:is(.household-page, [data-ui~='household-page']) {
   max-width: 42rem;
 }
 
-.admin-household-name {
+[data-ui~='admin-household-name'] {
   overflow-wrap: anywhere;
   max-width: 100%;
 }
@@ -111,7 +111,7 @@
   white-space: nowrap;
 }
 
-.admin-household-retry {
+[data-ui~='admin-household-retry'] {
   min-height: 44px;
 }
 
@@ -143,73 +143,9 @@
   visibility: hidden;
 }
 
-/* Busy state keeps stacked labels visible beside the inline spinner (not Mantine's loading prop). */
-.admin-household-retry[data-loading] .mantine-Button-inner {
-  opacity: 1;
-  transform: none;
-}
-
-.admin-household-retry[data-loading]::before {
-  display: none;
-}
-
-.households-admin-page .mantine-Button-root {
+/* The admin page keeps every control a 44px touch target. */
+[data-ui~='households-admin-page'] [data-ui-variant] {
   min-height: 44px;
-}
-
-.households-admin-page .mantine-TextInput-input {
-  min-height: 44px;
-}
-
-.households-admin-page .mantine-Radio-root {
-  width: 100%;
-}
-
-.households-admin-page .mantine-Radio-body {
-  display: flex;
-  align-items: flex-start;
-  width: 100%;
-  min-height: 44px;
-}
-
-.households-admin-page .mantine-Radio-inner {
-  position: relative;
-  z-index: 1;
-  flex: none;
-  margin-top: calc((44px - var(--radio-size, var(--radio-icon-size, 1.25rem))) / 2);
-  pointer-events: none;
-}
-
-.households-admin-page .mantine-Radio-radio {
-  pointer-events: auto;
-}
-
-.households-admin-page .mantine-Radio-labelWrapper {
-  position: static;
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: stretch;
-  align-self: stretch;
-  margin-inline-start: calc(-1 * var(--radio-size, var(--radio-icon-size, 1.25rem)));
-  padding-inline-start: 0;
-}
-
-.households-admin-page .mantine-Radio-label {
-  box-sizing: border-box;
-  padding-inline-start: calc(var(--radio-size, var(--radio-icon-size, 1.25rem)) + var(--mantine-spacing-sm));
-  display: flex;
-  align-items: center;
-  flex: 1;
-  width: 100%;
-  min-height: 44px;
-  cursor: pointer;
-}
-
-@media (max-width: 47.99em) {
-  .households-admin-page .mantine-Radio-root {
-    width: 100%;
-  }
 }
 
 .household-list,
@@ -381,8 +317,7 @@
   font-weight: 600;
 }
 
-.device-scanner-settings .mantine-Radio-root,
-.device-scanner-settings [data-ui~='radio-root'] {
+[data-ui~='device-scanner-settings'] [data-ui~='radio-root'] {
   min-height: 44px;
   align-items: flex-start;
 }
@@ -484,9 +419,10 @@
   margin: 12px 0;
 }
 
-.household-danger {
-  background: #b91c1c;
-  color: #fff;
+[data-ui~='household-danger'] {
+  --ui-button-bg: #b91c1c;
+  --ui-button-hover: #991b1b;
+  --ui-button-color: #fff;
 }
 
 .login-note {

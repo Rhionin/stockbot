@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type APIRequestContext, type Locator, type Page, type TestInfo } from '@playwright/test'
 import { writeFileSync } from 'node:fs'
-import { resetSharedState } from './helpers'
+import { resetSharedState, violationText } from './helpers'
 import { install, resetStage, stage } from './householdStageFixtures'
 import { krogerAppCopy } from '@stockbot/shared/krogerAppCopy'
 
@@ -75,12 +75,6 @@ async function paint(locator: Locator) {
       `rgb(${Math.round(color.r)}, ${Math.round(color.g)}, ${Math.round(color.b)})`
     return { foreground: rgb(painted), background: rgb(solid) }
   })
-}
-
-function violationText(violations: { id: string; help: string; nodes: { target: string[]; html: string }[] }[]) {
-  return violations.map((violation) => (
-    `${violation.id}: ${violation.help} (${violation.nodes.map((node) => `${node.target.join(' ')} ${node.html.slice(0, 140)}`).join('; ')})`
-  )).join('\n')
 }
 
 async function expectContrast(locator: Locator) {

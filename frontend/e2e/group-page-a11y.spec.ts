@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
-import { commitSelectedScan, resetToStockIn, scanBarcode } from './helpers'
+import { commitSelectedScan, resetToStockIn, scanBarcode, violationText } from './helpers'
 
 async function createProduct(
   request: APIRequestContext,
@@ -20,14 +20,8 @@ async function setScheme(page: Page, scheme: 'light' | 'dark') {
   await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-mantine-color-scheme'))).toBe(scheme)
 }
 
-function violationText(violations: { id: string; help: string; nodes: { target: string[] }[] }[]) {
-  return violations.map((violation) => (
-    `${violation.id}: ${violation.help} (${violation.nodes.map((node) => node.target.join(' ')).join('; ')})`
-  )).join('\n')
-}
-
 async function expectClean(page: Page, extra: string[] = []) {
-  let builder = new AxeBuilder({ page }).include('.bin-page')
+  let builder = new AxeBuilder({ page }).include("[data-ui~='bin-page']")
   for (const selector of extra) builder = builder.include(selector)
   const results = await builder.analyze()
   expect(results.violations, violationText(results.violations)).toEqual([])
@@ -56,7 +50,7 @@ async function expectListColors(page: Page, scheme: 'light' | 'dark') {
     const name = el.querySelector('.shelf-name')
     const meta = el.querySelector('.shelf-meta')
     const meter = el.querySelector('.shelf-meter')
-    const input = document.querySelector('.bin-page .mantine-Input-input')
+    const input = document.querySelector("[data-ui~='bin-page'] input")
     const walk = (start: Element | null) => {
       let node = start
       while (node) {

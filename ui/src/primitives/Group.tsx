@@ -14,7 +14,7 @@ export interface GroupProps extends MarginProps {
   testID?: string;
   /** Web-only CSS hook (`data-ui`); see webHookProps. */
   webHook?: string;
-  role?: 'group' | 'toolbar';
+  role?: 'group' | 'toolbar' | 'status';
   'aria-label'?: string;
   'aria-busy'?: boolean;
   style?: StyleProp<ViewStyle>;

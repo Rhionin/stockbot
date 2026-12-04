@@ -14,9 +14,9 @@ export function extractInviteCode(raw: string): string {
     input = input.slice(0, hashIdx);
   }
 
-  const invitePath = /\/invite\/([^/?#]+)/.exec(input);
-  if (invitePath) {
-    return safeDecode(invitePath[1]);
+  const invitedCode = /\/invite\/([^/?#]+)/.exec(input)?.[1];
+  if (invitedCode !== undefined) {
+    return safeDecode(invitedCode);
   }
 
   const queryIdx = input.indexOf('?');

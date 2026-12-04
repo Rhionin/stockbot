@@ -562,4 +562,34 @@ export const PARITY_CASES: ParityCase[] = [
     shared: <U.Group><U.Loader size={size} /></U.Group>,
     skipPixels: true,
   })),
+  {
+    name: 'table',
+    mantine: (
+      <M.Table aria-label="Scanner events">
+        <M.Table.Thead>
+          <M.Table.Tr><M.Table.Th>Event</M.Table.Th><M.Table.Th>Count</M.Table.Th></M.Table.Tr>
+        </M.Table.Thead>
+        <M.Table.Tbody>
+          <M.Table.Tr><M.Table.Td>Scans</M.Table.Td><M.Table.Td>12</M.Table.Td></M.Table.Tr>
+          <M.Table.Tr><M.Table.Td>Errors</M.Table.Td><M.Table.Td>0</M.Table.Td></M.Table.Tr>
+        </M.Table.Tbody>
+      </M.Table>
+    ),
+    shared: (
+      <U.Table aria-label="Scanner events">
+        <U.TableHead>
+          <U.TableRow><U.TableHeader>Event</U.TableHeader><U.TableHeader>Count</U.TableHeader></U.TableRow>
+        </U.TableHead>
+        <U.TableBody>
+          <U.TableRow><U.TableCell>Scans</U.TableCell><U.TableCell>12</U.TableCell></U.TableRow>
+          <U.TableRow><U.TableCell>Errors</U.TableCell><U.TableCell>0</U.TableCell></U.TableRow>
+        </U.TableBody>
+      </U.Table>
+    ),
+  },
+  {
+    name: 'paper-card',
+    mantine: <M.Paper withBorder p="md" radius="md"><M.Text size="sm">{body}</M.Text></M.Paper>,
+    shared: <U.Card surface="paper" withBorder padding="md" radius="md"><U.Text size="sm">{body}</U.Text></U.Card>,
+  },
 ];
