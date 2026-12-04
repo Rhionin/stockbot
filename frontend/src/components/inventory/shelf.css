@@ -509,8 +509,11 @@
 }
 
 .item-detail .mantine-Button-root,
-.item-detail .mantine-ActionIcon-root {
-  min-height: 44px;
+.item-detail .mantine-ActionIcon-root,
+.item-detail [role='button'] {
+  min-height: 44px !important;
+  min-width: 44px;
+  height: auto !important;
 }
 
 .item-detail .mantine-ActionIcon-root {
