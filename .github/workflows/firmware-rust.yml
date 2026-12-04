@@ -63,6 +63,10 @@ jobs:
         shell: pwsh
         run: ./firmware/test_artifact_ps1.ps1
 
+      - name: Test ESP-IDF certificate cache recovery
+        shell: pwsh
+        run: ./firmware/test_idf_cache_ps1.ps1
+
   rust-core:
     name: Firmware Rust core (cargo test)
     runs-on: ubuntu-latest
