@@ -130,7 +130,7 @@ export function Button({
   }, [web]);
   // Pressable supplies its own onClick, so the link listens on the element itself.
   useDomEvent(host, 'click', (event) => {
-    if (!link) return;
+    if (to === undefined) return;
     const click = event as MouseEvent;
     if (inert) {
       click.preventDefault();
@@ -138,7 +138,7 @@ export function Button({
     }
     if (!navigate || click.defaultPrevented || click.button !== 0 || click.metaKey || click.ctrlKey || click.shiftKey || click.altKey) return;
     click.preventDefault();
-    navigate(to ?? '');
+    navigate(to);
   });
   const ink = muted ? theme.color('--mantine-color-disabled-color') : theme.override('--ui-button-color', colors.color);
   const labelInk = {
@@ -204,7 +204,7 @@ export function Button({
         ) : (
           // Composed content (a spinner, a label pair): the label box without a text
           // node. The web inherits the label font; native children set their own.
-          <View {...labelHook} style={[labelBox, webStyle({ color: ink, fontSize: fontSize as unknown as string, fontWeight: labelInk.fontWeight as string })]}>{children}</View>
+          <View {...labelHook} style={[labelBox, webStyle({ color: ink, fontSize: fontSize, fontWeight: labelInk.fontWeight as string })]}>{children}</View>
         )}
         {rightSection ? <View style={[section, { marginLeft: theme.length('--mantine-spacing-xs') }]}>{rightSection}</View> : null}
       </View>

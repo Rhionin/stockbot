@@ -625,24 +625,21 @@ func openAccountEvents(t *testing.T, svc *auth.Service, userID string) {
 	req := httptest.NewRequest(http.MethodGet, "/api/events", nil)
 	req = req.WithContext(auth.WithPrincipal(ctx, auth.Principal{Kind: "account", UserID: userID, HouseholdID: "house-north"}))
 	handler := &EventsHandler{Broadcaster: events.NewBroadcaster(), Streams: svc.Streams(), Keepalive: time.Hour}
-	rec := httptest.NewRecorder()
+	rec := newStreamRecorder()
 	done := make(chan struct{})
 	go func() {
 		handler.Handle(rec, req)
 		close(done)
 	}()
-	deadline := time.Now().Add(2 * time.Second)
-	for rec.Code == 0 && time.Now().Before(deadline) {
-		time.Sleep(10 * time.Millisecond)
-	}
+	waitBody(t, rec, ": ok\n\n")
 	cancel()
 	select {
 	case <-done:
 	case <-time.After(2 * time.Second):
 		t.Fatal("event stream did not stop")
 	}
-	if rec.Code != http.StatusOK {
-		t.Fatalf("events %d %s", rec.Code, rec.Body.String())
+	if rec.Status() != http.StatusOK {
+		t.Fatalf("events %d %s", rec.Status(), rec.Body())
 	}
 	svc.Streams().Kick(auth.UserStreamKey(userID))
 	refused := false

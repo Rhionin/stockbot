@@ -28,11 +28,11 @@ describe('B11 KrogerProviderDisabled on GET /api/providers', () => {
     expect(isKrogerProviderDisabled(row)).toBe(true);
     expect(() => {
       if (isKrogerProviderDisabled(row)) {
-        void row.displayName;
+        row.displayName;
         return;
       }
       const full = row as ProviderInfo;
-      void full.credentialsConfigured;
+      full.credentialsConfigured;
     }).not.toThrow();
   });
 

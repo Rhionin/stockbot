@@ -101,7 +101,7 @@ const LinkProductSearch = ({
     const above = rect.top - clipTop;
     const up = above > below;
     const room = Math.max(0, Math.floor((up ? above : below) - 8));
-    root.dataset.openUp = up ? 'true' : 'false';
+    root.dataset['openUp'] =up ? 'true' : 'false';
     root.style.setProperty('--scan-link-search-max-height', `${room}px`);
   });
 

@@ -26,6 +26,7 @@ use mipidsi::models::ST7789;
 use mipidsi::options::{ColorInversion, Orientation, Rotation};
 use mipidsi::{Builder, Display};
 use stockbot_scanner_core::screen::{draw_bands, draw_changed_bands};
+use stockbot_scanner_core::diagnostics::{DiagnosticCode, FaultSignals};
 use stockbot_scanner_core::{BacklightLevel, DisplayBands, DisplayHal};
 
 /// Native portrait size and the position of that window in the controller's 240x320 memory.
@@ -78,6 +79,7 @@ pub struct Sticks3Display {
     state: State,
     level: BacklightLevel,
     last: Option<DisplayBands>,
+    faults: FaultSignals,
 }
 
 impl Sticks3Display {
@@ -86,8 +88,10 @@ impl Sticks3Display {
             state: State::Pending(Box::new(peripherals)),
             level: BacklightLevel::Full100,
             last: None,
+            faults: FaultSignals::default(),
         }
     }
+    pub fn set_fault_signals(&mut self, faults: FaultSignals) { self.faults = faults; }
 
     /// Starts the panel the first time it is needed. Returns the hardware if there is a screen.
     fn hardware(&mut self) -> Option<&mut Hardware> {
@@ -103,7 +107,7 @@ impl Sticks3Display {
                     apply_backlight(&mut hardware.backlight, self.level);
                     self.state = State::Ready(Box::new(hardware));
                 }
-                Err(what) => log::error!("display: {what}; running without a screen"),
+                Err(what) => { self.faults.raise(DiagnosticCode::DisplayInit); log::error!("display: {what}; running without a screen") },
             }
         }
         match &mut self.state {
@@ -187,6 +191,7 @@ impl DisplayHal for Sticks3Display {
             None => draw_bands(&mut hardware.panel, bands),
         };
         if let Err(err) = result {
+            self.faults.raise(DiagnosticCode::DisplayTransfer);
             log::warn!("display: draw failed: {err:?}");
             // Draw again next time instead of trusting a half-drawn frame.
             self.last = None;

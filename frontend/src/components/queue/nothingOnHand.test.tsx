@@ -111,8 +111,9 @@ const renderQueue = (harness: QueueHarness) => {
         updatedCount: body.scanEntryIds?.length ?? 0,
         committedIds: body.scanEntryIds ?? [],
       };
-      const committed = Array.isArray(result.committedIds)
-        ? result.committedIds.filter((id): id is string => typeof id === 'string')
+      const { committedIds } = result;
+      const committed = Array.isArray(committedIds)
+        ? (committedIds as unknown[]).filter((id): id is string => typeof id === 'string')
         : [];
       if (harness.batchResult !== undefined && committed.length > 0) {
         pending = pending.filter((entry) => !committed.includes(entry.id));

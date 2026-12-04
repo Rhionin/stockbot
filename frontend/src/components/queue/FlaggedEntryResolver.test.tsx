@@ -280,7 +280,7 @@ describe('FlaggedEntryResolver', () => {
     {
       name: 'drops a product that is no longer available and does not save the barcode',
       status: 409,
-      body: { error: goneSentence, code: 'link_target_gone' } as unknown,
+      body: { error: goneSentence, code: 'link_target_gone' },
       sentence: goneSentence,
       drop: true,
       reject: false,
@@ -288,7 +288,7 @@ describe('FlaggedEntryResolver', () => {
     {
       name: 'keeps the product when the server refuses a different change',
       status: 400,
-      body: { error: 'Choose one change at a time.', code: 'conflicting_fields' } as unknown,
+      body: { error: 'Choose one change at a time.', code: 'conflicting_fields' },
       sentence: 'Choose one change at a time.',
       drop: false,
       reject: false,
@@ -296,7 +296,7 @@ describe('FlaggedEntryResolver', () => {
     {
       name: 'keeps the product when the request never reaches the server',
       status: 0,
-      body: {} as unknown,
+      body: {},
       sentence: "Can't reach Stockbot. Check your connection and try again.",
       drop: false,
       reject: true,

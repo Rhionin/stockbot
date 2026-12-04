@@ -18,15 +18,17 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function readBlockers(body: Record<string, unknown>): GroupGoalBlocker[] {
-  if (!Array.isArray(body.blockers)) return [];
+  const { blockers: rows } = body;
+  if (!Array.isArray(rows)) return [];
   const blockers: GroupGoalBlocker[] = [];
-  for (const row of body.blockers) {
+  for (const row of rows as unknown[]) {
     if (!isRecord(row)) continue;
-    const productId = typeof row.productId === 'string' ? row.productId : '';
-    const name = typeof row.name === 'string' ? row.name : '';
-    const reason = row.reason === 'size_missing' || row.reason === 'units_mismatch' ? row.reason : null;
+    const { productId: rawId, name: rawName, reason: rawReason, sizeKind: rawSizeKind } = row;
+    const productId = typeof rawId === 'string' ? rawId : '';
+    const name = typeof rawName === 'string' ? rawName : '';
+    const reason = rawReason === 'size_missing' || rawReason === 'units_mismatch' ? rawReason : null;
     if (productId === '' || name === '' || reason === null) continue;
-    const sizeKind = row.sizeKind === 'weight' || row.sizeKind === 'volume' ? row.sizeKind : null;
+    const sizeKind = rawSizeKind === 'weight' || rawSizeKind === 'volume' ? rawSizeKind : null;
     blockers.push({ productId, name, reason, sizeKind });
   }
   return blockers;
@@ -37,16 +39,17 @@ function readConflictMembers(value: unknown): TargetConflictMember[] {
   const members: TargetConflictMember[] = [];
   for (const row of value) {
     if (!isRecord(row)) continue;
-    const productId = typeof row.productId === 'string' ? row.productId : '';
-    const name = typeof row.name === 'string' ? row.name : '';
+    const { productId: rawId, name: rawName, windowMonths, quantity, amount, dimension } = row;
+    const productId = typeof rawId === 'string' ? rawId : '';
+    const name = typeof rawName === 'string' ? rawName : '';
     if (productId === '' || name === '') continue;
     members.push({
       productId,
       name,
-      windowMonths: typeof row.windowMonths === 'number' ? row.windowMonths : undefined,
-      quantity: typeof row.quantity === 'number' ? row.quantity : undefined,
-      amount: typeof row.amount === 'number' ? row.amount : undefined,
-      dimension: row.dimension === 'mass' || row.dimension === 'volume' ? row.dimension : undefined,
+      windowMonths: typeof windowMonths === 'number' ? windowMonths : undefined,
+      quantity: typeof quantity === 'number' ? quantity : undefined,
+      amount: typeof amount === 'number' ? amount : undefined,
+      dimension: dimension === 'mass' || dimension === 'volume' ? dimension : undefined,
     });
   }
   return members;
@@ -54,8 +57,9 @@ function readConflictMembers(value: unknown): TargetConflictMember[] {
 
 function readInGroup(value: unknown): InGroupErrorMembers | undefined {
   if (!isRecord(value)) return undefined;
-  const groupId = typeof value.groupId === 'string' ? value.groupId : '';
-  const groupName = typeof value.groupName === 'string' ? value.groupName : '';
+  const { groupId: rawId, groupName: rawName } = value;
+  const groupId = typeof rawId === 'string' ? rawId : '';
+  const groupName = typeof rawName === 'string' ? rawName : '';
   if (groupId === '') return undefined;
   return { groupId, groupName };
 }
@@ -69,17 +73,18 @@ export function parseApiErrorBody(body: unknown, code: string): ParsedApiErrorBo
   };
   if (!isRecord(body)) return base;
 
-  base.field = typeof body.field === 'string' ? body.field : '';
+  const { field, amountAvailable, amountUnit, members } = body;
+  base.field = typeof field === 'string' ? field : '';
   base.blockers = readBlockers(body);
-  if (typeof body.amountAvailable === 'boolean') base.amountAvailable = body.amountAvailable;
-  if (body.amountUnit === 'oz' || body.amountUnit === 'fl oz') base.amountUnit = body.amountUnit;
-  else if (body.amountUnit === null) base.amountUnit = null;
+  if (typeof amountAvailable === 'boolean') base.amountAvailable = amountAvailable;
+  if (amountUnit === 'oz' || amountUnit === 'fl oz') base.amountUnit = amountUnit;
+  else if (amountUnit === null) base.amountUnit = null;
 
   if (code === 'in_group') {
-    base.inGroup = readInGroup(body.members);
+    base.inGroup = readInGroup(members);
     return base;
   }
 
-  base.conflictMembers = readConflictMembers(body.members);
+  base.conflictMembers = readConflictMembers(members);
   return base;
 }

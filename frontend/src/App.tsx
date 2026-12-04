@@ -101,11 +101,11 @@ function SignedInApp() {
 
 function PublicEntry() {
   const { pathname } = useLocation();
-  const invite = /^\/invite\/([^/]+)$/.exec(pathname);
+  const inviteCode = /^\/invite\/([^/]+)$/.exec(pathname)?.[1];
   if (pathname === '/setup') return <SetupPage />;
-  if (invite) return <InviteAcceptPage code={decodeURIComponent(invite[1])} />;
-  const reset = /^\/reset\/([^/]+)$/.exec(pathname);
-  if (reset) return <ResetPasswordPage code={decodeURIComponent(reset[1])} />;
+  if (inviteCode !== undefined) return <InviteAcceptPage code={decodeURIComponent(inviteCode)} />;
+  const resetCode = /^\/reset\/([^/]+)$/.exec(pathname)?.[1];
+  if (resetCode !== undefined) return <ResetPasswordPage code={decodeURIComponent(resetCode)} />;
   return (
     <HouseholdGate>
       <SignedInApp />

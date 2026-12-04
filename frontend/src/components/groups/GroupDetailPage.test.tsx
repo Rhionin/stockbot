@@ -145,7 +145,7 @@ describe('GroupDetailPage', () => {
 
     fireEvent.click(within(picker).getByRole('radio', { name: 'Favorite' }));
     const productSelect = within(picker).getByRole('combobox', { name: 'Product' });
-    const punch = within(productSelect).getByRole('option', { name: 'Fruit punch thirst quencher powder' }) as HTMLOptionElement;
+    const punch = within(productSelect).getByRole<HTMLOptionElement>('option', { name: 'Fruit punch thirst quencher powder' });
     fireEvent.change(productSelect, { target: { value: punch.value } });
     fireEvent.click(within(picker).getByRole('button', { name: 'Save' }));
 

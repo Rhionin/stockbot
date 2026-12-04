@@ -37,8 +37,20 @@ Vite serves the live UI, usually at `http://127.0.0.1:5173`, and proxies `/api` 
 
 Playwright MCP is the `playwright` server in `.cursor/mcp.json`. The server command is `npx @playwright/mcp@latest`, matching the [Playwright MCP getting-started guide](https://playwright.dev/docs/next/getting-started-mcp). After both processes are up, point that browser at the Vite origin (the URL Vite printed, typically `http://127.0.0.1:5173`) and use its snapshot and screenshot tools to check layout. That origin proxies API calls, so the page is the running app. On a machine with no display, add `--headless` to the server args in `.cursor/mcp.json`.
 
+## TypeScript strictness
+
+`npm run typecheck` and `npm run lint` are both CI gates. They cover `frontend/src`, `frontend/e2e`, `shared/` and `ui/` (also `deploy/watch-worker`, which has its own `npm run typecheck`).
+
+- **Compiler.** Every `tsconfig` sets `strict`, `noUncheckedIndexedAccess`, `noPropertyAccessFromIndexSignature`, `noImplicitOverride` and `noImplicitReturns` explicitly. `exactOptionalPropertyTypes` is off on purpose: it fires about 170 times on React props (`prop={maybeUndefined}`), including Mantine's and React Native's. `tsconfig.e2e.json` also leaves out the two index flags until its roughly 65 remaining sites are converted.
+- **Indexing.** `items[i]` is `T | undefined`. Destructure (`const [first, ...rest] = items`) or narrow it. Where a loop bound guarantees the slot, use `nth(items, i)` (`shared/indexed.ts`, throws on a miss) rather than `!`. Use `lookup(record, key)` for the same on a record, and `record['key']` for a known key on an index signature.
+- **`any`.** `typescript-eslint` `strictTypeChecked` (`frontend/eslint.typed.js`, shared by `frontend/`, `shared/` and `ui/` through their own `eslint.config.cjs`) bans explicit `any`, every `no-unsafe-*` use, `@ts-ignore` and `!` outside tests. The DOM and Vite type some inputs as `any`: read `MessageEvent.data` through `eventText()` (`src/api/eventPayload.ts`) and declare new `import.meta.env.VITE_*` variables in `src/vite-env.d.ts`. Use `unknown` plus narrowing for parsed JSON, not a cast to `any`.
+- **Baseline.** `eslint-suppressions.json` records the pre-existing violations of the stricter rules (mostly `no-unnecessary-condition`). A new violation fails lint. A fixed one also fails until you run `npm run lint:prune`, so the file only shrinks. Never add to it by hand or run `--suppress-all` for new code: fix the code.
+- **Tests.** Non-null assertions are allowed in `*.test.*` and `e2e/` (Testing Library and Playwright idiom). Nothing else is relaxed.
+
 ## Frontend Node version
 
-The frontend requires Node.js 24. `frontend/.nvmrc` pins `24`. Vitest crashes under Node 20 (jsdom/undici). `frontend/package.json` sets `"engines": { "node": ">=24" }` and `frontend/.npmrc` sets `engine-strict=true`, so `npm ci` on an older Node fails immediately.
+The frontend requires Node.js 26. `frontend/.nvmrc` pins `26`. Vitest crashes under Node 20 (jsdom/undici). `frontend/package.json` sets `"engines": { "node": ">=26" }` and `frontend/.npmrc` sets `engine-strict=true`, so `npm ci` on an older Node fails immediately.
 
-Checks from `frontend/`: `npm ci` installs dependencies, then `npm test` (`vitest --run`), `npm run lint` and `npm run typecheck`. The Cursor Cloud Agent image is `.cursor/Dockerfile`, referenced by `.cursor/environment.json`.
+Checks from `frontend/`: `npm ci` installs dependencies, then `npm test` (`vitest --run`), `npm run lint` and `npm run typecheck`.
+
+Vitest tests must not depend on the order they run in. `vi.stubGlobal` and `vi.stubEnv` are undone after each test, and `test-setup.ts` clears Mantine's toast store, but other state you set on `window` or `navigator` stays until you restore it. After adding a test that touches shared state, run `npx vitest --run --sequence.shuffle.files --sequence.shuffle.tests` a few times. The Cursor Cloud Agent image is `.cursor/Dockerfile`, referenced by `.cursor/environment.json`.

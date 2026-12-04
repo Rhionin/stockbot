@@ -70,7 +70,7 @@ function assertDeliverableMime(raw: string): void {
   const normalized = raw.replace(/\r\n/g, '\n');
   const date = /^Date: (.+)$/m.exec(normalized);
   const messageId = /^Message-ID: (<[^<>\s]+@[^<>\s]+>)$/m.exec(normalized);
-  if (!date || Number.isNaN(Date.parse(date[1].trim())) || !messageId) {
+  if (!date || Number.isNaN(Date.parse((date[1] ?? '').trim())) || !messageId) {
     throw new Error('invalid message-id');
   }
 }
@@ -889,7 +889,7 @@ describe('wrangler config', () => {
     expect(config.observability.enabled).toBe(true);
     expect(config.observability.logs.enabled).toBe(true);
     expect(config.observability.traces.enabled).toBe(true);
-    expect(config.vars.HC_UPTIME_URL).toBeUndefined();
-    expect(config.vars.HC_BACKUP_URL).toBeUndefined();
+    expect(config.vars['HC_UPTIME_URL']).toBeUndefined();
+    expect(config.vars['HC_BACKUP_URL']).toBeUndefined();
   });
 });

@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MantineProvider } from '@mantine/core';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
+import { nth } from '@stockbot/shared/indexed';
 import { SERVER_ERROR_FALLBACK } from '@stockbot/shared/contract';
 import type { AuthSession, OperatorHouseholdView } from '@stockbot/shared/contract';
 import { resetStage1Client } from '../../api/client';
@@ -83,7 +84,7 @@ const testHouseholdRow: OperatorHouseholdView = {
 /** Simulates an old or buggy server still sending a deprecated members array. */
 function operatorHouseholdsWithLegacyMembers(households: OperatorHouseholdView[], legacyMembers: unknown[]): unknown {
   return {
-    households: households.map((row) => ({ ...row, members: legacyMembers }) as unknown),
+    households: households.map((row) => ({ ...row, members: legacyMembers })),
   };
 }
 
@@ -117,7 +118,7 @@ describe('HouseholdsPage admin server list', () => {
     expect(section).toBeVisible();
     expect(screen.getByText('Test Household', { selector: "[data-ui~='admin-household-name']" })).toBeVisible();
     const stats = screen.getByTestId('operator-household-stats');
-    const statLines = stats.querySelectorAll('.admin-household-stat-line');
+    const statLines = [...stats.querySelectorAll('.admin-household-stat-line')];
     expect(statLines).toHaveLength(4);
     expect(statLines[0]).toHaveTextContent(/^1 member · 2 products · 3 items on hand$/);
     expect(statLines[1]).toHaveTextContent(/^Scanners: 1 online · 0 offline$/);
@@ -221,11 +222,11 @@ describe('HouseholdsPage admin server list', () => {
     }));
     renderAdminPage(session(true));
     const stats = await screen.findByTestId('operator-household-stats');
-    const statLines = stats.querySelectorAll('.admin-household-stat-line');
-    expect(statLines[0].textContent).toBe('1 member\u00a0· 2 products\u00a0· 3 items on hand');
-    expect(statLines[1].textContent).toBe('Scanners: 1 online\u00a0· 0 offline');
-    expect(statLines[2].textContent).toBe('1 scan this week\u00a0· 0 pending scans');
-    expect(statLines[3].textContent).toBe('Last activity Apr 2, 12:00 PM');
+    const statLines = [...stats.querySelectorAll('.admin-household-stat-line')];
+    expect(nth(statLines, 0).textContent).toBe('1 member\u00a0· 2 products\u00a0· 3 items on hand');
+    expect(nth(statLines, 1).textContent).toBe('Scanners: 1 online\u00a0· 0 offline');
+    expect(nth(statLines, 2).textContent).toBe('1 scan this week\u00a0· 0 pending scans');
+    expect(nth(statLines, 3).textContent).toBe('Last activity Apr 2, 12:00 PM');
   });
 
   it('formats Created using the viewer local calendar date near UTC midnight', async () => {
@@ -509,7 +510,7 @@ describe('households admin touch target scoping', () => {
     }));
     renderManagePage(session(false));
     expect(document.querySelector('.households-admin-page')).not.toBeInTheDocument();
-    const [remove] = await screen.findAllByRole('button', { name: 'Remove' });
+    const remove = nth(await screen.findAllByRole('button', { name: 'Remove' }), 0);
     expect(remove.closest('.households-admin-page')).toBeNull();
   });
 });

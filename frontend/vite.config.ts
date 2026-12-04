@@ -28,10 +28,10 @@ export default defineConfig({
     },
     proxy: {
       '/api': {
-        target: process.env.VITE_API_PROXY_TARGET ?? 'http://127.0.0.1:8080',
+        target: process.env['VITE_API_PROXY_TARGET'] ?? 'http://127.0.0.1:8080',
       },
       '/brand': {
-        target: process.env.VITE_API_PROXY_TARGET ?? 'http://127.0.0.1:8080',
+        target: process.env['VITE_API_PROXY_TARGET'] ?? 'http://127.0.0.1:8080',
       },
     },
   },
@@ -39,6 +39,11 @@ export default defineConfig({
     include: ['./src/**/*.test.{ts,tsx}', '../shared/**/*.test.{ts,tsx}', '../ui/src/primitives/**/*.test.{ts,tsx}', '../ui/src/theme/**/*.test.{ts,tsx}'],
     environment: 'jsdom',
     setupFiles: ['./src/test-setup.ts'],
+    // A vi.stubGlobal or vi.stubEnv ends with its test. Without this, a stub
+    // (a reduced-motion matchMedia, a fetch mock) leaks into whichever test
+    // runs next, and the suite only passes in its current file order.
+    unstubGlobals: true,
+    unstubEnvs: true,
     server: {
       deps: {
         inline: ['react-native-web'],

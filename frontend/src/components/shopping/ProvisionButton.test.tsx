@@ -2,6 +2,7 @@ import type { ComponentProps } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MantineProvider } from '@mantine/core';
 import { describe, expect, it, vi } from 'vitest';
+import { nth } from '@stockbot/shared/indexed';
 import type { ProviderInfo, ProvisionReport, ShoppingListEntry } from '@stockbot/shared/types';
 import { CODE_CONFLICT, CODE_PROVIDER_UNAVAILABLE, CODE_RECONNECT_REQUIRED, hostedErrorSentence } from '@stockbot/shared/contract';
 import { krogerAppCopy } from '@stockbot/shared/krogerAppCopy';
@@ -715,7 +716,7 @@ describe('ProvisionButton check-row undo window (ledger advance is not reversibl
     fireEvent.click(within(panel).getByRole('button', { name: "It's in my cart: Oats" }));
     act(() => { window.dispatchEvent(new Event('pagehide')); });
     await waitFor(() => expect(api.order).toEqual(['export', 'resolve']));
-    expect(api.inits[0].keepalive).toBe(true);
+    expect(nth(api.inits, 0).keepalive).toBe(true);
   });
 
   it('records the pending choice before the new export starts', async () => {
@@ -726,7 +727,7 @@ describe('ProvisionButton check-row undo window (ledger advance is not reversibl
     fireEvent.click(within(panel).getByRole('button', { name: "It's in my cart: Oats" }));
     fireEvent.click(screen.getByRole('button', { name: 'Send to Kroger' }));
     await waitFor(() => expect(api.order).toEqual(['export', 'resolve', 'export']));
-    expect(api.inits[0].keepalive).toBe(true);
+    expect(nth(api.inits, 0).keepalive).toBe(true);
   });
 
   it('keeps the panel and does not send again when the pending save fails', async () => {

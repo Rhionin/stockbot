@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MantineProvider } from '@mantine/core';
 import { Notifications } from '@mantine/notifications';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { InventoryItem, OffListRow, ShoppingListEntry } from '@stockbot/shared/types';
 import { getSession, resetStage1Client } from '../../api/client';
 import { HOUSEHOLD_SWITCH_EVENT } from '../household/liveHints';
@@ -62,6 +62,12 @@ beforeEach(() => {
         dispatchEvent: () => false,
       }) as unknown as MediaQueryList,
   );
+});
+
+afterEach(() => {
+  // The offline test pins navigator.onLine on the instance. Deleting that own
+  // property brings back the browser's getter for the next test.
+  Reflect.deleteProperty(window.navigator, 'onLine');
 });
 
 describe('ShoppingListPage', () => {
@@ -689,7 +695,7 @@ describe('ShoppingListPage', () => {
       if (url === '/api/restock') return Promise.resolve(jsonResponse(null, 404));
       if (url === '/api/shopping-list/items/manual-1/adjustment?provider=kroger' && method === 'PUT') {
         adjustmentBody = init?.body as string;
-        return Promise.resolve(jsonResponse({ adjustment: JSON.parse(adjustmentBody!).adjustment }));
+        return Promise.resolve(jsonResponse({ adjustment: JSON.parse(adjustmentBody).adjustment }));
       }
       throw new Error(`Unexpected request: ${method} ${url}`);
     });
@@ -1359,7 +1365,7 @@ describe('ShoppingListPage', () => {
   });
 
   it('shows each product\'s own target when changing targets from the shopping list', async () => {
-    const targets: Record<string, { kind: 'months'; value: number }> = {
+    const targets: Record<'alpha' | 'beta', { kind: 'months'; value: number }> = {
       alpha: { kind: 'months', value: 7 },
       beta: { kind: 'months', value: 2 },
     };

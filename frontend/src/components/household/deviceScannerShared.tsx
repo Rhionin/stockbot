@@ -121,6 +121,15 @@ export function DeviceScannerList({
                     </span>
                   )}
                 </div>
+                {!!device.diagnostics?.length && (
+                  <Stack gap={2} mt="xs" aria-label="Recent scanner diagnostics">
+                    {device.diagnostics.slice(0, 5).map((event) => (
+                      <Text key={event.id} size="xs" c="dimmed">
+                        {event.code.replaceAll('_', ' ')} · {new Date(event.receivedAt).toLocaleString()}
+                      </Text>
+                    ))}
+                  </Stack>
+                )}
                 {showScannerSettings(device) && (
                   <Stack webHook="device-scanner-settings" gap="sm" mt="sm">
                     <RadioGroup

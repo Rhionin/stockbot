@@ -1,13 +1,14 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { nth } from '@stockbot/shared/indexed';
 
 const repoRoot = join(process.cwd(), '..');
 
 const specifierPattern = /(?:\bfrom\s+|\bimport\s*\(\s*|\bimport\s+|\brequire\(\s*)(['"])([^'"]+)\1/g;
 
 function specifiers(source: string): string[] {
-  return [...source.matchAll(specifierPattern)].map((match) => match[2]);
+  return [...source.matchAll(specifierPattern)].map((match) => nth(match, 2));
 }
 
 // The web-derived shared UI (ADR-004). The web app may import these and

@@ -158,8 +158,8 @@ impl NvsStore for EspNvsStore {
         self.read_str(key)
     }
 
-    fn stockbot_set_str(&mut self, key: &str, value: &str) {
-        self.write_str(key, value);
+    fn stockbot_set_str(&mut self, key: &str, value: &str) -> bool {
+        self.write_str(key, value)
     }
 
     fn stockbot_remove(&mut self, key: &str) {

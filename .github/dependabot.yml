@@ -29,7 +29,7 @@ updates:
     # More direct packages than the other ecosystems, so majors can queue
     # without blocking the grouped minor/patch pull request.
     open-pull-requests-limit: 10
-    # @types/node majors track Node majors. frontend/.nvmrc is 24.
+    # @types/node majors track Node majors. frontend/.nvmrc is 26.
     ignore:
       - dependency-name: "@types/node"
         update-types:
@@ -54,7 +54,7 @@ updates:
       time: "07:00"
       timezone: America/Denver
     open-pull-requests-limit: 5
-    # Node 24 is the LTS in frontend/.nvmrc and the production image.
+    # Node 26 is the LTS in frontend/.nvmrc and the production image.
     # Skip major tag bumps (odd current releases, and the next even LTS)
     # until that pin moves on purpose.
     ignore:

@@ -45,6 +45,10 @@ Use `exchanges()` for `afterRequest` whenever the effect is observable via the H
 
 Use `app.RunMigrations(conn)` to initialize test databases—never duplicate the schema inline. In a test binary, `RunMigrations` on an empty `:memory:` database loads one shared, fully migrated copy instead of replaying every migration (`internal/app/migrate_clone.go`), so every such database has the same primary household id. File databases, partial runs (`RunMigrationsThrough`) and tests that replace a migration hook still replay for real. The `newTestPantry` helper in `internal/inventory/inventory_test.go` is the canonical pattern for the inventory package. Other packages follow the same convention (see `newTestCatalog` in `internal/product/product_test.go`, `newTestQueue` in `internal/scan/scan_test.go`, `newTestConsumptionLog` in `internal/suggestion/suggestion_test.go`).
 
+## Streaming responses in tests
+
+When a goroutine serves a handler (the event stream) while the test polls its output, record it with `newStreamRecorder()` (`internal/server/stream_recorder_test.go`) and read `Body()` and `Status()`. `httptest.ResponseRecorder` is not safe for that: polling its `Body` or `Code` while the handler writes is a data race. Check a change with `go test -race -shuffle=on ./internal/server`.
+
 ## Naming
 
 Data-access types are named for *what* they store, not *how* they store it — never `Repo` or generic `Store`. Each feature package has exactly one data-access type, named after its domain concept:

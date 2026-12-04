@@ -55,7 +55,7 @@ export function PasswordInput({ size = 'sm', touch, disabled, autoComplete = 'of
             backgroundColor: pressed || hovered ? theme.color('--mantine-color-gray-light-hover') : 'transparent',
           })}
         >
-          <VisibilityIcon reveal={visible} size={theme.rem(ICON[size]) as unknown as number} color={theme.color('--mantine-color-gray-light-color')} />
+          <VisibilityIcon reveal={visible} size={theme.rem(ICON[size])} color={theme.color('--mantine-color-gray-light-color')} />
         </Pressable>
       )}
     />

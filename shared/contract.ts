@@ -253,7 +253,7 @@ export function batchFailureNotices(response: {
   const ids = response.failedIds ?? [];
   const reasons = response.failedReasons ?? [];
   const rawCodes = (response as Record<string, unknown>)[FAILED_CODES_FIELD];
-  const codes = Array.isArray(rawCodes) ? rawCodes : [];
+  const codes: unknown[] = Array.isArray(rawCodes) ? rawCodes : [];
   return ids.map((id, index) => {
     const reason = reasons[index];
     const code = codes[index];
@@ -388,14 +388,14 @@ export function backfillFailureKind(code: string | undefined): BackfillFailureKi
 
 export function readOnHand(body: object | null | undefined): number | undefined {
   if (body === null || body === undefined) return undefined;
-  const onHand = (body as Record<string, unknown>).onHand;
+  const { onHand } = body as Record<string, unknown>;
   if (typeof onHand !== 'number' || !Number.isInteger(onHand)) return undefined;
   return onHand;
 }
 
 export function readItemId(body: object | null | undefined): string {
   if (body === null || body === undefined) return '';
-  const itemId = (body as Record<string, unknown>).itemId;
+  const { itemId } = body as Record<string, unknown>;
   return typeof itemId === 'string' ? itemId : '';
 }
 
@@ -458,7 +458,7 @@ export function pairStockInMoveId(
 // A missing preview, a different effect, and false all leave the line out.
 export function previewReshelves(preview: UndoPreview | undefined, moveId: string): boolean {
   if (preview === undefined) return false;
-  return preview.effects.some((effect) => effect.reshelvesOnUndo === true
+  return preview.effects.some((effect) => effect.reshelvesOnUndo
     && (effect.stockInMoveId === moveId || effect.stockOutMoveId === moveId));
 }
 
@@ -1120,6 +1120,15 @@ export interface Device {
   commitMode?: 'queue' | 'immediate';
   batteryPct?: number | null;
   charging?: boolean | null;
+  diagnostics?: DeviceDiagnostic[];
+}
+
+export interface DeviceDiagnostic {
+  id: string;
+  bootId: string;
+  code: string;
+  uptimeS: number;
+  receivedAt: string;
 }
 
 export interface UpdateDeviceRequest {
@@ -1205,6 +1214,7 @@ export interface DeviceHeartbeatRequest {
   clockSynced: boolean;
   batteryPct?: number;
   charging?: boolean;
+  diagnostics?: Pick<DeviceDiagnostic, 'id' | 'bootId' | 'code' | 'uptimeS'>[];
 }
 
 export interface DeviceHeartbeatResponse {
@@ -1212,6 +1222,7 @@ export interface DeviceHeartbeatResponse {
   config: DeviceHubConfig;
   heartbeatSeconds: 60;
   rotateToken: boolean;
+  diagnosticsAccepted?: boolean;
   update?: { version: string; url: string; sha256: string; sig: string };
 }
 
@@ -1534,19 +1545,19 @@ export function classifyImportDocument(value: unknown): ImportClassification {
   }
   const doc = value as Record<string, unknown>;
   const keys = Object.keys(doc);
+  const { schemaVersion, importId, legacyUserId: legacy, generatedAt } = doc;
   if ('schemaVersion' in doc) {
-    if (doc.schemaVersion !== 1) return { ok: false, kind: 'hosted', warnings: [] };
+    if (schemaVersion !== 1) return { ok: false, kind: 'hosted', warnings: [] };
     return {
-      ok: typeof doc.importId === 'string' && doc.importId !== '',
+      ok: typeof importId === 'string' && importId !== '',
       kind: 'hosted',
       warnings: keys.filter((key) => !hostedImportKeys.has(key)).sort(),
     };
   }
   const arrays = piArrays.every((key) => Array.isArray(doc[key]));
-  const legacy = doc.legacyUserId;
   const legacyOk = legacy === undefined || typeof legacy === 'string';
   return {
-    ok: arrays && typeof doc.generatedAt === 'string' && legacyOk,
+    ok: arrays && typeof generatedAt === 'string' && legacyOk,
     kind: 'pi',
     warnings: keys.filter((key) => !piImportKeys.has(key)).sort(),
   };

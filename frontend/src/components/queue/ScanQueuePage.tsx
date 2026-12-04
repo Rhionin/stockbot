@@ -4,6 +4,7 @@ import { trackEventSource } from '../../telemetry/client';
 import { Alert, Badge, Button, Group, Loader, Tabs, Stack, Text, Title } from '@mantine/core';
 import { Checkbox } from '@stockbot/ui/primitives';
 import { createScanEntry, getInventoryList, getScannerConfig, listScanEntries, setScannerMode, stage1AuthActive } from '../../api/client';
+import { eventText } from '../../api/eventPayload';
 import { clearOfflineNotice } from './offlineNotice';
 import { inlineFailure, batchCardCommitNotice, batchFailureBannerText, batchFailureNotices, CODE_NONE_ON_HAND, confirmSkipsNothingOnHand, DEFAULT_SCAN_USER_ID, failuresAfterConfirm, formatPartialRemoval, offlineBannerActive, scanReportsNothingOnHand, skippedNothingOnHandBanner, subscribeOfflineBanner, type BatchCommitResponse, type BatchFailureNotice, type ScanListEntry } from '@stockbot/shared/contract';
 import type { InventoryItem, ProcessingFailure, ProcessingNotice, ScannerConfig } from '@stockbot/shared/types';
@@ -294,7 +295,7 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
       eventSource = new EventSource('/api/events');
       trackEventSource(eventSource);
     eventSource.addEventListener('scan', (message) => {
-      const scanEntry = JSON.parse((message as MessageEvent).data) as ScanListEntry;
+      const scanEntry = JSON.parse(eventText(message)) as ScanListEntry;
       if (scanEntry.direction === 'stock_in' && scanEntry.productId !== null && scanEntry.status === 'committed') {
         releasePinsRef.current(new Set([scanEntry.productId]));
       }
@@ -307,22 +308,22 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
       setProcessing((current) => settleProcessingNotice(current, scanEntry));
     });
     eventSource.addEventListener('scan_processing', (message) => {
-      const notice = JSON.parse((message as MessageEvent).data) as ProcessingNotice;
+      const notice = JSON.parse(eventText(message)) as ProcessingNotice;
       setProcessing((current) => addProcessingNotice(current, notice));
     });
     eventSource.addEventListener('scan_processing_failed', (message) => {
-      const failure = JSON.parse((message as MessageEvent).data) as ProcessingFailure;
+      const failure = JSON.parse(eventText(message)) as ProcessingFailure;
       setProcessing((current) => removeProcessingNotice(current, failure.id));
       setScanError(failure.message);
     });
     eventSource.addEventListener('scanner_mode', (message) => {
-      const mode = scannerModeFromEventData((message as MessageEvent).data);
+      const mode = scannerModeFromEventData(eventText(message));
       if (mode === null) return;
       modeEpoch.current += 1;
       acceptRemoteMode(mode);
     });
     eventSource.addEventListener('inventory', (message) => {
-      const inventoryItem = JSON.parse((message as MessageEvent).data) as InventoryItem;
+      const inventoryItem = JSON.parse(eventText(message)) as InventoryItem;
       inventoryLive.current = mergeInventoryEvent(inventoryLive.current, inventoryItem);
       setInventory((current) => mergeInventoryEvent(current, inventoryItem));
       setInventoryReady(true);
@@ -333,7 +334,7 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
     eventSource.addEventListener('hint', (message) => {
       let hint: { type?: string };
       try {
-        hint = JSON.parse((message as MessageEvent).data) as { type?: string };
+        hint = JSON.parse(eventText(message)) as { type?: string };
       } catch {
         return;
       }

@@ -13,6 +13,15 @@
     "moduleDetection": "force",
     "noEmit": true,
 
+    /* Strictness: spelled out so it does not depend on the TypeScript default. */
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "isolatedModules": true,
+    "forceConsistentCasingInFileNames": true,
+
     /* Linting */
     "noUnusedLocals": true,
     "noUnusedParameters": true,
