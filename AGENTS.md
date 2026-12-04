@@ -30,7 +30,7 @@ Agent runs on this repo are billed by tokens, and most waste comes from command 
 
 CI is the gate: work is done when the PR's checks pass. If you want one local run of everything your branch can break, `scripts/agent-checks.sh` runs the checks for just the areas you changed.
 
-The `Test stability` workflow runs the Go tests with `-race -shuffle` and Vitest with shuffled files and tests every night, and on demand from the Actions tab. It does not gate merges. When it goes red, its summary names the seed: replay with `go test -race -shuffle=<seed> ./...` or `npx vitest --run --sequence.shuffle.files --sequence.shuffle.tests --sequence.seed=<seed>`, and fix the cause rather than the test's order.
+CI runs the Go tests with `-race -shuffle=on` and Vitest with shuffled files and tests. A data race or an order-dependent test fails the pull request that adds it. A failing Go package prints `-test.shuffle <seed>` and the Vitest step prints its seed: replay with `go test -race -shuffle=<seed> ./internal/<pkg>` or `npx vitest --run --sequence.shuffle.files --sequence.shuffle.tests --sequence.seed=<seed>`, and fix the cause rather than the test's order.
 
 CI skips the jobs a pull request cannot affect, using `scripts/ci_areas.py`; pushes to master run everything. If you add a test that reads a file from another top-level folder (a Go test reading `shared/` or `deploy/`, a Vitest test reading `firmware/`), make sure `ci_areas.py` still runs that test's area when the file changes, and add a case to `scripts/ci_areas_test.py`.
 
