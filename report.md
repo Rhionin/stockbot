@@ -1,6 +1,6 @@
 # CI setup metrics
 
-Data through 2026-12-04T06:34:27Z (earliest 2026-11-02T16:06:50Z). 2512 setup-step invocations from the `ci.yml` workflow.
+Data through 2026-12-04T19:02:26Z (earliest 2026-11-02T16:06:50Z). 2849 setup-step invocations from the `ci.yml` workflow.
 
 This is observational evidence, not a savings estimate. Rates carry their counts; small samples are not extrapolated. Adoption, keep and revert decisions stay with a human reviewer.
 
@@ -21,12 +21,12 @@ This is observational evidence, not a savings estimate. Rates carry their counts
 
 | Metric | Value |
 | --- | --- |
-| Terminal DNS failures / observed invocations | 18/2512 (0.7%) |
+| Terminal DNS failures / observed invocations | 18/2849 (0.6%) |
 | Recovered / invocations with an initial DNS failure | n/a (no observations) |
-| Elapsed seconds, successful steps (includes retry wait): median | 9 s (n=2480) |
+| Elapsed seconds, successful steps (includes retry wait): median | 9 s (n=2817) |
 | Elapsed seconds: p95 | 34 s |
 | Non-DNS timeouts (status 124, no DNS evidence): rollout guardrail | 13 |
-| Collection coverage (observed / all invocations) | 2512/2512 (100.0%) |
+| Collection coverage (observed / all invocations) | 2849/2849 (100.0%) |
 | Not classified: cancelled / no final record / unknown | 0 / 0 / 0 |
 
 ### Before: direct install (baseline), n=2084
@@ -43,19 +43,19 @@ This is observational evidence, not a savings estimate. Rates carry their counts
 
 First observed: 2026-11-02T16:06:50Z ([run](https://github.com/Rhionin/stockbot/actions/runs/41478066894)). Events: pull_request=2078, workflow_dispatch=6.
 
-### After: bounded retry wrapper, n=428
+### After: bounded retry wrapper, n=765
 
 | Metric | Value |
 | --- | --- |
-| Terminal DNS failures / observed invocations | 0/428 (0.0%) |
+| Terminal DNS failures / observed invocations | 0/765 (0.0%) |
 | Recovered / invocations with an initial DNS failure | n/a (no observations) |
-| Elapsed seconds, successful steps (includes retry wait): median | 10 s (n=415) |
+| Elapsed seconds, successful steps (includes retry wait): median | 10 s (n=752) |
 | Elapsed seconds: p95 | 35 s |
 | Non-DNS timeouts (status 124, no DNS evidence): rollout guardrail | 13 |
-| Collection coverage (observed / all invocations) | 428/428 (100.0%) |
+| Collection coverage (observed / all invocations) | 765/765 (100.0%) |
 | Not classified: cancelled / no final record / unknown | 0 / 0 / 0 |
 
-First observed: 2026-12-03T00:25:41Z ([run](https://github.com/Rhionin/stockbot/actions/runs/47003104383)). Events: pull_request=419, workflow_dispatch=9.
+First observed: 2026-12-03T00:25:41Z ([run](https://github.com/Rhionin/stockbot/actions/runs/47003104383)). Events: pull_request=756, workflow_dispatch=9.
 
 ## By mode and cache path
 
@@ -64,9 +64,9 @@ First observed: 2026-12-03T00:25:41Z ([run](https://github.com/Rhionin/stockbot/
 | direct | poppler | n/a | 710 | 9 | 0 | 8 | 701 |
 | direct | chromium | cold (cache miss) | 39 | 0 | 0 | 17 | 39 |
 | direct | chromium-deps | warm (cache hit) | 1335 | 9 | 0 | 8 | 1325 |
-| wrapper | poppler | n/a | 181 | 0 | 0 | 11 | 181 |
-| wrapper | chromium | cold (cache miss) | 20 | 0 | 0 | 14 | 19 |
-| wrapper | chromium-deps | warm (cache hit) | 227 | 0 | 0 | 8 | 215 |
+| wrapper | poppler | n/a | 333 | 0 | 0 | 11 | 333 |
+| wrapper | chromium | cold (cache miss) | 44 | 0 | 0 | 15 | 43 |
+| wrapper | chromium-deps | warm (cache hit) | 388 | 0 | 0 | 8 | 376 |
 
 ## Outage episodes
 
