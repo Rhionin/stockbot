@@ -71,6 +71,8 @@ export const InventoryPage = () => {
   const [params, setParams] = useSearchParams();
   const filter = parseShelfFilter(params.get('filter'));
   const itemParam = params.get('item');
+  const initialLinkedItem = useRef(navState?.fromList ? null : itemParam);
+  const expandedLinkedItem = useRef(false);
   const reviewOpen = itemParam === null && (params.get('review') === '1' || params.get('suggestion') !== null);
   const suggestionId = itemParam === null ? params.get('suggestion') ?? undefined : undefined;
   const [inventoryItems, setInventoryItems] = useState<InventoryItem[]>([]);
@@ -290,6 +292,24 @@ export const InventoryPage = () => {
       householdMonths,
     }), searchQuery, shelfFilter);
   }, [inventoryItems, groups, suggestions, catalog, householdMonths, searchQuery, filter, restock, restockByItem]);
+
+  useEffect(() => {
+    const linked = initialLinkedItem.current;
+    if (loading || expandedLinkedItem.current || !linked || itemParam !== linked) return undefined;
+    const group = rows.find((row) => row.kind === 'group' && row.members.some((member) => member.itemId === linked));
+    expandedLinkedItem.current = true;
+    if (!group || group.kind !== 'group') return undefined;
+    let frame = 0;
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      setExpandedGroupId(group.id);
+      frame = window.requestAnimationFrame(() => {
+        document.getElementById(`shelf-row-${linked}`)?.scrollIntoView({ block: 'nearest' });
+      });
+    });
+    return () => { active = false; window.cancelAnimationFrame(frame); };
+  }, [loading, rows, itemParam]);
 
   const setFilter = (next: ShelfFilter) => {
     const updated = new URLSearchParams(params);

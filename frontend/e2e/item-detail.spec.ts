@@ -207,6 +207,16 @@ test.describe.serial('item detail sheet and list view', () => {
     await expect(page.getByRole('dialog', { name: 'Synth detail 03' })).toBeVisible()
   })
 
+  test('a direct link expands the group containing the item', async ({ page }) => {
+    await page.goto(`/inventory?item=${items[0].itemId}`)
+    await expect(page.getByRole('dialog', { name: 'Synth detail 01' })).toBeVisible()
+    const group = page.locator('article').filter({ has: page.locator('h2', { hasText: 'Synth beans' }) })
+    await expect(group).toHaveClass(/is-expanded/)
+    await expect(group.getByRole('button', { name: 'Details for Synth detail 01', includeHidden: true })).toBeAttached()
+    await page.reload()
+    await expect(group).toHaveClass(/is-expanded/)
+  })
+
   test('spec R16: deep link with restock editor closes child then sheet on successive Back', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await page.goto(`/inventory?item=${items[7].itemId}`)
