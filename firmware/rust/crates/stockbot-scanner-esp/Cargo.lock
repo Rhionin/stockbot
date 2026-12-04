@@ -1430,6 +1430,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6ce2be8dc25455e1f91df71bfa12ad37d7af1092ae736f3a6cd0e37bc7810596"
 
 [[package]]
+name = "stockbot-flash-storage"
+version = "0.1.0"
+dependencies = [
+ "esp-idf-svc",
+ "stockbot-scanner-core",
+]
+
+[[package]]
 name = "stockbot-scanner-core"
 version = "0.1.0"
 dependencies = [
@@ -1451,6 +1459,7 @@ dependencies = [
  "esp-idf-svc",
  "log",
  "mipidsi",
+ "stockbot-flash-storage",
  "stockbot-scanner-core",
  "stockbot-usb-host",
 ]

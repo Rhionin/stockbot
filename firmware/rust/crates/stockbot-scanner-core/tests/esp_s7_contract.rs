@@ -440,6 +440,7 @@ fn no_stray_esp_idf_manifests_outside_scanner_esp() {
     let allowed = [
         rust_tree().join("crates/stockbot-scanner-esp/Cargo.toml"),
         rust_tree().join(USB_HOST_CRATE).join("Cargo.toml"),
+        rust_tree().join("crates/stockbot-flash-storage/Cargo.toml"),
     ];
     let mut manifests = Vec::new();
     for entry in walkdir_light(&rust_tree(), "Cargo.toml") {
@@ -642,7 +643,7 @@ fn rust_sources(dir: &Path) -> Vec<(PathBuf, String)> {
         .collect()
 }
 
-/// CJ's ruling on #445 (2026-11-26): only the USB host crate may use `unsafe`. Every other
+/// The approved durable-storage plan adds the flash adapter to the USB host exception. Every other
 /// firmware source stays free of it, the app crates keep `forbid(unsafe_code)`, and inside the
 /// USB host crate every `unsafe` block has a `// SAFETY:` comment and no `unsafe` item is public.
 #[test]
@@ -652,7 +653,10 @@ fn unsafe_is_confined_to_the_usb_host_crate() {
     let mut checked_outside = 0;
     for entry in fs::read_dir(&crates).expect("crates dir") {
         let dir = entry.unwrap().path();
-        if dir == usb_host || !dir.is_dir() {
+        if dir == usb_host
+            || dir == rust_tree().join("crates/stockbot-flash-storage")
+            || !dir.is_dir()
+        {
             continue;
         }
         for (file, body) in rust_sources(&dir.join("src")) {
@@ -694,7 +698,15 @@ fn unsafe_is_confined_to_the_usb_host_crate() {
         assert!(lib.contains(attr), "{USB_HOST_CRATE} must keep {attr}");
     }
     let mut blocks = 0;
-    for (file, body) in rust_sources(&usb_host.join("src")) {
+    let adapter = rust_tree().join("crates/stockbot-flash-storage");
+    let adapter_lib = fs::read_to_string(adapter.join("src/lib.rs")).expect("flash adapter");
+    assert!(adapter_lib.contains("#![deny(unsafe_op_in_unsafe_fn)]"));
+    assert!(adapter_lib.contains("#![deny(clippy::undocumented_unsafe_blocks)]"));
+    for (file, body) in rust_sources(&usb_host.join("src"))
+        .into_iter()
+        .chain(rust_sources(&adapter.join("src")))
+    {
+        let blocks_before_file = blocks;
         let lines: Vec<&str> = body.lines().collect();
         for (n, line) in lines.iter().enumerate() {
             let words = code_words(line);
@@ -727,7 +739,7 @@ fn unsafe_is_confined_to_the_usb_host_crate() {
             .filter(|l| l.trim_start().starts_with("// SAFETY:"))
             .count();
         assert!(
-            safety_comments >= blocks,
+            safety_comments >= blocks - blocks_before_file,
             "{}: {blocks} unsafe blocks but only {safety_comments} SAFETY comments",
             file.display()
         );
@@ -775,7 +787,7 @@ fn esp_crate_symcode_scanner_is_gated_and_uses_the_core_decoder() {
     let workspace = fs::read_to_string(rust_tree().join("Cargo.toml")).expect("workspace");
     assert!(
         workspace
-            .contains("exclude = [\"crates/stockbot-scanner-esp\", \"crates/stockbot-usb-host\"]"),
+            .contains("exclude = [\"crates/stockbot-scanner-esp\", \"crates/stockbot-usb-host\", \"crates/stockbot-flash-storage\"]"),
         "the USB host crate needs the ESP toolchain, so it stays out of the host workspace"
     );
 }
