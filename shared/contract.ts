@@ -1120,6 +1120,15 @@ export interface Device {
   commitMode?: 'queue' | 'immediate';
   batteryPct?: number | null;
   charging?: boolean | null;
+  diagnostics?: DeviceDiagnostic[];
+}
+
+export interface DeviceDiagnostic {
+  id: string;
+  bootId: string;
+  code: string;
+  uptimeS: number;
+  receivedAt: string;
 }
 
 export interface UpdateDeviceRequest {
@@ -1205,6 +1214,7 @@ export interface DeviceHeartbeatRequest {
   clockSynced: boolean;
   batteryPct?: number;
   charging?: boolean;
+  diagnostics?: Pick<DeviceDiagnostic, 'id' | 'bootId' | 'code' | 'uptimeS'>[];
 }
 
 export interface DeviceHeartbeatResponse {
@@ -1212,6 +1222,7 @@ export interface DeviceHeartbeatResponse {
   config: DeviceHubConfig;
   heartbeatSeconds: 60;
   rotateToken: boolean;
+  diagnosticsAccepted?: boolean;
   update?: { version: string; url: string; sha256: string; sig: string };
 }
 

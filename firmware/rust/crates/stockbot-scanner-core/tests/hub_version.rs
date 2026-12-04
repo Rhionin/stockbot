@@ -79,6 +79,7 @@ impl DeviceClient for BodyClient {
         queued: usize,
         battery_pct: i32,
         charging: bool,
+        _diagnostics: &[stockbot_scanner_core::diagnostics::DiagnosticEvent],
         out: &mut HeartbeatParsed,
     ) -> HttpCallResult {
         self.heartbeat_bodies.push(build_heartbeat_request_json(

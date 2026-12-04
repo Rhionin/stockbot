@@ -959,11 +959,13 @@ The hub reports liveness. A flush also counts as contact. This does not remove `
 | Auth | Device bearer |
 | Role | Device |
 | X-Household-Id | Omit |
-| Request | `{ "version": string, "bootId": string, "uptimeS": number, "queued": number, "droppedCount"?: number, "clockSynced": boolean, "batteryPct"?: number, "charging"?: boolean, "rollback"?: boolean, "fwTarget"?: string, "otaState"?: string, "otaReleaseId"?: string, "otaError"?: string, "otaProgressPct"?: number }` |
-| Response | `200` `{ "serverTime": string, "config": DeviceHubConfig, "heartbeatSeconds": 60, "rotateToken": boolean, "update"?: FirmwareUpdate }` |
+| Request | `{ "version": string, "bootId": string, "uptimeS": number, "queued": number, "droppedCount"?: number, "clockSynced": boolean, "batteryPct"?: number, "charging"?: boolean, "diagnostics"?: DeviceDiagnosticInput[], "rollback"?: boolean, "fwTarget"?: string, "otaState"?: string, "otaReleaseId"?: string, "otaError"?: string, "otaProgressPct"?: number }` |
+| Response | `200` `{ "serverTime": string, "config": DeviceHubConfig, "heartbeatSeconds": 60, "rotateToken": boolean, "diagnosticsAccepted": boolean, "update"?: FirmwareUpdate }` |
 | Errors | `unauthorized`, `device_revoked`, `validation`, `rate_limited`, `busy` |
 
 `heartbeatSeconds` is 60. `online` flips when contact is newer or older than 300 seconds. A change publishes a `devices` hint. `queued` is how many scans the device has not sent yet (0–500 on `esp32_scanner`). On `pi_hub` and `box_hub`, optional `droppedCount` on heartbeat reports scans dropped from the offline buffer since the previous heartbeat. An `esp32_scanner` always sends `droppedCount: 0`. Optional **`batteryPct`** (integer 0–100) and **`charging`** (boolean) update the device row when present; out-of-range `batteryPct` is `validation`. The response **`config`** is the full `DeviceHubConfig` after applying any pending settings (`label`, `controlBarcodes`, `defaultDirection`, `inactivityRevertSeconds`, `commitMode`, `configVersion`). The firmware fields (`rollback`, `fwTarget`, `otaState`, `otaReleaseId`, `otaError`, `otaProgressPct`) and the `update` object are defined in [Firmware updates](#firmware-updates).
+
+`diagnostics` is optional and accepts at most four events per heartbeat. Each event contains only a stable event id, boot id, allowlisted low-cardinality code, and uptime seconds; scan contents, credentials, SSIDs, and free-form text are not accepted. Event ids are idempotent, the server retains at most 100 events per device, and `diagnosticsAccepted: true` confirms receipt so firmware can remove the acknowledged batch from its bounded NVS journal. The household device list exposes the five newest events per scanner.
 
 ### POST /api/device/token/rotate
 

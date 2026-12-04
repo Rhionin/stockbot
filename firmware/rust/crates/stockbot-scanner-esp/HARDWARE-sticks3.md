@@ -2,7 +2,7 @@
 
 Read from M5Stack's public M5Unified and M5GFX sources on 2026-11-24, for the driver tickets #741 to #745. "Verbatim" means a value or code excerpt read from the named file. "Summarised" means read from a summary of the source, so check it on the bench before relying on it. Source names are paths in the master branch of <https://github.com/m5stack/M5Unified> and <https://github.com/m5stack/M5GFX>.
 
-Nothing here has been checked on a real board yet.
+The source-derived pin and register details below still need board verification unless marked as bench-confirmed in the final section.
 
 ## Internal I2C bus (used by #741)
 
@@ -116,3 +116,13 @@ Read verbatim from M5Unified `src/M5Unified.inl` (master, commit `96576a1`, 2026
 | Accelerometer | `7D=04` (accelerometer only), range `41=02` (±8 g, 4096 LSB/g); data at `0C`, three i16 little endian | Bosch `bmi2_defs.h` |
 
 The firmware reads it every 20 ms and the controller turns the docked hands-free reader off while `|‖a‖ − 1 g| ≥ 0.08 g` (the old C++ threshold), plus 0.5 s. Unverified on the bench: the address, that the config load succeeds, and that 0.08 g suits a real dock.
+
+## StickS3 bench findings
+
+On the Windows StickS3 bench, the `sticks3_u173` release built with Python 3.11 and the pinned ESP-IDF toolchain. The board appeared as COM3 normally and COM4 in download mode, so confirm the port after entering download mode. The working flash used `--flash-size 8mb`, `--before usb-reset`, the generated ESP-IDF bootloader, and the committed OTA partition table. Without the explicit 8 MB setting, the bootloader reported 4 MB and rejected that partition table.
+
+The first boot with the corrected flash size ran the firmware but left the display blank. After M5PM1 initialization was retried up to three times, the setup screen appeared. M5Stack documents that the first transfer after idle can be NACKed; the exact cause of the blank screen has not been isolated. Earlier at-rest/motion pause and hands-free behavior worked on the bench; an undocked scan did not complete. A scan made while Wi-Fi was unavailable later reached the web app, while the device still showed “Saved offline” and zero waiting. The firmware now changes that display to “Saved scans sent” when it acknowledges the last buffered scan.
+
+An older scan was missing after a battery power cycle, but the reset reason was not recorded at the time. Do not infer a brownout from that observation. The offline scan ring is still RAM-only; #469 must make it durable across restart. This PR's diagnostics journal is separate: reset reason and selected I2C, IMU, and display faults are stored in the existing ESP-IDF NVS partition, with a 16-event local cap, and are sent in batches of four heartbeats. The server retains at most 100 per device and displays the newest five. It records no barcode, scan id, Wi-Fi credential, or free-form error text.
+
+Remaining hardware checks for diagnostics: verify the reported reset reason across controlled software reset, USB reset, and battery disconnect; confirm diagnostics remain queued while the PC/Wi-Fi is unavailable and arrive once reconnected; induce a recoverable reader or sensor I2C failure and confirm one event appears; and verify the screen's “Saved scans sent” confirmation after reconnect. A reset code identifies the reason reported by ESP-IDF; it does not by itself diagnose the board's power circuitry.
