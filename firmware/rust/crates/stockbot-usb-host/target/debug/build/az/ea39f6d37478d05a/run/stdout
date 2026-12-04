@@ -1,0 +1,6 @@
+$ mkdir -p "/home/user/stockbot/firmware/rust/crates/stockbot-usb-host/target/debug/build/az/ea39f6d37478d05a/out/try_track_caller"
+$ cd "/home/user/stockbot/firmware/rust/crates/stockbot-usb-host/target/debug/build/az/ea39f6d37478d05a/out/try_track_caller"
+$ printf '%s' "// try_tra"... > "/home/user/stockbot/firmware/rust/crates/stockbot-usb-host/target/debug/build/az/ea39f6d37478d05a/out/try_track_caller/try_track_caller.rs"
+$ cd "/home/user/stockbot/firmware/rust/crates/stockbot-usb-host/target/debug/build/az/ea39f6d37478d05a/out/try_track_caller" && "/root/.rustup/toolchains/1.100.1-x86_64-unknown-linux-gnu/bin/rustc" "try_track_caller.rs" "--emit=dep-info,metadata" >& /dev/null
+cargo:rustc-cfg=track_caller
+$ rm -r "/home/user/stockbot/firmware/rust/crates/stockbot-usb-host/target/debug/build/az/ea39f6d37478d05a/out/try_track_caller"

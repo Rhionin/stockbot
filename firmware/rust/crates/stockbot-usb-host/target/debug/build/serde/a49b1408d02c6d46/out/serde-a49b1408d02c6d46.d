@@ -1,0 +1,14 @@
+/home/user/stockbot/firmware/rust/crates/stockbot-usb-host/target/debug/build/serde/a49b1408d02c6d46/out/serde-a49b1408d02c6d46.d: /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/lib.rs /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/integer128.rs /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/mod.rs /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/de.rs /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/ser.rs /home/user/stockbot/firmware/rust/crates/stockbot-usb-host/target/debug/build/serde/582b6d9f3c3a4dbf/out/private.rs
+
+/home/user/stockbot/firmware/rust/crates/stockbot-usb-host/target/debug/build/serde/a49b1408d02c6d46/out/libserde-a49b1408d02c6d46.rlib: /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/lib.rs /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/integer128.rs /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/mod.rs /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/de.rs /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/ser.rs /home/user/stockbot/firmware/rust/crates/stockbot-usb-host/target/debug/build/serde/582b6d9f3c3a4dbf/out/private.rs
+
+/home/user/stockbot/firmware/rust/crates/stockbot-usb-host/target/debug/build/serde/a49b1408d02c6d46/out/libserde-a49b1408d02c6d46.rmeta: /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/lib.rs /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/integer128.rs /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/mod.rs /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/de.rs /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/ser.rs /home/user/stockbot/firmware/rust/crates/stockbot-usb-host/target/debug/build/serde/582b6d9f3c3a4dbf/out/private.rs
+
+/root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/lib.rs:
+/root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/integer128.rs:
+/root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/mod.rs:
+/root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/de.rs:
+/root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/ser.rs:
+/home/user/stockbot/firmware/rust/crates/stockbot-usb-host/target/debug/build/serde/582b6d9f3c3a4dbf/out/private.rs:
+
+# env-dep:OUT_DIR=/home/user/stockbot/firmware/rust/crates/stockbot-usb-host/target/debug/build/serde/582b6d9f3c3a4dbf/out
