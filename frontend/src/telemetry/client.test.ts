@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { nth } from '@stockbot/shared/indexed';
 import {
   assetTotals,
   deliver,
@@ -146,13 +147,13 @@ describe('deliver', () => {
       firstPaint: true,
     }, fetchMock);
 
-    const pageBody = JSON.parse(String(fetchMock.mock.calls[0][1].body)) as Record<string, unknown>;
-    expect(pageBody.durationMs).toBe(1400);
-    expect(pageBody.jsTransferBytes).toBe(800);
-    expect(pageBody.cssResources).toBe(1);
+    const pageBody = JSON.parse(String(nth(nth(fetchMock.mock.calls, 0), 1).body)) as Record<string, unknown>;
+    expect(pageBody['durationMs']).toBe(1400);
+    expect(pageBody['jsTransferBytes']).toBe(800);
+    expect(pageBody['cssResources']).toBe(1);
     expect(JSON.stringify(pageBody)).not.toContain('barcode');
 
-    const apiBody = JSON.parse(String(fetchMock.mock.calls[1][1].body)) as { firstPaint?: boolean; route: string };
+    const apiBody = JSON.parse(String(nth(nth(fetchMock.mock.calls, 1), 1).body)) as { firstPaint?: boolean; route: string };
     expect(apiBody.route).toBe('/api/inventory');
     expect(apiBody.firstPaint).toBe(true);
   });

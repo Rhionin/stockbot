@@ -29,7 +29,7 @@ updates:
     # More direct packages than the other ecosystems, so majors can queue
     # without blocking the grouped minor/patch pull request.
     open-pull-requests-limit: 10
-    # @types/node majors track Node majors. frontend/.nvmrc is 24.
+    # @types/node majors track Node majors. frontend/.nvmrc is 26.
     ignore:
       - dependency-name: "@types/node"
         update-types:
@@ -42,23 +42,7 @@ updates:
           - minor
           - patch
 
-  - package-ecosystem: npm
-    directory: /mobile
-    schedule:
-      interval: weekly
-      day: tuesday
-      time: "07:00"
-      timezone: America/Denver
-    open-pull-requests-limit: 10
-    groups:
-      npm-minor-and-patch:
-        patterns:
-          - "*"
-        update-types:
-          - minor
-          - patch
-
-  # Dockerfiles: repo root (Dockerfile, Dockerfile.dev-sandbox) and the
+  # Dockerfiles: repo root (Dockerfile, Dockerfile.grocy-sync) and the
   # Cloud Agent image at .cursor/Dockerfile.
   - package-ecosystem: docker
     directories:
@@ -70,7 +54,7 @@ updates:
       time: "07:00"
       timezone: America/Denver
     open-pull-requests-limit: 5
-    # Node 24 is the LTS in frontend/.nvmrc and the production image.
+    # Node 26 is the LTS in frontend/.nvmrc and the production image.
     # Skip major tag bumps (odd current releases, and the next even LTS)
     # until that pin moves on purpose.
     ignore:

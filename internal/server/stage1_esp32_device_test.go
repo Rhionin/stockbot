@@ -83,14 +83,27 @@ func TestStage1ESP32ScannerBackend(t *testing.T) {
 	beat := c.call(http.MethodPost, "/api/device/heartbeat", map[string]any{
 		"version": "1.0.0", "bootId": "boot-esp", "uptimeS": 1, "queued": 0, "clockSynced": true,
 		"batteryPct": 88, "charging": true,
+		"diagnostics": []map[string]any{{"id":"boot-esp-reset_power_on","bootId":"boot-esp","code":"reset_power_on","uptimeS":0}},
 	}, app.EntryPublic, dev)
-	if beat.Code != http.StatusOK || !strings.Contains(beat.Body.String(), `"commitMode":"immediate"`) {
+	if beat.Code != http.StatusOK || !strings.Contains(beat.Body.String(), `"commitMode":"immediate"`) || !strings.Contains(beat.Body.String(), `"diagnosticsAccepted":true`) {
 		t.Fatalf("heartbeat %d %s", beat.Code, beat.Body.String())
 	}
+	duplicateBeat := c.call(http.MethodPost, "/api/device/heartbeat", map[string]any{
+		"version": "1.0.0", "bootId": "boot-esp", "uptimeS": 2, "queued": 0, "clockSynced": true,
+		"diagnostics": []map[string]any{{"id": "boot-esp-reset_power_on", "bootId": "boot-esp", "code": "reset_power_on", "uptimeS": 0}},
+	}, app.EntryPublic, dev)
+	if duplicateBeat.Code != http.StatusOK {
+		t.Fatalf("duplicate heartbeat %d %s", duplicateBeat.Code, duplicateBeat.Body.String())
+	}
 	devices := c.authed(http.MethodGet, "/api/devices", nil)
-	if devices.Code != http.StatusOK || !strings.Contains(devices.Body.String(), `"batteryPct":88`) || !strings.Contains(devices.Body.String(), `"charging":true`) {
+	if devices.Code != http.StatusOK || !strings.Contains(devices.Body.String(), `"batteryPct":88`) || !strings.Contains(devices.Body.String(), `"charging":true`) || !strings.Contains(devices.Body.String(), `"code":"reset_power_on"`) || strings.Count(devices.Body.String(), "boot-esp-reset_power_on") != 1 {
 		t.Fatalf("devices %d %s", devices.Code, devices.Body.String())
 	}
+	badDiagnostic := c.call(http.MethodPost, "/api/device/heartbeat", map[string]any{
+		"version":"1.0.0","bootId":"boot-esp","uptimeS":2,"queued":0,"clockSynced":true,
+		"diagnostics": []map[string]any{{"id":"sensitive","bootId":"boot-esp","code":"scan_barcode","uptimeS":1}},
+	}, app.EntryPublic, dev)
+	if badDiagnostic.Code != http.StatusBadRequest { t.Fatalf("unknown diagnostic code accepted: %d %s", badDiagnostic.Code,badDiagnostic.Body.String()) }
 
 	qr := c.call(http.MethodPost, "/api/device/scans", map[string]any{
 		"id": "qr-1", "barcode": "https://example.com/promo", "direction": "stock_out",

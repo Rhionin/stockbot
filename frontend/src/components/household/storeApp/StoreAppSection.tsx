@@ -4,11 +4,12 @@ import {
   Button,
   Group,
   Menu,
+  MenuItem,
   Skeleton,
   Stack,
   Text,
   Title,
-} from '@mantine/core';
+} from '@stockbot/ui/primitives';
 import {
   krogerAppAskAdminConnect,
   krogerAppCopy,
@@ -51,6 +52,8 @@ function isDisabled(response: KrogerAppGetResponse): response is { status: 'disa
   return 'status' in response && response.status === 'disabled';
 }
 
+const ROW_START_AGAIN_ID = 'store-app-row-start-again';
+
 export function StoreAppSection({
   householdId,
   householdName,
@@ -78,11 +81,10 @@ export function StoreAppSection({
   const [connectBusy, setConnectBusy] = useState(false);
   const [connectError, setConnectError] = useState('');
   const [rowRemovedNotice, setRowRemovedNotice] = useState(false);
-  const rowStartAgainRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!rowRemovedNotice) return;
-    requestAnimationFrame(() => rowStartAgainRef.current?.focus());
+    requestAnimationFrame(() => document.getElementById(ROW_START_AGAIN_ID)?.focus());
   }, [rowRemovedNotice]);
 
   const ctx = storeNameContext(linkedStoreName);
@@ -141,8 +143,8 @@ export function StoreAppSection({
     return (
       <section className="store-app-section" aria-labelledby="store-app-heading" aria-busy="true">
         <Title id="store-app-heading" order={3}>{krogerAppCopy.rowTitle}</Title>
-        <Skeleton height={44} mt="sm" aria-hidden />
-        <Skeleton height={20} mt="xs" width="80%" aria-hidden />
+        <Skeleton height={44} mt="sm" />
+        <Skeleton height={20} mt="xs" width="80%" />
       </section>
     );
   }
@@ -255,7 +257,7 @@ export function StoreAppSection({
     switch (status) {
       case 'not_set_up':
         return (
-          <Button className="store-app-touch-target store-app-touch-target-wide" onClick={() => openSetup(false)}>
+          <Button webHook="store-app-touch-target store-app-touch-target-wide" onPress={() => openSetup(false)}>
             {krogerAppCopy.rowSetUp}
           </Button>
         );
@@ -263,10 +265,10 @@ export function StoreAppSection({
         if (!canConnect || rowRemovedNotice) return null;
         return (
           <Button
-            className="store-app-touch-target store-app-touch-target-wide store-app-busy-button"
+            webHook="store-app-touch-target store-app-touch-target-wide store-app-busy-button"
             loading={connectBusy}
             aria-busy={connectBusy || undefined}
-            onClick={() => { void runConnect(); }}
+            onPress={() => { void runConnect(); }}
           >
             {krogerAppCopy.rowConnect}
           </Button>
@@ -275,10 +277,10 @@ export function StoreAppSection({
         if (!canConnect || rowRemovedNotice) return null;
         return (
           <Button
-            className="store-app-touch-target store-app-touch-target-wide store-app-busy-button"
+            webHook="store-app-touch-target store-app-touch-target-wide store-app-busy-button"
             loading={connectBusy}
             aria-busy={connectBusy || undefined}
-            onClick={() => { void runConnect(); }}
+            onPress={() => { void runConnect(); }}
           >
             {krogerAppConnectLabel(ctx, true)}
           </Button>
@@ -321,23 +323,19 @@ export function StoreAppSection({
       <Group justify="space-between" align="flex-start" wrap="nowrap">
         <Title id="store-app-heading" order={3}>{krogerAppCopy.rowTitle}</Title>
         {app?.configured && canManage && (
-          <Menu position="bottom-end" withinPortal>
-            <Menu.Target>
-              <ActionIcon
-                className="store-app-menu-trigger"
-                variant="subtle"
-                aria-label={krogerAppCopy.menuMore}
-              >
-                ⋯
+          <Menu
+            position="bottom-end"
+            target={(props) => (
+              <ActionIcon {...props} webHook="store-app-menu-trigger" variant="subtle" aria-label={krogerAppCopy.menuMore}>
+                <Text span aria-hidden>⋯</Text>
               </ActionIcon>
-            </Menu.Target>
-            <Menu.Dropdown>
-              <Menu.Item className="store-app-menu-item" onClick={() => openSetup(true, 6)}>{krogerAppCopy.menuReplace}</Menu.Item>
-              <Menu.Item className="store-app-menu-item" onClick={() => { void runTestAgain(); }} disabled={testBusy}>
-                {testBusy ? krogerAppCopy.testBusy : krogerAppCopy.menuTest}
-              </Menu.Item>
-              <Menu.Item className="store-app-menu-item" color="red" onClick={() => setRemoveOpen(true)}>{krogerAppCopy.menuRemove}</Menu.Item>
-            </Menu.Dropdown>
+            )}
+          >
+            <MenuItem webHook="store-app-menu-item" onPress={() => openSetup(true, 6)}>{krogerAppCopy.menuReplace}</MenuItem>
+            <MenuItem webHook="store-app-menu-item" onPress={() => { void runTestAgain(); }} disabled={testBusy}>
+              {testBusy ? krogerAppCopy.testBusy : krogerAppCopy.menuTest}
+            </MenuItem>
+            <MenuItem webHook="store-app-menu-item" color="red" onPress={() => setRemoveOpen(true)}>{krogerAppCopy.menuRemove}</MenuItem>
           </Menu>
         )}
       </Group>
@@ -345,7 +343,7 @@ export function StoreAppSection({
       {loadError !== '' && (
         <Stack gap="xs" mt="sm">
           <Text role="alert" c="red" size="sm">{krogerAppCopy.rowLoadFailed}</Text>
-          <Button className="store-app-touch-target store-app-touch-target-wide" variant="default" onClick={() => { void reload(); }}>
+          <Button webHook="store-app-touch-target store-app-touch-target-wide" variant="default" onPress={() => { void reload(); }}>
             {krogerAppCopy.tryAgain}
           </Button>
         </Stack>
@@ -354,26 +352,26 @@ export function StoreAppSection({
       {loadError === '' && app !== null && (
         <div className="store-app-row">
           <Stack gap={4} style={{ flex: 1 }}>
-            <Text className="store-app-row-title">{statusLabel()}</Text>
+            <Text webHook="store-app-row-title">{statusLabel()}</Text>
             <Text size="sm">{bodyCopy()}</Text>
             {showProductAccessNotes && app.productAccess === 'false' && (
-              <Text size="sm" className="store-app-note-unknown" role="status">
+              <Text size="sm" webHook="store-app-note-unknown" role="status">
                 {krogerAppRowNoChecks(ctx)}
               </Text>
             )}
             {showProductAccessNotes && app.productAccess === 'unknown' && canManage && (
               <Group gap="xs" align="flex-start" wrap="wrap" role="status">
-                <Text size="sm" className="store-app-note-unknown" aria-hidden>
+                <Text size="sm" webHook="store-app-note-unknown" aria-hidden>
                   ⚠
                 </Text>
-                <Text size="sm" className="store-app-note-unknown">{krogerAppNoteUnknown(ctx)}</Text>
+                <Text size="sm" webHook="store-app-note-unknown">{krogerAppNoteUnknown(ctx)}</Text>
                 <Button
                   variant="outline"
                   size="compact-sm"
-                  className="store-app-touch-target store-app-touch-target-wide"
+                  webHook="store-app-touch-target store-app-touch-target-wide"
                   loading={testBusy}
                   aria-busy={testBusy}
-                  onClick={() => { void runTestAgain(); }}
+                  onPress={() => { void runTestAgain(); }}
                 >
                   {krogerAppCopy.menuTest}
                 </Button>
@@ -383,10 +381,10 @@ export function StoreAppSection({
               <Stack gap="xs">
                 <Text role="status" size="sm">{krogerAppCopy.errRemoved}</Text>
                 <Button
-                  ref={rowStartAgainRef}
+                  id={ROW_START_AGAIN_ID}
                   variant="subtle"
-                  className="store-app-touch-target store-app-touch-target-wide"
-                  onClick={() => {
+                  webHook="store-app-touch-target store-app-touch-target-wide"
+                  onPress={() => {
                     setRowRemovedNotice(false);
                     openSetup(false, 1);
                   }}
@@ -403,7 +401,7 @@ export function StoreAppSection({
                 role={testNoticeAlert ? 'alert' : 'status'}
                 c={testNoticeAlert ? 'red' : undefined}
                 size="sm"
-                className={testNoticeAmber ? 'store-app-note-unknown' : undefined}
+                webHook={testNoticeAmber ? 'store-app-note-unknown' : undefined}
               >
                 {testNotice}
               </Text>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Stack, Table, Text, Title } from '@mantine/core';
+import { Stack, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Text, Title } from '@stockbot/ui/primitives';
 import { applyHttpResponse, inlineFailure, noticeForDisposition, notifyApiSuccess, raiseOfflineBanner, stockbotCode, unreachableFrom, unreadableResponse } from '@stockbot/shared/contract';
 
 interface LatencySnapshot {
@@ -82,26 +82,26 @@ const RouteTable = ({ rows, empty }: { rows: RouteTiming[]; empty: string }) => 
   }
   return (
     <Table horizontalSpacing="xs" verticalSpacing={4}>
-      <Table.Thead>
-        <Table.Tr>
-          <Table.Th>Route</Table.Th>
-          <Table.Th>Calls</Table.Th>
-          <Table.Th>p50</Table.Th>
-          <Table.Th>p95</Table.Th>
-          <Table.Th>Max</Table.Th>
-        </Table.Tr>
-      </Table.Thead>
-      <Table.Tbody>
+      <TableHead>
+        <TableRow>
+          <TableHeader>Route</TableHeader>
+          <TableHeader>Calls</TableHeader>
+          <TableHeader>p50</TableHeader>
+          <TableHeader>p95</TableHeader>
+          <TableHeader>Max</TableHeader>
+        </TableRow>
+      </TableHead>
+      <TableBody>
         {rows.map((row) => (
-          <Table.Tr key={row.route}>
-            <Table.Td>{row.route}</Table.Td>
-            <Table.Td>{row.calls}{row.errors ? ` (${row.errors} failed)` : ''}</Table.Td>
-            <Table.Td>{formatMs(row.latency.p50Ms)}</Table.Td>
-            <Table.Td>{formatMs(row.latency.p95Ms)}</Table.Td>
-            <Table.Td>{formatMs(row.latency.maxMs)}</Table.Td>
-          </Table.Tr>
+          <TableRow key={row.route}>
+            <TableCell>{row.route}</TableCell>
+            <TableCell>{row.calls}{row.errors ? ` (${row.errors} failed)` : ''}</TableCell>
+            <TableCell>{formatMs(row.latency.p50Ms)}</TableCell>
+            <TableCell>{formatMs(row.latency.p95Ms)}</TableCell>
+            <TableCell>{formatMs(row.latency.maxMs)}</TableCell>
+          </TableRow>
         ))}
-      </Table.Tbody>
+      </TableBody>
     </Table>
   );
 };

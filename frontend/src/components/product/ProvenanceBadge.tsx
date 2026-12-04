@@ -1,4 +1,4 @@
-import { Badge, Text } from '@mantine/core';
+import { Badge, Text } from '@stockbot/ui/primitives';
 import type { ExternalSource } from '@stockbot/shared/types';
 import { DATABASE_NAMES } from './databaseNames';
 

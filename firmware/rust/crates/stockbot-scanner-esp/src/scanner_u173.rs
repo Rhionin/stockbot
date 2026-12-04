@@ -16,6 +16,7 @@
 
 use esp_idf_svc::hal::delay::FreeRtos;
 use stockbot_scanner_core::i2c::I2cBus;
+use stockbot_scanner_core::diagnostics::{DiagnosticCode, FaultSignals};
 use stockbot_scanner_core::u173;
 use stockbot_scanner_core::{ScanLine, ScannerHal};
 
@@ -34,6 +35,7 @@ pub struct ScannerU173<B: I2cBus> {
     last_attempt_ms: Option<u64>,
     last_error_log_ms: Option<u64>,
     logged_no_1d_control: bool,
+    faults: FaultSignals,
 }
 
 impl<B: I2cBus> ScannerU173<B> {
@@ -46,8 +48,11 @@ impl<B: I2cBus> ScannerU173<B> {
             last_attempt_ms: None,
             last_error_log_ms: None,
             logged_no_1d_control: false,
+            faults: FaultSignals::default(),
         }
     }
+
+    pub fn set_fault_signals(&mut self, faults: FaultSignals) { self.faults = faults; }
 
     /// Logs at most once per [`ERROR_LOG_INTERVAL_MS`].
     fn warn_rate_limited(&mut self, now_ms: u64, what: &str) {
@@ -68,11 +73,13 @@ impl<B: I2cBus> ScannerU173<B> {
                 log::info!("scanner: U173 ready (firmware {version})");
                 self.present = true;
                 if self.want_decoding && u173::set_decoding(&mut self.bus, true).is_err() {
+                    self.faults.raise(DiagnosticCode::ScannerI2c);
                     self.present = false;
                     log::error!("scanner: U173 did not accept the trigger after setup");
                 }
             }
             Err(_) => {
+                self.faults.raise(DiagnosticCode::ScannerI2c);
                 self.present = false;
                 log::error!("scanner: U173 not found on the Grove I2C bus; will retry");
             }
@@ -108,6 +115,7 @@ impl<B: I2cBus> ScannerHal for ScannerU173<B> {
             }),
             Ok(None) => {}
             Err(_) => {
+                self.faults.raise(DiagnosticCode::ScannerI2c);
                 self.present = false;
                 self.last_attempt_ms = Some(now_ms);
                 self.warn_rate_limited(now_ms, "U173 read failed; will retry setup");
@@ -127,6 +135,7 @@ impl<B: I2cBus> ScannerHal for ScannerU173<B> {
         self.want_decoding = enabled;
         self.serial.set_continuous_mode(enabled);
         if self.present && u173::set_decoding(&mut self.bus, enabled).is_err() {
+            self.faults.raise(DiagnosticCode::ScannerI2c);
             self.present = false;
             log::warn!("scanner: U173 did not accept the trigger; will retry setup");
         }

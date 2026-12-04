@@ -12,6 +12,7 @@ struct FakeBus {
     /// Every transaction fails once this many have succeeded.
     fail_after: Option<usize>,
     transactions: usize,
+    fail_once_at: Option<usize>,
 }
 
 impl FakeBus {
@@ -21,16 +22,50 @@ impl FakeBus {
             writes: Vec::new(),
             fail_after: None,
             transactions: 0,
+            fail_once_at: None,
         }
     }
 
     fn gate(&mut self) -> Result<(), I2cError> {
+        if self.fail_once_at == Some(self.transactions) {
+            self.fail_once_at = None;
+            return Err(I2cError);
+        }
         if self.fail_after.is_some_and(|n| self.transactions >= n) {
             return Err(I2cError);
         }
         self.transactions += 1;
         Ok(())
     }
+}
+
+#[test]
+fn begin_retries_initial_and_partial_initialization_failures() {
+    for failure in [0, 10] {
+        let mut bus = FakeBus::filled(0);
+        bus.regs[0] = 0x50;
+        bus.regs[1] = 0x20;
+        bus.fail_once_at = Some(failure);
+        let mut waits = 0;
+        assert!(m5pm1::begin_with_retry(&mut bus, || waits += 1)
+            .unwrap()
+            .device_id_matches());
+        assert_eq!(waits, 1);
+        assert_eq!(bus.regs[0x11] & GPIO2, GPIO2, "LCD power is enabled");
+        assert_eq!(bus.regs[0x11] & GPIO3, 0, "amplifier starts off");
+    }
+}
+
+#[test]
+fn begin_stops_after_three_failed_attempts() {
+    let mut bus = FakeBus::filled(0);
+    bus.fail_after = Some(0);
+    let mut waits = 0;
+    assert_eq!(
+        m5pm1::begin_with_retry(&mut bus, || waits += 1),
+        Err(I2cError)
+    );
+    assert_eq!(waits, 2);
 }
 
 impl I2cBus for FakeBus {

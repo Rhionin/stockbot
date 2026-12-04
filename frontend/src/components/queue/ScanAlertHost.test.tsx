@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { nth } from '@stockbot/shared/indexed';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import type { ProcessingFailure, ScanEntry } from '@stockbot/shared/types';
@@ -82,7 +83,7 @@ describe('ScanAlertHost', () => {
         </Routes>
       </MemoryRouter>,
     );
-    return FakeEventSource.instances[0];
+    return nth(FakeEventSource.instances, 0);
   };
 
   it('does not ask for permission and notifies immediately for a failure and an unrecognized product', () => {

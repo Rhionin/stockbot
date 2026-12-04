@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Alert, Button, Group, Radio, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Alert, Button, Group, Radio, RadioGroup, Stack, Text, TextInput, Title } from '@stockbot/ui/primitives';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   HOUSEHOLD_DELETE_SENTENCE,
@@ -118,7 +118,7 @@ export function HouseholdPage() {
     }
     const params = new URLSearchParams(searchParams);
     params.delete('kroger');
-    navigate({ pathname: '/household', search: params.toString() }, { replace: true });
+    void navigate({ pathname: '/household', search: params.toString() }, { replace: true });
   }, [searchParams, navigate, isOwner, linkedStoreName]);
 
   const displayedHouseholdName = nameDraft ?? household?.name ?? active?.name ?? '';
@@ -311,7 +311,7 @@ export function HouseholdPage() {
   };
 
   return (
-    <Stack className="household-page" gap="lg">
+    <Stack webHook="household-page" gap="lg">
       <Title order={2}>{household?.name ?? active?.name ?? 'Household'}</Title>
       <section aria-labelledby="household-name-heading">
         <Title id="household-name-heading" order={3}>Household name</Title>
@@ -322,11 +322,11 @@ export function HouseholdPage() {
                 label="Household name"
                 aria-label="Household name"
                 value={displayedHouseholdName}
-                onChange={(event) => setNameDraft(event.currentTarget.value)}
+                onChangeText={setNameDraft}
                 disabled={renameLoading}
                 style={{ flex: 1, minWidth: '12rem' }}
               />
-              <Button type="submit" loading={renameLoading}>Save name</Button>
+              <Button submit loading={renameLoading}>Save name</Button>
               {renameNotice !== '' && <Text role="status">{renameNotice}</Text>}
               {renameError !== '' && <Text role="alert" c="red">{renameError}</Text>}
             </Group>
@@ -349,7 +349,7 @@ export function HouseholdPage() {
               {memberResetUrls[member.userId] && (
                 <Group gap="xs" wrap="wrap">
                   <Text role="status">Reset link for {member.email}: {memberResetUrls[member.userId]}</Text>
-                  <Button size="compact-sm" variant="default" onClick={() => copyLink(memberResetUrls[member.userId] ?? '')}>
+                  <Button size="compact-sm" variant="default" onPress={() => copyLink(memberResetUrls[member.userId] ?? '')}>
                     Copy link
                   </Button>
                 </Group>
@@ -361,7 +361,7 @@ export function HouseholdPage() {
                     variant="default"
                     disabled={memberRowBusy(member.userId)}
                     loading={memberActionLoading(member.userId, 'role')}
-                    onClick={() => {
+                    onPress={() => {
                       void runMemberAction(member.userId, 'role', () =>
                         changeMemberRole(householdId, member.userId, member.role === 'owner' ? 'member' : 'owner').then(() => undefined),
                       );
@@ -374,7 +374,7 @@ export function HouseholdPage() {
                     variant="default"
                     disabled={memberRowBusy(member.userId)}
                     loading={memberActionLoading(member.userId, 'remove')}
-                    onClick={() => {
+                    onPress={() => {
                       void runMemberAction(member.userId, 'remove', () => removeMember(householdId, member.userId).then(() => undefined));
                     }}
                   >
@@ -385,7 +385,7 @@ export function HouseholdPage() {
                     variant="subtle"
                     disabled={memberRowBusy(member.userId)}
                     loading={memberActionLoading(member.userId, 'reset')}
-                    onClick={() => { void resetMemberLink(member); }}
+                    onPress={() => { void resetMemberLink(member); }}
                   >
                     Reset link
                   </Button>
@@ -402,20 +402,20 @@ export function HouseholdPage() {
         <form aria-label="Create invite" onSubmit={(event) => { void create(event); }}>
           <Group align="flex-end">
             {owner && (
-              <Radio.Group label="Role" value={inviteRole} onChange={(value) => setInviteRole(value as 'member' | 'owner')}>
+              <RadioGroup label="Role" value={inviteRole} onChange={(value) => setInviteRole(value as 'member' | 'owner')}>
                 <Group mt="xs">
                   <Radio value="member" label="Member" />
                   <Radio value="owner" label="Owner" />
                 </Group>
-              </Radio.Group>
+              </RadioGroup>
             )}
-            <Button type="submit" loading={inviteLoading}>Create invite</Button>
+            <Button submit loading={inviteLoading}>Create invite</Button>
           </Group>
         </form>
         {createdInviteUrl !== '' && (
           <Group gap="xs" mt="sm" wrap="wrap">
             <Text role="status">Invite link: {createdInviteUrl}</Text>
-            <Button size="compact-sm" variant="default" onClick={() => copyLink(createdInviteUrl)}>
+            <Button size="compact-sm" variant="default" onPress={() => copyLink(createdInviteUrl)}>
               Copy link
             </Button>
           </Group>
@@ -431,7 +431,7 @@ export function HouseholdPage() {
                   size="compact-sm"
                   variant="default"
                   loading={revokingInviteId === invite.id}
-                  onClick={() => { void revoke(invite.id); }}
+                  onPress={() => { void revoke(invite.id); }}
                 >
                   Revoke invite
                 </Button>
@@ -470,7 +470,7 @@ export function HouseholdPage() {
           {exportError !== '' && <Alert color="red" variant="light" role="alert">{exportError}</Alert>}
           {exportNotice !== '' && <Alert color="teal" variant="light" role="status">{exportNotice}</Alert>}
           <Group>
-            <Button loading={exporting} onClick={() => { void exportHousehold(); }}>Export household</Button>
+            <Button loading={exporting} onPress={() => { void exportHousehold(); }}>Export household</Button>
           </Group>
           {(exportLinks?.jsonUrl || exportLinks?.csvUrl) && (
             <Group gap="md">
@@ -492,7 +492,7 @@ export function HouseholdPage() {
             />
           </label>
           {household?.deletedAt ? (
-            <Button onClick={() => {
+            <Button onPress={() => {
               void restoreHousehold(household.id)
                 .then((restored) => {
                   setHousehold(restored);
@@ -509,9 +509,9 @@ export function HouseholdPage() {
               <TextInput
                 label={`Type ${household?.name ?? 'the household name'} to delete`}
                 value={deleteName}
-                onChange={(event) => setDeleteName(event.currentTarget.value)}
+                onChangeText={setDeleteName}
               />
-              <Button type="submit" color="red" mt="sm">Delete household</Button>
+              <Button submit color="red" mt="sm">Delete household</Button>
             </form>
           )}
         </section>
@@ -524,16 +524,16 @@ export function HouseholdPage() {
           <TextInput
             label={`Type ${auth?.user?.email ?? 'your email'} to delete the account`}
             value={accountEmail}
-            onChange={(event) => setAccountEmail(event.currentTarget.value)}
+            onChangeText={setAccountEmail}
           />
-          <Button type="submit" color="red" mt="sm">Delete account</Button>
+          <Button submit color="red" mt="sm">Delete account</Button>
         </form>
       </section>
 
       <section aria-labelledby="other-households-heading">
         <Title id="other-households-heading" order={3}>Other households</Title>
         <Text>Switch between households or start a new one.</Text>
-        <Button variant="default" mt="sm" onClick={() => navigate('/households')}>
+        <Button variant="default" mt="sm" onPress={() => navigate('/households')}>
           Switch or add a household
         </Button>
       </section>

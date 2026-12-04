@@ -140,7 +140,7 @@
 
 /* A list row should not stretch from one bezel to the other. Reading pages
    (settings, a single suggestion, a group) stay in one centered column.
-   List pages opt into .page-wide and spend extra width on .card-grid. */
+   List pages opt into page-wide and spend extra width on .card-grid. */
 .page-frame {
   width: 100%;
   min-width: 0;
@@ -149,19 +149,20 @@
   flex-direction: column;
 }
 
-.app-shell:has(.scan-page) .page-frame {
+.app-shell:has(:is(.scan-page, [data-ui~='scan-page'])) .page-frame {
   flex: 1 1 auto;
   min-height: 0;
   overflow: hidden;
 }
 
-.page-frame:not(:has(.page-wide)):not(:has(.scan-page)) {
+.page-frame:not(:has(:is(.page-wide, [data-ui~='page-wide']))):not(:has(:is(.scan-page, [data-ui~='scan-page']))) {
   width: min(100%, 46rem);
   margin-inline: auto;
   align-self: center;
 }
 
-.page-cluster {
+:is(.page-cluster, [data-ui~='page-cluster']),
+[data-ui~='page-cluster'] {
   width: min(100%, 42rem);
   max-width: 100%;
 }
@@ -174,13 +175,13 @@
 }
 
 @media (min-width: 48em) {
-  .app-shell:not(:has(.page-wide)):not(:has(.scan-page)) .app-header {
+  .app-shell:not(:has(:is(.page-wide, [data-ui~='page-wide']))):not(:has(:is(.scan-page, [data-ui~='scan-page']))) .app-header {
     width: min(100%, 46rem);
     margin-inline: auto;
   }
 }
 
-.group-select-bar {
+[data-ui~='group-select-bar'] {
   position: sticky;
   bottom: 0;
   z-index: 5;
@@ -405,7 +406,7 @@ a.group-row {
   row-gap: 0.35rem;
 }
 
-.shopping-toolbar:has(.provision-notices) {
+.shopping-toolbar:has(:is(.provision-notices, [data-ui~='provision-notices'])) {
   grid-template-areas:
     "title fill send"
     "hint hint hint"
@@ -413,14 +414,14 @@ a.group-row {
 }
 
 /* A blocked Send hint sits right under the Send hint, above the result panel. */
-.shopping-toolbar:has(.provision-blocked-send-hint) {
+.shopping-toolbar:has(:is(.provision-blocked-send-hint, [data-ui~='provision-blocked-send-hint'])) {
   grid-template-areas:
     "title fill send"
     "hint hint hint"
     "blocked blocked blocked";
 }
 
-.shopping-toolbar:has(.provision-blocked-send-hint):has(.provision-notices) {
+.shopping-toolbar:has(:is(.provision-blocked-send-hint, [data-ui~='provision-blocked-send-hint'])):has(:is(.provision-notices, [data-ui~='provision-notices'])) {
   grid-template-areas:
     "title fill send"
     "hint hint hint"
@@ -428,14 +429,14 @@ a.group-row {
     "notices notices notices";
 }
 
-.shopping-toolbar .provision-blocked-send-hint {
+.shopping-toolbar :is(.provision-blocked-send-hint, [data-ui~='provision-blocked-send-hint']) {
   grid-area: blocked;
   justify-self: end;
   margin: 0;
   text-align: right;
 }
 
-.shopping-toolbar-title {
+:is(.shopping-toolbar-title, [data-ui~='shopping-toolbar-title']) {
   grid-area: title;
   margin: 0;
 }
@@ -445,66 +446,66 @@ a.group-row {
   display: contents;
 }
 
-.shopping-toolbar .shopping-fill,
-.shopping-toolbar .shopping-send {
-  width: 100%;
+.shopping-toolbar :is(.shopping-fill, [data-ui~='shopping-fill']),
+.shopping-toolbar :is(.shopping-send, [data-ui~='shopping-send']) {
+  width: 100% !important;
 }
 
-.shopping-toolbar .shopping-fill {
+.shopping-toolbar :is(.shopping-fill, [data-ui~='shopping-fill']) {
   grid-area: fill;
 }
 
-.shopping-toolbar .shopping-send {
+.shopping-toolbar :is(.shopping-send, [data-ui~='shopping-send']) {
   grid-area: send;
 }
 
-.shopping-toolbar .shopping-send-hint {
+.shopping-toolbar :is(.shopping-send-hint, [data-ui~='shopping-send-hint']) {
   grid-area: hint;
   justify-self: end;
-  margin: 0;
+  margin: 0 !important;
   text-align: right;
 }
 
-.shopping-toolbar .provision-notices {
+.shopping-toolbar :is(.provision-notices, [data-ui~='provision-notices']) {
   grid-area: notices;
 }
 
-.provision-result-panel {
-  width: 100%;
+:is(.provision-result-panel, [data-ui~='provision-result-panel']) {
+  width: 100% !important;
 }
 
-.provision-result-item {
+:is(.provision-result-item, [data-ui~='provision-result-item']) {
   max-width: 320px;
   overflow-wrap: anywhere;
 }
 
-.provision-result-dismiss,
-.provision-result-action,
-.shopping-toolbar .shopping-fill,
-.shopping-toolbar .shopping-send {
-  min-width: 44px;
-  min-height: 44px;
+:is(.provision-result-dismiss, [data-ui~='provision-result-dismiss']),
+:is(.provision-result-action, [data-ui~='provision-result-action']),
+.shopping-toolbar :is(.shopping-fill, [data-ui~='shopping-fill']),
+.shopping-toolbar :is(.shopping-send, [data-ui~='shopping-send']) {
+  min-width: 44px !important;
+  min-height: 44px !important;
 }
 
-.provision-result-link {
+:is(.provision-result-link, [data-ui~='provision-result-link']) {
   display: inline-flex;
   align-items: center;
-  align-self: flex-start;
-  min-height: 44px;
+  align-self: flex-start !important;
+  min-height: 44px !important;
 }
 
-.provision-check-marked {
+:is(.provision-check-marked, [data-ui~='provision-check-marked']) {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
   /* Same height with Undo, the save spinner, or neither, so the row does not jump. */
-  min-height: 44px;
+  min-height: 44px !important;
 }
 
-.provision-row-saving-spinner {
-  flex: none;
-  width: 1rem;
-  height: 1rem;
+:is(.provision-row-saving-spinner, [data-ui~='provision-row-saving-spinner']) {
+  flex: none !important;
+  width: 1rem !important;
+  height: 1rem !important;
 }
 
 .provision-check-row:focus {
@@ -518,13 +519,13 @@ a.group-row {
 }
 
 @media (max-width: 22.499em) {
-  .provider-start-new-cart {
+  [data-ui~='provider-start-new-cart'] {
     width: 100%;
   }
 }
 
-.shopping-row-remove.mantine-Button-root {
-  --button-color: var(--mantine-color-red-light-color);
+[data-ui~='shopping-row-remove'] {
+  --ui-button-color: var(--mantine-color-red-light-color);
 }
 
 @media (max-width: 47.99em) {
@@ -537,7 +538,7 @@ a.group-row {
       "hint hint";
   }
 
-  .shopping-toolbar:has(.provision-notices) {
+  .shopping-toolbar:has(:is(.provision-notices, [data-ui~='provision-notices'])) {
     grid-template-areas:
       "title title"
       "fill send"
@@ -545,7 +546,7 @@ a.group-row {
       "notices notices";
   }
 
-  .shopping-toolbar:has(.provision-blocked-send-hint) {
+  .shopping-toolbar:has(:is(.provision-blocked-send-hint, [data-ui~='provision-blocked-send-hint'])) {
     grid-template-areas:
       "title title"
       "fill send"
@@ -553,7 +554,7 @@ a.group-row {
       "blocked blocked";
   }
 
-  .shopping-toolbar:has(.provision-blocked-send-hint):has(.provision-notices) {
+  .shopping-toolbar:has(:is(.provision-blocked-send-hint, [data-ui~='provision-blocked-send-hint'])):has(:is(.provision-notices, [data-ui~='provision-notices'])) {
     grid-template-areas:
       "title title"
       "fill send"
@@ -574,7 +575,7 @@ a.group-row {
       "hint";
   }
 
-  .shopping-toolbar:has(.provision-notices) {
+  .shopping-toolbar:has(:is(.provision-notices, [data-ui~='provision-notices'])) {
     grid-template-areas:
       "title"
       "fill"
@@ -583,7 +584,7 @@ a.group-row {
       "notices";
   }
 
-  .shopping-toolbar:has(.provision-blocked-send-hint) {
+  .shopping-toolbar:has(:is(.provision-blocked-send-hint, [data-ui~='provision-blocked-send-hint'])) {
     grid-template-areas:
       "title"
       "fill"
@@ -592,7 +593,7 @@ a.group-row {
       "blocked";
   }
 
-  .shopping-toolbar:has(.provision-blocked-send-hint):has(.provision-notices) {
+  .shopping-toolbar:has(:is(.provision-blocked-send-hint, [data-ui~='provision-blocked-send-hint'])):has(:is(.provision-notices, [data-ui~='provision-notices'])) {
     grid-template-areas:
       "title"
       "fill"
@@ -602,16 +603,22 @@ a.group-row {
       "notices";
   }
 
-  .shopping-toolbar .shopping-send-hint,
-  .shopping-toolbar .provision-blocked-send-hint {
+  .shopping-toolbar :is(.shopping-send-hint, [data-ui~='shopping-send-hint']),
+  .shopping-toolbar :is(.provision-blocked-send-hint, [data-ui~='provision-blocked-send-hint']) {
     justify-self: stretch;
     text-align: left;
   }
 
-  .shopping-toolbar .shopping-fill .mantine-Button-label,
-  .shopping-toolbar .shopping-send .mantine-Button-label {
-    white-space: normal;
-    text-align: center;
+  .shopping-toolbar :is([data-ui~='shopping-fill'], [data-ui~='shopping-send']) {
+    height: auto !important;
+    padding-block: 10px !important;
+  }
+
+  .shopping-toolbar :is([data-ui~='shopping-fill'], [data-ui~='shopping-send']) [data-ui-label] {
+    height: auto !important;
+    line-height: 1.25 !important;
+    white-space: normal !important;
+    text-align: center !important;
   }
 }
 
@@ -620,8 +627,8 @@ a.group-row {
 }
 
 @media (min-width: 48em) and (max-width: 99.99em) {
-  .shopping-entries {
-    min-width: 680px;
+  :is(.shopping-entries, [data-ui~='shopping-entries']) {
+    min-width: 680px !important;
   }
 
   .shopping-entries-scroll {
@@ -636,42 +643,42 @@ a.group-row {
     overflow: visible;
   }
 
-  .shopping-entries {
-    display: block;
-    min-width: 0;
+  :is(.shopping-entries, [data-ui~='shopping-entries']) {
+    display: block !important;
+    min-width: 0 !important;
   }
 
-  .shopping-entries thead {
-    display: none;
+  :is(.shopping-entries, [data-ui~='shopping-entries']) thead {
+    display: none !important;
   }
 
-  .shopping-entries tbody {
-    display: grid;
+  :is(.shopping-entries, [data-ui~='shopping-entries']) tbody {
+    display: grid !important;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 32rem), 1fr));
     gap: 12px;
     align-items: start;
   }
 
-  .shopping-entries tr {
-    display: block;
-    margin: 0;
-    padding: 8px 10px;
-    border: 1px solid var(--border);
+  :is(.shopping-entries, [data-ui~='shopping-entries']) tr {
+    display: block !important;
+    margin: 0 !important;
+    padding: 8px 10px !important;
+    border: 1px solid var(--border) !important;
     border-radius: 12px;
   }
 
-  .shopping-entries td {
-    display: block;
-    width: auto;
-    min-width: 0;
-    border: 0;
-    padding: 4px 0;
+  :is(.shopping-entries, [data-ui~='shopping-entries']) td {
+    display: block !important;
+    width: auto !important;
+    min-width: 0 !important;
+    border: 0 !important;
+    padding: 4px 0 !important;
     background: transparent;
   }
 
-  .shopping-entries td[data-label]::before {
+  :is(.shopping-entries, [data-ui~='shopping-entries']) td[data-label]::before {
     content: attr(data-label);
-    display: block;
+    display: block !important;
     margin-bottom: 2px;
     font-size: 0.7rem;
     font-weight: 650;
@@ -686,35 +693,35 @@ a.group-row {
     overflow: visible;
   }
 
-  .shopping-entries thead {
-    display: none;
+  :is(.shopping-entries, [data-ui~='shopping-entries']) thead {
+    display: none !important;
   }
 
-  .shopping-entries,
-  .shopping-entries tbody,
-  .shopping-entries tr,
-  .shopping-entries td {
-    display: block;
-    width: auto;
-    min-width: 0;
+  :is(.shopping-entries, [data-ui~='shopping-entries']),
+  :is(.shopping-entries, [data-ui~='shopping-entries']) tbody,
+  :is(.shopping-entries, [data-ui~='shopping-entries']) tr,
+  :is(.shopping-entries, [data-ui~='shopping-entries']) td {
+    display: block !important;
+    width: auto !important;
+    min-width: 0 !important;
   }
 
-  .shopping-entries tr {
+  :is(.shopping-entries, [data-ui~='shopping-entries']) tr {
     margin-bottom: 10px;
-    padding: 8px 10px;
-    border: 1px solid var(--border);
+    padding: 8px 10px !important;
+    border: 1px solid var(--border) !important;
     border-radius: 12px;
   }
 
-  .shopping-entries td {
-    border: 0;
-    padding: 4px 0;
+  :is(.shopping-entries, [data-ui~='shopping-entries']) td {
+    border: 0 !important;
+    padding: 4px 0 !important;
     background: transparent;
   }
 
-  .shopping-entries td[data-label]::before {
+  :is(.shopping-entries, [data-ui~='shopping-entries']) td[data-label]::before {
     content: attr(data-label);
-    display: block;
+    display: block !important;
     margin-bottom: 2px;
     font-size: 0.7rem;
     font-weight: 650;
@@ -837,40 +844,12 @@ button.rule-badge-button {
   min-height: 32px;
 }
 
-.zero-for-trip-nudge-button.mantine-Button-root,
 .zero-for-trip-change-amount.mantine-Button-root {
   min-height: 44px;
 }
 
-.zero-for-trip-nudge-button.mantine-Button-root {
-  min-width: 7.5rem;
-}
-
-.zero-for-trip-nudge-button-label {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 5.5rem;
-}
-
-.zero-for-trip-nudge {
-  align-items: flex-start;
-}
-
-.zero-for-trip-nudge-prompt {
-  flex: 1 1 12rem;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.shopping-not-on-list-toggle.mantine-Button-root {
-  min-height: 44px;
-}
-
-.zero-for-trip-nudge-error {
-  flex: 1 1 12rem;
-  max-width: min(100%, 14rem);
-  overflow-wrap: anywhere;
+[data-ui~='shopping-not-on-list-toggle'] {
+  min-height: 44px !important;
 }
 
 .shopping-not-on-list {

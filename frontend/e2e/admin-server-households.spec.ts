@@ -2,6 +2,18 @@ import { expect, test, type Locator, type Page, type TestInfo } from '@playwrigh
 import { assertSectionsWithinViewport, assertVisibleControlsWithinViewport } from './helpers'
 import { install, resetStage, stage } from './householdStageFixtures'
 
+// The invite page renders the shared controls and the Households page still
+// renders Mantine's. These selectors name each control's parts in either one.
+const PASSWORD_FIELD = ":is(.mantine-PasswordInput-input, [data-ui~='password-field'])"
+const PASSWORD_TOGGLE = "[aria-label='Toggle password visibility']"
+const RADIO_ROOT = ":is(.mantine-Radio-root, [data-ui~='radio-root'])"
+const RADIO_BODY = ":is(.mantine-Radio-body, [data-ui~='radio-row'])"
+const RADIO_CIRCLE = ":is(.mantine-Radio-inner, [role='radio'])"
+const RADIO_LABEL = ":is(.mantine-Radio-label, [data-ui~='radio-label'])"
+const RADIO_INPUT = ":is(input[type='radio'], [role='radio'])"
+const RADIO_GROUP = ":is(.mantine-RadioGroup-root, [data-ui~='radio-group'])"
+
+
 const MIN_TOUCH_TARGET_CSS_PX = 44
 const TOUCH_TARGET_FLOAT_EPS = 0.01
 // Master pins are measured in local Chromium; Linux CI subpixel and font metrics differ slightly.
@@ -133,9 +145,9 @@ async function assertInviteInputCornersFocus(page: Page) {
     }
   }
   const passwordInput = page.getByRole('textbox', { name: 'Password', exact: true })
-  const toggle = page.locator('.invite-accept-password-toggle')
+  const toggle = page.locator(PASSWORD_TOGGLE)
   await expect(passwordInput).toBeVisible()
-  const passwordBox = await page.locator('.invite-accept-page .mantine-PasswordInput-input').boundingBox()
+  const passwordBox = await page.locator(`.invite-accept-page ${PASSWORD_FIELD}`).boundingBox()
   expect(passwordBox).not.toBeNull()
   const leftCorners = [
     [passwordBox!.x + inset, passwordBox!.y + inset],
@@ -165,8 +177,8 @@ async function assertInviteInputCornersFocus(page: Page) {
 }
 
 async function assertPasswordToggleInsideField(page: Page) {
-  const field = page.locator('.invite-accept-page .mantine-PasswordInput-input')
-  const toggle = page.locator('.invite-accept-password-toggle')
+  const field = page.locator(`.invite-accept-page ${PASSWORD_FIELD}`)
+  const toggle = page.locator(PASSWORD_TOGGLE)
   const fieldBox = await field.boundingBox()
   const button = await toggle.boundingBox()
   expect(fieldBox).not.toBeNull()
@@ -177,15 +189,15 @@ async function assertPasswordToggleInsideField(page: Page) {
 
 /** Row taps at circle, label text, and body left/right edges must select that option. */
 async function assertRadioRowTapPoints(page: Page, rootSelector: string, label: string) {
-  const row = page.locator(`${rootSelector} .mantine-Radio-root`, { hasText: label })
-  const bodyBox = await row.locator('.mantine-Radio-body').boundingBox()
-  const circle = await row.locator('.mantine-Radio-inner').boundingBox()
-  const labelBox = await row.locator('.mantine-Radio-label').boundingBox()
+  const row = page.locator(`${rootSelector} ${RADIO_ROOT}`, { hasText: label })
+  const bodyBox = await row.locator(RADIO_BODY).boundingBox()
+  const circle = await row.locator(RADIO_CIRCLE).boundingBox()
+  const labelBox = await row.locator(RADIO_LABEL).boundingBox()
   expect(bodyBox).not.toBeNull()
   expect(circle).not.toBeNull()
   expect(labelBox).not.toBeNull()
   // The label text must start clear of the circle, not under it.
-  const textLeft = await row.locator('.mantine-Radio-label').evaluate((el) => {
+  const textLeft = await row.locator(RADIO_LABEL).evaluate((el) => {
     const range = document.createRange()
     range.selectNodeContents(el)
     return range.getBoundingClientRect().left
@@ -205,17 +217,17 @@ async function assertRadioRowTapPoints(page: Page, rootSelector: string, label: 
     [bodyBox!.x + inset, bodyBox!.y + bodyBox!.height - inset],
     [bodyBox!.x + bodyBox!.width - inset, bodyBox!.y + bodyBox!.height - inset],
   ] as const
-  const other = page.locator(`${rootSelector} .mantine-Radio-root`).filter({ hasNotText: label }).first()
+  const other = page.locator(`${rootSelector} ${RADIO_ROOT}`).filter({ hasNotText: label }).first()
   for (const [x, y] of tapPoints) {
     // Reset to another option first so a dead tap cannot pass on the previous selection.
-    await other.locator('input[type="radio"]').click()
+    await other.locator(RADIO_INPUT).click()
     await page.mouse.click(x, y)
-    await expect(row.locator('input[type="radio"]')).toBeChecked()
+    await expect(row.locator(RADIO_INPUT)).toBeChecked()
   }
 }
 
 async function assertRadioRowsDoNotOverlap(page: Page, rootSelector: string) {
-  const bodies = page.locator(`${rootSelector} .mantine-Radio-body`)
+  const bodies = page.locator(`${rootSelector} ${RADIO_BODY}`)
   const count = await bodies.count()
   const tops: number[] = []
   const bottoms: number[] = []
@@ -233,22 +245,22 @@ async function assertRadioRowsDoNotOverlap(page: Page, rootSelector: string) {
 async function assertRadioRowsAt125Percent(page: Page, rootSelector: string) {
   await page.addStyleTag({ content: 'html { font-size: 125% !important; }' })
   await assertRadioRowsDoNotOverlap(page, rootSelector)
-  const bodies = page.locator(`${rootSelector} .mantine-Radio-body`)
+  const bodies = page.locator(`${rootSelector} ${RADIO_BODY}`)
   const count = await bodies.count()
   for (let index = 0; index < count; index += 1) {
     const body = bodies.nth(index)
     const box = await body.boundingBox()
     expect(box).not.toBeNull()
     expect(touchTargetDimensionMeetsMinimum(box!.height)).toBe(true)
-    const label = body.locator('.mantine-Radio-label')
+    const label = body.locator(RADIO_LABEL)
     await expect(label.evaluate((el) => el.scrollHeight <= el.clientHeight + 0.5)).resolves.toBe(true)
   }
 }
 
 async function assertRadioRowTouchTarget(page: Page, rootSelector: string, label: string) {
-  const row = page.locator(`${rootSelector} .mantine-Radio-root`, { hasText: label })
-  const body = row.locator('.mantine-Radio-body')
-  const field = page.locator(`${rootSelector} .mantine-RadioGroup-root`).first()
+  const row = page.locator(`${rootSelector} ${RADIO_ROOT}`, { hasText: label })
+  const body = row.locator(RADIO_BODY)
+  const field = page.locator(`${rootSelector} ${RADIO_GROUP}`).first()
   const bodyBox = await body.boundingBox()
   const fieldBox = await field.boundingBox()
   expect(bodyBox).not.toBeNull()
@@ -260,26 +272,33 @@ async function assertRadioRowTouchTarget(page: Page, rootSelector: string, label
 }
 
 async function assertHouseholdSwitcherEllipsis(page: Page, fullName: string) {
-  const switcher = page.locator('.app-header .household-switch .mantine-Select-input')
+  const switcher = page.locator(".app-header [data-ui~='household-switch'] select")
   await expect(switcher).toBeVisible()
   const combobox = page.getByRole('combobox', { name: 'Household' })
   await expect(combobox).toBeVisible()
   await expect(combobox).toHaveAccessibleName('Household')
-  await expect(combobox).toHaveValue(fullName)
+  await expect(combobox.locator('option:checked')).toHaveText(fullName)
   await expect(combobox).not.toHaveAttribute('aria-valuetext')
   await expect(switcher).toHaveAttribute('title', fullName)
+  // A native select cuts a long name off inside its own box: the name is wider than
+  // the field, and the field stays inside the header.
   await expect(switcher.evaluate((el) => {
     const style = getComputedStyle(el)
-    return el.scrollWidth > el.clientWidth + 0.5 && style.textOverflow === 'ellipsis'
+    const canvas = document.createElement('canvas').getContext('2d')!
+    canvas.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+    const option = (el as HTMLSelectElement).selectedOptions[0]
+    const header = el.closest('.app-header')!.getBoundingClientRect()
+    const box = el.getBoundingClientRect()
+    return canvas.measureText(option.text).width > el.clientWidth && box.right <= header.right + 0.5
   })).resolves.toBe(true)
 }
 
 async function assertHouseholdsPageTouchTargets(page: Page) {
-  const root = page.locator('.households-admin-page')
+  const root = page.locator('[data-ui~="households-admin-page"]')
   for (const locator of [
     root.getByRole('button'),
     root.getByRole('textbox'),
-    root.locator('.mantine-Radio-body'),
+    root.locator(RADIO_BODY),
   ]) {
     const count = await locator.count()
     for (let index = 0; index < count; index += 1) {
@@ -311,7 +330,7 @@ async function assertNoHorizontalScroll(page: Page) {
     const root = document.documentElement
     return root.scrollWidth <= root.clientWidth
   })).resolves.toBe(true)
-  await expect(page.locator('.households-admin-page').evaluate((el) => el.scrollWidth <= el.clientWidth)).resolves.toBe(true)
+  await expect(page.locator('[data-ui~="households-admin-page"]').evaluate((el) => el.scrollWidth <= el.clientWidth)).resolves.toBe(true)
   // The AppShell main is the real horizontal scroll container (.app-shell clips overflow on html).
   await expect(page.locator('main.mantine-AppShell-main').evaluate((el) => el.scrollWidth <= el.clientWidth)).resolves.toBe(true)
 }
@@ -354,7 +373,7 @@ async function assertInviteAcceptTouchTargets(page: Page) {
   const root = page.locator('.invite-accept-page')
   for (const locator of [
     root.getByRole('button'),
-    root.locator('.mantine-Radio-body'),
+    root.locator(RADIO_BODY),
   ]) {
     const count = await locator.count()
     for (let index = 0; index < count; index += 1) {
@@ -366,7 +385,7 @@ async function assertInviteAcceptTouchTargets(page: Page) {
   for (const name of ['Name', 'Email', 'Household name'] as const) {
     await assertTouchTargetSize(root.getByRole('textbox', { name, exact: true }))
   }
-  await assertTouchTargetSize(root.locator('.mantine-PasswordInput-input'))
+  await assertTouchTargetSize(root.locator(PASSWORD_FIELD))
 }
 
 async function openInviteAccept(page: Page, width: number, height: number) {
@@ -546,7 +565,7 @@ for (const viewportWidth of [390, 320]) {
     await assertAppHeaderTouchTargets(page)
     await assertHouseholdsPageTouchTargets(page)
     await assertAdminLayoutWithinViewport(page)
-    await assertRadioRowTouchTarget(page, '.households-admin-page', PM_HOUSEHOLD_RESTOCK_LABELS[0])
+    await assertRadioRowTouchTarget(page, '[data-ui~="households-admin-page"]', PM_HOUSEHOLD_RESTOCK_LABELS[0])
   })
 }
 
@@ -601,7 +620,7 @@ for (const viewportWidth of [390, 320]) {
     await assertInviteAcceptTouchTargets(page)
     await assertSectionsWithinViewport(page, ['.invite-accept-page', '.login-card'])
     await assertVisibleControlsWithinViewport(page)
-    await assertCornersHit(page.locator('.invite-accept-password-toggle'))
+    await assertCornersHit(page.locator(PASSWORD_TOGGLE))
     await assertPasswordToggleInsideField(page)
     await assertInviteInputCornersFocus(page)
     await assertRadioRowTouchTarget(page, '.invite-accept-page', PM_HOUSEHOLD_RESTOCK_LABELS[1])
@@ -630,8 +649,8 @@ for (const viewportWidth of [390, 320]) {
   test(`admin households radio rows fit at ${viewportWidth}x844 with 125% text`, async ({ page }) => {
     await openAdmin(page, viewportWidth, 844)
     await page.goto('/households')
-    await assertRadioRowTapPoints(page, '.households-admin-page', PM_HOUSEHOLD_RESTOCK_LABELS[1])
-    await assertRadioRowsAt125Percent(page, '.households-admin-page')
+    await assertRadioRowTapPoints(page, '[data-ui~="households-admin-page"]', PM_HOUSEHOLD_RESTOCK_LABELS[1])
+    await assertRadioRowsAt125Percent(page, '[data-ui~="households-admin-page"]')
   })
 }
 
@@ -682,20 +701,21 @@ test('invite accept control layout matches master at 1280x800', async ({ page })
   const name = await page.getByRole('textbox', { name: 'Name', exact: true }).boundingBox()
   const email = await page.getByRole('textbox', { name: 'Email', exact: true }).boundingBox()
   const passwordInner = await page.getByRole('textbox', { name: 'Password', exact: true }).boundingBox()
-  const passwordWrap = await page.locator('.invite-accept-page .mantine-PasswordInput-input').boundingBox()
+  const passwordWrap = await page.locator(`.invite-accept-page ${PASSWORD_FIELD}`).boundingBox()
   const household = await page.getByRole('textbox', { name: 'Household name', exact: true }).boundingBox()
   const create = await page.getByRole('button', { name: 'Create household' }).boundingBox()
-  const radioBody = await page.locator('.invite-accept-page .mantine-Radio-body').first().boundingBox()
-  const toggle = await page.locator('.invite-accept-password-toggle').boundingBox()
+  const radioBody = await page.locator(`.invite-accept-page ${RADIO_BODY}`).first().boundingBox()
+  const toggle = await page.locator(PASSWORD_TOGGLE).boundingBox()
   const fieldPin = { x: 459, width: 362, height: 33.75 }
   expectBoxLayout('Name', name, fieldPin)
   expectBoxLayout('Email', email, fieldPin)
   expectBoxLayout('Household name', household, fieldPin)
   expectBoxLayout('Create household', create, fieldPin)
   expectBoxLayout('Password wrapper', passwordWrap, fieldPin)
-  expectBoxLayout('Password inner', passwordInner, { x: 460, width: 360, height: 31.75 })
+  // The shared field is one bordered input; Mantine's was an input inset 1px inside a bordered box.
+  expectBoxLayout('Password inner', passwordInner, fieldPin)
   expectBoxLayout('Radio row', radioBody, { x: 459, width: 362, height: 18.75 })
-  expectBoxLayout('Password toggle', toggle, { x: 791, width: 26.25, height: 26.25 })
+  expectBoxLayout('Password toggle', toggle, { x: 791.94, width: 24.375, height: 24.375 })
   await assertRadioRowTapPoints(page, '.invite-accept-page', PM_HOUSEHOLD_RESTOCK_LABELS[0])
   await assertRadioRowsDoNotOverlap(page, '.invite-accept-page')
   await expect(page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).resolves.toBe(true)
@@ -704,11 +724,11 @@ test('invite accept control layout matches master at 1280x800', async ({ page })
 test('admin households radio layout matches master at 1280x800', async ({ page }) => {
   await openAdmin(page, 1280, 800)
   await page.goto('/households')
-  const radioBody = await page.locator('.households-admin-page .mantine-Radio-body').first().boundingBox()
+  const radioBody = await page.locator(`[data-ui~="households-admin-page"] ${RADIO_BODY}`).first().boundingBox()
   expectBoxLayout('Admin radio row', radioBody, { x: 311, width: 598, height: 44 })
   expect(touchTargetDimensionMeetsMinimum(radioBody!.height)).toBe(true)
-  await assertRadioRowTapPoints(page, '.households-admin-page', PM_HOUSEHOLD_RESTOCK_LABELS[1])
-  await assertRadioRowsDoNotOverlap(page, '.households-admin-page')
+  await assertRadioRowTapPoints(page, '[data-ui~="households-admin-page"]', PM_HOUSEHOLD_RESTOCK_LABELS[1])
+  await assertRadioRowsDoNotOverlap(page, '[data-ui~="households-admin-page"]')
 })
 
 async function installTryAgainRetryRoute(page: Page) {
@@ -780,7 +800,7 @@ async function assertTryAgainButtonSizing(
     const rightSpace = buttonBox.right - text.right
     return Math.abs(leftSpace - rightSpace) <= 1
   }), 'Idle Try again text is centered in the button').resolves.toBe(true)
-  await expect(tryAgain.locator('.admin-household-retry-label-busy .mantine-Loader-root').evaluate((el) => {
+  await expect(tryAgain.locator('.admin-household-retry-label-busy .admin-household-retry-spinner').evaluate((el) => {
     const busy = el.closest('.admin-household-retry-label-busy') as HTMLElement | null
     return busy !== null && getComputedStyle(busy).visibility === 'hidden'
   }), 'Idle Try again hides the busy spinner').resolves.toBe(true)
@@ -790,7 +810,7 @@ async function assertTryAgainButtonSizing(
   const clickPromise = tryAgain.click()
   const busyButton = section.getByRole('button', { name: 'Trying again…' })
   await expect(busyButton).toHaveAccessibleName('Trying again…')
-  await expect(busyButton).toHaveAttribute('data-loading', 'true')
+  await expect(busyButton).toHaveAttribute('data-busy', '')
   await expect(busyButton).toHaveAttribute('aria-busy', 'true')
   await expect(busyButton).toBeDisabled()
   await expect(busyButton.locator('.admin-household-retry-label-stack span').first()).toHaveAttribute('aria-hidden', 'true')
@@ -799,13 +819,13 @@ async function assertTryAgainButtonSizing(
     const style = getComputedStyle(el)
     return { opacity: style.opacity, visibility: style.visibility }
   })).resolves.toEqual({ opacity: '1', visibility: 'visible' })
-  await expect(busyButton.locator('.admin-household-retry-label-busy .mantine-Loader-root').evaluate((el) => {
+  await expect(busyButton.locator('.admin-household-retry-label-busy .admin-household-retry-spinner').evaluate((el) => {
     const box = el.getBoundingClientRect()
     const busy = el.closest('.admin-household-retry-label-busy') as HTMLElement | null
     const busyStyle = busy ? getComputedStyle(busy) : getComputedStyle(el)
     return box.width > 0 && box.height > 0 && busyStyle.visibility === 'visible'
   }), 'Busy Try again shows a visible spinner').resolves.toBe(true)
-  const busySpinner = busyButton.locator('.admin-household-retry-label-busy .mantine-Loader-root')
+  const busySpinner = busyButton.locator('.admin-household-retry-label-busy .admin-household-retry-spinner')
   await expect(busySpinner, 'Busy spinner itself is visible').toBeVisible()
   await expect(busySpinner).toHaveAttribute('aria-hidden', 'true')
   await expect(busySpinner.evaluate((el) => {
@@ -848,14 +868,14 @@ for (const { viewportWidth, viewportHeight, font125, captureScreenshots } of [
 test('admin households select a restock radio when tapping the label padding', async ({ page }) => {
   await openAdmin(page, 390, 844)
   await page.goto('/households')
-  const row = page.locator('.households-admin-page .mantine-Radio-root', { hasText: 'Ask before restocking new items' })
-  const body = row.locator('.mantine-Radio-body')
+  const row = page.locator(`[data-ui~="households-admin-page"] ${RADIO_ROOT}`, { hasText: 'Ask before restocking new items' })
+  const body = row.locator(RADIO_BODY)
   await expect(body).toBeVisible()
   const box = await body.boundingBox()
   expect(box).not.toBeNull()
   await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height - 10)
   await expect(page.getByRole('radio', { name: 'Ask before restocking new items' })).toBeChecked()
-  await assertRadioRowTapPoints(page, '.households-admin-page', 'Ask before restocking new items')
+  await assertRadioRowTapPoints(page, '[data-ui~="households-admin-page"]', 'Ask before restocking new items')
 })
 
 test('manage household keeps compact member controls at 390x844', async ({ page }) => {
@@ -867,7 +887,7 @@ test('manage household keeps compact member controls at 390x844', async ({ page 
   await page.setViewportSize({ width: 390, height: 844 })
   await install(page)
   await page.goto('/household')
-  await expect(page.locator('.households-admin-page')).toHaveCount(0)
+  await expect(page.locator('[data-ui~="households-admin-page"]')).toHaveCount(0)
   const remove = page.getByRole('button', { name: 'Remove' }).first()
   await expect(remove).toBeVisible()
   const box = await remove.boundingBox()

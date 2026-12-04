@@ -432,7 +432,9 @@ No household data in code, tests or docs: synthetic product ids only. The report
 | Q7 | Household default amount 0 | **(a)** Don't restock for groups too: `defaultKind:"dont_restock"`, `defaultMonths:0`, no group line; ships in T1 | PM | F15; §5.6; §8.1; §8.4; B10 + Q7 mutants; T1 |
 
 ## 14. Out of scope
-Per PM: solo replace ignoring on-hand (A), pace rule gap (B), duplicate bought line (H), 3-month window (I), detecting bad sizes (N3), per-store quantities lasting beyond a trip, changing Remove or target 0. Also: dropping the 032 backup tables; any role gate; a migration notice (CJ: no notice); Needs attention for blocked goals (T4 follow-up).
+The household retains replace-what-you-used when a shopping pace is unavailable and keeps its existing supply window. History explains that its early pace and the shopping pace use different evidence. Purchased quantities not yet stocked in count toward the planned demand, including when a group selects a different product; only the remaining quantity is listed. Put-away retires the credit under the existing stock-in completion rule. An individual amount target is a package count and must be labelled in items rather than the product's size unit.
+
+Out of scope: detecting bad sizes (N3), per-store quantities lasting beyond a trip, changing Remove or target 0, dropping the 032 backup tables, any role gate, a migration notice (CJ: no notice), and Needs attention for blocked goals (T4 follow-up).
 
 ## Appendix A: `032_group_goals.sql` (draft)
 ```sql

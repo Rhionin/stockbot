@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Badge, Button, Drawer, Group, Loader, Stack, Text, TextInput, UnstyledButton } from '@mantine/core';
+import { Badge, Button, Drawer, Group, Loader, Stack, Text, TextInput } from '@stockbot/ui/primitives';
 import {
   addItemInstance,
   ApiError,
@@ -17,6 +17,7 @@ import {
 import type { ProductSearchHit, ScanDirection } from '@stockbot/shared/types';
 import { onHandLabel } from '../history/format';
 import { AddItemSheet, type AddItemSheetMode } from '../inventory/AddItemSheet';
+import { SheetChoice, SheetChoiceName } from '../inventory/SheetChoice';
 import {
   addNamedProductLabel,
   addedAndTookOutOneToast,
@@ -290,90 +291,75 @@ export function FindItemSheet({
 
   return (
     <>
-      <Drawer.Root opened={opened} onClose={close} position="bottom" transitionProps={{ duration: 0 }}>
-        <Drawer.Overlay />
-        <Drawer.Content className="bin-page shelf-sheet find-item-sheet">
-          <Drawer.Header component="div">
-            <Drawer.Title>{FIND_ITEM_TITLE}</Drawer.Title>
-            <Drawer.CloseButton aria-label="Close" />
-          </Drawer.Header>
-          <Drawer.Body className="shelf-sheet-body">
-            <Stack gap="sm">
-              <Text size="sm" c="dimmed">{modeSubtitle}</Text>
-              <ServerNoticeBanner inset />
-              <TextInput
-                label={FIND_ITEM_INPUT_LABEL}
-                placeholder={TYPE_A_NAME_PLACEHOLDER}
-                value={query}
-                onChange={(event) => setQuery(event.currentTarget.value)}
-                autoComplete="off"
-                error={shortQuery ? QUERY_TOO_SHORT : undefined}
-              />
-              {loading && <Loader size="sm" aria-label="Searching products" />}
-              {error !== '' && <Text size="sm" c="red">{error}</Text>}
-              {pendingZero !== null && direction === 'stock_out' && (
-                <Stack gap="xs" className="find-item-zero-confirm" role="region" aria-label={NONE_ON_HAND_TITLE}>
-                  <Text size="sm" fw={600}>{NONE_ON_HAND_TITLE}</Text>
-                  <Text size="sm">{findNoneOnHandBody(pendingZero.hit.name)}</Text>
-                  <Button
-                    loading={acting}
-                    onClick={() => void stockOutHit(pendingZero.hit, true)}
-                  >
-                    {ADD_IT_AND_TAKE_IT_OUT}
-                  </Button>
-                  <Button variant="default" disabled={acting} onClick={() => setPendingZero(null)}>
-                    {BACK_BUTTON}
-                  </Button>
-                </Stack>
-              )}
-              {pendingZero === null && resultRows.length > 0 && (
-                <Stack gap={4} aria-label="Search results">
-                  {resultRows.map((hit) => (
-                    <UnstyledButton
-                      key={hit.productId}
-                      className="shelf-sheet-choice find-item-hit"
-                      disabled={acting}
-                      onClick={() => pickHit(hit)}
-                    >
-                      <Group justify="space-between" wrap="nowrap" w="100%">
-                        <Stack gap={0} align="flex-start">
-                          <span className="shelf-sheet-choice-name">{hit.name}</span>
-                          {(hit.brand !== undefined && hit.brand !== '')
-                            || (hit.size !== undefined && hit.size !== '') ? (
-                              <Text size="xs" c="dimmed">
-                                {[hit.brand, hit.size].filter((part) => part !== undefined && part !== '').join(' · ')}
-                              </Text>
-                            ) : null}
-                        </Stack>
-                        <Badge
-                          size="sm"
-                          variant="light"
-                          color={hit.onHand === 0 ? 'yellow' : 'gray'}
-                        >
-                          {onHandLabel(hit.onHand)}
-                        </Badge>
-                      </Group>
-                    </UnstyledButton>
-                  ))}
-                </Stack>
-              )}
-              {pendingZero === null && !loading && runeLength(debouncedQuery) >= 2 && resultRows.length === 0 && error === '' && (
-                <Text size="sm" c="dimmed">{nothingCalledYet(debouncedQuery)}</Text>
-              )}
-              {pendingZero === null && showAddNamed && (
-                <Button
-                  variant="default"
-                  className="shelf-select"
-                  disabled={acting}
-                  onClick={() => setAddSheet({ mode: addMode, name: trimmedQuery })}
-                >
-                  {addNamedProductLabel(trimmedQuery)}
-                </Button>
-              )}
+      <Drawer
+        opened={opened}
+        onClose={close}
+        title={FIND_ITEM_TITLE}
+        webHook="bin-page shelf-sheet find-item-sheet"
+        bodyWebHook="shelf-sheet-body"
+      >
+        <Stack gap="sm">
+          <Text size="sm" c="dimmed">{modeSubtitle}</Text>
+          <ServerNoticeBanner inset />
+          <TextInput
+            label={FIND_ITEM_INPUT_LABEL}
+            placeholder={TYPE_A_NAME_PLACEHOLDER}
+            value={query}
+            onChangeText={setQuery}
+            autoComplete="off"
+            error={shortQuery ? QUERY_TOO_SHORT : undefined}
+          />
+          {loading && <Loader size="sm" aria-label="Searching products" />}
+          {error !== '' && <Text size="sm" c="red">{error}</Text>}
+          {pendingZero !== null && direction === 'stock_out' && (
+            <Stack gap="xs" webHook="find-item-zero-confirm" role="region" aria-label={NONE_ON_HAND_TITLE}>
+              <Text size="sm" fw={600}>{NONE_ON_HAND_TITLE}</Text>
+              <Text size="sm">{findNoneOnHandBody(pendingZero.hit.name)}</Text>
+              <Button loading={acting} onPress={() => void stockOutHit(pendingZero.hit, true)}>
+                {ADD_IT_AND_TAKE_IT_OUT}
+              </Button>
+              <Button variant="default" disabled={acting} onPress={() => setPendingZero(null)}>
+                {BACK_BUTTON}
+              </Button>
             </Stack>
-          </Drawer.Body>
-        </Drawer.Content>
-      </Drawer.Root>
+          )}
+          {pendingZero === null && resultRows.length > 0 && (
+            <Stack gap={4} aria-label="Search results">
+              {resultRows.map((hit) => (
+                <SheetChoice key={hit.productId} webHook="find-item-hit" disabled={acting} onPress={() => pickHit(hit)}>
+                  <Group justify="space-between" wrap="nowrap" style={{ width: '100%' }}>
+                    <Stack gap={0} align="flex-start">
+                      <SheetChoiceName>{hit.name}</SheetChoiceName>
+                      {(hit.brand !== undefined && hit.brand !== '')
+                        || (hit.size !== undefined && hit.size !== '') ? (
+                          <Text size="xs" c="dimmed">
+                            {[hit.brand, hit.size].filter((part) => part !== undefined && part !== '').join(' · ')}
+                          </Text>
+                        ) : null}
+                    </Stack>
+                    <Badge size="sm" variant="light" color={hit.onHand === 0 ? 'yellow' : 'gray'}>
+                      {onHandLabel(hit.onHand)}
+                    </Badge>
+                  </Group>
+                </SheetChoice>
+              ))}
+            </Stack>
+          )}
+          {pendingZero === null && !loading && runeLength(debouncedQuery) >= 2 && resultRows.length === 0 && error === '' && (
+            <Text size="sm" c="dimmed">{nothingCalledYet(debouncedQuery)}</Text>
+          )}
+          {pendingZero === null && showAddNamed && (
+            <Button
+              variant="default"
+              webHook="shelf-select"
+              disabled={acting}
+              onPress={() => setAddSheet({ mode: addMode, name: trimmedQuery })}
+            >
+              {addNamedProductLabel(trimmedQuery)}
+            </Button>
+          )}
+        </Stack>
+      </Drawer>
       {addSheet !== null && (
         <AddItemSheet
           opened

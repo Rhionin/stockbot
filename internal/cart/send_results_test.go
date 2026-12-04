@@ -581,15 +581,28 @@ func TestProvisionPostCartStoreAuthUnavailable(t *testing.T) {
 	assert.Equal(t, 0, ledger[itemID].Requested)
 }
 
+// cancellingRecorder cancels a request's context just before the real
+// recorder runs, as a client that disconnects while results are being saved.
+type cancellingRecorder struct {
+	inner  SendResultRecorder
+	cancel context.CancelFunc
+}
+
+func (r cancellingRecorder) Record(ctx context.Context, scope tenant.Scope, providerID ProviderID, confirm ConfirmationCapability, outcomes []EntryOutcome) error {
+	r.cancel()
+	return r.inner.Record(ctx, scope, providerID, confirm, outcomes)
+}
+
 func TestProvisionCancelledCtxStillRecordsSendResults(t *testing.T) {
 	env := newProvisionEnv(t)
-	env.engine.SetResultRecorder(NewResultRecorder(env.db))
-	block := make(chan struct{})
-	started := make(chan struct{})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	// The client disconnects at the moment recording starts: after the send
+	// and the ledger advance, before the result rows are written. Cancelling
+	// from the recorder pins that moment; a sleep would race the ledger advance.
+	env.engine.SetResultRecorder(cancellingRecorder{inner: NewResultRecorder(env.db), cancel: cancel})
 	script := &fakeScript{
 		dispositions:  []ResultDisposition{DispositionAccepted},
-		addBlock:      block,
-		addStarted:    started,
 		identityByBar: map[string]ProductIdentity{"0001": "SKU-1"},
 	}
 	caps := derivedNoneCaps(ConfirmPerRequest)
@@ -597,20 +610,9 @@ func TestProvisionCancelledCtxStillRecordsSendResults(t *testing.T) {
 	require.NoError(t, env.registry.Register(provider))
 	itemID, _ := env.seedShortfall(t, "prod-1", "Milk", "0001", 2)
 
-	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan error, 1)
-	go func() {
-		_, err := env.engine.Provision(ctx, env.scope, "fake-none")
-		done <- err
-	}()
-	<-started
-	close(block)
-	for script.addCalls < 1 {
-		time.Sleep(time.Millisecond)
-	}
-	time.Sleep(5 * time.Millisecond)
-	cancel()
-	require.NoError(t, <-done)
+	_, err := env.engine.Provision(ctx, env.scope, "fake-none")
+	require.NoError(t, err)
+	require.Error(t, ctx.Err(), "the request must have been cancelled before the results were recorded")
 
 	_, _, _, at, ok := readCartLineResult(t, env.db, env.scope.HouseholdID(), "fake-none", itemID)
 	require.True(t, ok, "finishProvisionRecording must persist after client disconnect")

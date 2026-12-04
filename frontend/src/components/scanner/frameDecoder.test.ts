@@ -27,7 +27,7 @@ describe('createFrameDecoder', () => {
     const detect = vi.fn().mockResolvedValue([{ rawValue: ' 0123456789012 ' }]);
     window.BarcodeDetector = vi.fn(function BarcodeDetector() {
       return { detect };
-    }) as unknown as typeof window.BarcodeDetector;
+    });
 
     const decoder = await createFrameDecoder(['ean_13', 'upc_a']);
 
@@ -50,7 +50,7 @@ describe('createFrameDecoder', () => {
     }]);
     window.BarcodeDetector = vi.fn(function BarcodeDetector() {
       return { detect };
-    }) as unknown as typeof window.BarcodeDetector;
+    });
     const video = document.createElement('video');
     Object.defineProperty(video, 'videoWidth', { value: 100 });
     Object.defineProperty(video, 'videoHeight', { value: 80 });
@@ -78,7 +78,7 @@ describe('createFrameDecoder', () => {
           boundingBox: { x: 5, y: 6, width: 10, height: 4 },
         }]),
       };
-    }) as unknown as typeof window.BarcodeDetector;
+    });
     const video = document.createElement('video');
     Object.defineProperty(video, 'videoWidth', { value: 50 });
     Object.defineProperty(video, 'videoHeight', { value: 40 });
@@ -114,7 +114,7 @@ describe('createFrameDecoder', () => {
   it('falls back to ZXing when the native detector cannot be constructed', async () => {
     window.BarcodeDetector = vi.fn(function BarcodeDetector() {
       throw new Error('unsupported format');
-    }) as unknown as typeof window.BarcodeDetector;
+    });
 
     const decoder = await createFrameDecoder(['ean_13']);
 

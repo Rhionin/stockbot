@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type Ref } from 'react';
-import { Button, Group, NumberInput, Text } from '@mantine/core';
+import { Button, Group, NumberInput, Text } from '@stockbot/ui/primitives';
 import type { GroupTarget, ProductGroup } from '@stockbot/shared/types';
 import { clampMonth, type SeesawDraft, type SeesawEnd, type SeesawPin, type SeesawView } from './seesaw';
 import { inlineFailure } from '@stockbot/shared/contract';
@@ -108,7 +108,7 @@ export function Seesaw({
           setError('Enter an amount greater than zero and at most 999 ounces.');
           return;
         }
-        await onSave({ quantity: value, dimension: view.dimension });
+        await onSave({ kind: 'amount', value });
       } else {
         const value = typeof draft.value === 'number' ? draft.value : Number(draft.value);
         if (!Number.isInteger(value) || value < 1 || value > 12) {
@@ -135,7 +135,8 @@ export function Seesaw({
 
   const editor = (pin: SeesawPin) => (
     <NumberInput
-      className="seesaw-editor"
+      webHook="seesaw-editor"
+      inputWebHook="seesaw-editor-input"
       autoFocus
       aria-label={pin === 'amount' ? amountUnit : 'Months'}
       value={draft?.value ?? ''}
@@ -146,9 +147,9 @@ export function Seesaw({
       decimalScale={pin === 'amount' ? 1 : 0}
       hideControls
       size="sm"
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') {
-          event.preventDefault();
+      onKeyDown={(key, preventDefault) => {
+        if (key === 'Escape') {
+          preventDefault();
           cancel();
         }
       }}
@@ -185,17 +186,17 @@ export function Seesaw({
         <p className="seesaw-hint">Tap either end to set it; the other follows</p>
       )}
       {draft !== null && (
-        <Group className="seesaw-actions" gap="sm">
-          <Button type="submit" size="sm">Save</Button>
-          <Button type="button" size="sm" variant="default" onClick={cancel}>Cancel</Button>
+        <Group webHook="seesaw-actions" gap="sm">
+          <Button submit size="sm">Save</Button>
+          <Button size="sm" variant="default" onPress={cancel}>Cancel</Button>
           {draft.pin === 'time' && canClear && (
-            <Button type="button" size="sm" variant="subtle" onClick={() => void clear()}>
+            <Button size="sm" variant="subtle" onPress={() => void clear()}>
               Use the household default
             </Button>
           )}
         </Group>
       )}
-      {error !== '' && <Text className="seesaw-error" size="sm" c="red">{error}</Text>}
+      {error !== '' && <Text webHook="seesaw-error" size="sm" c="red">{error}</Text>}
     </form>
   );
 }

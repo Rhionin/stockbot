@@ -26,7 +26,9 @@ describe('ZeroForTripNudge', () => {
     );
     const button = screen.getByRole('button', { name: "Don't restock Milk" });
     expect(button).toBeDisabled();
-    expect(button.querySelector('.zero-for-trip-nudge-button-label')).toBeTruthy();
+    // The spinner takes the label's place inside a button with a fixed minimum width.
+    expect(button.querySelector("[data-ui~='zero-for-trip-nudge-spinner']")).toBeTruthy();
+    expect(button.style.minWidth).toBe('calc(7.5rem * var(--mantine-scale))');
   });
 
   it('shows offline copy without the app name', () => {

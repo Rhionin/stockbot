@@ -11,6 +11,7 @@ use std::cell::{Cell, RefCell};
 use std::time::{Duration, Instant};
 
 use stockbot_scanner_core::m5pm1::{self, I2cBus};
+use stockbot_scanner_core::diagnostics::{DiagnosticCode, FaultSignals};
 use stockbot_scanner_core::{PowerHal, PowerStatus};
 
 const ERROR_LOG_INTERVAL: Duration = Duration::from_secs(30);
@@ -20,6 +21,7 @@ pub struct Sticks3Power<B: I2cBus> {
     bus: RefCell<B>,
     last_good: RefCell<Option<PowerStatus>>,
     last_error_log: Cell<Option<Instant>>,
+    faults: FaultSignals,
 }
 
 impl<B: I2cBus> Sticks3Power<B> {
@@ -28,8 +30,10 @@ impl<B: I2cBus> Sticks3Power<B> {
             bus: RefCell::new(bus),
             last_good: RefCell::new(None),
             last_error_log: Cell::new(None),
+            faults: FaultSignals::default(),
         }
     }
+    pub fn set_fault_signals(&mut self, faults: FaultSignals) { self.faults = faults; }
 
     /// Logs a warning at most once per [`ERROR_LOG_INTERVAL`].
     fn warn_rate_limited(&self, what: &str) {
@@ -57,7 +61,7 @@ impl<B: I2cBus> Sticks3Power<B> {
 impl<B: I2cBus> PowerHal for Sticks3Power<B> {
     fn begin(&mut self) {
         let mut bus = self.bus.borrow_mut();
-        match m5pm1::begin(&mut *bus) {
+        match m5pm1::begin_with_retry(&mut *bus, || std::thread::sleep(Duration::from_millis(1))) {
             Ok(report) => {
                 if report.device_id_matches() {
                     log::info!("power: M5PM1 ready (id {:#06x})", report.device_id);
@@ -69,12 +73,12 @@ impl<B: I2cBus> PowerHal for Sticks3Power<B> {
                     );
                 }
             }
-            Err(_) => log::error!("power: M5PM1 setup failed on the internal I2C bus"),
+            Err(_) => { self.faults.raise(DiagnosticCode::PowerI2c); log::error!("power: M5PM1 setup failed on the internal I2C bus") },
         }
         // The U173 reader runs from the 5 V Grove output.
         match m5pm1::set_ext_output(&mut *bus, true) {
             Ok(()) => log::info!("power: grove 5 V on"),
-            Err(_) => log::error!("power: could not switch the grove 5 V output on"),
+            Err(_) => { self.faults.raise(DiagnosticCode::PowerI2c); log::error!("power: could not switch the grove 5 V output on") },
         }
     }
 
@@ -87,6 +91,7 @@ impl<B: I2cBus> PowerHal for Sticks3Power<B> {
                 status
             }
             Err(_) => {
+                self.faults.raise(DiagnosticCode::PowerI2c);
                 self.warn_rate_limited("M5PM1 status read failed; using the last good reading");
                 self.fallback()
             }
@@ -96,7 +101,7 @@ impl<B: I2cBus> PowerHal for Sticks3Power<B> {
     fn set_grove_power(&mut self, enabled: bool) {
         match m5pm1::set_ext_output(&mut *self.bus.borrow_mut(), enabled) {
             Ok(()) => log::info!("power: grove 5 V {}", if enabled { "on" } else { "off" }),
-            Err(_) => self.warn_rate_limited("could not change the grove 5 V output"),
+            Err(_) => { self.faults.raise(DiagnosticCode::PowerI2c); self.warn_rate_limited("could not change the grove 5 V output") },
         }
     }
 

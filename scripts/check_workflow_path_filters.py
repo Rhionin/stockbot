@@ -38,7 +38,10 @@ def load_workflow(path: Path) -> dict[str, Any]:
 
 def github_path_matches(pattern: str, filepath: str) -> bool:
     """True when a change to filepath would match a GitHub Actions paths filter glob."""
-    norm = filepath.replace("\\", "/").lstrip("./")
+    norm = filepath.replace("\\", "/")
+    # Only a leading "./" goes: lstrip would also eat the dot of ".github/".
+    while norm.startswith("./"):
+        norm = norm[2:]
     pat = pattern.replace("\\", "/")
     if pat == "**":
         return True
@@ -157,7 +160,10 @@ def workflow_path_lists(workflow: dict[str, Any]) -> tuple[list[str], list[str]]
     if not isinstance(pr, dict) or "paths" not in pr:
         raise PathFilterError("workflow missing on.pull_request.paths")
     if not isinstance(push, dict) or "paths" not in push:
-        raise PathFilterError("workflow missing on.push.paths")
+        if "workflow_call" not in on:
+            raise PathFilterError("workflow missing on.push.paths")
+        # The main CI calls this workflow for release validation on every master push.
+        push = {"paths": ["**"]}
     pr_paths = pr["paths"]
     push_paths = push["paths"]
     if not isinstance(pr_paths, list) or not isinstance(push_paths, list):
@@ -184,11 +190,32 @@ WORKFLOW_FIXTURE_RULES: tuple[WorkflowFixtureRule, ...] = (
 )
 
 
+FIRMWARE_GATE = "needs.changes.outputs.firmware == 'true'"
+
+
 def validate_rule(rule: WorkflowFixtureRule, *, root: Path = ROOT) -> None:
     wf_path = rule.workflow_path(root)
     if not wf_path.is_file():
         raise PathFilterError(f"missing workflow {rule.workflow_relpath}")
     workflow = load_workflow(wf_path)
+    if "push" not in workflow.get("on", {}) and "workflow_call" in workflow.get("on", {}):
+        ci_path = root / ".github/workflows/ci.yml"
+        release_path = root / ".github/workflows/release.yml"
+        if not ci_path.is_file() or not release_path.is_file():
+            raise PathFilterError("reusable firmware workflow requires CI and release workflows")
+        ci = load_workflow(ci_path)
+        release = load_workflow(release_path)
+        firmware_job = ci.get("jobs", {}).get("firmware", {})
+        release_job = release.get("jobs", {}).get("validate", {})
+        # The only allowed gate is the changes job's firmware area, which is
+        # on for every non-PR run (validate_ci_platform_matrix.py pins that).
+        firmware_if = " ".join(str(firmware_job.get("if", FIRMWARE_GATE)).split())
+        if firmware_job.get("uses") != f"./{rule.workflow_relpath}" or firmware_if != FIRMWARE_GATE:
+            raise PathFilterError("CI must always call the reusable firmware workflow")
+        if release_job.get("uses") != "./.github/workflows/ci.yml":
+            raise PathFilterError("release validation must call CI")
+        if "master" not in (release.get("on", {}).get("push", {}).get("branches") or []):
+            raise PathFilterError("release validation must run on master pushes")
     pr_paths, push_paths = workflow_path_lists(workflow)
     scan_roots = [root / d for d in rule.scan_dirs]
     fixtures = collect_fixture_refs(scan_roots)

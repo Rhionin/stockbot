@@ -15,3 +15,4 @@ MCU = "esp32s3"
 # not the crate manifest dir — copy the committed table there before the IDF build.
 ESP_IDF_GLOB_PARTITION_BASE = { value = ".", relative = true }
 ESP_IDF_GLOB_PARTITION_CSV = "partitions_8mb_ota.csv"
+ESP_IDF_SDKCONFIG_DEFAULTS = { value = "sdkconfig.defaults", relative = true }

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Group, Select, Stack, Text, TextInput } from '@mantine/core';
+import { Button, Group, Select, Stack, Text, TextInput } from '@stockbot/ui/primitives';
 import { addGroupMembers, ApiError, createGroup } from '../../api/client';
 import type { GroupTarget, ProductGroup, TargetConflictMember } from '@stockbot/shared/types';
 import { TargetConflictPrompt } from '../groups/TargetConflictPrompt';
@@ -44,7 +44,7 @@ export const GroupSelectBar = ({ productIds, groups, onDone }: GroupSelectBarPro
   };
 
   return (
-    <Stack className="group-select-bar page-cluster" gap="xs" p="sm">
+    <Stack webHook="group-select-bar page-cluster" gap="xs" style={{ padding: 12 }}>
       <Text size="sm">{productIds.length} selected</Text>
       {conflict && (
         <TargetConflictPrompt
@@ -58,8 +58,8 @@ export const GroupSelectBar = ({ productIds, groups, onDone }: GroupSelectBarPro
         />
       )}
       <Group gap="xs" align="flex-end" wrap="wrap">
-        <TextInput label="New group" placeholder="Cut green beans" value={name} onChange={(event) => setName(event.currentTarget.value)} />
-        <Button onClick={() => void run('new')} disabled={name.trim() === '' || productIds.length === 0}>Group these</Button>
+        <TextInput label="New group" placeholder="Cut green beans" value={name} onChangeText={setName} />
+        <Button onPress={() => void run('new')} disabled={name.trim() === '' || productIds.length === 0}>Group these</Button>
       </Group>
       {groups.length > 0 && (
         <Group gap="xs" align="flex-end" wrap="wrap">
@@ -69,7 +69,7 @@ export const GroupSelectBar = ({ productIds, groups, onDone }: GroupSelectBarPro
             value={existingId}
             onChange={setExistingId}
           />
-          <Button variant="light" onClick={() => void run('existing')} disabled={!existingId || productIds.length === 0}>Add to group</Button>
+          <Button variant="light" onPress={() => void run('existing')} disabled={!existingId || productIds.length === 0}>Add to group</Button>
         </Group>
       )}
       {error !== '' && <Text size="sm" c="red">{error}</Text>}

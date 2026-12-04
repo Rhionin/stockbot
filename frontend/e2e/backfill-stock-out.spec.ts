@@ -41,14 +41,14 @@ const historyMove = {
 
 // The pair-undo dialog fades in. A shot on the first visible frame is still see-through.
 const settleUndoModal = async (page: Page) => {
-  const content = page.locator('.mantine-Modal-content')
-  const overlay = page.locator('.mantine-Modal-overlay')
+  const content = page.locator("[data-ui~='modal']")
+  const overlay = page.locator("[data-ui~='modal-overlay']")
   await expect(content).toBeVisible()
   await expect(overlay).toBeVisible()
   await page.clock.runFor(400)
   await page.waitForFunction(() => {
-    const node = document.querySelector('.mantine-Modal-content')
-    const scrim = document.querySelector('.mantine-Modal-overlay')
+    const node = document.querySelector("[data-ui~='modal']")
+    const scrim = document.querySelector("[data-ui~='modal-overlay']")
     if (!(node instanceof HTMLElement) || !(scrim instanceof HTMLElement)) return false
     const running = [
       ...node.getAnimations({ subtree: true }),

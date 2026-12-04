@@ -79,6 +79,7 @@ has_stray_esp_manifest() {
   while IFS= read -r -d '' manifest; do
     [ "$manifest" = "$CRATE_CARGO" ] && continue
     [ "$manifest" = "$USB_HOST_CARGO" ] && continue
+    [ "$manifest" = "${REPO_ROOT}/firmware/rust/crates/stockbot-flash-storage/Cargo.toml" ] && continue
     if grep -qE 'esp-idf-(svc|hal|sys)' "$manifest" 2>/dev/null; then
       echo "${manifest#"$REPO_ROOT"/}"
       return 0
@@ -285,8 +286,10 @@ cmd_find_sdkconfig() {
     github_error "find-sdkconfig: missing search root"
     exit 1
   fi
-  mapfile -d '' -t hits < <(find "$search_root" -name sdkconfig -print0 2>/dev/null || true)
+  # .embuild holds the vendored ESP-IDF checkout, whose test data includes files named sdkconfig.
+  mapfile -d '' -t hits < <(find "$search_root" -name .embuild -prune -o -name sdkconfig -print0 2>/dev/null || true)
   if [ "${#hits[@]}" -ne 1 ]; then
+    printf 'sdkconfig candidate: %s\n' "${hits[@]}" >&2
     github_error "expected exactly one sdkconfig under ${search_root}, found ${#hits[@]}"
     exit 1
   fi

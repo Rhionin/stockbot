@@ -4,6 +4,7 @@ import { MantineProvider } from '@mantine/core';
 import { Notifications } from '@mantine/notifications';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { nth } from '@stockbot/shared/indexed';
 import type { InventoryItem } from '@stockbot/shared/types';
 import type { RestockItem, RestockTarget } from '../../restock/types';
 import { InventoryPage } from './InventoryPage';
@@ -204,7 +205,7 @@ describe('InventoryPage', () => {
     render(<MantineProvider env="test"><MemoryRouter><InventoryPage /></MemoryRouter></MantineProvider>);
     await screen.findByText('Sourdough');
 
-    const eventSource = FakeEventSource.instances[0];
+    const eventSource = nth(FakeEventSource.instances, 0);
     expect(eventSource.url).toBe('/api/events');
     expect(eventSource.hasListener('error')).toBe(true);
 
@@ -223,7 +224,7 @@ describe('InventoryPage', () => {
     render(<MantineProvider env="test"><MemoryRouter><InventoryPage /></MemoryRouter></MantineProvider>);
     await screen.findByText('Sourdough');
 
-    const eventSource = FakeEventSource.instances[0];
+    const eventSource = nth(FakeEventSource.instances, 0);
     eventSource.dispatch('error', {});
 
     expect(screen.getByText('Sourdough')).toBeInTheDocument();
@@ -258,7 +259,7 @@ describe('InventoryPage', () => {
     const { unmount } = render(<MantineProvider env="test"><MemoryRouter><InventoryPage /></MemoryRouter></MantineProvider>);
     await screen.findByText('Your inventory is empty.');
 
-    const eventSource = FakeEventSource.instances[0];
+    const eventSource = nth(FakeEventSource.instances, 0);
     expect(eventSource.closed).toBe(false);
 
     unmount();
@@ -398,7 +399,7 @@ describe('InventoryPage', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'View instances' }));
 
     const barcode = await within(article).findByText('Barcode: 012345678905, 998877665544');
-    expect(barcode).toHaveClass('copyable-barcode');
+    expect(barcode).toHaveAttribute('data-ui', 'copyable-barcode');
     expect(barcode.closest('button')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Actions for Sourdough' }));
@@ -658,7 +659,7 @@ describe('InventoryPage', () => {
   });
 
   it('opens the restock editor with each product\'s own saved target from the row menu and expanded card', async () => {
-    const targets: Record<string, RestockTarget> = {
+    const targets: { 'item-a': RestockTarget; 'item-b': RestockTarget } = {
       'item-a': { kind: 'months', value: 7 },
       'item-b': { kind: 'months', value: 2 },
     };

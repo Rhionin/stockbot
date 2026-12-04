@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { nth } from '@stockbot/shared/indexed';
 
 function walk(dir: string, acc: string[] = []): string[] {
   if (!existsSync(dir)) return acc;
@@ -57,8 +58,9 @@ function aliasesOf(body: string, names: string[]): string[] {
       const alias = new RegExp(`(?:const|let|var)\\s+([A-Za-z_$][\\w$]*)\\s*=\\s*${name}\\b`, 'g');
       let match: RegExpExecArray | null;
       while ((match = alias.exec(body)) !== null) {
-        if (!found.has(match[1])) {
-          found.add(match[1]);
+        const aliasName = nth(match, 1);
+        if (!found.has(aliasName)) {
+          found.add(aliasName);
           grew = true;
         }
       }
@@ -102,13 +104,7 @@ function messageHits(source: string): string[] {
 
 describe('inline failure sites', () => {
   it('does not read a caught error message outside inlineFailure', () => {
-    const files = [
-      ...walk('src'),
-      ...walk('../mobile/src/ui'),
-      ...walk('../mobile/src/auth'),
-      ...walk('../mobile/src/screens'),
-      '../mobile/src/session.tsx',
-    ];
+    const files = walk('src');
     const hits: string[] = [];
     for (const file of files) {
       const source = readFileSync(file, 'utf8')

@@ -6,7 +6,7 @@ import { directionFromAlertURL, ensurePushSubscription, releasePushSubscription,
 import { ScanAttention, type AttentionNotice } from './scanAttention';
 
 const parseEvent = <T,>(message: Event): T | null => {
-  const data = (message as MessageEvent).data;
+  const data: unknown = (message as MessageEvent<unknown>).data;
   if (typeof data !== 'string') return null;
   try {
     return JSON.parse(data) as T;
@@ -44,7 +44,7 @@ export function ScanAlertHost() {
     const open = (notice: AttentionNotice) => {
       window.focus();
       openScanAlert(notice.direction);
-      if (window.location.pathname !== '/') navigateRef.current('/');
+      if (window.location.pathname !== '/') void navigateRef.current('/');
     };
     const attention = new ScanAttention((notice) => {
       showScanAlert(notice, () => open(notice));

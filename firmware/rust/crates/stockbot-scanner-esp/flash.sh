@@ -5,8 +5,8 @@
 #
 # Build first: cargo build --release --features <target>
 # The bootloader is the one esp-idf-sys built from sdkconfig.defaults (it has app rollback
-# switched on), not espflash's bundled bootloader. This command is unverified until the first
-# bench run (#740).
+# switched on), not espflash's bundled bootloader. The flash size and reset mode were
+# verified on a StickS3 using espflash on Windows.
 set -euo pipefail
 
 target="${1:-sticks3_u173}"
@@ -32,6 +32,8 @@ if [[ ${#bootloaders[@]} -ne 1 ]]; then
 fi
 
 exec espflash flash \
+  --flash-size 8mb \
+  --before usb-reset \
   --bootloader "${bootloaders[0]}" \
   --partition-table partitions_8mb_ota.csv \
   --monitor \

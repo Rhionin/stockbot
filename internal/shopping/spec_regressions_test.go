@@ -159,8 +159,8 @@ func TestTargetChangeLeavesThePurchasedRowAndPlansANewLine(t *testing.T) {
 			planned = &row
 		}
 	}
-	if planned == nil || planned.ID == boughtRow || planned.Quantity != 4 || planned.Source != "auto" {
-		t.Errorf("the target change should add a separate unpurchased planned line of 4, got %+v (purchased id %s)", active, boughtRow)
+	if planned == nil || planned.ID == boughtRow || planned.Quantity != 2 || planned.Source != "auto" {
+		t.Errorf("the target change should credit the two purchased items, got %+v (purchased id %s)", active, boughtRow)
 	}
 }
 

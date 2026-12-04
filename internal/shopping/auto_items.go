@@ -106,14 +106,15 @@ func upsertAutoLine(ctx context.Context, scope tenant.Scope, tx *sql.Tx, itemID,
 	}
 	household := scope.HouseholdID()
 	rows, err := tx.QueryContext(ctx, `
-		SELECT id, quantity, note, purchased_at, CAST(created_at AS TEXT) FROM shopping_list_items
-		WHERE household_id = ? AND item_id = ? AND source = 'auto'
-		ORDER BY created_at ASC, rowid ASC`, household, itemID)
+		SELECT id, item_id, quantity, purchased_at, CAST(created_at AS TEXT) FROM shopping_list_items
+		WHERE household_id = ? AND source = 'auto'
+		  AND ((? = '' AND item_id = ? AND COALESCE(group_id, '') = '') OR (? != '' AND group_id = ?))
+		ORDER BY created_at ASC, rowid ASC`, household, groupID, itemID, groupID, groupID)
 	if err != nil {
 		return fmt.Errorf("could not load shopping list item %q: %w", itemID, err)
 	}
 	type autoRow struct {
-		id, note string
+		id, item string
 		qty      int
 		bought   bool
 		added    time.Time
@@ -123,7 +124,7 @@ func upsertAutoLine(ctx context.Context, scope tenant.Scope, tx *sql.Tx, itemID,
 		var row autoRow
 		var purchasedAt sql.NullTime
 		var addedRaw string
-		if err := rows.Scan(&row.id, &row.qty, &row.note, &purchasedAt, &addedRaw); err != nil {
+		if err := rows.Scan(&row.id, &row.item, &row.qty, &purchasedAt, &addedRaw); err != nil {
 			rows.Close()
 			return fmt.Errorf("could not read shopping list item %q: %w", itemID, err)
 		}
@@ -144,24 +145,22 @@ func upsertAutoLine(ctx context.Context, scope tenant.Scope, tx *sql.Tx, itemID,
 		return fmt.Errorf("could not read shopping list item %q: %w", itemID, err)
 	}
 
-	stockIns, err := stockInTimes(ctx, scope, tx, itemID)
-	if err != nil {
-		return err
-	}
 	var openID string
 	var extras []string
-	alreadyBought := false
+	bought := 0
 	for _, row := range existing {
 		if row.bought {
 			// A bought line is finished once the product has been stocked in
 			// at or after the line was added. The tick time does not matter.
 			// A finished line must not hold back the next need.
+			stockIns, err := stockInTimes(ctx, scope, tx, row.item)
+			if err != nil {
+				return err
+			}
 			if stockInFinishesLine(stockIns, row.added) {
 				continue
 			}
-			if row.qty == quantity && row.note == note {
-				alreadyBought = true
-			}
+			bought += row.qty
 			continue
 		}
 		if openID == "" {
@@ -170,17 +169,24 @@ func upsertAutoLine(ctx context.Context, scope tenant.Scope, tx *sql.Tx, itemID,
 		}
 		extras = append(extras, row.id)
 	}
+	quantity -= bought
+	if quantity <= 0 {
+		if openID != "" {
+			extras = append(extras, openID)
+		}
+		for _, id := range extras {
+			if _, err := tx.ExecContext(ctx, `DELETE FROM shopping_list_items WHERE id = ? AND household_id = ? AND purchased_at IS NULL`, id, household); err != nil {
+				return fmt.Errorf("could not refresh shopping list item %q: %w", itemID, err)
+			}
+		}
+		return nil
+	}
 
 	var storedGroup any
 	if groupID != "" {
 		storedGroup = groupID
 	}
 	if openID == "" {
-		// A checked-off row for this exact line stays checked off. A different
-		// plan is a new unpurchased line, so the purchase is not rewritten.
-		if alreadyBought {
-			return nil
-		}
 		_, err := tx.ExecContext(ctx, `
 			INSERT INTO shopping_list_items (id, household_id, user_id, item_id, quantity, source, note, created_at, group_id)
 			VALUES (?, ?, ?, ?, ?, 'auto', ?, ?, ?)`,
@@ -194,11 +200,11 @@ func upsertAutoLine(ctx context.Context, scope tenant.Scope, tx *sql.Tx, itemID,
 
 	_, err = tx.ExecContext(ctx, `
 		UPDATE shopping_list_items
-		SET quantity = ?,
+		SET quantity = ?, item_id = ?,
 		    note = ?,
 		    group_id = ?
 		WHERE id = ? AND household_id = ?`,
-		quantity, note, storedGroup, openID, household,
+		quantity, itemID, note, storedGroup, openID, household,
 	)
 	if err != nil {
 		return fmt.Errorf("could not refresh shopping list item %q: %w", itemID, err)

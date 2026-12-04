@@ -127,11 +127,11 @@ for (const shot of shots) {
       })
     }
     await page.getByRole('button', { name: 'Confirm 1 selected scans' }).click()
-    await expect(page.locator('.scan-nothing-skipped')).toHaveText(banner)
+    await expect(page.locator("[data-ui~='scan-nothing-skipped']")).toHaveText(banner)
     if (shot.width === 390) {
-      await expect(page.locator('.scan-nothing-skipped')).toBeInViewport()
+      await expect(page.locator("[data-ui~='scan-nothing-skipped']")).toBeInViewport()
       const toolbar = await page.locator('.scan-page-tools').boundingBox()
-      const bannerBox = await page.locator('.scan-nothing-skipped').boundingBox()
+      const bannerBox = await page.locator("[data-ui~='scan-nothing-skipped']").boundingBox()
       expect(toolbar !== null && bannerBox !== null && bannerBox.y >= toolbar.y + toolbar.height - 1).toBe(true)
       await page.locator('[data-scroll-spacer]').evaluate((node) => node.remove())
     }

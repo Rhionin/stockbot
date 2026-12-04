@@ -18,7 +18,7 @@ have() {
 
 forbidden() {
   local needle="$1" label="$2" hits
-  hits=$(git grep -n -F -- "$needle" -- ':!scripts/rename-to-stockbot.py' ':!scripts/check-stockbot-names.sh' || true)
+  hits=$(git grep -n -F -- "$needle" -- ':!scripts/check-stockbot-names.sh' || true)
   if [[ -n "$hits" ]]; then
     echo "$hits" >&2
     fail "$label"

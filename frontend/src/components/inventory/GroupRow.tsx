@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ActionIcon, Badge, Menu, Text } from '@mantine/core';
+import { Badge, Button, Menu, MenuItem, Text } from '@stockbot/ui/primitives';
+import { RowMenuButton } from './RowMenuButton';
+import { b4A11y, b4Label, b5A11y, b5Label } from '../groups/groupGoalCopy';
 import { removeGroupMember, setMemberRestock } from '../../api/client';
 import { ProductEditor } from '../product/ProductEditor';
 import { memberLine } from '../groups/copy';
@@ -35,15 +37,6 @@ function Chevron({ expanded }: { expanded: boolean }) {
   );
 }
 
-function KebabIcon() {
-  return (
-    <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-      <circle cx="8" cy="3.1" r="1.35" fill="currentColor" />
-      <circle cx="8" cy="8" r="1.35" fill="currentColor" />
-      <circle cx="8" cy="12.9" r="1.35" fill="currentColor" />
-    </svg>
-  );
-}
 
 export function GroupRow({ row, expanded, onToggle, onMove, onChanged, onHandChange }: GroupRowProps) {
   const [instancesFor, setInstancesFor] = useState<string | null>(null);
@@ -86,6 +79,27 @@ export function GroupRow({ row, expanded, onToggle, onMove, onChanged, onHandCha
             <span>{row.status}</span>
             {row.rulePill && <span className="shelf-pill">{row.rulePill}</span>}
           </p>
+          {row.goalWarning && (
+            <p className="shelf-goal-warning">
+              <span>{row.goalWarning.text}</span>
+              {row.goalWarning.singleBlocker ? (
+                <Button
+                  size="compact-xs"
+                  variant="light"
+                  to={`/products/${row.goalWarning.singleBlocker.productId}`}
+                  aria-label={
+                    row.goalWarning.singleBlocker.reason === 'size_missing'
+                      ? b4A11y(row.goalWarning.singleBlocker.name)
+                      : b5A11y(row.goalWarning.singleBlocker.name)
+                  }
+                >
+                  {row.goalWarning.singleBlocker.reason === 'size_missing' ? b4Label : b5Label}
+                </Button>
+              ) : (
+                <Link className="shelf-settings" to={`/groups/${row.id}#keep`}>Open group settings ›</Link>
+              )}
+            </p>
+          )}
           <div
             className="shelf-meter"
             role="meter"
@@ -126,7 +140,7 @@ export function GroupRow({ row, expanded, onToggle, onMove, onChanged, onHandCha
                 {member.nearExpiryCount > 0 && <Badge size="sm" color="yellow">{member.nearExpiryCount} near expiry</Badge>}
                 {member.expiredCount > 0 && <Badge size="sm" color="red">{member.expiredCount} expired</Badge>}
                 {(member.barcodes ?? []).length > 0 && (
-                  <Text size="xs" c="dimmed" className="copyable-barcode">Barcode: {(member.barcodes ?? []).join(', ')}</Text>
+                  <Text size="xs" c="dimmed" webHook="copyable-barcode">Barcode: {(member.barcodes ?? []).join(', ')}</Text>
                 )}
                 {instancesFor === member.productId && member.itemId && (
                   <>
@@ -139,37 +153,32 @@ export function GroupRow({ row, expanded, onToggle, onMove, onChanged, onHandCha
                     />
                     <ProductEditor
                       productId={member.productId}
-                      group={{ id: row.id, name: row.group.name }}
+                      group={row.group}
                       onSaved={onChanged}
                     />
                   </>
                 )}
               </div>
-              <Menu position="bottom-end" withinPortal withInitialFocusPlaceholder={false} transitionProps={{ duration: 0 }}>
-                <Menu.Target>
-                  <ActionIcon variant="subtle" className="shelf-menu" aria-label={`Actions for ${member.name}`}>
-                    <KebabIcon />
-                  </ActionIcon>
-                </Menu.Target>
-                <Menu.Dropdown className="bin-member-menu">
-                  {member.noRestock ? (
-                    <Menu.Item onClick={() => void restock(member, false)}>Keep in rotation</Menu.Item>
-                  ) : (
-                    <Menu.Item onClick={() => void restock(member, true)}>Don't restock</Menu.Item>
-                  )}
-                  <Menu.Item onClick={() => onMove(member)}>Move to another group</Menu.Item>
-                  <Menu.Item onClick={() => void remove(member)}>Remove from group</Menu.Item>
-                  {member.itemId && (
-                    <>
-                      <Menu.Item component={Link} to={`/inventory/${member.itemId}/history`}>
-                        View history
-                      </Menu.Item>
-                      <Menu.Item onClick={() => setInstancesFor((current) => current === member.productId ? null : member.productId)}>
-                        {instancesFor === member.productId ? 'Hide instances' : 'View instances'}
-                      </Menu.Item>
-                    </>
-                  )}
-                </Menu.Dropdown>
+              <Menu
+                position="bottom-end"
+                dropdownWebHook="bin-member-menu"
+                target={(props) => <RowMenuButton {...props} aria-label={`Actions for ${member.name}`} />}
+              >
+                {member.noRestock ? (
+                  <MenuItem onPress={() => void restock(member, false)}>Keep in rotation</MenuItem>
+                ) : (
+                  <MenuItem onPress={() => void restock(member, true)}>Don't restock</MenuItem>
+                )}
+                <MenuItem onPress={() => onMove(member)}>Move to another group</MenuItem>
+                <MenuItem onPress={() => void remove(member)}>Remove from group</MenuItem>
+                {member.itemId && (
+                  <>
+                    <MenuItem to={`/inventory/${member.itemId}/history`}>View history</MenuItem>
+                    <MenuItem onPress={() => setInstancesFor((current) => current === member.productId ? null : member.productId)}>
+                      {instancesFor === member.productId ? 'Hide instances' : 'View instances'}
+                    </MenuItem>
+                  </>
+                )}
               </Menu>
             </div>
           ))}

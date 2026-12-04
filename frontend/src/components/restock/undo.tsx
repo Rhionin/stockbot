@@ -1,4 +1,4 @@
-import { Button } from '@mantine/core';
+import { Button } from '@stockbot/ui/primitives';
 import { notifications } from '@mantine/notifications';
 
 export interface UndoToast {
@@ -80,7 +80,7 @@ export function showUndo(
           <Button
             variant="subtle"
             size="compact-sm"
-            onClick={() => {
+            onPress={() => {
               notifications.hide(id);
               toast.onUndo?.();
             }}

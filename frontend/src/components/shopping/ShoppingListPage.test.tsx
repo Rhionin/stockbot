@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MantineProvider } from '@mantine/core';
 import { Notifications } from '@mantine/notifications';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { InventoryItem, OffListRow, ShoppingListEntry } from '@stockbot/shared/types';
 import { getSession, resetStage1Client } from '../../api/client';
 import { HOUSEHOLD_SWITCH_EVENT } from '../household/liveHints';
@@ -62,6 +62,12 @@ beforeEach(() => {
         dispatchEvent: () => false,
       }) as unknown as MediaQueryList,
   );
+});
+
+afterEach(() => {
+  // The offline test pins navigator.onLine on the instance. Deleting that own
+  // property brings back the browser's getter for the next test.
+  Reflect.deleteProperty(window.navigator, 'onLine');
 });
 
 describe('ShoppingListPage', () => {
@@ -689,7 +695,7 @@ describe('ShoppingListPage', () => {
       if (url === '/api/restock') return Promise.resolve(jsonResponse(null, 404));
       if (url === '/api/shopping-list/items/manual-1/adjustment?provider=kroger' && method === 'PUT') {
         adjustmentBody = init?.body as string;
-        return Promise.resolve(jsonResponse({ adjustment: JSON.parse(adjustmentBody!).adjustment }));
+        return Promise.resolve(jsonResponse({ adjustment: JSON.parse(adjustmentBody).adjustment }));
       }
       throw new Error(`Unexpected request: ${method} ${url}`);
     });
@@ -754,7 +760,7 @@ describe('ShoppingListPage', () => {
     }));
     renderPage();
     const toggle = await screen.findByRole('button', { name: /Not on the list/ });
-    expect(toggle.className).toContain('shopping-not-on-list-toggle');
+    expect(toggle).toHaveAttribute('data-ui', 'shopping-not-on-list-toggle');
   });
 
   it('shows group nudge copy and uses setGroupTarget for a grouped line', async () => {
@@ -822,14 +828,42 @@ describe('ShoppingListPage', () => {
       }
       if (url === '/api/restock') return Promise.resolve(jsonResponse(restockBody));
       if (url === '/api/groups') {
-        return Promise.resolve(jsonResponse([{ id: 'grp-snacks', name: 'Synth Snacks', rule: 'favorite', ruleConfirmed: true, members: entry.group!.members, windowMonths: 6 }]));
+        return Promise.resolve(jsonResponse([{
+          id: 'grp-snacks',
+          name: 'Synth Snacks',
+          rule: 'favorite',
+          ruleConfirmed: true,
+          members: entry.group!.members,
+          runningLow: false,
+          target: { kind: 'months', value: 6, unit: 'months', status: 'ok', blockers: [] },
+          amountAvailable: false,
+          amountUnit: null,
+          amountBlockers: [],
+          defaultKind: 'months',
+          defaultMonths: 3,
+          version: 'v1',
+        }]));
       }
       if (url === '/api/shopping-list/items/line-group-1/adjustment?provider=kroger' && method === 'PUT') {
         return Promise.resolve(jsonResponse({ adjustment: 0 }));
       }
       if (url === '/api/groups/grp-snacks/target' && method === 'PUT') {
         groupTargetBody = init?.body as string;
-        return Promise.resolve(jsonResponse({ id: 'grp-snacks', name: 'Synth Snacks', rule: 'favorite', ruleConfirmed: true, members: entry.group!.members, windowMonths: 0 }));
+        return Promise.resolve(jsonResponse({
+          id: 'grp-snacks',
+          name: 'Synth Snacks',
+          rule: 'favorite',
+          ruleConfirmed: true,
+          members: entry.group!.members,
+          runningLow: false,
+          target: { kind: 'dont_restock', value: 0, unit: null, status: 'ok', blockers: [] },
+          amountAvailable: false,
+          amountUnit: null,
+          amountBlockers: [],
+          defaultKind: 'months',
+          defaultMonths: 3,
+          version: 'v1',
+        }));
       }
       throw new Error(`Unexpected request: ${method} ${url}`);
     });
@@ -842,7 +876,7 @@ describe('ShoppingListPage', () => {
     fireEvent.blur(amount);
     await waitFor(() => expect(screen.getByText("Don't want the Synth Snacks group back next trip?")).toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: "Don't restock the Synth Snacks group" }));
-    await waitFor(() => expect(groupTargetBody).toBe(JSON.stringify({ windowMonths: 0 })));
+    await waitFor(() => expect(groupTargetBody).toBe(JSON.stringify({ dontRestock: true, expectedVersion: 'v1' })));
   });
 
   it('focuses the off-list amount field from the status row', async () => {
@@ -1331,7 +1365,7 @@ describe('ShoppingListPage', () => {
   });
 
   it('shows each product\'s own target when changing targets from the shopping list', async () => {
-    const targets: Record<string, { kind: 'months'; value: number }> = {
+    const targets: Record<'alpha' | 'beta', { kind: 'months'; value: number }> = {
       alpha: { kind: 'months', value: 7 },
       beta: { kind: 'months', value: 2 },
     };

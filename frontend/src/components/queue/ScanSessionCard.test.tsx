@@ -1,5 +1,6 @@
 import type { ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import { nth } from '@stockbot/shared/indexed';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MantineProvider } from '@mantine/core';
 import { ScanSessionCard } from './ScanSessionCard';
@@ -90,7 +91,7 @@ describe('ScanSessionCard', () => {
   it('does not select a flagged scan in the session', () => {
     const { onSelectionChange } = renderSession();
     fireEvent.click(screen.getByRole('checkbox', { name: /Select all eligible scans in/ }));
-    const next = onSelectionChange.mock.calls[0][0] as string[];
+    const next = nth(onSelectionChange.mock.calls, 0)[0] as string[];
     expect(next).not.toContain('flagged');
   });
 
@@ -98,6 +99,6 @@ describe('ScanSessionCard', () => {
     renderSession({
       entries: [scanEntry({ id: 'flagged-only', status: 'flagged', scannedAt: '2026-03-20T16:02:00Z' })],
     });
-    expect(screen.getByRole('checkbox', { name: /Select all eligible scans in/ })).toBeDisabled();
+    expect(screen.getByRole('checkbox', { name: /Select all eligible scans in/ })).toHaveAttribute('aria-disabled', 'true');
   });
 });

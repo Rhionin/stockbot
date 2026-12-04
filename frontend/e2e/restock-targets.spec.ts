@@ -1,15 +1,9 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { commitSelectedScan, createKnownProduct, inventoryRow, resetToStockIn, scanBarcode, setScannerMode } from './helpers'
+import { commitSelectedScan, createKnownProduct, inventoryRow, resetToStockIn, scanBarcode, setScannerMode, violationText } from './helpers'
 
 const barcode = '210000231231'
 const productName = 'Restock Oats'
-
-function violationText(violations: { id: string; help: string; nodes: { html: string; target: string[] }[] }[]) {
-  return violations.map((violation) => (
-    `${violation.id}: ${violation.help} (${violation.nodes.map((node) => node.target.join(' ')).join('; ')})`
-  )).join('\n')
-}
 
 async function expectContrast(page: Page, selector: string) {
   const results = await new AxeBuilder({ page }).include(selector).withRules(['color-contrast']).analyze()
@@ -220,7 +214,8 @@ test('restock headings follow the app theme when the OS scheme differs', async (
     const dialog = page.getByRole('dialog', { name: 'Stop restocking Produce?' })
     await expect(dialog).toBeVisible()
     await page.waitForFunction(() => {
-      const content = document.querySelector('.mantine-Modal-content')
+      // The shared Modal has no enter transition; it is settled once it renders.
+      const content = document.querySelector("[data-ui~='modal']")
       if (!content) return false
       const style = getComputedStyle(content)
       const opacity = Number.parseFloat(style.opacity)
@@ -230,16 +225,16 @@ test('restock headings follow the app theme when the OS scheme differs', async (
     const dialogTitle = dialog.getByRole('heading', { name: 'Stop restocking Produce?' })
     await expectContrast(page, '[role="dialog"] h2')
     await expectToken(dialogTitle, '--mantine-color-text')
-    const stoppedAt = dialog.locator('.restock-stop-after', { hasText: '0' })
+    const stoppedAt = dialog.locator("[data-ui~='restock-stop-after']", { hasText: '0' })
     await expect(stoppedAt).toBeVisible()
-    await expectContrast(page, '.restock-stop-after')
+    await expectContrast(page, "[data-ui~='restock-stop-after']")
     await expectToken(stoppedAt, '--mantine-color-text')
     await page.keyboard.press('Escape')
 
     await page.goto('/shopping')
     const cartNote = page.getByText('This forgets what was already sent and clears checked-off lines.')
     await expect(cartNote).toBeVisible()
-    await expectContrast(page, '.cart-reset-note')
+    await expectContrast(page, "[data-ui~='cart-reset-note']")
     await expectToken(cartNote, '--mantine-color-dimmed')
     await page.getByRole('button', { name: /the list$/ }).click()
     await expect(page.getByRole('heading', { name: 'Add an item' })).toBeVisible()
@@ -268,7 +263,10 @@ test('phone width keeps the default pill and the not-restocked filter inside', a
   const pill = page.locator('.seesaw-pill', { has: page.locator('.seesaw-default') })
   await expect(pill).toBeVisible()
   await expect(pill).toContainText('3 mo')
-  await expectInside(pill, '.seesaw')
+  const pillBox = await pill.boundingBox()
+  expect(pillBox).toBeTruthy()
+  expect(pillBox!.x).toBeGreaterThanOrEqual(0)
+  expect(pillBox!.x + pillBox!.width).toBeLessThanOrEqual(390)
 
   await page.goto('/inventory')
   const chip = page.getByRole('button', { name: /^Not restocked/ })

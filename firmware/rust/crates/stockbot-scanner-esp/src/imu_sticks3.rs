@@ -7,6 +7,7 @@
 use std::time::{Duration, Instant};
 
 use stockbot_scanner_core::bmi270::{self, Bmi270Error};
+use stockbot_scanner_core::diagnostics::{DiagnosticCode, FaultSignals};
 use stockbot_scanner_core::i2c::I2cBus;
 
 /// 50 readings a second: a shake lasts far longer than this, and each read is a few hundred µs
@@ -19,6 +20,7 @@ pub struct Sticks3Imu<B: I2cBus> {
     addr: Option<u8>,
     next_sample_ms: u64,
     last_error_log: Option<Instant>,
+    faults: FaultSignals,
 }
 
 impl<B: I2cBus> Sticks3Imu<B> {
@@ -28,8 +30,10 @@ impl<B: I2cBus> Sticks3Imu<B> {
             addr: None,
             next_sample_ms: 0,
             last_error_log: None,
+            faults: FaultSignals::default(),
         }
     }
+    pub fn set_fault_signals(&mut self, faults: FaultSignals) { self.faults = faults; }
 
     /// Loads the sensor's 8 KiB config over I2C, which takes most of a second. Runs once, after
     /// the controller has set up the power chip.
@@ -41,14 +45,16 @@ impl<B: I2cBus> Sticks3Imu<B> {
                 log::info!("imu: BMI270 ready at {addr:#04x}");
             }
             Err(Bmi270Error::NotFound) => {
+                self.faults.raise(DiagnosticCode::ImuInit);
                 log::error!("imu: no BMI270 on the internal I2C bus; the dock shake guard is off")
             }
             Err(Bmi270Error::Bus) => {
+                self.faults.raise(DiagnosticCode::ImuInit);
                 log::error!("imu: BMI270 set-up failed on the I2C bus; the dock shake guard is off")
             }
-            Err(Bmi270Error::InitFailed(status)) => log::error!(
+            Err(Bmi270Error::InitFailed(status)) => { self.faults.raise(DiagnosticCode::ImuInit); log::error!(
                 "imu: BMI270 did not start (status {status:#04x}); the dock shake guard is off"
-            ),
+            ) },
         }
     }
 
@@ -62,6 +68,7 @@ impl<B: I2cBus> Sticks3Imu<B> {
         match bmi270::read_accel_mg(&mut self.bus, addr) {
             Ok(accel) => Some(accel),
             Err(_) => {
+                self.faults.raise(DiagnosticCode::ImuRead);
                 let now = Instant::now();
                 if self
                     .last_error_log

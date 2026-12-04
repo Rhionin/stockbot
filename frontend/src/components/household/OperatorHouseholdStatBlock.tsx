@@ -1,4 +1,4 @@
-import { Stack } from '@mantine/core';
+import { Stack } from '@stockbot/ui/primitives';
 import type { OperatorHouseholdView } from '@stockbot/shared/contract';
 import {
   formatOperatorHouseholdStatLines,
@@ -25,7 +25,7 @@ function StatLine({ text }: { text: string }) {
 export function OperatorHouseholdStatBlock({ row, now }: { row: OperatorHouseholdView; now?: Date }) {
   const lines = formatOperatorHouseholdStatLines(row, now);
   return (
-    <Stack gap={2} className="admin-household-stats" data-testid="operator-household-stats">
+    <Stack gap={2} webHook="admin-household-stats" testID="operator-household-stats">
       <StatLine text={lines.inventory} />
       <StatLine text={lines.scanners} />
       <StatLine text={lines.scans} />

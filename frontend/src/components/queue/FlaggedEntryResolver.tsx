@@ -1,13 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import {
-  Alert,
-  Button,
-  Combobox,
-  Fieldset,
-  Stack,
-  TextInput,
-  useCombobox,
-} from '@mantine/core';
+import { Alert, Button, Combobox, Fieldset, Stack, TextInput } from '@stockbot/ui/primitives';
 import {
   ApiError,
   createProduct,
@@ -43,9 +35,6 @@ const findCreatedProduct = (products: Product[], draft: ProductDraft): Product |
     .sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0];
 
 export const FlaggedEntryResolver = ({ entry, onResolved }: FlaggedEntryResolverProps) => {
-  const combobox = useCombobox({
-    onDropdownClose: () => combobox.resetSelectedOption(),
-  });
   const [products, setProducts] = useState<Product[]>([]);
   const [productsLoading, setProductsLoading] = useState(true);
   const [query, setQuery] = useState('');
@@ -93,7 +82,6 @@ export const FlaggedEntryResolver = ({ entry, onResolved }: FlaggedEntryResolver
     if (selectedProduct === undefined) return;
     setSelectedProductId(productId);
     setQuery(productLabel(selectedProduct));
-    combobox.closeDropdown();
   };
 
   const updateQuery = (nextQuery: string) => {
@@ -102,8 +90,6 @@ export const FlaggedEntryResolver = ({ entry, onResolved }: FlaggedEntryResolver
     if (selectedProduct !== undefined && nextQuery !== productLabel(selectedProduct)) {
       setSelectedProductId('');
     }
-    combobox.openDropdown();
-    combobox.updateSelectedOptionIndex();
   };
 
   const resolveWithProduct = async (productId: string) => {
@@ -175,71 +161,43 @@ export const FlaggedEntryResolver = ({ entry, onResolved }: FlaggedEntryResolver
     }
   };
 
-  const productOptions = matchingProducts.map((product) => (
-    <Combobox.Option
-      key={product.id}
-      value={product.id}
-      active={product.id === selectedProductId}
-    >
-      {productLabel(product)}
-    </Combobox.Option>
-  ));
-
   return (
     <Stack gap="xs">
-      <Combobox store={combobox} onOptionSubmit={selectProduct} withinPortal={false}>
-        <Combobox.Target withExpandedAttribute>
-          <TextInput
-            size="xs"
-            label="Search products"
-            placeholder="Type a product name or category"
-            value={query}
-            autoComplete="off"
-            role="combobox"
-            aria-autocomplete="list"
-            aria-expanded={combobox.dropdownOpened}
-            aria-controls={combobox.listId ?? undefined}
-            rightSection={<Combobox.Chevron />}
-            rightSectionPointerEvents="none"
-            onChange={(event) => updateQuery(event.currentTarget.value)}
-            onClick={() => combobox.openDropdown()}
-            onFocus={() => combobox.openDropdown()}
-            onBlur={() => combobox.closeDropdown()}
-          />
-        </Combobox.Target>
-        <Combobox.Dropdown>
-          <Combobox.Options>
-            {productsLoading && <Combobox.Empty>Loading products…</Combobox.Empty>}
-            {!productsLoading && productOptions.length === 0 && (
-              <Combobox.Empty>No matching products.</Combobox.Empty>
-            )}
-            {!productsLoading && productOptions}
-          </Combobox.Options>
-        </Combobox.Dropdown>
-      </Combobox>
+      <Combobox
+        size="xs"
+        label="Search products"
+        placeholder="Type a product name or category"
+        value={query}
+        onChangeText={updateQuery}
+        options={productsLoading ? [] : matchingProducts.map((product) => ({ value: product.id, label: productLabel(product) }))}
+        selectedValue={selectedProductId}
+        onOptionSubmit={selectProduct}
+        emptyMessage={productsLoading ? 'Loading products…' : 'No matching products.'}
+        withChevron
+      />
       <Button
         size="xs"
         variant="light"
         disabled={selectedProductId === ''}
         loading={submitting}
-        onClick={() => void handleResolve()}
+        onPress={() => void handleResolve()}
       >
         Use selected product
       </Button>
-      <Fieldset legend="Create new product" p="xs">
+      <Fieldset legend="Create new product" padding="xs">
         <Stack gap="xs">
           <TextInput
             size="xs"
             label="Product name"
             required
             value={draft.name}
-            onChange={(event) => setDraft({ ...draft, name: event.currentTarget.value })}
+            onChangeText={(name) => setDraft({ ...draft, name })}
           />
           <TextInput
             size="xs"
             label="Category"
             value={draft.category}
-            onChange={(event) => setDraft({ ...draft, category: event.currentTarget.value })}
+            onChangeText={(category) => setDraft({ ...draft, category })}
           />
           <NetSizeFields
             draft={{ ...size, packageWord: size.packageWord }}
@@ -255,7 +213,7 @@ export const FlaggedEntryResolver = ({ entry, onResolved }: FlaggedEntryResolver
             size="xs"
             disabled={draft.name.trim() === ''}
             loading={submitting}
-            onClick={() => void handleCreate()}
+            onPress={() => void handleCreate()}
           >
             Create and use product
           </Button>

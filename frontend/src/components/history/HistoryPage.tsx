@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import {
-  ActionIcon, Alert, Anchor, Button, Collapse, Group, Loader, Menu, Modal, Stack, TextInput,
-} from '@mantine/core';
+  ActionIcon, Alert, Anchor, Button, Collapse, Group, Loader, Menu, MenuItem, Modal, NumberInput, Stack,
+} from '@stockbot/ui/primitives';
 import { getGroupHistory, getItemHistory, setMoveQuantity, undoMove } from '../../api/client';
 import { pairStockInMoveId, pairUndoCopy, pairUndoHideLine, quantityLocked } from '@stockbot/shared/contract';
 import type { HistoryMove, HistoryView } from '@stockbot/shared/types';
@@ -15,6 +15,8 @@ import { inlineFailure } from '@stockbot/shared/contract';
 import './history.css';
 
 type Filter = 'recent' | 'in' | 'out';
+
+const grow = { flex: 1 };
 
 const filters: { id: Filter; label: string }[] = [
   { id: 'recent', label: 'Recent' },
@@ -65,6 +67,7 @@ function PaceBlock({ view }: { view: HistoryView }) {
           <p className="history-pace-note">Two uses, at least a week apart, set the days between uses.</p>
         </div>
       )}
+      <p className="history-pace-note">Shopping uses a separate pace that needs more history. Until it has enough, it may replace what you use.</p>
       <p className="history-support">{onHandLabel(view.onHand)}</p>
       {view.pace.daysLeftKnown && view.onHand > 0 && (
         <p className="history-support">{daysLeftLabel(view.pace.daysLeft ?? 0)}</p>
@@ -152,8 +155,8 @@ export function HistoryPage() {
   const undo = undoing !== null && !pair ? undoCopy(undoing.direction, undoing.quantity) : null;
 
   return (
-    <Stack className="bin-page history-page" gap="md">
-      <Anchor className="history-back" component={Link} to={grouped ? `/groups/${subjectId}` : '/inventory'}>
+    <Stack webHook="bin-page history-page" gap="md">
+      <Anchor webHook="history-back" to={grouped ? `/groups/${subjectId}` : '/inventory'}>
         {grouped ? 'Group' : 'Inventory'}
       </Anchor>
       {loading && <Loader aria-label="Loading history" />}
@@ -204,23 +207,23 @@ export function HistoryPage() {
                     >
                       {deltaText(move.direction, move.quantity)}
                     </span>
-                    <Menu position="bottom-end" withinPortal withInitialFocusPlaceholder={false} transitionProps={{ duration: 0 }}>
-                      <Menu.Target>
-                        <ActionIcon variant="subtle" className="history-menu" aria-label={`Actions for ${title}, ${when}`}>
-                          <KebabIcon />
-                        </ActionIcon>
-                      </Menu.Target>
-                      <Menu.Dropdown>
-                        {!quantityLocked(move, view.moves) && (
-                          <Menu.Item onClick={() => { setQuantity(String(move.quantity)); setError(''); setEditing(move); }}>
-                            Change quantity
-                          </Menu.Item>
+                    <Menu
+                        position="bottom-end"
+                        target={(props) => (
+                          <ActionIcon {...props} variant="subtle" size={44} webHook="history-menu" aria-label={`Actions for ${title}, ${when}`}>
+                            <KebabIcon />
+                          </ActionIcon>
                         )}
-                        <Menu.Item onClick={() => { setError(''); setUndoing(move); }}>
+                      >
+                        {!quantityLocked(move, view.moves) && (
+                          <MenuItem onPress={() => { setQuantity(String(move.quantity)); setError(''); setEditing(move); }}>
+                            Change quantity
+                          </MenuItem>
+                        )}
+                        <MenuItem onPress={() => { setError(''); setUndoing(move); }}>
                           {move.direction === 'in' ? 'Undo this stock in' : 'Undo this use'}
-                        </Menu.Item>
-                      </Menu.Dropdown>
-                    </Menu>
+                        </MenuItem>
+                                          </Menu>
                   </li>
                 );
               })}
@@ -232,22 +235,22 @@ export function HistoryPage() {
         opened={editing !== null}
         onClose={() => { if (!pending) setEditing(null); }}
         title="Change quantity"
-        closeButtonProps={{ 'aria-label': 'Close' }}
       >
         {editing && (
           <Stack gap="sm">
-            <TextInput
-              className="history-quantity"
-              type="number"
-              inputMode="numeric"
+            <NumberInput
+              inputWebHook="history-quantity"
               min={1}
               max={999}
+              allowDecimal={false}
+              hideControls
+              clampBehavior="none"
               label={quantityPrompt(editing.direction)}
               value={quantity}
-              onChange={(event) => setQuantity(event.currentTarget.value)}
+              onChange={(value) => setQuantity(String(value))}
             />
             {error !== '' && <Alert color="red">{error}</Alert>}
-            <Button loading={pending} onClick={() => void saveQuantity()}>Save quantity</Button>
+            <Button loading={pending} onPress={() => void saveQuantity()}>Save quantity</Button>
           </Stack>
         )}
       </Modal>
@@ -255,27 +258,23 @@ export function HistoryPage() {
         opened={undoing !== null}
         onClose={() => { if (!pending) setUndoing(null); }}
         title={pairCopy?.title ?? undo?.title ?? 'Undo this move?'}
-        closeButtonProps={{ 'aria-label': 'Close' }}
       >
         {(pairCopy ?? undo) && (
           <Stack gap="sm">
             <p className="history-empty">{(pairCopy ?? undo)?.body}</p>
             <Collapse
               expanded={pairCopy !== null && pairCopy.hideLine !== ''}
-              keepMounted
-              keepMountedMode="display-none"
-              transitionDuration={0}
             >
               {undoing !== null && pair && (
                 <p className="history-empty">{pairUndoHideLine(undoing.productName)}</p>
               )}
             </Collapse>
             {error !== '' && <Alert color="red">{error}</Alert>}
-            <Group gap="sm" grow>
-              <Button variant="default" disabled={pending} onClick={() => setUndoing(null)}>
+            <Group gap="sm" wrap="nowrap">
+              <Button variant="default" disabled={pending} style={grow} onPress={() => setUndoing(null)}>
                 {pairCopy?.cancel ?? 'Keep it'}
               </Button>
-              <Button color="red" loading={pending} onClick={() => void confirmUndo()}>
+              <Button color="red" loading={pending} style={grow} onPress={() => void confirmUndo()}>
                 {(pairCopy ?? undo)?.confirm}
               </Button>
             </Group>

@@ -16,16 +16,33 @@
     "noEmit": true,
     "jsx": "react-jsx",
 
+    /* Strictness: spelled out so it does not depend on the TypeScript default. */
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "isolatedModules": true,
+    "forceConsistentCasingInFileNames": true,
+
     /* Linting */
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true,
 
+    /* Shared UI: a `.web` file wins over its native twin, as in vite.config.ts. */
+    "moduleSuffixes": [".web", ""],
     "paths": {
-      "@stockbot/shared/*": ["../shared/*"]
+      "@stockbot/shared/*": ["../shared/*"],
+      "@stockbot/ui/*": ["../ui/src/*"],
+      "react": ["./node_modules/@types/react"],
+      "react/*": ["./node_modules/@types/react/*"],
+      "react-dom": ["./node_modules/@types/react-dom"],
+      "react-dom/*": ["./node_modules/@types/react-dom/*"],
+      "react-native": ["./node_modules/react-native/types_generated/index.d.ts"]
     }
   },
-  "include": ["src", "../shared"],
-  "exclude": ["../shared/**/*.test.ts", "../shared/**/*.test.tsx"]
+  "include": ["src", "../shared", "../ui/src/primitives", "../ui/src/theme"],
+  "exclude": ["../shared/**/*.test.ts", "../shared/**/*.test.tsx", "../ui/**/*.test.ts", "../ui/**/*.test.tsx"]
 }

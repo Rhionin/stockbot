@@ -144,7 +144,7 @@ async function assertOnScreenPairingBarcode(page: import('@playwright/test').Pag
   if (hidden === 'true') {
     await expect(dialog.locator('.pairing-screen-only svg.pairing-code128')).toHaveCount(0)
     await expect(dialog.getByText(PAIRING_ON_SCREEN_TOO_SMALL_HINT)).toBeVisible()
-    await expect(dialog.locator('.pairing-spaced')).toBeVisible()
+    await expect(dialog.locator('[data-ui~=pairing-spaced]')).toBeVisible()
     return
   }
 
@@ -269,9 +269,9 @@ for (const width of MOBILE_TOUCH_WIDTHS) {
     await signInAndOpenHouseholdScannerPairing(page)
     const dialog = page.getByRole('dialog', { name: 'Connect a scanner' })
     await expect(dialog).toBeVisible()
-    await assertTouchTargetSize(dialog.locator('.pairing-dialog-close'))
+    await assertTouchTargetSize(dialog.locator('[data-ui~=pairing-dialog-close]'))
     await assertTouchTargetSize(dialog.getByRole('button', { name: 'Print setup & wall sheet' }))
-    await assertTouchTargetSize(dialog.locator('.pairing-dialog-actions').getByRole('button', { name: 'Close' }))
+    await assertTouchTargetSize(dialog.locator('[data-ui~=pairing-dialog-actions]').getByRole('button', { name: 'Close' }))
   })
 }
 
@@ -350,7 +350,7 @@ test('on-screen pairing barcode hides the symbol when the frame is too narrow', 
   })
   await expect(quietZone).toHaveAttribute('data-barcode-hidden', 'true', { timeout: 5000 })
   await expect(dialog.locator('.pairing-screen-only svg.pairing-code128')).toHaveCount(0)
-  await expect(dialog.locator('.pairing-spaced')).toBeVisible()
+  await expect(dialog.locator('[data-ui~=pairing-spaced]')).toBeVisible()
   await expect(dialog.getByText(PAIRING_ON_SCREEN_TOO_SMALL_HINT)).toBeVisible()
 })
 
@@ -366,7 +366,7 @@ test('at 230px viewport shows full pairing code text without barcode when symbol
   await expect(quietZone).toHaveAttribute('data-barcode-hidden', 'true')
   await expect(dialog.locator('.pairing-screen-only svg.pairing-code128')).toHaveCount(0)
   await expect(dialog.getByText(PAIRING_ON_SCREEN_TOO_SMALL_HINT)).toBeVisible()
-  const pairingCode = dialog.locator('.pairing-spaced')
+  const pairingCode = dialog.locator('[data-ui~=pairing-spaced]')
   await expect(pairingCode).toHaveText(SPACED_PAIRING)
   await expect(pairingCode.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).resolves.toBe(true)
   await expect(pairingCode.evaluate((el) => {
@@ -424,7 +424,7 @@ for (const dpr of [1] as const) {
     expect(layout!.moduleDevicePx).toBe(1)
     await expect(dialog.getByText(PAIRING_ON_SCREEN_TOO_SMALL_HINT)).toBeVisible()
     await expect(dialog.getByText(PAIRING_ON_SCREEN_TOO_SMALL_HINT)).toHaveCSS('font-size', '14px')
-    await expect(dialog.locator('.pairing-dialog-modal-body')).toHaveCSS('padding-left', '8px')
+    await expect(dialog.locator('[data-ui~=pairing-dialog-modal-body]')).toHaveCSS('padding-left', '8px')
     await assertRenderedQuietModules(svg)
     await context.close()
   })
@@ -592,7 +592,7 @@ test('print media hides app chrome on the setup sheet', async ({ page }) => {
   await expect(page.locator('.setup-kit-print-root[data-printing="true"]')).toBeVisible()
   await page.emulateMedia({ media: 'print' })
   await expect(page.getByRole('button', { name: 'Menu' })).toBeHidden()
-  await expect(page.getByRole('dialog', { name: 'Connect a scanner' }).locator('.mantine-Modal-header')).toBeHidden()
+  await expect(page.getByRole('dialog', { name: 'Connect a scanner' }).locator('[data-ui~=modal-header]')).toBeHidden()
   const pdf = Buffer.from(await page.pdf({ format: 'Letter', ...PDF_PRINT_OPTIONS }))
   const pdfText = await pdfVisibleText(pdf)
   expect(pdfText).not.toMatch(/\bMenu\b/)

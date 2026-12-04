@@ -1,4 +1,5 @@
-import { NumberInput, Stack, Text } from '@mantine/core';
+import { NumberInput, Stack, Text } from '@stockbot/ui/primitives';
+import { webStyle } from '@stockbot/ui/theme';
 import type { ShoppingGroupTargetLike } from '@stockbot/shared/shoppingRestockGate';
 import {
   ZERO_FOR_TRIP_CHANGE_AMOUNT_LABEL,
@@ -36,7 +37,7 @@ export function ChangeAmountWithSkipConfirm({
   const showNudge = showInlineConfirm && nudge != null && shouldShowZeroForTripNudge(line, restock, groups);
 
   return (
-    <Stack gap={6} className="zero-for-trip-change-amount-block">
+    <Stack gap={6} webHook="zero-for-trip-change-amount-block">
       <NumberInput
         id={`change-amount-${entryId}`}
         size="xs"
@@ -48,16 +49,16 @@ export function ChangeAmountWithSkipConfirm({
         allowDecimal={false}
         defaultValue={defaultQuantity}
         key={inputKey}
-        onBlur={(event) => onBlurSave(event.currentTarget.value)}
-        w={120}
-        className="zero-for-trip-change-amount-input"
+        onBlur={onBlurSave}
+        style={{ width: 120 }}
+        webHook="zero-for-trip-change-amount-input"
       />
       <Text
         size="sm"
         role="status"
-        className="zero-for-trip-inline-confirm"
+        webHook="zero-for-trip-inline-confirm"
         aria-live="polite"
-        style={{ visibility: showInlineConfirm ? 'visible' : 'hidden' }}
+        style={webStyle({ visibility: showInlineConfirm ? 'visible' : 'hidden' })}
         aria-hidden={!showInlineConfirm}
       >
         {ZERO_FOR_TRIP_INLINE_CONFIRM}

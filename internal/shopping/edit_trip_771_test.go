@@ -69,6 +69,25 @@ func (f swapFixture) swapToB(t *testing.T) {
 	}
 }
 
+func TestGroupPurchaseCreditsLaterPlanForAnotherMember(t *testing.T) {
+	f := newSwapFixture(t)
+	f.fill(t, 2)
+	f.swapToB(t)
+	rows := f.rows(t)
+	if err := f.deps.shopping.MarkPurchased(f.ctx, scopeOf(t, f.deps.db), rows[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	f.fill(t, 3)
+	rows = f.rows(t)
+	if len(rows) != 1 || rows[0].Quantity != 1 || rows[0].ItemID != f.itemA {
+		t.Fatalf("want one remaining item after purchase of two: %#v", rows)
+	}
+	f.fill(t, 2)
+	if rows = f.rows(t); len(rows) != 0 {
+		t.Fatalf("purchase should cover the plan: %#v", rows)
+	}
+}
+
 func TestSwappedLineKeepsProductAndRefreshesQuantityThisTrip(t *testing.T) {
 	f := newSwapFixture(t)
 	f.fill(t, 2)

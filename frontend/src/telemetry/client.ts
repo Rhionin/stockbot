@@ -312,7 +312,7 @@ export function noteSSEEvent(event: { lastEventId?: string }): void {
 export function trackEventSource(source: EventSource): void {
   for (const type of eventTypes) {
     source.addEventListener(type, (event) => {
-      noteSSEEvent(event as MessageEvent);
+      noteSSEEvent(event);
     });
   }
   source.addEventListener('error', () => {
@@ -346,7 +346,7 @@ export function installBrowserTelemetry(): void {
       return;
     }
     const timing = pageLoadTiming(nav, now);
-    const assets = assetTotals(performance.getEntriesByType('resource') as PerformanceResourceTiming[]);
+    const assets = assetTotals(performance.getEntriesByType('resource'));
     report({ kind: 'page_load', ...timing, ...assets });
   };
   if (document.readyState === 'complete') {

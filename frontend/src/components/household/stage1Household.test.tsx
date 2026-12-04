@@ -3,6 +3,7 @@ import { MantineProvider } from '@mantine/core';
 import { Notifications } from '@mantine/notifications';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { nth } from '@stockbot/shared/indexed';
 import {
   HOUSEHOLD_DELETE_SENTENCE,
   OFFLINE_SENTENCE,
@@ -237,7 +238,7 @@ describe('household management', () => {
 
     fireEvent.change(screen.getByLabelText('Type ada@example.com to delete the account'), { target: { value: 'ada@example.com' } });
     fireEvent.click(screen.getByRole('button', { name: 'Delete account' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent("You're the only owner. Make someone else an owner first, or delete the household.");
+    expect(await screen.findByRole('alert')).toHaveTextContent("You're the only household admin. Make another member a household admin first, or delete the household.");
     expect(calls.length).toBeGreaterThan(0);
   });
 
@@ -344,7 +345,7 @@ describe('household management', () => {
     }));
     const { unmount: unmountOperator } = renderStage(<HouseholdsPage />, { ...session('owner'), operator: true });
     expect(await screen.findByTestId('operator-households-section')).toBeVisible();
-    expect(screen.getByText('Test Household', { selector: '.admin-household-name' })).toBeVisible();
+    expect(screen.getByText('Test Household', { selector: "[data-ui~='admin-household-name']" })).toBeVisible();
     expect(screen.getByText(/Scanners: 1 online/)).toBeVisible();
     expect(screen.getByText(/1 scan this week/)).toBeVisible();
     expect(screen.queryByText('dee@example.com')).not.toBeInTheDocument();
@@ -372,8 +373,7 @@ describe('household management', () => {
       return Promise.reject(new Error(url));
     }));
     renderStage(<HouseholdSwitcher />, session('owner'), replaceAuth);
-    fireEvent.click(screen.getByRole('combobox', { name: 'Household' }));
-    fireEvent.click(await screen.findByRole('option', { name: 'Cabin' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Household' }), { target: { value: 'hh-2' } });
     await waitFor(() => expect(replaceAuth).toHaveBeenCalledWith(expect.objectContaining({ activeHouseholdId: 'hh-2' })));
   });
 
@@ -381,7 +381,7 @@ describe('household management', () => {
     renderStage(<HouseholdSwitcher />, session('owner'));
     const combobox = screen.getByRole('combobox', { name: 'Household' });
     expect(combobox).toHaveAccessibleName('Household');
-    expect(combobox).toHaveValue('Pantry');
+    expect(combobox).toHaveDisplayValue('Pantry');
     expect(combobox).not.toHaveAttribute('aria-valuetext');
   });
 
@@ -406,8 +406,7 @@ describe('household management', () => {
 
   it('navigates to other households from the multi-household switcher', async () => {
     renderStageRoutes(<HouseholdSwitcher />, session('owner'));
-    fireEvent.click(screen.getByRole('combobox', { name: 'Household' }));
-    fireEvent.click(await screen.findByRole('option', { name: 'Other households…' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Household' }), { target: { value: '__other_households__' } });
     expect(await screen.findByRole('heading', { name: 'Your households' })).toBeVisible();
   });
 
@@ -735,7 +734,7 @@ describe('devices, pairing, and live hints', () => {
     const directRow = screen.getByText('Counter').closest('li');
     expect(directRow && within(directRow).queryByRole('button', { name: 'Rename' })).toBeNull();
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'Rename' })[0]);
+    fireEvent.click(nth(screen.getAllByRole('button', { name: 'Rename' }), 0));
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Porch hub' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Porch hub')).toBeVisible();
@@ -746,7 +745,7 @@ describe('devices, pairing, and live hints', () => {
     const queuedDialog = await screen.findByRole('dialog', { name: 'Disconnect hub' });
     expect(within(queuedDialog).getByText("Disconnect Porch hub? 3 scans it hasn't sent yet will be lost.")).toBeVisible();
     const disconnect = within(queuedDialog).getByRole('button', { name: 'Disconnect' });
-    expect(disconnect).toHaveClass('household-danger');
+    expect(disconnect).toHaveAttribute('data-ui', 'household-danger');
     fireEvent.click(within(queuedDialog).getByRole('button', { name: 'Cancel' }));
 
     const shed = screen.getByText('Shed hub').closest('li');
@@ -781,7 +780,8 @@ describe('devices, pairing, and live hints', () => {
     }));
     renderStage(<DevicesPage />, session('member'));
     expect(await screen.findByRole('button', { name: CONNECT_SCANNER_OR_HUB_LABEL })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Rename' })).toBeVisible();
+    // The device row comes from /api/devices, separately from the page chrome.
+    expect(await screen.findByRole('button', { name: 'Rename' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Disconnect' })).not.toBeInTheDocument();
   });
 
@@ -1091,7 +1091,7 @@ describe('devices, pairing, and live hints', () => {
     const screenOnly = pairingDialog.querySelector('.pairing-screen-only') as HTMLElement;
     expect(within(screenOnly).getByRole('img', { name: `Code 128 ${PAIRING}` })).toBeVisible();
     expect(within(screenOnly).queryByRole('img', { name: /^QR code / })).not.toBeInTheDocument();
-    fireEvent.click(within(pairingDialog).getByRole('button', { name: 'Close' }));
+    fireEvent.click(within(pairingDialog).getAllByRole('button', { name: 'Close' }).at(-1) as HTMLElement);
     fireEvent.click(screen.getByRole('button', { name: 'Print wall barcodes' }));
     const sheet = await screen.findByRole('dialog', { name: 'Wall barcodes' });
     expect(sheet.querySelector('.kit-print-root')).not.toBeNull();
@@ -1112,7 +1112,8 @@ describe('devices, pairing, and live hints', () => {
     renderStage(<DevicesPage />, session('member'));
     expect(await screen.findByRole('button', { name: CONNECT_SCANNER_OR_HUB_LABEL })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Print wall barcodes' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Rename' })).toBeVisible();
+    // The device row comes from /api/devices, separately from the page chrome.
+    expect(await screen.findByRole('button', { name: 'Rename' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Disconnect' })).not.toBeInTheDocument();
   });
 });

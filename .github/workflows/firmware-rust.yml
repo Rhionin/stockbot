@@ -1,11 +1,10 @@
-# Host-only Rust firmware workspace checks (fmt, clippy, test). Not a required
-# status check: path filters mean runs that do not touch these paths are
-# skipped by GitHub, and this job exits successfully while the workspace is
-# absent (slice S1-CI lands before S1).
+# Firmware checks are called by the main CI on pull requests to master that
+# change these paths (scripts/ci_areas.py reads the list below) and by release
+# validation. Stacked pull requests run them directly on the same paths, and
+# workflow_dispatch supports an on-demand build.
 #
-# ESP32-S3 cross-build (issue #714): reads six pins from firmware/rust/esp-toolchain.env
-# (S7 crate PR). Until stockbot-scanner-esp/Cargo.toml exists, matrix jobs skip with
-# a notice. Guard FAILs (not skip) when the crate exists without pins, or when a stray
+# ESP32-S3 cross-build (issue #714): reads six pins from firmware/rust/esp-toolchain.env.
+# The detect guard FAILs when the crate exists without pins, or when a stray
 # esp-idf-* Cargo.toml appears under firmware/rust/.
 #
 # S7 crate contract: exclude = ["crates/stockbot-scanner-esp"] in firmware/rust/Cargo.toml
@@ -15,29 +14,18 @@
 name: Firmware Rust
 
 on:
+  workflow_call:
+  workflow_dispatch:
   pull_request:
+    branches-ignore: [master]
     paths:
       - 'firmware/rust/**'
+      - 'firmware/*.ps1'
       - 'firmware/partitions_8mb_ota.csv'
       - 'firmware/VERSION'
       - 'firmware/keys/**'
       - 'scripts/firmware_rust_esp_ci.sh'
-      - 'scripts/testdata/firmware_rust_esp/**'
-      - 'testdata/pairing-codes.json'
-      - 'testdata/device-protocol/**'
-      - 'testdata/display-model/**'
-      - 'testdata/scenarios/**'
-      - 'firmware/test/vectors/**'
-      - 'firmware/test/scenarios/**'
-      - '.github/workflows/firmware-rust.yml'
-  push:
-    branches: [master]
-    paths:
-      - 'firmware/rust/**'
-      - 'firmware/partitions_8mb_ota.csv'
-      - 'firmware/VERSION'
-      - 'firmware/keys/**'
-      - 'scripts/firmware_rust_esp_ci.sh'
+      - 'scripts/firmware_bundle.py'
       - 'scripts/testdata/firmware_rust_esp/**'
       - 'testdata/pairing-codes.json'
       - 'testdata/device-protocol/**'
@@ -51,10 +39,34 @@ permissions:
   contents: read
 
 concurrency:
-  group: firmware-rust-${{ github.event.pull_request.number || github.ref }}
+  group: firmware-rust-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
+  powershell-helper:
+    name: Windows PowerShell helper
+    runs-on: windows-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Install Python 3.11 for helper tests
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+
+      - name: Test PowerShell setup and build commands
+        shell: pwsh
+        run: ./firmware/test_stockbot_ps1.ps1
+
+      - name: Test CI bundle verification and flash dispatch
+        shell: pwsh
+        run: ./firmware/test_artifact_ps1.ps1
+
+      - name: Test ESP-IDF certificate cache recovery
+        shell: pwsh
+        run: ./firmware/test_idf_cache_ps1.ps1
+
   rust-core:
     name: Firmware Rust core (cargo test)
     runs-on: ubuntu-latest
@@ -65,29 +77,16 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v7
 
-      - name: Detect Rust workspace
-        id: workspace
-        working-directory: .
-        run: |
-          if [ -f firmware/rust/Cargo.toml ]; then
-            echo "present=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::firmware/rust/Cargo.toml is absent; skipping until slice S1 adds the workspace"
-            echo "present=false" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Install rustup
-        if: steps.workspace.outputs.present == 'true'
         run: |
           curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path --default-toolchain none
           echo "${HOME}/.cargo/bin" >> "${GITHUB_PATH}"
 
       - name: Install Rust toolchain
-        if: steps.workspace.outputs.present == 'true'
         run: |
           set -euo pipefail
           if [ ! -f rust-toolchain.toml ]; then
-            echo "::error::firmware/rust/rust-toolchain.toml is required when the workspace is present"
+            echo "::error::firmware/rust/rust-toolchain.toml is required"
             exit 1
           fi
           channel="$(grep -E '^[[:space:]]*channel[[:space:]]*=' rust-toolchain.toml | head -n1 | sed -E 's/.*=[[:space:]]*"?([^"]*)"?/\1/')"
@@ -103,27 +102,22 @@ jobs:
           rustup toolchain install "${channel}" --profile minimal --component rustfmt --component clippy
 
       - name: Show toolchain versions
-        if: steps.workspace.outputs.present == 'true'
         run: |
           rustc -vV
           cargo -V
 
       - name: Cache Rust build artifacts
-        if: steps.workspace.outputs.present == 'true'
         uses: Swatinem/rust-cache@v2.9.3
         with:
           workspaces: firmware/rust
 
       - name: cargo fmt --check
-        if: steps.workspace.outputs.present == 'true'
         run: cargo fmt --all -- --check
 
       - name: cargo clippy
-        if: steps.workspace.outputs.present == 'true'
         run: cargo clippy --all-targets -- -D warnings
 
       - name: cargo test
-        if: steps.workspace.outputs.present == 'true'
         run: cargo test --locked
 
   esp32-s3:
@@ -290,6 +284,14 @@ jobs:
             --partition-table ../../../../firmware/partitions_8mb_ota.csv --target-app-partition app0 \
             "${elf}" "${out_dir}/firmware.bin"
           cp "${elf}" "${out_dir}/stockbot-scanner-esp"
+          find target/xtensa-esp32s3-espidf/release/build -path '*esp-idf-sys*' -name bootloader.bin -type f > "${RUNNER_TEMP}/firmware-bootloaders.txt"
+          mapfile -t bootloaders < "${RUNNER_TEMP}/firmware-bootloaders.txt"
+          if [ "${#bootloaders[@]}" -ne 1 ]; then
+            echo "::error::Expected one generated bootloader, found ${#bootloaders[@]}"
+            exit 1
+          fi
+          cp "${bootloaders[0]}" "${out_dir}/bootloader.bin"
+          cp partitions_8mb_ota.csv "${out_dir}/partitions_8mb_ota.csv"
           cp "${RUNNER_TEMP}/stockbot-esp-build.log" "${out_dir}/build.log"
           echo "ESP_APP_IMAGE=${out_dir}/firmware.bin" >> "${GITHUB_ENV}"
           echo "ESP_ARTIFACT_DIR=${out_dir}" >> "${GITHUB_ENV}"
@@ -303,6 +305,18 @@ jobs:
           cp "${sdkconfig}" "${ESP_ARTIFACT_DIR}/sdkconfig"
           bash scripts/firmware_rust_esp_ci.sh verify-sdkconfig "${sdkconfig}" "${GITHUB_WORKSPACE}/firmware/rust/crates/stockbot-scanner-esp"
           bash scripts/firmware_rust_esp_ci.sh verify-app-size "${ESP_APP_IMAGE}"
+          grep -qx 'CONFIG_HTTPD_MAX_REQ_HDR_LEN=4096' "${sdkconfig}"
+          grep -qx 'CONFIG_ESPTOOLPY_FLASHSIZE="8MB"' "${sdkconfig}"
+          grep -qx 'CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y' "${sdkconfig}"
+          grep -qx 'CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y' "${sdkconfig}"
+          grep -qx 'CONFIG_ESP_BROWNOUT_DET=y' "${sdkconfig}"
+          (cd "${ESP_ARTIFACT_DIR}" && sha256sum firmware.bin stockbot-scanner-esp bootloader.bin partitions_8mb_ota.csv sdkconfig > SHA256SUMS)
+
+      - name: Describe complete flash bundle
+        if: steps.esp.outputs.ready == 'true'
+        env:
+          FIRMWARE_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python3 scripts/firmware_bundle.py "${ESP_ARTIFACT_DIR}" "${{ matrix.target }}"
 
       - name: Upload unsigned firmware image
         if: steps.esp.outputs.ready == 'true'

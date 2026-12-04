@@ -42,12 +42,12 @@ func TestScopedSaveGroupLine(t *testing.T) {
 		scope.HouseholdID(), groupID, "prod-grp-a", scope.HouseholdID(), groupID, "prod-grp-b")
 	key := shopping.GroupLineKey(groupID)
 	params := shopping.ScopedSaveParams{
-		Lines: []shopping.PlannedLine{{ItemID: itemA, GroupKey: groupID, Quantity: 3}},
-		Members: []shopping.ShelfMember{{ItemID: itemA, GroupKey: groupID}, {ItemID: itemB, GroupKey: groupID}},
+		Lines:        []shopping.PlannedLine{{ItemID: itemA, GroupKey: groupID, Quantity: 3}},
+		Members:      []shopping.ShelfMember{{ItemID: itemA, GroupKey: groupID}, {ItemID: itemB, GroupKey: groupID}},
 		AffectedKeys: map[string]struct{}{key: {}},
 		Cause:        shopping.CauseGroupChanged,
-		Changes: []shopping.ScopedChangeInput{{Key: key, Effect: shopping.EffectAdded, Cause: shopping.CauseGroupChanged, ToQty: intPtr(3)}},
-		Now:   time.Now().UTC(),
+		Changes:      []shopping.ScopedChangeInput{{Key: key, Effect: shopping.EffectAdded, Cause: shopping.CauseGroupChanged, ToQty: intPtr(3)}},
+		Now:          time.Now().UTC(),
 	}
 	if err := deps.shopping.ScopedSavePlannedLines(ctx, scope, params); err != nil {
 		t.Fatal(err)
@@ -141,6 +141,8 @@ func TestW3ScopedSaveChangeBesidePurchased(t *testing.T) {
 	mustExecShopping(t, deps.db, `INSERT INTO stock_moves (id, household_id, item_id, product_id, direction, quantity, at, source, tracked, created_at)
 		SELECT ?, ?, ?, product_id, 'in', 1, ?, 'scan', 1, ? FROM items WHERE id = ?`,
 		"mv-beside-purch", scope.HouseholdID(), itemID, stockInAt, stockInAt, itemID)
+	mustExecShopping(t, deps.db, `INSERT INTO stock_in_events (household_id, id, product_id, at)
+		SELECT ?, 1, product_id, ? FROM items WHERE id = ?`, scope.HouseholdID(), stockInAt, itemID)
 	now := time.Date(2026, 3, 10, 12, 0, 0, 0, time.UTC)
 	if err := deps.shopping.ScopedSavePlannedLines(ctx, scope, shopping.ScopedSaveParams{
 		Lines:        []shopping.PlannedLine{{ItemID: itemID, Quantity: 1}},

@@ -193,8 +193,20 @@ func TestStage1MembershipInvitesDevicesAndRecovery(t *testing.T) {
 		t.Fatalf("demote %d %s", demoted.Code, demoted.Body.String())
 	}
 	c.cookie = bea
-	if rec := c.authed(http.MethodPatch, "/api/households/"+house+"/members/"+beaSession.User.ID, map[string]string{"role": "member"}); rec.Code != http.StatusConflict {
+	rec := c.authed(http.MethodPatch, "/api/households/"+house+"/members/"+beaSession.User.ID, map[string]string{"role": "member"})
+	const wantLastAdminDemote = "You're the only household admin. Make another member a household admin first."
+	if rec.Code != http.StatusConflict {
 		t.Fatalf("last owner demote %d %s", rec.Code, rec.Body.String())
+	}
+	var demoteErr struct {
+		Code  string `json:"code"`
+		Error string `json:"error"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &demoteErr); err != nil {
+		t.Fatalf("demote body %s: %v", rec.Body.String(), err)
+	}
+	if demoteErr.Error != wantLastAdminDemote {
+		t.Fatalf("demote error = %q want %q", demoteErr.Error, wantLastAdminDemote)
 	}
 	if rec := c.authed(http.MethodPatch, "/api/households/"+house+"/members/"+adaID, map[string]string{"role": "owner"}); rec.Code != http.StatusOK {
 		t.Fatalf("repromote %d %s", rec.Code, rec.Body.String())
@@ -613,24 +625,21 @@ func openAccountEvents(t *testing.T, svc *auth.Service, userID string) {
 	req := httptest.NewRequest(http.MethodGet, "/api/events", nil)
 	req = req.WithContext(auth.WithPrincipal(ctx, auth.Principal{Kind: "account", UserID: userID, HouseholdID: "house-north"}))
 	handler := &EventsHandler{Broadcaster: events.NewBroadcaster(), Streams: svc.Streams(), Keepalive: time.Hour}
-	rec := httptest.NewRecorder()
+	rec := newStreamRecorder()
 	done := make(chan struct{})
 	go func() {
 		handler.Handle(rec, req)
 		close(done)
 	}()
-	deadline := time.Now().Add(2 * time.Second)
-	for rec.Code == 0 && time.Now().Before(deadline) {
-		time.Sleep(10 * time.Millisecond)
-	}
+	waitBody(t, rec, ": ok\n\n")
 	cancel()
 	select {
 	case <-done:
 	case <-time.After(2 * time.Second):
 		t.Fatal("event stream did not stop")
 	}
-	if rec.Code != http.StatusOK {
-		t.Fatalf("events %d %s", rec.Code, rec.Body.String())
+	if rec.Status() != http.StatusOK {
+		t.Fatalf("events %d %s", rec.Status(), rec.Body())
 	}
 	svc.Streams().Kick(auth.UserStreamKey(userID))
 	refused := false

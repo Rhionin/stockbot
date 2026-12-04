@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { nth } from '@stockbot/shared/indexed';
 import {
   classifyImportDocument,
   CONFIG_PATH,
@@ -49,7 +50,7 @@ const existingSentences: Record<string, string> = {
   scan_not_found: 'This scan is no longer in the queue.',
   direction_unset: 'Choose stock in or stock out first.',
   internal: 'Something went wrong. Try again.',
-  last_owner: "You're the only owner. Make someone else an owner first, or delete the household.",
+  last_owner: "You're the only household admin. Make another member a household admin first, or delete the household.",
   household_not_empty: 'You can only import into an empty household. This one already has items.',
   confirmation_mismatch: "That doesn't match. Check the spelling and try again.",
   rate_limited: 'Too many tries. Wait a moment and try again.',
@@ -89,9 +90,9 @@ function registry(markdown: string): RegistryRow[] {
     const parts = line.split('|');
     if (parts.length < 5) continue;
     rows.push({
-      code: parts[1].replaceAll('`', '').trim(),
-      sentence: parts[3].trim(),
-      notes: parts[4].trim(),
+      code: nth(parts, 1).replaceAll('`', '').trim(),
+      sentence: nth(parts, 3).trim(),
+      notes: nth(parts, 4).trim(),
     });
   }
   return rows;
@@ -100,7 +101,7 @@ function registry(markdown: string): RegistryRow[] {
 function errorCodes(ts: string): string[] {
   const match = ts.match(/export type HostedErrorCode =\s*([^;]+);/s);
   if (match === null) return [];
-  return [...match[1].matchAll(/'([a-z0-9_]+)'/g)].map((found) => found[1]);
+  return [...nth(match, 1).matchAll(/'([a-z0-9_]+)'/g)].map((found) => nth(found, 1));
 }
 
 function endpointIndex(markdown: string): string[] {
@@ -171,7 +172,7 @@ describe('hosted API contract', () => {
     expect(fixture).not.toHaveProperty('schemaVersion');
     const accepted = classifyImportDocument(fixture);
     expect(accepted).toEqual({ ok: true, kind: 'pi', warnings: [] });
-    expect((fixture.products as { name: string; barcodes: string[] }[])[0]).toMatchObject({
+    expect(nth(fixture['products'] as { name: string; barcodes: string[] }[], 0)).toMatchObject({
       name: 'Chickpeas',
       barcodes: ['000111222333'],
     });
@@ -374,7 +375,7 @@ describe('hosted API contract', () => {
     expect(source).toContain("export const CLIENT_HEADER = 'X-Stockbot-Client'");
     expect(EXPO_CLIENT_PREFIX).toBe('expo/');
     expect(expoClientHeader('1.0.0')).toBe('expo/1.0.0');
-    expect(UPGRADE_REQUIRED_SENTENCE).toBe(existingSentences.upgrade_required);
+    expect(UPGRADE_REQUIRED_SENTENCE).toBe(existingSentences['upgrade_required']);
     expect(EVENTS_PATH).toBe('/api/events');
     expect(LIVE_HINT_EVENT).toBe('hint');
     expect(CONFIG_PATH).toBe('/api/config');

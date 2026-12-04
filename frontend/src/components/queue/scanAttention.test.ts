@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { nth } from '@stockbot/shared/indexed';
 import type { ProcessingFailure, ScanEntry } from '@stockbot/shared/types';
 import { BATCH_GAP_MS } from './queueUtils';
 import { BATCH_SETTLE_MS, ScanAttention, qrNotice, type AttentionClock, type AttentionNotice } from './scanAttention';
@@ -26,7 +27,7 @@ class ManualClock implements AttentionClock {
         .filter(([, timer]) => timer.at <= this.now)
         .sort((left, right) => left[1].at - right[1].at || left[0] - right[0]);
       if (due.length === 0) return;
-      const [id, timer] = due[0];
+      const [id, timer] = nth(due, 0);
       this.timers.delete(id);
       timer.fn();
     }

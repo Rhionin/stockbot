@@ -140,6 +140,7 @@ fn parse_ui_screen(s: &str) -> UiScreen {
         "S3_ScanResult" => UiScreen::S3ScanResult,
         "S4_UnknownBarcode" => UiScreen::S4UnknownBarcode,
         "S5_OfflineBuffered" => UiScreen::S5OfflineBuffered,
+        "S8_OfflineSent" => UiScreen::S8OfflineSent,
         "S6_DockReminder" => UiScreen::S6DockReminder,
         "S7_HardError" => UiScreen::S7HardError,
         "S7_OfflineBufferRefused" => UiScreen::S7OfflineBufferRefused,

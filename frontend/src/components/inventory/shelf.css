@@ -1,8 +1,17 @@
-.shelf-page {
+:is(.shelf-page, [data-ui~='shelf-page']),
+[data-ui~='shelf-page'] {
   max-width: 42rem;
 }
 
-.bin-page .shelf-select {
+:is(.bin-page, [data-ui~='bin-page']) [data-ui~='shelf-select'] {
+  --ui-button-bg: var(--bin-well);
+  --ui-button-hover: var(--bin-row-hover);
+  --ui-button-color: var(--bin-ink);
+  --ui-button-bd: var(--bin-line);
+  --ui-button-fw: 650;
+}
+
+:is(.bin-page, [data-ui~='bin-page']) :is(.shelf-select, [data-ui~='shelf-select']) {
   --button-bg: var(--bin-well);
   --button-hover: var(--bin-row-hover);
   --button-color: var(--bin-ink);
@@ -184,6 +193,10 @@
   cursor: pointer;
 }
 
+[data-ui~='shelf-menu'] {
+  --ui-action-icon-color: var(--bin-ink);
+}
+
 .shelf-menu {
   --ai-color: var(--bin-ink) !important;
   --ai-hover-color: var(--bin-ink) !important;
@@ -325,12 +338,18 @@
 
 .shelf-expand:focus-visible,
 .shelf-menu:focus-visible,
+[data-ui~='shelf-menu']:focus-visible,
 .shelf-suggestion:focus-visible,
 .shelf-settings:focus-visible,
 .shelf-sheet-choice:focus-visible,
-.bin-page .bin-chip:focus-visible {
+[data-ui~='shelf-sheet-choice']:focus-visible,
+:is(.bin-page, [data-ui~='bin-page']) :is(.bin-chip, [data-ui~='bin-chip']):focus-visible {
   outline: 2px solid var(--bin-focus);
   outline-offset: 2px;
+}
+
+[data-ui~='shelf-sheet-body'] {
+  padding-bottom: calc(var(--mantine-spacing-md) + env(safe-area-inset-bottom)) !important;
 }
 
 .shelf-sheet-body {
@@ -351,8 +370,14 @@
 }
 
 .shelf-sheet-choice:hover,
-.shelf-sheet-choice:focus-visible {
+.shelf-sheet-choice:focus-visible,
+[data-ui~='shelf-sheet-choice']:hover,
+[data-ui~='shelf-sheet-choice']:focus-visible {
   background: var(--bin-row-hover);
+}
+
+[data-ui~='shelf-sheet-choice'] {
+  color: var(--bin-ink);
 }
 
 .shelf-sheet-choice-name {
@@ -376,7 +401,8 @@
 }
 
 @media (min-width: 80em) {
-  .shelf-page {
+  :is(.shelf-page, [data-ui~='shelf-page']),
+  [data-ui~='shelf-page'] {
     max-width: 46rem;
   }
 }

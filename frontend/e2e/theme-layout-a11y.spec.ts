@@ -183,7 +183,7 @@ async function triggerRealBlockedSendHint(page: Page) {
   await expect(panel).toBeVisible()
   await panel.getByRole('button', { name: /in my cart/i }).click()
   await page.getByRole('button', { name: /Send to/ }).click()
-  await expect(page.locator('.provision-blocked-send-hint')).toHaveText("One item didn't save. Fix it below, then send again.")
+  await expect(page.locator("[data-ui~='provision-blocked-send-hint']")).toHaveText("One item didn't save. Fix it below, then send again.")
 }
 
 async function assertSingleHouseholdEllipsis(page: Page, fullName: string) {
@@ -338,7 +338,7 @@ async function assertShoppingToolbarStacked(page: Page, viewportWidth: number) {
   expect(sendBox!.y).toBeGreaterThan(fillBox!.y + fillBox!.height - 2)
 
   for (const button of [fill, send]) {
-    const labels = button.locator('.mantine-Button-label')
+    const labels = button.locator('[data-ui-label]')
     await expect(labels).toHaveCount(1)
     await expect(labels.first().evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).resolves.toBe(true)
     const box = await button.boundingBox()
@@ -382,8 +382,8 @@ for (const scheme of ['light', 'dark'] as const) {
     await stubShoppingWithBlockedSend(page, 'Kroger')
     await openShoppingToolbar(page, 320, 125, scheme)
     await triggerRealBlockedSendHint(page)
-    await expect(page.locator('.provision-notices')).toBeVisible()
-    await expect(page.locator('.provision-blocked-send-hint')).toBeVisible()
+    await expect(page.locator("[data-ui~='provision-notices']")).toBeVisible()
+    await expect(page.locator("[data-ui~='provision-blocked-send-hint']")).toBeVisible()
     await assertShoppingToolbarStacked(page, 320)
   })
 }

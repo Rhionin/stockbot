@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
-import { commitSelectedScan, resetToStockIn, scanBarcode } from './helpers'
+import { commitSelectedScan, resetToStockIn, scanBarcode, violationText } from './helpers'
 
 async function createProduct(
   request: APIRequestContext,
@@ -20,14 +20,8 @@ async function setScheme(page: Page, scheme: 'light' | 'dark') {
   await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-mantine-color-scheme'))).toBe(scheme)
 }
 
-function violationText(violations: { id: string; help: string; nodes: { target: string[] }[] }[]) {
-  return violations.map((violation) => (
-    `${violation.id}: ${violation.help} (${violation.nodes.map((node) => node.target.join(' ')).join('; ')})`
-  )).join('\n')
-}
-
 async function expectClean(page: Page, extra: string[] = []) {
-  let builder = new AxeBuilder({ page }).include('.bin-page')
+  let builder = new AxeBuilder({ page }).include("[data-ui~='bin-page']")
   for (const selector of extra) builder = builder.include(selector)
   const results = await builder.analyze()
   expect(results.violations, violationText(results.violations)).toEqual([])
@@ -56,7 +50,7 @@ async function expectListColors(page: Page, scheme: 'light' | 'dark') {
     const name = el.querySelector('.shelf-name')
     const meta = el.querySelector('.shelf-meta')
     const meter = el.querySelector('.shelf-meter')
-    const input = document.querySelector('.bin-page .mantine-Input-input')
+    const input = document.querySelector("[data-ui~='bin-page'] input")
     const walk = (start: Element | null) => {
       let node = start
       while (node) {
@@ -152,13 +146,15 @@ test('group page meets axe in light and dark', async ({ page, request }) => {
   expect(ring.outlineStyle).not.toBe('none')
   expect(parseFloat(ring.outlineWidth)).toBeGreaterThanOrEqual(2)
   await page.keyboard.press('Enter')
-  await expect(page.getByLabel('Ounces')).toBeFocused()
-  await page.keyboard.press('Escape')
+  await expect(page.locator('.group-goal-editor')).toBeVisible()
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await expect(page.locator('.group-goal-editor')).toHaveCount(0)
   await expect(page.getByRole('button', { name: '48 oz', exact: true })).toBeVisible()
 
-  const time = await tabTo(page, 'Set time')
-  await time.press('Space')
-  await expect(page.getByLabel('Months')).toBeFocused()
+  const goal = await tabTo(page, '48 oz')
+  await goal.press('Enter')
+  await page.getByRole('radio', { name: /Months of supply/ }).press('Space')
+  await expect(page.getByRole('textbox', { name: 'Months' })).toBeFocused()
   await page.getByRole('button', { name: 'Cancel' }).click()
 
   await setScheme(page, 'dark')
@@ -168,8 +164,7 @@ test('group page meets axe in light and dark', async ({ page, request }) => {
   await page.goto(`/groups/${emptyGroup.id}`)
   await expect(page.getByRole('heading', { name: 'Loose contrast powder' })).toBeVisible()
   await expect(page.getByRole('button', { name: '3 mo default', exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Set amount', exact: true })).toBeVisible()
-  await expect(page.getByText('Set an amount or time')).toBeVisible()
+  await expect(page.locator('p.seesaw-caption', { hasText: 'KEEP ON HAND' })).toBeVisible()
   await expect(page.getByRole('meter', { name: 'Stock on hand' })).toHaveAttribute('aria-valuetext', 'No sizes listed')
   await expectClean(page)
 
@@ -177,13 +172,9 @@ test('group page meets axe in light and dark', async ({ page, request }) => {
   await expect(page.getByRole('heading', { name: 'Loose contrast powder' })).toBeVisible()
   await expectClean(page)
 
-  const unsetAmount = await tabTo(page, 'Set amount')
-  await unsetAmount.press('Enter')
-  await expect(page.getByLabel('Ounces')).toBeVisible()
-  await page.getByRole('button', { name: 'Cancel' }).click()
   const unsetTime = await tabTo(page, '3 mo default')
   await unsetTime.press('Enter')
-  await expect(page.getByLabel('Months')).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'Months' })).toBeVisible()
 
   expect((await request.post('/api/onboarding/complete')).ok()).toBe(true)
   await page.goto('/groups')

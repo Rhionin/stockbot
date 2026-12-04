@@ -22,9 +22,10 @@ frontend/dist/
 frontend/dist-ssr/
 
 # Node / npm
-frontend/node_modules/
-ui/node_modules
-deploy/watch-worker/node_modules/
+# Anywhere: Vitest run from a subfolder writes its cache to
+# <folder>/node_modules/.vite. No trailing slash, so a symlinked
+# node_modules (a shared install in a second worktree) is ignored too.
+node_modules
 deploy/watch-worker/.wrangler/
 deploy/watch-worker/.dev.vars
 frontend/.env
@@ -66,3 +67,6 @@ Thumbs.db
 *.suo
 *.sw?
 *.bak
+
+# Python bytecode from scripts/*.py
+__pycache__/

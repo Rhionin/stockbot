@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Button, Stack, VisuallyHidden } from '@mantine/core';
+import { Alert, Button, Stack, VisuallyHidden } from '@stockbot/ui/primitives';
 import { batchCommitScanEntries } from '../../api/client';
 import { ServerNoticeError, UnreachableError, type BatchCommitResponse } from '@stockbot/shared/contract';
 import { clearOfflineNotice } from './offlineNotice';
@@ -35,13 +35,13 @@ export const BatchReviewPanel = ({ selectedIds, onComplete, onStart }: BatchRevi
   };
 
   return (
-    <Stack component="section" aria-labelledby="confirm-heading" gap={4} className="scan-batch-approve">
+    <Stack role="region" aria-labelledby="confirm-heading" gap={4} style={{ flexGrow: 0, flexShrink: 0, flexBasis: 'auto' }}>
       <VisuallyHidden>
         <h2 id="confirm-heading">Confirm scans</h2>
       </VisuallyHidden>
       <Button
         size="compact-xs"
-        onClick={() => void handleApprove()}
+        onPress={() => void handleApprove()}
         disabled={selectedIds.length === 0}
         loading={submitting}
         aria-label={`Confirm ${selectedIds.length} selected scans`}

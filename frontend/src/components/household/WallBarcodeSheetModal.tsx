@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Button, Group, Modal, Stack, Text } from '@mantine/core';
+import { Button, Group, Modal, Stack, Text } from '@stockbot/ui/primitives';
 import type { Device } from '@stockbot/shared/contract';
 import {
   SYMCODE_DISCLOSURE_LABEL,
@@ -26,7 +26,8 @@ export function WallBarcodeSheetModal({
     : defaultWallBarcodeSettings();
   const scannerName = useMemo(() => {
     const scanners = devices.filter((row) => row.kind === 'esp32_scanner' && row.revokedAt == null);
-    if (scanners.length === 1) return scanners[0].label?.trim() || undefined;
+    const [only] = scanners;
+    if (scanners.length === 1 && only) return only.label?.trim() || undefined;
     return undefined;
   }, [devices]);
 
@@ -58,8 +59,8 @@ export function WallBarcodeSheetModal({
             {SYMCODE_DISCLOSURE_LABEL}
           </button>
           {symcodeOpen && (
-            <Stack mt="sm" gap="sm" className="storage-barcode-symcode-panel">
-              <Text className="storage-barcode-badge storage-barcode-badge-lg" fw={600}>
+            <Stack mt="sm" gap="sm" webHook="storage-barcode-symcode-panel">
+              <Text webHook="storage-barcode-badge storage-barcode-badge-lg" fw={600}>
                 Symcode handheld only: turn off QR codes
               </Text>
               <PrintableBarcode value="%%SpecCode99" moduleMm={0.6} heightMm={18} />
@@ -69,10 +70,12 @@ export function WallBarcodeSheetModal({
             </Stack>
           )}
         </div>
-        <Group justify="flex-end">
-          <Button variant="default" onClick={onClose}>Close</Button>
-          <Button onClick={print}>Print</Button>
-        </Group>
+        <div className="pairing-screen-only">
+          <Group justify="flex-end">
+            <Button variant="default" onPress={onClose}>Close</Button>
+            <Button onPress={print}>Print</Button>
+          </Group>
+        </div>
       </Stack>
     </Modal>
   );

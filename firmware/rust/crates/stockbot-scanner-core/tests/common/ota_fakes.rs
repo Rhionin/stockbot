@@ -93,8 +93,9 @@ impl NvsStore for FakeOtaNvs {
         self.strings.get(key).cloned()
     }
 
-    fn stockbot_set_str(&mut self, key: &str, value: &str) {
+    fn stockbot_set_str(&mut self, key: &str, value: &str) -> bool {
         self.strings.insert(key.to_owned(), value.to_owned());
+        true
     }
 
     fn stockbot_remove(&mut self, key: &str) {

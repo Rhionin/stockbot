@@ -1,16 +1,4 @@
-.restock-card .mantine-Checkbox-input:not(:checked) {
-  border-color: var(--mantine-color-gray-7);
-}
-
-:where([data-mantine-color-scheme='dark']) .restock-card .mantine-Checkbox-input:not(:checked) {
-  border-color: var(--mantine-color-gray-3);
-}
-
 .restock-settings h2 {
-  color: var(--mantine-color-text);
-}
-
-.restock-stop-title {
   color: var(--mantine-color-text);
 }
 
@@ -21,13 +9,6 @@
   padding: 12px;
   background: var(--mantine-color-body);
   color: var(--mantine-color-text);
-}
-
-.restock-settings .mantine-Button-root[data-variant='subtle'],
-.restock-target .mantine-Button-root[data-variant='subtle'],
-.restock-card .mantine-Button-root[data-variant='subtle'] {
-  --button-color: var(--mantine-color-teal-9);
-  color: var(--mantine-color-teal-9);
 }
 
 .restock-kicker {
@@ -125,7 +106,8 @@
   text-decoration: line-through;
 }
 
-.restock-actions {
+.restock-actions,
+[data-ui~='restock-actions'] {
   display: flex;
   gap: 8px;
   margin-top: 10px;
@@ -202,7 +184,8 @@
   text-underline-offset: 0.16em;
 }
 
-.restock-stop-after {
+.restock-stop-after,
+[data-ui~='restock-stop-after'] {
   color: var(--mantine-color-text);
 }
 
@@ -232,16 +215,6 @@
   display: flex;
   gap: 10px;
   align-items: center;
-}
-
-.restock-target .mantine-Button-root[data-variant='light'],
-.restock-settings .mantine-Button-root[data-variant='light'],
-.restock-suggest .mantine-Button-root[data-variant='filled'],
-.restock-card .mantine-Button-root[data-variant='light'] {
-  --button-color: var(--mantine-color-teal-9);
-  --button-bg: var(--mantine-color-teal-0);
-  color: var(--mantine-color-teal-9);
-  background: var(--mantine-color-teal-0);
 }
 
 .restock-note {
@@ -303,13 +276,6 @@
   flex: none;
 }
 
-:where([data-mantine-color-scheme='dark']) .restock-settings .mantine-Button-root[data-variant='subtle'],
-:where([data-mantine-color-scheme='dark']) .restock-target .mantine-Button-root[data-variant='subtle'],
-:where([data-mantine-color-scheme='dark']) .restock-card .mantine-Button-root[data-variant='subtle'] {
-  --button-color: var(--mantine-color-teal-2);
-  color: var(--mantine-color-teal-2);
-}
-
 :where([data-mantine-color-scheme='dark']) .restock-target,
 :where([data-mantine-color-scheme='dark']) .restock-card,
 :where([data-mantine-color-scheme='dark']) .restock-suggest,
@@ -365,12 +331,33 @@
   background: var(--mantine-color-teal-9);
 }
 
-:where([data-mantine-color-scheme='dark']) .restock-target .mantine-Button-root[data-variant='light'],
-:where([data-mantine-color-scheme='dark']) .restock-settings .mantine-Button-root[data-variant='light'],
-:where([data-mantine-color-scheme='dark']) .restock-suggest .mantine-Button-root[data-variant='filled'],
-:where([data-mantine-color-scheme='dark']) .restock-card .mantine-Button-root[data-variant='light'] {
-  --button-color: var(--mantine-color-gray-0);
-  --button-bg: var(--mantine-color-teal-9);
-  color: var(--mantine-color-gray-0);
-  background: var(--mantine-color-teal-9);
+/* Restock buttons are teal ink on a teal wash, through the shared button's override variables. */
+:is(.restock-target, .restock-settings, .restock-card) [data-ui-variant='subtle'] {
+  --ui-button-color: var(--mantine-color-teal-9);
+}
+
+:is(.restock-target, .restock-settings, .restock-card) [data-ui-variant='light'],
+.restock-suggest [data-ui-variant='filled'] {
+  --ui-button-color: var(--mantine-color-teal-9);
+  --ui-button-bg: var(--mantine-color-teal-0);
+  --ui-button-hover: var(--mantine-color-teal-1);
+}
+
+:where([data-mantine-color-scheme='dark']) :is(.restock-target, .restock-settings, .restock-card) [data-ui-variant='subtle'] {
+  --ui-button-color: var(--mantine-color-teal-2);
+}
+
+:where([data-mantine-color-scheme='dark']) :is(.restock-target, .restock-settings, .restock-card) [data-ui-variant='light'],
+:where([data-mantine-color-scheme='dark']) .restock-suggest [data-ui-variant='filled'] {
+  --ui-button-color: var(--mantine-color-gray-0);
+  --ui-button-bg: var(--mantine-color-teal-9);
+  --ui-button-hover: var(--mantine-color-teal-8);
+}
+
+.restock-card [role='checkbox'] {
+  --ui-checkbox-bd: var(--mantine-color-gray-7);
+}
+
+:where([data-mantine-color-scheme='dark']) .restock-card [role='checkbox'] {
+  --ui-checkbox-bd: var(--mantine-color-gray-3);
 }
