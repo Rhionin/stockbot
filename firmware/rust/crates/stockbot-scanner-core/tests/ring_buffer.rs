@@ -96,9 +96,7 @@ fn ring_buffer() {
 fn failed_persistence_keeps_memory_and_storage_consistent() {
     let mut ring = RingBuffer::new(FailingStorage::default());
     assert!(ring.recover_from_storage());
-    let first = ring
-        .enqueue("4011", Direction::StockOut, 1, 1)
-        .unwrap();
+    let first = ring.enqueue("4011", Direction::StockOut, 1, 1).unwrap();
 
     let mut storage = ring.into_storage();
     storage.fail_next_write = true;
@@ -116,7 +114,10 @@ fn failed_persistence_keeps_memory_and_storage_consistent() {
     assert!(ring.recover_from_storage());
     assert!(!ring.acknowledge(&first));
     assert_eq!(ring.count(), 1);
-    assert_eq!(c_str_from_fixed(&ring.peek_batch(1)[0].client_scan_id), first);
+    assert_eq!(
+        c_str_from_fixed(&ring.peek_batch(1)[0].client_scan_id),
+        first
+    );
     let storage = ring.into_storage();
     let mut recovered = RingBuffer::new(storage);
     assert!(recovered.recover_from_storage());
