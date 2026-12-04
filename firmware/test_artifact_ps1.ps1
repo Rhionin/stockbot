@@ -78,6 +78,18 @@ try {
     if (-not $rejected) { throw 'Stale COM3 must fail after the device moves to COM4.' }
     $Port = 'COM4'
     if ((Select-TargetPort) -ne 'COM4') { throw 'New download-mode port should work.' }
+    $original | Set-Content $manifestPath
+    # Report collection must never infer success from a completed flash.
+    function Read-Host { return 'skipped' }
+    $RunId = $null
+    $CaptureSeconds = 0
+    $ReportDirectory = Join-Path $root 'report'
+    Invoke-BenchReport
+    $report = Get-Content (Join-Path $ReportDirectory 'results.md') -Raw
+    if ($report -notmatch ('a' * 40) -or $report -notmatch '12345' -or
+        $report -match '\| pass \|' -or $report -notmatch '\| RecoverableI2C \| skipped \|') {
+        throw 'Bench report must preserve firmware identity and explicit skipped observations.'
+    }
     Write-Host 'Artifact generator, manifest validation and flash dispatch tests passed.'
 } finally {
     Remove-Item $root -Recurse -Force
