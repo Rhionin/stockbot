@@ -57,6 +57,10 @@ jobs:
         shell: pwsh
         run: ./firmware/test_stockbot_ps1.ps1
 
+      - name: Test CI bundle verification and flash dispatch
+        shell: pwsh
+        run: ./firmware/test_artifact_ps1.ps1
+
   rust-core:
     name: Firmware Rust core (cargo test)
     runs-on: ubuntu-latest
@@ -319,6 +323,12 @@ jobs:
           grep -qx 'CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y' "${sdkconfig}"
           grep -qx 'CONFIG_ESP_BROWNOUT_DET=y' "${sdkconfig}"
           (cd "${ESP_ARTIFACT_DIR}" && sha256sum firmware.bin stockbot-scanner-esp bootloader.bin partitions_8mb_ota.csv sdkconfig > SHA256SUMS)
+
+      - name: Describe complete flash bundle
+        if: steps.esp.outputs.ready == 'true'
+        env:
+          FIRMWARE_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python3 scripts/firmware_bundle.py "${ESP_ARTIFACT_DIR}" "${{ matrix.target }}"
 
       - name: Upload unsigned firmware image
         if: steps.esp.outputs.ready == 'true'
