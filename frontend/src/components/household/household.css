@@ -16,7 +16,7 @@
   max-width: 62ch;
 }
 
-.household-switch {
+[data-ui~='household-switch'] {
   width: min(220px, 46vw);
 }
 
@@ -44,20 +44,17 @@
 }
 
 @media (max-width: 47.99em) {
-  .app-header .household-switch {
+  .app-header [data-ui~='household-switch'] {
     min-width: 0;
     max-width: 100%;
   }
 
-  .app-header .household-switch .mantine-Select-input {
-    min-height: 44px;
+  /* The shared Select paints its field inline, so the header's touch size needs !important. */
+  .app-header [data-ui~='household-switch'] [data-ui~='select-input'] {
+    min-height: 44px !important;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    min-width: 0;
-  }
-
-  .app-header .household-switch .mantine-Select-wrapper {
     min-width: 0;
   }
 

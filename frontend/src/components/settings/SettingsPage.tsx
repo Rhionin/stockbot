@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Select } from '@mantine/core';
-import { Alert, Stack, Text, Title } from '@stockbot/ui/primitives';
+import { Alert, Select, Stack, Text, Title } from '@stockbot/ui/primitives';
 import { getDefaultGroupRule, getSupplySettings, setDefaultGroupRule } from '../../api/client';
 import { ruleLabels } from '../groups/copy';
 import { WipeInventoryDialog } from '../inventory/WipeInventoryDialog';
@@ -44,7 +43,6 @@ export const SettingsPage = () => {
         data={Object.entries(ruleLabels).map(([value, label]) => ({ value, label }))}
         value={rule}
         disabled={loading}
-        allowDeselect={false}
         onChange={(value) => {
           if (!value) return;
           setRule(value);
@@ -52,7 +50,7 @@ export const SettingsPage = () => {
             setError(inlineFailure(requestError, 'Unable to save the default rule.') ?? '');
           });
         }}
-        w={280}
+        style={{ width: 280, maxWidth: '100%' }}
       />
       <ScanAlertSetting />
       <RestockSettings />

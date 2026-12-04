@@ -1219,7 +1219,8 @@ describe('UX v5.3 GO blockers', () => {
     fireEvent.click(screen.getByRole('button', { name: krogerAppCopy.s6Test }));
     const status = await screen.findByText(krogerAppCopy.s6Ok);
     expect(status).toHaveAttribute('role', 'status');
-    await waitFor(() => expect(document.activeElement).toBe(status));
+    // The save re-renders step 7, so compare against the status line as it stands now.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByText(krogerAppCopy.s6Ok)));
   });
 
   it('T53 members do not see the unknown product access note', async () => {

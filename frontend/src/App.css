@@ -181,7 +181,7 @@
   }
 }
 
-.group-select-bar {
+[data-ui~='group-select-bar'] {
   position: sticky;
   bottom: 0;
   z-index: 5;

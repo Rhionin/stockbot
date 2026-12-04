@@ -33,6 +33,22 @@
   text-underline-offset: 0.16em;
 }
 
+/* The shared Anchor paints its ink and weight inline. */
+[data-ui~='history-back'] {
+  align-self: flex-start;
+  min-height: 2.75rem;
+  display: inline-flex;
+  align-items: center;
+  color: var(--bin-link) !important;
+  font-weight: 650 !important;
+  text-underline-offset: 0.16em;
+}
+
+[data-ui~='history-back']:focus-visible {
+  outline: 2px solid var(--bin-focus) !important;
+  outline-offset: 2px;
+}
+
 .history-heading {
   display: flex;
   flex-direction: column;
