@@ -216,6 +216,7 @@ describe('item detail sheet', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
       const url = String(input);
       if (url === '/api/inventory') return pending;
+      if (url === '/api/items/missing/history') return Promise.resolve(json({ error: 'Not found' }, 404));
       return Promise.resolve(json([]));
     }));
     renderInventory('/inventory?item=missing');
@@ -224,6 +225,21 @@ describe('item detail sheet', () => {
     expect(dialog.querySelector('.item-detail-title-skeleton')).not.toBeNull();
     release(json([]));
     expect(await screen.findByText('This product is no longer in your inventory.')).toHaveAttribute('role', 'status');
+  });
+
+  it('opens a wiped item that is absent from the inventory list', async () => {
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === '/api/items/wiped/history') return Promise.resolve(json({ kind: 'product', id: 'wiped', productId: 'product-wiped', shelved: true, name: 'Wiped beans', onHand: 0, pace: { known: false, daysLeftKnown: false, sparkline: [] }, moves: [] }));
+      if (url === '/api/products/product-wiped') return Promise.resolve(json(productBody('wiped', 'Wiped beans')));
+      if (url === '/api/settings/supply') return Promise.resolve(json({ months: 3, opening: false }));
+      return Promise.resolve(json([]));
+    }));
+    renderInventory('/inventory?item=wiped');
+    const dialog = await screen.findByRole('dialog', { name: 'Wiped beans' });
+    expect(within(dialog).getByText('0 unit')).toBeInTheDocument();
+    expect(within(dialog).queryByText('This product is no longer in your inventory.')).not.toBeInTheDocument();
+    expect(dialog.querySelector('.item-detail-target-slot')).toBeNull();
   });
 
   it('spec 10: a deep-link close focuses the Inventory heading', async () => {

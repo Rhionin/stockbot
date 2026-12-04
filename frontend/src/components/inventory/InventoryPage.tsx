@@ -4,7 +4,7 @@ import { eventText } from '../../api/eventPayload';
 import { trackEventSource } from '../../telemetry/client';
 import { Alert, Button, Drawer, Group, Stack, Text, TextInput, Title, UnstyledButton } from '@stockbot/ui/primitives';
 import {
-  addItemCategory, clearItemTarget, createGroup, dontRestockItem, getInventoryList, getRestock, getSupplySettings,
+  ApiError, addItemCategory, clearItemTarget, createGroup, dontRestockItem, getInventoryList, getRestock, getSupplySettings,
   listGroups, listProducts, listSuggestions, removeItemCategory, rescanSuggestions, setItemTarget, stage1AuthActive,
 } from '../../api/client';
 import { inlineFailure, offlineBannerActive, subscribeOfflineBanner } from '@stockbot/shared/contract';
@@ -17,6 +17,7 @@ import { ADD_ITEM_BUTTON, addedItemToast } from './noBarcodeCopy';
 import { GroupRow } from './GroupRow';
 import { GroupSelectBar } from './GroupSelectBar';
 import { ItemDetailSheet } from './ItemDetailSheet';
+import { loadItemDetail, type ItemDetailData } from './loadItemDetail';
 import { ItemRow } from './ItemRow';
 import { useListView } from './listViewContext';
 import {
@@ -72,6 +73,8 @@ export const InventoryPage = () => {
   const reviewOpen = itemParam === null && (params.get('review') === '1' || params.get('suggestion') !== null);
   const suggestionId = itemParam === null ? params.get('suggestion') ?? undefined : undefined;
   const [inventoryItems, setInventoryItems] = useState<InventoryItem[]>([]);
+  const [detailFallback, setDetailFallback] = useState<{ id: string; key: string; data: ItemDetailData | null; error: string } | null>(null);
+  const [detailRevision, setDetailRevision] = useState(0);
   const [groups, setGroups] = useState<ProductGroup[]>([]);
   const [suggestions, setSuggestions] = useState<GroupSuggestion[]>([]);
   const [catalog, setCatalog] = useState<Product[]>([]);
@@ -379,8 +382,30 @@ export const InventoryPage = () => {
     });
   };
 
-  const detailItem = itemParam === null ? null : inventoryItems.find((entry) => entry.item.id === itemParam) ?? null;
-  const detailView = detailItem ? restockByItem.get(detailItem.item.id) ?? null : null;
+  const listedDetail = itemParam === null ? null : inventoryItems.find((entry) => entry.item.id === itemParam) ?? null;
+  useEffect(() => {
+    if (!itemParam || listedDetail || loading) return undefined;
+    let active = true;
+    void loadItemDetail(itemParam).then((data) => {
+      if (active) setDetailFallback({ id: itemParam, key: location.key, data, error: '' });
+    }).catch((requestError: unknown) => {
+      if (!active) return;
+      const missing = requestError instanceof ApiError && requestError.status === 404;
+      setDetailFallback({ id: itemParam, key: location.key, data: null, error: missing ? '' : (inlineFailure(requestError, 'Unable to load item.') ?? '') });
+    });
+    return () => { active = false; };
+  }, [itemParam, listedDetail, loading, detailRevision, location.key]);
+  const fallback = detailFallback?.id === itemParam && detailFallback.key === location.key ? detailFallback : null;
+  const fallbackData = fallback?.data ?? null;
+  const fallbackItem: InventoryItem | null = fallbackData && itemParam ? {
+    item: { id: itemParam, productId: fallbackData.product.id, product: fallbackData.product, userId: '', targetQuantity: null, createdAt: fallbackData.product.createdAt },
+    instanceCount: fallbackData.history.onHand,
+    nearExpiryCount: fallbackData.instances.filter((instance) => instance.expiryStatus === 'near_expiry').length,
+    expiredCount: fallbackData.instances.filter((instance) => instance.expiryStatus === 'expired').length,
+    needsAttention: false,
+  } : null;
+  const detailItem = listedDetail ?? fallbackItem;
+  const detailView = fallbackData ? fallbackData.restock : detailItem ? restockByItem.get(detailItem.item.id) ?? null : null;
   const childOverlay = itemParam !== null ? navState?.overlay ?? null : null;
   const sheetEditorOpen = childOverlay === 'target';
   const lastItemRef = useRef<string | null>(initialView?.lastItemId ?? null);
@@ -749,12 +774,12 @@ export const InventoryPage = () => {
         itemId={itemParam}
         item={detailItem}
         hand={detailItem ? itemHand(detailItem) : ''}
-        loading={loading}
-        loadError={error}
+        loading={loading || (itemParam !== null && !listedDetail && !fallback)}
+        loadError={fallback?.error || error}
         offlineWithData={loadedAt !== null && (offlineLoad || offlineNow || browserOffline)}
         knownAt={loadedAt === null ? '' : formatKnownAt(loadedAt)}
-        groupName={detailItem?.group?.name ?? null}
-        groupId={detailItem?.group?.id ?? null}
+        groupName={detailItem?.group?.name ?? fallbackData?.group?.name ?? null}
+        groupId={detailItem?.group?.id ?? fallbackData?.group?.id ?? null}
         restockItem={detailView}
         section={navState?.section ?? null}
         child={childOverlay}
@@ -774,7 +799,7 @@ export const InventoryPage = () => {
         onHandChange={(delta) => {
           if (detailItem) shiftOnHand(detailItem.item.id, delta);
         }}
-        onQuietSaved={() => { void loadInventory(true); }}
+        onQuietSaved={() => { void loadInventory(true); setDetailRevision((revision) => revision + 1); }}
       />
       <Drawer opened={reviewOpen} onClose={closeReview} position="right" size="md" title="Suggestions" webHook="bin-page">
         <InboxPage embedded focusId={suggestionId} />
