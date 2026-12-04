@@ -140,13 +140,13 @@ const fitsInViewport = async (locator: Locator) => {
   })).toBe(true)
 }
 
-const failureBanner = (page: Page) => page.locator('.mantine-Alert-root.scan-batch-banner')
+const failureBanner = (page: Page) => page.locator("[data-ui~='scan-batch-banner']:not([data-ui~='scan-batch-banner--success'])")
 
 // A fade can still be running when the text is already correct. Wait out finite
 // banner animations, and ignore anything that loops.
 const settleBanner = async (page: Page) => {
   await page.evaluate(async () => {
-    const nodes = [...document.querySelectorAll('.scan-batch-banner, .scan-batch-partial')]
+    const nodes = [...document.querySelectorAll("[data-ui~='scan-batch-banner'], .scan-batch-partial, [data-ui~='scan-batch-partial']")]
     const pending = nodes.flatMap((node) => node.getAnimations({ subtree: true })).filter((animation) => {
       return animation.effect?.getComputedTiming().iterations !== Infinity
     })
@@ -160,7 +160,7 @@ const saveShot = async (page: Page, path: string) => {
 }
 
 const expectSuccessBanner = async (page: Page, line: string) => {
-  const banner = page.locator('.scan-batch-banner--success')
+  const banner = page.locator("[data-ui~='scan-batch-banner--success']")
   await expect(banner).toHaveCount(1)
   await expect(banner).toHaveText(line)
   await expect(banner).toHaveAttribute('role', 'status')
@@ -188,21 +188,21 @@ const expectFailureWithPartial = async (page: Page, line: string, head = fallbac
   await expect(partial).toHaveCount(1)
   await expect(partial).toHaveText(line)
   await expect(partial).not.toHaveAttribute('role', 'alert')
-  await expect(page.locator('.scan-batch-banner--success')).toHaveCount(0)
+  await expect(page.locator("[data-ui~='scan-batch-banner--success']")).toHaveCount(0)
   await expect(page.locator('.restock-toast').filter({ hasText: line })).toHaveCount(0)
   await expect.poll(() => page.evaluate(({ sentence, headText }) => {
-    const alert = document.querySelector('.mantine-Alert-root.scan-batch-banner')
+    const alert = document.querySelector("[data-ui~='scan-batch-banner']:not([data-ui~='scan-batch-banner--success'])")
     const note = alert?.querySelector('.scan-batch-partial')
     const headNode = [...(alert?.querySelectorAll('div') ?? [])].find((element) => element.textContent === headText)
     if (alert === null || alert === undefined || note === null || note === undefined || headNode === undefined) return false
     const follows = (headNode.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
-    const oneAlert = document.querySelectorAll('.mantine-Alert-root.scan-batch-banner').length === 1
+    const oneAlert = document.querySelectorAll("[data-ui~='scan-batch-banner']:not([data-ui~='scan-batch-banner--success'])").length === 1
     return alert.contains(note)
       && note.textContent === sentence
       && follows
       && note.getAttribute('role') !== 'alert'
       && oneAlert
-      && document.querySelectorAll('.scan-batch-banner--success').length === 0
+      && document.querySelectorAll("[data-ui~='scan-batch-banner--success']").length === 0
   }, { sentence: line, headText: head })).toBe(true)
   await fitsInViewport(failure)
   await fitsInViewport(partial)
@@ -216,7 +216,7 @@ const expectAmberLeftoverBanner = async (page: Page, line: string) => {
 }
 
 const expectNoBatchBanner = async (page: Page) => {
-  await expect(page.locator('.scan-batch-banner--success')).toHaveCount(0)
+  await expect(page.locator("[data-ui~='scan-batch-banner--success']")).toHaveCount(0)
   await expect(failureBanner(page)).toHaveCount(0)
   await expect(page.getByText(fallback)).toHaveCount(0)
 }
@@ -224,14 +224,14 @@ const expectNoBatchBanner = async (page: Page) => {
 const expectServerSentence = async (page: Page, sentence: string, failedBarcode: string) => {
   const failure = failureBanner(page)
   await expect(failure).toHaveCount(1)
-  await expect(page.locator('.scan-batch-banner--success')).toHaveCount(0)
+  await expect(page.locator("[data-ui~='scan-batch-banner--success']")).toHaveCount(0)
   await expect(page.getByText(fallback)).toHaveCount(0)
   await expect.poll(() => page.evaluate((expected) => {
-    const alert = document.querySelector('.mantine-Alert-root.scan-batch-banner')
+    const alert = document.querySelector("[data-ui~='scan-batch-banner']:not([data-ui~='scan-batch-banner--success'])")
     const head = [...(alert?.querySelectorAll('div') ?? [])].find((element) => element.textContent === expected)
     return head !== undefined
-      && document.querySelectorAll('.mantine-Alert-root.scan-batch-banner').length === 1
-      && document.querySelectorAll('.scan-batch-banner--success').length === 0
+      && document.querySelectorAll("[data-ui~='scan-batch-banner']:not([data-ui~='scan-batch-banner--success'])").length === 1
+      && document.querySelectorAll("[data-ui~='scan-batch-banner--success']").length === 0
   }, sentence)).toBe(true)
   const missed = page.getByRole('article', { name: `Scan ${failedBarcode}`, exact: true })
   await expect(missed.getByText(sentence, { exact: true })).toHaveCount(0)

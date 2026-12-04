@@ -738,7 +738,7 @@ describe('ScanQueuePage', () => {
     const cardsAfterSwitch = await screen.findAllByRole('article');
     expect(cardsAfterSwitch).toHaveLength(1);
     expect(nth(cardsAfterSwitch, 0)).toHaveAttribute('aria-label', 'Scan 222');
-    expect(within(nth(cardsAfterSwitch, 0)).getByText('Barcode: 222')).toHaveClass('copyable-barcode');
+    expect(within(nth(cardsAfterSwitch, 0)).getByText('Barcode: 222')).toHaveAttribute('data-ui', expect.stringMatching(/\bcopyable-barcode\b/));
   });
 
   it('persists a Stock in tab selection as the scanner mode for the next mount', async () => {
@@ -864,7 +864,7 @@ describe('ScanQueuePage', () => {
     const cards = screen.getAllByRole('article');
     expect(cards).toHaveLength(1);
     expect(nth(cards, 0)).toHaveAttribute('aria-label', 'Scan 111');
-    expect(within(nth(cards, 0)).getByText('Barcode: 111')).toHaveClass('copyable-barcode');
+    expect(within(nth(cards, 0)).getByText('Barcode: 111')).toHaveAttribute('data-ui', expect.stringMatching(/\bcopyable-barcode\b/));
   });
 
   it('Stock_Out_View renders direction === "stock_out" and direction === null entries, but not stock_in', async () => {
@@ -1878,7 +1878,7 @@ describe('ScanQueuePage', () => {
         'Scan 222',
         'Scan 111',
       ]);
-      expect(within(bread).getByText('Barcode: 333')).toHaveClass('copyable-barcode');
+      expect(within(bread).getByText('Barcode: 333')).toHaveAttribute('data-ui', expect.stringMatching(/\bcopyable-barcode\b/));
       expect(screen.queryByRole('article', { name: 'Scan 444' })).not.toBeInTheDocument();
       expect(screen.queryByText('Barcode: 444')).not.toBeInTheDocument();
 

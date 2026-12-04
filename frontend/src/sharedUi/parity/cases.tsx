@@ -592,4 +592,28 @@ export const PARITY_CASES: ParityCase[] = [
     mantine: <M.Paper withBorder p="md" radius="md"><M.Text size="sm">{body}</M.Text></M.Paper>,
     shared: <U.Card surface="paper" withBorder padding="md" radius="md"><U.Text size="sm">{body}</U.Text></U.Card>,
   },
+  {
+    name: 'tabs',
+    mantine: (
+      <M.Tabs value="in">
+        <M.Tabs.List>
+          <M.Tabs.Tab value="in">Stock in</M.Tabs.Tab>
+          <M.Tabs.Tab value="out">Stock out</M.Tabs.Tab>
+        </M.Tabs.List>
+      </M.Tabs>
+    ),
+    shared: (
+      <U.Tabs
+        aria-label="Scan view"
+        value="in"
+        onChange={() => undefined}
+        data={[{ value: 'in', label: 'Stock in' }, { value: 'out', label: 'Stock out' }]}
+      />
+    ),
+  },
+  {
+    name: 'fieldset',
+    mantine: <M.Fieldset legend="Add as a new item" p="xs"><M.Text size="sm">{body}</M.Text></M.Fieldset>,
+    shared: <U.Fieldset legend="Add as a new item" padding="xs"><U.Text size="sm">{body}</U.Text></U.Fieldset>,
+  },
 ];

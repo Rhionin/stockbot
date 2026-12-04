@@ -22,13 +22,16 @@ describe('NumberInput', () => {
     expect(field).toHaveValue('7');
   });
 
-  it('refuses letters and, without allowDecimal, a point', () => {
+  it('refuses letters and, without allowDecimal, a point, keeping the whole part of a decimal', () => {
     render(<Amount allowDecimal={false} />);
     const field = screen.getByRole('textbox', { name: 'Months' });
     fireEvent.change(field, { target: { value: '4x' } });
-    fireEvent.change(field, { target: { value: '4.5' } });
+    fireEvent.change(field, { target: { value: '3.' } });
     expect(field).toHaveValue('3');
     expect(screen.getByTestId('value')).toHaveTextContent('3');
+    fireEvent.change(field, { target: { value: '4.5' } });
+    expect(field).toHaveValue('4');
+    expect(screen.getByTestId('value')).toHaveTextContent('4');
   });
 
   it('pulls an out-of-range number into range on blur, then reports the text', () => {

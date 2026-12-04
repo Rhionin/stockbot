@@ -250,7 +250,7 @@ describe('partial line transitions', () => {
 
     if (trigger === 'keep') {
       expect(screen.getByText('Tortilla chips')).toBeInTheDocument();
-      expect(screen.getByText(wasLine)).toHaveClass('scan-batch-banner--success');
+      expect(screen.getByText(wasLine)).toHaveAttribute('data-ui', expect.stringMatching(/\bscan-batch-banner--success\b/));
       expect(screen.queryByText(fallback)).not.toBeInTheDocument();
       return;
     }
@@ -260,18 +260,18 @@ describe('partial line transitions', () => {
       expect(screen.getByText('Kept oil')).toBeInTheDocument();
       expect(screen.getByText('Nothing on hand to take out.')).toBeInTheDocument();
       const line = screen.getByText(wasLine);
-      expect(line).toHaveClass('scan-batch-banner--success');
+      expect(line).toHaveAttribute('data-ui', expect.stringMatching(/\bscan-batch-banner--success\b/));
       expect(line).toHaveAttribute('role', 'status');
       expect(line.closest('[role="alert"]')).toBeNull();
       return;
     }
 
     if (trigger === 'blocking') {
-      expect(document.querySelector('.scan-batch-banner')?.textContent).toContain(fallback);
+      expect(document.querySelector(":is(.scan-batch-banner, [data-ui~='scan-batch-banner'])")?.textContent).toContain(fallback);
       expect(screen.getAllByText('Choose which item this is first.').length).toBeGreaterThan(0);
       const line = screen.getByText(wasLine);
       expect(line.closest('[role="alert"]')).not.toBeNull();
-      expect(document.querySelector('.scan-batch-banner--success')).toBeNull();
+      expect(document.querySelector(":is(.scan-batch-banner--success, [data-ui~='scan-batch-banner--success'])")).toBeNull();
       fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
       expect(screen.getAllByText('Choose which item this is first.').length).toBeGreaterThan(0);
       expect(screen.queryByText(wasLine)).not.toBeInTheDocument();
@@ -305,7 +305,7 @@ describe('partial line transitions', () => {
 
     await waitFor(() => {
       expect(screen.queryByText(wasLine)).not.toBeInTheDocument();
-      expect(document.querySelector('.scan-batch-banner--success')).toBeNull();
+      expect(document.querySelector(":is(.scan-batch-banner--success, [data-ui~='scan-batch-banner--success'])")).toBeNull();
     });
     if (trigger === 'arrived') expect(screen.getByText('New rice')).toBeInTheDocument();
     if (trigger === 'leave') expect(screen.getByRole('heading', { name: 'Left the queue' })).toBeInTheDocument();

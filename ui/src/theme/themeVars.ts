@@ -67,6 +67,12 @@ export const SCHEME_VARS = {
   '--ui-table-border': { light: 'var(--mantine-color-gray-3)', dark: 'var(--mantine-color-dark-4)' },
   '--ui-table-hover': { light: 'var(--mantine-color-gray-1)', dark: 'var(--mantine-color-dark-5)' },
   '--ui-skeleton': { light: 'var(--mantine-color-gray-3)', dark: 'var(--mantine-color-dark-4)' },
+  // Mantine's Tabs: the list's underline and a hovered tab.
+  '--ui-tabs-border': { light: 'var(--mantine-color-gray-3)', dark: 'var(--mantine-color-dark-4)' },
+  '--ui-tabs-hover': { light: 'var(--mantine-color-gray-0)', dark: 'var(--mantine-color-dark-6)' },
+  // Mantine's default Fieldset.
+  '--ui-fieldset-border': { light: 'var(--mantine-color-gray-3)', dark: 'var(--mantine-color-dark-4)' },
+  '--ui-fieldset-bg': { light: 'var(--mantine-color-white)', dark: 'var(--mantine-color-dark-7)' },
 } as const;
 
 export const COLOR_VARS = [
