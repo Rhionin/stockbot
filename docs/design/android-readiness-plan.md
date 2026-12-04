@@ -8,7 +8,7 @@
 
 The web app in `frontend/` is the product baseline. Preserve its appearance, workflows, edge cases, and tests. It remains live while individual components and features are migrated.
 
-The separate Expo implementation in `mobile/` is a rejected prototype, not the app to improve and substitute for the website. PR #753's Expo-first replacement plan, its Q1–Q10 queue rollout, the inventory port plan, and issue #764's route-serving change are superseded. PR #780 produced an installable prototype, and CJ confirmed installation and login; that is not acceptance of its UI or proof of completed shared-screen migration.
+The separate Expo implementation in `mobile/` is a rejected prototype, not the app to improve and substitute for the website. PR #753's Expo-first replacement plan, its Q1–Q10 queue rollout, the inventory port plan, and issue #764's route-serving change are superseded. PR #780 produced an installable prototype, and CJ confirmed installation and login; that is not acceptance of its UI or proof of completed shared-screen migration. The prototype was removed from the repository on 2026-12-03.
 
 ## Work, in order
 

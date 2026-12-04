@@ -4,7 +4,9 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   Anchor,
   Button,
+  Checkbox,
   Form,
+  Modal,
   PasswordInput,
   Radio,
   RadioGroup,
@@ -94,6 +96,20 @@ describe('PasswordInput', () => {
     render(<PasswordInput label="Password" value="" onChangeText={() => {}} disabled />);
     expect(screen.queryByRole('button', { name: 'Toggle password visibility' })).not.toBeInTheDocument();
     expect(screen.getByLabelText(/^Password/)).toHaveAttribute('autocomplete', 'off');
+  });
+});
+
+describe('Button', () => {
+  it('renders a label with an interpolated count as one text label', () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const count = 3;
+    render(<Button onPress={() => {}}>Confirm {count}</Button>);
+    const label = screen.getByText('Confirm 3');
+    expect(label.textContent).toBe('Confirm 3');
+    expect(screen.getByRole('button', { name: 'Confirm 3' })).toContainElement(label);
+    const textNodeWarnings = errors.mock.calls.filter((args) => String(args[0]).includes('Unexpected text node'));
+    errors.mockRestore();
+    expect(textNodeWarnings).toEqual([]);
   });
 });
 
@@ -218,5 +234,119 @@ describe('Anchor', () => {
     // The click is not swallowed, so the browser follows the href.
     expect(click.defaultPrevented).toBe(false);
     open.mockRestore();
+  });
+});
+
+describe('Checkbox', () => {
+  function Tick({ disabled = false, label = 'Include' as string | undefined, ariaLabel = undefined as string | undefined }) {
+    const [on, setOn] = useState(false);
+    return (
+      <>
+        <Checkbox checked={on} onChange={setOn} label={label} aria-label={ariaLabel} disabled={disabled} />
+        <output data-testid="on">{String(on)}</output>
+      </>
+    );
+  }
+
+  it('is a checkbox named by its label, toggled from the box and from the label', () => {
+    render(<Tick />);
+    const box = screen.getByRole('checkbox', { name: 'Include' });
+    expect(box).toHaveAttribute('aria-checked', 'false');
+    fireEvent.click(box);
+    expect(screen.getByTestId('on')).toHaveTextContent('true');
+    expect(box).toBeChecked();
+    fireEvent.click(screen.getByText('Include'));
+    expect(screen.getByTestId('on')).toHaveTextContent('false');
+  });
+
+  it('lets an aria-label name it instead of the visible label', () => {
+    render(<Tick ariaLabel="Include milk" />);
+    expect(screen.getByRole('checkbox', { name: 'Include milk' })).toBeInTheDocument();
+  });
+
+  it('works as a bare box and is one tab stop', () => {
+    render(<Tick label={undefined} ariaLabel="Select milk" />);
+    const box = screen.getByRole('checkbox', { name: 'Select milk' });
+    expect(box).toHaveAttribute('tabindex', '0');
+    fireEvent.click(box);
+    expect(screen.getByTestId('on')).toHaveTextContent('true');
+  });
+
+  it('does nothing when disabled', () => {
+    render(<Tick disabled />);
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Include' }));
+    fireEvent.click(screen.getByText('Include'));
+    expect(screen.getByTestId('on')).toHaveTextContent('false');
+    expect(screen.getByRole('checkbox', { name: 'Include' })).toHaveAttribute('aria-disabled', 'true');
+  });
+});
+
+describe('Modal', () => {
+  function Opener({ closeOnClickOutside = true }: { closeOnClickOutside?: boolean }) {
+    const [open, setOpen] = useState(false);
+    return (
+      <>
+        <button type="button" onClick={() => setOpen(true)}>Open</button>
+        <Modal opened={open} onClose={() => setOpen(false)} title="Wipe inventory" closeOnClickOutside={closeOnClickOutside}>
+          <TextInput label="Confirm" value="" onChangeText={() => {}} />
+          <Button onPress={() => {}}>Go</Button>
+        </Modal>
+      </>
+    );
+  }
+
+  it('is a modal dialog named by its title, and gone when closed', () => {
+    render(<Opener />);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText('Open'));
+    const dialog = screen.getByRole('dialog', { name: 'Wipe inventory' });
+    expect(dialog).toHaveAttribute('aria-modal', 'true');
+    expect(screen.getByRole('heading', { name: 'Wipe inventory' })).toBeInTheDocument();
+    expect(document.body.contains(dialog)).toBe(true);
+  });
+
+  it('closes from the close button, Escape, and a click outside', () => {
+    render(<Opener />);
+    fireEvent.click(screen.getByText('Open'));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByText('Open'));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByText('Open'));
+    const dialog = screen.getByRole('dialog');
+    fireEvent.mouseDown(dialog);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    fireEvent.mouseDown(dialog.parentElement as HTMLElement);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('can ignore a click outside', () => {
+    render(<Opener closeOnClickOutside={false} />);
+    fireEvent.click(screen.getByText('Open'));
+    fireEvent.mouseDown(screen.getByRole('dialog').parentElement as HTMLElement);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('moves focus in, keeps Tab inside, locks page scroll, and gives focus back', () => {
+    render(<Opener />);
+    const opener = screen.getByText('Open');
+    opener.focus();
+    fireEvent.click(opener);
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    expect(document.body.style.overflow).toBe('hidden');
+    const items = [...dialog.querySelectorAll<HTMLElement>('button, input')];
+    const last = items[items.length - 1];
+    last.focus();
+    fireEvent.keyDown(last, { key: 'Tab' });
+    expect(document.activeElement).toBe(items[0]);
+    fireEvent.keyDown(items[0], { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(last);
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(document.body.style.overflow).not.toBe('hidden');
+    expect(document.activeElement).toBe(opener);
   });
 });

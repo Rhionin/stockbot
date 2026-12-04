@@ -1,4 +1,4 @@
-import { Badge, Tooltip } from '@mantine/core';
+import { Badge, Tooltip } from '@stockbot/ui/primitives';
 import type { AuthSession } from '@stockbot/shared/contract';
 import type { ShoppingLineEdited } from '@stockbot/shared/types';
 import { groupGoalCopy } from '../groups/groupGoalCopy';
@@ -13,8 +13,8 @@ export function ShoppingListEditedTag({
 }) {
   const description = editedTripDescription(edited, session);
   return (
-    <Tooltip label={description} withArrow multiline maw={280}>
-      <Badge variant="outline" size="sm" aria-describedby={undefined}>
+    <Tooltip label={description} withArrow multiline maxWidth={280}>
+      <Badge variant="outline" size="sm">
         {groupGoalCopy.g1}
       </Badge>
     </Tooltip>

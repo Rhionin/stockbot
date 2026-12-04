@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Button, Drawer, Stack, Text, TextInput, UnstyledButton } from '@mantine/core';
+import { Button, Drawer, Stack, Text, TextInput } from '@stockbot/ui/primitives';
+import { SheetChoice } from './SheetChoice';
 import { addGroupMembers, ApiError, createGroup } from '../../api/client';
 import type { GroupSuggestion, GroupTarget, ProductGroup, TargetConflictMember } from '@stockbot/shared/types';
 import { TargetConflictPrompt } from '../groups/TargetConflictPrompt';
@@ -106,25 +107,18 @@ export function AddToGroupSheet({
   };
 
   return (
-    <Drawer.Root opened={opened} onClose={close} position="bottom" transitionProps={{ duration: 0 }}>
-      <Drawer.Overlay />
-      <Drawer.Content className="bin-page shelf-sheet">
-        {/* A header element here is a second banner landmark beside the app bar. */}
-        <Drawer.Header component="div">
-          <Drawer.Title>{moving ? `Move ${productName} to…` : `Add ${productName} to…`}</Drawer.Title>
-          <Drawer.CloseButton aria-label="Close" />
-        </Drawer.Header>
-        <Drawer.Body className="shelf-sheet-body">
-          <Stack gap="sm">
+    <Drawer
+      opened={opened}
+      onClose={close}
+      title={moving ? `Move ${productName} to…` : `Add ${productName} to…`}
+      webHook="bin-page shelf-sheet"
+      bodyWebHook="shelf-sheet-body"
+    >
+      <Stack gap="sm">
         {moving && (
           <Text size="sm">Already in {groups.find((group) => group.id === fromGroupId)?.name}.</Text>
         )}
-        <TextInput
-          label="Search groups"
-          placeholder="Name"
-          value={query}
-          onChange={(event) => setQuery(event.currentTarget.value)}
-        />
+        <TextInput label="Search groups" placeholder="Name" value={query} onChangeText={setQuery} />
         {conflict && (
           <TargetConflictPrompt
             group={conflict.group}
@@ -138,30 +132,21 @@ export function AddToGroupSheet({
         {conflict === null && suggestedShown.length > 0 && (
           <Stack gap={4} aria-label="Suggested groups">
             {suggestedShown.map((group) => (
-              <UnstyledButton
+              <SheetChoice
                 key={group.id}
-                className="shelf-sheet-choice"
+                name={group.name}
+                reason={group.reason}
                 disabled={saving}
-                onClick={() => {
+                onPress={() => {
                   const full = available.find((item) => item.id === group.id);
                   if (full) void add(full);
                 }}
-              >
-                <span className="shelf-sheet-choice-name">{group.name}</span>
-                <span className="shelf-sheet-choice-reason">{group.reason}</span>
-              </UnstyledButton>
+              />
             ))}
           </Stack>
         )}
         {conflict === null && rest.map((group) => (
-          <UnstyledButton
-            key={group.id}
-            className="shelf-sheet-choice"
-            disabled={saving}
-            onClick={() => void add(group)}
-          >
-            <span className="shelf-sheet-choice-name">{group.name}</span>
-          </UnstyledButton>
+          <SheetChoice key={group.id} name={group.name} disabled={saving} onPress={() => void add(group)} />
         ))}
         {conflict === null && available.length > 0 && suggestedShown.length === 0 && rest.length === 0 && (
           <Text size="sm" c="dimmed">No matching groups.</Text>
@@ -170,14 +155,12 @@ export function AddToGroupSheet({
           <Text size="sm" c="dimmed">{moving ? 'No other groups.' : 'No groups yet.'}</Text>
         )}
         {conflict === null && !moving && (
-          <Button variant="default" className="shelf-select" loading={saving} onClick={() => void create()}>
+          <Button variant="default" webHook="shelf-select" loading={saving} onPress={() => void create()}>
             {`New group "${productName}"`}
           </Button>
         )}
-            {error !== '' && <Text size="sm" c="red">{error}</Text>}
-          </Stack>
-        </Drawer.Body>
-      </Drawer.Content>
-    </Drawer.Root>
+        {error !== '' && <Text size="sm" c="red">{error}</Text>}
+      </Stack>
+    </Drawer>
   );
 }

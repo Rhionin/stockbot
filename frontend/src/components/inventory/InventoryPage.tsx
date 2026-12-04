@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { trackEventSource } from '../../telemetry/client';
-import { Alert, Button, Drawer, Group, Loader, Stack, Text, TextInput, Title, UnstyledButton } from '@mantine/core';
+import { Alert, Button, Group, Loader, Stack, Text, TextInput, Title, UnstyledButton } from '@mantine/core';
+import { Drawer } from '@stockbot/ui/primitives';
 import {
   addItemCategory, clearItemTarget, createGroup, dontRestockItem, getInventoryList, getProduct, getRestock, getSupplySettings,
   listGroups, listProducts, listSuggestions, removeItemCategory, rescanSuggestions, setItemTarget, stage1AuthActive,
@@ -528,19 +529,9 @@ export const InventoryPage = () => {
           await saveItemTarget(editorItem, target);
         }}
       />
-      <Drawer.Root opened={reviewOpen} onClose={closeReview} position="right" size="md">
-        <Drawer.Overlay />
-        <Drawer.Content className="bin-page">
-          {/* A header element here is a second banner landmark beside the app bar. */}
-          <Drawer.Header component="div">
-            <Drawer.Title>Suggestions</Drawer.Title>
-            <Drawer.CloseButton aria-label="Close" />
-          </Drawer.Header>
-          <Drawer.Body>
-            <InboxPage embedded focusId={suggestionId} />
-          </Drawer.Body>
-        </Drawer.Content>
-      </Drawer.Root>
+      <Drawer opened={reviewOpen} onClose={closeReview} position="right" size="md" title="Suggestions" webHook="bin-page">
+        <InboxPage embedded focusId={suggestionId} />
+      </Drawer>
     </Stack>
   );
 };

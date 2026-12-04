@@ -32,7 +32,7 @@ func TestPortableSQL(t *testing.T) {
 		}
 		if entry.IsDir() {
 			switch entry.Name() {
-			case ".git", "frontend", "mobile", "vendor", "node_modules":
+			case ".git", "frontend", "vendor", "node_modules":
 				return filepath.SkipDir
 			}
 			return nil

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Group, Modal, NumberInput, SegmentedControl, Stack } from '@mantine/core';
+import { Button, Group, Modal, NumberInput, SegmentedControl, Stack } from '@stockbot/ui/primitives';
 import type { RestockTarget } from '../../restock/types';
 import { ApiError } from '../../api/client';
 import { inlineFailure } from '@stockbot/shared/contract';
@@ -60,8 +60,8 @@ function TargetEditorForm({
       />
       {error !== '' && <span className="restock-quiet">{error}</span>}
       <Group justify="flex-end">
-        <Button variant="default" onClick={onClose}>Cancel</Button>
-        <Button loading={busy} onClick={() => void save()}>Save</Button>
+        <Button variant="default" onPress={onClose}>Cancel</Button>
+        <Button loading={busy} onPress={() => void save()}>Save</Button>
       </Group>
     </Stack>
   );

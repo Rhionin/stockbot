@@ -44,6 +44,9 @@ export interface ButtonProps extends MarginProps {
   'aria-expanded'?: boolean;
   'aria-controls'?: string;
   'aria-pressed'?: boolean;
+  'aria-busy'?: boolean;
+  /** Takes focus when an enclosing Modal or Drawer opens (web: `data-autofocus`). */
+  autoFocus?: boolean;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -73,6 +76,8 @@ export function Button({
   'aria-expanded': ariaExpanded,
   'aria-controls': ariaControls,
   'aria-pressed': ariaPressed,
+  'aria-busy': ariaBusy,
+  autoFocus,
   ...margins
 }: ButtonProps) {
   const theme = useTheme();
@@ -110,7 +115,7 @@ export function Button({
   const labelInk = {
     color: ink,
     fontSize,
-    fontWeight: String(theme.number('--mantine-font-weight-medium')) as TextStyle['fontWeight'],
+    fontWeight: theme.override('--ui-button-fw', String(theme.number('--mantine-font-weight-medium'))) as TextStyle['fontWeight'],
   };
 
   return (
@@ -126,8 +131,9 @@ export function Button({
         'aria-describedby': ariaDescribedBy,
         'aria-controls': ariaControls,
         'aria-pressed': ariaPressed,
+        'aria-busy': ariaBusy,
       })}
-      {...focusRingProps({ ui: webHook, uiVariant: variant, loading: loading ? '' : undefined, disabled: muted ? '' : undefined })}
+      {...focusRingProps({ ui: webHook, uiVariant: variant, loading: loading ? '' : undefined, disabled: muted ? '' : undefined, autofocus: autoFocus ? '' : undefined })}
       onPress={press}
       onHoverIn={() => setHovered(true)}
       onHoverOut={() => setHovered(false)}
@@ -140,10 +146,10 @@ export function Button({
           borderRadius: theme.length('--mantine-radius-default'),
           borderWidth: theme.rem(1),
           borderStyle: 'solid',
-          borderColor: muted ? 'transparent' : colors.border,
+          borderColor: muted ? 'transparent' : theme.override('--ui-button-bd', colors.border),
           backgroundColor: muted
             ? theme.color('--mantine-color-disabled')
-            : !inert && (hovered || pressed) ? colors.hover : theme.override('--ui-button-bg', colors.background),
+            : !inert && (hovered || pressed) ? theme.override('--ui-button-hover', colors.hover) : theme.override('--ui-button-bg', colors.background),
           alignSelf: fullWidth ? 'stretch' : undefined,
           transform: !inert && pressed ? [{ translateY: theme.rem(1) }] : undefined,
         },
@@ -163,7 +169,7 @@ export function Button({
       ) : null}
       <View style={[inner, loading ? hiddenInner : null]}>
         {leftSection ? <View style={[section, { marginRight: theme.length('--mantine-spacing-xs') }]}>{leftSection}</View> : null}
-        {typeof children === 'string' || typeof children === 'number' ? (
+        {isTextLabel(children) ? (
           <NativeText style={[labelBase, labelInk]}>{children}</NativeText>
         ) : (
           // Composed content (a spinner, a label pair): the label box without a text
@@ -174,6 +180,14 @@ export function Button({
       </View>
     </Pressable>
   );
+}
+
+// `Confirm {count}` arrives as ['Confirm ', 3]. It is still one label; in a
+// View its parts would be bare text nodes, which react-native-web warns about
+// and native refuses to render.
+function isTextLabel(children: ReactNode): boolean {
+  const isText = (child: ReactNode) => typeof child === 'string' || typeof child === 'number';
+  return isText(children) || (Array.isArray(children) && children.length > 0 && children.every(isText));
 }
 
 const buttonBase = [

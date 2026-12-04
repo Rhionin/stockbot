@@ -30,7 +30,7 @@ const PAIRING = formatPairingCode('23456789');
 const BAR_MODULES = pairingCode128ModuleCount(PAIRING);
 const TOTAL_MODULES = BAR_MODULES + 2 * PAIRING_CODE128_QUIET_MODULES;
 
-/** Horizontal padding on `.pairing-dialog-modal-body` for narrow-phone viewports (matches household.css). */
+/** Horizontal padding on `[data-ui~=pairing-dialog-modal-body]` for narrow-phone viewports (matches household.css). */
 function pairingDialogFrameCssWidth(viewportCssWidth: number): number {
   if (viewportCssWidth <= 399) {
     const pad = viewportCssWidth >= 360 ? 16 : 8;
@@ -265,17 +265,16 @@ describe('pairing dialog typography and padding (#456 follow-up)', () => {
       </MantineProvider>,
     );
     const spaced = await screen.findByLabelText('Pairing code');
-    expect(spaced).toHaveClass('pairing-spaced');
-    expect(spaced.className).toMatch(/pairing-spaced/);
+    expect(spaced).toHaveAttribute('data-ui', 'pairing-spaced');
   });
 
   it('locks pairing typography and dialog padding in household.css', () => {
-    expect(HOUSEHOLD_CSS).toMatch(/\.pairing-spaced[\s\S]*white-space:\s*nowrap/);
-    expect(HOUSEHOLD_CSS).toMatch(/@media \(max-width: 399px\)[\s\S]*\.pairing-spaced[\s\S]*font-size:\s*max\(18px,\s*1\.125rem\)/);
+    expect(HOUSEHOLD_CSS).toMatch(/\[data-ui~=pairing-spaced][\s\S]*white-space:\s*nowrap/);
+    expect(HOUSEHOLD_CSS).toMatch(/@media \(max-width: 399px\)[\s\S]*\[data-ui~=pairing-spaced][\s\S]*font-size:\s*max\(18px,\s*1\.125rem\)/);
     expect(HOUSEHOLD_CSS).toMatch(/\.pairing-barcode-too-small-hint[\s\S]*font-size:\s*max\(14px,\s*0\.875rem\)/);
-    expect(HOUSEHOLD_CSS).toMatch(/@media \(max-width: 319px\)[\s\S]*\.pairing-spaced[\s\S]*font-size:\s*max\(16px,\s*1rem\)/);
+    expect(HOUSEHOLD_CSS).toMatch(/@media \(max-width: 319px\)[\s\S]*\[data-ui~=pairing-spaced][\s\S]*font-size:\s*max\(16px,\s*1rem\)/);
     expect(HOUSEHOLD_CSS).toMatch(/@media \(max-width: 399px\)[\s\S]*padding-left:\s*8px/);
     expect(HOUSEHOLD_CSS).toMatch(/@media \(min-width: 360px\) and \(max-width: 399px\)[\s\S]*padding-left:\s*16px/);
-    expect(HOUSEHOLD_CSS).toMatch(/@media \(max-width: 319px\)[\s\S]*\.pairing-spaced[\s\S]*white-space:\s*normal/);
+    expect(HOUSEHOLD_CSS).toMatch(/@media \(max-width: 319px\)[\s\S]*\[data-ui~=pairing-spaced][\s\S]*white-space:\s*normal/);
   });
 });
