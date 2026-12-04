@@ -57,6 +57,13 @@ React Native Web's `TextInput` does not forward `name` or `required`, and a brow
 - `Alert icon` puts a 20px icon left of the message. `Badge` and `Text` take `aria-hidden`.
 - `NumberInput` without `allowDecimal` keeps the whole part of a typed or pasted decimal (`2.5` becomes `2`), as Mantine did; a lone point is still refused.
 
+## Shell and focus
+
+- `Burger` is the three-line menu button that turns into an X when `opened`; it is a transparent `ActionIcon`, so it takes a `Menu` target's props and recolors through `--ui-action-icon-color`. `Indicator` pins an `aria-hidden` count pill to a child's top-right corner; `disabled` hides it.
+- `Menu` reports opening and closing through `onOpenChange` (not on first render), and a `MenuItem` takes a `rightSection` (the app menu's suggestion count).
+- `Text`, `Title` and `Button` take a `ref` whose `focus()` moves focus there (`FocusHandle`). `focusable` puts `tabindex="-1"` on text so code can focus it without adding a tab stop; `dialogAutoFocus` marks the text a shared `Modal` focuses first.
+- `TextInput` takes `readOnly`. A surface recolors field errors by setting `--ui-field-error` (the Kroger dialog uses red text for contrast). `PasswordInput` can be controlled (`visible`, `onVisibilityChange`) and names its toggle with `toggleLabel`.
+
 ## Parity gate
 
 `frontend/shared-ui-parity.html` is a dev-only page (Vite builds `index.html` alone, so it never ships). It renders every Mantine usage the primitives replace next to its replacement, under the real theme. `frontend/e2e/shared-ui-parity.spec.ts` compares each pair in both schemes: the text runs (position, size, font, color), painted boxes (including Mantine's `::before`/`::after` paint), pixels, hover color, the keyboard focus ring, and keyboard activation. Add a case to `src/sharedUi/parity/cases.tsx` whenever a primitive gains a prop or a migrated component composes them in a new way.
@@ -109,7 +116,7 @@ React Native Web's `TextInput` does not forward `name` or `required`, and a brow
 | `inventory/WipeInventoryDialog` | Full: modal, form, fields, buttons |
 | `inventory/AddInstanceModal` | Full, including the date field (`TextInput type="date"`) |
 | `restock/StopDialog`, `household/storeApp/StoreLinkPreStepDialog`, `RemoveStoreAppDialog` | Full |
-| `household/PairingDialog`, `WallBarcodeSheetModal` | Full; print CSS in `kitPrint.css` targets the `modal-*` hooks |
+| `household/PairingDialog`, `WallBarcodeSheetModal` | Full; print CSS in `kitPrint.css` targets the `modal-*` hooks. The narrow-phone check reads `useWindowDimensions` instead of Mantine's `useMediaQuery` |
 | `inventory/AddItemSheet`, `AddToGroupSheet`, `queue/FindItemSheet` | Full: shared `Drawer`, fields, and the `SheetChoice` rows |
 | `inventory/InventoryPage` | The suggestions drawer; the rest of the page is still Mantine |
 | `inventory/ItemRow`, `GroupRow`, `restock/CategoryPage`, `RestockSettings` | Their row menus (`RowMenuButton` in the inventory rows) |
@@ -120,7 +127,8 @@ React Native Web's `TextInput` does not forward `name` or `required`, and a brow
 | `product/NetSizeFields`, `ContributeFields`, `SupplyOverride` | Full |
 | `household/HouseholdSwitcher`, `inventory/GroupSelectBar`, `inventory/ItemRow`, `shopping/ChangeAmountWithSkipConfirm` | Full |
 | `shopping/ShoppingListPage` | Its selects and number fields; the rest of the page is still Mantine |
-| `household/storeApp/KrogerAppSetupModal` | Its pickup/delivery segmented control; the rest of the dialog is still Mantine |
+| `household/storeApp/KrogerAppSetupModal` | Full: both dialogs are the shared `Modal` (full screen at 600px and below), with shared fields, alert, collapse and focus handles |
+| `shell/AppMenu` | Full: shared `Menu`, `Burger` and `Indicator`; the suggestion count is a `rightSection` badge |
 | `shopping/ShoppingListPage`, `ProvisionButton`, `ProvisionResultPanel`, `TripBuyPicker` | Full; the toolbar grid, the entries table's phone and wide card layouts, and the result panel moved to `data-ui` hooks in `App.css` |
 | `inventory/InventoryPage`, `GroupRow`, `ItemInstanceList` | Full |
 | `groups/GroupDetailPage`, `BinMark`, `AddToGroup` | Full; the member menu is the shared `Menu` (`bin-member-menu`) |
@@ -164,15 +172,19 @@ React Native Web's `TextInput` does not forward `name` or `required`, and a brow
 - Unit tests: all frontend tests pass, 12 new in `sharedUi/pickerPrimitives.test.tsx` (tab semantics and keys, combobox open/close, keyboard highlight and submit, press, Escape, empty message, avatar initials and picture, fieldset group, alert icon, hidden badge, whole-number input).
 - e2e: the scan queue family (backfill, flagged resolution, link search dropdown, nothing on hand, rescan order, confirm toast, queue scroll and pins, tab counts, stock in), contrast, theme layout, and parity pass locally (165 tests). `resetToStockIn` now waits for the page's requests to settle before it reads the mode: the queue shows stock-in until the scanner config arrives, so a server left in stock-out by the previous spec could skip the switch.
 
+## Evidence (2026-12-04, Kroger setup dialog and app menu)
+
+- Unit tests: all frontend tests pass (1590), 7 new in `sharedUi/shellPrimitives.test.tsx` (burger and menu open/close reporting, menu item right section, indicator, focus handles on heading, status and button, dialog autofocus mark, read-only field, error color hook, controlled password toggle). The store-app tests now find the secret's error through `aria-describedby` and check that the dialogs add no `header` landmark.
+- e2e: Kroger store app and its v53 UX, contrast, theme layout (including the header menu at 320px), household admin, stage 1 household, pairing barcode print, and parity pass locally (237 tests).
+
 ## Known gaps
 
 - Not yet on device: native rendering is type-checked (`frontend/tsconfig.native.json`, part of `npx tsc -b`, resolves each primitive to its native twin), not run. `sharedUi/colorLiteralRatchet.test.ts` keeps hex and `rgba()` literals out of `ui/`. The Android shell is a later, separate decision (ADR-004).
-- Still on Mantine: `KrogerAppSetupModal` and the shell (`App`, `AppMenu`, `main.tsx`'s `MantineProvider`, and the `@mantine/notifications` toasts the scan queue and others raise). `AppMenu` waits for the shell (burger and indicator).
+- Still on Mantine: the shell (`App`'s `AppShell` and header, `main.tsx`'s `MantineProvider` and theme, and the `@mantine/notifications` toasts the scan queue and others raise). App and test CSS still read `.mantine-AppShell-main` and `--app-shell-padding`, so those move with the shell.
 - The household switcher was a Mantine dropdown and is now a native select: the e2e check that a long name is cut off measures the name against the field instead of reading `scrollWidth`, which a select does not report.
 - The sign-in pages' shells (`main`, card, logo, gradient) are still web CSS; Android needs its own container around the shared form.
 - Native stand-ins: the password toggle shows the words Show/Hide on native, and the radio dot is a view. An icon choice belongs with the Android shell decision.
 - Three Mantine quirks were dropped on purpose: the password field now takes the same focus border as every other field in the dark scheme, the invite page's password toggle is the standard size (24px, not 28px), and a focused field with an error stays red.
 - On the web, `Button` sets the DOM `disabled` attribute itself and reads its latest props when pressed. react-native-web updates Pressable's press handler in a passive effect, which dropped a retry click that landed right after the button re-enabled (`offlineNotice.test.tsx` caught it).
 - Shared buttons render the label inside a `div` (React Native `Text`); Mantine used `span`s. Browsers and screen readers treat them the same.
-- `KrogerAppSetupModal` is the one dialog left on Mantine; its segmented control is shared. Its tests and the contrast and theme-layout e2e read `.mantine-Modal-*`, so it moves with those selectors in its own batch.
 - The shared modal's close button is named ("Close"); Mantine's header close button had no name. Tests that pick a "Close" button in a dialog with a second Close action take the last one.

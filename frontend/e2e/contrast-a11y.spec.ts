@@ -105,13 +105,10 @@ function axeOnDialog(page: Page) {
 
 async function waitForStoreAppDialogSettled(page: Page, dialog: Locator) {
   await expect(dialog).toBeVisible()
+  // The shared modal has no enter transition; its header is a div, so it adds no banner landmark.
   await page.waitForFunction(() => {
-    const content = document.querySelector('.store-app-setup-modal .mantine-Modal-content')
-    if (!(content instanceof HTMLElement)) return false
-    const header = document.querySelector('.store-app-setup-modal .mantine-Modal-header')
-    return getComputedStyle(content).opacity === '1'
-      && header instanceof HTMLElement
-      && header.getAttribute('role') === 'group'
+    const header = document.querySelector("[data-ui~='store-app-setup-modal'] [data-ui~='modal-header']")
+    return header instanceof HTMLElement && header.tagName !== 'HEADER'
   })
 }
 
@@ -394,7 +391,7 @@ test.describe('store app step 6 field error contrast on modal paper', () => {
       const dialog = page.getByRole('dialog', { name: krogerAppCopy.menuReplace })
       await waitForStoreAppDialogSettled(page, dialog)
       await page.getByRole('button', { name: krogerAppCopy.s6Test }).click()
-      const fieldError = dialog.locator('.mantine-InputWrapper-error').first()
+      const fieldError = dialog.locator('[id$="-error"]').first()
       await expect(fieldError).toBeVisible()
       await expectRenderedContrast(fieldError, storeAppFieldErrorMinimumContrast)
     })

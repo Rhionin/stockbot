@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Button, Group, Modal, Stack, Text, Title } from '@stockbot/ui/primitives';
-import { useMediaQuery } from '@mantine/hooks';
+import { useWindowDimensions } from 'react-native';
 import { PAIRING_EXPIRED_SENTENCE, hostedErrorSentence, type PairingCode } from '@stockbot/shared/contract';
 import {
   PAIRING_DIALOG_STEP_TWO,
@@ -40,7 +40,7 @@ export function PairingDialog({
     ? pairingKeyboardFallback(code.barcodeValue, 'hub')
     : null;
   const { printing, print } = useKitPrintRoot();
-  const narrowPhone = useMediaQuery('(max-width: 399px)', undefined, { getInitialValueInEffect: false });
+  const narrowPhone = useWindowDimensions().width < 400;
 
   const issue = useCallback(async () => {
     setIssuing(true);

@@ -1,4 +1,6 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { DEFAULT_THEME, MantineProvider, mergeMantineTheme } from '@mantine/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { contrastRatio } from '@stockbot/shared/contrast';
@@ -7,7 +9,9 @@ import { cssVariablesResolver, theme } from '../../../theme';
 import { KrogerAppSetupModal } from './KrogerAppSetupModal';
 import './storeApp.css';
 
+
 const fullTheme = mergeMantineTheme(DEFAULT_THEME, theme);
+const storeAppCss = readFileSync(join(process.cwd(), 'src/components/household/storeApp/storeApp.css'), 'utf8');
 
 const app = {
   configured: false,
@@ -63,15 +67,19 @@ describe('store app modal field errors', () => {
     const variables = cssVariablesResolver(fullTheme);
     const darkPaper = fullTheme.colors.dark[7];
     const darkError = renderStep6('dark');
-    expect(darkError.className).toContain('mantine-InputWrapper-error');
+    // The dialog swaps the field error ink for red-text (storeApp.css sets --ui-field-error on it).
+    expect(darkError.closest("[data-ui~='store-app-setup-modal']")).not.toBeNull();
+    expect(darkError.getAttribute('style') ?? '').toContain('--ui-field-error');
+    expect(storeAppCss).toMatch(/\[data-ui~='store-app-setup-modal'\]\s*\{\s*--ui-field-error: var\(--mantine-color-red-text\);/);
     const darkInk = variables.dark['--mantine-color-red-text']!;
     expect(contrastRatio(darkInk, darkPaper)).toBeGreaterThanOrEqual(4.6);
     expect(getComputedStyle(darkError).color.length).toBeGreaterThan(0);
   });
 
-  it('sets store app setup modal header role to group', async () => {
+  it('keeps the setup dialog header out of the landmark list', async () => {
     render(
       <MantineProvider env="test">
+        <header>Page banner</header>
         <KrogerAppSetupModal
           opened
           onClose={() => undefined}
@@ -82,9 +90,8 @@ describe('store app modal field errors', () => {
         />
       </MantineProvider>,
     );
-    await waitFor(() => {
-      const header = document.querySelector('.store-app-setup-modal .mantine-Modal-header');
-      expect(header?.getAttribute('role')).toBe('group');
-    });
+    const dialog = await screen.findByRole('dialog', { name: krogerAppCopy.title });
+    expect(dialog.querySelector('header')).toBeNull();
+    expect(screen.getAllByRole('banner')).toHaveLength(1);
   });
 });

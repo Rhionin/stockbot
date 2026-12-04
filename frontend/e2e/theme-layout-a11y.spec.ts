@@ -411,8 +411,8 @@ for (const { scheme, fontPercent } of [
       await openShoppingToolbar(page, 320, fontPercent, scheme)
     }
     await page.keyboard.press('Escape')
-    await page.locator('.app-menu-button').click()
-    const menu = page.locator('.app-menu-dropdown')
+    await page.locator("[data-ui~='app-menu-button']").click()
+    const menu = page.locator("[data-ui~='app-menu-dropdown']")
     await expect(menu).toBeVisible()
     const box = await menu.boundingBox()
     expect(box).not.toBeNull()
@@ -425,7 +425,7 @@ for (const { scheme, fontPercent } of [
       expect(box!.x + box!.width).toBeLessThanOrEqual(320.5)
     }
     const axe = await new AxeBuilder({ page })
-      .include('.app-menu-dropdown')
+      .include("[data-ui~='app-menu-dropdown']")
       .withRules(['color-contrast', 'button-name', 'landmark-no-duplicate-banner'])
       .analyze()
     expect(axe.violations).toEqual([])
@@ -433,7 +433,7 @@ for (const { scheme, fontPercent } of [
       if (!(await item.isVisible())) continue
       await assertTouchTargetSize(item)
     }
-    await assertTouchTargetSize(page.locator('.app-menu-button'))
+    await assertTouchTargetSize(page.locator("[data-ui~='app-menu-button']"))
   })
 }
 
@@ -461,17 +461,16 @@ async function stubStoreAppHousehold(page: Page, appBody: Record<string, unknown
   }))
 }
 
-/** Mantine modals fade the overlay and content; axe during the transition composites text with the scrim and reports false contrast failures. */
+/** Wait until the dialog and overlay are painted and nothing animates, so axe does not read text through a fading scrim. */
 async function waitForStoreAppSetupModalSettled(page: Page, dialog: ReturnType<Page['getByRole']>) {
   await expect(dialog).toBeVisible()
   await page.waitForFunction(() => {
-    const root = document.querySelector('.store-app-setup-modal')
-    if (!(root instanceof HTMLElement)) return false
-    const content = root.querySelector('.mantine-Modal-content')
-    const overlay = root.querySelector('.mantine-Modal-overlay')
-    const header = root.querySelector('.mantine-Modal-header')
-    if (!(content instanceof HTMLElement) || !(overlay instanceof HTMLElement)) return false
-    if (!(header instanceof HTMLElement) || header.getAttribute('role') !== 'group') return false
+    const content = document.querySelector("[data-ui~='store-app-setup-modal']")
+    if (!(content instanceof HTMLElement)) return false
+    const overlay = content.closest("[data-ui~='modal-root']")?.querySelector("[data-ui~='modal-overlay']")
+    const header = content.querySelector("[data-ui~='modal-header']")
+    if (!(overlay instanceof HTMLElement)) return false
+    if (!(header instanceof HTMLElement) || header.tagName === 'HEADER') return false
     if (getComputedStyle(content).opacity !== '1' || getComputedStyle(overlay).opacity !== '1') return false
     const running = [
       ...content.getAnimations({ subtree: true }),

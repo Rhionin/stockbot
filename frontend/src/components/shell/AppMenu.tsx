@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Badge, Burger, Indicator, Menu } from '@mantine/core';
+import { Badge, Burger, Indicator, Menu, MenuDivider, MenuItem, MenuLabel } from '@stockbot/ui/primitives';
 import { useNavigate } from 'react-router-dom';
 import { listSuggestions } from '../../api/client';
 import { useHouseholdSession } from '../auth/householdSession';
@@ -46,73 +46,57 @@ export const AppMenu = ({ onCredentialsChanged }: AppMenuProps) => {
 
   return (
     <Menu
-      opened={opened}
-      onChange={(next) => {
+      onOpenChange={(next) => {
         setOpened(next);
         if (next) void reload();
       }}
       position="bottom-end"
-      width={320}
-      classNames={{ dropdown: 'app-menu-dropdown' }}
-      shadow="md"
-      withinPortal
-    >
-      <Menu.Target>
+      dropdownWebHook="app-menu-dropdown"
+      target={(props) => (
         <Indicator disabled={suggestionCount === 0} label={suggestionCount} size={16} color="red" offset={12}>
-          <Burger className="app-menu-button" opened={opened} size="sm" aria-label="Menu" />
+          <Burger {...props} webHook="app-menu-button" opened={opened} aria-label="Menu" />
         </Indicator>
-      </Menu.Target>
-      <Menu.Dropdown>
-        {suggestionCount > 0 && (
-          <Menu.Item
-            className="app-menu-suggestions"
-            rightSection={(
-              <Badge className="app-menu-suggestion-count" color="red" variant="filled" size="sm" aria-hidden>
-                {suggestionCount}
-              </Badge>
-            )}
-            onClick={() => {
-              setOpened(false);
-              void navigate('/inventory?review=1');
-            }}
-          >
-            {suggestionReviewLabel(suggestionCount)}
-          </Menu.Item>
-        )}
-        {!loaded && loadError === '' && (
-          <Menu.Item disabled>Loading menu</Menu.Item>
-        )}
-        {loaded && loadError !== '' && (
-          <Menu.Item disabled>{loadError}</Menu.Item>
-        )}
-        <Menu.Item onClick={() => navigate('/inventory?filter=groups&rescan=1')}>Look for more groups</Menu.Item>
-        <Menu.Item onClick={() => navigate('/diagnostics')}>Diagnostics</Menu.Item>
-        {stage1 && (
-          <>
-            <Menu.Item onClick={() => { setOpened(false); void navigate('/household'); }}>Household</Menu.Item>
-            <Menu.Item onClick={() => { setOpened(false); void navigate('/households'); }}>Other households</Menu.Item>
-            <Menu.Item onClick={() => { setOpened(false); void navigate('/devices'); }}>Devices</Menu.Item>
-          </>
-        )}
-        <div className="app-menu-about">
-          <Menu.Divider />
-          <Menu.Item onClick={() => navigate('/settings')}>Settings</Menu.Item>
-          <Menu.Label className="app-menu-about-label">Build</Menu.Label>
-          <div className="app-menu-build">
-            <BuildStamp />
-          </div>
+      )}
+    >
+      {suggestionCount > 0 && (
+        <MenuItem
+          webHook="app-menu-suggestions"
+          rightSection={(
+            <Badge webHook="app-menu-suggestion-count" color="red" variant="filled" size="sm" aria-hidden>
+              {suggestionCount}
+            </Badge>
+          )}
+          onPress={() => void navigate('/inventory?review=1')}
+        >
+          {suggestionReviewLabel(suggestionCount)}
+        </MenuItem>
+      )}
+      {!loaded && loadError === '' && (
+        <MenuItem disabled>Loading menu</MenuItem>
+      )}
+      {loaded && loadError !== '' && (
+        <MenuItem disabled>{loadError}</MenuItem>
+      )}
+      <MenuItem onPress={() => void navigate('/inventory?filter=groups&rescan=1')}>Look for more groups</MenuItem>
+      <MenuItem onPress={() => void navigate('/diagnostics')}>Diagnostics</MenuItem>
+      {stage1 && (
+        <>
+          <MenuItem onPress={() => void navigate('/household')}>Household</MenuItem>
+          <MenuItem onPress={() => void navigate('/households')}>Other households</MenuItem>
+          <MenuItem onPress={() => void navigate('/devices')}>Devices</MenuItem>
+        </>
+      )}
+      <div className="app-menu-about">
+        <MenuDivider />
+        <MenuItem onPress={() => void navigate('/settings')}>Settings</MenuItem>
+        <MenuLabel webHook="app-menu-about-label">Build</MenuLabel>
+        <div className="app-menu-build">
+          <BuildStamp />
         </div>
-        {session.required && (
-          <Menu.Item
-            onClick={() => {
-              setOpened(false);
-              session.logout();
-            }}
-          >
-            Log out
-          </Menu.Item>
-        )}
-      </Menu.Dropdown>
+      </div>
+      {session.required && (
+        <MenuItem onPress={() => session.logout()}>Log out</MenuItem>
+      )}
     </Menu>
   );
 };

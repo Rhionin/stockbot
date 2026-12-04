@@ -27,8 +27,18 @@ const OFFSET = 8;
  * portal, focus moves to the first item, arrow keys move between items, Escape and
  * a press outside close it, and focus returns to the target. Native twin: Menu.tsx.
  */
-export function Menu({ target, children, position = 'bottom-end', dropdownWebHook, portalTarget, defaultOpened = false }: MenuProps) {
+export function Menu({ target, children, position = 'bottom-end', dropdownWebHook, portalTarget, defaultOpened = false, onOpenChange }: MenuProps) {
   const [opened, setOpened] = useState(defaultOpened);
+  const notify = useRef(onOpenChange);
+  notify.current = onOpenChange;
+  const firstRender = useRef(true);
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    notify.current?.(opened);
+  }, [opened]);
   const menuId = `ui-menu-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const trigger = useRef<HTMLElement | null>(null);
   const dropdown = useRef<HTMLDivElement>(null);
@@ -175,7 +185,7 @@ export function Menu({ target, children, position = 'bottom-end', dropdownWebHoo
 }
 
 /** One action in a Menu. It closes the menu, returns focus to the target, then runs. */
-export function MenuItem({ children, onPress, to, color, disabled = false, leftSection, webHook, 'aria-expanded': ariaExpanded, 'aria-controls': ariaControls }: MenuItemProps) {
+export function MenuItem({ children, onPress, to, color, disabled = false, leftSection, rightSection, webHook, 'aria-expanded': ariaExpanded, 'aria-controls': ariaControls }: MenuItemProps) {
   const menu = useContext(MenuContext);
   const navigate = useAppNavigate();
   const [hovered, setHovered] = useState(false);
@@ -210,6 +220,7 @@ export function MenuItem({ children, onPress, to, color, disabled = false, leftS
     <>
       {leftSection ? <span style={sectionStyle}>{leftSection}</span> : null}
       <span style={labelStyle}>{children}</span>
+      {rightSection ? <span style={rightSectionStyle}>{rightSection}</span> : null}
     </>
   );
   if (to !== undefined) {
@@ -273,6 +284,7 @@ const itemStyle: CSSProperties = {
 };
 const sectionStyle: CSSProperties = { display: 'flex', alignItems: 'center', marginInlineEnd: 'var(--mantine-spacing-xs)' };
 const labelStyle: CSSProperties = { flex: 1, minWidth: 0 };
+const rightSectionStyle: CSSProperties = { display: 'flex', alignItems: 'center', flex: 'none', marginInlineStart: 'var(--mantine-spacing-xs)' };
 const menuLabelStyle: CSSProperties = {
   padding: 'calc(var(--mantine-spacing-xs) / 2) var(--mantine-spacing-sm)',
   color: 'var(--mantine-color-dimmed)',

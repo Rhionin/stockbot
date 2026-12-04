@@ -838,7 +838,7 @@ describe('B11 kroger-app contract (merged #532)', () => {
     fireEvent.change(screen.getByLabelText(/App secret/i), { target: { value: 'def' } });
     fireEvent.click(screen.getByRole('button', { name: krogerAppCopy.s6Test }));
     const notice = await screen.findByText(krogerAppCopy.errTooMany);
-    expect(notice).toHaveClass('store-app-note-unknown');
+    expect(notice).toHaveAttribute('data-ui', expect.stringMatching(/\bstore-app-note-unknown\b/));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
@@ -1259,8 +1259,9 @@ describe('UX v5.3 GO blockers', () => {
       await new Promise<void>((resolve) => { queueMicrotask(() => resolve()); });
     });
     expect(await screen.findByText(krogerAppCopy.vSecretEmpty)).toBeInTheDocument();
-    const secretWrapper = secretInput?.closest('.mantine-InputWrapper-root') ?? secretInput?.parentElement;
-    expect(within(secretWrapper as HTMLElement).getByText(krogerAppCopy.vSecretEmpty)).toBeInTheDocument();
+    const describedBy = (secretInput?.getAttribute('aria-describedby') ?? '').split(' ');
+    const secretMessages = describedBy.map((id) => document.getElementById(id)?.textContent ?? '');
+    expect(secretMessages).toContain(krogerAppCopy.vSecretEmpty);
     expect(secretInput).toHaveAttribute('aria-invalid', 'true');
     expect(focusSpy).toHaveBeenCalled();
   });
