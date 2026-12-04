@@ -98,18 +98,20 @@ impl<S: RingStorage> RingBuffer<S> {
     }
 
     pub fn recover_from_storage(&mut self) -> bool {
-        self.records.clear();
         let loaded = match self.storage.read_all() {
             Ok(v) => v,
             Err(_) => return false,
         };
+        let mut recovered = Vec::with_capacity(loaded.len());
         for mut rec in loaded {
             if crc32_ring_record(&rec) != rec.crc32 {
                 continue;
             }
             rec.scanned_ms = 0;
-            self.records.push(rec);
+            rec.crc32 = crc32_ring_record(&rec);
+            recovered.push(rec);
         }
+        self.records = recovered;
         true
     }
 
@@ -146,15 +148,17 @@ impl<S: RingStorage> RingBuffer<S> {
             return Err(RingEnqueueError::Full);
         }
         let seq = self.id_counter;
-        self.id_counter = self.id_counter.wrapping_add(1);
         let scanned_ms = now_ms as u32;
         let mut client_scan_id = String::new();
         write!(client_scan_id, "s-{boot_count}-{seq}-{scanned_ms}").unwrap();
         let rec = make_record(&client_scan_id, barcode, direction, scanned_ms);
-        self.records.push(rec);
-        if self.persist().is_err() {
+        let mut updated = self.records.clone();
+        updated.push(rec);
+        if self.storage.write_all(&updated).is_err() {
             return Err(RingEnqueueError::PersistFailed);
         }
+        self.records = updated;
+        self.id_counter = self.id_counter.wrapping_add(1);
         Ok(client_scan_id)
     }
 
@@ -169,8 +173,13 @@ impl<S: RingStorage> RingBuffer<S> {
             .iter()
             .position(|r| c_str_from_fixed(&r.client_scan_id) == client_scan_id)
         {
-            self.records.remove(pos);
-            return self.persist().is_ok();
+            let mut updated = self.records.clone();
+            updated.remove(pos);
+            if self.storage.write_all(&updated).is_err() {
+                return false;
+            }
+            self.records = updated;
+            return true;
         }
         false
     }

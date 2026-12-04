@@ -1206,6 +1206,7 @@ type heartbeatBody struct {
 	Rollback     bool   `json:"rollback"`
 	BatteryPct   *int   `json:"batteryPct"`
 	Charging     *bool  `json:"charging"`
+	Diagnostics  []auth.DeviceDiagnosticInput `json:"diagnostics"`
 }
 
 func (s *stage1) serveHeartbeat(w http.ResponseWriter, r *http.Request) {
@@ -1215,6 +1216,10 @@ func (s *stage1) serveHeartbeat(w http.ResponseWriter, r *http.Request) {
 	}
 	var body heartbeatBody
 	if !readStage1(w, r, &body) {
+		return
+	}
+	if err := s.svc.ReceiveDeviceDiagnostics(r.Context(), p, body.Diagnostics); err != nil {
+		writeStage1(w, err)
 		return
 	}
 	rotate, err := s.svc.Heartbeat(r.Context(), p, auth.Heartbeat{
@@ -1227,15 +1232,17 @@ func (s *stage1) serveHeartbeat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, struct {
-		ServerTime       string               `json:"serverTime"`
-		Config           auth.DeviceHubConfig `json:"config"`
-		HeartbeatSeconds int                  `json:"heartbeatSeconds"`
-		RotateToken      bool                 `json:"rotateToken"`
+		ServerTime          string               `json:"serverTime"`
+		Config              auth.DeviceHubConfig `json:"config"`
+		HeartbeatSeconds    int                  `json:"heartbeatSeconds"`
+		RotateToken         bool                 `json:"rotateToken"`
+		DiagnosticsAccepted bool                 `json:"diagnosticsAccepted"`
 	}{
-		ServerTime:       s.svc.Now().UTC().Format("2006-01-02T15:04:05Z"),
-		Config:           s.deviceHubConfig(r.Context(), p.HouseholdID, p.DeviceID),
-		HeartbeatSeconds: 60,
-		RotateToken:      rotate,
+		ServerTime:          s.svc.Now().UTC().Format("2006-01-02T15:04:05Z"),
+		Config:              s.deviceHubConfig(r.Context(), p.HouseholdID, p.DeviceID),
+		HeartbeatSeconds:    60,
+		RotateToken:         rotate,
+		DiagnosticsAccepted: true,
 	})
 }
 

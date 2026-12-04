@@ -82,6 +82,12 @@ fn display_model() {
     let off = build_display_model(&in_val);
     assert_eq!(off.band3, "7 waiting to send");
 
+    in_val.screen = UiScreen::S8OfflineSent;
+    let sent = build_display_model(&in_val);
+    assert_eq!(sent.band2_line1, "Saved scans sent");
+    assert_eq!(sent.band3, "0 waiting to send");
+    assert_eq!(sent.audio, AudioCue::Silent);
+
     in_val.screen = UiScreen::S7HardError;
     in_val.device_revoked = true;
     let err = build_display_model(&in_val);

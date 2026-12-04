@@ -5,6 +5,7 @@ use crate::barcode::{
     DuplicateCooldownState, OperationalState,
 };
 use crate::button_hold_tracker::{ButtonHoldTracker, ModeButtonHoldPhase, ModeButtonReleaseAction};
+use crate::diagnostics::{DiagnosticCode, DiagnosticJournal, FaultSignals, JOURNAL_KEY};
 use crate::display_model::{
     apply_display_band_colors, build_display_model, AudioCue, DisplayModelInput, ScanResultView,
     ScanStatusKind, UiScreen,
@@ -88,6 +89,7 @@ pub struct ScannerController<'a, RS: RingStorage> {
     boot_ms: u64,
     transient_until_ms: u64,
     last_heartbeat_ms: u64,
+    storage_retry_after_ms: u64,
     last_vbus: bool,
     /// Last continuous-mode value sent to the reader (it boots in manual trigger mode).
     continuous_applied: bool,
@@ -114,6 +116,9 @@ pub struct ScannerController<'a, RS: RingStorage> {
     /// Host scenario/tests pin jitter draws (`1000` => wait equals envelope).
     host_test_permille_override: Option<u32>,
     hub_version: String,
+    diagnostics: DiagnosticJournal,
+    fault_signals: FaultSignals,
+    reset_reason: DiagnosticCode,
 }
 
 impl<'a, RS: RingStorage> ScannerController<'a, RS> {
@@ -147,6 +152,7 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
             boot_ms: 0,
             transient_until_ms: 0,
             last_heartbeat_ms: 0,
+            storage_retry_after_ms: 0,
             last_vbus: false,
             continuous_applied: false,
             wifi_online: false,
@@ -170,7 +176,18 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
             retry_rng: SplitMix64::new(0),
             host_test_permille_override: None,
             hub_version: HUB_VERSION.to_owned(),
+            diagnostics: DiagnosticJournal::default(),
+            fault_signals: FaultSignals::default(),
+            reset_reason: DiagnosticCode::ResetUnknown,
         }
+    }
+
+    pub fn set_fault_signals(&mut self, signals: FaultSignals) {
+        self.fault_signals = signals;
+    }
+
+    pub fn set_reset_reason(&mut self, reason: DiagnosticCode) {
+        self.reset_reason = reason;
     }
 
     /// Overrides the firmware version reported in pairing and heartbeat requests.
@@ -228,7 +245,7 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
     }
 
     fn device_may_send_flush_traffic(&self, now_ms: u64) -> bool {
-        if self.config.device_token.is_empty() {
+        if self.config.device_token.is_empty() || now_ms < self.storage_retry_after_ms {
             return false;
         }
         may_send(&self.retry_state, Op::Flush, now_ms)
@@ -552,6 +569,7 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
 
     pub fn begin(&mut self, now_ms: u64, hw_random_nonce: u32, mac_override: &str) {
         self.boot_ms = now_ms;
+        self.storage_retry_after_ms = 0;
         let mac = if mac_override.is_empty() {
             "00:00:00:00:00:00"
         } else {
@@ -595,6 +613,11 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
             self.boot_id = format!("b{}-{}", self.config.boot_count, now_ms);
         }
 
+        self.diagnostics
+            .load(self.nvs.stockbot_get_str(JOURNAL_KEY));
+        self.diagnostics.record(&self.boot_id, self.reset_reason, 0);
+        self.diagnostics.persist(self.nvs, now_ms);
+
         self.ring.recover_from_storage();
         self.ring
             .seed_id_counter_from_records(self.config.boot_count);
@@ -619,8 +642,10 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
                 UiScreen::S3ScanResult
                     | UiScreen::S4UnknownBarcode
                     | UiScreen::S5OfflineBuffered
+                    | UiScreen::S8OfflineSent
                     | UiScreen::S6DockReminder
                     | UiScreen::S7OfflineBufferRefused
+                    | UiScreen::SStorageUnavailable
                     | UiScreen::SConnected
                     | UiScreen::SPairingExpired
                     | UiScreen::SPairingTooManyTries
@@ -721,17 +746,17 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
         }
         self.state.on_scan_or_activity(now_ms);
 
-        if self
-            .ring
-            .enqueue(
-                barcode,
-                self.state.active_direction,
-                now_ms,
-                self.config.boot_count,
-            )
-            .is_err()
-        {
+        if let Err(error) = self.ring.enqueue(
+            barcode,
+            self.state.active_direction,
+            now_ms,
+            self.config.boot_count,
+        ) {
             self.feedback_offline_buffer_refused(barcode, now_ms);
+            if error == crate::RingEnqueueError::PersistFailed {
+                self.ui_screen = UiScreen::SStorageUnavailable;
+                self.render(now_ms);
+            }
             return false;
         }
 
@@ -803,8 +828,19 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
 
             if scan_delivery_status_should_ack(&parsed.status) {
                 self.apply_retry_outcome(Op::Flush, Outcome::Ok, None, now_ms);
-                self.ring
-                    .acknowledge(&c_str_from_fixed(&record.client_scan_id));
+                if !self
+                    .ring
+                    .acknowledge(&c_str_from_fixed(&record.client_scan_id))
+                {
+                    self.storage_retry_after_ms = now_ms.saturating_add(5_000);
+                    self.last_scan.barcode = barcode.to_owned();
+                    self.last_scan.direction = self.state.active_direction;
+                    self.ui_screen = UiScreen::S5OfflineBuffered;
+                    self.transient_until_ms = now_ms + TRANSIENT_LONG_MS;
+                    self.play(AudioCue::ScanBeepLowTick);
+                    self.render(now_ms);
+                    return true;
+                }
             } else {
                 self.apply_retry_outcome(Op::Flush, Outcome::Reachable4xx, None, now_ms);
                 break;
@@ -1130,10 +1166,22 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
             return;
         }
         self.apply_retry_outcome(Op::Flush, Outcome::Ok, None, now_ms);
+        let was_offline_saved = self.ui_screen == UiScreen::S5OfflineBuffered;
+        let mut acknowledged = false;
         for item in items {
             if scan_delivery_status_should_ack(&item.status) {
-                self.ring.acknowledge(&item.id);
+                if self.ring.acknowledge(&item.id) {
+                    acknowledged = true;
+                } else {
+                    self.storage_retry_after_ms = now_ms.saturating_add(5_000);
+                    break;
+                }
             }
+        }
+        if was_offline_saved && acknowledged && self.ring.count() == 0 {
+            self.ui_screen = UiScreen::S8OfflineSent;
+            self.transient_until_ms = now_ms + TRANSIENT_SCAN_MS;
+            self.render(now_ms);
         }
     }
 
@@ -1151,6 +1199,7 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
         self.last_heartbeat_ms = now_ms;
         let ps = self.power.read();
         let battery = ps.battery_pct.unwrap_or(-1);
+        let diagnostics = self.diagnostics.pending();
         let mut hb = crate::protocol_json::HeartbeatParsed::default();
         let res = self.client.send_heartbeat(
             &self.hub_version,
@@ -1159,6 +1208,7 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
             self.ring.count(),
             battery,
             ps.charging,
+            &diagnostics,
             &mut hb,
         );
         self.wifi_online = res.transport_ok;
@@ -1177,6 +1227,11 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
         } else {
             self.apply_retry_outcome(Op::Heartbeat, Outcome::Reachable4xx, None, now_ms);
             return;
+        }
+        if hb.parse_ok && hb.diagnostics_accepted {
+            let acked: Vec<String> = diagnostics.iter().map(|event| event.id.clone()).collect();
+            self.diagnostics.acknowledge(&acked);
+            self.diagnostics.persist(self.nvs, now_ms);
         }
         if hb.parse_ok && hb.config.config_version > self.config.config_version {
             self.apply_hub_config(&hb.config);
@@ -1216,6 +1271,19 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
     }
 
     pub fn tick(&mut self, now_ms: u64) {
+        let fault_mask = self.fault_signals.take();
+        if fault_mask != 0 {
+            for code in DiagnosticCode::ALL {
+                if fault_mask & (1u32 << code as u8) != 0 {
+                    self.diagnostics.record(
+                        &self.boot_id,
+                        code,
+                        ((now_ms.saturating_sub(self.boot_ms)) / 1000) as u32,
+                    );
+                }
+            }
+        }
+        self.diagnostics.persist(self.nvs, now_ms);
         if self.portal_active {
             self.portal.loop_portal();
             let mut submission = CaptivePortalSubmission::default();
