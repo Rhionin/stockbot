@@ -287,6 +287,7 @@ cmd_find_sdkconfig() {
   fi
   mapfile -d '' -t hits < <(find "$search_root" -name sdkconfig -print0 2>/dev/null || true)
   if [ "${#hits[@]}" -ne 1 ]; then
+    printf 'sdkconfig candidate: %s\n' "${hits[@]}" >&2
     github_error "expected exactly one sdkconfig under ${search_root}, found ${#hits[@]}"
     exit 1
   fi
