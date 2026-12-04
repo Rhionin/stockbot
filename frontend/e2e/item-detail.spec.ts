@@ -69,6 +69,32 @@ test.describe.serial('item detail sheet and list view', () => {
     await resetSharedState(request)
   })
 
+  test('spec overlay: restock modal clears app header at 1280 (modal path)', async ({ page }) => {
+    const minTarget = 43.99
+    const assertModalBelowHeader = async () => {
+      const cleared = await page.evaluate(() => {
+        const header = document.querySelector('.app-shell > .mantine-AppShell-header')
+        const content = document.querySelector('[data-ui~="restock-target-editor"][data-ui~="modal"]')
+        if (!(header instanceof HTMLElement) || !(content instanceof HTMLElement)) return false
+        return content.getBoundingClientRect().top >= header.getBoundingClientRect().bottom - 1
+      })
+      expect(cleared).toBe(true)
+    }
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto(`/inventory?item=${items[7].itemId}`)
+    const sheet = page.getByRole('dialog', { name: 'Synth detail 08' })
+    await expect(sheet).toBeVisible()
+    await sheet.getByRole('button', { name: /Change|Set for this item/ }).click()
+    await expect(page.getByRole('dialog', { name: /Restock target/ })).toBeVisible()
+    await expect(page.locator('[data-ui~="restock-target-editor"][data-ui~="modal"]')).toBeVisible()
+    await assertModalBelowHeader()
+    const segment = page.getByRole('radio', { name: 'Months of supply' })
+    await expect(segment).toBeVisible()
+    const box = await segment.boundingBox()
+    expect(box).not.toBeNull()
+    expect(box!.height).toBeGreaterThanOrEqual(minTarget)
+  })
+
   for (const width of [320, 390] as const) {
     test(`spec overlay: child overlays targets and modal header clearance at ${width}`, async ({ page }) => {
     const minTarget = 43.99
@@ -76,7 +102,7 @@ test.describe.serial('item detail sheet and list view', () => {
       await expect(dialog).toBeVisible()
       const boxes = await dialog.evaluate((root, { includeNumberSteppers }) => {
         const controls = root.querySelectorAll(
-          'button, input:not([type="hidden"]), [data-ui~="modal-close"], [data-ui~="drawer-close"], .mantine-Modal-close, .mantine-Drawer-close',
+          'button, input:not([type="hidden"]), [role="radio"], [data-ui~="modal-close"], [data-ui~="drawer-close"], .mantine-Modal-close, .mantine-Drawer-close',
         )
         return [...controls]
           .filter((element) => {

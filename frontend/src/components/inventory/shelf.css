@@ -633,35 +633,21 @@
   min-height: 44px;
 }
 
-@media (max-width: 47.99em) {
-  .restock-target-editor.mantine-Modal-root .mantine-Modal-inner {
-    align-items: flex-start;
-    justify-content: flex-start;
-    padding-top: 112px;
-    padding-inline: var(--mantine-spacing-md);
-  }
-
-  .restock-target-editor.mantine-Modal-root .mantine-Modal-content {
-    box-sizing: border-box;
-    width: 100%;
-    max-width: 100%;
-    max-height: calc(100dvh - 112px - var(--mantine-spacing-md));
-    margin: 0;
-  }
-
+@media (min-width: 48em) {
   [data-ui='modal-root']:has([data-ui~='restock-target-editor']) [data-ui='modal-inner'] {
     align-items: flex-start !important;
     justify-content: flex-start !important;
-    padding: 112px var(--mantine-spacing-md) var(--mantine-spacing-md) !important;
+    padding-top: calc(var(--app-shell-header-offset, 3.5rem) + var(--mantine-spacing-md)) !important;
+    padding-inline: var(--mantine-spacing-md) !important;
+    padding-bottom: var(--mantine-spacing-md) !important;
   }
 
   [data-ui~='restock-target-editor'][data-ui~='modal'] {
     box-sizing: border-box;
     width: 100%;
-    max-width: 100%;
-    margin: 0;
-    margin-top: 112px !important;
-    max-height: calc(100dvh - 112px - var(--mantine-spacing-md)) !important;
+    max-width: 36rem;
+    margin: 0 auto;
+    max-height: calc(100dvh - var(--app-shell-header-offset, 3.5rem) - var(--mantine-spacing-md) * 2);
     height: auto !important;
   }
 }

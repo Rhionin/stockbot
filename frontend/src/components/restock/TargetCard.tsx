@@ -1,4 +1,4 @@
-import { Button, Group } from '@mantine/core';
+import { Button, Group } from '@stockbot/ui/primitives';
 import type { RestockItem } from '../../restock/types';
 import './restock.css';
 
@@ -38,13 +38,13 @@ export function TargetCard({
           </div>
         ))}
       </div>
-      <Group className="restock-actions" gap="xs">
-        <Button id={editButtonId} size="xs" variant="light" className="item-detail-target-edit" onClick={onEdit}>{item.setLabel}</Button>
+      <Group webHook="restock-actions" style={{ gap: 8 }}>
+        <Button id={editButtonId} size="xs" variant="light" webHook="item-detail-target-edit" onPress={onEdit}>{item.setLabel}</Button>
         {item.useAction && onUseBroader && (
-          <Button size="xs" variant="subtle" onClick={onUseBroader}>{item.useAction}</Button>
+          <Button size="xs" variant="subtle" onPress={onUseBroader}>{item.useAction}</Button>
         )}
         {item.level === 'category' && onOpen && (
-          <Button size="xs" variant="subtle" onClick={onOpen}>{`Open ${item.levelName}`}</Button>
+          <Button size="xs" variant="subtle" onPress={onOpen}>{`Open ${item.levelName}`}</Button>
         )}
       </Group>
     </div>

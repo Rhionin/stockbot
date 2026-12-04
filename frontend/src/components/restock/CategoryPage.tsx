@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { useListView } from '../inventory/listViewContext';
-import { ActionIcon, Alert, Anchor, Button, Group, Loader, Menu, Modal, Stack, Text, TextInput, Title } from '@mantine/core';
+import {
+  ActionIcon, Alert, Anchor, Button, Group, Loader, Menu, MenuDivider, MenuItem, Modal, Stack, Text, TextInput, Title,
+} from '@stockbot/ui/primitives';
 import {
   deleteCategory, getRestock, mergeCategory, previewCategoryTarget, renameCategory, setCategoryTarget,
 } from '../../api/client';
@@ -83,8 +85,8 @@ export function CategoryPage() {
   const setLabel = category?.target ? 'Change' : `Set for ${category?.name ?? 'category'}`;
 
   return (
-    <Stack gap="sm" className="shelf-page">
-      <Anchor component={Link} to={listView.rememberedUrl('/inventory?filter=categories')} className="history-back">Inventory</Anchor>
+    <Stack gap="sm" webHook="shelf-page">
+      <Anchor to={listView.rememberedUrl('/inventory?filter=categories')} webHook="history-back">Inventory</Anchor>
       {error !== '' && <Alert color="red">{error}</Alert>}
       {category && (
         <>
@@ -93,28 +95,26 @@ export function CategoryPage() {
               <Title order={1} size="h3">{category.name}</Title>
               <Text c="dimmed" size="sm">{`Household category · ${category.items} items`}</Text>
             </div>
-            <Menu position="bottom-end">
-              <Menu.Target>
-                <ActionIcon variant="subtle" aria-label={`Actions for ${category.name}`}><Kebab /></ActionIcon>
-              </Menu.Target>
-              <Menu.Dropdown>
-                <Menu.Item onClick={() => setEditor(true)}>Restock target…</Menu.Item>
-                <Menu.Item onClick={() => void apply({ kind: 'months', value: 0 })}>
-                  Don't restock…
-                  <Text size="xs" c="dimmed">{restockCopy.previewHint(category.items)}</Text>
-                </Menu.Item>
-                <Menu.Divider />
-                <Menu.Item onClick={() => { setRename(category.name); setRenaming(true); }}>Rename</Menu.Item>
-                <Menu.Item onClick={() => setMergeOpen(true)}>Merge into…</Menu.Item>
-                <Menu.Item color="red" onClick={() => {
-                  if (window.confirm(`Delete ${category.name}? Items stay in inventory.`)) {
-                    void deleteCategory(id).then(() => navigate('/inventory?filter=categories'));
-                  }
-                }}
-                >
-                  Delete category…
-                </Menu.Item>
-              </Menu.Dropdown>
+            <Menu
+              position="bottom-end"
+              target={(props) => <ActionIcon {...props} variant="subtle" aria-label={`Actions for ${category.name}`}><Kebab /></ActionIcon>}
+            >
+              <MenuItem onPress={() => setEditor(true)}>Restock target…</MenuItem>
+              <MenuItem onPress={() => void apply({ kind: 'months', value: 0 })}>
+                Don't restock…
+                <Text size="xs" c="dimmed" block>{restockCopy.previewHint(category.items)}</Text>
+              </MenuItem>
+              <MenuDivider />
+              <MenuItem onPress={() => { setRename(category.name); setRenaming(true); }}>Rename</MenuItem>
+              <MenuItem onPress={() => setMergeOpen(true)}>Merge into…</MenuItem>
+              <MenuItem color="red" onPress={() => {
+                if (window.confirm(`Delete ${category.name}? Items stay in inventory.`)) {
+                  void deleteCategory(id).then(() => navigate('/inventory?filter=categories'));
+                }
+              }}
+              >
+                Delete category…
+              </MenuItem>
             </Menu>
           </Group>
           <div className="restock-target">
@@ -128,7 +128,7 @@ export function CategoryPage() {
               <b>{category.sourceLabel}</b>
             </div>
             <div className="restock-actions">
-              <Button size="xs" variant="light" onClick={() => setEditor(true)}>{setLabel}</Button>
+              <Button size="xs" variant="light" onPress={() => setEditor(true)}>{setLabel}</Button>
             </div>
           </div>
           <Text size="sm" c="dimmed">Items get this target unless they, or their group, set their own.</Text>
@@ -159,14 +159,14 @@ export function CategoryPage() {
           />
           <Modal opened={renaming} onClose={() => setRenaming(false)} title="Rename">
             <Stack>
-              <TextInput label="Name" value={rename} onChange={(event) => setRename(event.currentTarget.value)} />
-              <Button onClick={() => void renameCategory(id, rename).then(() => { setRenaming(false); void load(); })}>Save</Button>
+              <TextInput label="Name" value={rename} onChangeText={setRename} />
+              <Button onPress={() => void renameCategory(id, rename).then(() => { setRenaming(false); void load(); })}>Save</Button>
             </Stack>
           </Modal>
           <Modal opened={mergeOpen} onClose={() => setMergeOpen(false)} title="Merge into">
             <Stack>
               {others.map((other) => (
-                <Button key={other.id} variant="default" onClick={() => void mergeCategory(id, other.id).then(() => navigate(`/inventory/categories/${other.id}`))}>
+                <Button key={other.id} variant="default" onPress={() => void mergeCategory(id, other.id).then(() => navigate(`/inventory/categories/${other.id}`))}>
                   {other.name}
                 </Button>
               ))}

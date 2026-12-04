@@ -44,6 +44,8 @@ function TargetEditorForm({
   return (
     <Stack gap="sm">
       <SegmentedControl
+        touch
+        fullWidth
         value={kind}
         onChange={(next) => {
           if (next === 'months' || next === 'amount') setKind(next);
