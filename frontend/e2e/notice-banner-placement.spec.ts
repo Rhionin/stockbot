@@ -65,7 +65,7 @@ for (const viewport of viewports) {
         expect(box.y).toBe(queue!.y)
         expect(box.y).toBeGreaterThan(heading!.y + heading!.height)
         if (viewport.width === 1280) {
-          const column = await page.locator('.scan-page').boundingBox()
+          const column = await page.locator("[data-ui~='scan-page']").boundingBox()
           expect(column).not.toBeNull()
           expect(box.x).toBe(column!.x)
           expect(box.width).toBe(column!.width)
