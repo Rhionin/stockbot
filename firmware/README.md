@@ -76,14 +76,14 @@ Use `Build` to compile without flashing. The helper prompts you to confirm the d
 On an Intel or AMD Windows PC, install Git, [Rustup](https://rustup.rs/), Python 3.11, and Visual Studio Build Tools with the **Desktop development with C++** workload. If you use the Windows Python Install Manager, run `py install 3.11`. Open PowerShell in the root of your Stockbot checkout. The versions below come from [the firmware toolchain pins](rust/esp-toolchain.env).
 
 ```powershell
-rustup toolchain install 1.86.0 --profile minimal
-cargo +1.86.0 install ldproxy --locked --version 0.3.5
+rustup toolchain install 1.100.0 --profile minimal
+cargo +1.100.0 install ldproxy --locked --version 0.3.5
 
 $cargoBin = Join-Path $HOME '.cargo\bin'
 Invoke-WebRequest 'https://github.com/esp-rs/espup/releases/download/v0.19.0/espup-x86_64-pc-windows-msvc.exe' -OutFile "$cargoBin\espup.exe"
 Invoke-WebRequest 'https://github.com/esp-rs/espflash/releases/download/v3.3.0/espflash-x86_64-pc-windows-msvc.zip' -OutFile "$env:TEMP\stockbot-espflash.zip"
 Expand-Archive "$env:TEMP\stockbot-espflash.zip" -DestinationPath $cargoBin -Force
-& "$cargoBin\espup.exe" install --targets esp32s3 --toolchain-version 1.86.0.0
+& "$cargoBin\espup.exe" install --targets esp32s3 --toolchain-version 1.100.0.0
 ```
 
 ### Build and flash
@@ -92,7 +92,7 @@ Once `espup` finishes, reopen your terminal and return to the root of your check
 
 ESP-IDF limits the length of its build output path on Windows. Use a short Cargo output directory such as `C:\sbt`. You can keep your checkout where it is.
 
-ESP-IDF 5.3.2 runs `python` from your PATH. Put Python 3.11 first for this PowerShell session. If the setup fails with pip's `ResolutionImpossible` and the traceback mentions `idf5.3_py3.15_env`, check that `python --version` prints `Python 3.11.x` before rebuilding. ESP-IDF creates a separate virtual environment for 3.11.
+ESP-IDF 5.3.6 runs `python` from your PATH. Put Python 3.11 first for this PowerShell session. If the setup fails with pip's `ResolutionImpossible` and the traceback mentions `idf5.3_py3.15_env`, check that `python --version` prints `Python 3.11.x` before rebuilding. ESP-IDF creates a separate virtual environment for 3.11.
 
 ```powershell
 Set-Location firmware\rust\crates\stockbot-scanner-esp
@@ -106,7 +106,7 @@ When the version shows `Python 3.11.x`, build in the same window.
 
 ```powershell
 $env:CARGO_TARGET_DIR = 'C:\sbt'
-$env:ESP_IDF_VERSION = 'v5.3.2'
+$env:ESP_IDF_VERSION = 'v5.3.6'
 cargo build --release --locked --features sticks3_u173
 ```
 

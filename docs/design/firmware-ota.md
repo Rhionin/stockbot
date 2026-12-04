@@ -105,7 +105,7 @@ The table in `firmware/partitions_8mb_ota.csv` starts at offset `0x8000`, and OT
 | `littlefs` | data / spiffs | `0x620000` | `0x100000` (1 MB) | No |
 
 - An image must be 3 MB (`0x300000`) or less. CI fails the build above 2.4 MB (2,516,582 bytes) and writes the size to the job summary.
-- The bootloader is the one built from the Rust crate's `sdkconfig.defaults` (ESP-IDF 5.3.2). App rollback is on. Anti-rollback, Secure Boot, signed apps, and flash encryption are off. OTA never updates the bootloader.
+- The bootloader is the one built from the Rust crate's `sdkconfig.defaults` (ESP-IDF 5.3.6). App rollback is on. Anti-rollback, Secure Boot, signed apps, and flash encryption are off. OTA never updates the bootloader.
 
 ## 4. Manifest and signature
 
@@ -293,7 +293,7 @@ The reported `otaState` maps to these states: `Idle` is `idle`, `Waiting` is `wa
 
 ## 9. Rust firmware
 
-The firmware is Rust only (#445). The bootloader is the one built from the Rust crate's `sdkconfig.defaults` (ESP-IDF 5.3.2, app rollback on). The partition table (§3) and the NVS keys are owned by the Rust firmware and documented here, but they are not frozen for compatibility with any earlier firmware.
+The firmware is Rust only (#445). The bootloader is the one built from the Rust crate's `sdkconfig.defaults` (ESP-IDF 5.3.6, app rollback on). The partition table (§3) and the NVS keys are owned by the Rust firmware and documented here, but they are not frozen for compatibility with any earlier firmware.
 
 NVS: namespace `stockbot`. `str` keys: `wifi_ssid`, `wifi_pass`, `server_url`, `device_token`, `label`, `default_dir` (`stock_in` or `stock_out`), `commit_mode` (`queue` or `immediate`), `ota_rel`, `ota_err`, `ota_supp`. `u32` keys: `inact_rev`, `cfg_ver`. Do not depend on the private `nvs.net80211` Wi-Fi namespace.
 
