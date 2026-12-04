@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { createEvent, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { nth } from '@stockbot/shared/indexed';
 import {
   Anchor,
   Button,
@@ -195,14 +196,14 @@ describe('RadioGroup', () => {
   it('moves the selection with the arrow keys, wrapping at the ends', () => {
     render(<Choices />);
     const radios = () => screen.getAllByRole('radio');
-    radios()[0].focus();
-    fireEvent.keyDown(radios()[0], { key: 'ArrowDown' });
+    nth(radios(), 0).focus();
+    fireEvent.keyDown(nth(radios(), 0), { key: 'ArrowDown' });
     expect(screen.getByTestId('chosen')).toHaveTextContent('ask');
-    expect(radios()[1]).toHaveFocus();
-    fireEvent.keyDown(radios()[1], { key: 'ArrowRight' });
-    fireEvent.keyDown(radios()[2], { key: 'ArrowDown' });
+    expect(nth(radios(), 1)).toHaveFocus();
+    fireEvent.keyDown(nth(radios(), 1), { key: 'ArrowRight' });
+    fireEvent.keyDown(nth(radios(), 2), { key: 'ArrowDown' });
     expect(screen.getByTestId('chosen')).toHaveTextContent('auto');
-    fireEvent.keyDown(radios()[0], { key: 'ArrowUp' });
+    fireEvent.keyDown(nth(radios(), 0), { key: 'ArrowUp' });
     expect(screen.getByTestId('chosen')).toHaveTextContent('never');
   });
 
@@ -211,8 +212,8 @@ describe('RadioGroup', () => {
     expect(screen.getByRole('radio', { name: 'Ask first' })).toHaveAttribute('aria-disabled', 'true');
     fireEvent.click(screen.getByRole('radio', { name: 'Ask first' }));
     expect(screen.getByTestId('chosen')).toHaveTextContent('auto');
-    screen.getAllByRole('radio')[0].focus();
-    fireEvent.keyDown(screen.getAllByRole('radio')[0], { key: 'ArrowDown' });
+    nth(screen.getAllByRole('radio'), 0).focus();
+    fireEvent.keyDown(nth(screen.getAllByRole('radio'), 0), { key: 'ArrowDown' });
     expect(screen.getByTestId('chosen')).toHaveTextContent('never');
   });
 });
@@ -339,11 +340,11 @@ describe('Modal', () => {
     expect(dialog.contains(document.activeElement)).toBe(true);
     expect(document.body.style.overflow).toBe('hidden');
     const items = [...dialog.querySelectorAll<HTMLElement>('button, input')];
-    const last = items[items.length - 1];
+    const last = nth(items, items.length - 1);
     last.focus();
     fireEvent.keyDown(last, { key: 'Tab' });
-    expect(document.activeElement).toBe(items[0]);
-    fireEvent.keyDown(items[0], { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(nth(items, 0));
+    fireEvent.keyDown(nth(items, 0), { key: 'Tab', shiftKey: true });
     expect(document.activeElement).toBe(last);
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(document.body.style.overflow).not.toBe('hidden');

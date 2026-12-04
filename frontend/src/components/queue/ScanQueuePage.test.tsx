@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { MantineProvider } from '@mantine/core';
 import { notifications, Notifications } from '@mantine/notifications';
 import { ScanQueuePage } from './ScanQueuePage';
+import { nth } from '@stockbot/shared/indexed';
 import type { ScanEntry } from '@stockbot/shared/types';
 
 // Records the URL a component connects to, the listeners it registers, and
@@ -119,9 +120,9 @@ describe('ScanQueuePage', () => {
     fireEvent.click(screen.getByRole('button', { name: /1 scan/, expanded: false }));
 
     const cards = await screen.findAllByRole('article');
-    expect(within(cards[0]).getByText('Barcode: 222')).toBeInTheDocument();
-    expect(within(cards[1]).getByText('Barcode: 111')).toBeInTheDocument();
-    expect(within(cards[1]).getByText('Flagged')).toBeInTheDocument();
+    expect(within(nth(cards, 0)).getByText('Barcode: 222')).toBeInTheDocument();
+    expect(within(nth(cards, 1)).getByText('Barcode: 111')).toBeInTheDocument();
+    expect(within(nth(cards, 1)).getByText('Flagged')).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/scans?userId=user-1&status=pending',
       expect.any(Object),
@@ -221,7 +222,7 @@ describe('ScanQueuePage', () => {
     await screen.findByText('No pending scans.');
 
     // Switch to STOCK IN first via SSE so the STOCK_OUT scan produces a visible change.
-    const eventSource = FakeEventSource.instances[0];
+    const eventSource = nth(FakeEventSource.instances, 0);
     eventSource.dispatch('scanner_mode', { mode: 'stock_in' });
     await expectScannerMode('stock_in');
 
@@ -351,7 +352,7 @@ describe('ScanQueuePage', () => {
     await expectScannerMode('stock_out');
 
     // The server writes the direction as a JSON string, not { mode: ... }.
-    const eventSource = FakeEventSource.instances[0];
+    const eventSource = nth(FakeEventSource.instances, 0);
     eventSource.dispatch('scanner_mode', 'stock_in');
 
     await expectScannerMode('stock_in');
@@ -534,7 +535,7 @@ describe('ScanQueuePage', () => {
     render(<MantineProvider><ScanQueuePage /></MantineProvider>);
     await screen.findByText('No pending scans.');
 
-    const eventSource = FakeEventSource.instances[0];
+    const eventSource = nth(FakeEventSource.instances, 0);
     expect(eventSource.url).toBe('/api/events');
     expect(eventSource.hasListener('error')).toBe(true);
 
@@ -564,7 +565,7 @@ describe('ScanQueuePage', () => {
     render(<MantineProvider><ScanQueuePage /></MantineProvider>);
     await screen.findByText('Barcode: 111');
 
-    const eventSource = FakeEventSource.instances[0];
+    const eventSource = nth(FakeEventSource.instances, 0);
     eventSource.dispatch('scan_processing', {
       id: 'lookup-1',
       userId: 'user-1',
@@ -576,8 +577,8 @@ describe('ScanQueuePage', () => {
     expect(await screen.findByText('Looking up product')).toBeInTheDocument();
     expect(screen.getByText('Checking the open food database…')).toBeInTheDocument();
     const cards = screen.getAllByRole('article');
-    expect(within(cards[0]).getByText('Barcode: 999')).toBeInTheDocument();
-    expect(within(cards[1]).getByText('Barcode: 111')).toBeInTheDocument();
+    expect(within(nth(cards, 0)).getByText('Barcode: 999')).toBeInTheDocument();
+    expect(within(nth(cards, 1)).getByText('Barcode: 111')).toBeInTheDocument();
 
     eventSource.dispatch('scan', scanEntry({
       id: 'done',
@@ -594,8 +595,8 @@ describe('ScanQueuePage', () => {
     expect(screen.queryByText('Barcode: 111')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /1 scan/, expanded: false }));
     const settled = screen.getAllByRole('article');
-    expect(within(settled[0]).getByText('Oats')).toBeInTheDocument();
-    expect(within(settled[1]).getByText('Barcode: 111')).toBeInTheDocument();
+    expect(within(nth(settled, 0)).getByText('Oats')).toBeInTheDocument();
+    expect(within(nth(settled, 1)).getByText('Barcode: 111')).toBeInTheDocument();
   });
 
   it('clears a failed lookup and shows the failure message', async () => {
@@ -614,7 +615,7 @@ describe('ScanQueuePage', () => {
     render(<MantineProvider><ScanQueuePage /></MantineProvider>);
     await screen.findByText('No pending scans.');
 
-    const eventSource = FakeEventSource.instances[0];
+    const eventSource = nth(FakeEventSource.instances, 0);
     eventSource.dispatch('scan_processing', {
       id: 'lookup-1',
       userId: 'user-1',
@@ -669,7 +670,7 @@ describe('ScanQueuePage', () => {
     render(<MantineProvider><ScanQueuePage /></MantineProvider>);
     await screen.findByText('Barcode: 111');
 
-    const eventSource = FakeEventSource.instances[0];
+    const eventSource = nth(FakeEventSource.instances, 0);
     eventSource.dispatch('error', {});
 
     expect(screen.getByText('Barcode: 111')).toBeInTheDocument();
@@ -683,7 +684,7 @@ describe('ScanQueuePage', () => {
     const { unmount } = render(<MantineProvider><ScanQueuePage /></MantineProvider>);
     await screen.findByText('No pending scans.');
 
-    const eventSource = FakeEventSource.instances[0];
+    const eventSource = nth(FakeEventSource.instances, 0);
     expect(eventSource.closed).toBe(false);
 
     unmount();
@@ -727,7 +728,7 @@ describe('ScanQueuePage', () => {
     // Verify the grid shows only stock_out entries (direction === 'stock_out' or null)
     const cards = screen.getAllByRole('article');
     expect(cards).toHaveLength(1);
-    expect(within(cards[0]).getByText('Barcode: 111')).toBeInTheDocument();
+    expect(within(nth(cards, 0)).getByText('Barcode: 111')).toBeInTheDocument();
 
     // Verify clicking Stock_In tab changes the content
     stockInTab.click();
@@ -736,8 +737,8 @@ describe('ScanQueuePage', () => {
     await findScan('222');
     const cardsAfterSwitch = await screen.findAllByRole('article');
     expect(cardsAfterSwitch).toHaveLength(1);
-    expect(cardsAfterSwitch[0]).toHaveAttribute('aria-label', 'Scan 222');
-    expect(within(cardsAfterSwitch[0]).getByText('Barcode: 222')).toHaveClass('copyable-barcode');
+    expect(nth(cardsAfterSwitch, 0)).toHaveAttribute('aria-label', 'Scan 222');
+    expect(within(nth(cardsAfterSwitch, 0)).getByText('Barcode: 222')).toHaveClass('copyable-barcode');
   });
 
   it('persists a Stock in tab selection as the scanner mode for the next mount', async () => {
@@ -783,7 +784,7 @@ describe('ScanQueuePage', () => {
 
     const cards2 = await screen.findAllByRole('article');
     expect(cards2).toHaveLength(1);
-    expect(within(cards2[0]).getByText('Barcode: 222')).toBeInTheDocument();
+    expect(within(nth(cards2, 0)).getByText('Barcode: 222')).toBeInTheDocument();
     await expectScannerMode('stock_in');
   });
 
@@ -862,8 +863,8 @@ describe('ScanQueuePage', () => {
     await findScan('111');
     const cards = screen.getAllByRole('article');
     expect(cards).toHaveLength(1);
-    expect(cards[0]).toHaveAttribute('aria-label', 'Scan 111');
-    expect(within(cards[0]).getByText('Barcode: 111')).toHaveClass('copyable-barcode');
+    expect(nth(cards, 0)).toHaveAttribute('aria-label', 'Scan 111');
+    expect(within(nth(cards, 0)).getByText('Barcode: 111')).toHaveClass('copyable-barcode');
   });
 
   it('Stock_Out_View renders direction === "stock_out" and direction === null entries, but not stock_in', async () => {
@@ -890,8 +891,8 @@ describe('ScanQueuePage', () => {
     // Stock_Out_View is the default, verify both stock_out and null-direction entries are rendered
     const cards = await screen.findAllByRole('article');
     expect(cards).toHaveLength(2);
-    expect(within(cards[0]).getByText('Barcode: 222')).toBeInTheDocument();
-    expect(within(cards[1]).getByText('Barcode: 333')).toBeInTheDocument();
+    expect(within(nth(cards, 0)).getByText('Barcode: 222')).toBeInTheDocument();
+    expect(within(nth(cards, 1)).getByText('Barcode: 333')).toBeInTheDocument();
   });
 
   it('Stock_Out_View excludes stock_in entries even when mixed with other directions', async () => {
@@ -919,8 +920,8 @@ describe('ScanQueuePage', () => {
     // Stock_Out_View is the default, verify stock_in entries are NOT rendered
     const cards = await screen.findAllByRole('article');
     expect(cards).toHaveLength(2);
-    expect(within(cards[0]).getByText('Barcode: 333')).toBeInTheDocument();
-    expect(within(cards[1]).getByText('Barcode: 444')).toBeInTheDocument();
+    expect(within(nth(cards, 0)).getByText('Barcode: 333')).toBeInTheDocument();
+    expect(within(nth(cards, 1)).getByText('Barcode: 444')).toBeInTheDocument();
 
     // Verify stock_in entries are NOT in the document
     expect(screen.queryByText('Barcode: 111')).not.toBeInTheDocument();
@@ -951,8 +952,8 @@ describe('ScanQueuePage', () => {
     // Initially Stock_Out_View should be active and showing stock_out and null-direction entries
     let cards = await screen.findAllByRole('article');
     expect(cards).toHaveLength(2);
-    expect(within(cards[0]).getByText('Barcode: 222')).toBeInTheDocument();
-    expect(within(cards[1]).getByText('Barcode: 333')).toBeInTheDocument();
+    expect(within(nth(cards, 0)).getByText('Barcode: 222')).toBeInTheDocument();
+    expect(within(nth(cards, 1)).getByText('Barcode: 333')).toBeInTheDocument();
 
     // Switch to Stock_In_View
     const stockInTab = screen.getByRole('tab', { name: 'Stock in' });
@@ -965,7 +966,7 @@ describe('ScanQueuePage', () => {
 
     cards = screen.getAllByRole('article');
     expect(cards).toHaveLength(1);
-    expect(within(cards[0]).getByText('Barcode: 111')).toBeInTheDocument();
+    expect(within(nth(cards, 0)).getByText('Barcode: 111')).toBeInTheDocument();
   });
 
   describe('Selection clearing on tab switch', () => {
@@ -992,10 +993,10 @@ describe('ScanQueuePage', () => {
       // Start in Stock_Out_View with 1 eligible entry
       const cards = await screen.findAllByRole('article');
       expect(cards).toHaveLength(1);
-      expect(within(cards[0]).getByText('Barcode: 222')).toBeInTheDocument();
+      expect(within(nth(cards, 0)).getByText('Barcode: 222')).toBeInTheDocument();
 
       // Select the entry
-      const checkbox = within(cards[0]).getByRole('checkbox');
+      const checkbox = within(nth(cards, 0)).getByRole('checkbox');
       fireEvent.click(checkbox);
       expect(checkbox).toBeChecked();
 
@@ -1010,7 +1011,7 @@ describe('ScanQueuePage', () => {
       expect(cardsInStockInView).toHaveLength(1);
 
       // Verify the stock_in entry is not selected (selection was cleared)
-      const checkboxInStockInView = within(cardsInStockInView[0]).getByRole('checkbox');
+      const checkboxInStockInView = within(nth(cardsInStockInView, 0)).getByRole('checkbox');
       expect(checkboxInStockInView).not.toBeChecked();
     });
 
@@ -1046,7 +1047,7 @@ describe('ScanQueuePage', () => {
       expect(cardsInStockInView).toHaveLength(1);
 
       // Select the entry
-      const checkbox = within(cardsInStockInView[0]).getByRole('checkbox');
+      const checkbox = within(nth(cardsInStockInView, 0)).getByRole('checkbox');
       fireEvent.click(checkbox);
       expect(checkbox).toBeChecked();
 
@@ -1068,7 +1069,7 @@ describe('ScanQueuePage', () => {
       expect(cardsInStockOutView).toHaveLength(1);
 
       // Verify the stock_out entry is not selected (selection was cleared)
-      const checkboxInStockOutView = within(cardsInStockOutView[0]).getByRole('checkbox');
+      const checkboxInStockOutView = within(nth(cardsInStockOutView, 0)).getByRole('checkbox');
       expect(checkboxInStockOutView).not.toBeChecked();
     });
 
@@ -1107,8 +1108,8 @@ describe('ScanQueuePage', () => {
       expect(outCards).toHaveLength(2);
 
       // Select both entries
-      const checkbox1 = within(outCards[0]).getByRole('checkbox');
-      const checkbox2 = within(outCards[1]).getByRole('checkbox');
+      const checkbox1 = within(nth(outCards, 0)).getByRole('checkbox');
+      const checkbox2 = within(nth(outCards, 1)).getByRole('checkbox');
       fireEvent.click(checkbox1);
       fireEvent.click(checkbox2);
       expect(checkbox1).toBeChecked();
@@ -1125,8 +1126,8 @@ describe('ScanQueuePage', () => {
       expect(inCards).toHaveLength(2);
 
       // Verify none of the entries are selected
-      const inCheckbox1 = within(inCards[0]).getByRole('checkbox');
-      const inCheckbox2 = within(inCards[1]).getByRole('checkbox');
+      const inCheckbox1 = within(nth(inCards, 0)).getByRole('checkbox');
+      const inCheckbox2 = within(nth(inCards, 1)).getByRole('checkbox');
       expect(inCheckbox1).not.toBeChecked();
       expect(inCheckbox2).not.toBeChecked();
     });
@@ -1153,7 +1154,7 @@ describe('ScanQueuePage', () => {
 
       // Start in Stock_Out_View
       let cards = await screen.findAllByRole('article');
-      let checkbox = within(cards[0]).getByRole('checkbox');
+      let checkbox = within(nth(cards, 0)).getByRole('checkbox');
 
       // Select entry in Stock_Out_View
       fireEvent.click(checkbox);
@@ -1166,7 +1167,7 @@ describe('ScanQueuePage', () => {
       // Verify selection was cleared
       await findScan('111');
       cards = scansNamed(screen.getAllByRole('article'), ['111']);
-      checkbox = within(cards[0]).getByRole('checkbox');
+      checkbox = within(nth(cards, 0)).getByRole('checkbox');
       expect(checkbox).not.toBeChecked();
 
       // Select entry in Stock_In_View
@@ -1187,7 +1188,7 @@ describe('ScanQueuePage', () => {
           return false;
         }
       });
-      checkbox = within(cards[0]).getByRole('checkbox');
+      checkbox = within(nth(cards, 0)).getByRole('checkbox');
       expect(checkbox).not.toBeChecked();
     });
 
@@ -1229,8 +1230,8 @@ describe('ScanQueuePage', () => {
           return false;
         }
       });
-      const checkbox1 = within(cards[0]).getByRole('checkbox');
-      const checkbox2 = within(cards[1]).getByRole('checkbox');
+      const checkbox1 = within(nth(cards, 0)).getByRole('checkbox');
+      const checkbox2 = within(nth(cards, 1)).getByRole('checkbox');
       expect(checkbox1).toBeChecked();
       expect(checkbox2).toBeChecked();
 
@@ -1241,8 +1242,8 @@ describe('ScanQueuePage', () => {
       // Verify stock_in entries are not selected (selection was cleared)
       await findScan('111');
       cards = scansNamed(screen.getAllByRole('article'), ['111', '222']);
-      const inCheckbox1 = within(cards[0]).getByRole('checkbox');
-      const inCheckbox2 = within(cards[1]).getByRole('checkbox');
+      const inCheckbox1 = within(nth(cards, 0)).getByRole('checkbox');
+      const inCheckbox2 = within(nth(cards, 1)).getByRole('checkbox');
       expect(inCheckbox1).not.toBeChecked();
       expect(inCheckbox2).not.toBeChecked();
     });
@@ -1373,9 +1374,9 @@ describe('ScanQueuePage', () => {
 
       // Verify only the 2 eligible entries are selected, not the ineligible one
       const cardCheckboxes = cards.map((card) => within(card).getByRole('checkbox'));
-      expect(cardCheckboxes[0]).toBeChecked(); // eligible-1
-      expect(cardCheckboxes[1]).toBeChecked(); // eligible-2
-      expect(cardCheckboxes[2]).not.toBeChecked(); // ineligible-1 (direction === null)
+      expect(nth(cardCheckboxes, 0)).toBeChecked(); // eligible-1
+      expect(nth(cardCheckboxes, 1)).toBeChecked(); // eligible-2
+      expect(nth(cardCheckboxes, 2)).not.toBeChecked(); // ineligible-1 (direction === null)
     });
 
     it('Select_All_Control respects view filtering by toggling only visible eligible entries', async () => {
@@ -1402,16 +1403,16 @@ describe('ScanQueuePage', () => {
       // Start in Stock_Out_View with 2 eligible entries
       let cards = await screen.findAllByRole('article');
       expect(cards).toHaveLength(2); // stock-out-1 and stock-out-2
-      expect(within(cards[0]).getByText('Barcode: 222')).toBeInTheDocument();
-      expect(within(cards[1]).getByText('Barcode: 333')).toBeInTheDocument();
+      expect(within(nth(cards, 0)).getByText('Barcode: 222')).toBeInTheDocument();
+      expect(within(nth(cards, 1)).getByText('Barcode: 333')).toBeInTheDocument();
 
       // Use Select_All_Control in Stock_Out_View - should select only the 2 visible entries
       const selectAllCheckbox = screen.getByRole('checkbox', { name: 'Select all eligible scans for batch approval' });
       fireEvent.click(selectAllCheckbox);
 
       // Verify both visible entries are selected
-      expect(within(cards[0]).getByRole('checkbox')).toBeChecked();
-      expect(within(cards[1]).getByRole('checkbox')).toBeChecked();
+      expect(within(nth(cards, 0)).getByRole('checkbox')).toBeChecked();
+      expect(within(nth(cards, 1)).getByRole('checkbox')).toBeChecked();
 
       // Switch to Stock_In_View (clears selection per Requirement 11)
       const stockInTab = screen.getByRole('tab', { name: 'Stock in' });
@@ -1423,12 +1424,12 @@ describe('ScanQueuePage', () => {
       expect(cards).toHaveLength(1);
 
       // The stock_in entry should NOT be selected (selection was cleared on tab switch)
-      expect(within(cards[0]).getByRole('checkbox')).not.toBeChecked();
+      expect(within(nth(cards, 0)).getByRole('checkbox')).not.toBeChecked();
 
       // Use Select_All_Control in Stock_In_View - should select only this 1 entry
       const selectAllCheckboxStockIn = screen.getByRole('checkbox', { name: 'Select all eligible scans for batch approval' });
       fireEvent.click(selectAllCheckboxStockIn);
-      expect(within(cards[0]).getByRole('checkbox')).toBeChecked();
+      expect(within(nth(cards, 0)).getByRole('checkbox')).toBeChecked();
     });
 
 
@@ -1458,8 +1459,8 @@ describe('ScanQueuePage', () => {
       expect(cards).toHaveLength(3);
 
       // Manually select the ineligible entries before using Select_All_Control
-      const ineligibleCheckbox1 = within(cards[1]).getByRole('checkbox');
-      const ineligibleCheckbox2 = within(cards[2]).getByRole('checkbox');
+      const ineligibleCheckbox1 = within(nth(cards, 1)).getByRole('checkbox');
+      const ineligibleCheckbox2 = within(nth(cards, 2)).getByRole('checkbox');
       fireEvent.click(ineligibleCheckbox1);
       fireEvent.click(ineligibleCheckbox2);
 
@@ -1473,7 +1474,7 @@ describe('ScanQueuePage', () => {
       // Verify:
       // - The eligible entry is now selected
       // - The ineligible entries REMAIN selected (preserved)
-      const eligibleCheckbox = within(cards[0]).getByRole('checkbox');
+      const eligibleCheckbox = within(nth(cards, 0)).getByRole('checkbox');
       expect(eligibleCheckbox).toBeChecked();
       expect(ineligibleCheckbox1).toBeChecked();
       expect(ineligibleCheckbox2).toBeChecked();
@@ -1600,7 +1601,7 @@ describe('ScanQueuePage', () => {
       cards = scansNamed(screen.getAllByRole('article'), ['111']);
       expect(cards).toHaveLength(1);
 
-      const stockInCheckbox = within(cards[0]).getByRole('checkbox');
+      const stockInCheckbox = within(nth(cards, 0)).getByRole('checkbox');
       expect(stockInCheckbox).not.toBeChecked(); // Not selected (selection was cleared on tab switch)
 
       // Select all in Stock_In_View
@@ -1691,7 +1692,7 @@ describe('ScanQueuePage', () => {
       expect(await within(stockInTab).findByText('1')).toBeInTheDocument();
 
       // Committing the only stock_in entry removes it from the displayed list.
-      const eventSource = FakeEventSource.instances[0];
+      const eventSource = nth(FakeEventSource.instances, 0);
       eventSource.dispatch('scan', scanEntry({ id: 'in-1', barcode: '111', direction: 'stock_in', status: 'committed' }));
 
       await vi.waitFor(() => expect(within(stockInTab).queryByText(/\d/)).not.toBeInTheDocument());
@@ -1881,7 +1882,7 @@ describe('ScanQueuePage', () => {
       expect(screen.queryByRole('article', { name: 'Scan 444' })).not.toBeInTheDocument();
       expect(screen.queryByText('Barcode: 444')).not.toBeInTheDocument();
 
-      FakeEventSource.instances[0].dispatch('scan', scanEntry({
+      nth(FakeEventSource.instances, 0).dispatch('scan', scanEntry({
         id: 'rice',
         barcode: '555',
         direction: 'stock_in',
@@ -1944,7 +1945,7 @@ describe('ScanQueuePage', () => {
         expect(screen.getByRole('article', { name: 'Scan 111' })).not.toHaveClass('scan-entry-card--changed-animated');
 
         act(() => {
-          FakeEventSource.instances[0].dispatch('scan', scanEntry({
+          nth(FakeEventSource.instances, 0).dispatch('scan', scanEntry({
             id: 'oats',
             barcode: '111',
             direction: 'stock_in',
@@ -1981,7 +1982,7 @@ describe('ScanQueuePage', () => {
       await screen.findByRole('article', { name: 'Scan 333' });
       expect(screen.queryByRole('article', { name: 'Scan 444' })).not.toBeInTheDocument();
 
-      FakeEventSource.instances[0].dispatch('scan', scanEntry({
+      nth(FakeEventSource.instances, 0).dispatch('scan', scanEntry({
         id: 'yogurt',
         barcode: '444',
         direction: 'stock_in',
@@ -2069,7 +2070,7 @@ describe('ScanQueuePage', () => {
       HTMLMediaElement.prototype.play = vi.fn().mockResolvedValue(undefined);
       window.BarcodeDetector = vi.fn(function BarcodeDetector() {
         return { detect: vi.fn().mockResolvedValue([{ rawValue }]) };
-      }) as unknown as typeof window.BarcodeDetector;
+      });
       return getUserMedia;
     }
 
@@ -2145,7 +2146,7 @@ describe('ScanQueuePage', () => {
       HTMLMediaElement.prototype.play = vi.fn().mockResolvedValue(undefined);
       window.BarcodeDetector = vi.fn(function BarcodeDetector() {
         return { detect: vi.fn().mockResolvedValue([]) };
-      }) as unknown as typeof window.BarcodeDetector;
+      });
     }
 
     it('selecting the Stock out tab sets the direction and tags the next scan with it', async () => {
@@ -2208,7 +2209,7 @@ describe('ScanQueuePage', () => {
       expect(screen.queryByRole('radiogroup', { name: 'Scanning mode' })).not.toBeInTheDocument();
       expect(screen.getByText('Mode: stock_out')).toBeInTheDocument();
 
-      FakeEventSource.instances[0].dispatch('scanner_mode', 'stock_in');
+      nth(FakeEventSource.instances, 0).dispatch('scanner_mode', 'stock_in');
 
       await expectScannerMode('stock_in');
       expect(screen.getByText('Scans add to stock')).toBeInTheDocument();

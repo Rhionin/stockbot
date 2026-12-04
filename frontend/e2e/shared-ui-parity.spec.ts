@@ -150,7 +150,7 @@ async function differingPixelShare(page: Page, section: Locator): Promise<number
     )
     if (delta > 24) differing += 1
   }
-  void page
+  page
   return differing / (left.width * left.height)
 }
 

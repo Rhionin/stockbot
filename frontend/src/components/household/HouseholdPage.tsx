@@ -119,7 +119,7 @@ export function HouseholdPage() {
     }
     const params = new URLSearchParams(searchParams);
     params.delete('kroger');
-    navigate({ pathname: '/household', search: params.toString() }, { replace: true });
+    void navigate({ pathname: '/household', search: params.toString() }, { replace: true });
   }, [searchParams, navigate, isOwner, linkedStoreName]);
 
   const displayedHouseholdName = nameDraft ?? household?.name ?? active?.name ?? '';

@@ -101,7 +101,7 @@ export function Alert({
                   webStyle({
                     display: 'block',
                     textOverflow: 'ellipsis',
-                    fontSize: theme.length('--mantine-font-size-sm') as unknown as string,
+                    fontSize: theme.length('--mantine-font-size-sm'),
                     color: messageColor,
                   }),
                 ]}

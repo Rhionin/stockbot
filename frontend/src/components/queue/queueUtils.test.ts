@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { nth } from '@stockbot/shared/indexed';
 import fc from 'fast-check';
 import type { ProcessingNotice, ScanEntry, ScanStatus } from '@stockbot/shared/types';
 import { addProcessingNotice, batchTimeBounds, formatBatchScanCount, formatBatchTimeRange, formatReviewCount, getEntriesForView, groupScansIntoBatches, isValidUnitCount, mergeScanEvent, pruneSelection, removeProcessingNotice, settleProcessingNotice, sortScansNewestFirst, toggleSelectAll, isBatchEligible } from './queueUtils';
@@ -44,7 +45,7 @@ describe('groupScansIntoBatches', () => {
 
     const batches = groupScansIntoBatches(entries);
     expect(batches).toHaveLength(1);
-    expect(batches[0].map((entry) => entry.id)).toEqual(['c', 'b', 'a']);
+    expect(nth(batches, 0).map((entry) => entry.id)).toEqual(['c', 'b', 'a']);
   });
 
   it('starts a new session at a gap of exactly 5 minutes', () => {
@@ -73,8 +74,9 @@ describe('groupScansIntoBatches', () => {
 
     const batches = groupScansIntoBatches(entries);
     expect(batches).toHaveLength(1);
-    expect(batches[0].map((entry) => entry.id)).toEqual(['step-3', 'step-2', 'step-1', 'step-0']);
-    const span = new Date(batches[0][0].scannedAt).getTime() - new Date(batches[0][3].scannedAt).getTime();
+    const [session] = batches;
+    expect(session?.map((entry) => entry.id)).toEqual(['step-3', 'step-2', 'step-1', 'step-0']);
+    const span = new Date(nth(nth(batches, 0), 0).scannedAt).getTime() - new Date(nth(nth(batches, 0), 3).scannedAt).getTime();
     expect(span).toBeGreaterThan(fiveMinutes);
   });
 
@@ -101,7 +103,7 @@ describe('groupScansIntoBatches', () => {
     const reloaded = groupScansIntoBatches([milk, rescanned]);
 
     expect(live.map((batch) => batch.map((entry) => entry.id))).toEqual([['oats', 'milk']]);
-    expect(live[0][0]?.unitCount).toBe(2);
+    expect(nth(nth(live, 0), 0).unitCount).toBe(2);
     expect(reloaded).toEqual(live);
   });
 
@@ -158,8 +160,8 @@ describe('groupScansIntoBatches', () => {
     const first = scanEntry({ id: 'first', scannedAt: same });
     const second = scanEntry({ id: 'second', scannedAt: same });
 
-    expect(groupScansIntoBatches([first, second])[0].map((entry) => entry.id)).toEqual(['first', 'second']);
-    expect(groupScansIntoBatches([second, first])[0].map((entry) => entry.id)).toEqual(['second', 'first']);
+    expect(nth(groupScansIntoBatches([first, second]), 0).map((entry) => entry.id)).toEqual(['first', 'second']);
+    expect(nth(groupScansIntoBatches([second, first]), 0).map((entry) => entry.id)).toEqual(['second', 'first']);
   });
 
   it('returns no sessions for an empty queue', () => {
@@ -183,22 +185,22 @@ describe('groupScansIntoBatches', () => {
         const displayed = batches.flat();
         expect(displayed.map((entry) => entry.id).sort()).toEqual(entries.map((entry) => entry.id).sort());
         for (let index = 1; index < displayed.length; index += 1) {
-          expect(new Date(displayed[index - 1].scannedAt).getTime())
-            .toBeGreaterThanOrEqual(new Date(displayed[index].scannedAt).getTime());
+          expect(new Date(nth(displayed, index - 1).scannedAt).getTime())
+            .toBeGreaterThanOrEqual(new Date(nth(displayed, index).scannedAt).getTime());
         }
 
         for (const batch of batches) {
           for (let index = 1; index < batch.length; index += 1) {
-            const gap = new Date(batch[index - 1].scannedAt).getTime() - new Date(batch[index].scannedAt).getTime();
+            const gap = new Date(nth(batch, index - 1).scannedAt).getTime() - new Date(nth(batch, index).scannedAt).getTime();
             expect(gap).toBeGreaterThanOrEqual(0);
             expect(gap).toBeLessThan(fiveMinutes);
           }
         }
 
         for (let index = 0; index < batches.length - 1; index += 1) {
-          const newer = batches[index];
-          const older = batches[index + 1];
-          const gap = new Date(newer[newer.length - 1].scannedAt).getTime() - new Date(older[0].scannedAt).getTime();
+          const newer = nth(batches, index);
+          const older = nth(batches, index + 1);
+          const gap = new Date(nth(newer, newer.length - 1).scannedAt).getTime() - new Date(nth(older, 0).scannedAt).getTime();
           expect(gap).toBeGreaterThanOrEqual(fiveMinutes);
         }
       },

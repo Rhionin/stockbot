@@ -2,8 +2,8 @@ import js from '@eslint/js'
 import globals from 'globals'
 import reactHooks from 'eslint-plugin-react-hooks'
 import reactRefresh from 'eslint-plugin-react-refresh'
-import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
+import { typedLint } from './eslint.typed.js'
 
 // ESLint's base path is the directory of the config file it loads. shared/
 // is outside this package, so repo-root eslint.config.mjs loads this export
@@ -14,7 +14,6 @@ export const sharedLintConfig = defineConfig([
     files: ['**/*.{ts,tsx}'],
     extends: [
       js.configs.recommended,
-      tseslint.configs.recommended,
       reactHooks.configs.flat.recommended,
       reactRefresh.configs.vite,
     ],
@@ -36,6 +35,7 @@ export const sharedLintConfig = defineConfig([
       }],
     },
   },
+  ...typedLint,
 ])
 
 export default defineConfig([
@@ -44,7 +44,6 @@ export default defineConfig([
     files: ['**/*.{ts,tsx}'],
     extends: [
       js.configs.recommended,
-      tseslint.configs.recommended,
       reactHooks.configs.flat.recommended,
       reactRefresh.configs.vite,
     ],
@@ -60,4 +59,5 @@ export default defineConfig([
       }],
     },
   },
+  ...typedLint,
 ])

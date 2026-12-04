@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { nth } from '@stockbot/shared/indexed';
 import {
   buildPulseModel, buildPulseSeries, monotoneSlopes, pulseCount, pulseDateTicks, pulseDayFor, pulseDays,
   pulseEmptyCopy, pulseHumpPath, pulseHumpY, pulseLegend, pulseQuantityAt, pulseStartLabel, pulseSummary,
@@ -50,7 +51,7 @@ describe('pulse chart', () => {
     expect(slopes[1]).toBe(0);
     for (let step = 0; step <= 8; step += 1) {
       const t = step / 8;
-      const y = cubicBezier(140, 140 + slopes[0] / 3, 28 - slopes[1] / 3, 28, t);
+      const y = cubicBezier(140, 140 + nth(slopes, 0) / 3, 28 - nth(slopes, 1) / 3, 28, t);
       expect(y).toBeLessThanOrEqual(140);
       expect(y).toBeGreaterThanOrEqual(28);
     }
@@ -122,8 +123,8 @@ describe('pulse chart', () => {
     expect(rising[0]).toBe(baseline);
     expect(rising[4]).toBe(above);
     expect(falling[4]).toBe(baseline);
-    for (let i = 0; i < rising.length - 1; i += 1) expect(rising[i]).toBeGreaterThan(rising[i + 1]);
-    for (let i = 0; i < falling.length - 1; i += 1) expect(falling[i]).toBeLessThan(falling[i + 1]);
+    for (let i = 0; i < rising.length - 1; i += 1) expect(nth(rising, i)).toBeGreaterThan(nth(rising, i + 1));
+    for (let i = 0; i < falling.length - 1; i += 1) expect(nth(falling, i)).toBeLessThan(nth(falling, i + 1));
     for (const y of [...rising, ...falling]) {
       expect(y).toBeLessThanOrEqual(baseline);
       expect(y).toBeGreaterThanOrEqual(above);
@@ -138,8 +139,8 @@ describe('pulse chart', () => {
       expect(y).toBeGreaterThanOrEqual(baseline);
       expect(y).toBeLessThanOrEqual(below);
     }
-    expect(down[1]).toBeGreaterThan(down[0]);
-    expect(down[1]).toBeLessThan(down[2]);
+    expect(nth(down, 1)).toBeGreaterThan(nth(down, 0));
+    expect(nth(down, 1)).toBeLessThan(nth(down, 2));
 
     const path = pulseHumpPath(100, above, 30, baseline);
     expect(path.curve).toBe('M 70 140 C 80 140 90 28 100 28 C 110 28 120 140 130 140');
@@ -176,7 +177,7 @@ describe('pulse chart', () => {
     expect(series.peakIn).toBe(4);
     expect(series.stockedIn).toBe(4);
     expect(series.used).toBe(1);
-    expect(series.samples[0].at).toBe(new Date(setup).getTime());
+    expect(nth(series.samples, 0).at).toBe(new Date(setup).getTime());
     expect(series.centersIn).toEqual([
       { at: new Date(setup).getTime(), quantity: 4 },
     ]);
@@ -199,7 +200,7 @@ describe('pulse chart', () => {
 
     expect(series.fromSetup).toBe(false);
     expect(series.peakIn).toBe(5);
-    expect(series.samples[0].at).toBe(new Date(2026, 8, 15).getTime());
+    expect(nth(series.samples, 0).at).toBe(new Date(2026, 8, 15).getTime());
     expect(pulseSummary({ rangeDays: 30, stockedIn: series.stockedIn, used: series.used }))
       .toBe('Last 30 days. 5 units stocked in. No units used.');
   });
@@ -220,11 +221,11 @@ describe('pulse chart', () => {
     }).format(new Date(2026, 9, 14)));
     expect(pulseDayFor(days, new Date(2026, 9, 13, 1, 0, 0).getTime())).toMatchObject({ stockedIn: 0, used: 1 });
     const ticks = pulseDateTicks(series.start, series.end, now);
-    expect(ticks[0].align).toBe('start');
+    expect(nth(ticks, 0).align).toBe('start');
     expect(ticks[ticks.length - 1]).toMatchObject({ label: 'Today', align: 'end' });
     expect(ticks.filter((tick) => tick.align === 'center')).toHaveLength(1);
     const span = series.end.getTime() - series.start.getTime();
-    const middle = (ticks[1].at - series.start.getTime()) / span;
+    const middle = (nth(ticks, 1).at - series.start.getTime()) / span;
     expect(middle).toBeGreaterThan(0.25);
     expect(middle).toBeLessThan(0.75);
     expect(pulseCount(5, 'stocked in')).toBe('5 stocked in');

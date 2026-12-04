@@ -18,7 +18,7 @@ function mmFromHorizontalPx(px: number, renderScale: number): number {
 
 function isDark(data: Buffer, width: number, x: number, y: number, threshold = RULER_DARK_LUMINANCE_MAX): boolean {
   const offset = (y * width + x) * 4
-  const lum = (data[offset] + data[offset + 1] + data[offset + 2]) / 3
+  const lum = ((data[offset] ?? 0) + (data[offset + 1] ?? 0) + (data[offset + 2] ?? 0)) / 3
   return lum <= threshold
 }
 

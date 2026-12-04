@@ -99,7 +99,7 @@ export function AddToGroupSheet({
       const created = await createGroup(productName, [productId]);
       reset();
       onChanged();
-      navigate(`/groups/${created.id}`);
+      void navigate(`/groups/${created.id}`);
     } catch (requestError) {
       setError(inlineFailure(requestError, 'Unable to create the group.') ?? '');
       setSaving(false);

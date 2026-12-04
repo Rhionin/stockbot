@@ -70,7 +70,7 @@ describe('openCameraStream', () => {
   });
 
   it('asks for the chosen facing camera and no microphone', async () => {
-    const getUserMedia = vi.fn().mockResolvedValue({} as MediaStream);
+    const getUserMedia = vi.fn().mockResolvedValue({});
     vi.stubGlobal('navigator', { mediaDevices: { getUserMedia } });
 
     await openCameraStream('environment');

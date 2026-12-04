@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MantineProvider } from '@mantine/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { nth } from '@stockbot/shared/indexed';
 import App from '../../App';
 import { notifyApiSuccess, OFFLINE_SENTENCE, raiseOfflineBanner } from '@stockbot/shared/contract';
 import {
@@ -42,7 +43,7 @@ function appShellPaddingToken(from: Element): string {
     const text = style.textContent ?? '';
     const baseRule = text.split('@media')[0] ?? text;
     const match = /--app-shell-padding:\s*([^;]+)/.exec(baseRule);
-    if (match) return match[1].trim();
+    if (match) return nth(match, 1).trim();
   }
   throw new Error('--app-shell-padding not found in Mantine AppShell styles');
 }
@@ -114,7 +115,7 @@ function paints(declaration: string): string {
     if (!match) throw new Error(`cannot paint ${declaration}`);
     return Number(match[1]);
   };
-  return `${Math.max(px(max[1]), px(max[2]))}px`;
+  return `${Math.max(px(nth(max, 1)), px(nth(max, 2)))}px`;
 }
 
 function expectInset(rule: CSSStyleRule, property: string, expected: string, pixels: number, important: boolean) {

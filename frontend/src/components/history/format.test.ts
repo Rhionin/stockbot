@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { nth } from '@stockbot/shared/indexed';
 import { quantityLocked } from '@stockbot/shared/contract';
 import {
   dayHeading, daysLeftLabel, deltaName, deltaText, directionWord, formatMoveClock, formatMoveWhen, formatPaceNumber,
@@ -75,8 +76,8 @@ describe('history wording', () => {
       { at: yesterday.toISOString(), name: 'Chickpeas' },
     ], now);
     expect(groups.map((group) => group.heading)).toEqual(['Today', 'Yesterday']);
-    expect(groups[0].moves.map((move) => move.name)).toEqual(['Milk', 'Oats']);
-    expect(groups[1].moves.map((move) => move.name)).toEqual(['Chickpeas']);
+    expect(nth(groups, 0).moves.map((move) => move.name)).toEqual(['Milk', 'Oats']);
+    expect(nth(groups, 1).moves.map((move) => move.name)).toEqual(['Chickpeas']);
   });
 
   it('names an empty household history by the filter in use', () => {

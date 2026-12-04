@@ -174,7 +174,7 @@ export function Button({
         ) : (
           // Composed content (a spinner, a label pair): the label box without a text
           // node. The web inherits the label font; native children set their own.
-          <View style={[labelBox, webStyle({ color: ink, fontSize: fontSize as unknown as string, fontWeight: labelInk.fontWeight as string })]}>{children}</View>
+          <View style={[labelBox, webStyle({ color: ink, fontSize: fontSize, fontWeight: labelInk.fontWeight as string })]}>{children}</View>
         )}
         {rightSection ? <View style={[section, { marginLeft: theme.length('--mantine-spacing-xs') }]}>{rightSection}</View> : null}
       </View>

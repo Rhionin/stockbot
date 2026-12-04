@@ -104,7 +104,7 @@ async function installProvisionPanelMocks(page: Page) {
   })
 }
 
-async function focusContrast(page: Page, target: ReturnType<Page['locator']>) {
+async function focusContrast(target: Locator) {
   await target.focus()
   await expect(target).toBeFocused()
   return target.evaluate((el) => {
@@ -163,7 +163,7 @@ async function openHouseholdAndSettings(page: Page, scheme: 'light' | 'dark') {
   await page.setViewportSize({ width: 1280, height: 900 })
 }
 
-async function checkRowFocusContrast(page: Page, row: Locator) {
+async function checkRowFocusContrast(row: Locator) {
   await row.focus()
   await expect(row).toBeFocused()
   const metrics = await row.evaluate((el) => {
@@ -207,12 +207,12 @@ for (const scheme of ['light', 'dark'] as const) {
     await send.focus()
     await page.keyboard.press('Shift+Tab')
     await page.keyboard.press('Tab')
-    const buttonFocus = await focusContrast(page, send)
+    const buttonFocus = await focusContrast(send)
     expect(buttonFocus.outlineStyle).not.toBe('none')
     expect(ratioOf(buttonFocus.indicator, buttonFocus.background)).toBeGreaterThanOrEqual(3)
 
     const inventoryLink = page.getByRole('link', { name: 'Inventory' })
-    const linkFocus = await focusContrast(page, inventoryLink)
+    const linkFocus = await focusContrast(inventoryLink)
     expect(linkFocus.outlineStyle).not.toBe('none')
     expect(ratioOf(linkFocus.indicator, linkFocus.background)).toBeGreaterThanOrEqual(3)
   })
@@ -253,5 +253,5 @@ test('provision check row focus outline meets 3:1 in dark mode', async ({ page }
   await row.focus()
   await page.keyboard.press('Shift+Tab')
   await page.keyboard.press('Tab')
-  await checkRowFocusContrast(page, row)
+  await checkRowFocusContrast(row)
 })

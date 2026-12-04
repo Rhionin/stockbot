@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { nth } from '@stockbot/shared/indexed';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MantineProvider } from '@mantine/core';
 import { notifications, Notifications } from '@mantine/notifications';
@@ -151,7 +152,7 @@ describe('ScanEntryCard stock-out review', () => {
       'No expiration date',
     ].map((name) => screen.getByRole('radio', { name }));
     expect(options).toEqual(inOrder);
-    fireEvent.click(options[2]);
+    fireEvent.click(nth(options, 2));
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
 
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
@@ -558,7 +559,7 @@ describe('ScanEntryCard direct numeric input', () => {
     
     const patchCalls = fetchMock.mock.calls.filter(([url]) => url.includes('/scans/scan-1'));
     expect(patchCalls.length).toBe(1);
-    expect(JSON.parse(patchCalls[0][1]?.body as string)).toEqual({ unitCount: 2 });
+    expect(JSON.parse(nth(patchCalls, 0)[1]?.body as string)).toEqual({ unitCount: 2 });
   });
 
   it('shows error and reverts to previously confirmed count on failed PATCH', async () => {
@@ -1647,7 +1648,7 @@ describe('ScanEntryCard unmatched stock-out', () => {
       'Sliced Pears3 in stockLink',
       'Pear Slices1 in stockLink',
     ]);
-    expect(within(rows[0]).getByText('3 in stock')).toHaveClass('stock-note--full');
+    expect(within(nth(rows, 0)).getByText('3 in stock')).toHaveClass('stock-note--full');
     expect(onChanged).not.toHaveBeenCalled();
 
     fireEvent.click(within(offer).getByRole('button', { name: 'Link Sliced Pears' }));

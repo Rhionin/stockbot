@@ -12,7 +12,8 @@ export function barcodeOutline(corners: readonly Point[]): Point[] {
     return corners.slice(0, 4).map((point) => ({ x: point.x, y: point.y }));
   }
   if (corners.length === 3) return axisAlignedBox(corners, 0.12);
-  if (corners.length === 2) return spanBox(corners[0], corners[1]);
+  const [first, second] = corners;
+  if (corners.length === 2 && first && second) return spanBox(first, second);
   return [];
 }
 
