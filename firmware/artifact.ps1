@@ -140,7 +140,9 @@ function Invoke-BenchReport {
         OfflineReboot = 'With Wi-Fi off, scan five distinct barcodes, reboot, reconnect; confirm order and one entry per scan.'
         PowerCycle = 'Repeat the five-scan test with a power disconnect.'
         Drain = 'Confirm Saved scans sent, zero waiting, then reboot and confirm no scan returns.'
-        Diagnostics = 'Confirm a reset diagnostic uploads once after reconnection.'
+        ResetReasons = 'Record diagnostic codes for controlled software reset, USB reset, and battery disconnect. A reset code alone does not establish a power fault.'
+        OfflineDiagnostics = 'Boot with Wi-Fi unavailable, reconnect, then confirm the queued diagnostic appears once and remains single after another heartbeat/reboot.'
+        RecoverableI2C = 'If a safe documented method is available, induce one recoverable reader/sensor error and confirm recovery plus one diagnostic. Otherwise mark skipped.'
         FactoryReset = 'On a test pairing, confirm factory reset removes queued scans before re-pairing.'
     }
     $lines = @('# StickS3 bench report', '', "Commit: $($manifest.sourceSha)", "CI run: $($manifest.runId)",
