@@ -80,7 +80,10 @@ elif [ -z "${STOCKBOT_COVERAGE_SKIP_GO_TEST:-}" ]; then
     # stockbot code. Leaving it in ./... drops the baseline whenever node_modules exists.
     mapfile -t PKGS < <(go list ./... | grep -v '/node_modules/')
     COVERPKG=$(IFS=,; echo "${PKGS[*]}")
-    go test -cover -coverpkg="${COVERPKG}" -coverprofile=coverage.out "${PKGS[@]}" 2>&1 | only_failures
+    # -race and -shuffle=on catch data races and order-dependent tests on the
+    # pull request that adds them. A failing package prints "-test.shuffle <seed>";
+    # replay with go test -race -shuffle=<seed> <package>.
+    go test -race -shuffle=on -cover -coverpkg="${COVERPKG}" -coverprofile=coverage.out "${PKGS[@]}" 2>&1 | only_failures
 fi
 
 profile=$(cover_profile_path)

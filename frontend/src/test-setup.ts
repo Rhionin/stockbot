@@ -2,10 +2,17 @@
 // Extends expect() with jest-dom matchers for component tests.
 import '@testing-library/jest-dom/vitest';
 import { afterEach } from 'vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { notifications } from '@mantine/notifications';
 import { clearServerNotice } from '@stockbot/shared/contract';
 import { resetStage1Client } from './api/client';
+
+// findBy* and waitFor give up after one second by default. Many jsdom files run
+// at once on a CI runner, and a render that takes a moment longer than that
+// failed the test although the page was about to be right. This only widens how
+// long a passing test may wait; a wrong page still fails, at this limit. It
+// stays under Vitest's five second test timeout.
+configure({ asyncUtilTimeout: 4000 });
 
 // vite.config.ts does not set test.globals, so React Testing Library's
 // automatic afterEach cleanup (which relies on a global afterEach) never

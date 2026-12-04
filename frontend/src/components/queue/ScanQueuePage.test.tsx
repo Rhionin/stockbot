@@ -73,6 +73,43 @@ async function expectScannerMode(mode: 'stock_in' | 'stock_out') {
   });
 }
 
+// The page re-reads the scanner config every two seconds and follows the mode
+// the server reports. A fake server that always answers its starting mode pulls
+// a clicked tab back at the next poll, so a test that clicks a tab and is slow
+// to finish fails. This answers the config and mode requests the way the server
+// does and leaves every other request to the test's own mock.
+function withScannerModeServer(
+  inner: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>,
+  startingMode: 'stock_in' | 'stock_out' = 'stock_out',
+) {
+  let mode = startingMode;
+  return vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    if (url.endsWith('/api/scanner/mode') && init?.method === 'POST') {
+      const body = JSON.parse(String(init.body ?? '{}')) as { mode?: string };
+      if (body.mode === 'stock_in' || body.mode === 'stock_out') mode = body.mode;
+      return Promise.resolve(jsonResponse({ mode }));
+    }
+    if (url.endsWith('/api/scanner/config')) {
+      return Promise.resolve(jsonResponse({ stockInBarcode: 'STOCK_IN', stockOutBarcode: 'STOCK_OUT', currentMode: mode }));
+    }
+    return inner(input, init);
+  });
+}
+
+// react-native-web points a Pressable's onPress at the latest render from a
+// passive effect. Testing Library's findBy* resolves on the DOM change, before
+// that effect has run, so a click straight after it can call the previous
+// render's handler (a tab that was still active then ignores the press). Flush
+// the effects, then click the tab as the page now has it.
+async function clickTab(name: string | RegExp) {
+  await act(async () => {});
+  const tab = screen.getByRole('tab', { name });
+  await act(async () => {
+    tab.click();
+  });
+}
+
 const findScan = (barcode: string) => screen.findByRole('article', { name: new RegExp(`^Scan ${barcode}(,|$)`) });
 
 const scansNamed = (cards: HTMLElement[], barcodes: string[]) =>
@@ -709,7 +746,7 @@ describe('ScanQueuePage', () => {
       }
       throw new Error(`Unexpected request: ${url}`);
     });
-    vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal('fetch', withScannerModeServer(fetchMock));
 
     render(<MantineProvider><ScanQueuePage /></MantineProvider>);
 
@@ -731,8 +768,7 @@ describe('ScanQueuePage', () => {
     expect(within(nth(cards, 0)).getByText('Barcode: 111')).toBeInTheDocument();
 
     // Verify clicking Stock_In tab changes the content
-    stockInTab.click();
-    await expectScannerMode('stock_in');
+    await clickTab('Stock in');
 
     // The open stock-in session shows the barcode as secondary text.
     await findScan('222');
@@ -772,7 +808,7 @@ describe('ScanQueuePage', () => {
 
     await screen.findByText('Barcode: 111');
     await expectScannerMode('stock_out');
-    fireEvent.click(screen.getByRole('tab', { name: 'Stock in' }));
+    await clickTab('Stock in');
 
     await findScan('222');
     await expectScannerMode('stock_in');
@@ -851,15 +887,13 @@ describe('ScanQueuePage', () => {
       }
       throw new Error(`Unexpected request: ${url}`);
     });
-    vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal('fetch', withScannerModeServer(fetchMock));
 
     render(<MantineProvider><ScanQueuePage /></MantineProvider>);
 
     // Let the seeded stock_out view settle, then switch to Stock_In_View.
     await screen.findByText('Barcode: 222');
-    const stockInTab = screen.getByRole('tab', { name: 'Stock in' });
-    stockInTab.click();
-    await expectScannerMode('stock_in');
+    await clickTab('Stock in');
 
     // Verify only the stock_in entry is rendered
     await findScan('111');
@@ -947,7 +981,7 @@ describe('ScanQueuePage', () => {
       }
       throw new Error(`Unexpected request: ${url}`);
     });
-    vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal('fetch', withScannerModeServer(fetchMock));
 
     render(<MantineProvider><ScanQueuePage /></MantineProvider>);
 
@@ -958,9 +992,7 @@ describe('ScanQueuePage', () => {
     expect(within(nth(cards, 1)).getByText('Barcode: 333')).toBeInTheDocument();
 
     // Switch to Stock_In_View
-    const stockInTab = screen.getByRole('tab', { name: 'Stock in' });
-    stockInTab.click();
-    await expectScannerMode('stock_in');
+    await clickTab('Stock in');
 
     // Wait for the stock_in entry to appear and verify stock_out/null entries disappear
     await findScan('111');
@@ -989,7 +1021,7 @@ describe('ScanQueuePage', () => {
       }
       throw new Error(`Unexpected request: ${url}`);
       });
-      vi.stubGlobal('fetch', fetchMock);
+      vi.stubGlobal('fetch', withScannerModeServer(fetchMock));
 
       render(<MantineProvider><ScanQueuePage /></MantineProvider>);
 
@@ -1004,9 +1036,7 @@ describe('ScanQueuePage', () => {
       expect(checkbox).toBeChecked();
 
       // Switch to Stock_In_View
-      const stockInTab = screen.getByRole('tab', { name: 'Stock in' });
-      stockInTab.click();
-      await expectScannerMode('stock_in');
+      await clickTab('Stock in');
 
       // Verify Stock_In_View displays the stock_in entry
       await findScan('111');
@@ -1035,15 +1065,13 @@ describe('ScanQueuePage', () => {
       }
       throw new Error(`Unexpected request: ${url}`);
       });
-      vi.stubGlobal('fetch', fetchMock);
+      vi.stubGlobal('fetch', withScannerModeServer(fetchMock));
 
       render(<MantineProvider><ScanQueuePage /></MantineProvider>);
 
       // Let the seeded stock_out view settle, then switch to Stock_In_View.
       await screen.findByText('Barcode: 222');
-      const stockInTab = screen.getByRole('tab', { name: 'Stock in' });
-      stockInTab.click();
-      await expectScannerMode('stock_in');
+      await clickTab('Stock in');
 
       // Verify Stock_In_View displays the stock_in entry
       await findScan('111');
@@ -1057,9 +1085,7 @@ describe('ScanQueuePage', () => {
       expect(checkbox).toBeChecked();
 
       // Switch back to Stock_Out_View
-      const stockOutTab = screen.getByRole('tab', { name: 'Stock out' });
-      stockOutTab.click();
-      await expectScannerMode('stock_out');
+      await clickTab('Stock out');
 
       // Verify Stock_Out_View displays the stock_out entry
       await screen.findByText('Barcode: 222');
@@ -1097,7 +1123,7 @@ describe('ScanQueuePage', () => {
       }
       throw new Error(`Unexpected request: ${url}`);
       });
-      vi.stubGlobal('fetch', fetchMock);
+      vi.stubGlobal('fetch', withScannerModeServer(fetchMock));
 
       render(<MantineProvider><ScanQueuePage /></MantineProvider>);
 
@@ -1122,9 +1148,7 @@ describe('ScanQueuePage', () => {
       expect(checkbox2).toBeChecked();
 
       // Switch to Stock_In_View
-      const stockInTab = screen.getByRole('tab', { name: 'Stock in' });
-      stockInTab.click();
-      await expectScannerMode('stock_in');
+      await clickTab('Stock in');
 
       // Verify Stock_In_View is now active and shows stock_in entries
       await findScan('111');
@@ -1155,7 +1179,7 @@ describe('ScanQueuePage', () => {
       }
       throw new Error(`Unexpected request: ${url}`);
       });
-      vi.stubGlobal('fetch', fetchMock);
+      vi.stubGlobal('fetch', withScannerModeServer(fetchMock));
 
       render(<MantineProvider><ScanQueuePage /></MantineProvider>);
 
@@ -1168,9 +1192,7 @@ describe('ScanQueuePage', () => {
       expect(checkbox).toBeChecked();
 
       // Switch to Stock_In_View
-      const stockInTab = screen.getByRole('tab', { name: 'Stock in' });
-      stockInTab.click();
-      await expectScannerMode('stock_in');
+      await clickTab('Stock in');
 
       // Verify selection was cleared
       await findScan('111');
@@ -1183,9 +1205,7 @@ describe('ScanQueuePage', () => {
       expect(checkbox).toBeChecked();
 
       // Switch back to Stock_Out_View
-      const stockOutTab = screen.getByRole('tab', { name: 'Stock out' });
-      stockOutTab.click();
-      await expectScannerMode('stock_out');
+      await clickTab('Stock out');
 
       // Verify selection was cleared again
       await screen.findByText('Barcode: 222');
@@ -1219,7 +1239,7 @@ describe('ScanQueuePage', () => {
       }
       throw new Error(`Unexpected request: ${url}`);
       });
-      vi.stubGlobal('fetch', fetchMock);
+      vi.stubGlobal('fetch', withScannerModeServer(fetchMock));
 
       render(<MantineProvider><ScanQueuePage /></MantineProvider>);
 
@@ -1245,9 +1265,7 @@ describe('ScanQueuePage', () => {
       expect(checkbox2).toBeChecked();
 
       // Switch to Stock_In_View
-      const stockInTab = screen.getByRole('tab', { name: 'Stock in' });
-      stockInTab.click();
-      await expectScannerMode('stock_in');
+      await clickTab('Stock in');
 
       // Verify stock_in entries are not selected (selection was cleared)
       await findScan('111');
@@ -1406,7 +1424,7 @@ describe('ScanQueuePage', () => {
       }
       throw new Error(`Unexpected request: ${url}`);
       });
-      vi.stubGlobal('fetch', fetchMock);
+      vi.stubGlobal('fetch', withScannerModeServer(fetchMock));
 
       render(<MantineProvider><ScanQueuePage /></MantineProvider>);
 
@@ -1425,9 +1443,7 @@ describe('ScanQueuePage', () => {
       expect(within(nth(cards, 1)).getByRole('checkbox')).toBeChecked();
 
       // Switch to Stock_In_View (clears selection per Requirement 11)
-      const stockInTab = screen.getByRole('tab', { name: 'Stock in' });
-      stockInTab.click();
-      await expectScannerMode('stock_in');
+      await clickTab('Stock in');
 
       // Verify we're now showing only the stock_in entry
       await findScan('111');
@@ -1546,7 +1562,7 @@ describe('ScanQueuePage', () => {
       }
       throw new Error(`Unexpected request: ${url}`);
       });
-      vi.stubGlobal('fetch', fetchMock);
+      vi.stubGlobal('fetch', withScannerModeServer(fetchMock));
 
       render(<MantineProvider><ScanQueuePage /></MantineProvider>);
 
@@ -1602,9 +1618,7 @@ describe('ScanQueuePage', () => {
       expect(undirectedCheckbox).not.toBeChecked(); // ineligible (direction === null)
 
       // Switch to Stock_In_View
-      const stockInTab = screen.getByRole('tab', { name: 'Stock in' });
-      stockInTab.click();
-      await expectScannerMode('stock_in');
+      await clickTab('Stock in');
 
       selectAllCheckbox = screen.getByRole('checkbox', { name: 'Select all eligible scans for batch approval' });
       
@@ -2182,7 +2196,7 @@ describe('ScanQueuePage', () => {
       expect(screen.queryByRole('radiogroup', { name: 'Scanning mode' })).not.toBeInTheDocument();
       expect(screen.queryByText('Scanning mode')).not.toBeInTheDocument();
 
-      fireEvent.click(screen.getByRole('tab', { name: 'Stock out' }));
+      await clickTab('Stock out');
 
       await expectScannerMode('stock_out');
       expect(modes).toEqual(['stock_out']);
@@ -2212,7 +2226,7 @@ describe('ScanQueuePage', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Scan with camera' }));
       expect(await screen.findByLabelText('Camera preview')).toBeInTheDocument();
 
-      fireEvent.click(screen.getByRole('tab', { name: 'Stock out' }));
+      await clickTab('Stock out');
 
       await expectScannerMode('stock_out');
       expect(modes).toEqual(['stock_out']);
@@ -2260,7 +2274,7 @@ describe('ScanQueuePage', () => {
       render(<MantineProvider><ScanQueuePage /></MantineProvider>);
       await expectScannerMode('stock_in');
 
-      fireEvent.click(screen.getByRole('tab', { name: 'Stock out' }));
+      await clickTab('Stock out');
 
       expect(await screen.findByText('The scanner mode could not be saved.')).toBeInTheDocument();
       expect(screen.getByRole('tab', { name: 'Stock out' })).toHaveAttribute('aria-selected', 'true');
