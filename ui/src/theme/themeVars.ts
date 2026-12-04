@@ -48,6 +48,25 @@ export const SCHEME_VARS = {
   // index.css moves the dark-scheme focus border to the app's focus ring color.
   '--ui-input-bd-focus': { light: 'var(--mantine-primary-color-filled)', dark: 'var(--stock-focus-ring)' },
   '--ui-button-loading-veil': { light: 'rgba(255, 255, 255, 0.15)', dark: 'rgba(0, 0, 0, 0.15)' },
+  // Mantine's Popover/Menu dropdown border, Menu item hover, and Menu divider.
+  '--ui-popover-bg': { light: 'var(--mantine-color-white)', dark: 'var(--mantine-color-dark-6)' },
+  '--ui-popover-border': { light: 'var(--mantine-color-gray-2)', dark: 'var(--mantine-color-dark-4)' },
+  '--ui-menu-item-hover': { light: 'var(--mantine-color-gray-1)', dark: 'var(--mantine-color-dark-4)' },
+  // Mantine's Tooltip: dark on light pages, light on dark ones.
+  '--ui-tooltip-bg': { light: 'var(--mantine-color-gray-9)', dark: 'var(--mantine-color-gray-2)' },
+  '--ui-tooltip-color': { light: 'var(--mantine-color-white)', dark: 'var(--mantine-color-black)' },
+  // Mantine's SegmentedControl track, its raised active segment, and the idle label.
+  '--ui-segmented-bg': { light: 'var(--mantine-color-gray-1)', dark: 'var(--mantine-color-dark-8)' },
+  '--ui-segmented-active': { light: 'var(--mantine-color-white)', dark: 'var(--mantine-color-dark-5)' },
+  '--ui-segmented-label': { light: 'var(--mantine-color-gray-7)', dark: 'var(--mantine-color-dark-1)' },
+  // Mantine raises the active segment with shadow-xs in the light scheme only.
+  '--ui-segmented-shadow': { light: 'var(--mantine-shadow-xs)', dark: 'none' },
+  '--ui-segmented-active-label': { light: 'var(--mantine-color-black)', dark: 'var(--mantine-color-white)' },
+  // Mantine's Switch track when off, and Table's row borders and striped/hover rows.
+  '--ui-switch-track': { light: 'var(--mantine-color-gray-3)', dark: 'var(--mantine-color-dark-5)' },
+  '--ui-table-border': { light: 'var(--mantine-color-gray-3)', dark: 'var(--mantine-color-dark-4)' },
+  '--ui-table-hover': { light: 'var(--mantine-color-gray-1)', dark: 'var(--mantine-color-dark-5)' },
+  '--ui-skeleton': { light: 'var(--mantine-color-gray-3)', dark: 'var(--mantine-color-dark-4)' },
 } as const;
 
 export const COLOR_VARS = [

@@ -22,6 +22,7 @@ export GOTOOLCHAIN=local
 
 log() { printf '[shopping-groups] %s\n' "$*" >&2; }
 
+# shellcheck disable=SC2317,SC2329  # run by the trap below
 cleanup() {
   if [[ -n "$WEB_PID" ]] && kill -0 "$WEB_PID" 2>/dev/null; then
     kill "$WEB_PID" 2>/dev/null || true

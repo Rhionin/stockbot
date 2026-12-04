@@ -12,6 +12,12 @@ async function expectMinTargetSize(locator: ReturnType<Page['getByRole']>) {
 async function waitForStoreAppDialogSettled(page: Page, dialog: ReturnType<Page['getByRole']>, modalClass: 'store-app-setup-modal' | 'store-app-remove-modal' = 'store-app-setup-modal') {
   await expect(dialog).toBeVisible()
   await page.waitForFunction((className) => {
+    // The shared Modal has no enter transition, and its header is a div, so it adds no banner landmark.
+    const shared = document.querySelector(`[data-ui~='${className}']`)
+    if (shared instanceof HTMLElement) {
+      const header = shared.querySelector("[data-ui~='modal-header']")
+      return header instanceof HTMLElement && header.tagName !== 'HEADER'
+    }
     const content = document.querySelector(`.${className} .mantine-Modal-content`)
     if (!(content instanceof HTMLElement)) return false
     const header = document.querySelector(`.${className} .mantine-Modal-header`)
@@ -198,9 +204,9 @@ test('store app touch targets meet 44px minimum', async ({ page }) => {
   const replaceDialog = page.getByRole('dialog', { name: krogerAppCopy.menuReplace })
   await waitForStoreAppDialogSettled(page, replaceDialog)
   await expectMinTargetSize(replaceDialog.getByRole('button', { name: krogerAppCopy.replaceCancel }))
-  const modalityControl = page.locator('.store-app-modality-control')
+  const modalityControl = page.locator("[data-ui~='store-app-modality-control']")
   await expect(modalityControl).toBeVisible()
-  const segmentControls = modalityControl.locator('.mantine-SegmentedControl-control')
+  const segmentControls = modalityControl.getByRole('radio')
   await expectMinTargetSize(segmentControls.first())
   await expectMinTargetSize(segmentControls.last())
 
@@ -287,7 +293,7 @@ for (const viewport of [
     await assertSetupBodyNoHorizontalScroll(page)
     await page.getByRole('button', { name: krogerAppCopy.s6Show }).click()
     await assertSetupBodyNoHorizontalScroll(page)
-    await dialog.locator('.store-app-modality-control').getByText(krogerAppCopy.modalityOptionDelivery, { exact: true }).click()
+    await dialog.locator("[data-ui~='store-app-modality-control']").getByText(krogerAppCopy.modalityOptionDelivery, { exact: true }).click()
     await expect(page.getByText(krogerAppCopy.errRemoved)).toBeVisible()
     await assertSetupBodyNoHorizontalScroll(page)
   })

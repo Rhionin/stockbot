@@ -6,7 +6,7 @@ This directory contains the React frontend for Stockbot, built with TypeScript a
 
 This is the product baseline, not an app to discard in favor of the current mobile prototype. CJ's 2026-12-02 clarification is recorded in [ADR-004](../docs/design/adr-004-web-led-react-native-migration.md), with sequencing in the [Android readiness plan](../docs/design/android-readiness-plan.md).
 
-Migrate Mantine rendering incrementally within this working app, preserving its design, routes, workflows, accessibility, and existing tests. Adopt React Native-compatible components through React Native Web on the web first; Android must consume those same components afterward. Do not port the existing Expo screens into the website or switch the web build to `mobile/dist`. The current mobile UI is explicitly not the target.
+Migrate Mantine rendering incrementally within this working app, preserving its design, routes, workflows, accessibility, and existing tests. Adopt React Native-compatible components through React Native Web on the web first; Android must consume those same components afterward. Do not rebuild the product as a separate Expo app or switch the web build to an Expo export. The removed `mobile/` prototype's UI is explicitly not the target.
 
 Unmigrated screens continue to use Mantine. The migration is a component implementation change, not a redesign or an automatic Vite/React Router replacement.
 

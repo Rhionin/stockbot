@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { VisuallyHidden } from '@mantine/core';
-import { Alert, Button, Stack } from '@stockbot/ui/primitives';
+import { Alert, Button, Stack, VisuallyHidden } from '@stockbot/ui/primitives';
 import { batchCommitScanEntries } from '../../api/client';
 import { ServerNoticeError, UnreachableError, type BatchCommitResponse } from '@stockbot/shared/contract';
 import { clearOfflineNotice } from './offlineNotice';

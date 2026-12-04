@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { Alert, Badge, Button, Group, Loader, Paper, Radio, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Alert, Badge, Button, Group, Loader, Paper, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Radio, RadioGroup } from '@stockbot/ui/primitives';
 import { useNavigate } from 'react-router-dom';
 import { hostedErrorSentence, type RestockMode } from '@stockbot/shared/contract';
 import {
@@ -223,11 +224,11 @@ export function HouseholdsPage() {
               onChange={(event) => setStartName(event.currentTarget.value)}
               required
             />
-            <Radio.Group label="When a new item shows up" value={restockMode} onChange={(value) => setRestockMode(value as RestockMode)}>
+            <RadioGroup label="When a new item shows up" value={restockMode} onChange={(value) => setRestockMode(value as RestockMode)}>
               <Stack gap="xs" mt="xs">
-                {HOUSEHOLD_RESTOCK_CHOICES.map((choice) => <Radio key={choice.value} value={choice.value} label={choice.label} />)}
+                {HOUSEHOLD_RESTOCK_CHOICES.map((choice) => <Radio key={choice.value} value={choice.value} label={choice.label} touch />)}
               </Stack>
-            </Radio.Group>
+            </RadioGroup>
             <TextInput
               label="Invite code"
               description={operator

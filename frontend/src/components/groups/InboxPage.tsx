@@ -1,8 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import {
-  Alert, Anchor, Button, Checkbox, Group, Loader, NumberInput, Stack, Text, TextInput, Title,
-} from '@mantine/core';
+import { Alert, Anchor, Button, Checkbox, Group, Loader, NumberInput, Stack, Text, TextInput, Title } from '@stockbot/ui/primitives';
 import { ApiError, acceptSuggestion, dismissSuggestion, listSuggestions, rescanSuggestions, skipSuggestion } from '../../api/client';
 import type { GroupSuggestion, GroupTarget, SuggestionMember, TargetConflictMember } from '@stockbot/shared/types';
 import { conflictLine, kindPhrase, memberFacts } from './copy';
@@ -32,10 +29,10 @@ const MemberCard = ({
       label="Include"
       aria-label={member.name}
       checked={checked}
-      onChange={(event) => onChecked(event.currentTarget.checked)}
+      onChange={(on) => onChecked(on)}
     />
     <MemberPhoto src={member.imageUrl} />
-    <Title order={2} size="h5" className="suggestion-name">{member.name}</Title>
+    <Title order={2} size="h5" webHook="suggestion-name">{member.name}</Title>
     {facts.length > 0 && (
       <dl className="suggestion-facts">
         {facts.map((fact) => {
@@ -171,11 +168,11 @@ export const InboxPage = ({ embedded = false, focusId }: { embedded?: boolean; f
   };
 
   return (
-    <Stack gap="sm" className="bin-page">
-      {!embedded && <Anchor component={Link} to="/inventory?filter=groups" size="sm">Inventory</Anchor>}
+    <Stack gap="sm" webHook="bin-page">
+      {!embedded && <Anchor to="/inventory?filter=groups" size="sm">Inventory</Anchor>}
       <Group justify="space-between" align="center" wrap="wrap">
         {!embedded && <Title order={1} size="h3">Suggestions</Title>}
-        <Button size="sm" variant="default" className="suggestion-rescan" loading={scanning} onClick={() => void rescan()}>
+        <Button size="sm" variant="default" webHook="suggestion-rescan" loading={scanning} onPress={() => void rescan()}>
           Look for more groups
         </Button>
       </Group>
@@ -194,7 +191,7 @@ export const InboxPage = ({ embedded = false, focusId }: { embedded?: boolean; f
               label="Group name"
               description="Edit the name before you group them."
               value={name}
-              onChange={(event) => setNameDraft({ cardId: card.id, name: event.currentTarget.value })}
+              onChangeText={(next) => setNameDraft({ cardId: card.id, name: next })}
             />
           )}
           <div className="suggestion-compare">
@@ -213,14 +210,14 @@ export const InboxPage = ({ embedded = false, focusId }: { embedded?: boolean; f
               <Stack gap="xs">
                 {conflict.map((member) => <Text key={member.productId} size="sm">{conflictLine(member)}</Text>)}
                 <Text size="sm">These products already have their own supply setting.</Text>
-                <NumberInput label="Ounces" min={0} value={ounces} onChange={setOunces} w={140} />
-                <NumberInput label="Months" min={1} max={12} allowDecimal={false} value={months} onChange={setMonths} w={140} />
+                <NumberInput label="Ounces" min={0} value={ounces} onChange={setOunces} style={{ width: 140 }} />
+                <NumberInput label="Months" min={1} max={12} allowDecimal={false} value={months} onChange={setMonths} style={{ width: 140 }} />
                 <Group gap="xs">
-                  <Button size="sm" onClick={() => void group({ clear: true })}>Use the household default</Button>
+                  <Button size="sm" onPress={() => void group({ clear: true })}>Use the household default</Button>
                   <Button
                     size="sm"
                     variant="light"
-                    onClick={() => {
+                    onPress={() => {
                       const value = typeof ounces === 'number' ? ounces : Number(ounces);
                       if (!Number.isFinite(value) || value <= 0) return;
                       void group({ quantity: value, dimension: 'mass' });
@@ -231,7 +228,7 @@ export const InboxPage = ({ embedded = false, focusId }: { embedded?: boolean; f
                   <Button
                     size="sm"
                     variant="light"
-                    onClick={() => {
+                    onPress={() => {
                       const value = typeof months === 'number' ? months : Number(months);
                       if (!Number.isInteger(value) || value < 1 || value > 12) return;
                       void group({ windowMonths: value });
@@ -244,11 +241,11 @@ export const InboxPage = ({ embedded = false, focusId }: { embedded?: boolean; f
             </Alert>
           )}
           <div className="suggestion-actions">
-            <Button className="suggestion-primary" size="sm" loading={saving} disabled={selected.length === 0} onClick={() => void group()}>
+            <Button webHook="suggestion-primary" size="sm" loading={saving} disabled={selected.length === 0} onPress={() => void group()}>
               {card.existingGroupId ? 'Add to group' : 'Group these'}
             </Button>
-            <Button className="suggestion-dismiss" size="sm" variant="default" loading={saving} onClick={() => void dismiss()}>Not the same</Button>
-            <Button className="suggestion-skip" size="sm" variant="default" onClick={() => void skip()}>Skip for now</Button>
+            <Button webHook="suggestion-dismiss" size="sm" variant="default" loading={saving} onPress={() => void dismiss()}>Not the same</Button>
+            <Button webHook="suggestion-skip" size="sm" variant="default" onPress={() => void skip()}>Skip for now</Button>
           </div>
         </Stack>
       )}

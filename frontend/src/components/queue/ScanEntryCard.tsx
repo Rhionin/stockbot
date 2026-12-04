@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Avatar, Badge, Button, Card, Checkbox, Combobox, Drawer, Group, NumberInput, Stack, Text, TextInput, Title, useCombobox } from '@mantine/core';
+import { Alert, Avatar, Badge, Button, Card, Combobox, Drawer, Group, NumberInput, Stack, Text, TextInput, Title, useCombobox } from '@mantine/core';
+import { Checkbox } from '@stockbot/ui/primitives';
 import { addGroupMembers, ApiError, commitBackfill, commitScanEntry, createProduct, createProductOverride, getInventoryList, listLinkSuggestions, lookupProduct, noteGroupFromScan, undoMove, updateProduct, updateScanEntry } from '../../api/client';
 import {
   ADD_AS_A_NEW_ITEM,
@@ -858,7 +859,7 @@ export const ScanEntryCard = ({
               aria-describedby={blocked ? blockedBodyId : undefined}
               checked={blocked ? false : selected}
               disabled={blocked}
-              onChange={(event) => onSelectedChange(event.currentTarget.checked)}
+              onChange={(on) => onSelectedChange(on)}
             />
           )}
         </div>

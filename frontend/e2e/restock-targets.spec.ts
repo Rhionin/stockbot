@@ -220,7 +220,8 @@ test('restock headings follow the app theme when the OS scheme differs', async (
     const dialog = page.getByRole('dialog', { name: 'Stop restocking Produce?' })
     await expect(dialog).toBeVisible()
     await page.waitForFunction(() => {
-      const content = document.querySelector('.mantine-Modal-content')
+      // The shared Modal has no enter transition; it is settled once it renders.
+      const content = document.querySelector("[data-ui~='modal']")
       if (!content) return false
       const style = getComputedStyle(content)
       const opacity = Number.parseFloat(style.opacity)
@@ -230,9 +231,9 @@ test('restock headings follow the app theme when the OS scheme differs', async (
     const dialogTitle = dialog.getByRole('heading', { name: 'Stop restocking Produce?' })
     await expectContrast(page, '[role="dialog"] h2')
     await expectToken(dialogTitle, '--mantine-color-text')
-    const stoppedAt = dialog.locator('.restock-stop-after', { hasText: '0' })
+    const stoppedAt = dialog.locator("[data-ui~='restock-stop-after']", { hasText: '0' })
     await expect(stoppedAt).toBeVisible()
-    await expectContrast(page, '.restock-stop-after')
+    await expectContrast(page, "[data-ui~='restock-stop-after']")
     await expectToken(stoppedAt, '--mantine-color-text')
     await page.keyboard.press('Escape')
 

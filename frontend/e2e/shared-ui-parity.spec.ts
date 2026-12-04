@@ -129,7 +129,7 @@ function compareReports(name: string, mantine: SideReport, shared: SideReport) {
     const actual = shared.boxes[index]
     const label = `${name} box ${index}`
     if (!actual) return
-    expect.soft(actual.background, `${label} background`).toBe(expected.background)
+    expect.soft(sameColor(actual.background), `${label} background`).toBe(sameColor(expected.background))
     expect.soft(actual.border, `${label} border`).toBe(expected.border)
     expect.soft(actual.radius, `${label} radius`).toBe(expected.radius)
     for (const key of ['x', 'y', 'width', 'height'] as const) expectClose(actual[key], expected[key], `${label} ${key}`)
@@ -169,11 +169,14 @@ for (const scheme of ['light', 'dark'] as const) {
       const section = sections.nth(index)
       const name = `${scheme} ${await section.getAttribute('data-parity-case')}`
       await section.scrollIntoViewIfNeeded()
+      // Popovers re-place on the scroll event, which lands a frame after the scroll.
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
       const mantine = await sideReport(section.locator('[data-parity-side="mantine"]'))
       const shared = await sideReport(section.locator('[data-parity-side="shared"]'))
       compareReports(name, mantine, shared)
       if (await section.getAttribute('data-skip-pixels') === null) {
-        expect.soft(await differingPixelShare(page, section), `${name} differing pixels`).toBeLessThanOrEqual(0.002)
+        const tolerance = Number(await section.getAttribute('data-pixel-tolerance') ?? 0.002)
+        expect.soft(await differingPixelShare(page, section), `${name} differing pixels`).toBeLessThanOrEqual(tolerance)
       }
     }
   })
@@ -221,6 +224,11 @@ for (const scheme of ['light', 'dark'] as const) {
     }
   })
 }
+
+/** `color-mix` serializes as `color(srgb …)`; read it as the rgba() Mantine's literal gives. */
+const sameColor = (value: string) =>
+  value.replace(/color\(srgb ([\d.]+) ([\d.]+) ([\d.]+) \/ ([\d.]+)\)/, (_, r, g, b, a) =>
+    `rgba(${Math.round(r * 255)}, ${Math.round(g * 255)}, ${Math.round(b * 255)}, ${a})`)
 
 test('shared buttons activate from the keyboard', async ({ page }) => {
   await page.goto('/shared-ui-parity.html?scheme=light')

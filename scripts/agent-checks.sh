@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Run the local checks for the parts of the repo a change touches.
 #
-# An optional local run. CI runs everything on every push and is the gate;
-# this runs only what the diff can break, so a firmware-only change doesn't pay
-# for a 4-minute Go coverage run. Every group runs even after one fails, and a
-# short summary prints at the end.
+# An optional local run; CI is the gate. Which groups run comes from
+# scripts/ci_areas.py, the same mapping CI uses to skip jobs, so a
+# firmware-only change doesn't pay for a 4-minute Go coverage run. Every group
+# runs even after one fails, and a short summary prints at the end.
 #
 # Usage: scripts/agent-checks.sh [--list] [base-ref]
 #   base-ref  compare against this ref (default origin/master); uncommitted and
@@ -38,32 +38,22 @@ changed_files() {
         exit 2
     fi
     {
-        git diff --name-only "$merge_base"
+        git diff --name-only --no-renames "$merge_base"
         git ls-files --others --exclude-standard
     } | sort -u
 }
 
-rust=false
-go=false
-frontend=false
-ci_only=()
-files=$(changed_files)
-while IFS= read -r f; do
-    [ -z "$f" ] && continue
-    case "$f" in
-        firmware/rust/*) rust=true ;;
-        # Golden scenarios and fixtures are read by Go, Rust and frontend tests.
-        testdata/*) go=true; rust=true; frontend=true ;;
-        *.go | go.mod | go.sum | cmd/* | internal/* | scripts/test-coverage.sh) go=true ;;
-        frontend/* | shared/* | ui/*) frontend=true ;;
-        *) ci_only+=("$f") ;;
-    esac
-done <<<"$files"
+if [ ! -f scripts/ci_areas.py ]; then
+    echo "This branch predates scripts/ci_areas.py; rebase it on master." >&2
+    exit 2
+fi
+areas=$(changed_files | python3 scripts/ci_areas.py --list)
+has_area() { grep -qx "$1" <<<"$areas"; }
 
 groups=()
-$rust && groups+=(rust)
-$go && groups+=(go)
-$frontend && groups+=(frontend)
+has_area firmware && groups+=(rust)
+has_area go && groups+=(go)
+has_area frontend && groups+=(frontend)
 
 if $list_only; then
     if [ ${#groups[@]} -gt 0 ]; then
@@ -72,8 +62,9 @@ if $list_only; then
     exit 0
 fi
 
-if [ ${#ci_only[@]} -gt 0 ]; then
-    echo "No local check for ${#ci_only[@]} changed file(s); CI covers them (deploy and shell tests, mobile, workflows, docs)."
+ci_extra=$(grep -vxE 'firmware|go|frontend' <<<"$areas" | paste -sd' ' - || true)
+if [ -n "$ci_extra" ]; then
+    echo "CI also runs: ${ci_extra} (no local check)."
 fi
 if [ ${#groups[@]} -eq 0 ]; then
     echo "Nothing to check locally."

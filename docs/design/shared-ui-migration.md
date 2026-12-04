@@ -1,15 +1,15 @@
 # Migrating web components to the shared React Native UI
 
-- Status: In progress. Authority: [ADR-004](adr-004-web-led-react-native-migration.md); library choice: [ADR-002 amendment](adr-002-tamagui-ui-library.md#amendment-2026-12-02-react-native-primitives-not-tamagui-on-the-web-derived-ui).
+- Status: In progress. Authority: [ADR-004](adr-004-web-led-react-native-migration.md); library choice: [ADR-005](adr-005-react-native-primitives-shared-ui.md), formerly the [ADR-002 amendment](adr-002-tamagui-ui-library.md#amendment-2026-12-02-react-native-primitives-not-tamagui-on-the-web-derived-ui).
 - Scope: step 2 and the start of step 3 of the [readiness plan](android-readiness-plan.md). No Android shell consumes these components yet.
 
 ## How it fits together
 
 The web app renders React Native components through react-native-web. Nothing else about the web app changes: same Vite entry, router, Go serving, and Mantine on every unmigrated screen.
 
-- `frontend/vite.config.ts` aliases `react-native` to `react-native-web` and prefers `.web.ts(x)` files. `frontend/tsconfig.app.json` does the same for types (`moduleSuffixes`) against React Native 0.88's real types. `mobile/`'s `tsc` type-checks the same files with the native twins.
+- `frontend/vite.config.ts` aliases `react-native` to `react-native-web` and prefers `.web.ts(x)` files. `frontend/tsconfig.app.json` does the same for types (`moduleSuffixes`) against React Native 0.88's real types. The native twins (files without `.web`) are in the same `include` globs, so `npm run typecheck` checks them against those types too.
 - `ui/src/theme` is the theme. Components ask for values by the web app's CSS variable name (`theme.color('--mantine-color-dimmed')`, `theme.length('--mantine-spacing-xs')`, `theme.rem(44)`). On the web each call returns `var(...)`, so a shared component paints with whatever Mantine resolves for the active scheme. On native the same names come from `nativeTheme.generated.ts`, which `frontend/src/sharedUi/nativeTheme.test.ts` generates from `frontend/src/theme.ts` and fails on drift. After changing the web theme or `themeVars.ts`, run `npx vitest --run src/sharedUi/nativeTheme.test.ts -u` in `frontend/`.
-- `ui/src/primitives` holds the Mantine replacements: `Text`, `Title`, `Anchor`, `Stack`, `Group`, `Button`, `Badge`, `Alert`, `Card`, `Loader`, and the form controls `Form`, `TextInput`, `PasswordInput`, `RadioGroup`/`Radio`. Props follow Mantine's names (`size`, `c`, `fw`, `gap`, `mt`, `variant`, `color`, `fz`, `lh`, `maw`) so a migration is mostly an import swap; text fields take `onChangeText` (React Native's) instead of an event. The rendered HTML keeps Mantine's semantics: `p`, `h1`–`h6`, `button`, `a href`, `article`, `form`, labelled `input`s, and alerts labelled by their title.
+- `ui/src/primitives` holds the Mantine replacements: `Text`, `Title`, `Anchor`, `Stack`, `Group`, `Button`, `Badge`, `Alert`, `Card`, `Loader`, and the form controls `Form`, `TextInput`, `PasswordInput`, `RadioGroup`/`Radio`, and `Checkbox`. Props follow Mantine's names (`size`, `c`, `fw`, `gap`, `mt`, `variant`, `color`, `fz`, `lh`, `maw`) so a migration is mostly an import swap; text fields take `onChangeText` (React Native's) instead of an event. The rendered HTML keeps Mantine's semantics: `p`, `h1`–`h6`, `button`, `a href`, `article`, `form`, labelled `input`s, and alerts labelled by their title.
 - The web app may import only `@stockbot/ui/primitives` and `@stockbot/ui/theme`. `frontend/src/importBoundary.test.ts` enforces that, and keeps the Tamagui prototype out of those folders.
 
 ## Form controls
@@ -19,9 +19,23 @@ React Native Web's `TextInput` does not forward `name` or `required`, and a brow
 - `Form` renders a real `<form>`. Enter submits, the browser validates `required` fields, and password managers see a sign-in form. `onSubmit` runs once per submit.
 - `Button submit` is `type="submit"` on the web (the browser submits; a loading or disabled button blocks it). On native there is no browser form, so a submit `Button` calls the enclosing `Form`'s `onSubmit`. Keep other buttons plain: they are `type="button"` and never submit.
 - `TextInput` and `PasswordInput` put `name`, `required`, `autocomplete`, and `type` on the DOM `<input>` (through `useDomAttributes`, which does nothing on native) and link the label with `<label for>`. `PasswordInput`'s toggle keeps focus in the field and stays out of the tab order, as Mantine's did.
+- `RadioGroup` and `Radio` take a `description` (a quieter line that describes them).
 - `RadioGroup`/`Radio` follow the ARIA radio pattern: one tab stop (the selected radio, or the first), arrow keys move and select, and pressing the label text or the space around the circle selects too. They are `role="radio"` elements, not `<input type="radio">`; tests find them by role.
 - `touch` on a field or radio is the invite page's phone rule (a literal 44px minimum height, with the radio row and password toggle to match). Use `useNarrow()` to switch it on at Mantine's `sm` breakpoint.
 - A surface can recolor its shared buttons from CSS: a rule on `[data-ui-variant='light']` sets `--ui-button-color` and `--ui-button-bg`, and the button falls back to its variant colors (see `restock.css`). Hover keeps the variant's hover color.
+- `Checkbox` is `role="checkbox"` with `onChange(checked)` (not an event). A surface can darken its unchecked border for contrast by setting `--ui-checkbox-bd` (see `restock.css` and `groups.css`). Tests click it with `fireEvent.click` (React Native Web updates after the event, so a bare `element.click()` followed by a synchronous assertion does not see the change) and check `aria-disabled` rather than `toBeDisabled()`.
+- `Modal` is a `role="dialog"` named by its title (`aria-labelledby`), portaled to `document.body` (or `portalTarget`). It closes on Escape, the close button (`aria-label="Close"`), and a press on the overlay (`closeOnClickOutside={false}` turns that off); Tab stays inside, page scroll is locked, and focus returns to what opened it. Width follows `size` (`xs` 320 to `xl` 780). On native it is React Native's `Modal`.
+- `Modal` also takes `fullScreen` (the pairing dialog on a narrow phone), `closeLabel`, and `closeWebHook`/`titleWebHook`/`bodyWebHook`. A `Button autoFocus` is where focus lands when the dialog opens. The header is a `div`, not a `<header>`, so a dialog adds no second banner landmark. Its parts carry `data-ui` names (`modal-root`, `modal-overlay`, `modal`, `modal-header`, `modal-title`, `modal-close`, `modal-body`) for print CSS and e2e.
+- `Drawer` is the same dialog frame (`drawer-*` names) as a bottom sheet or a right-hand panel, `size` `xs` to `xl`, capped at the viewport. Mantine's `size="auto"` was not a size: it fell back to full height, so the shared Drawer has no `auto`.
+- `Menu` is the ARIA menu button. Its `target` is a function that gets the trigger's props (`ref`, `onPress`, `aria-haspopup`, `aria-expanded`, `aria-controls`), so any pressable can open it. The dropdown is portaled and placed below the trigger (above when there is no room), and focus moves to the first item when a user opens it. Arrow keys, Home and End move between items; Escape and a press outside close it and return focus. `MenuItem to="/path"` is a real link (`<a href>`) that moves through the app's router; `color` and `disabled` follow Mantine's. `dropdownWebHook` names the dropdown for CSS (`bin-member-menu`).
+- `ActionIcon` (with `ref`, `stopPointerDown`, and the `--ui-action-icon-color`/`--ui-action-icon-bg` overrides), `CloseButton`, `UnstyledButton`, `VisuallyHidden`, and `Tooltip` (web only; native shows the child alone) cover the small pieces. `Text span` is an inline run that keeps its parent's size.
+- Routing: `Anchor to` and `MenuItem to` navigate through `NavigationProvider`, which `App.tsx` wires to react-router (`sharedUi/RouterNavigation.tsx`). Without a provider (a test under a bare `MemoryRouter`), they are plain links.
+- `Button` also reads `--ui-button-bd`, `--ui-button-hover`, and `--ui-button-fw`, so a surface such as `.shelf-select` can restyle it from CSS.
+- `Select` is the browser's own `<select>` on the web, in the field style (label, description, error, a chevron), not a copy of Mantine's dropdown: the list is the platform picker, a system sheet on a phone. On native it opens the options in a sheet. `value` is a string or `null`; `placeholder` shows while nothing is chosen, and `allowDeselect` lets the person pick it again to clear the choice. Its role is `combobox`; tests choose with `fireEvent.change(select, { target: { value } })` or Playwright's `selectOption({ label })`, and read the choice with `toHaveDisplayValue` (the DOM value is the option's value, not its label). It is exempt from pixel parity by choice.
+- `NumberInput` is a `TextInput` that takes digits only (and a point when `allowDecimal`), brings up the number keyboard, steps with the arrow keys and its step buttons (`hideControls` hides them), and pulls an out-of-range number into range on blur (`clampBehavior="none"` leaves it). `onChange` gets a number, `''`, or the text while it is not yet one ("1."); `onBlur` gets the field's text. It stays a `textbox`.
+- `TextInput` (so `NumberInput` too) takes `onBlur`, `onFocus`, `onKeyDown(key, preventDefault)`, `autoFocus`, `inputMode`, `enterKeyHint`, `aria-invalid`, `aria-describedby` (added to its own), and a `ref` with `focus()`/`blur()`. An `aria-label` names the field even when it also has a visible label, as Mantine's did.
+- `SegmentedControl` is a `radiogroup` of `radio` segments: one tab stop, arrow keys move the choice. `fullWidth` stretches it; `touch` raises each segment to 44px.
+- `Switch` is `role="switch"` with `onChange(checked)`; the whole row (track and label) toggles it.
 - `webHook`/`inputWebHook` give e2e tests and web-only CSS a stable `data-ui` name. The radio group, row, and label carry `radio-group`, `radio-row`, and `radio-label` themselves.
 
 ## Parity gate
@@ -54,8 +68,6 @@ React Native Web's `TextInput` does not forward `name` or `required`, and a brow
 | `household/ScannersSection` | Layout, copy, alert, and buttons; dialogs still Mantine |
 | `settings/SettingsPage` | All but the rule `Select` |
 | `diagnostics/DiagnosticsPage` | All but the tables |
-| `queue/StockOutInstanceSelector` | Loading, error, and empty states; the radio group is still Mantine |
-| `queue/BatchReviewPanel` | All but the visually hidden heading |
 | `restock/SuggestionsPage` | All but the back link and checkboxes |
 | `product/ProductEditor` | Full |
 | `groups/GroupGoalStatusCard` | Full; the 44px fix buttons moved into styles |
@@ -63,16 +75,34 @@ React Native Web's `TextInput` does not forward `name` or `required`, and a brow
 | `queue/QrScanCard` | Buttons only; the card markup is web CSS |
 | `restock/TargetCard` | Buttons and actions row; recolored through the button override variables |
 | `restock/undo` | The toast's Undo button |
+| `restock/SuggestionsPage` (checkboxes) | Now complete except the back link |
+| `queue/ScanQueuePage`, `ScanSessionCard`, `ScanEntryCard` | Their checkboxes; the rest of those files is still Mantine |
+| `inventory/ItemRow`, `product/ContributeFields`, `groups/AddToGroup`, `groups/InboxPage` | Their checkboxes |
 | `auth/AccountLoginPage` | Full: form, fields, and link. The page shell (`main`, card, logo) is still web CSS |
 | `auth/SetupPage` | Full, including the recovery flow |
 | `auth/ResetPasswordPage` | Full |
 | `auth/InviteAcceptPage` | Full, with the phone touch targets; the e2e helpers accept either Mantine's or the shared controls' parts |
+| `inventory/WipeInventoryDialog` | Full: modal, form, fields, buttons |
+| `inventory/AddInstanceModal` | Full, including the date field (`TextInput type="date"`) |
+| `restock/StopDialog`, `household/storeApp/StoreLinkPreStepDialog`, `RemoveStoreAppDialog` | Full |
+| `household/PairingDialog`, `WallBarcodeSheetModal` | Full; print CSS in `kitPrint.css` targets the `modal-*` hooks |
+| `inventory/AddItemSheet`, `AddToGroupSheet`, `queue/FindItemSheet` | Full: shared `Drawer`, fields, and the `SheetChoice` rows |
+| `inventory/InventoryPage` | The suggestions drawer; the rest of the page is still Mantine |
+| `inventory/ItemRow`, `GroupRow`, `restock/CategoryPage`, `RestockSettings` | Their row menus (`RowMenuButton` in the inventory rows) |
+| `household/HouseholdPage`, `HouseholdsPage`, `deviceScannerShared`, `queue/StockOutInstanceSelector` | Their radio groups; `StockOutInstanceSelector` is now full |
+| `queue/BatchReviewPanel`, `scanner/BarcodeInputField`, `groups/InGroupInlineAlert`, `shopping/ShoppingListEditedTag` | Full |
+| `settings/SettingsPage`, `restock/SuggestionsPage`, `restock/TargetEditor`, `scanner/ScanDirectionToggle` | Full |
+| `groups/RulePicker`, `Seesaw`, `GroupGoalEditor`, `InboxPage`, `GroupedProductSettings` | Full |
+| `product/NetSizeFields`, `ContributeFields`, `SupplyOverride` | Full |
+| `household/HouseholdSwitcher`, `inventory/GroupSelectBar`, `inventory/ItemRow`, `shopping/ChangeAmountWithSkipConfirm` | Full |
+| `shopping/ShoppingListPage` | Its selects and number fields; the rest of the page is still Mantine |
+| `household/storeApp/KrogerAppSetupModal` | Its pickup/delivery segmented control; the rest of the dialog is still Mantine |
 
 ## Evidence (2026-12-02)
 
 - Parity spec: every case matches Mantine in light and dark (text runs, painted boxes, pixels at under 0.2% differing), plus hover, keyboard focus ring, and Enter/Space activation.
 - Real routes: `/settings`, `/settings/categories`, `/devices`, `/household`, `/shopping`, and `/` captured at 1280 and 390 px wide in both schemes on master and on this branch, against a fresh seeded server: 0 differing pixels in all 24 pairs.
-- Unit tests: all 1,497 frontend tests pass. `mobile/` `tsc` type-checks the shared UI with the native twins.
+- Unit tests: all 1,497 frontend tests pass.
 - e2e: the specs covering the migrated surfaces pass, except failures that reproduce on master in the same local environment (`build-footer` inventory scan, `restock-targets` OS-scheme scan, `stock-out-oldest`, and the `focus-ring-a11y` household-name strict-mode locator).
 - Production bundle: JavaScript grows from 422.1 KB to 452.7 KB gzip (+30.6 KB, +7%), almost all of it the one-time react-native-web runtime. CSS is unchanged. Mantine stays in the bundle until its last use goes.
 
@@ -85,12 +115,21 @@ React Native Web's `TextInput` does not forward `name` or `required`, and a brow
 - Production bundle against master (which already carries react-native-web): JavaScript 453.0 KB to 459.0 KB gzip (+6.1 KB, +1.3%); CSS 52.3 KB to 52.0 KB. The parity page is not in the build.
 - A bug the e2e run caught: the first `Anchor` called `Linking.openURL` on press as well as rendering an `<a href>`, which opened a second tab on the web and left the first one throttled in the background. The anchor now leaves navigation to the browser on the web; `controls.test.tsx` locks that.
 
+## Evidence (2026-12-04, select, number input, segmented control, switch)
+
+- Parity spec: 9 tests pass in both schemes, with new cases for the switch (on and off), the segmented control, and the number input. The select is left out of pixel parity by choice: it is the browser's own control.
+- Unit tests: 1,560 frontend tests pass, 10 new in `sharedUi/choiceControls.test.tsx` (number entry, refusal of letters, clamping on blur, arrow-key steps, select values and deselect, segmented-control keyboard focus, switch toggling and disabled).
+- e2e: households, group goal and page, group restock and suggestions, Kroger store app and v5.3 flows, product groups, shopping list and zero-for-trip, stage 1, and target editor specs pass locally (89 tests). `restock-targets`' theme test fails locally on master too, at its scanner-mode reset, before any migrated control is touched.
+
 ## Known gaps
 
-- Not yet on device: native rendering is type-checked, not run. The Android shell is a later, separate decision (ADR-004).
-- Primitives still missing for the next slices: checkbox, number input, select, switch, modal/drawer, menu, and anchors that route (`Anchor` takes an `href`, not a router `to`).
+- Not yet on device: native rendering is type-checked (`frontend/tsconfig.native.json`, part of `npx tsc -b`, resolves each primitive to its native twin), not run. `sharedUi/colorLiteralRatchet.test.ts` keeps hex and `rgba()` literals out of `ui/`. The Android shell is a later, separate decision (ADR-004).
+- Primitives still missing for the next slices: tabs, table, collapse, paper, simple grid, skeleton, avatar, fieldset, and a searchable combobox (`ScanEntryCard`, `FlaggedEntryResolver`). `AppMenu` waits for the shell (burger and indicator).
+- The household switcher was a Mantine dropdown and is now a native select: the e2e check that a long name is cut off measures the name against the field instead of reading `scrollWidth`, which a select does not report.
 - The sign-in pages' shells (`main`, card, logo, gradient) are still web CSS; Android needs its own container around the shared form.
 - Native stand-ins: the password toggle shows the words Show/Hide on native, and the radio dot is a view. An icon choice belongs with the Android shell decision.
 - Three Mantine quirks were dropped on purpose: the password field now takes the same focus border as every other field in the dark scheme, the invite page's password toggle is the standard size (24px, not 28px), and a focused field with an error stays red.
 - On the web, `Button` sets the DOM `disabled` attribute itself and reads its latest props when pressed. react-native-web updates Pressable's press handler in a passive effect, which dropped a retry click that landed right after the button re-enabled (`offlineNotice.test.tsx` caught it).
 - Shared buttons render the label inside a `div` (React Native `Text`); Mantine used `span`s. Browsers and screen readers treat them the same.
+- `KrogerAppSetupModal` is the one dialog left on Mantine; its segmented control is shared, the rest waits for collapse.
+- The shared modal's close button is named ("Close"); Mantine's header close button had no name. Tests that pick a "Close" button in a dialog with a second Close action take the last one.

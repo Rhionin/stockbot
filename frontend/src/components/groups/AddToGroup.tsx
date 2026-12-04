@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Button, Checkbox, Group, Stack, Text, TextInput } from '@mantine/core';
+import { Button, Group, Stack, Text, TextInput } from '@mantine/core';
+import { Checkbox } from '@stockbot/ui/primitives';
 import { addGroupMembers, ApiError } from '../../api/client';
 import type { GroupTarget, TargetConflictMember } from '@stockbot/shared/types';
 import type { AddCandidate } from './candidates';

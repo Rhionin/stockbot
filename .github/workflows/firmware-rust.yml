@@ -1,10 +1,10 @@
-# Firmware checks are called by the main CI on pull requests to master and by
-# release validation. Stacked pull requests also run them directly when firmware
-# changes, and workflow_dispatch supports an on-demand build.
+# Firmware checks are called by the main CI on pull requests to master that
+# change these paths (scripts/ci_areas.py reads the list below) and by release
+# validation. Stacked pull requests run them directly on the same paths, and
+# workflow_dispatch supports an on-demand build.
 #
-# ESP32-S3 cross-build (issue #714): reads six pins from firmware/rust/esp-toolchain.env
-# (S7 crate PR). Until stockbot-scanner-esp/Cargo.toml exists, matrix jobs skip with
-# a notice. Guard FAILs (not skip) when the crate exists without pins, or when a stray
+# ESP32-S3 cross-build (issue #714): reads six pins from firmware/rust/esp-toolchain.env.
+# The detect guard FAILs when the crate exists without pins, or when a stray
 # esp-idf-* Cargo.toml appears under firmware/rust/.
 #
 # S7 crate contract: exclude = ["crates/stockbot-scanner-esp"] in firmware/rust/Cargo.toml
@@ -71,29 +71,16 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v7
 
-      - name: Detect Rust workspace
-        id: workspace
-        working-directory: .
-        run: |
-          if [ -f firmware/rust/Cargo.toml ]; then
-            echo "present=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::firmware/rust/Cargo.toml is absent; skipping until slice S1 adds the workspace"
-            echo "present=false" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Install rustup
-        if: steps.workspace.outputs.present == 'true'
         run: |
           curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path --default-toolchain none
           echo "${HOME}/.cargo/bin" >> "${GITHUB_PATH}"
 
       - name: Install Rust toolchain
-        if: steps.workspace.outputs.present == 'true'
         run: |
           set -euo pipefail
           if [ ! -f rust-toolchain.toml ]; then
-            echo "::error::firmware/rust/rust-toolchain.toml is required when the workspace is present"
+            echo "::error::firmware/rust/rust-toolchain.toml is required"
             exit 1
           fi
           channel="$(grep -E '^[[:space:]]*channel[[:space:]]*=' rust-toolchain.toml | head -n1 | sed -E 's/.*=[[:space:]]*"?([^"]*)"?/\1/')"
@@ -109,27 +96,22 @@ jobs:
           rustup toolchain install "${channel}" --profile minimal --component rustfmt --component clippy
 
       - name: Show toolchain versions
-        if: steps.workspace.outputs.present == 'true'
         run: |
           rustc -vV
           cargo -V
 
       - name: Cache Rust build artifacts
-        if: steps.workspace.outputs.present == 'true'
         uses: Swatinem/rust-cache@v2.9.3
         with:
           workspaces: firmware/rust
 
       - name: cargo fmt --check
-        if: steps.workspace.outputs.present == 'true'
         run: cargo fmt --all -- --check
 
       - name: cargo clippy
-        if: steps.workspace.outputs.present == 'true'
         run: cargo clippy --all-targets -- -D warnings
 
       - name: cargo test
-        if: steps.workspace.outputs.present == 'true'
         run: cargo test --locked
 
   esp32-s3:

@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react';
-import { Card, Checkbox, VisuallyHidden } from '@mantine/core';
+import { Card } from '@mantine/core';
+import { Checkbox, VisuallyHidden } from '@stockbot/ui/primitives';
 import type { ScanEntry } from '@stockbot/shared/types';
 import { nothingOnHandPill } from '@stockbot/shared/contract';
 import {
@@ -91,7 +92,7 @@ export const ScanSessionCard = ({
       {expanded && (
         <div id={panelId} className="scan-session-body">
           <Checkbox
-            className="scan-session-select"
+            webHook="scan-session-select"
             size="xs"
             label="Select all"
             aria-label={`Select all eligible scans in ${timeRange}`}
