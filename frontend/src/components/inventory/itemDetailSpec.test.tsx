@@ -6,7 +6,6 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MantineProvider } from '@mantine/core';
 import { createMemoryRouter, MemoryRouter, Route, Routes, RouterProvider, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AuthSession } from '@stockbot/shared/contract';
 import type { InventoryItem } from '@stockbot/shared/types';
 import { HouseholdSessionContext } from '../auth/householdSession';
 import type { HouseholdSessionValue } from '../auth/householdSession';
@@ -237,7 +236,7 @@ describe('item detail sheet', () => {
     installFetch([inventoryItem('bread', 'Sourdough')]);
     const router = renderInventoryRouter('/inventory?filter=low&item=bread');
     await screen.findByRole('dialog', { name: 'Sourdough' });
-    router.navigate(-1);
+    void router.navigate(-1);
     await waitFor(() => {
       expect(screen.getByTestId('loc').textContent).toBe('/inventory?filter=low');
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -250,10 +249,10 @@ describe('item detail sheet', () => {
     const sheet = await screen.findByRole('dialog', { name: 'Sourdough' });
     fireEvent.click(within(sheet).getByRole('button', { name: /Change|Set for this item/ }));
     await screen.findByRole('dialog', { name: /Restock target/ });
-    router.navigate(-1);
+    void router.navigate(-1);
     await waitFor(() => expect(screen.queryByRole('dialog', { name: /Restock target/ })).not.toBeInTheDocument());
     expect(screen.getByRole('dialog', { name: 'Sourdough' })).toBeInTheDocument();
-    router.navigate(-1);
+    void router.navigate(-1);
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(router.state.location.search).not.toContain('item=');
@@ -398,7 +397,7 @@ describe('item detail sheet', () => {
     await screen.findByRole('button', { name: 'Details for Sourdough' });
     fireEvent.click(screen.getByRole('button', { name: 'Details for Sourdough' }));
     await waitFor(() => {
-      const loc = screen.getByTestId('loc').textContent ?? '';
+      const loc = screen.getByTestId('loc').textContent;
       expect(loc).toContain('item=bread');
       expect(loc).not.toContain('review=');
       expect(loc).not.toContain('suggestion=');
@@ -497,7 +496,7 @@ describe('list view provider', () => {
           households: [],
           activeHouseholdId: householdId,
           operator: false,
-        } as AuthSession,
+        },
       };
       return (
         <HouseholdSessionContext.Provider value={session}>
@@ -521,7 +520,6 @@ describe('list view provider', () => {
     const { rerender } = render(<Harness householdId="house-a" />);
     fireEvent.click(screen.getByRole('button', { name: 'Save view' }));
     fireEvent.click(screen.getByRole('button', { name: 'Read view' }));
-    expect(screen.getByRole('status', { name: '' }) || screen.getByText('oats')).toBeTruthy();
     expect(screen.getByText('oats')).toBeInTheDocument();
     rerender(<Harness householdId="house-b" />);
     fireEvent.click(screen.getByRole('button', { name: 'Read view' }));
@@ -553,7 +551,7 @@ describe('restore once', () => {
         households: [],
         activeHouseholdId: 'house-a',
         operator: false,
-      } as AuthSession,
+      },
     };
     function Seed() {
       const api = useListView();
@@ -619,7 +617,7 @@ describe('restore once', () => {
         households: [],
         activeHouseholdId: 'house-a',
         operator: false,
-      } as AuthSession,
+      },
     };
     let fail = true;
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {

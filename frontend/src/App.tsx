@@ -55,7 +55,7 @@ function InventoryNavLink() {
         onClick={(event) => {
           event.preventDefault();
           listView.requestReset();
-          navigate('/inventory', { replace: true });
+          void navigate('/inventory', { replace: true });
         }}
       >
         Inventory

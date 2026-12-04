@@ -186,7 +186,7 @@ export const GroupDetailPage = () => {
     try {
       const result = await removeGroupMember(group.id, productId);
       if (result.deleted) {
-        navigate('/inventory?filter=groups');
+        void navigate('/inventory?filter=groups');
         return;
       }
       await load();
@@ -233,7 +233,7 @@ export const GroupDetailPage = () => {
       setDeleteLoading(false);
       setDeleting(false);
       showUndo({ detail: `Deleted ${group.name}. Items stay in inventory.` });
-      navigate('/inventory?filter=groups');
+      void navigate('/inventory?filter=groups');
     } catch (err) {
       setDeleteError(inlineFailure(err, 'Unable to delete the group.') ?? 'Unable to delete the group.');
       setDeleteLoading(false);

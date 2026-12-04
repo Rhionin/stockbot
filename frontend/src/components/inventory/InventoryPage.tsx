@@ -84,7 +84,7 @@ export const InventoryPage = () => {
   const [loadedAt, setLoadedAt] = useState<number | null>(null);
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const [offlineNow, setOfflineNow] = useState(() => offlineBannerActive());
-  const [browserOffline, setBrowserOffline] = useState(() => typeof navigator !== 'undefined' && navigator.onLine === false);
+  const [browserOffline, setBrowserOffline] = useState(() => typeof navigator !== 'undefined' && !navigator.onLine);
   const [selecting, setSelecting] = useState(false);
   const [checked, setChecked] = useState<string[]>([]);
   const [sheet, setSheet] = useState<{ productId: string; name: string; fromGroupId?: string } | null>(null);
@@ -138,7 +138,7 @@ export const InventoryPage = () => {
   useEffect(() => subscribeOfflineBanner(() => setOfflineNow(offlineBannerActive())), []);
 
   useEffect(() => {
-    const update = () => setBrowserOffline(navigator.onLine === false);
+    const update = () => setBrowserOffline(!navigator.onLine);
     window.addEventListener('online', update);
     window.addEventListener('offline', update);
     return () => {
@@ -314,14 +314,14 @@ export const InventoryPage = () => {
     updated.set('item', id);
     updated.delete('review');
     updated.delete('suggestion');
-    navigate(
+    void navigate(
       { pathname: '/inventory', search: updated.toString() },
       { state: { fromList: true, section } satisfies InventoryNavState },
     );
   };
 
   const openChild = (overlay: 'target' | 'group') => {
-    navigate(
+    void navigate(
       { pathname: '/inventory', search: params.toString() },
       { state: { fromList: navState?.fromList === true, section: navState?.section, overlay } satisfies InventoryNavState },
     );
@@ -329,11 +329,11 @@ export const InventoryPage = () => {
 
   const closeSheet = () => {
     if (navState?.overlay) {
-      navigate(-1);
+      void navigate(-1);
       return;
     }
     if (navState?.fromList) {
-      navigate(-1);
+      void navigate(-1);
       return;
     }
     const updated = new URLSearchParams(params);
@@ -362,7 +362,7 @@ export const InventoryPage = () => {
     setError('');
     try {
       const created = await createGroup(name, [productId]);
-      navigate(`/groups/${created.id}`);
+      void navigate(`/groups/${created.id}`);
     } catch (requestError) {
       setError(inlineFailure(requestError, 'Unable to create the group.') ?? '');
     }
@@ -402,14 +402,14 @@ export const InventoryPage = () => {
     bare.delete('review');
     bare.delete('suggestion');
     const bareSearch = bare.toString();
-    navigate(
+    void navigate(
       { pathname: '/inventory', search: bareSearch },
       { replace: true, state: null },
     );
     const withItem = new URLSearchParams(params);
     withItem.set('item', id);
     queueMicrotask(() => {
-      navigate(
+      void navigate(
         { pathname: '/inventory', search: withItem.toString() },
         { state: { fromList: false, section } satisfies InventoryNavState },
       );
@@ -717,11 +717,11 @@ export const InventoryPage = () => {
           groups={groups}
           suggestions={suggestions}
           onClose={() => {
-            if (childOverlay === 'group') navigate(-1);
+            if (childOverlay === 'group') void navigate(-1);
             else setSheet(null);
           }}
           onChanged={() => {
-            if (childOverlay === 'group') navigate(-1);
+            if (childOverlay === 'group') void navigate(-1);
             setSheet(null);
             void loadInventory(true);
           }}
@@ -735,7 +735,7 @@ export const InventoryPage = () => {
           : 'Restock target'}
         initial={sheetEditorOpen ? detailView?.target : editorItem?.target}
         onClose={() => {
-          if (sheetEditorOpen) navigate(-1);
+          if (sheetEditorOpen) void navigate(-1);
           else setEditorItem(null);
         }}
         onSave={async (target) => {

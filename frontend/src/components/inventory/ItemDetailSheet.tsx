@@ -29,7 +29,7 @@ function DetailRecords({
     let active = true;
     void getProduct(item.item.productId)
       .then((product) => {
-        if (active) setBarcodes(product.barcodes ?? []);
+        if (active) setBarcodes(product.barcodes);
       })
       .catch(() => {
         if (active) setBarcodes([]);

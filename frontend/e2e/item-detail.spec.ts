@@ -93,7 +93,7 @@ test.describe.serial('item detail sheet and list view', () => {
             const label =
               element.getAttribute('aria-label')
               || element.getAttribute('name')
-              || element.textContent?.trim()
+              || element.textContent.trim()
               || element.tagName
             const input = element instanceof HTMLInputElement
             return {
