@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { useListView } from '../inventory/listViewContext';
 import {
   ActionIcon, Alert, Anchor, Button, Group, Loader, Menu, MenuDivider, MenuItem, Modal, Stack, Text, TextInput, Title,
 } from '@stockbot/ui/primitives';
@@ -24,6 +25,7 @@ function Kebab() {
 }
 
 export function CategoryPage() {
+  const listView = useListView();
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const [category, setCategory] = useState<CategorySummary | null>(null);
@@ -84,7 +86,7 @@ export function CategoryPage() {
 
   return (
     <Stack gap="sm" webHook="shelf-page">
-      <Anchor to="/inventory?filter=categories" webHook="history-back">Inventory</Anchor>
+      <Anchor to={listView.rememberedUrl('/inventory?filter=categories')} webHook="history-back">Inventory</Anchor>
       {error !== '' && <Alert color="red">{error}</Alert>}
       {category && (
         <>

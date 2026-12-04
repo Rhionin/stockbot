@@ -7,11 +7,13 @@ export function TargetCard({
   onEdit,
   onUseBroader,
   onOpen,
+  editButtonId,
 }: {
   item: RestockItem;
   onEdit: () => void;
   onUseBroader?: () => void;
   onOpen?: () => void;
+  editButtonId?: string;
 }) {
   const own = item.level === 'item';
   return (
@@ -37,7 +39,7 @@ export function TargetCard({
         ))}
       </div>
       <Group webHook="restock-actions" style={{ gap: 8 }}>
-        <Button size="xs" variant="light" onPress={onEdit}>{item.setLabel}</Button>
+        <Button id={editButtonId} size="xs" variant="light" webHook="item-detail-target-edit" onPress={onEdit}>{item.setLabel}</Button>
         {item.useAction && onUseBroader && (
           <Button size="xs" variant="subtle" onPress={onUseBroader}>{item.useAction}</Button>
         )}

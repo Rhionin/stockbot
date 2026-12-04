@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Button, Group, Modal, NumberInput, SegmentedControl, Stack } from '@stockbot/ui/primitives';
+import { useMediaQuery } from '@mantine/hooks';
+import { Button, Drawer, Group, Modal, NumberInput, SegmentedControl, Stack } from '@stockbot/ui/primitives';
 import type { RestockTarget } from '../../restock/types';
 import { ApiError } from '../../api/client';
-import { inlineFailure } from '@stockbot/shared/contract';
+import { inlineFailure, OFFLINE_SENTENCE, UnreachableError } from '@stockbot/shared/contract';
 
 function TargetEditorForm({
   initial,
@@ -33,7 +34,8 @@ function TargetEditorForm({
       if (requestError instanceof ApiError && requestError.code === 'in_group') {
         throw requestError;
       }
-      setError(inlineFailure(requestError, 'Unable to save the target.') ?? '');
+      const message = inlineFailure(requestError, 'Unable to save the target.');
+      setError(message ?? (requestError instanceof UnreachableError ? OFFLINE_SENTENCE : ''));
     } finally {
       setBusy(false);
     }
@@ -42,6 +44,8 @@ function TargetEditorForm({
   return (
     <Stack gap="sm">
       <SegmentedControl
+        touch
+        fullWidth
         value={kind}
         onChange={(next) => {
           if (next === 'months' || next === 'amount') setKind(next);
@@ -69,33 +73,63 @@ function TargetEditorForm({
   );
 }
 
-const sessionKey = (opened: boolean, title: string, initial?: RestockTarget) => (
-  opened ? `${title}:${initial?.kind ?? 'months'}:${initial?.value ?? 3}` : ''
-);
+/**
+ * Remount key for one editing session. Product identity only.
+ * Putting `initial` back in this key remounts the form when a poll updates
+ * the saved target and wipes what the person has typed (#729).
+ */
+function targetEditorSessionKey(opened: boolean, identity: string): string {
+  return opened ? identity : '';
+}
 
 export function TargetEditor({
   opened,
   title,
   initial,
+  sessionId,
   onClose,
   onSave,
 }: {
   opened: boolean;
   title: string;
   initial?: RestockTarget;
+  /** Product (or category) identity. Defaults to the title when the title is already unique. */
+  sessionId?: string;
   onClose: () => void;
   onSave: (target: RestockTarget) => Promise<void>;
 }) {
+  const phone = useMediaQuery('(max-width: 47.99em)');
+  const form = opened ? (
+    <TargetEditorForm
+      key={targetEditorSessionKey(opened, sessionId ?? title)}
+      initial={initial}
+      onClose={onClose}
+      onSave={onSave}
+    />
+  ) : null;
+
+  if (phone) {
+    return (
+      <Drawer
+        opened={opened}
+        onClose={onClose}
+        title={title}
+        webHook="inventory-child-overlay restock-target-editor"
+        bodyWebHook="restock-target-editor-body"
+      >
+        {form}
+      </Drawer>
+    );
+  }
+
   return (
-    <Modal opened={opened} onClose={onClose} title={title}>
-      {opened ? (
-        <TargetEditorForm
-          key={sessionKey(opened, title, initial)}
-          initial={initial}
-          onClose={onClose}
-          onSave={onSave}
-        />
-      ) : null}
+    <Modal
+      opened={opened}
+      onClose={onClose}
+      title={title}
+      webHook="inventory-child-overlay restock-target-editor"
+    >
+      {form}
     </Modal>
   );
 }

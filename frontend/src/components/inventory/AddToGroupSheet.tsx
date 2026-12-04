@@ -111,7 +111,7 @@ export function AddToGroupSheet({
       opened={opened}
       onClose={close}
       title={moving ? `Move ${productName} to…` : `Add ${productName} to…`}
-      webHook="bin-page shelf-sheet"
+      webHook="bin-page shelf-sheet inventory-child-overlay"
       bodyWebHook="shelf-sheet-body"
     >
       <Stack gap="sm">

@@ -22,6 +22,8 @@ export interface TitleProps extends MarginProps {
   ta?: 'left' | 'center' | 'right';
   id?: string;
   testID?: string;
+  /** Web-only: focus management (e.g. `-1` after closing a sheet). */
+  tabIndex?: number;
   /** Web-only CSS hook (`data-ui`); see webHookProps. */
   webHook?: string;
   /** Focus the heading from code (a step change moves focus to it). */
@@ -32,11 +34,15 @@ export interface TitleProps extends MarginProps {
 }
 
 /** Mantine's Title: an h1–h6 in the heading font. */
-export function Title({ children, order = 1, size, fz, lh, c, ta, id, testID, webHook, style, ref, focusable = false, ...margins }: TitleProps) {
+export function Title({
+  children, order = 1, size, fz, lh, c, ta, id, testID, tabIndex, webHook, style, ref, focusable = false, ...margins
+}: TitleProps) {
   const theme = useTheme();
   const node = useRef<ComponentRef<typeof NativeText>>(null);
   useFocusHandle(ref, node);
-  useDomAttributes(node, { tabindex: focusable ? '-1' : undefined });
+  useDomAttributes(node, {
+    tabindex: tabIndex !== undefined ? String(tabIndex) : focusable ? '-1' : undefined,
+  });
   const scale: HeadingOrder = size !== undefined && size.startsWith('h') ? (Number(size.slice(1)) as HeadingOrder) : order;
   const fontSize = fz !== undefined
     ? theme.rem(fz)

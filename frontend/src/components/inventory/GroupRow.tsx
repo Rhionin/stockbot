@@ -4,9 +4,7 @@ import { Badge, Button, Menu, MenuItem, Text } from '@stockbot/ui/primitives';
 import { RowMenuButton } from './RowMenuButton';
 import { b4A11y, b4Label, b5A11y, b5Label } from '../groups/groupGoalCopy';
 import { removeGroupMember, setMemberRestock } from '../../api/client';
-import { ProductEditor } from '../product/ProductEditor';
 import { memberLine } from '../groups/copy';
-import { ItemInstanceList } from './ItemInstanceList';
 import { ProductPhoto } from './ProductPhoto';
 import type { ShelfGroupRow, ShelfMember } from './shelf';
 import { groupStock } from '../../stockState';
@@ -17,14 +15,15 @@ export interface GroupRowProps {
   expanded: boolean;
   onToggle: () => void;
   onMove: (member: ShelfMember) => void;
+  onOpenMember: (member: ShelfMember) => void;
   onChanged: () => void;
-  onHandChange: (itemId: string, delta: number) => void;
+  highlightedItemId?: string | null;
 }
 
 function PinIcon() {
   return (
     <svg className="shelf-pin-icon" viewBox="0 0 24 24" aria-hidden="true">
-      <path fill="currentColor" d="M16 12V4h1V2H7v2h1v8l-2 2v2h5.2v6h1.6v-6H18v-2l-2-2z" />
+      <path fill="currentColor" d="M16 12V4h1V2H7v2h1v8l-2 2v2h5.2v6h1.6v-6H18v-2l-2z" />
     </svg>
   );
 }
@@ -37,9 +36,15 @@ function Chevron({ expanded }: { expanded: boolean }) {
   );
 }
 
-
-export function GroupRow({ row, expanded, onToggle, onMove, onChanged, onHandChange }: GroupRowProps) {
-  const [instancesFor, setInstancesFor] = useState<string | null>(null);
+export function GroupRow({
+  row,
+  expanded,
+  onToggle,
+  onMove,
+  onOpenMember,
+  onChanged,
+  highlightedItemId = null,
+}: GroupRowProps) {
   const [error, setError] = useState('');
   const panelId = `shelf-group-${row.id}`;
   const fill = row.meter.max > 0 ? Math.min(100, (row.meter.now / row.meter.max) * 100) : 0;
@@ -67,7 +72,7 @@ export function GroupRow({ row, expanded, onToggle, onMove, onChanged, onHandCha
   };
 
   return (
-    <article className="shelf-row" data-stock={stock}>
+    <article className={expanded ? 'shelf-row is-expanded' : 'shelf-row'} id={`shelf-row-${row.id}`} data-stock={stock}>
       <div className="shelf-head">
         <ProductPhoto src={row.photoSrc} name={row.photoName} stacked />
         <div className="shelf-copy">
@@ -131,32 +136,37 @@ export function GroupRow({ row, expanded, onToggle, onMove, onChanged, onHandCha
       {expanded && (
         <div id={panelId} className="shelf-members">
           {row.members.map((member) => (
-            <div key={member.productId} className="shelf-member">
+            <div
+              key={member.productId}
+              className={[
+                'shelf-member',
+                member.itemId ? 'is-openable' : '',
+                member.itemId && highlightedItemId === member.itemId ? 'is-return' : '',
+              ].filter(Boolean).join(' ')}
+              id={member.itemId ? `shelf-row-${member.itemId}` : undefined}
+            >
               <ProductPhoto src={member.imageUrl} name={member.name} />
               <div className="shelf-member-copy">
-                <p className="shelf-member-name">{member.name}</p>
+                {member.itemId ? (
+                  <button
+                    type="button"
+                    id={`shelf-open-${member.itemId}`}
+                    className="shelf-open"
+                    aria-label={`Details for ${member.name}`}
+                    aria-haspopup="dialog"
+                    onClick={() => onOpenMember(member)}
+                  >
+                    <p className="shelf-member-name">{member.name}</p>
+                  </button>
+                ) : (
+                  <p className="shelf-member-name">{member.name}</p>
+                )}
                 <Text size="sm" c="dimmed">{memberLine(member)}</Text>
                 {member.noRestock && <span className="shelf-aside">⊘ no restock</span>}
                 {member.nearExpiryCount > 0 && <Badge size="sm" color="yellow">{member.nearExpiryCount} near expiry</Badge>}
                 {member.expiredCount > 0 && <Badge size="sm" color="red">{member.expiredCount} expired</Badge>}
                 {(member.barcodes ?? []).length > 0 && (
                   <Text size="xs" c="dimmed" webHook="copyable-barcode">Barcode: {(member.barcodes ?? []).join(', ')}</Text>
-                )}
-                {instancesFor === member.productId && member.itemId && (
-                  <>
-                    <ItemInstanceList
-                      itemId={member.itemId}
-                      productName={member.name}
-                      onHand={member.onHand}
-                      onHandChange={(delta) => onHandChange(member.itemId ?? '', delta)}
-                      onInventoryChanged={onChanged}
-                    />
-                    <ProductEditor
-                      productId={member.productId}
-                      group={row.group}
-                      onSaved={onChanged}
-                    />
-                  </>
                 )}
               </div>
               <Menu
@@ -174,9 +184,7 @@ export function GroupRow({ row, expanded, onToggle, onMove, onChanged, onHandCha
                 {member.itemId && (
                   <>
                     <MenuItem to={`/inventory/${member.itemId}/history`}>View history</MenuItem>
-                    <MenuItem onPress={() => setInstancesFor((current) => current === member.productId ? null : member.productId)}>
-                      {instancesFor === member.productId ? 'Hide instances' : 'View instances'}
-                    </MenuItem>
+                    <MenuItem onPress={() => onOpenMember(member)}>View details</MenuItem>
                   </>
                 )}
               </Menu>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { useListView } from '../inventory/listViewContext';
 import {
   ActionIcon, Alert, Anchor, Button, Group, Loader, Menu, MenuDivider, MenuItem, MenuLabel, Modal, Stack, Text, TextInput, Tooltip,
   type MenuTargetProps,
@@ -111,6 +112,7 @@ function MemberRows({
 export const GroupDetailPage = () => {
   const { id = '' } = useParams();
   const navigate = useNavigate();
+  const listView = useListView();
   const [group, setGroup] = useState<ProductGroup | null>(null);
   const [others, setOthers] = useState<ProductGroup[]>([]);
   const [details, setDetails] = useState<Record<string, Partial<ProductDetail>>>({});
@@ -222,13 +224,15 @@ export const GroupDetailPage = () => {
       setGroup(next);
       showUndo({
         detail: groupGoalCopy.e8(group.name),
-        onUndo: async () => {
-          if (!previous || previous.kind === 'dont_restock') {
-            await setGroupTarget(group.id, { dontRestock: true });
-          } else if (previous.kind === 'items' || previous.kind === 'months' || previous.kind === 'amount') {
-            await setGroupTarget(group.id, { kind: previous.kind, value: previous.value });
-          }
-          await load();
+        onUndo: () => {
+          void (async () => {
+            if (!previous || previous.kind === 'dont_restock') {
+              await setGroupTarget(group.id, { dontRestock: true });
+            } else {
+              await setGroupTarget(group.id, { kind: previous.kind, value: previous.value });
+            }
+            await load();
+          })();
         },
       });
     } catch (requestError) {
@@ -292,7 +296,7 @@ export const GroupDetailPage = () => {
     <Stack gap="lg" webHook="bin-page">
       <Group justify="space-between">
         <Group gap="md">
-          <Anchor webHook="history-back" to="/inventory?filter=groups">Inventory</Anchor>
+          <Anchor webHook="history-back" to={listView.rememberedUrl('/inventory?filter=groups')}>Inventory</Anchor>
           {group && (
             <Anchor webHook="history-back" to={`/groups/${group.id}/history`}>History</Anchor>
           )}
