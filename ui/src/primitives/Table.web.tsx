@@ -42,7 +42,7 @@ export function TableBody({ children }: TableSectionProps) {
 }
 
 export function TableRow({ children }: TableSectionProps) {
-  return <tr style={{ borderBottom: '1px solid var(--ui-table-border)' }}>{children}</tr>;
+  return <tr>{children}</tr>;
 }
 
 function useCellStyle(): CSSProperties {

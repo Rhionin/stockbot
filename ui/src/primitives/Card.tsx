@@ -9,6 +9,8 @@ export interface CardProps {
   padding?: Spacing;
   radius?: SizeKey;
   withBorder?: boolean;
+  /** `paper`: Mantine's Paper, on the body color; a Card sits a shade lighter in dark mode. */
+  surface?: 'card' | 'paper';
   role?: 'article' | 'region' | 'group' | 'listitem';
   id?: string;
   testID?: string;
@@ -26,6 +28,7 @@ export function Card({
   padding = 'md',
   radius,
   withBorder = false,
+  surface = 'card',
   role,
   id,
   testID,
@@ -52,7 +55,7 @@ export function Card({
           flexDirection: 'column',
           padding: spacing(theme, padding),
           borderRadius: radius ? theme.length(`--mantine-radius-${radius}`) : theme.length('--mantine-radius-default'),
-          backgroundColor: theme.color('--ui-card-bg'),
+          backgroundColor: theme.color(surface === 'paper' ? '--mantine-color-body' : '--ui-card-bg'),
         },
         withBorder
           ? { borderWidth: theme.rem(1), borderStyle: 'solid', borderColor: theme.color('--ui-paper-border') }

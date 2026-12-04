@@ -27,7 +27,7 @@ function violationText(violations: { id: string; help: string; nodes: { target: 
 }
 
 async function expectClean(page: Page, extra: string[] = []) {
-  let builder = new AxeBuilder({ page }).include('.bin-page')
+  let builder = new AxeBuilder({ page }).include("[data-ui~='bin-page']")
   for (const selector of extra) builder = builder.include(selector)
   const results = await builder.analyze()
   expect(results.violations, violationText(results.violations)).toEqual([])
@@ -56,7 +56,7 @@ async function expectListColors(page: Page, scheme: 'light' | 'dark') {
     const name = el.querySelector('.shelf-name')
     const meta = el.querySelector('.shelf-meta')
     const meter = el.querySelector('.shelf-meter')
-    const input = document.querySelector('.bin-page .mantine-Input-input')
+    const input = document.querySelector("[data-ui~='bin-page'] input")
     const walk = (start: Element | null) => {
       let node = start
       while (node) {

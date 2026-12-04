@@ -22,7 +22,7 @@ test('T53 member row omits unknown product access note', async ({ page }) => {
   await install(page)
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/household')
-  await expect(page.locator('.store-app-row-title')).toHaveText(krogerAppCopy.rowConnected, { timeout: 15000 })
+  await expect(page.locator("[data-ui~='store-app-row-title']")).toHaveText(krogerAppCopy.rowConnected, { timeout: 15000 })
   await expect(page.getByText(/haven't checked yet/i)).toHaveCount(0)
 })
 

@@ -49,14 +49,10 @@
   text-underline-offset: 0.16em;
 }
 
-:is(.bin-page, [data-ui~='bin-page']) .mantine-Drawer-header,
-:is(.bin-page, [data-ui~='bin-page']) .mantine-Drawer-title,
 [data-ui~='bin-page'] :is([data-ui~='drawer-header'], [data-ui~='drawer-title']) {
   color: var(--mantine-color-dark-9);
 }
 
-:where([data-mantine-color-scheme='dark']) :is(.bin-page, [data-ui~='bin-page']) .mantine-Drawer-header,
-:where([data-mantine-color-scheme='dark']) :is(.bin-page, [data-ui~='bin-page']) .mantine-Drawer-title,
 :where([data-mantine-color-scheme='dark']) [data-ui~='bin-page'] :is([data-ui~='drawer-header'], [data-ui~='drawer-title']) {
   color: var(--mantine-color-gray-0);
 }
@@ -102,15 +98,6 @@
   color: var(--suggestion-danger);
 }
 
-/* The default unchecked box is about 1.4:1 on the page. UI components need 3:1. */
-.suggestion-member .mantine-Checkbox-input:not(:checked) {
-  border-color: var(--mantine-color-gray-7);
-}
-
-:where([data-mantine-color-scheme='dark']) .suggestion-member .mantine-Checkbox-input:not(:checked) {
-  border-color: var(--mantine-color-gray-3);
-}
-
 :is(.bin-page, [data-ui~='bin-page']) .suggestion-member .suggestion-name {
   color: inherit !important;
 }
@@ -131,11 +118,14 @@
   --mantine-color-placeholder: var(--bin-muted);
 }
 
-:is(.bin-page, [data-ui~='bin-page']) .mantine-Input-input {
-  --input-bd: var(--bin-line) !important;
-  --input-color: var(--bin-ink) !important;
-  --input-placeholder-color: var(--bin-muted) !important;
-  color: var(--bin-ink);
+/* The shared field paints its border and ink inline. */
+[data-ui~='bin-page'] input {
+  border-color: var(--bin-line) !important;
+  color: var(--bin-ink) !important;
+}
+
+[data-ui~='bin-page'] input::placeholder {
+  color: var(--bin-muted) !important;
 }
 
 .bin-hero {

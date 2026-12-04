@@ -1,6 +1,6 @@
 import { useCallback, useContext, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Platform, Pressable, Text as NativeText, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
-import { focusRingProps, useDomAttributes, useTheme, webProps, webStyle } from '../theme';
+import { focusRingProps, useDomAttributes, useDomEvent, useTheme, webProps, webStyle } from '../theme';
 import { FormContext } from './Form';
 import type { SizeKey, ThemeColor } from '../theme/themeVars';
 import { Loader } from './Loader';
@@ -118,7 +118,7 @@ export function Button({
     latest.current = { inert, onPress, submit, form, to, navigate };
     if (web && host.current && !link) (host.current as unknown as HTMLButtonElement).disabled = inert;
   });
-  useDomAttributes(host, { type: link ? undefined : submit ? 'submit' : 'button' });
+  useDomAttributes(host, { type: link ? undefined : submit ? 'submit' : 'button', 'aria-disabled': link && inert ? 'true' : undefined });
   const press = useCallback(() => {
     const current = latest.current;
     if (current.inert) return;
@@ -128,15 +128,18 @@ export function Button({
     // The web link navigates from its click handler, where it can see modifier keys.
     if (current.to !== undefined && !web) current.navigate?.(current.to);
   }, [web]);
-  const onLinkClick = (event: MouseEvent) => {
+  // Pressable supplies its own onClick, so the link listens on the element itself.
+  useDomEvent(host, 'click', (event) => {
+    if (!link) return;
+    const click = event as MouseEvent;
     if (inert) {
-      event.preventDefault();
+      click.preventDefault();
       return;
     }
-    if (!navigate || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
+    if (!navigate || click.defaultPrevented || click.button !== 0 || click.metaKey || click.ctrlKey || click.shiftKey || click.altKey) return;
+    click.preventDefault();
     navigate(to ?? '');
-  };
+  });
   const ink = muted ? theme.color('--mantine-color-disabled-color') : theme.override('--ui-button-color', colors.color);
   const labelInk = {
     color: ink,
@@ -153,7 +156,7 @@ export function Button({
       disabled={web ? false : inert}
       aria-label={ariaLabel}
       aria-expanded={ariaExpanded}
-      {...webProps(link ? { href: to, onClick: onLinkClick, 'aria-disabled': inert || undefined } : {})}
+      {...webProps(link ? { href: to } : {})}
       {...webProps({
         'aria-describedby': ariaDescribedBy,
         'aria-controls': ariaControls,
@@ -181,7 +184,7 @@ export function Button({
           transform: !inert && pressed ? [{ translateY: theme.rem(1) }] : undefined,
         },
         fullWidth ? fullWidthWeb : null,
-        webStyle({ cursor: busy ? 'progress' : inert ? 'not-allowed' : 'pointer' }),
+        webStyle({ cursor: busy ? 'progress' : inert ? 'not-allowed' : 'pointer', color: ink }),
         marginStyle(theme, margins),
         style,
       ]}
@@ -197,11 +200,11 @@ export function Button({
       <View style={[inner, loading ? hiddenInner : null]}>
         {leftSection ? <View style={[section, { marginRight: theme.length('--mantine-spacing-xs') }]}>{leftSection}</View> : null}
         {isTextLabel(children) ? (
-          <NativeText style={[labelBase, labelInk]}>{children}</NativeText>
+          <NativeText {...labelHook} style={[labelBase, labelInk]}>{children}</NativeText>
         ) : (
           // Composed content (a spinner, a label pair): the label box without a text
           // node. The web inherits the label font; native children set their own.
-          <View style={[labelBox, webStyle({ color: ink, fontSize: fontSize as unknown as string, fontWeight: labelInk.fontWeight as string })]}>{children}</View>
+          <View {...labelHook} style={[labelBox, webStyle({ color: ink, fontSize: fontSize as unknown as string, fontWeight: labelInk.fontWeight as string })]}>{children}</View>
         )}
         {rightSection ? <View style={[section, { marginLeft: theme.length('--mantine-spacing-xs') }]}>{rightSection}</View> : null}
       </View>
@@ -217,6 +220,8 @@ function isTextLabel(children: ReactNode): boolean {
   return isText(children) || (Array.isArray(children) && children.length > 0 && children.every(isText));
 }
 
+// `data-ui-label`: lets a page wrap or measure the label without a class.
+const labelHook = webProps({ dataSet: { uiLabel: '' } });
 const buttonBase = [
   { overflow: 'hidden', position: 'relative', justifyContent: 'center' } as ViewStyle,
   webStyle({

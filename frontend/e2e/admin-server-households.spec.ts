@@ -294,7 +294,7 @@ async function assertHouseholdSwitcherEllipsis(page: Page, fullName: string) {
 }
 
 async function assertHouseholdsPageTouchTargets(page: Page) {
-  const root = page.locator('.households-admin-page')
+  const root = page.locator('[data-ui~="households-admin-page"]')
   for (const locator of [
     root.getByRole('button'),
     root.getByRole('textbox'),
@@ -330,7 +330,7 @@ async function assertNoHorizontalScroll(page: Page) {
     const root = document.documentElement
     return root.scrollWidth <= root.clientWidth
   })).resolves.toBe(true)
-  await expect(page.locator('.households-admin-page').evaluate((el) => el.scrollWidth <= el.clientWidth)).resolves.toBe(true)
+  await expect(page.locator('[data-ui~="households-admin-page"]').evaluate((el) => el.scrollWidth <= el.clientWidth)).resolves.toBe(true)
   // The AppShell main is the real horizontal scroll container (.app-shell clips overflow on html).
   await expect(page.locator('main.mantine-AppShell-main').evaluate((el) => el.scrollWidth <= el.clientWidth)).resolves.toBe(true)
 }
@@ -565,7 +565,7 @@ for (const viewportWidth of [390, 320]) {
     await assertAppHeaderTouchTargets(page)
     await assertHouseholdsPageTouchTargets(page)
     await assertAdminLayoutWithinViewport(page)
-    await assertRadioRowTouchTarget(page, '.households-admin-page', PM_HOUSEHOLD_RESTOCK_LABELS[0])
+    await assertRadioRowTouchTarget(page, '[data-ui~="households-admin-page"]', PM_HOUSEHOLD_RESTOCK_LABELS[0])
   })
 }
 
@@ -649,8 +649,8 @@ for (const viewportWidth of [390, 320]) {
   test(`admin households radio rows fit at ${viewportWidth}x844 with 125% text`, async ({ page }) => {
     await openAdmin(page, viewportWidth, 844)
     await page.goto('/households')
-    await assertRadioRowTapPoints(page, '.households-admin-page', PM_HOUSEHOLD_RESTOCK_LABELS[1])
-    await assertRadioRowsAt125Percent(page, '.households-admin-page')
+    await assertRadioRowTapPoints(page, '[data-ui~="households-admin-page"]', PM_HOUSEHOLD_RESTOCK_LABELS[1])
+    await assertRadioRowsAt125Percent(page, '[data-ui~="households-admin-page"]')
   })
 }
 
@@ -724,11 +724,11 @@ test('invite accept control layout matches master at 1280x800', async ({ page })
 test('admin households radio layout matches master at 1280x800', async ({ page }) => {
   await openAdmin(page, 1280, 800)
   await page.goto('/households')
-  const radioBody = await page.locator(`.households-admin-page ${RADIO_BODY}`).first().boundingBox()
+  const radioBody = await page.locator(`[data-ui~="households-admin-page"] ${RADIO_BODY}`).first().boundingBox()
   expectBoxLayout('Admin radio row', radioBody, { x: 311, width: 598, height: 44 })
   expect(touchTargetDimensionMeetsMinimum(radioBody!.height)).toBe(true)
-  await assertRadioRowTapPoints(page, '.households-admin-page', PM_HOUSEHOLD_RESTOCK_LABELS[1])
-  await assertRadioRowsDoNotOverlap(page, '.households-admin-page')
+  await assertRadioRowTapPoints(page, '[data-ui~="households-admin-page"]', PM_HOUSEHOLD_RESTOCK_LABELS[1])
+  await assertRadioRowsDoNotOverlap(page, '[data-ui~="households-admin-page"]')
 })
 
 async function installTryAgainRetryRoute(page: Page) {
@@ -868,14 +868,14 @@ for (const { viewportWidth, viewportHeight, font125, captureScreenshots } of [
 test('admin households select a restock radio when tapping the label padding', async ({ page }) => {
   await openAdmin(page, 390, 844)
   await page.goto('/households')
-  const row = page.locator(`.households-admin-page ${RADIO_ROOT}`, { hasText: 'Ask before restocking new items' })
+  const row = page.locator(`[data-ui~="households-admin-page"] ${RADIO_ROOT}`, { hasText: 'Ask before restocking new items' })
   const body = row.locator(RADIO_BODY)
   await expect(body).toBeVisible()
   const box = await body.boundingBox()
   expect(box).not.toBeNull()
   await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height - 10)
   await expect(page.getByRole('radio', { name: 'Ask before restocking new items' })).toBeChecked()
-  await assertRadioRowTapPoints(page, '.households-admin-page', 'Ask before restocking new items')
+  await assertRadioRowTapPoints(page, '[data-ui~="households-admin-page"]', 'Ask before restocking new items')
 })
 
 test('manage household keeps compact member controls at 390x844', async ({ page }) => {
@@ -887,7 +887,7 @@ test('manage household keeps compact member controls at 390x844', async ({ page 
   await page.setViewportSize({ width: 390, height: 844 })
   await install(page)
   await page.goto('/household')
-  await expect(page.locator('.households-admin-page')).toHaveCount(0)
+  await expect(page.locator('[data-ui~="households-admin-page"]')).toHaveCount(0)
   const remove = page.getByRole('button', { name: 'Remove' }).first()
   await expect(remove).toBeVisible()
   const box = await remove.boundingBox()

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
-import { Anchor, Button, CloseButton, Group, Loader, Stack, Text } from '@mantine/core';
-import { Link } from 'react-router-dom';
+import { Anchor, Button, CloseButton, Group, Loader, Stack, Text, Title } from '@stockbot/ui/primitives';
 import type { ProviderInfo, ProvisionReport } from '@stockbot/shared/types';
 import {
   PROVISION_CHECK_IN_CART,
@@ -35,6 +34,8 @@ import {
 } from '@stockbot/shared/provisionExportUX';
 import { krogerAppAskAdminConnect, storeNameContext, type StoreNameContext } from '@stockbot/shared/krogerAppCopy';
 import { dedupeConcurrentSave } from './provisionInFlightSave';
+
+const headingWeight = { fontWeight: '600' } as const;
 
 export type CheckResolution = 'in' | 'not';
 
@@ -90,20 +91,20 @@ const NothingSentEnvelope = ({
 
   return (
     <Stack
-      className="provision-result-panel"
+      webHook="provision-result-panel"
       gap="xs"
       role="status"
       aria-live="polite"
       aria-label={PROVISION_RESULT_PANEL_LABEL}
     >
       <Group justify="space-between" align="flex-start" wrap="nowrap">
-        <Text component="h3" size="sm" fw={600} m={0}>
+        <Title order={3} size="sm" style={headingWeight}>
           {PROVISION_RESULT_PANEL_LABEL}
-        </Text>
+        </Title>
         <CloseButton
-          className="provision-result-dismiss"
+          webHook="provision-result-dismiss"
           aria-label="Dismiss cart send result"
-          onClick={onDismiss}
+          onPress={onDismiss}
         />
       </Group>
       <Text size="sm">{message}</Text>
@@ -113,19 +114,18 @@ const NothingSentEnvelope = ({
       {actionLabel !== undefined && (
         setupPath ? (
           <Button
-            className="provision-result-action"
+            webHook="provision-result-action"
             variant="light"
-            component={Link}
             to="/household"
-            onClick={onDismiss}
+            onPress={onDismiss}
           >
             {actionLabel}
           </Button>
         ) : (
           <Button
-            className="provision-result-action"
+            webHook="provision-result-action"
             variant="light"
-            onClick={reconnect ? onReconnect : onTryAgain}
+            onPress={reconnect ? onReconnect : onTryAgain}
           >
             {actionLabel}
           </Button>
@@ -195,7 +195,7 @@ export const ProvisionResultPanel = ({
   const focusRowRetry = useCallback((entryId: string) => {
     const attempt = (framesLeft: number) => {
       requestAnimationFrame(() => {
-        const retry = rowRefs.current[entryId]?.querySelector('.provision-row-retry');
+        const retry = rowRefs.current[entryId]?.querySelector("[data-ui~='provision-row-retry']");
         if (retry instanceof HTMLButtonElement) {
           retry.focus();
         } else if (framesLeft > 0) {
@@ -215,7 +215,7 @@ export const ProvisionResultPanel = ({
     requestAnimationFrame(() => {
       const row = rowRefs.current[entryId];
       if (row === null || row === undefined) return;
-      const retry = row.querySelector('.provision-row-retry');
+      const retry = row.querySelector("[data-ui~='provision-row-retry']");
       if (retry instanceof HTMLButtonElement) {
         retry.focus();
         return;
@@ -426,20 +426,20 @@ export const ProvisionResultPanel = ({
 
   return (
     <Stack
-      className="provision-result-panel"
+      webHook="provision-result-panel"
       gap="xs"
       role="status"
       aria-live="polite"
       aria-label={PROVISION_RESULT_PANEL_LABEL}
     >
       <Group justify="space-between" align="flex-start" wrap="nowrap">
-        <Text component="h3" size="sm" fw={600} m={0}>
+        <Title order={3} size="sm" style={headingWeight}>
           {PROVISION_RESULT_PANEL_LABEL}
-        </Text>
+        </Title>
         <CloseButton
-          className="provision-result-dismiss"
+          webHook="provision-result-dismiss"
           aria-label="Dismiss cart send result"
-          onClick={() => void dismiss()}
+          onPress={() => void dismiss()}
         />
       </Group>
       {summary.lines.map((line) => (
@@ -449,7 +449,7 @@ export const ProvisionResultPanel = ({
         <Text size="sm" c="dimmed">{summary.cartConfirmLine}</Text>
       )}
       {summary.openCartLabel !== undefined && cartUrl !== undefined && cartUrl !== '' && (
-        <Anchor className="provision-result-link" href={cartUrl} target="_blank" rel="noopener noreferrer" size="sm">
+        <Anchor webHook="provision-result-link" href={cartUrl} external size="sm">
           {summary.openCartLabel}
         </Anchor>
       )}
@@ -458,16 +458,16 @@ export const ProvisionResultPanel = ({
         <Stack gap={4}>
           <Text size="sm" fw={600}>{provisionSectionHeadingSent(groups.N)}</Text>
           {sentVisible.map((row, index) => (
-            <Text key={`${row.entryId}-${row.name}-${index}`} size="sm" className="provision-result-item">
+            <Text key={`${row.entryId}-${row.name}-${index}`} size="sm" webHook="provision-result-item">
               {row.name}
             </Text>
           ))}
           {!showAllSent && sentHidden > 0 && (
             <Button
-              className="provision-result-action"
+              webHook="provision-result-action"
               variant="subtle"
               size="compact-sm"
-              onClick={() => setShowAllSent(true)}
+              onPress={() => setShowAllSent(true)}
             >
               {`Show all ${groups.sentRows.length}`}
             </Button>
@@ -479,16 +479,16 @@ export const ProvisionResultPanel = ({
         <Stack gap={4}>
           <Text size="sm" fw={600}>{provisionSectionHeadingCouldntSend(groups.M)}</Text>
           {notAddedVisible.map((row, index) => (
-            <Text key={`${row.entryId}-${row.name}-${index}`} size="sm" className="provision-result-item">
+            <Text key={`${row.entryId}-${row.name}-${index}`} size="sm" webHook="provision-result-item">
               {provisionItemReasonLine(row.name, storeLabel, row.reason, row, report.reconnectRequired === true)}
             </Text>
           ))}
           {!showAllNotAdded && notAddedHidden > 0 && (
             <Button
-              className="provision-result-action"
+              webHook="provision-result-action"
               variant="subtle"
               size="compact-sm"
-              onClick={() => setShowAllNotAdded(true)}
+              onPress={() => setShowAllNotAdded(true)}
             >
               {`Show all ${groups.notAdded.length}`}
             </Button>
@@ -512,18 +512,18 @@ export const ProvisionResultPanel = ({
                   if (entryId !== '') rowRefs.current[entryId] = node;
                 }}
               >
-                <Stack gap={4} className="provision-result-item">
+                <Stack gap={4} webHook="provision-result-item">
                   <Text size="sm">{provisionCheckRowLabel(row)}</Text>
                 {entryId !== '' && rowErrors[entryId] !== undefined && (
                   <Stack gap={4} role="alert">
                     <Text size="sm" c="red">{rowErrors[entryId]}</Text>
                     <Button
-                      className="provision-result-action provision-row-retry"
+                      webHook="provision-result-action provision-row-retry"
                       size="compact-sm"
                       variant="light"
                       aria-label={provisionRowRetryAria(row.name)}
                       loading={saving}
-                      onClick={() => retryRowSave(entryId)}
+                      onPress={() => retryRowSave(entryId)}
                     >
                       {PROVISION_RESOLVE_TRY_AGAIN}
                     </Button>
@@ -532,40 +532,40 @@ export const ProvisionResultPanel = ({
                 {entryId !== '' && choice === undefined && rowErrors[entryId] === undefined && (
                   <Group gap="xs" wrap="wrap">
                     <Button
-                      className="provision-result-action"
+                      webHook="provision-result-action"
                       size="compact-sm"
                       variant="light"
                       aria-label={provisionCheckInCartAria(row.name)}
-                      onClick={() => confirmCheck(entryId, true)}
+                      onPress={() => confirmCheck(entryId, true)}
                     >
                       {PROVISION_CHECK_IN_CART}
                     </Button>
                     <Button
-                      className="provision-result-action"
+                      webHook="provision-result-action"
                       size="compact-sm"
                       variant="default"
                       aria-label={provisionCheckNotInCartAria(row.name)}
-                      onClick={() => confirmCheck(entryId, false)}
+                      onPress={() => confirmCheck(entryId, false)}
                     >
                       {PROVISION_CHECK_NOT_IN_CART}
                     </Button>
                   </Group>
                 )}
                 {entryId !== '' && choice !== undefined && rowErrors[entryId] === undefined && (
-                  <Group gap="xs" wrap="wrap" align="center" className="provision-check-marked">
+                  <Group gap="xs" wrap="wrap" align="center" webHook="provision-check-marked">
                     <Text size="sm">
                       {choice === 'in' ? PROVISION_MARKED_IN_CART : PROVISION_MARKED_NOT_IN_CART}
                     </Text>
                     {saving && (
-                      <Loader className="provision-row-saving-spinner" size="xs" aria-hidden="true" />
+                      <Loader webHook="provision-row-saving-spinner" size="xs" />
                     )}
                     {committed[entryId] !== true && !saving && (
                       <Button
-                        className="provision-result-action"
+                        webHook="provision-result-action"
                         size="compact-sm"
                         variant="subtle"
                         aria-label={provisionUndoAria(row.name)}
-                        onClick={() => undoResolution(entryId)}
+                        onPress={() => undoResolution(entryId)}
                       >
                         {PROVISION_UNDO_LABEL}
                       </Button>
@@ -584,9 +584,9 @@ export const ProvisionResultPanel = ({
           <Text size="sm">{provisionPartialReconnectPrompt(storeLabel, groups.N)}</Text>
           {canConnect ? (
             <Button
-              className="provision-result-action"
+              webHook="provision-result-action"
               variant="light"
-              onClick={onReconnect}
+              onPress={onReconnect}
             >
               {reconnectLabel}
             </Button>

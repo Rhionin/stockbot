@@ -158,7 +158,7 @@ export const ItemInstanceList = ({
       {!loading && error === '' && instances.length > 0 && (
         <Stack role="list" gap="xs" style={listReset}>
           {instances.map((instance) => (
-            <Card role="listitem" key={instance.id} withBorder padding="xs" radius="sm">
+            <Card surface="paper" role="listitem" key={instance.id} withBorder padding="xs" radius="sm">
               <Group justify="flex-start" align="center" wrap="wrap">
                 <Group gap="xs">
                   <Text size="sm">Stocked in {formatDate(instance.stockInAt)}</Text>

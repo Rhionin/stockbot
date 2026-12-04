@@ -754,7 +754,7 @@ describe('ShoppingListPage', () => {
     }));
     renderPage();
     const toggle = await screen.findByRole('button', { name: /Not on the list/ });
-    expect(toggle.className).toContain('shopping-not-on-list-toggle');
+    expect(toggle).toHaveAttribute('data-ui', 'shopping-not-on-list-toggle');
   });
 
   it('shows group nudge copy and uses setGroupTarget for a grouped line', async () => {

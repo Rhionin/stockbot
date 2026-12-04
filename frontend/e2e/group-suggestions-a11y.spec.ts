@@ -26,7 +26,7 @@ function violationText(violations: { id: string; help: string; nodes: { target: 
 }
 
 async function expectClean(page: Page) {
-  const results = await new AxeBuilder({ page }).include('.bin-page').analyze()
+  const results = await new AxeBuilder({ page }).include("[data-ui~='bin-page']").analyze()
   expect(results.violations, violationText(results.violations)).toEqual([])
 }
 

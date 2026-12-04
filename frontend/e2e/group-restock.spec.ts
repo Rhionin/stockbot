@@ -132,6 +132,6 @@ test('favor variety and don\'t restock on a phone', async ({ page, request }) =>
   await expect(page.getByRole('heading', { name: 'Not restocked' })).toBeVisible()
   await shot(page, 'after-variety-dark-390.png')
 
-  const violations = await new AxeBuilder({ page }).include('.bin-page').analyze()
+  const violations = await new AxeBuilder({ page }).include("[data-ui~='bin-page']").analyze()
   expect(violations.violations).toEqual([])
 })

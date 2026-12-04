@@ -56,6 +56,9 @@ function themeStyleSheet(): string {
     `@keyframes ui-loader-spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }`,
     `@keyframes ui-skeleton-fade { 0%, 100% { opacity: 0.4; } 50% { opacity: 1; } }`,
     `@media (prefers-reduced-motion: reduce) { [data-ui~='skeleton'] { animation: none !important; } }`,
+    // Mantine's row borders: under every row but the last in the body.
+    `[data-ui~='table'] tr { border-bottom: 1px solid var(--ui-table-border); }`,
+    `[data-ui~='table'] > tbody > tr:last-child { border-bottom: 0; }`,
   ].join('\n');
 }
 

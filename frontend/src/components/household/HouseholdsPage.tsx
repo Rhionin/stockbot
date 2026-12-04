@@ -178,7 +178,7 @@ export function HouseholdsPage() {
     <Stack webHook="household-page households-admin-page" gap="lg">
       <Title order={2}>Households</Title>
 
-      <Card withBorder padding="md" radius="md" webHook="household-card" role="region" aria-labelledby="your-households-heading">
+      <Card surface="paper" withBorder padding="md" radius="md" webHook="household-card" role="region" aria-labelledby="your-households-heading">
         <Title id="your-households-heading" order={3}>Your households</Title>
         {switchError !== '' && <Alert color="red" variant="light" role="alert" mt="sm">{switchError}</Alert>}
         {switchNotice !== '' && <Alert color="teal" variant="light" role="status" mt="sm">{switchNotice}</Alert>}
@@ -213,7 +213,7 @@ export function HouseholdsPage() {
         </ul>
       </Card>
 
-      <Card withBorder padding="md" radius="md" webHook="household-card" role="region" aria-labelledby="start-household-heading">
+      <Card surface="paper" withBorder padding="md" radius="md" webHook="household-card" role="region" aria-labelledby="start-household-heading">
         <Title id="start-household-heading" order={3}>Start a household</Title>
         <form aria-label="Start a household" onSubmit={(event) => { void startHousehold(event); }}>
           <Stack gap="sm" mt="sm">
@@ -248,6 +248,7 @@ export function HouseholdsPage() {
 
       {operator && (
         <Card
+          surface="paper"
           withBorder
           padding="md"
           radius="md"
@@ -313,7 +314,7 @@ export function HouseholdsPage() {
       )}
 
       {operator && (
-        <Card withBorder padding="md" radius="md" webHook="household-card" role="region" aria-labelledby="operator-invite-heading">
+        <Card surface="paper" withBorder padding="md" radius="md" webHook="household-card" role="region" aria-labelledby="operator-invite-heading">
           <Title id="operator-invite-heading" order={3}>Invite someone else to start a household</Title>
           <Text mt="sm">Create a one-time invite link to send to someone else so they can start their own household.</Text>
           <Button

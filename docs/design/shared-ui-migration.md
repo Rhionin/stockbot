@@ -38,6 +38,16 @@ React Native Web's `TextInput` does not forward `name` or `required`, and a brow
 - `Switch` is `role="switch"` with `onChange(checked)`; the whole row (track and label) toggles it.
 - `webHook`/`inputWebHook` give e2e tests and web-only CSS a stable `data-ui` name. The radio group, row, and label carry `radio-group`, `radio-row`, and `radio-label` themselves.
 
+## Layout primitives
+
+- `Table` renders a real `<table>` (`TableHead`, `TableBody`, `TableRow`, `TableHeader`, `TableCell`) with Mantine's spacing and row borders; the borders are CSS on `[data-ui~='table']`, so a page can turn rows into cards in a media query (`.shopping-entries`). `TableCell dataLabel` renders `data-label` for those card layouts. Native draws rows of views.
+- `Collapse expanded` hides its content (and `aria-hidden`s it) without unmounting; `keepMounted={false}` unmounts it. There is no height animation.
+- `SimpleGrid cols spacing` is CSS grid on the web and percentage-width rows on native. `Skeleton` is an `aria-hidden` placeholder that fades (not under reduced motion).
+- `Card` replaces Paper too: `surface="paper"` paints the body color (a Card sits a shade lighter in the dark scheme). `role` can be `listitem` or `region`.
+- `Button to="/path"` is a link (`<a href>`): a plain click moves through the app's router, a modified click is left to the browser, and a disabled link does nothing. Pressable supplies its own `onClick`, so the link listens on the element itself (`useDomEvent`).
+- `Button busy` refuses presses and sets `aria-busy` and `data-busy` without the disabled look (Mantine's `data-loading` with a custom label). The label carries `data-ui-label`, so a page can let it wrap (`.shopping-toolbar` on a phone) and a test can measure it. The button's own `color` is its ink, so `currentColor` children and contrast probes read it.
+- A `Loader` without an `aria-label` is decorative (`aria-hidden`); with one it is a `progressbar`.
+
 ## Parity gate
 
 `frontend/shared-ui-parity.html` is a dev-only page (Vite builds `index.html` alone, so it never ships). It renders every Mantine usage the primitives replace next to its replacement, under the real theme. `frontend/e2e/shared-ui-parity.spec.ts` compares each pair in both schemes: the text runs (position, size, font, color), painted boxes (including Mantine's `::before`/`::after` paint), pixels, hover color, the keyboard focus ring, and keyboard activation. Add a case to `src/sharedUi/parity/cases.tsx` whenever a primitive gains a prop or a migrated component composes them in a new way.
@@ -97,6 +107,12 @@ React Native Web's `TextInput` does not forward `name` or `required`, and a brow
 | `household/HouseholdSwitcher`, `inventory/GroupSelectBar`, `inventory/ItemRow`, `shopping/ChangeAmountWithSkipConfirm` | Full |
 | `shopping/ShoppingListPage` | Its selects and number fields; the rest of the page is still Mantine |
 | `household/storeApp/KrogerAppSetupModal` | Its pickup/delivery segmented control; the rest of the dialog is still Mantine |
+| `shopping/ShoppingListPage`, `ProvisionButton`, `ProvisionResultPanel`, `TripBuyPicker` | Full; the toolbar grid, the entries table's phone and wide card layouts, and the result panel moved to `data-ui` hooks in `App.css` |
+| `inventory/InventoryPage`, `GroupRow`, `ItemInstanceList` | Full |
+| `groups/GroupDetailPage`, `BinMark`, `AddToGroup` | Full; the member menu is the shared `Menu` (`bin-member-menu`) |
+| `history/HistoryPage`, `LedgerPage` | Full |
+| `household/HouseholdsPage`, `HouseholdPage`, `deviceScannerShared`, `storeApp/StoreAppSection` | Full; the admin retry is `Button busy` |
+| `restock/CategoryPage`, `RestockSettings`, `diagnostics/DiagnosticsPage`, `settings/ScanAlertSetting`, `build/BuildStamp` | Full |
 
 ## Evidence (2026-12-02)
 
@@ -121,15 +137,22 @@ React Native Web's `TextInput` does not forward `name` or `required`, and a brow
 - Unit tests: 1,560 frontend tests pass, 10 new in `sharedUi/choiceControls.test.tsx` (number entry, refusal of letters, clamping on blur, arrow-key steps, select values and deselect, segmented-control keyboard focus, switch toggling and disabled).
 - e2e: households, group goal and page, group restock and suggestions, Kroger store app and v5.3 flows, product groups, shopping list and zero-for-trip, stage 1, and target editor specs pass locally (89 tests). `restock-targets`' theme test fails locally on master too, at its scanner-mode reset, before any migrated control is touched.
 
+## Evidence (2026-12-04, layout primitives and 21 screens)
+
+- Parity spec: 9 tests pass in both schemes, with new cases for the table and Paper as `Card surface="paper"`. Mantine's `SimpleGrid` (it injects a `<style>` element) and `Skeleton` (painted with pseudo-elements) do not line up structurally, so `sharedUi/layoutPrimitives.test.tsx` covers them instead.
+- Unit tests: all frontend tests pass, 11 new in `sharedUi/layoutPrimitives.test.tsx` (collapse hiding and unmounting, table semantics and `data-label`, skeleton, grid columns, decorative loader, link navigation, modified and disabled clicks, busy refusal, the label hook).
+- e2e: shopping export result, theme layout (toolbar stacking at 320 and 359 px with 125% text), contrast, admin households, stage 1, group page and suggestions, group restock, inventory shelf, Kroger store app and v5.3, product groups, diagnostics, build footer, and parity pass locally. `restock-targets`' theme test still fails locally on master too.
+- A bug the unit tests caught: the first `Button to` passed `onClick` through Pressable, which replaced it, so a link did a full page load instead of moving through the router.
+
 ## Known gaps
 
 - Not yet on device: native rendering is type-checked (`frontend/tsconfig.native.json`, part of `npx tsc -b`, resolves each primitive to its native twin), not run. `sharedUi/colorLiteralRatchet.test.ts` keeps hex and `rgba()` literals out of `ui/`. The Android shell is a later, separate decision (ADR-004).
-- Primitives still missing for the next slices: tabs, table, collapse, paper, simple grid, skeleton, avatar, fieldset, and a searchable combobox (`ScanEntryCard`, `FlaggedEntryResolver`). `AppMenu` waits for the shell (burger and indicator).
+- Still on Mantine: the scan queue (`ScanQueuePage`, `ScanSessionCard`, `ScanEntryCard`, `FlaggedEntryResolver`, `CameraScanner`), `KrogerAppSetupModal`, and the shell (`App`, `AppMenu`, `ServerNoticeBanner`, `main.tsx`'s `MantineProvider`). Primitives still missing for them: tabs, avatar, fieldset, and a searchable combobox. `AppMenu` waits for the shell (burger and indicator).
 - The household switcher was a Mantine dropdown and is now a native select: the e2e check that a long name is cut off measures the name against the field instead of reading `scrollWidth`, which a select does not report.
 - The sign-in pages' shells (`main`, card, logo, gradient) are still web CSS; Android needs its own container around the shared form.
 - Native stand-ins: the password toggle shows the words Show/Hide on native, and the radio dot is a view. An icon choice belongs with the Android shell decision.
 - Three Mantine quirks were dropped on purpose: the password field now takes the same focus border as every other field in the dark scheme, the invite page's password toggle is the standard size (24px, not 28px), and a focused field with an error stays red.
 - On the web, `Button` sets the DOM `disabled` attribute itself and reads its latest props when pressed. react-native-web updates Pressable's press handler in a passive effect, which dropped a retry click that landed right after the button re-enabled (`offlineNotice.test.tsx` caught it).
 - Shared buttons render the label inside a `div` (React Native `Text`); Mantine used `span`s. Browsers and screen readers treat them the same.
-- `KrogerAppSetupModal` is the one dialog left on Mantine; its segmented control is shared, the rest waits for collapse.
+- `KrogerAppSetupModal` is the one dialog left on Mantine; its segmented control is shared. Collapse now exists, so it is next with the scan queue.
 - The shared modal's close button is named ("Close"); Mantine's header close button had no name. Tests that pick a "Close" button in a dialog with a second Close action take the last one.
