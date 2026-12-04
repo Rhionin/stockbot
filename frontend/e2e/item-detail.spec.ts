@@ -356,15 +356,16 @@ test.describe.serial('item detail sheet and list view', () => {
     await expect(page.getByRole('checkbox')).toHaveCount(0)
   })
 
-  test('spec 29: Back from History opened in the sheet reopens the sheet', async ({ page }) => {
+  test('spec 29: History is inline and Back returns to the list', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await page.goto('/inventory')
     await page.getByRole('button', { name: 'Details for Synth detail 04' }).click()
     const dialog = page.getByRole('dialog', { name: 'Synth detail 04' })
-    await dialog.getByRole('link', { name: 'History' }).click()
-    await page.goBack()
-    await expect(page.getByRole('dialog', { name: 'Synth detail 04' })).toBeVisible()
+    await expect(dialog.getByRole('heading', { name: 'History', exact: true })).toBeVisible()
     await expect(page).toHaveURL(/item=/)
+    await page.goBack()
+    await expect(dialog).toHaveCount(0)
+    await expect(page).toHaveURL(/\/inventory$/)
   })
 
   test('spec 11 and spec 14: a long name wraps at 320 and the edit block does not jump', async ({ page }) => {
