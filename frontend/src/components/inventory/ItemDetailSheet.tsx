@@ -228,7 +228,11 @@ export function ItemDetailSheet({
                       onEdit={onEditTarget}
                       onUseBroader={onUseBroader}
                       onOpen={restockItem.level === 'category' && restockItem.categories[0]
-                        ? () => onOpenCategory(restockItem.categories.find((entry) => entry.name === restockItem.levelName)?.id ?? restockItem.categories[0].id)
+                        ? () => {
+                          const match = restockItem.categories.find((entry) => entry.name === restockItem.levelName);
+                          const categoryId = match?.id ?? restockItem.categories[0]?.id;
+                          if (categoryId) onOpenCategory(categoryId);
+                        }
                         : undefined}
                     />
                   ) : (
@@ -268,7 +272,7 @@ export function ItemDetailSheet({
               </div>
               <ProductEditor
                 productId={item.item.productId}
-                group={groupId && groupName ? { id: groupId, name: groupName } : null}
+                group={null}
                 onSaved={onQuietSaved}
               />
               {loadError !== '' && <Alert color="red">{loadError}</Alert>}

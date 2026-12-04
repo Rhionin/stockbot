@@ -10,6 +10,7 @@ import type { AuthSession } from '@stockbot/shared/contract';
 import type { InventoryItem } from '@stockbot/shared/types';
 import { HouseholdSessionContext } from '../auth/householdSession';
 import type { HouseholdSessionValue } from '../auth/householdSession';
+import { syntheticGroup } from '../groups/syntheticGroup';
 import { GroupRow } from './GroupRow';
 import { InventoryPage } from './InventoryPage';
 import { ItemDetailSheet } from './ItemDetailSheet';
@@ -94,9 +95,10 @@ function installFetch(items: InventoryItem[], options?: { restockMonths?: number
       return Promise.resolve(json(restockFor(items[0].item.id, items[0].item.product.name, options.restockMonths)));
     }
     const product = url.match(/^\/api\/products\/product-(.+)$/);
-    if (product) {
-      const item = items.find((entry) => entry.item.id === product[1]);
-      return Promise.resolve(json(productBody(product[1], item?.item.product.name ?? 'Gone')));
+    if (product?.[1]) {
+      const productId = product[1];
+      const item = items.find((entry) => entry.item.id === productId);
+      return Promise.resolve(json(productBody(productId, item?.item.product.name ?? 'Gone')));
     }
     if (/\/instances$/.test(url)) return Promise.resolve(json([]));
     if (url === '/api/settings/supply') return Promise.resolve(json({ months: 3, opening: false, wipePhrase: 'WIPE INVENTORY' }));
@@ -154,14 +156,11 @@ function renderInventoryRouter(path: string) {
 const groupRow = (withItem: boolean): ShelfGroupRow => ({
   kind: 'group',
   id: 'group-1',
-    group: {
-    id: 'group-1',
-    name: 'Beans',
-    rule: 'same_as_ran_out',
-    ruleConfirmed: true,
-    members: [],
-    runningLow: false,
-  },
+    group: syntheticGroup({
+      id: 'group-1',
+      name: 'Beans',
+      ruleConfirmed: true,
+    }),
   members: [{
     productId: 'product-loose',
     name: 'Loose beans',
@@ -175,6 +174,7 @@ const groupRow = (withItem: boolean): ShelfGroupRow => ({
   rulePill: null,
   pinLabel: '',
   meter: { now: 0, max: 1, text: '0' },
+  goalWarning: null,
 });
 
 beforeEach(() => {

@@ -204,7 +204,7 @@ describe('InventoryPage', () => {
     render(<MantineProvider env="test"><MemoryRouter><InventoryPage /></MemoryRouter></MantineProvider>);
     await screen.findByText('Sourdough');
 
-    const eventSource = FakeEventSource.instances[0];
+    const eventSource = FakeEventSource.instances[0]!;
     expect(eventSource.url).toBe('/api/events');
     expect(eventSource.hasListener('error')).toBe(true);
 
@@ -223,7 +223,7 @@ describe('InventoryPage', () => {
     render(<MantineProvider env="test"><MemoryRouter><InventoryPage /></MemoryRouter></MantineProvider>);
     await screen.findByText('Sourdough');
 
-    const eventSource = FakeEventSource.instances[0];
+    const eventSource = FakeEventSource.instances[0]!;
     eventSource.dispatch('error', {});
 
     expect(screen.getByText('Sourdough')).toBeInTheDocument();
@@ -258,7 +258,7 @@ describe('InventoryPage', () => {
     const { unmount } = render(<MantineProvider env="test"><MemoryRouter><InventoryPage /></MemoryRouter></MantineProvider>);
     await screen.findByText('Your inventory is empty.');
 
-    const eventSource = FakeEventSource.instances[0];
+    const eventSource = FakeEventSource.instances[0]!;
     expect(eventSource.closed).toBe(false);
 
     unmount();
@@ -659,8 +659,8 @@ describe('InventoryPage', () => {
       'item-b': { kind: 'months', value: 2 },
     };
     const snapshot = () => restockSnapshot([
-      restockItem('item-a', 'Synth item 27', targets['item-a']),
-      restockItem('item-b', 'Synth item 28', targets['item-b']),
+      restockItem('item-a', 'Synth item 27', targets['item-a']!),
+      restockItem('item-b', 'Synth item 28', targets['item-b']!),
     ]);
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
