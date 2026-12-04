@@ -84,6 +84,13 @@ fn failed_acknowledgment_yields_with_both_scans_still_durable() {
         };
         controller.on_barcode_line("4012", false, 100);
         assert_eq!(controller.ui_screen(), UiScreen::SStorageUnavailable);
+        controller.tick(101);
+        controller.tick(5000);
+        assert_eq!(
+            client_state.borrow().http_log.len(),
+            1,
+            "storage retry must yield for five seconds"
+        );
     }
     assert_eq!(client_state.borrow().http_log.len(), 1);
     assert_eq!(ring.count(), 2);
