@@ -210,7 +210,7 @@ async function assertShortHouseholdHugsText(page: Page, householdName: string) {
   const metrics = await page.evaluate(() => {
     const switchButton = document.querySelector('.app-header .household-switch-name') as HTMLElement | null
     const text = document.querySelector('.app-header .household-switch-name-text') as HTMLElement | null
-    const wordmark = document.querySelector('.app-header-wordmark') as HTMLElement | null
+    const wordmark = document.querySelector("[data-ui~='app-header-wordmark']") as HTMLElement | null
     if (!switchButton || !text || !wordmark) return null
     const buttonStyle = getComputedStyle(switchButton)
     const textStyle = getComputedStyle(text)

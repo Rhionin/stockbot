@@ -23,6 +23,7 @@ function stubSystemScheme(initiallyDark: boolean) {
 
 afterEach(() => {
   document.documentElement.removeAttribute('data-mantine-color-scheme');
+  window.localStorage.removeItem('mantine-color-scheme-value');
 });
 
 describe('followSystemColorScheme', () => {
@@ -44,6 +45,17 @@ describe('followSystemColorScheme', () => {
     expect(document.documentElement).toHaveAttribute('data-mantine-color-scheme', 'light');
     stop();
     system.set(true);
+    expect(document.documentElement).toHaveAttribute('data-mantine-color-scheme', 'light');
+  });
+
+  it('lets a stored light or dark choice win over the system, and ignores anything else', () => {
+    stubSystemScheme(false);
+    window.localStorage.setItem('mantine-color-scheme-value', 'dark');
+    const stop = followSystemColorScheme();
+    expect(document.documentElement).toHaveAttribute('data-mantine-color-scheme', 'dark');
+    stop();
+    window.localStorage.setItem('mantine-color-scheme-value', 'auto');
+    followSystemColorScheme()();
     expect(document.documentElement).toHaveAttribute('data-mantine-color-scheme', 'light');
   });
 });
