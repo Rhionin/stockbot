@@ -825,8 +825,17 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
 
             if scan_delivery_status_should_ack(&parsed.status) {
                 self.apply_retry_outcome(Op::Flush, Outcome::Ok, None, now_ms);
-                self.ring
-                    .acknowledge(&c_str_from_fixed(&record.client_scan_id));
+                if !self
+                    .ring
+                    .acknowledge(&c_str_from_fixed(&record.client_scan_id))
+                {
+                    self.last_scan.barcode = barcode.to_owned();
+                    self.ui_screen = UiScreen::SStorageUnavailable;
+                    self.transient_until_ms = now_ms + BUFFER_REFUSAL_TRANSIENT_MS;
+                    self.play(AudioCue::TripleErrorBuzz);
+                    self.render(now_ms);
+                    return false;
+                }
             } else {
                 self.apply_retry_outcome(Op::Flush, Outcome::Reachable4xx, None, now_ms);
                 break;
