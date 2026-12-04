@@ -49,7 +49,7 @@ Playwright MCP is the `playwright` server in `.cursor/mcp.json`. The server comm
 
 ## Frontend Node version
 
-The frontend requires Node.js 24. `frontend/.nvmrc` pins `24`. Vitest crashes under Node 20 (jsdom/undici). `frontend/package.json` sets `"engines": { "node": ">=24" }` and `frontend/.npmrc` sets `engine-strict=true`, so `npm ci` on an older Node fails immediately.
+The frontend requires Node.js 26. `frontend/.nvmrc` pins `26`. Vitest crashes under Node 20 (jsdom/undici). `frontend/package.json` sets `"engines": { "node": ">=26" }` and `frontend/.npmrc` sets `engine-strict=true`, so `npm ci` on an older Node fails immediately.
 
 Checks from `frontend/`: `npm ci` installs dependencies, then `npm test` (`vitest --run`), `npm run lint` and `npm run typecheck`.
 

@@ -395,7 +395,7 @@ fn go_test_signature_raw_length_not_64_rejected() {
 
     for extra in [1usize, 2] {
         let mut extended = raw64.clone();
-        extended.extend(std::iter::repeat(0u8).take(extra));
+        extended.extend(std::iter::repeat_n(0u8, extra));
         assert_eq!(extended.len(), 64 + extra);
         let sig_b64 = STANDARD.encode(&extended);
         let err = verify_canonical(canonical, &sig_b64, &v.fields.key_id, &table).unwrap_err();

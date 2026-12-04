@@ -1,6 +1,6 @@
 fn main() {
     if std::env::var("IDF_PATH").is_err() {
-        let version = std::env::var("ESP_IDF_VERSION").unwrap_or_else(|_| "v5.3.2".to_string());
+        let version = std::env::var("ESP_IDF_VERSION").unwrap_or_else(|_| "v5.3.6".to_string());
         if let Some(idf_path) = idf_path_from_espressif(&version) {
             std::env::set_var("IDF_PATH", &idf_path);
         }

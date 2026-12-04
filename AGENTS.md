@@ -3,7 +3,7 @@
 This file holds the agent instructions every task needs, for every harness; `CLAUDE.md` only imports it. Guidance for one part of the repo lives in that folder's `AGENTS.md`, which loads when you work there (Claude Code reads it through the folder's `CLAUDE.md` import):
 
 - `internal/AGENTS.md`: Go handler tests, test databases, data-access naming.
-- `frontend/AGENTS.md`: UI work and the React Native migration, running the app for Playwright, Node 24. `ui/` points there too.
+- `frontend/AGENTS.md`: UI work and the React Native migration, running the app for Playwright, Node 26. `ui/` points there too.
 
 Put new guidance in the narrowest of these files that covers it, not in harness-specific files.
 

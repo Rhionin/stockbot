@@ -596,20 +596,22 @@ pub fn build_display_model(in_val: &DisplayModelInput) -> DisplayBands {
             } else {
                 style_band1(&mut out, "#F59E0B", 0x2104);
             }
-            if in_val.vbus_present && in_val.battery_pct.is_some() {
-                let pct = in_val.battery_pct.unwrap();
-                out.band2_line1 = format!("Charging {pct}%");
-                out.band3 = "Hands-free ready".to_string();
-                out.audio = AudioCue::DockTick;
-            } else {
-                out.band2_line1 = "Put me back on".to_string();
-                out.band2_line2 = "the dock to charge".to_string();
-                out.band3 = if let Some(pct) = in_val.battery_pct {
-                    format!("Battery {pct}%")
-                } else {
-                    "Battery: no reading".to_string()
-                };
-                out.audio = AudioCue::OffDockChirp;
+            match in_val.battery_pct {
+                Some(pct) if in_val.vbus_present => {
+                    out.band2_line1 = format!("Charging {pct}%");
+                    out.band3 = "Hands-free ready".to_string();
+                    out.audio = AudioCue::DockTick;
+                }
+                battery_pct => {
+                    out.band2_line1 = "Put me back on".to_string();
+                    out.band2_line2 = "the dock to charge".to_string();
+                    out.band3 = if let Some(pct) = battery_pct {
+                        format!("Battery {pct}%")
+                    } else {
+                        "Battery: no reading".to_string()
+                    };
+                    out.audio = AudioCue::OffDockChirp;
+                }
             }
             return out;
         }
