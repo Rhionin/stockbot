@@ -108,7 +108,7 @@ export function NumberInput({
     if (!pattern.test(cleaned)) return;
     if (!negative && cleaned.startsWith('-')) return;
     if (decimalScale !== undefined && cleaned.includes('.')) {
-      const [whole, fraction] = cleaned.split('.');
+      const [whole = '', fraction = ''] = cleaned.split('.');
       if (decimalScale === 0) cleaned = whole;
       else cleaned = `${whole}.${fraction.slice(0, decimalScale)}`;
     }
