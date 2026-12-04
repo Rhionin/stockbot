@@ -1,11 +1,13 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -209,15 +211,55 @@ func Test835CrossHouseholdItemPageFields(t *testing.T) {
 		t.Fatalf("alder group members = %+v", groupBody.Members)
 	}
 	assertNoLeak(t, alderGroup, fx.Birch)
+}
 
-	req := httptest.NewRequest(http.MethodGet, "/api/items/item-birch-835/history", nil)
-	stampHousehold(t, req, fx.Alder)
-	rec := httptest.NewRecorder()
-	fx.Handler.ServeHTTP(rec, req)
-	if rec.Code != http.StatusNotFound {
-		t.Fatalf("foreign item history status %d body %s", rec.Code, rec.Body.Bytes())
+// Test835ForeignHouseholdAdditiveFieldsReturnNotFound proves household A cannot
+// read household B's item, group, or history resources that carry #835 fields,
+// and that the ledger never exposes B's itemId or productId to A.
+func Test835ForeignHouseholdAdditiveFieldsReturnNotFound(t *testing.T) {
+	fx := newTwoHouseholds(t)
+	const (
+		birchItemID  = "item-birch-835"
+		birchGroupID = "group-birch-835"
+		birchMoveID  = "move-birch-835"
+	)
+	seed835HouseholdItemPage(t, fx, fx.Alder, "item-alder-835", "group-alder-835", "move-alder-835")
+	seed835HouseholdItemPage(t, fx, fx.Birch, birchItemID, birchGroupID, birchMoveID)
+	if _, err := fx.DB.Exec(`UPDATE items SET shelved = 1 WHERE id = ? AND household_id = ?`, birchItemID, fx.Birch.ID); err != nil {
+		t.Fatal(err)
 	}
-	assertNoLeak(t, rec.Body.Bytes(), fx.Birch)
+
+	for _, path := range []string{
+		"/api/items/" + birchItemID + "/history",
+		"/api/groups/" + birchGroupID,
+		"/api/groups/" + birchGroupID + "/history",
+	} {
+		t.Run(path, func(t *testing.T) {
+			body := householdGET(t, fx, fx.Alder, path, http.StatusNotFound)
+			assert835NotFoundEnvelope(t, body)
+			assertNo835ForeignFieldLeak(t, body, fx.Birch, birchItemID, birchGroupID, birchMoveID)
+		})
+	}
+
+	ledger := householdGET(t, fx, fx.Alder, "/api/history", http.StatusOK)
+	var ledgerBody struct {
+		Moves []struct {
+			ItemID    string `json:"itemId"`
+			ProductID string `json:"productId"`
+		} `json:"moves"`
+	}
+	if err := json.Unmarshal(ledger, &ledgerBody); err != nil {
+		t.Fatal(err)
+	}
+	for _, move := range ledgerBody.Moves {
+		if move.ItemID == birchItemID || move.ProductID == fx.Birch.ProductID || move.ItemID == "item-alder-835" && move.ProductID == fx.Birch.ProductID {
+			t.Fatalf("alder ledger leaked birch additive fields: %+v", move)
+		}
+	}
+	if bytes.Contains(ledger, []byte(birchItemID)) || bytes.Contains(ledger, []byte(fx.Birch.ProductID)) {
+		t.Fatalf("alder ledger body contains birch ids: %s", ledger)
+	}
+	assertNoLeak(t, ledger, fx.Birch)
 }
 
 func seed835HouseholdItemPage(t *testing.T, fx *twoHouseholds, h fixtureHousehold, itemID, groupID, moveID string) {
@@ -249,12 +291,40 @@ func seed835HouseholdItemPage(t *testing.T, fx *twoHouseholds, h fixtureHousehol
 
 func getJSONForHousehold(t *testing.T, fx *twoHouseholds, h fixtureHousehold, path string) []byte {
 	t.Helper()
+	return householdGET(t, fx, h, path, http.StatusOK)
+}
+
+func householdGET(t *testing.T, fx *twoHouseholds, h fixtureHousehold, path string, want int) []byte {
+	t.Helper()
 	req := httptest.NewRequest(http.MethodGet, path, nil)
 	stampHousehold(t, req, h)
 	rec := httptest.NewRecorder()
 	fx.Handler.ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK && rec.Code != http.StatusNotFound {
-		t.Fatalf("%s as %s: status %d body %s", path, h.Name, rec.Code, rec.Body.Bytes())
+	if rec.Code != want {
+		t.Fatalf("%s as %s: status %d want %d body %s", path, h.Name, rec.Code, want, rec.Body.Bytes())
 	}
 	return rec.Body.Bytes()
+}
+
+func assert835NotFoundEnvelope(t *testing.T, body []byte) {
+	t.Helper()
+	var errBody struct {
+		Code string `json:"code"`
+	}
+	if err := json.Unmarshal(body, &errBody); err != nil {
+		t.Fatalf("not_found body: %v (%s)", err, body)
+	}
+	if errBody.Code != "not_found" {
+		t.Fatalf("code = %q body %s", errBody.Code, body)
+	}
+}
+
+func assertNo835ForeignFieldLeak(t *testing.T, body []byte, other fixtureHousehold, itemID, groupID, moveID string) {
+	t.Helper()
+	assertNoLeak(t, body, other)
+	for _, forbidden := range []string{itemID, groupID, moveID, other.ProductID, `"itemId"`, `"productId"`, `"shelved"`} {
+		if strings.Contains(string(body), forbidden) {
+			t.Fatalf("response leaks foreign additive field data %q: %s", forbidden, body)
+		}
+	}
 }
