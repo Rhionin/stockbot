@@ -55,6 +55,15 @@ export const SCHEME_VARS = {
   // Mantine's Tooltip: dark on light pages, light on dark ones.
   '--ui-tooltip-bg': { light: 'var(--mantine-color-gray-9)', dark: 'var(--mantine-color-gray-2)' },
   '--ui-tooltip-color': { light: 'var(--mantine-color-white)', dark: 'var(--mantine-color-black)' },
+  // Mantine's SegmentedControl track, its raised active segment, and the idle label.
+  '--ui-segmented-bg': { light: 'var(--mantine-color-gray-1)', dark: 'var(--mantine-color-dark-8)' },
+  '--ui-segmented-active': { light: 'var(--mantine-color-white)', dark: 'var(--mantine-color-dark-5)' },
+  '--ui-segmented-label': { light: 'var(--mantine-color-gray-7)', dark: 'var(--mantine-color-dark-1)' },
+  // Mantine's Switch track when off, and Table's row borders and striped/hover rows.
+  '--ui-switch-track': { light: 'var(--mantine-color-gray-2)', dark: 'var(--mantine-color-dark-5)' },
+  '--ui-table-border': { light: 'var(--mantine-color-gray-3)', dark: 'var(--mantine-color-dark-4)' },
+  '--ui-table-hover': { light: 'var(--mantine-color-gray-1)', dark: 'var(--mantine-color-dark-5)' },
+  '--ui-skeleton': { light: 'var(--mantine-color-gray-3)', dark: 'var(--mantine-color-dark-4)' },
 } as const;
 
 export const COLOR_VARS = [

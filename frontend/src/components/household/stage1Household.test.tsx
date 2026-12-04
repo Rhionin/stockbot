@@ -372,8 +372,7 @@ describe('household management', () => {
       return Promise.reject(new Error(url));
     }));
     renderStage(<HouseholdSwitcher />, session('owner'), replaceAuth);
-    fireEvent.click(screen.getByRole('combobox', { name: 'Household' }));
-    fireEvent.click(await screen.findByRole('option', { name: 'Cabin' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Household' }), { target: { value: 'hh-2' } });
     await waitFor(() => expect(replaceAuth).toHaveBeenCalledWith(expect.objectContaining({ activeHouseholdId: 'hh-2' })));
   });
 
@@ -381,7 +380,7 @@ describe('household management', () => {
     renderStage(<HouseholdSwitcher />, session('owner'));
     const combobox = screen.getByRole('combobox', { name: 'Household' });
     expect(combobox).toHaveAccessibleName('Household');
-    expect(combobox).toHaveValue('Pantry');
+    expect(combobox).toHaveDisplayValue('Pantry');
     expect(combobox).not.toHaveAttribute('aria-valuetext');
   });
 
@@ -406,8 +405,7 @@ describe('household management', () => {
 
   it('navigates to other households from the multi-household switcher', async () => {
     renderStageRoutes(<HouseholdSwitcher />, session('owner'));
-    fireEvent.click(screen.getByRole('combobox', { name: 'Household' }));
-    fireEvent.click(await screen.findByRole('option', { name: 'Other households…' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Household' }), { target: { value: '__other_households__' } });
     expect(await screen.findByRole('heading', { name: 'Your households' })).toBeVisible();
   });
 

@@ -1,5 +1,5 @@
-import { type KeyboardEvent, type ReactNode, type Ref, useEffect, useId, useRef, useState } from 'react';
-import { Button, Group, NumberInput, Stack, Text } from '@mantine/core';
+import { type ReactNode, type Ref, useEffect, useId, useRef, useState } from 'react';
+import { Button, Group, NumberInput, Stack, Text, type TextInputHandle } from '@stockbot/ui/primitives';
 import type { GroupGoalBlocker, GroupTarget, ProductGroup } from '@stockbot/shared/types';
 import { ApiError } from '../../api/client';
 import {
@@ -64,7 +64,7 @@ export function GroupGoalEditor({
   const [saving, setSaving] = useState(false);
   const [amountBlockers, setAmountBlockers] = useState<GroupGoalBlocker[]>(group.amountBlockers ?? []);
   const [amountForcedUnavailable, setAmountForcedUnavailable] = useState(false);
-  const fieldRef = useRef<HTMLInputElement>(null);
+  const fieldRef = useRef<TextInputHandle>(null);
   const legendId = useId();
 
   useEffect(() => {
@@ -162,7 +162,7 @@ export function GroupGoalEditor({
     >
       <fieldset className="group-goal-fieldset">
         <legend id={legendId} className="seesaw-caption">{groupGoalCopy.e0}</legend>
-        <Stack gap="md" role="radiogroup" aria-labelledby={legendId}>
+        <div className="group-goal-kinds" role="radiogroup" aria-labelledby={legendId}>
           <KindChoice
             name="goal-kind"
             value="items"
@@ -216,25 +216,24 @@ export function GroupGoalEditor({
             onSelect={() => pickKind('amount')}
           >
             {!amountAvailable && (
-              <Stack gap="xs" className="group-goal-blockers" mt="xs">
+              <Stack gap="xs" webHook="group-goal-blockers" mt="xs">
                 <Text size="sm">{amountUnavailableHeadline(blockers, noMembers)}</Text>
                 {blockers.map((row) => (
                   <div key={row.productId} className="group-goal-blocker-row">
                     <Text size="sm">{blockerLine(row)}</Text>
                     {onFixSize && (
                       <Button
-                        type="button"
                         size="compact-sm"
-                        className="group-goal-fix"
+                        webHook="group-goal-fix"
                         aria-label={row.reason === 'size_missing' ? b4A11y(row.name) : b5A11y(row.name)}
-                        onClick={() => onFixSize(row.productId)}
+                        onPress={() => onFixSize(row.productId)}
                       >
                         {row.reason === 'size_missing' ? b4Label : b5Label}
                       </Button>
                     )}
                   </div>
                 ))}
-                <Button type="button" variant="subtle" className="group-goal-fix" onClick={() => pickKind('items')}>
+                <Button variant="subtle" webHook="group-goal-fix" onPress={() => pickKind('items')}>
                   {groupGoalCopy.b6}
                 </Button>
               </Stack>
@@ -253,23 +252,23 @@ export function GroupGoalEditor({
               />
             )}
           </KindChoice>
-        </Stack>
+        </div>
       </fieldset>
-      <Group className="seesaw-actions group-goal-actions" gap="sm" mt="md">
-        <Button type="submit" size="sm" loading={saving} aria-busy={saving}>
+      <Group webHook="seesaw-actions group-goal-actions" gap="sm" style={{ marginTop: 16 }}>
+        <Button submit size="sm" loading={saving} aria-busy={saving}>
           {groupGoalCopy.save}
         </Button>
-        <Button type="button" size="sm" variant="default" disabled={saving} onClick={onCancel}>
+        <Button size="sm" variant="default" disabled={saving} onPress={onCancel}>
           {groupGoalCopy.cancel}
         </Button>
         {showConflictRefresh && (
-          <Button type="button" size="sm" variant="light" onClick={() => void refreshAfterConflict()}>
+          <Button size="sm" variant="light" onPress={() => void refreshAfterConflict()}>
             {groupGoalCopy.e9}
           </Button>
         )}
       </Group>
       {saveError !== '' && (
-        <Text className="seesaw-error group-goal-save-error" size="sm" c="red" role="alert">
+        <Text webHook="seesaw-error group-goal-save-error" size="sm" c="red" role="alert">
           {saveError}
         </Text>
       )}
@@ -328,7 +327,7 @@ function ValueField({
   onCancel,
   onSave,
 }: {
-  ref?: Ref<HTMLInputElement>;
+  ref?: Ref<TextInputHandle>;
   label: string;
   suffix: string;
   inputMode: 'numeric' | 'decimal';
@@ -339,13 +338,13 @@ function ValueField({
   onSave: () => void;
 }) {
   const errorId = useId();
-  const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key === 'Escape') {
-      event.preventDefault();
+  const onKeyDown = (key: string, preventDefault: () => void) => {
+    if (key === 'Escape') {
+      preventDefault();
       onCancel();
     }
-    if (event.key === 'Enter') {
-      event.preventDefault();
+    if (key === 'Enter') {
+      preventDefault();
       onSave();
     }
   };
@@ -353,7 +352,8 @@ function ValueField({
     <div className="group-goal-field">
       <NumberInput
         ref={ref}
-        className="seesaw-editor"
+        webHook="seesaw-editor"
+        inputWebHook="seesaw-editor-input"
         aria-label={label}
         aria-invalid={error !== ''}
         aria-describedby={error !== '' ? errorId : undefined}

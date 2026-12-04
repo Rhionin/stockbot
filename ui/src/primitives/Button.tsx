@@ -44,6 +44,7 @@ export interface ButtonProps extends MarginProps {
   'aria-expanded'?: boolean;
   'aria-controls'?: string;
   'aria-pressed'?: boolean;
+  'aria-busy'?: boolean;
   /** Takes focus when an enclosing Modal or Drawer opens (web: `data-autofocus`). */
   autoFocus?: boolean;
   style?: StyleProp<ViewStyle>;
@@ -75,6 +76,7 @@ export function Button({
   'aria-expanded': ariaExpanded,
   'aria-controls': ariaControls,
   'aria-pressed': ariaPressed,
+  'aria-busy': ariaBusy,
   autoFocus,
   ...margins
 }: ButtonProps) {
@@ -129,6 +131,7 @@ export function Button({
         'aria-describedby': ariaDescribedBy,
         'aria-controls': ariaControls,
         'aria-pressed': ariaPressed,
+        'aria-busy': ariaBusy,
       })}
       {...focusRingProps({ ui: webHook, uiVariant: variant, loading: loading ? '' : undefined, disabled: muted ? '' : undefined, autofocus: autoFocus ? '' : undefined })}
       onPress={press}

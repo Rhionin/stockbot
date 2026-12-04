@@ -390,18 +390,19 @@
   color: var(--bin-muted);
 }
 
-.seesaw-editor {
+[data-ui~='seesaw-editor'] {
   width: 6.5rem;
 }
 
-.seesaw-editor .mantine-NumberInput-input {
-  min-height: 2.75rem;
-  font-weight: 650;
+/* The shared field paints its size and weight inline. */
+[data-ui~='seesaw-editor-input'] {
+  min-height: 2.75rem !important;
+  font-weight: 650 !important;
 }
 
 .seesaw-unknown,
 .seesaw-hint,
-.seesaw-error {
+[data-ui~='seesaw-error'] {
   margin: var(--mantine-spacing-sm) 0 0;
 }
 
@@ -417,15 +418,19 @@
   text-align: right;
 }
 
-.seesaw-actions {
+[data-ui~='seesaw-actions'] {
   margin-top: var(--mantine-spacing-sm);
 }
 
 .seesaw-pill:focus-visible,
-.seesaw-editor .mantine-NumberInput-input:focus-visible,
 .bin-icon-button:focus-visible,
 .rule-pill:focus-visible {
   outline: 2px solid var(--bin-focus);
+  outline-offset: 2px;
+}
+
+[data-ui~='seesaw-editor-input']:focus-visible {
+  outline: 2px solid var(--bin-focus) !important;
   outline-offset: 2px;
 }
 
@@ -498,7 +503,7 @@
 }
 
 
-.rule-choice-extra {
+[data-ui~='rule-choice-extra'] {
   margin-top: var(--mantine-spacing-xs);
   margin-left: calc(1.25rem + var(--mantine-spacing-sm));
 }
@@ -619,13 +624,13 @@
   color: var(--mantine-color-gray-3);
 }
 
-.rule-sheet {
+[data-ui~='rule-sheet'] {
   --mantine-color-dimmed: var(--mantine-color-gray-7);
   --mantine-color-text: var(--mantine-color-dark-9);
   color: var(--mantine-color-dark-9);
 }
 
-:where([data-mantine-color-scheme='dark']) .rule-sheet {
+:where([data-mantine-color-scheme='dark']) [data-ui~='rule-sheet'] {
   --mantine-color-dimmed: var(--mantine-color-gray-3);
   --mantine-color-text: var(--mantine-color-gray-0);
   color: var(--mantine-color-gray-0);
@@ -728,9 +733,15 @@
   justify-content: space-between;
 }
 
-.group-goal-editor .seesaw-actions .mantine-Button-root {
-  min-height: 2.75rem;
-  min-width: 2.75rem;
+.group-goal-kinds {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-md);
+}
+
+.group-goal-editor [data-ui~='seesaw-actions'] [data-ui-variant] {
+  min-height: 2.75rem !important;
+  min-width: 2.75rem !important;
 }
 
 .group-goal-status {
