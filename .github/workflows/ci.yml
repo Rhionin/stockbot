@@ -293,8 +293,14 @@ jobs:
       - name: Lint code
         run: npm run lint
 
+      # Shuffled so a test that only passes in file order fails on the pull
+      # request that adds it. The seed comes from the run id, so a rerun of the
+      # same run replays the same order.
       - name: Run tests
-        run: npx vitest --run --reporter=dot
+        run: |
+          seed=$((GITHUB_RUN_ID % 1000000))
+          echo "Shuffle seed: ${seed}"
+          npx vitest --run --reporter=dot --sequence.shuffle.files --sequence.shuffle.tests --sequence.seed="${seed}"
 
   # One server and one SQLite database per runner, so each shard keeps the
   # single-worker rule in playwright.config.ts. The required check is the

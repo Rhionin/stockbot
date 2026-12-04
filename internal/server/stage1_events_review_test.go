@@ -139,12 +139,12 @@ func TestAccountStreamsAreCappedPerSession(t *testing.T) {
 			cancel()
 		}
 	})
-	open := func(sessionID string) *httptest.ResponseRecorder {
+	open := func(sessionID string) *streamRecorder {
 		ctx, cancel := context.WithCancel(context.Background())
 		cancels = append(cancels, cancel)
 		req := httptest.NewRequest(http.MethodGet, "/api/events", nil)
 		req = req.WithContext(auth.WithPrincipal(ctx, auth.Principal{Kind: "account", UserID: "user-1", SessionID: sessionID, HouseholdID: "house-1"}))
-		rec := httptest.NewRecorder()
+		rec := newStreamRecorder()
 		go handler.Handle(rec, req)
 		return rec
 	}
@@ -186,8 +186,8 @@ func TestAccountStreamsAreCappedPerSession(t *testing.T) {
 	for streams.Live(other) < 1 && time.Now().Before(deadline) {
 		time.Sleep(5 * time.Millisecond)
 	}
-	if streams.Live(other) != 1 || second.Code == http.StatusTooManyRequests {
-		t.Fatalf("second session live %d status %d", streams.Live(other), second.Code)
+	if streams.Live(other) != 1 || second.Status() == http.StatusTooManyRequests {
+		t.Fatalf("second session live %d status %d", streams.Live(other), second.Status())
 	}
 }
 
