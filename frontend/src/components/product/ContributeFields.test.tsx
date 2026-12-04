@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { ContributeFields, type ContributeChoice } from './ContributeFields';
 
 beforeEach(() => {
@@ -30,9 +29,7 @@ const Harness = ({
   allowProductOptIn?: boolean;
   onChange: (choice: ContributeChoice) => void;
 }) => (
-  <MantineProvider theme={{ respectReducedMotion: true }}>
-    <ContributeFields allowProductOptIn={allowProductOptIn} onChange={onChange} />
-  </MantineProvider>
+  <ContributeFields allowProductOptIn={allowProductOptIn} onChange={onChange} />
 );
 
 describe('ContributeFields', () => {

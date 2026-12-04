@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
+import { ToastHost, cleanToasts } from '@stockbot/ui/primitives';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { lookup } from '@stockbot/shared/indexed';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
-import { notifications, Notifications } from '@mantine/notifications';
 import { SERVER_ERROR_FALLBACK } from '@stockbot/shared/contract';
 import { showUndo } from '../restock/undo';
 import { ScanQueuePage } from './ScanQueuePage';
@@ -1255,12 +1254,12 @@ const QueueOrLeft = ({ leaveRef }: { leaveRef: { current: () => void } }) => {
 describe('scan commit outcomes', () => {
   beforeEach(() => {
     FakeEventSource.instances = [];
-    notifications.clean();
+    cleanToasts();
     vi.stubGlobal('EventSource', FakeEventSource);
   });
 
   afterEach(() => {
-    notifications.clean();
+    cleanToasts();
     vi.unstubAllGlobals();
   });
 
@@ -1347,10 +1346,10 @@ describe('scan commit outcomes', () => {
 
     const leaveRef = { current: () => {} };
     render(
-      <MantineProvider>
-        <Notifications />
+      <>
+        <ToastHost />
         {row.action === 'batch-then-leave' ? <QueueOrLeft leaveRef={leaveRef} /> : <ScanQueuePage />}
-      </MantineProvider>,
+      </>,
     );
 
     const milkCard = row.cards
@@ -1573,7 +1572,7 @@ describe('scan commit outcomes', () => {
       if (row.toast !== undefined) {
         const leaves = screen.getAllByText(row.toast).filter((node) => node.childElementCount === 0);
         expect(leaves).toHaveLength(1);
-        expect(leaves[0]?.closest('.restock-toast')).not.toBeNull();
+        expect(leaves[0]?.closest("[data-ui~='restock-toast']")).not.toBeNull();
         expect(leaves[0]?.textContent).toBe(row.toast);
         for (const article of screen.queryAllByRole('article')) {
           expect(within(article).queryByText(row.toast)).not.toBeInTheDocument();
@@ -1720,7 +1719,7 @@ describe('scan commit outcomes', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+    render(<ScanQueuePage />);
     const milkCard = await screen.findByRole('article', { name: scanName('111') });
     const oatsCard = screen.getByRole('article', { name: scanName('222') });
     fireEvent.click(within(milkCard).getByRole('button', { name: 'Confirm' }));

@@ -445,7 +445,6 @@
     display: none !important;
   }
 
-  .mantine-Modal-overlay,
   [data-ui~=modal-overlay] {
     display: none !important;
   }
@@ -466,10 +465,10 @@
     visibility: hidden !important;
   }
 
-  .mantine-Modal-root,
-  .mantine-Modal-inner,
-  .mantine-Modal-content,
-  .mantine-Modal-body {
+  [data-ui~=modal-root],
+  [data-ui~=modal-inner],
+  [data-ui~=modal],
+  [data-ui~=modal-body] {
     position: static !important;
     transform: none !important;
     overflow: visible !important;

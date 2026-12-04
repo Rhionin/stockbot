@@ -1,5 +1,4 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OFFLINE_SENTENCE, notifyApiSuccess } from '@stockbot/shared/contract';
 import type { ProviderInfo } from '@stockbot/shared/types';
@@ -32,9 +31,7 @@ const renderPanel = (
   onChanged: () => void = () => undefined,
   extra: PanelProps = {},
 ) => render(
-  <MantineProvider>
-    <ProviderPanel providers={providers} onChanged={onChanged} {...extra} />
-  </MantineProvider>,
+  <ProviderPanel providers={providers} onChanged={onChanged} {...extra} />,
 );
 
 const expectCredentialsStayOffTheRow = () => {
@@ -123,10 +120,10 @@ describe('ProviderPanel', () => {
       provider: 'Kroger',
     }), { status: 502, headers: { 'Content-Type': 'application/json' } }))));
     render(
-      <MantineProvider>
+      <>
         <ServerNoticeBanner />
         <ProviderPanel providers={[provider({ connectionState: 'disconnected' })]} onChanged={() => undefined} />
-      </MantineProvider>,
+      </>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
     expect(await screen.findByText("Kroger isn't responding. Try again later.")).toBeVisible();

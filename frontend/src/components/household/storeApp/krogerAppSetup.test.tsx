@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { krogerAppCopy } from '@stockbot/shared/krogerAppCopy';
@@ -79,16 +78,14 @@ function renderSection(
     return Promise.reject(new Error(`${method} ${url}`));
   }));
   return render(
-    <MantineProvider env="test">
-      <MemoryRouter>
-        <StoreAppSection
-          householdId={householdId}
-          householdName="Pantry"
-          isAdmin={options.isAdmin ?? true}
-          linkedStoreName="Kroger"
-        />
-      </MemoryRouter>
-    </MantineProvider>,
+    <MemoryRouter>
+      <StoreAppSection
+        householdId={householdId}
+        householdName="Pantry"
+        isAdmin={options.isAdmin ?? true}
+        linkedStoreName="Kroger"
+      />
+    </MemoryRouter>,
   );
 }
 
@@ -193,17 +190,15 @@ describe('T44 wrong_keys on save', () => {
       return Promise.reject(new Error(`${method} ${url}`));
     }));
     render(
-      <MantineProvider env="test">
-        <KrogerAppSetupModal
-          opened
-          onClose={() => undefined}
-          householdId={householdId}
-          householdName="Pantry"
-          app={baseApp()}
-          initialStep={6}
-          onSaved={() => undefined}
-        />
-      </MantineProvider>,
+      <KrogerAppSetupModal
+        opened
+        onClose={() => undefined}
+        householdId={householdId}
+        householdName="Pantry"
+        app={baseApp()}
+        initialStep={6}
+        onSaved={() => undefined}
+      />,
     );
     fireEvent.change(screen.getByLabelText(/App ID/i), { target: { value: 'id123' } });
     fireEvent.change(screen.getByLabelText(/App secret/i), { target: { value: 'secret456' } });
@@ -321,11 +316,9 @@ describe('T56 test again menu', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
     render(
-      <MantineProvider env="test">
-        <MemoryRouter>
-          <StoreAppSection householdId="hh-1" householdName="Pantry" isAdmin linkedStoreName="Kroger" />
-        </MemoryRouter>
-      </MantineProvider>,
+      <MemoryRouter>
+        <StoreAppSection householdId="hh-1" householdName="Pantry" isAdmin linkedStoreName="Kroger" />
+      </MemoryRouter>,
     );
     fireEvent.click(await screen.findByRole('button', { name: krogerAppCopy.menuMore }));
     fireEvent.click(screen.getByRole('menuitem', { name: krogerAppCopy.menuTest }));
@@ -342,34 +335,30 @@ describe('T57 no web address blocks early steps only', () => {
 
   it('T57 still allows step 2 when redirectUri is missing', async () => {
     render(
-      <MantineProvider env="test">
-        <KrogerAppSetupModal
-          opened
-          onClose={() => undefined}
-          householdId="hh-1"
-          householdName="Pantry"
-          app={baseApp({ redirectUri: null })}
-          initialStep={2}
-          onSaved={() => undefined}
-        />
-      </MantineProvider>,
+      <KrogerAppSetupModal
+        opened
+        onClose={() => undefined}
+        householdId="hh-1"
+        householdName="Pantry"
+        app={baseApp({ redirectUri: null })}
+        initialStep={2}
+        onSaved={() => undefined}
+      />,
     );
     expect(screen.getByRole('button', { name: krogerAppCopy.next })).toBeEnabled();
   });
 
   it('T57 blocks step 3 next when redirectUri is missing', async () => {
     render(
-      <MantineProvider env="test">
-        <KrogerAppSetupModal
-          opened
-          onClose={() => undefined}
-          householdId="hh-1"
-          householdName="Pantry"
-          app={baseApp({ redirectUri: null })}
-          initialStep={3}
-          onSaved={() => undefined}
-        />
-      </MantineProvider>,
+      <KrogerAppSetupModal
+        opened
+        onClose={() => undefined}
+        householdId="hh-1"
+        householdName="Pantry"
+        app={baseApp({ redirectUri: null })}
+        initialStep={3}
+        onSaved={() => undefined}
+      />,
     );
     expect(screen.getByText(krogerAppCopy.errNoAddress)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: krogerAppCopy.next })).toBeDisabled();
@@ -380,9 +369,7 @@ describe('StoreLinkPreStepDialog', () => {
   it('offers setup or not now', () => {
     const onContinue = vi.fn();
     render(
-      <MantineProvider env="test">
-        <StoreLinkPreStepDialog opened onClose={() => undefined} onContinue={onContinue} />
-      </MantineProvider>,
+      <StoreLinkPreStepDialog opened onClose={() => undefined} onContinue={onContinue} />,
     );
     fireEvent.click(screen.getByRole('button', { name: krogerAppCopy.openSetup }));
     expect(onContinue).toHaveBeenCalledTimes(1);
@@ -412,17 +399,15 @@ describe('kroger app vitest mutants', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
     render(
-      <MantineProvider env="test">
-        <KrogerAppSetupModal
-          opened
-          onClose={() => undefined}
-          householdId={householdId}
-          householdName="Pantry"
-          app={baseApp()}
-          initialStep={6}
-          onSaved={() => undefined}
-        />
-      </MantineProvider>,
+      <KrogerAppSetupModal
+        opened
+        onClose={() => undefined}
+        householdId={householdId}
+        householdName="Pantry"
+        app={baseApp()}
+        initialStep={6}
+        onSaved={() => undefined}
+      />,
     );
     fireEvent.change(screen.getByLabelText(/App ID/i), { target: { value: 'abc' } });
     fireEvent.change(screen.getByLabelText(/App secret/i), { target: { value: 'def' } });
@@ -444,17 +429,15 @@ describe('kroger app vitest mutants', () => {
       return Promise.reject(new Error(url));
     }));
     render(
-      <MantineProvider env="test">
-        <KrogerAppSetupModal
-          opened
-          onClose={() => undefined}
-          householdId={householdId}
-          householdName="Pantry"
-          app={baseApp()}
-          initialStep={6}
-          onSaved={() => undefined}
-        />
-      </MantineProvider>,
+      <KrogerAppSetupModal
+        opened
+        onClose={() => undefined}
+        householdId={householdId}
+        householdName="Pantry"
+        app={baseApp()}
+        initialStep={6}
+        onSaved={() => undefined}
+      />,
     );
     fireEvent.change(screen.getByLabelText(/App ID/i), { target: { value: 'a' } });
     fireEvent.change(screen.getByLabelText(/App secret/i), { target: { value: 'b' } });
@@ -477,17 +460,15 @@ describe('kroger app vitest mutants', () => {
       return Promise.reject(new Error(url));
     }));
     render(
-      <MantineProvider env="test">
-        <KrogerAppSetupModal
-          opened
-          onClose={() => undefined}
-          householdId={householdId}
-          householdName="Pantry"
-          app={baseApp()}
-          initialStep={6}
-          onSaved={() => undefined}
-        />
-      </MantineProvider>,
+      <KrogerAppSetupModal
+        opened
+        onClose={() => undefined}
+        householdId={householdId}
+        householdName="Pantry"
+        app={baseApp()}
+        initialStep={6}
+        onSaved={() => undefined}
+      />,
     );
     fireEvent.change(screen.getByLabelText(/App ID/i), { target: { value: 'abc' } });
     fireEvent.change(screen.getByLabelText(/App secret/i), { target: { value: 'def' } });
@@ -513,11 +494,9 @@ describe('kroger app vitest mutants', () => {
       return Promise.reject(new Error(url));
     }));
     render(
-      <MantineProvider env="test">
-        <MemoryRouter>
-          <StoreAppSection householdId={householdId} householdName="Pantry" isAdmin linkedStoreName="Kroger" />
-        </MemoryRouter>
-      </MantineProvider>,
+      <MemoryRouter>
+        <StoreAppSection householdId={householdId} householdName="Pantry" isAdmin linkedStoreName="Kroger" />
+      </MemoryRouter>,
     );
     expect(screen.getByRole('heading', { name: krogerAppCopy.rowTitle }).closest('section')).toHaveAttribute('aria-busy', 'true');
   });
@@ -543,11 +522,9 @@ describe('kroger app vitest mutants', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
     render(
-      <MantineProvider env="test">
-        <MemoryRouter>
-          <StoreAppSection householdId="hh-1" householdName="Pantry" isAdmin linkedStoreName="Kroger" />
-        </MemoryRouter>
-      </MantineProvider>,
+      <MemoryRouter>
+        <StoreAppSection householdId="hh-1" householdName="Pantry" isAdmin linkedStoreName="Kroger" />
+      </MemoryRouter>,
     );
     fireEvent.click(await screen.findByRole('button', { name: krogerAppCopy.menuMore }));
     fireEvent.click(screen.getByRole('menuitem', { name: krogerAppCopy.menuRemove }));
@@ -576,17 +553,15 @@ describe('kroger app vitest mutants', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
     render(
-      <MantineProvider env="test">
-        <KrogerAppSetupModal
-          opened
-          onClose={() => undefined}
-          householdId={householdId}
-          householdName="Pantry"
-          app={baseApp()}
-          initialStep={6}
-          onSaved={() => undefined}
-        />
-      </MantineProvider>,
+      <KrogerAppSetupModal
+        opened
+        onClose={() => undefined}
+        householdId={householdId}
+        householdName="Pantry"
+        app={baseApp()}
+        initialStep={6}
+        onSaved={() => undefined}
+      />,
     );
     fireEvent.change(screen.getByLabelText(/App ID/i), { target: { value: '  trimmed-id\n' } });
     fireEvent.change(screen.getByLabelText(/App secret/i), { target: { value: ' trimmed-secret ' } });
@@ -618,17 +593,15 @@ describe('kroger app vitest mutants', () => {
       return Promise.reject(new Error(url));
     }));
     render(
-      <MantineProvider env="test">
-        <KrogerAppSetupModal
-          opened
-          onClose={() => undefined}
-          householdId={householdId}
-          householdName="Pantry"
-          app={baseApp()}
-          initialStep={6}
-          onSaved={() => undefined}
-        />
-      </MantineProvider>,
+      <KrogerAppSetupModal
+        opened
+        onClose={() => undefined}
+        householdId={householdId}
+        householdName="Pantry"
+        app={baseApp()}
+        initialStep={6}
+        onSaved={() => undefined}
+      />,
     );
     fireEvent.change(screen.getByLabelText(/App ID/i), { target: { value: 'a' } });
     fireEvent.change(screen.getByLabelText(/App secret/i), { target: { value: 'b' } });
@@ -651,18 +624,16 @@ describe('kroger app vitest mutants', () => {
       return Promise.reject(new Error(url));
     }));
     render(
-      <MantineProvider env="test">
-        <KrogerAppSetupModal
-          opened
-          onClose={() => undefined}
-          householdId={householdId}
-          householdName="Pantry"
-          linkedStoreName="Kroger"
-          app={baseApp()}
-          initialStep={6}
-          onSaved={() => undefined}
-        />
-      </MantineProvider>,
+      <KrogerAppSetupModal
+        opened
+        onClose={() => undefined}
+        householdId={householdId}
+        householdName="Pantry"
+        linkedStoreName="Kroger"
+        app={baseApp()}
+        initialStep={6}
+        onSaved={() => undefined}
+      />,
     );
     fireEvent.change(screen.getByLabelText(/App ID/i), { target: { value: 'abc' } });
     fireEvent.change(screen.getByLabelText(/App secret/i), { target: { value: 'def' } });
@@ -691,11 +662,9 @@ describe('kroger app vitest mutants', () => {
       return Promise.reject(new Error(url));
     }));
     render(
-      <MantineProvider env="test">
-        <MemoryRouter>
-          <StoreAppSection householdId={householdId} householdName="Pantry" isAdmin linkedStoreName="Kroger" />
-        </MemoryRouter>
-      </MantineProvider>,
+      <MemoryRouter>
+        <StoreAppSection householdId={householdId} householdName="Pantry" isAdmin linkedStoreName="Kroger" />
+      </MemoryRouter>,
     );
     fireEvent.click(await screen.findByRole('button', { name: krogerAppCopy.rowSetUp }));
     fireEvent.change(await screen.findByLabelText(/App ID/i), { target: { value: 'a' } });
@@ -726,11 +695,9 @@ describe('B11 kroger-app contract (merged #532)', () => {
       return Promise.reject(new Error(`${method} ${url}`));
     }));
     render(
-      <MantineProvider env="test">
-        <MemoryRouter>
-          <StoreAppSection householdId={householdId} householdName="Pantry" isAdmin linkedStoreName="Kroger" />
-        </MemoryRouter>
-      </MantineProvider>,
+      <MemoryRouter>
+        <StoreAppSection householdId={householdId} householdName="Pantry" isAdmin linkedStoreName="Kroger" />
+      </MemoryRouter>,
     );
     await waitFor(() => expect(screen.queryByRole('heading', { name: krogerAppCopy.rowTitle })).not.toBeInTheDocument());
   });
@@ -758,11 +725,9 @@ describe('B11 kroger-app contract (merged #532)', () => {
       return Promise.reject(new Error(`${method} ${url}`));
     }));
     render(
-      <MantineProvider env="test">
-        <MemoryRouter>
-          <StoreAppSection householdId={householdId} householdName="Pantry" isAdmin linkedStoreName="Kroger" />
-        </MemoryRouter>
-      </MantineProvider>,
+      <MemoryRouter>
+        <StoreAppSection householdId={householdId} householdName="Pantry" isAdmin linkedStoreName="Kroger" />
+      </MemoryRouter>,
     );
     fireEvent.click(await screen.findByRole('button', { name: krogerAppCopy.menuMore }));
     fireEvent.click(screen.getByRole('menuitem', { name: krogerAppCopy.menuTest }));
@@ -795,11 +760,9 @@ describe('B11 kroger-app contract (merged #532)', () => {
       return Promise.reject(new Error(`${method} ${url}`));
     }));
     render(
-      <MantineProvider env="test">
-        <MemoryRouter>
-          <StoreAppSection householdId={householdId} householdName="Pantry" isAdmin linkedStoreName="Kroger" />
-        </MemoryRouter>
-      </MantineProvider>,
+      <MemoryRouter>
+        <StoreAppSection householdId={householdId} householdName="Pantry" isAdmin linkedStoreName="Kroger" />
+      </MemoryRouter>,
     );
     fireEvent.click(await screen.findByRole('button', { name: krogerAppCopy.menuMore }));
     fireEvent.click(screen.getByRole('menuitem', { name: krogerAppCopy.menuTest }));
@@ -822,17 +785,15 @@ describe('B11 kroger-app contract (merged #532)', () => {
       return Promise.reject(new Error(`${method} ${url}`));
     }));
     render(
-      <MantineProvider env="test">
-        <KrogerAppSetupModal
-          opened
-          onClose={() => undefined}
-          householdId={householdId}
-          householdName="Pantry"
-          app={baseApp()}
-          initialStep={6}
-          onSaved={() => undefined}
-        />
-      </MantineProvider>,
+      <KrogerAppSetupModal
+        opened
+        onClose={() => undefined}
+        householdId={householdId}
+        householdName="Pantry"
+        app={baseApp()}
+        initialStep={6}
+        onSaved={() => undefined}
+      />,
     );
     fireEvent.change(screen.getByLabelText(/App ID/i), { target: { value: 'abc' } });
     fireEvent.change(screen.getByLabelText(/App secret/i), { target: { value: 'def' } });
@@ -867,11 +828,9 @@ describe('B11 kroger-app contract (merged #532)', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
     render(
-      <MantineProvider env="test">
-        <MemoryRouter>
-          <StoreAppSection householdId={householdId} householdName="Pantry" isAdmin linkedStoreName="Kroger" />
-        </MemoryRouter>
-      </MantineProvider>,
+      <MemoryRouter>
+        <StoreAppSection householdId={householdId} householdName="Pantry" isAdmin linkedStoreName="Kroger" />
+      </MemoryRouter>,
     );
     fireEvent.click(await screen.findByRole('button', { name: krogerAppCopy.rowSetUp }));
     fireEvent.change(await screen.findByLabelText(/App ID/i), { target: { value: 'a' } });
@@ -916,11 +875,9 @@ describe('B11 kroger-app contract (merged #532)', () => {
       return Promise.reject(new Error(`${method} ${url}`));
     }));
     render(
-      <MantineProvider env="test">
-        <MemoryRouter>
-          <StoreAppSection householdId={householdId} householdName="Pantry" isAdmin linkedStoreName="Kroger" />
-        </MemoryRouter>
-      </MantineProvider>,
+      <MemoryRouter>
+        <StoreAppSection householdId={householdId} householdName="Pantry" isAdmin linkedStoreName="Kroger" />
+      </MemoryRouter>,
     );
     fireEvent.click(await screen.findByRole('button', { name: krogerAppCopy.menuMore }));
     fireEvent.click(screen.getByRole('menuitem', { name: krogerAppCopy.menuTest }));
@@ -961,11 +918,9 @@ describe('B11 kroger-app contract (merged #532)', () => {
       return Promise.reject(new Error(`${method} ${url}`));
     }));
     render(
-      <MantineProvider env="test">
-        <MemoryRouter>
-          <StoreAppSection householdId={householdId} householdName="Pantry" isAdmin linkedStoreName="Kroger" />
-        </MemoryRouter>
-      </MantineProvider>,
+      <MemoryRouter>
+        <StoreAppSection householdId={householdId} householdName="Pantry" isAdmin linkedStoreName="Kroger" />
+      </MemoryRouter>,
     );
     fireEvent.click(await screen.findByRole('button', { name: krogerAppCopy.menuMore }));
     fireEvent.click(screen.getByRole('menuitem', { name: krogerAppCopy.menuRemove }));
@@ -1019,18 +974,16 @@ describe('Kroger app setup credential hygiene', () => {
       return Promise.reject(new Error(`${method} ${url}`));
     }));
     render(
-      <MantineProvider env="test">
-        <KrogerAppSetupModal
-          opened
-          onClose={() => undefined}
-          householdId={householdId}
-          householdName="Pantry"
-          linkedStoreName="Kroger"
-          app={baseApp()}
-          initialStep={6}
-          onSaved={() => undefined}
-        />
-      </MantineProvider>,
+      <KrogerAppSetupModal
+        opened
+        onClose={() => undefined}
+        householdId={householdId}
+        householdName="Pantry"
+        linkedStoreName="Kroger"
+        app={baseApp()}
+        initialStep={6}
+        onSaved={() => undefined}
+      />,
     );
     fireEvent.change(screen.getByLabelText(/App ID/i), { target: { value: 'client-id-secret' } });
     fireEvent.change(screen.getByLabelText(/App secret/i), { target: { value: 'client-secret-value' } });
@@ -1069,19 +1022,17 @@ describe('modality picker (c.app.modality)', () => {
       return Promise.reject(new Error(`${method} ${url}`));
     }));
     render(
-      <MantineProvider env="test">
-        <KrogerAppSetupModal
-          opened
-          onClose={() => undefined}
-          householdId={householdId}
-          householdName="Pantry"
-          linkedStoreName="Kroger"
-          app={app}
-          replaceMode={options.replaceMode}
-          initialStep={6}
-          onSaved={() => undefined}
-        />
-      </MantineProvider>,
+      <KrogerAppSetupModal
+        opened
+        onClose={() => undefined}
+        householdId={householdId}
+        householdName="Pantry"
+        linkedStoreName="Kroger"
+        app={app}
+        replaceMode={options.replaceMode}
+        initialStep={6}
+        onSaved={() => undefined}
+      />,
     );
   }
 
@@ -1125,17 +1076,15 @@ describe('modality picker (c.app.modality)', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
     render(
-      <MantineProvider env="test">
-        <KrogerAppSetupModal
-          opened
-          onClose={() => undefined}
-          householdId={householdId}
-          householdName="Pantry"
-          app={baseApp({ configured: true, modality: 'PICKUP', clientIdLast4: '1234' })}
-          initialStep={6}
-          onSaved={() => undefined}
-        />
-      </MantineProvider>,
+      <KrogerAppSetupModal
+        opened
+        onClose={() => undefined}
+        householdId={householdId}
+        householdName="Pantry"
+        app={baseApp({ configured: true, modality: 'PICKUP', clientIdLast4: '1234' })}
+        initialStep={6}
+        onSaved={() => undefined}
+      />,
     );
     fireEvent.click(screen.getByRole('radio', { name: krogerAppCopy.modalityOptionDelivery }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
@@ -1158,17 +1107,15 @@ describe('modality picker (c.app.modality)', () => {
       return Promise.reject(new Error(`${method} ${url}`));
     }));
     render(
-      <MantineProvider env="test">
-        <KrogerAppSetupModal
-          opened
-          onClose={() => undefined}
-          householdId={householdId}
-          householdName="Pantry"
-          app={baseApp({ configured: true, modality: 'PICKUP', clientIdLast4: '1234' })}
-          initialStep={6}
-          onSaved={() => undefined}
-        />
-      </MantineProvider>,
+      <KrogerAppSetupModal
+        opened
+        onClose={() => undefined}
+        householdId={householdId}
+        householdName="Pantry"
+        app={baseApp({ configured: true, modality: 'PICKUP', clientIdLast4: '1234' })}
+        initialStep={6}
+        onSaved={() => undefined}
+      />,
     );
     fireEvent.click(screen.getByRole('radio', { name: krogerAppCopy.modalityOptionDelivery }));
     expect(await screen.findByRole('alert')).toHaveTextContent(krogerAppCopy.modalitySaveFailed);
@@ -1191,18 +1138,16 @@ describe('UX v5.3 GO blockers', () => {
     function Harness() {
       const [app, setApp] = useState(baseApp());
       return (
-        <MantineProvider env="test">
-          <KrogerAppSetupModal
-            opened
-            onClose={() => undefined}
-            householdId={householdId}
-            householdName="Pantry"
-            linkedStoreName="Kroger"
-            app={app}
-            initialStep={6}
-            onSaved={() => setApp(baseApp({ configured: true, status: 'ready_to_connect', clientIdLast4: '1234' }))}
-          />
-        </MantineProvider>
+        <KrogerAppSetupModal
+          opened
+          onClose={() => undefined}
+          householdId={householdId}
+          householdName="Pantry"
+          linkedStoreName="Kroger"
+          app={app}
+          initialStep={6}
+          onSaved={() => setApp(baseApp({ configured: true, status: 'ready_to_connect', clientIdLast4: '1234' }))}
+        />
       );
     }
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -1237,17 +1182,15 @@ describe('UX v5.3 GO blockers', () => {
     const householdId = 'hh-ux-field';
     vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('no fetch'))));
     render(
-      <MantineProvider env="test">
-        <KrogerAppSetupModal
-          opened
-          onClose={() => undefined}
-          householdId={householdId}
-          householdName="Pantry"
-          app={baseApp()}
-          initialStep={6}
-          onSaved={() => undefined}
-        />
-      </MantineProvider>,
+      <KrogerAppSetupModal
+        opened
+        onClose={() => undefined}
+        householdId={householdId}
+        householdName="Pantry"
+        app={baseApp()}
+        initialStep={6}
+        onSaved={() => undefined}
+      />,
     );
     const secretInput = document.getElementById('store-app-client-secret') as HTMLInputElement | null;
     expect(secretInput).not.toBeNull();
@@ -1276,18 +1219,16 @@ describe('UX v5.3 GO blockers', () => {
       return Promise.reject(new Error(url));
     }));
     render(
-      <MantineProvider env="test">
-        <KrogerAppSetupModal
-          opened
-          onClose={() => undefined}
-          householdId={householdId}
-          householdName="Pantry"
-          linkedStoreName="Kroger"
-          app={baseApp({ configured: true, status: 'ready_to_connect', clientIdLast4: '1234' })}
-          initialStep={7}
-          onSaved={() => undefined}
-        />
-      </MantineProvider>,
+      <KrogerAppSetupModal
+        opened
+        onClose={() => undefined}
+        householdId={householdId}
+        householdName="Pantry"
+        linkedStoreName="Kroger"
+        app={baseApp({ configured: true, status: 'ready_to_connect', clientIdLast4: '1234' })}
+        initialStep={7}
+        onSaved={() => undefined}
+      />,
     );
     fireEvent.click(screen.getByRole('button', { name: /Connect your Kroger account/i }));
     await screen.findByText(krogerAppCopy.errRemoved);
@@ -1307,18 +1248,16 @@ describe('UX v5.3 GO blockers', () => {
       return Promise.reject(new Error(url));
     }));
     render(
-      <MantineProvider env="test">
-        <KrogerAppSetupModal
-          opened
-          onClose={() => undefined}
-          householdId={householdId}
-          householdName="Pantry"
-          linkedStoreName="Kroger"
-          app={baseApp({ configured: true, status: 'ready_to_connect', clientIdLast4: '1234' })}
-          initialStep={7}
-          onSaved={() => undefined}
-        />
-      </MantineProvider>,
+      <KrogerAppSetupModal
+        opened
+        onClose={() => undefined}
+        householdId={householdId}
+        householdName="Pantry"
+        linkedStoreName="Kroger"
+        app={baseApp({ configured: true, status: 'ready_to_connect', clientIdLast4: '1234' })}
+        initialStep={7}
+        onSaved={() => undefined}
+      />,
     );
     fireEvent.click(screen.getByRole('button', { name: /Connect your Kroger account/i }));
     expect(await screen.findByRole('alert')).toHaveTextContent(krogerAppCopy.errConnectFailed.replaceAll('{store}', 'Kroger'));
@@ -1326,17 +1265,15 @@ describe('UX v5.3 GO blockers', () => {
 
   it('Close setup confirm omits the duplicate close button', async () => {
     render(
-      <MantineProvider env="test">
-        <KrogerAppSetupModal
-          opened
-          onClose={() => undefined}
-          householdId="hh-close"
-          householdName="Pantry"
-          app={baseApp()}
-          initialStep={6}
-          onSaved={() => undefined}
-        />
-      </MantineProvider>,
+      <KrogerAppSetupModal
+        opened
+        onClose={() => undefined}
+        householdId="hh-close"
+        householdName="Pantry"
+        app={baseApp()}
+        initialStep={6}
+        onSaved={() => undefined}
+      />,
     );
     fireEvent.change(screen.getByLabelText(/App ID/i), { target: { value: 'x' } });
     fireEvent.click(screen.getByRole('button', { name: krogerAppCopy.closeLabel }));

@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { ProductEditor } from './ProductEditor';
 
 beforeEach(() => {
@@ -63,9 +62,7 @@ describe('ProductEditor', () => {
     const onSaved = vi.fn();
 
     render(
-      <MantineProvider theme={{ respectReducedMotion: true }}>
-        <ProductEditor productId="prod-1" onSaved={onSaved} />
-      </MantineProvider>,
+      <ProductEditor productId="prod-1" onSaved={onSaved} />,
     );
 
     expect(fetchMock).not.toHaveBeenCalled();

@@ -1,5 +1,4 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { formatPairingCode } from '@stockbot/shared/contract';
 import { code128Bars } from './code128';
@@ -138,11 +137,9 @@ describe('on-screen Code128Mark geometry', () => {
   it('renders bar runs with quiet-zone offset matching the encoder', async () => {
     vi.stubGlobal('devicePixelRatio', 2);
     const { container } = render(
-      <MantineProvider env="test">
-        <div style={{ width: 360 }}>
-          <Code128Mark value={PAIRING} quietZone />
-        </div>
-      </MantineProvider>,
+      <div style={{ width: 360 }}>
+        <Code128Mark value={PAIRING} quietZone />
+      </div>,
     );
     await waitFor(() => {
       expect(container.querySelector('svg.pairing-code128 rect')).not.toBeNull();
@@ -168,11 +165,9 @@ describe('on-screen Code128Mark geometry', () => {
       return 320;
     });
     const { container: narrow } = render(
-      <MantineProvider env="test">
-        <div style={{ width: 320 }}>
-          <Code128Mark value={PAIRING} quietZone />
-        </div>
-      </MantineProvider>,
+      <div style={{ width: 320 }}>
+        <Code128Mark value={PAIRING} quietZone />
+      </div>,
     );
     await waitFor(() => {
       expect(narrow.querySelector('svg.pairing-code128')?.getAttribute('data-module-device-px')).toBe('1');
@@ -187,11 +182,9 @@ describe('on-screen Code128Mark geometry', () => {
       return 880;
     });
     const { container: wide } = render(
-      <MantineProvider env="test">
-        <div style={{ width: 880 }}>
-          <Code128Mark value={PAIRING} quietZone />
-        </div>
-      </MantineProvider>,
+      <div style={{ width: 880 }}>
+        <Code128Mark value={PAIRING} quietZone />
+      </div>,
     );
     await waitFor(() => {
       expect(Number(wide.querySelector('svg.pairing-code128')?.getAttribute('data-module-device-px'))).toBeGreaterThan(
@@ -210,11 +203,9 @@ describe('on-screen Code128Mark geometry', () => {
       return 180;
     });
     const { container } = render(
-      <MantineProvider env="test">
-        <div style={{ width: 180 }}>
-          <Code128Mark value={PAIRING} quietZone />
-        </div>
-      </MantineProvider>,
+      <div style={{ width: 180 }}>
+        <Code128Mark value={PAIRING} quietZone />
+      </div>,
     );
     await waitFor(() => {
       expect(container.querySelector('.code128-quiet-zone')?.getAttribute('data-barcode-hidden')).toBe('true');
@@ -260,9 +251,7 @@ describe('pairing dialog typography and padding (#456 follow-up)', () => {
       return Promise.reject(new Error(url));
     }));
     render(
-      <MantineProvider env="test">
-        <PairingDialog opened householdName="Pantry" onClose={() => undefined} />
-      </MantineProvider>,
+      <PairingDialog opened householdName="Pantry" onClose={() => undefined} />,
     );
     const spaced = await screen.findByLabelText('Pairing code');
     expect(spaced).toHaveAttribute('data-ui', 'pairing-spaced');

@@ -263,7 +263,7 @@ test('unknown barcode, stock-out, add as a new item, backfill, toast, undo', asy
 
   await card.getByRole('textbox', { name: 'Product name' }).fill('Sour cream')
   await card.getByRole('button', { name: 'Add as a new item' }).click()
-  await expect(page.locator('.restock-toast').filter({ hasText: sentence })).toHaveCount(0)
+  await expect(page.locator("[data-ui~='restock-toast']").filter({ hasText: sentence })).toHaveCount(0)
   await expect(card.getByRole('button', { name: 'Add it and take it out' })).toBeVisible()
   await expect(card.getByText('The app shows none on hand. If you had one anyway, this adds it and takes it out in one step.')).toBeVisible()
   await expect(card.getByRole('button', { name: 'Increase unit count' })).toBeEnabled()
@@ -278,10 +278,10 @@ test('unknown barcode, stock-out, add as a new item, backfill, toast, undo', asy
   await page.clock.install()
   await card.getByRole('button', { name: 'Add it and take it out' }).click()
   await page.clock.runFor(400)
-  const toast = page.locator('.restock-toast').filter({ hasText: added })
+  const toast = page.locator("[data-ui~='restock-toast']").filter({ hasText: added })
   await expect(toast).toBeVisible()
   await expect(toast.getByRole('button', { name: 'Undo' })).toBeVisible()
-  await expect(page.locator('.restock-toast').filter({ hasText: sentence })).toHaveCount(0)
+  await expect(page.locator("[data-ui~='restock-toast']").filter({ hasText: sentence })).toHaveCount(0)
   expect(seen.backfill).toEqual({ backfill: true })
   await shoot(page, testInfo, 'toast')
 
@@ -292,7 +292,7 @@ test('unknown barcode, stock-out, add as a new item, backfill, toast, undo', asy
   await page.getByRole('link', { name: 'History' }).click()
   await expect(page.getByText(historyLabel)).toBeVisible()
   await expect(page.getByText('Sour cream')).toBeVisible()
-  await expect(page.locator('.restock-toast')).toHaveCount(0)
+  await expect(page.locator("[data-ui~='restock-toast']")).toHaveCount(0)
   await shoot(page, testInfo, 'history')
 
   const hideLine = 'Sour cream will be hidden from your inventory again, since none are on hand.'

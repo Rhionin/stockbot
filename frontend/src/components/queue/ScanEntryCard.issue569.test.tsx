@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ToastHost, cleanToasts } from '@stockbot/ui/primitives';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
-import { notifications, Notifications } from '@mantine/notifications';
 import { ScanEntryCard } from './ScanEntryCard';
 import type { ScanEntry } from '@stockbot/shared/types';
 
@@ -123,11 +122,11 @@ function renameCallIndex(calls: Call[]) {
 
 describe('issue 569: add as a new item on resolved stock-out', () => {
   beforeEach(() => {
-    notifications.clean();
+    cleanToasts();
   });
 
   afterEach(() => {
-    notifications.clean();
+    cleanToasts();
     vi.unstubAllGlobals();
   });
 
@@ -137,9 +136,7 @@ describe('issue 569: add as a new item on resolved stock-out', () => {
     const onChanged = vi.fn();
 
     render(
-      <MantineProvider>
-        <ScanEntryCard entry={resolvedEntry()} selected={false} onSelectedChange={vi.fn()} onChanged={onChanged} />
-      </MantineProvider>,
+      <ScanEntryCard entry={resolvedEntry()} selected={false} onSelectedChange={vi.fn()} onChanged={onChanged} />,
     );
 
     await openDefinePanel();
@@ -164,9 +161,7 @@ describe('issue 569: add as a new item on resolved stock-out', () => {
     stubQueueFetch(calls, 0);
 
     render(
-      <MantineProvider>
-        <ScanEntryCard entry={resolvedEntry()} selected={false} onSelectedChange={vi.fn()} onChanged={vi.fn()} />
-      </MantineProvider>,
+      <ScanEntryCard entry={resolvedEntry()} selected={false} onSelectedChange={vi.fn()} onChanged={vi.fn()} />,
     );
 
     await openDefinePanel();
@@ -187,9 +182,7 @@ describe('issue 569: add as a new item on resolved stock-out', () => {
     const edited = 'Milk & Honey refill';
 
     render(
-      <MantineProvider>
-        <ScanEntryCard entry={resolvedEntry()} selected={false} onSelectedChange={vi.fn()} onChanged={vi.fn()} />
-      </MantineProvider>,
+      <ScanEntryCard entry={resolvedEntry()} selected={false} onSelectedChange={vi.fn()} onChanged={vi.fn()} />,
     );
 
     await openDefinePanel();
@@ -265,10 +258,10 @@ describe('issue 569: add as a new item on resolved stock-out', () => {
     const onChanged = vi.fn();
 
     render(
-      <MantineProvider>
-        <Notifications />
+      <>
+        <ToastHost />
         <ScanEntryCard entry={resolvedEntry()} selected={false} onSelectedChange={vi.fn()} onChanged={onChanged} />
-      </MantineProvider>,
+      </>,
     );
 
     await openDefinePanel();
@@ -317,10 +310,10 @@ describe('issue 569: add as a new item on resolved stock-out', () => {
     }));
 
     render(
-      <MantineProvider>
-        <Notifications />
+      <>
+        <ToastHost />
         <ScanEntryCard entry={resolvedEntry()} selected={false} onSelectedChange={vi.fn()} onChanged={vi.fn()} />
-      </MantineProvider>,
+      </>,
     );
 
     await openDefinePanel();
@@ -364,10 +357,10 @@ describe('issue 569: add as a new item on resolved stock-out', () => {
     const onChanged = vi.fn();
 
     render(
-      <MantineProvider>
-        <Notifications />
+      <>
+        <ToastHost />
         <ScanEntryCard entry={unresolvedEntry()} selected={false} onSelectedChange={vi.fn()} onChanged={onChanged} />
-      </MantineProvider>,
+      </>,
     );
 
     await openDefinePanel();
@@ -429,10 +422,10 @@ describe('issue 569: add as a new item on resolved stock-out', () => {
     const onChanged = vi.fn();
 
     render(
-      <MantineProvider>
-        <Notifications />
+      <>
+        <ToastHost />
         <ScanEntryCard entry={unresolvedEntry()} selected={false} onSelectedChange={vi.fn()} onChanged={onChanged} />
-      </MantineProvider>,
+      </>,
     );
 
     await openDefinePanel();
@@ -458,9 +451,7 @@ describe('issue 569: add as a new item on resolved stock-out', () => {
     const typed = 'Hand soap';
 
     render(
-      <MantineProvider>
-        <ScanEntryCard entry={unresolvedEntry()} selected={false} onSelectedChange={vi.fn()} onChanged={vi.fn()} />
-      </MantineProvider>,
+      <ScanEntryCard entry={unresolvedEntry()} selected={false} onSelectedChange={vi.fn()} onChanged={vi.fn()} />,
     );
 
     await openDefinePanel();

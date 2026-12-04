@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { BuildStamp } from './BuildStamp';
 
 const jsonResponse = (body: unknown) =>
@@ -8,9 +7,7 @@ const jsonResponse = (body: unknown) =>
 
 const renderStamp = () =>
   render(
-    <MantineProvider>
-      <BuildStamp />
-    </MantineProvider>,
+    <BuildStamp />,
   );
 
 describe('BuildStamp', () => {

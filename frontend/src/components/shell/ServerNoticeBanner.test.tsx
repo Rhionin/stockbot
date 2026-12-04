@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { nth } from '@stockbot/shared/indexed';
 import App from '../../App';
@@ -33,19 +32,12 @@ class FakeEventSource {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
-// jsdom 31's computed-style engine returns '' for custom properties whose value is a var()
-// reference that is not yet resolved on that element. Mantine still injects the phone
-// padding token on :root; read the base rule when getComputedStyle is empty.
-function appShellPaddingToken(from: Element): string {
-  const computed = getComputedStyle(from).getPropertyValue('--app-shell-padding').trim();
-  if (computed !== '') return computed;
-  for (const style of document.querySelectorAll('style')) {
-    const text = style.textContent ?? '';
-    const baseRule = text.split('@media')[0] ?? text;
-    const match = /--app-shell-padding:\s*([^;]+)/.exec(baseRule);
-    if (match) return nth(match, 1).trim();
-  }
-  throw new Error('--app-shell-padding not found in Mantine AppShell styles');
+// jsdom loads no stylesheets, so read the phone padding token from App.css.
+function appShellPaddingToken(): string {
+  const css = readFileSync(join(process.cwd(), 'src/App.css'), 'utf8');
+  const match = /^\.app-shell \{[^}]*--app-shell-padding:\s*([^;]+);/m.exec(css);
+  if (!match) throw new Error('--app-shell-padding not found in App.css');
+  return nth(match, 1).trim();
 }
 
 function phoneShellSide(shellPadding: string, margin: string): number {
@@ -157,9 +149,7 @@ describe('server notice banner', () => {
   it('uses the pale red alert: tint, #EF4444 edge, dark text', () => {
     raiseOfflineBanner();
     render(
-      <MantineProvider>
-        <ServerNoticeBanner />
-      </MantineProvider>,
+      <ServerNoticeBanner />,
     );
     const alert = screen.getByRole('alert');
     const style = getComputedStyle(alert);
@@ -180,11 +170,9 @@ describe('server notice banner', () => {
       return Promise.reject(new Error(String(input)));
     }));
     render(
-      <MantineProvider>
-        <HouseholdGate>
-          <h1>Scan Queue</h1>
-        </HouseholdGate>
-      </MantineProvider>,
+      <HouseholdGate>
+        <h1>Scan Queue</h1>
+      </HouseholdGate>,
     );
     const banner = await screen.findByTestId('server-notice-banner');
     expectLoginScreenPadding(banner.closest('main')!);
@@ -194,11 +182,9 @@ describe('server notice banner', () => {
   it('pads the startup screen when Stockbot cannot be reached', async () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
     render(
-      <MantineProvider>
-        <HouseholdGate>
-          <h1>Scan Queue</h1>
-        </HouseholdGate>
-      </MantineProvider>,
+      <HouseholdGate>
+        <h1>Scan Queue</h1>
+      </HouseholdGate>,
     );
     const banner = await screen.findByTestId('server-notice-banner');
     expect(banner).toHaveTextContent(OFFLINE_SENTENCE);
@@ -213,11 +199,9 @@ describe('server notice banner', () => {
       return Promise.reject(new Error(url));
     }));
     render(
-      <MantineProvider>
-        <HouseholdGate>
-          <h1>Scan Queue</h1>
-        </HouseholdGate>
-      </MantineProvider>,
+      <HouseholdGate>
+        <h1>Scan Queue</h1>
+      </HouseholdGate>,
     );
     fireEvent.change(await screen.findByLabelText(/^Email/), { target: { value: 'ada@example.com' } });
     fireEvent.change(screen.getByLabelText(/Password/), { target: { value: 'correct-horse-battery' } });
@@ -252,15 +236,13 @@ describe('server notice banner', () => {
       return Promise.reject(new TypeError('Failed to fetch'));
     }));
     render(
-      <MantineProvider>
-        <App />
-      </MantineProvider>,
+      <App />,
     );
     const banner = await screen.findByTestId('server-notice-banner');
     expect(banner).toHaveTextContent(OFFLINE_SENTENCE);
     const shell = banner.closest('main');
-    expect(shell?.className ?? '').toContain('AppShell-main');
-    const shellPadding = appShellPaddingToken(shell!);
+    expect(shell).toHaveAttribute('data-ui', expect.stringContaining('app-shell-main'));
+    const shellPadding = appShellPaddingToken();
     expect(shellPadding).toBe('var(--mantine-spacing-xs)');
     expect(banner).toHaveClass('server-notice-shell');
     expect(phoneShellSide(shellPadding, banner.style.marginLeft)).toBe(20);

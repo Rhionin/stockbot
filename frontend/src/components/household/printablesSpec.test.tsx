@@ -1,5 +1,4 @@
 import { render, screen } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { describe, expect, it } from 'vitest';
 import { formatPairingCode } from '@stockbot/shared/contract';
 import { readFileSync } from 'node:fs';
@@ -57,16 +56,14 @@ function assertBarcodeSpec(root: ParentNode) {
 describe('kit printables spec (#454 / #456 B16–B18)', () => {
   it('setup sheet barcodes meet module sizing and omit QR / Setup B', () => {
     const { container } = render(
-      <MantineProvider env="test">
-        <div className="kit-print-root" data-printing="true">
-          <SetupKitPrintSheet
-            householdName="Test Household"
-            barcodeValue={PAIRING}
-            expiresAt="2099-06-15T14:05:00.000Z"
-            wallSettings={{ inactivityRevertSeconds: 300, defaultDirection: 'stock_out' }}
-          />
-        </div>
-      </MantineProvider>,
+      <div className="kit-print-root" data-printing="true">
+        <SetupKitPrintSheet
+          householdName="Test Household"
+          barcodeValue={PAIRING}
+          expiresAt="2099-06-15T14:05:00.000Z"
+          wallSettings={{ inactivityRevertSeconds: 300, defaultDirection: 'stock_out' }}
+        />
+      </div>,
     );
     const root = container.querySelector('.kit-print-root')!;
     assertBarcodeSpec(root);
@@ -89,16 +86,14 @@ describe('kit printables spec (#454 / #456 B16–B18)', () => {
     const css = readFileSync(cssPath, 'utf8');
     expect(setupSheetCssPt(css, 'kit-print-body-sm')).toBeGreaterThanOrEqual(11);
     const { container } = render(
-      <MantineProvider env="test">
-        <div className="kit-print-root" data-printing="true">
-          <SetupKitPrintSheet
-            householdName="Synthetic Household"
-            barcodeValue={PAIRING}
-            expiresAt="2099-06-15T14:05:00.000Z"
-            wallSettings={{ inactivityRevertSeconds: 300, defaultDirection: 'stock_out' }}
-          />
-        </div>
-      </MantineProvider>,
+      <div className="kit-print-root" data-printing="true">
+        <SetupKitPrintSheet
+          householdName="Synthetic Household"
+          barcodeValue={PAIRING}
+          expiresAt="2099-06-15T14:05:00.000Z"
+          wallSettings={{ inactivityRevertSeconds: 300, defaultDirection: 'stock_out' }}
+        />
+      </div>,
     );
     expect(container.textContent).toContain(PAIRING_SCANNER_SCREEN_FALLBACK);
   });
@@ -122,16 +117,14 @@ describe('kit printables spec (#454 / #456 B16–B18)', () => {
 
   it('#556 C-7: default Stock in places Goes back on the Stock out panel', () => {
     const { container } = render(
-      <MantineProvider env="test">
-        <div className="kit-print-root" data-printing="true">
-          <SetupKitPrintSheet
-            householdName="Synthetic Household"
-            barcodeValue={PAIRING}
-            expiresAt="2099-06-15T14:05:00.000Z"
-            wallSettings={{ inactivityRevertSeconds: 300, defaultDirection: 'stock_in' }}
-          />
-        </div>
-      </MantineProvider>,
+      <div className="kit-print-root" data-printing="true">
+        <SetupKitPrintSheet
+          householdName="Synthetic Household"
+          barcodeValue={PAIRING}
+          expiresAt="2099-06-15T14:05:00.000Z"
+          wallSettings={{ inactivityRevertSeconds: 300, defaultDirection: 'stock_in' }}
+        />
+      </div>,
     );
     const outPanel = container.querySelector('.kit-wall-panel-out');
     const inPanel = container.querySelector('.kit-wall-panel-in');
@@ -142,11 +135,9 @@ describe('kit printables spec (#454 / #456 B16–B18)', () => {
 
   it('standalone wall sheet barcodes meet module sizing', () => {
     const { container } = render(
-      <MantineProvider env="test">
-        <div className="kit-print-root" data-printing="true">
-          <WallKitPrintSheet settings={{ inactivityRevertSeconds: 180, defaultDirection: 'stock_out' }} />
-        </div>
-      </MantineProvider>,
+      <div className="kit-print-root" data-printing="true">
+        <WallKitPrintSheet settings={{ inactivityRevertSeconds: 180, defaultDirection: 'stock_out' }} />
+      </div>,
     );
     assertBarcodeSpec(container.querySelector('.kit-print-root')!);
   });

@@ -1,12 +1,10 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactElement } from 'react';
-import { MantineProvider } from '@mantine/core';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { writeKrogerAppSetupProgress } from '@stockbot/shared/krogerAppSetupProgress';
 import { krogerAppCopy } from '@stockbot/shared/krogerAppCopy';
 import type { KrogerApp } from '@stockbot/shared/types';
-import { cssVariablesResolver, theme } from '../../../theme';
 import { StoreAppSection } from './StoreAppSection';
 import { KrogerAppSetupModal } from './KrogerAppSetupModal';
 
@@ -41,9 +39,7 @@ const storeDisabledSentence = /Online store features are turned off/i;
 
 function testProvider(ui: ReactElement) {
   return render(
-    <MantineProvider theme={theme} cssVariablesResolver={cssVariablesResolver} env="test">
-      <MemoryRouter>{ui}</MemoryRouter>
-    </MantineProvider>,
+    <MemoryRouter>{ui}</MemoryRouter>,
   );
 }
 

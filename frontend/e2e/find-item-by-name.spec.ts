@@ -8,7 +8,7 @@ test.describe('find item by name', () => {
     const newName = `Berry ${Date.now()}`
     const searchPrefix = unique.slice(0, 6)
     const toastFor = (detail: string) =>
-      page.locator('.restock-toast').filter({
+      page.locator("[data-ui~='restock-toast']").filter({
         has: page.locator('.restock-toast-detail').getByText(detail, { exact: true }),
       })
 

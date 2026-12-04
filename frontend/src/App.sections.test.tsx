@@ -1,5 +1,4 @@
 import { render, screen } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { notifyApiSuccess } from '@stockbot/shared/contract';
 import { resetStage1Client } from './api/client';
@@ -45,9 +44,7 @@ describe('section tabs', () => {
     window.history.pushState({}, '', '/history');
 
     render(
-      <MantineProvider env="test">
-        <App />
-      </MantineProvider>,
+      <App />,
     );
 
     const nav = await screen.findByRole('navigation', { name: 'Sections' });

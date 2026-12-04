@@ -54,7 +54,7 @@ async function blurActiveElement(page: Page) {
 
 async function assertDocumentAndMainNoHorizontalScroll(page: Page) {
   await expect(page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).resolves.toBe(true)
-  await expect(page.locator('main.mantine-AppShell-main').evaluate((el) => el.scrollWidth <= el.clientWidth)).resolves.toBe(true)
+  await expect(page.locator("main[data-ui~='app-shell-main']").evaluate((el) => el.scrollWidth <= el.clientWidth)).resolves.toBe(true)
 }
 
 const PM_HOUSEHOLD_RESTOCK_LABELS = [
@@ -331,15 +331,15 @@ async function assertNoHorizontalScroll(page: Page) {
     return root.scrollWidth <= root.clientWidth
   })).resolves.toBe(true)
   await expect(page.locator('[data-ui~="households-admin-page"]').evaluate((el) => el.scrollWidth <= el.clientWidth)).resolves.toBe(true)
-  // The AppShell main is the real horizontal scroll container (.app-shell clips overflow on html).
-  await expect(page.locator('main.mantine-AppShell-main').evaluate((el) => el.scrollWidth <= el.clientWidth)).resolves.toBe(true)
+  // The app shell main is the real horizontal scroll container (.app-shell clips overflow on html).
+  await expect(page.locator("main[data-ui~='app-shell-main']").evaluate((el) => el.scrollWidth <= el.clientWidth)).resolves.toBe(true)
 }
 
 async function assertAdminLayoutWithinViewport(page: Page) {
   await assertNoHorizontalScroll(page)
   await assertSectionsWithinViewport(page, [
     '.app-header',
-    'main.mantine-AppShell-main',
+    "main[data-ui~='app-shell-main']",
     '[data-testid="operator-households-section"]',
   ])
   await assertVisibleControlsWithinViewport(page)

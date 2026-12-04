@@ -535,11 +535,6 @@
       "count": 1
     }
   },
-  "src/components/shell/ServerNoticeBanner.test.tsx": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    }
-  },
   "src/components/shopping/ProvisionButton.test.tsx": {
     "@typescript-eslint/no-misused-spread": {
       "count": 2

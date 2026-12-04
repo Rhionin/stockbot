@@ -1,13 +1,12 @@
 import type { ReactNode } from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { describe, expect, it, vi } from 'vitest';
 import type { ShoppingListGroupMember } from '@stockbot/shared/types';
 import { TripBuyPicker } from './TripBuyPicker';
 import { TRIP_BUY_SWAP_ERROR } from './tripBuyCopy';
 import { lastBoughtDiffers, pickDifferentiatorField } from './tripBuyDifferentiator';
 
-const wrap = (ui: ReactNode) => render(<MantineProvider>{ui}</MantineProvider>);
+const wrap = (ui: ReactNode) => render(ui);
 
 const members: ShoppingListGroupMember[] = [
   {
@@ -81,9 +80,7 @@ describe('TripBuyPicker', () => {
       { ...members[1]!, imageUrl: sharedUrl },
     ];
     const { container, rerender } = render(
-      <MantineProvider>
-        <TripBuyPicker members={withBroken} selectedItemId="item-a" onSelect={() => {}} />
-      </MantineProvider>,
+      <TripBuyPicker members={withBroken} selectedItemId="item-a" onSelect={() => {}} />,
     );
     const brokenOption = () => container.querySelector('label[for$="-item-a"]') as HTMLElement;
     const photo = () => brokenOption()?.querySelector('.shelf-photo');
@@ -94,16 +91,14 @@ describe('TripBuyPicker', () => {
     expect(photo()?.querySelector('.shelf-photo-fallback')).toBeTruthy();
     expect(within(brokenOption()).getByText('14.5 oz')).toBeInTheDocument();
     rerender(
-      <MantineProvider>
-        <TripBuyPicker
-          members={[
-            { ...members[0]!, imageUrl: 'https://example.test/fixed.jpg' },
-            { ...members[1]!, imageUrl: sharedUrl },
-          ]}
-          selectedItemId="item-a"
-          onSelect={() => {}}
-        />
-      </MantineProvider>,
+      <TripBuyPicker
+        members={[
+          { ...members[0]!, imageUrl: 'https://example.test/fixed.jpg' },
+          { ...members[1]!, imageUrl: sharedUrl },
+        ]}
+        selectedItemId="item-a"
+        onSelect={() => {}}
+      />,
     );
     const newImg = photo()?.querySelector('img');
     expect(newImg).not.toBeNull();

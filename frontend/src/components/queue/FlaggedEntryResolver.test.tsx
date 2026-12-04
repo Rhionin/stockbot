@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { clearOfflineBanner } from '@stockbot/shared/contract';
 import { ServerNoticeBanner } from '../shell/ServerNoticeBanner';
 import { FlaggedEntryResolver } from './FlaggedEntryResolver';
@@ -77,10 +76,10 @@ const renderResolver = (onResolved = vi.fn()) => {
   render(
     // env="test" disables Popover hideDetached so the combobox list stays
     // open in jsdom, which reports no layout box for the search field.
-    <MantineProvider env="test" theme={{ respectReducedMotion: true }}>
+    <>
       <ServerNoticeBanner />
       <FlaggedEntryResolver entry={flaggedEntry} onResolved={onResolved} />
-    </MantineProvider>,
+    </>,
   );
   return onResolved;
 };

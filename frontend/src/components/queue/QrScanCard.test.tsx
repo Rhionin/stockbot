@@ -1,5 +1,4 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { describe, expect, it, vi } from 'vitest';
 import type { ScanEntry } from '@stockbot/shared/types';
 import { QrScanCard } from './QrScanCard';
@@ -20,9 +19,7 @@ const entry = (barcode: string): ScanEntry => ({
 
 const renderCard = (barcode: string, onRescan = vi.fn(), onChanged = vi.fn()) =>
   render(
-    <MantineProvider>
-      <QrScanCard entry={entry(barcode)} onRescan={onRescan} onChanged={onChanged} />
-    </MantineProvider>,
+    <QrScanCard entry={entry(barcode)} onRescan={onRescan} onChanged={onChanged} />,
   );
 
 describe('QrScanCard', () => {

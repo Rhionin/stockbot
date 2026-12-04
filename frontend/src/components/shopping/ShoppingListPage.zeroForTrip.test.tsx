@@ -1,6 +1,5 @@
 import type { ReactElement } from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import type { InventoryItem, ShoppingListEntry } from '@stockbot/shared/types';
@@ -41,9 +40,7 @@ const emptyStatus = () => ({
 });
 
 const renderPage = (ui: ReactElement) => render(
-  <MantineProvider>
-    <MemoryRouter>{ui}</MemoryRouter>
-  </MantineProvider>,
+  <MemoryRouter>{ui}</MemoryRouter>,
 );
 
 describe('ShoppingListPage zero-for-trip inline confirm', () => {

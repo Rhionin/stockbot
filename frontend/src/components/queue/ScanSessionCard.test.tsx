@@ -2,7 +2,6 @@ import type { ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { nth } from '@stockbot/shared/indexed';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { ScanSessionCard } from './ScanSessionCard';
 import { formatBatchTimeRange } from './queueUtils';
 import type { ScanEntry } from '@stockbot/shared/types';
@@ -32,27 +31,25 @@ const renderSession = (overrides: Partial<ComponentProps<typeof ScanSessionCard>
     scanEntry({ id: 'flagged', barcode: '333', scannedAt: '2026-03-20T16:08:00Z', status: 'flagged' }),
   ];
   render(
-    <MantineProvider>
-      <ScanSessionCard
-        entries={entries}
-        expanded
-        onToggleExpanded={onToggleExpanded}
-        directionLabel="stock in"
-        selectedIds={[]}
-        onSelectionChange={onSelectionChange}
-        flat
-        {...overrides}
-      >
-        {entries.map((entry) => (
-          <article key={entry.id} aria-label={`Scan ${entry.barcode}`}>
-            <label>
-              Unit count
-              <input aria-label="Unit count" defaultValue={entry.unitCount} />
-            </label>
-          </article>
-        ))}
-      </ScanSessionCard>
-    </MantineProvider>,
+    <ScanSessionCard
+      entries={entries}
+      expanded
+      onToggleExpanded={onToggleExpanded}
+      directionLabel="stock in"
+      selectedIds={[]}
+      onSelectionChange={onSelectionChange}
+      flat
+      {...overrides}
+    >
+      {entries.map((entry) => (
+        <article key={entry.id} aria-label={`Scan ${entry.barcode}`}>
+          <label>
+            Unit count
+            <input aria-label="Unit count" defaultValue={entry.unitCount} />
+          </label>
+        </article>
+      ))}
+    </ScanSessionCard>,
   );
   return { onSelectionChange, onToggleExpanded, entries };
 };

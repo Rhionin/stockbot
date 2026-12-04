@@ -1,5 +1,4 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { InviteAcceptPage } from './InviteAcceptPage';
@@ -49,11 +48,9 @@ describe('InviteAcceptPage', () => {
       return Promise.reject(new Error(url));
     }));
     render(
-      <MantineProvider env="test">
-        <MemoryRouter>
-          <InviteAcceptPage code="start-code" />
-        </MemoryRouter>
-      </MantineProvider>,
+      <MemoryRouter>
+        <InviteAcceptPage code="start-code" />
+      </MemoryRouter>,
     );
     expect(await screen.findByTestId('invite-expires')).toHaveTextContent('Expires Nov 6, 10:00 AM');
     expect(screen.getByTestId('invite-expires').textContent).not.toMatch(/\d:\d{2}:\d{2}/);
@@ -84,11 +81,9 @@ describe('InviteAcceptPage', () => {
       return Promise.reject(new Error(url));
     }));
     render(
-      <MantineProvider env="test">
-        <MemoryRouter>
-          <InviteAcceptPage code="start-code" />
-        </MemoryRouter>
-      </MantineProvider>,
+      <MemoryRouter>
+        <InviteAcceptPage code="start-code" />
+      </MemoryRouter>,
     );
     await screen.findByRole('heading', { name: 'Start a household' });
     for (const label of PM_HOUSEHOLD_RESTOCK_LABELS) {
