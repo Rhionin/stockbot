@@ -8,10 +8,11 @@
   overflow: hidden;
 }
 
-/* Phone: a 112px two-row header and xs padding. From 48em up: a 56px header
-   and md padding. */
+/* Phone: a two-row header (112 design px) and xs padding. From 48em up: a 56px
+   header and md padding. Heights are rem like Mantine's, so they follow the app's
+   15px root (105px and 52.5px). */
 .app-shell {
-  --app-shell-header-height: 112px;
+  --app-shell-header-height: calc(7rem * var(--mantine-scale));
   --app-shell-padding: var(--mantine-spacing-xs);
   --app-shell-border-color: var(--mantine-color-gray-3);
 }
@@ -22,7 +23,7 @@
 
 @media (min-width: 48em) {
   .app-shell {
-    --app-shell-header-height: 56px;
+    --app-shell-header-height: calc(3.5rem * var(--mantine-scale));
     --app-shell-padding: var(--mantine-spacing-md);
   }
 }
