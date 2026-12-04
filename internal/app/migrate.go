@@ -19,7 +19,7 @@ var migrationsFS embed.FS
 
 // prepareMigrationSQL returns the SQL applied for a migration. Tests replace
 // it to append a statement that fails partway through.
-var prepareMigrationSQL = func(_ string, sqlText string) string { return sqlText }
+var prepareMigrationSQL = defaultPrepareMigrationSQL
 
 // showMigrationProgress is set by tests that check the wording of the
 // progress lines. Test binaries leave it false: each fresh database would
@@ -45,6 +45,13 @@ func RunMigrationsThrough(db *sql.DB, stopBefore string) error {
 }
 
 func runMigrations(db *sql.DB, stopBefore string) error {
+	if canLoadMigratedCopy(db, stopBefore) && loadMigratedCopy(db) {
+		return nil
+	}
+	return applyMigrations(db, stopBefore)
+}
+
+func applyMigrations(db *sql.DB, stopBefore string) error {
 	// Ensure the tracking table exists.
 	if _, err := db.Exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
 		filename TEXT PRIMARY KEY,
