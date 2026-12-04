@@ -27,6 +27,7 @@ type LedgerMove struct {
 	Source      string `json:"source"`
 	ProductID   string `json:"productId"`
 	ProductName string `json:"productName"`
+	ItemID      string `json:"itemId"`
 	ImageURL    string `json:"imageUrl,omitempty"`
 	GroupID     string `json:"groupId,omitempty"`
 	GroupName   string `json:"groupName,omitempty"`
@@ -128,7 +129,7 @@ func listHousehold(ctx context.Context, scope tenant.Scope, tx *sql.Tx, directio
 	rows, err := tx.QueryContext(ctx, `
 		SELECT m.id, m.direction, m.quantity, m.at, m.source,
 			m.product_id, `+nameSQL+`, COALESCE(p.image_url, ''),
-			COALESCE(g.id, ''), COALESCE(g.name, '')
+			COALESCE(g.id, ''), COALESCE(g.name, ''), m.item_id
 		FROM stock_moves m
 		JOIN items i ON i.id = m.item_id AND i.household_id = m.household_id
 		JOIN products p ON p.id = m.product_id
@@ -147,7 +148,7 @@ func listHousehold(ctx context.Context, scope tenant.Scope, tx *sql.Tx, directio
 		var image, groupID, groupName string
 		if err := rows.Scan(
 			&move.ID, &move.Direction, &move.Quantity, &at, &move.Source,
-			&move.ProductID, &move.ProductName, &image, &groupID, &groupName,
+			&move.ProductID, &move.ProductName, &image, &groupID, &groupName, &move.ItemID,
 		); err != nil {
 			return nil, err
 		}

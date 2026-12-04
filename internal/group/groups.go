@@ -1467,8 +1467,9 @@ func loadMembers(ctx context.Context, scope tenant.Scope, q querier, groupID str
 			return nil, fmt.Errorf("could not load the group: %w", err)
 		}
 		m.NoRestock = noRestock != 0
-		if itemID.Valid {
-			m.ItemID = itemID.String
+		if itemID.Valid && itemID.String != "" {
+			id := itemID.String
+			m.ItemID = &id
 		}
 		if net.Valid {
 			v := net.Float64
