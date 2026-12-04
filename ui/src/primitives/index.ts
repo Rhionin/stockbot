@@ -66,3 +66,7 @@ export type { TitleProps } from './Title';
 export { useNarrow } from './useNarrow';
 export type { Spacing } from './spacing';
 export type { Variant } from './variantColors';
+export { Tabs, type TabItem, type TabsProps } from './Tabs';
+export { Avatar, type AvatarProps } from './Avatar';
+export { Combobox, type ComboboxOption, type ComboboxProps } from './Combobox';
+export { Fieldset, type FieldsetProps } from './Fieldset';

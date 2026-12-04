@@ -305,7 +305,7 @@ test.describe('text contrast on each page', () => {
         await page.getByRole('button', { name: 'Scan with camera' }).click()
         const alert = page.getByRole('alert').filter({ hasText: 'Camera scanning unavailable' })
         await expect(alert).toBeVisible()
-        const title = alert.locator('.mantine-Alert-title')
+        const title = alert.locator('[id$="-title"]')
         measured.push({ name: 'yellow-alert', ...mode, width, ...await expectContrast(title) })
         await expectAxe(page, `${where} yellow alert`)
       }

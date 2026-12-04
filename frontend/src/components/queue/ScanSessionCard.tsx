@@ -1,6 +1,5 @@
 import { useId, type ReactNode } from 'react';
-import { Card } from '@mantine/core';
-import { Checkbox, VisuallyHidden } from '@stockbot/ui/primitives';
+import { Card, Checkbox, VisuallyHidden } from '@stockbot/ui/primitives';
 import type { ScanEntry } from '@stockbot/shared/types';
 import { nothingOnHandPill } from '@stockbot/shared/contract';
 import {
@@ -47,7 +46,7 @@ export const ScanSessionCard = ({
     && selectable.every((entry) => selectedIds.includes(entry.id));
   const pill = nothingOnHandPill(entries.filter((entry) => blockedIds.has(entry.id)).length);
 
-  const className = [
+  const hook = [
     'scan-session-card',
     expanded ? 'scan-session-card--expanded' : 'scan-session-card--collapsed',
     flagged ? 'scan-session-card--flagged' : undefined,
@@ -55,11 +54,11 @@ export const ScanSessionCard = ({
 
   return (
     <Card
-      component="section"
+      role="region"
       withBorder
       padding={0}
       radius="md"
-      className={className}
+      webHook={hook}
       aria-label={`Scan session ${timeRange}`}
     >
       <button

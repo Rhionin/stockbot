@@ -2,7 +2,8 @@
 // The camera stays off until the user asks for it, and the same onScan
 // callback the hardware scanner uses receives each barcode.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Box, Button, Group, Loader, Stack, TextInput } from '@mantine/core';
+import { Alert, Button, Form, Group, Loader, Stack, TextInput } from '@stockbot/ui/primitives';
+import { webStyle } from '@stockbot/ui/theme';
 import {
   CAMERA_START_TIMEOUT_MS,
   RESCAN_COOLDOWN_MS,
@@ -18,6 +19,8 @@ import {
 import { outlineAttribute } from './cameraOverlay';
 import { createFrameDecoder, DEFAULT_BARCODE_FORMATS, type DecodedBarcode, type FrameDecoder } from './frameDecoder';
 import { useCameraPaused } from './useCameraPaused';
+
+const manualField = webStyle({ flex: '1 1 12rem' });
 
 export interface CameraScannerProps {
   onScan: (barcode: string) => void;
@@ -306,8 +309,7 @@ export function CameraScanner({
     }
   }
 
-  function submitManualBarcode(event: React.FormEvent) {
-    event.preventDefault();
+  function submitManualBarcode() {
     const trimmed = manualBarcode.trim();
     if (trimmed === '') return;
     onScan(trimmed);
@@ -318,12 +320,11 @@ export function CameraScanner({
     return (
       <div className="camera-scanner-region" role="region" aria-label="Camera barcode scanner">
         <Button
-          type="button"
           size="compact-sm"
           variant="light"
           leftSection={<CameraIcon />}
           aria-label="Scan with camera"
-          onClick={open}
+          onPress={open}
         >
           Camera
         </Button>
@@ -333,27 +334,27 @@ export function CameraScanner({
 
   if (block !== null) {
     return (
-      <Stack gap="sm" className="camera-scanner-region camera-scanner-fallback" role="region" aria-label="Camera barcode scanner">
+      <Stack gap="sm" webHook="camera-scanner-region camera-scanner-fallback" role="region" aria-label="Camera barcode scanner">
         <Alert color="yellow" title="Camera scanning unavailable">
           {block.message}
         </Alert>
-        <form onSubmit={submitManualBarcode}>
+        <Form onSubmit={submitManualBarcode}>
           <Group align="flex-end" wrap="wrap">
             <TextInput
               label="Type a barcode"
               placeholder="Enter barcode"
               value={manualBarcode}
-              onChange={(event) => setManualBarcode(event.currentTarget.value)}
-              style={{ flex: '1 1 12rem' }}
+              onChangeText={setManualBarcode}
+              style={manualField}
             />
-            <Button type="submit">Add scan</Button>
+            <Button submit>Add scan</Button>
           </Group>
-        </form>
+        </Form>
         <Group>
           {block.kind === 'camera' && (
-            <Button type="button" variant="default" onClick={retry}>Try again</Button>
+            <Button variant="default" onPress={retry}>Try again</Button>
           )}
-          <Button type="button" variant="default" onClick={close}>Close</Button>
+          <Button variant="default" onPress={close}>Close</Button>
         </Group>
       </Stack>
     );
@@ -367,8 +368,8 @@ export function CameraScanner({
   const outlinePoints = outline === null ? '' : outlineAttribute(outline.corners);
 
   return (
-    <Stack gap="xs" className="camera-scanner-region" role="region" aria-label="Camera barcode scanner">
-      <Box className={flash ? 'camera-preview camera-preview--captured' : 'camera-preview'}>
+    <Stack gap="xs" webHook="camera-scanner-region" role="region" aria-label="Camera barcode scanner">
+      <div className={flash ? 'camera-preview camera-preview--captured' : 'camera-preview'}>
         <video
           ref={videoRef}
           className="camera-preview-video"
@@ -393,9 +394,9 @@ export function CameraScanner({
         )}
         {flash && <div className="camera-preview-flash" aria-hidden="true" />}
         {!previewReady && (
-          <Box pos="absolute" top="50%" left="50%" style={{ transform: 'translate(-50%, -50%)' }}>
+          <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)' }}>
             <Loader aria-label="Starting camera" />
-          </Box>
+          </div>
         )}
         {needsTap ? (
           <button type="button" className="camera-preview-tap" onClick={() => void resumePreview()}>
@@ -406,11 +407,11 @@ export function CameraScanner({
             {status}
           </p>
         )}
-      </Box>
+      </div>
       <Group>
-        <Button type="button" variant="default" onClick={close}>Stop camera</Button>
+        <Button variant="default" onPress={close}>Stop camera</Button>
         {canSwitch && (
-          <Button type="button" variant="default" onClick={switchCamera}>Switch camera</Button>
+          <Button variant="default" onPress={switchCamera}>Switch camera</Button>
         )}
       </Group>
     </Stack>

@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Avatar, Badge, Button, Card, Combobox, Drawer, Group, NumberInput, Stack, Text, TextInput, Title, useCombobox } from '@mantine/core';
-import { Checkbox } from '@stockbot/ui/primitives';
+import { Alert, Avatar, Badge, Button, Card, Combobox, Drawer, Group, NumberInput, Stack, Text, TextInput, Title } from '@stockbot/ui/primitives';
+import { Checkbox, type NumberInputValue, type TextInputHandle } from '@stockbot/ui/primitives';
 import { addGroupMembers, ApiError, commitBackfill, commitScanEntry, createProduct, createProductOverride, getInventoryList, listLinkSuggestions, lookupProduct, noteGroupFromScan, undoMove, updateProduct, updateScanEntry } from '../../api/client';
 import {
   ADD_AS_A_NEW_ITEM,
@@ -72,9 +72,6 @@ const LinkProductSearch = ({
 }) => {
   const searchId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
-  const combobox = useCombobox({
-    onDropdownClose: () => combobox.resetSelectedOption(),
-  });
   const [items, setItems] = useState<InventoryItem[]>([]);
   const [query, setQuery] = useState('');
 
@@ -101,7 +98,7 @@ const LinkProductSearch = ({
     const above = rect.top - clipTop;
     const up = above > below;
     const room = Math.max(0, Math.floor((up ? above : below) - 8));
-    root.dataset['openUp'] =up ? 'true' : 'false';
+    root.dataset['openUp'] = up ? 'true' : 'false';
     root.style.setProperty('--scan-link-search-max-height', `${room}px`);
   });
 
@@ -126,50 +123,21 @@ const LinkProductSearch = ({
 
   return (
     <div className="scan-link-search" ref={rootRef}>
-      <Text component="label" htmlFor={searchId} size="xs" fw={500} className="scan-link-search-label">
-        Search products
-      </Text>
       <Combobox
-        store={combobox}
-        withinPortal={false}
-        position="bottom"
-        offset={4}
-        middlewares={{ flip: false, shift: false }}
+        id={searchId}
+        size="xs"
+        label="Search products"
+        placeholder="Type a product name or category"
+        value={query}
+        onChangeText={setQuery}
+        disabled={busy}
+        options={matches.map((row) => ({ value: row.item.productId, label: row.item.product.name }))}
+        emptyMessage="No matching products."
         onOptionSubmit={(productId) => {
           const name = matches.find((row) => row.item.productId === productId)?.item.product.name ?? '';
-          combobox.closeDropdown();
           onPick(productId, name);
         }}
-      >
-        <Combobox.Target>
-          <TextInput
-            id={searchId}
-            size="xs"
-            placeholder="Type a product name or category"
-            value={query}
-            autoComplete="off"
-            disabled={busy}
-            onChange={(event) => {
-              setQuery(event.currentTarget.value);
-              combobox.openDropdown();
-              combobox.updateSelectedOptionIndex();
-            }}
-            onClick={() => combobox.openDropdown()}
-            onFocus={() => combobox.openDropdown()}
-            onBlur={() => combobox.closeDropdown()}
-          />
-        </Combobox.Target>
-        <Combobox.Dropdown>
-          <Combobox.Options>
-            {matches.length === 0 && <Combobox.Empty>No matching products.</Combobox.Empty>}
-            {matches.map((row) => (
-              <Combobox.Option key={row.item.id} value={row.item.productId}>
-                {row.item.product.name}
-              </Combobox.Option>
-            ))}
-          </Combobox.Options>
-        </Combobox.Dropdown>
-      </Combobox>
+      />
     </div>
   );
 };
@@ -244,7 +212,8 @@ export const ScanEntryCard = ({
   const [expiryCommitted, setExpiryCommitted] = useState(expiryDatePart(entry.expiresAt));
   const [expiryEditorOpen, setExpiryEditorOpen] = useState(false);
   const [expiryError, setExpiryError] = useState('');
-  const expiryInputRef = useRef<HTMLInputElement>(null);
+  const expiryInputRef = useRef<TextInputHandle>(null);
+  const unitCountInputRef = useRef<TextInputHandle>(null);
   const [instancePickerOpen, setInstancePickerOpen] = useState(false);
   const [showChangeIndicator, setShowChangeIndicator] = useState(true);
   const [hintBusy, setHintBusy] = useState(false);
@@ -726,17 +695,15 @@ export const ScanEntryCard = ({
     schedulePersist();
   };
 
-  const handleUnitCountKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'Enter') {
-      (event.target as HTMLInputElement).blur();
-    }
+  const handleUnitCountKeyDown = (key: string) => {
+    if (key === 'Enter') unitCountInputRef.current?.blur();
   };
 
-  const handleUnitCountChange = (value: number | string | null) => {
-    const next = value === null || value === '' ? confirmedCountRef.current : Number(value);
+  const handleUnitCountChange = (value: NumberInputValue) => {
+    const next = value === '' ? confirmedCountRef.current : Number(value);
     unitCountRef.current = next;
     setUnitCountDraft(next);
-    if (value === null || value === '') return;
+    if (value === '') return;
     setUnitCountError('');
     // Typing a count schedules the same save as +/−, including a value the
     // field accepts without blurring.
@@ -864,7 +831,7 @@ export const ScanEntryCard = ({
           )}
         </div>
         <Avatar
-          className="scan-entry-avatar"
+          webHook="scan-entry-avatar"
           src={entry.product?.imageUrl}
           name={productName}
           radius="sm"
@@ -872,12 +839,12 @@ export const ScanEntryCard = ({
         />
         <div className="scan-entry-body">
           <div className="scan-entry-titleline">
-            <Title order={3} size="sm" lineClamp={1} mb={0}>{productName}</Title>
+            <Title order={3} size="sm" webHook="scan-entry-title">{productName}</Title>
             {entry.status === 'flagged' && <Badge size="xs" color="orange">Flagged</Badge>}
           </div>
           <div className="scan-entry-meta">
-            <Text size="xs" c="dimmed" component="span" className="copyable-barcode">Barcode: {entry.barcode}</Text>
-            <Text size="xs" c="dimmed" component="span">Scanned: {scannedAtLabel}</Text>
+            <Text size="xs" c="dimmed" span webHook="copyable-barcode">Barcode: {entry.barcode}</Text>
+            <Text size="xs" c="dimmed" span>Scanned: {scannedAtLabel}</Text>
             <ProvenanceBadge externalSource={entry.product?.externalSource} />
           </div>
           {hint !== undefined && (
@@ -885,12 +852,12 @@ export const ScanEntryCard = ({
               <Text size="xs">Looks like {hint.name}</Text>
               <Group gap={4} wrap="wrap">
                 {hint.groupId !== undefined && entry.productId !== null && (
-                  <Button size="compact-xs" loading={hintBusy} onClick={() => void addToGroup()}>
+                  <Button size="compact-xs" loading={hintBusy} onPress={() => void addToGroup()}>
                     Add to group
                   </Button>
                 )}
                 {entry.productId !== null && (
-                  <Button size="compact-xs" variant="default" loading={hintBusy} onClick={() => void notNow()}>
+                  <Button size="compact-xs" variant="default" loading={hintBusy} onPress={() => void notNow()}>
                     Not now
                   </Button>
                 )}
@@ -901,15 +868,15 @@ export const ScanEntryCard = ({
             <Text size="xs" c="dimmed">Each barcode adds {rememberedPack} units</Text>
           )}
           {askPackCount && (
-            <Group className="scan-entry-hint" gap={4} wrap="wrap" align="flex-end">
+            <Group webHook="scan-entry-hint" gap={4} wrap="wrap" align="flex-end">
               <TextInput
                 size="xs"
                 label="How many units are in this pack?"
                 value={packDraft}
-                onChange={(event) => setPackDraft(event.currentTarget.value)}
+                onChangeText={setPackDraft}
                 inputMode="numeric"
               />
-              <Button size="compact-xs" loading={packBusy} onClick={() => void rememberPack()}>
+              <Button size="compact-xs" loading={packBusy} onPress={() => void rememberPack()}>
                 Remember
               </Button>
             </Group>
@@ -929,7 +896,7 @@ export const ScanEntryCard = ({
 
       {entry.status === 'pending' && (
         <Group
-          className={[
+          webHook={[
             flatRow ? 'scan-entry-actions scan-entry-row-controls' : 'scan-entry-actions',
             blocked ? 'scan-entry-actions--offer' : '',
           ].filter(Boolean).join(' ')}
@@ -949,12 +916,15 @@ export const ScanEntryCard = ({
               <span aria-hidden="true">−</span>
             </button>
             <NumberInput
-              className="scan-entry-stepper-value"
+              ref={unitCountInputRef}
+              webHook="scan-entry-stepper-value"
+              inputWebHook="scan-entry-stepper-input"
               hideControls
               clampBehavior="none"
               min={1}
               step={1}
               allowDecimal={false}
+              inputMode="numeric"
               value={unitCountDraft}
               onChange={handleUnitCountChange}
               onBlur={handleUnitCountBlur}
@@ -974,10 +944,10 @@ export const ScanEntryCard = ({
             blocked ? (
               <div className="scan-entry-blocked-row">
                 <Button
-                  className="scan-entry-offer"
+                  webHook="scan-entry-offer"
                   size="md"
                   loading={approving}
-                  onClick={() => void handleBackfill()}
+                  onPress={() => void handleBackfill()}
                 >
                   {ADD_IT_AND_TAKE_IT_OUT}
                 </Button>
@@ -995,7 +965,7 @@ export const ScanEntryCard = ({
                 <Button
                   size="compact-xs"
                   loading={approving}
-                  onClick={() => void handleApprove()}
+                  onPress={() => void handleApprove()}
                 >
                   Confirm
                 </Button>
@@ -1004,7 +974,7 @@ export const ScanEntryCard = ({
                   variant="light"
                   color="red"
                   loading={removing}
-                  onClick={() => void handleRemove()}
+                  onPress={() => void handleRemove()}
                 >
                   Remove
                 </Button>
@@ -1017,13 +987,13 @@ export const ScanEntryCard = ({
                 <div className="scan-entry-expiry-editor">
                   <TextInput
                     ref={expiryInputRef}
-                    className="scan-entry-expiry"
+                    webHook="scan-entry-expiry"
                     size="xs"
                     type="date"
                     placeholder="mm/dd/yyyy"
                     value={expiryDraft}
-                    onChange={(event) => {
-                      setExpiryDraft(event.currentTarget.value);
+                    onChangeText={(text) => {
+                      setExpiryDraft(text);
                       setExpiryError('');
                     }}
                     onBlur={handleExpiryBlur}
@@ -1091,7 +1061,7 @@ export const ScanEntryCard = ({
             variant="light"
             color="red"
             loading={removing}
-            onClick={() => void handleRemove()}
+            onPress={() => void handleRemove()}
           >
             Remove
           </Button>
@@ -1109,7 +1079,7 @@ export const ScanEntryCard = ({
       )}
       {entry.status === 'flagged' && (
         <Group justify="flex-end" mt={4}>
-          <Button size="compact-xs" onClick={() => setWhatOpen(true)}>
+          <Button size="compact-xs" onPress={() => setWhatOpen(true)}>
             What is it?
           </Button>
           <Button
@@ -1117,14 +1087,14 @@ export const ScanEntryCard = ({
             variant="light"
             color="red"
             loading={removing}
-            onClick={() => void handleRemove()}
+            onPress={() => void handleRemove()}
           >
             Remove
           </Button>
         </Group>
       )}
 
-      <Drawer opened={whatOpen} onClose={() => setWhatOpen(false)} position="bottom" title="What is it?" size="auto">
+      <Drawer opened={whatOpen} onClose={() => setWhatOpen(false)} position="bottom" title="What is it?" size="lg">
         {whatOpen && (
           <FlaggedEntryResolver
             entry={entry}
@@ -1153,7 +1123,7 @@ export const ScanEntryCard = ({
                     size="compact-xs"
                     loading={approving}
                     aria-label={`Link ${suggestion.name}`}
-                    onClick={() => void linkSuggestion(suggestion.productId, suggestion.name)}
+                    onPress={() => void linkSuggestion(suggestion.productId, suggestion.name)}
                   >
                     Link
                   </Button>
@@ -1175,23 +1145,23 @@ export const ScanEntryCard = ({
                 label="Product name"
                 value={newItemName}
                 disabled={approving}
-                onChange={(event) => {
+                onChangeText={(text) => {
                   nameEdited.current = true;
-                  setNewItemName(event.currentTarget.value);
+                  setNewItemName(text);
                 }}
               />
               <Button
                 size="compact-xs"
                 disabled={newItemName.trim() === ''}
                 loading={approving}
-                onClick={() => void addAsNewItem()}
+                onPress={() => void addAsNewItem()}
               >
                 {ADD_AS_A_NEW_ITEM}
               </Button>
             </div>
           )}
           <div className="scan-link-offer-actions">
-            <Button size="compact-xs" variant="default" onClick={() => rememberOffer(null, false)}>
+            <Button size="compact-xs" variant="default" onPress={() => rememberOffer(null, false)}>
               Dismiss
             </Button>
           </div>
@@ -1216,8 +1186,10 @@ export const ScanEntryCard = ({
   }
 
   return (
-    <Card component="article" withBorder padding="xs" radius="md" className={changeIndicatorClass} aria-label={articleLabel}>
-      {queueItem}
-    </Card>
+    <article ref={articleRef} tabIndex={-1} className={changeIndicatorClass} aria-label={articleLabel}>
+      <Card withBorder padding="xs" radius="md" webHook="scan-entry-card-box">
+        {queueItem}
+      </Card>
+    </article>
   );
 };

@@ -20,6 +20,8 @@ export interface BadgeProps extends MarginProps {
   /** Web-only CSS hook (`data-ui`); see webHookProps. */
   webHook?: string;
   'aria-label'?: string;
+  /** A decorative count beside a label that already names it. */
+  'aria-hidden'?: boolean;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -34,6 +36,7 @@ export function Badge({
   webHook,
   style,
   'aria-label': ariaLabel,
+  'aria-hidden': ariaHidden,
   ...margins
 }: BadgeProps) {
   const theme = useTheme();
@@ -45,6 +48,7 @@ export function Badge({
       testID={testID}
       {...webHookProps(webHook)}
       aria-label={ariaLabel}
+      aria-hidden={ariaHidden}
       style={[
         badgeBase,
         {

@@ -149,13 +149,13 @@
   flex-direction: column;
 }
 
-.app-shell:has(.scan-page) .page-frame {
+.app-shell:has(:is(.scan-page, [data-ui~='scan-page'])) .page-frame {
   flex: 1 1 auto;
   min-height: 0;
   overflow: hidden;
 }
 
-.page-frame:not(:has(:is(.page-wide, [data-ui~='page-wide']))):not(:has(.scan-page)) {
+.page-frame:not(:has(:is(.page-wide, [data-ui~='page-wide']))):not(:has(:is(.scan-page, [data-ui~='scan-page']))) {
   width: min(100%, 46rem);
   margin-inline: auto;
   align-self: center;
@@ -175,7 +175,7 @@
 }
 
 @media (min-width: 48em) {
-  .app-shell:not(:has(:is(.page-wide, [data-ui~='page-wide']))):not(:has(.scan-page)) .app-header {
+  .app-shell:not(:has(:is(.page-wide, [data-ui~='page-wide']))):not(:has(:is(.scan-page, [data-ui~='scan-page']))) .app-header {
     width: min(100%, 46rem);
     margin-inline: auto;
   }

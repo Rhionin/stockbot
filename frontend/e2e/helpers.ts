@@ -81,6 +81,8 @@ export const resetToStockIn = async (page: Page): Promise<void> => {
   // Wait for the mode banner to settle (it is seeded async from
   // GET /api/scanner/config) before deciding whether a switch is needed.
   await expect(page.getByRole('alert').filter({ hasText: /^Mode: stock_(in|out)/ })).toBeVisible()
+  // The queue shows stock_in until the config arrives, so read the mode only after it has.
+  await page.waitForLoadState('networkidle')
   if (await page.getByText('Mode: stock_in').isVisible()) return
   await setScannerMode(page, 'stock_in')
 }

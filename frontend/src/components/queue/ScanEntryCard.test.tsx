@@ -87,7 +87,7 @@ describe('ScanEntryCard stock-out review', () => {
     expect(within(card).getByText('!')).toBeInTheDocument();
     expect(within(card).queryByRole('button', { name: 'Confirm' })).not.toBeInTheDocument();
     const offer = within(card).getByRole('button', { name: 'Add it and take it out' });
-    expect(offer).toHaveClass('scan-entry-offer');
+    expect(offer).toHaveAttribute('data-ui', expect.stringMatching(/\bscan-entry-offer\b/));
     expect(within(card).getByRole('button', { name: 'Increase unit count' })).toBeEnabled();
     expect(within(card).getByRole('textbox', { name: 'Unit count' })).toBeEnabled();
     fireEvent.click(within(card).getByRole('button', { name: 'Increase unit count' }));
@@ -1254,7 +1254,7 @@ describe('ScanEntryCard stock-in confirmation', () => {
     expect(row).not.toHaveClass('mantine-Card-root');
     expect(screen.getByRole('heading', { name: 'Milk' })).toBeInTheDocument();
     const barcode = screen.getByText('Barcode: 123');
-    expect(barcode).toHaveClass('copyable-barcode');
+    expect(barcode).toHaveAttribute('data-ui', expect.stringMatching(/\bcopyable-barcode\b/));
     expect(barcode.closest('button')).toBeNull();
     expect(screen.getByRole('button', { name: 'Decrease unit count' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Increase unit count' })).toBeEnabled();
