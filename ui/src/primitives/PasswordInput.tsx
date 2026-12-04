@@ -9,12 +9,19 @@ import { VisibilityIcon } from './VisibilityIcon';
 const BUTTON: Record<SizeKey, number> = { xs: 22, sm: 26, md: 28, lg: 32, xl: 40 };
 const ICON: Record<SizeKey, number> = { xs: 16, sm: 20, md: 22, lg: 24, xl: 28 };
 
-export type PasswordInputProps = Omit<TextInputProps, 'secureTextEntry' | 'rightSection' | 'rightSectionWidth' | 'type'>;
+export interface PasswordInputProps extends Omit<TextInputProps, 'secureTextEntry' | 'rightSection' | 'rightSectionWidth' | 'type'> {
+  /** Shows the value as text. Leave it out to let the toggle keep its own state. */
+  visible?: boolean;
+  onVisibilityChange?: (visible: boolean) => void;
+  /** The toggle's accessible name (default "Toggle password visibility"), such as Show or Hide. */
+  toggleLabel?: string;
+}
 
 /** Mantine's PasswordInput: a text input with a show/hide toggle at its right end. */
-export function PasswordInput({ size = 'sm', touch, disabled, autoComplete = 'off', ...rest }: PasswordInputProps) {
+export function PasswordInput({ size = 'sm', touch, disabled, autoComplete = 'off', visible: visibleProp, onVisibilityChange, toggleLabel = 'Toggle password visibility', ...rest }: PasswordInputProps) {
   const theme = useTheme();
-  const [visible, setVisible] = useState(false);
+  const [ownVisible, setOwnVisible] = useState(false);
+  const visible = visibleProp ?? ownVisible;
   const [hovered, setHovered] = useState(false);
   const len = touch ? theme.px : theme.rem;
   const button = touch ? 44 : BUTTON[size];
@@ -33,10 +40,13 @@ export function PasswordInput({ size = 'sm', touch, disabled, autoComplete = 'of
       rightSection={disabled ? null : (
         <Pressable
           role="button"
-          aria-label="Toggle password visibility"
+          aria-label={toggleLabel}
           aria-pressed={visible}
           tabIndex={-1}
-          onPress={() => setVisible((current) => !current)}
+          onPress={() => {
+            setOwnVisible(!visible);
+            onVisibilityChange?.(!visible);
+          }}
           onHoverIn={() => setHovered(true)}
           onHoverOut={() => setHovered(false)}
           // Keep focus in the field while the toggle is pressed, as Mantine does.

@@ -1,5 +1,5 @@
 import axe from 'axe-core';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MantineProvider } from '@mantine/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { krogerAppCopy } from '@stockbot/shared/krogerAppCopy';
@@ -30,7 +30,7 @@ describe('store app modal banner landmarks', () => {
   });
 
   for (const colorScheme of ['light', 'dark'] as const) {
-    it(`Close setup confirm header is role=group with clean landmark-no-duplicate-banner in ${colorScheme} mode`, async () => {
+    it(`Close setup confirm header is not a banner landmark, with clean landmark-no-duplicate-banner in ${colorScheme} mode`, async () => {
       const { unmount } = render(
         <MantineProvider env="test" forceColorScheme={colorScheme}>
           <KrogerAppSetupModal
@@ -46,11 +46,8 @@ describe('store app modal banner landmarks', () => {
       );
       fireEvent.change(screen.getByLabelText(/App ID/i), { target: { value: 'x' } });
       fireEvent.click(screen.getByRole('button', { name: krogerAppCopy.closeLabel }));
-      await screen.findByRole('dialog', { name: krogerAppCopy.closeConfirmTitle });
-      await waitFor(() => {
-        const header = document.querySelector('.store-app-close-confirm-modal .mantine-Modal-header');
-        expect(header?.getAttribute('role')).toBe('group');
-      });
+      const confirm = await screen.findByRole('dialog', { name: krogerAppCopy.closeConfirmTitle });
+      expect(confirm.querySelector('header')).toBeNull();
       await expectNoDuplicateBanner();
       unmount();
     });

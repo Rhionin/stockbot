@@ -1,7 +1,8 @@
-import { useCallback, useContext, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { useCallback, useContext, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { Platform, Pressable, Text as NativeText, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { focusRingProps, useDomAttributes, useDomEvent, useTheme, webProps, webStyle } from '../theme';
 import { FormContext } from './Form';
+import { useFocusHandle, type FocusHandle } from './focusHandle';
 import type { SizeKey, ThemeColor } from '../theme/themeVars';
 import { Loader } from './Loader';
 import { useAppNavigate } from './navigation';
@@ -58,6 +59,8 @@ export interface ButtonProps extends MarginProps {
   'aria-busy'?: boolean;
   /** Takes focus when an enclosing Modal or Drawer opens (web: `data-autofocus`). */
   autoFocus?: boolean;
+  /** Focus the button from code. */
+  ref?: Ref<FocusHandle>;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -91,6 +94,7 @@ export function Button({
   'aria-pressed': ariaPressed,
   'aria-busy': ariaBusy,
   autoFocus,
+  ref,
   ...margins
 }: ButtonProps) {
   const theme = useTheme();
@@ -111,6 +115,7 @@ export function Button({
   const web = Platform.OS === 'web';
   const form = useContext(FormContext);
   const host = useRef<ComponentRef<typeof View>>(null);
+  useFocusHandle(ref, host);
   const navigate = useAppNavigate();
   const link = to !== undefined;
   const latest = useRef({ inert, onPress, submit, form, to, navigate });

@@ -31,10 +31,10 @@
   display: none;
 }
 
-.mantine-Menu-dropdown .app-menu-about-label {
-  color: var(--mantine-color-gray-7);
-  font-size: var(--mantine-font-size-xs);
-  font-weight: 700;
+[data-ui~='app-menu-about-label'] {
+  color: var(--mantine-color-gray-7) !important;
+  font-size: var(--mantine-font-size-xs) !important;
+  font-weight: 700 !important;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -47,11 +47,12 @@
   padding: 0 12px 10px;
 }
 
-.app-menu-dropdown {
-  max-width: min(320px, calc(100vw - 2 * var(--mantine-spacing-sm)));
+[data-ui~='app-menu-dropdown'] {
+  width: 320px;
+  max-width: min(320px, calc(100vw - 2 * var(--mantine-spacing-sm))) !important;
 }
 
-.mantine-Menu-dropdown.app-menu-dropdown .mantine-Menu-item {
+[data-ui~='app-menu-dropdown'] [data-ui~='menu-item'] {
   min-height: 44px;
 }
 
@@ -196,39 +197,28 @@ a.group-row {
   display: block;
 }
 
-.app-menu-button {
-  width: 42px;
-  height: 42px;
-  color: var(--mantine-color-gray-8);
+[data-ui~='app-menu-button'] {
+  width: 42px !important;
+  height: 42px !important;
+  --ui-action-icon-color: var(--mantine-color-gray-8);
   -webkit-tap-highlight-color: transparent;
 }
 
-.mantine-Menu-dropdown .app-menu-suggestions {
+[data-ui~='app-menu-suggestions'] {
   flex-wrap: nowrap;
-}
-
-.mantine-Menu-dropdown .app-menu-suggestions .mantine-Menu-itemLabel {
   white-space: nowrap;
-  overflow: visible;
-  text-overflow: clip;
 }
 
-.mantine-Menu-dropdown .app-menu-suggestions .mantine-Menu-itemSection {
-  flex: none;
+[data-ui~='app-menu-suggestion-count'] {
+  flex: none !important;
+  width: max-content !important;
+  max-width: none !important;
+  overflow: visible !important;
 }
 
-.app-menu-suggestion-count {
-  flex: none;
-  width: max-content;
-  min-width: var(--badge-height);
-  max-width: none;
-  overflow: visible;
-  text-overflow: clip;
-}
-
-.app-menu-suggestion-count .mantine-Badge-label {
-  overflow: visible;
-  text-overflow: clip;
+[data-ui~='app-menu-suggestion-count'] * {
+  overflow: visible !important;
+  text-overflow: clip !important;
 }
 
 .app-nav {
@@ -296,12 +286,12 @@ a.group-row {
   --nav-current-bg: var(--mantine-color-dark-4);
 }
 
-:where([data-mantine-color-scheme='dark']) .app-menu-button {
-  color: var(--mantine-color-gray-3);
+:where([data-mantine-color-scheme='dark']) [data-ui~='app-menu-button'] {
+  --ui-action-icon-color: var(--mantine-color-gray-3);
 }
 
-:where([data-mantine-color-scheme='dark']) .mantine-Menu-dropdown .app-menu-about-label {
-  color: var(--mantine-color-gray-3);
+:where([data-mantine-color-scheme='dark']) [data-ui~='app-menu-about-label'] {
+  color: var(--mantine-color-gray-3) !important;
 }
 
 @media (max-width: 47.99em) {
@@ -372,11 +362,11 @@ a.group-row {
     padding: 8px 4px;
   }
 
-  .app-menu-button {
-    width: 44px;
-    height: 44px;
-    min-width: 44px;
-    min-height: 44px;
+  [data-ui~='app-menu-button'] {
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    min-height: 44px !important;
   }
 
   /* The pill's rounded corners are outside the hit area in browsers that

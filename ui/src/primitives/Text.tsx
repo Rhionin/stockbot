@@ -1,6 +1,7 @@
-import type { ReactNode } from 'react';
+import { useRef, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { Text as NativeText, type StyleProp, type TextStyle } from 'react-native';
-import { type Theme, useTheme, webHookProps, webProps, webStyle } from '../theme';
+import { type Theme, useDomAttributes, useTheme, webHookProps, webProps, webStyle } from '../theme';
+import { useFocusHandle, type FocusHandle } from './focusHandle';
 import type { ColorVar, SizeKey, ThemeColor } from '../theme/themeVars';
 import { marginStyle, type MarginProps } from './spacing';
 
@@ -41,6 +42,12 @@ export interface TextProps extends MarginProps {
   testID?: string;
   /** Web-only CSS hook (`data-ui`); see webHookProps. */
   webHook?: string;
+  /** Focus this text from code (a status line a flow moves focus to). */
+  ref?: Ref<FocusHandle>;
+  /** Focusable from code but not in the tab order (`tabIndex=-1`). */
+  focusable?: boolean;
+  /** Web: the element a dialog focuses when it opens (`data-autofocus`). */
+  dialogAutoFocus?: boolean;
   style?: StyleProp<TextStyle>;
 }
 
@@ -62,17 +69,24 @@ export function Text({
   testID,
   webHook,
   style,
+  ref,
+  focusable = false,
+  dialogAutoFocus = false,
   'aria-label': ariaLabel,
   'aria-hidden': ariaHidden,
   'aria-live': ariaLive,
   ...margins
 }: TextProps) {
   const theme = useTheme();
+  const node = useRef<ComponentRef<typeof NativeText>>(null);
+  useFocusHandle(ref, node);
+  useDomAttributes(node, { tabindex: focusable ? '-1' : undefined, 'data-autofocus': dialogAutoFocus ? 'true' : undefined });
   const sized = !span || size !== undefined || fz !== undefined;
   const sizeKey = size ?? 'md';
   const fontSize = fz !== undefined ? theme.rem(fz) : theme.length(`--mantine-font-size-${sizeKey}`);
   return (
     <NativeText
+      ref={node}
       id={id}
       testID={testID}
       {...webHookProps(webHook)}
