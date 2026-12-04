@@ -1003,6 +1003,7 @@ describe('ScanQueuePage', () => {
       // Switch to Stock_In_View
       const stockInTab = screen.getByRole('tab', { name: 'Stock in' });
       stockInTab.click();
+      await expectScannerMode('stock_in');
 
       // Verify Stock_In_View displays the stock_in entry
       await findScan('111');
@@ -1039,6 +1040,7 @@ describe('ScanQueuePage', () => {
       await screen.findByText('Barcode: 222');
       const stockInTab = screen.getByRole('tab', { name: 'Stock in' });
       stockInTab.click();
+      await expectScannerMode('stock_in');
 
       // Verify Stock_In_View displays the stock_in entry
       await findScan('111');
@@ -1054,6 +1056,7 @@ describe('ScanQueuePage', () => {
       // Switch back to Stock_Out_View
       const stockOutTab = screen.getByRole('tab', { name: 'Stock out' });
       stockOutTab.click();
+      await expectScannerMode('stock_out');
 
       // Verify Stock_Out_View displays the stock_out entry
       await screen.findByText('Barcode: 222');
@@ -1118,6 +1121,7 @@ describe('ScanQueuePage', () => {
       // Switch to Stock_In_View
       const stockInTab = screen.getByRole('tab', { name: 'Stock in' });
       stockInTab.click();
+      await expectScannerMode('stock_in');
 
       // Verify Stock_In_View is now active and shows stock_in entries
       await findScan('111');
