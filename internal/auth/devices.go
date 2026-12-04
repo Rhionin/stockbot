@@ -147,24 +147,24 @@ type PairingStatus struct {
 
 // DeviceView is one paired device.
 type DeviceView struct {
-	ID                      string  `json:"id"`
-	Label                   string  `json:"label"`
-	Name                    string  `json:"name,omitempty"`
-	CreatedAt               string  `json:"createdAt"`
-	LastSeenAt              *string `json:"lastSeenAt"`
-	RevokedAt               *string `json:"revokedAt"`
-	Kind                    string  `json:"kind"`
-	Online                  bool    `json:"online"`
-	Queued                  *int    `json:"queued,omitempty"`
-	QueuedScans             *int    `json:"queuedScans,omitempty"`
-	DroppedTotal            int     `json:"droppedTotal"`
-	DroppedCount            int     `json:"droppedCount"`
-	Version                 string  `json:"version,omitempty"`
-	DefaultDirection        string  `json:"defaultDirection"`
-	InactivityRevertSeconds int     `json:"inactivityRevertSeconds"`
-	CommitMode              string  `json:"commitMode"`
-	BatteryPct              *int    `json:"batteryPct,omitempty"`
-	Charging                *bool   `json:"charging,omitempty"`
+	ID                      string             `json:"id"`
+	Label                   string             `json:"label"`
+	Name                    string             `json:"name,omitempty"`
+	CreatedAt               string             `json:"createdAt"`
+	LastSeenAt              *string            `json:"lastSeenAt"`
+	RevokedAt               *string            `json:"revokedAt"`
+	Kind                    string             `json:"kind"`
+	Online                  bool               `json:"online"`
+	Queued                  *int               `json:"queued,omitempty"`
+	QueuedScans             *int               `json:"queuedScans,omitempty"`
+	DroppedTotal            int                `json:"droppedTotal"`
+	DroppedCount            int                `json:"droppedCount"`
+	Version                 string             `json:"version,omitempty"`
+	DefaultDirection        string             `json:"defaultDirection"`
+	InactivityRevertSeconds int                `json:"inactivityRevertSeconds"`
+	CommitMode              string             `json:"commitMode"`
+	BatteryPct              *int               `json:"batteryPct,omitempty"`
+	Charging                *bool              `json:"charging,omitempty"`
 	Diagnostics             []DeviceDiagnostic `json:"diagnostics,omitempty"`
 }
 
@@ -287,7 +287,7 @@ func (s *Service) ReceiveDeviceDiagnostics(ctx context.Context, p Principal, eve
 		added = added || n > 0
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM device_diagnostics WHERE device_id=? AND household_id=? AND event_id NOT IN
-		(SELECT event_id FROM device_diagnostics WHERE device_id=? AND household_id=? ORDER BY received_at DESC LIMIT 100)`, p.DeviceID, p.HouseholdID, p.DeviceID, p.HouseholdID); err != nil {
+		(SELECT event_id FROM device_diagnostics WHERE device_id=? AND household_id=? ORDER BY received_at DESC, rowid DESC LIMIT 100)`, p.DeviceID, p.HouseholdID, p.DeviceID, p.HouseholdID); err != nil {
 		return AsError(err)
 	}
 	if added {
@@ -554,7 +554,7 @@ func (s *Service) ListDevices(ctx context.Context, userID, householdID string) (
 	if err := rows.Close(); err != nil {
 		return nil, AsError(err)
 	}
-	diagRows, err := s.db.QueryContext(ctx, `SELECT device_id,event_id,boot_id,code,uptime_s,received_at FROM device_diagnostics WHERE household_id=? ORDER BY received_at DESC`, householdID)
+	diagRows, err := s.db.QueryContext(ctx, `SELECT device_id,event_id,boot_id,code,uptime_s,received_at FROM device_diagnostics WHERE household_id=? ORDER BY received_at DESC, rowid DESC`, householdID)
 	if err != nil {
 		return nil, AsError(err)
 	}
