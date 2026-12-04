@@ -689,7 +689,7 @@ describe('ShoppingListPage', () => {
       if (url === '/api/restock') return Promise.resolve(jsonResponse(null, 404));
       if (url === '/api/shopping-list/items/manual-1/adjustment?provider=kroger' && method === 'PUT') {
         adjustmentBody = init?.body as string;
-        return Promise.resolve(jsonResponse({ adjustment: JSON.parse(adjustmentBody!).adjustment }));
+        return Promise.resolve(jsonResponse({ adjustment: JSON.parse(adjustmentBody).adjustment }));
       }
       throw new Error(`Unexpected request: ${method} ${url}`);
     });
@@ -1359,7 +1359,7 @@ describe('ShoppingListPage', () => {
   });
 
   it('shows each product\'s own target when changing targets from the shopping list', async () => {
-    const targets: Record<string, { kind: 'months'; value: number }> = {
+    const targets: Record<'alpha' | 'beta', { kind: 'months'; value: number }> = {
       alpha: { kind: 'months', value: 7 },
       beta: { kind: 'months', value: 2 },
     };

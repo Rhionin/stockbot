@@ -12,5 +12,5 @@ export function VisuallyHidden({ children }: { children?: ReactNode }) {
 
 const hidden: TextStyle[] = [
   { position: 'absolute', width: 1, height: 1, overflow: 'hidden', padding: 0, margin: -1, borderWidth: 0 },
-  webStyle({ clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }) as TextStyle,
+  webStyle({ clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }),
 ];

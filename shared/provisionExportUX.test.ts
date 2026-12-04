@@ -230,7 +230,7 @@ describe('groupProvisionResults', () => {
         groups.notAdded[0]!.name,
         'Kroger',
         groups.notAdded[0]!.reason,
-        groups.notAdded[0]!,
+        groups.notAdded[0],
       ),
     ).toBe('Invented Jam: Reconnect Kroger to send this');
   });
@@ -250,7 +250,7 @@ describe('groupProvisionResults', () => {
         groups.notAdded[0]!.name,
         'Kroger',
         groups.notAdded[0]!.reason,
-        groups.notAdded[0]!,
+        groups.notAdded[0],
       ),
     ).toBe('Invented Jam: Something went wrong sending this item');
   });
@@ -761,7 +761,7 @@ describe('provisionExportUX review fixes', () => {
   });
 
   it('counts legacy sends without inventing rows', () => {
-    const groups = groupProvisionResults({ provider: 'kroger', exported: 2 } as ProvisionReport);
+    const groups = groupProvisionResults({ provider: 'kroger', exported: 2 });
     expect(groups.N).toBe(2);
     expect(groups.sentRows).toEqual([]);
   });

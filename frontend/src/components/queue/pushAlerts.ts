@@ -254,13 +254,15 @@ export async function ensurePushSubscription(): Promise<PushSubscribeResult> {
   }
 
   const body = subscription.toJSON();
-  if (!body.endpoint || !body.keys?.p256dh || !body.keys.auth) {
+  const p256dh = body.keys?.['p256dh'];
+  const auth = body.keys?.['auth'];
+  if (!body.endpoint || !p256dh || !auth) {
     return fail('subscribe-rejected');
   }
   try {
     await savePushSubscription({
       endpoint: body.endpoint,
-      keys: { p256dh: body.keys.p256dh, auth: body.keys.auth },
+      keys: { p256dh, auth },
       userId: pushUserId,
       deviceId: pushDeviceId(),
     });

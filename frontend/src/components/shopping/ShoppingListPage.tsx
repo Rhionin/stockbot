@@ -52,6 +52,7 @@ import { groupGoalCopy } from '../groups/groupGoalCopy';
 import { ShoppingListEditedTag } from './ShoppingListEditedTag';
 import { InGroupInlineAlert } from '../groups/InGroupInlineAlert';
 import { ApiError } from '../../api/client';
+import { eventText } from '../../api/eventPayload';
 import type { RestockSnapshot } from '../../restock/types';
 import { restockCopy } from '../../restock/copy';
 import { StopDialog } from '../restock/StopDialog';
@@ -223,7 +224,7 @@ export const ShoppingListPage = () => {
       source.addEventListener('hint', (event) => {
         let hint: { type?: string };
         try {
-          hint = JSON.parse((event as MessageEvent).data) as { type?: string };
+          hint = JSON.parse(eventText(event)) as { type?: string };
         } catch {
           return;
         }

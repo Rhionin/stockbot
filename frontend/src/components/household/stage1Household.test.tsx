@@ -3,6 +3,7 @@ import { MantineProvider } from '@mantine/core';
 import { Notifications } from '@mantine/notifications';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { nth } from '@stockbot/shared/indexed';
 import {
   HOUSEHOLD_DELETE_SENTENCE,
   OFFLINE_SENTENCE,
@@ -735,7 +736,7 @@ describe('devices, pairing, and live hints', () => {
     const directRow = screen.getByText('Counter').closest('li');
     expect(directRow && within(directRow).queryByRole('button', { name: 'Rename' })).toBeNull();
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'Rename' })[0]);
+    fireEvent.click(nth(screen.getAllByRole('button', { name: 'Rename' }), 0));
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Porch hub' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Porch hub')).toBeVisible();

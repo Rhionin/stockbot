@@ -120,7 +120,8 @@ export function DialogFrame({
       return;
     }
     const first = items[0];
-    const last = items[items.length - 1];
+    const last = items.at(-1);
+    if (first === undefined || last === undefined) return;
     const active = document.activeElement;
     if (event.shiftKey && (active === first || active === dialog.current)) {
       event.preventDefault();

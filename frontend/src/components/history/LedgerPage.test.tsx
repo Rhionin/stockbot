@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MantineProvider } from '@mantine/core';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { nth } from '@stockbot/shared/indexed';
 import type { HistoryLedger, LedgerMove } from '@stockbot/shared/types';
 import { LedgerPage } from './LedgerPage';
 
@@ -105,7 +106,7 @@ describe('LedgerPage', () => {
     expect(todayRows[0]).toHaveTextContent('Stocked in');
     expect(todayRows[0]).toHaveTextContent('+2');
     expect(todayRows[0]).toHaveTextContent('scan');
-    expect(todayRows[0].querySelector('img')).toHaveAttribute('src', 'https://images.example.com/milk.jpg');
+    expect(nth(todayRows, 0).querySelector('img')).toHaveAttribute('src', 'https://images.example.com/milk.jpg');
     expect(todayRows[1]).toHaveTextContent('Oats');
     expect(todayRows[1]).toHaveTextContent('by hand');
 

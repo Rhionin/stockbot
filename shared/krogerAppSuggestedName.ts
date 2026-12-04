@@ -8,7 +8,7 @@ export async function householdPantrySuffix(householdId: string): Promise<string
   let value = 0;
   let out = '';
   for (let i = 0; i < bytes.length && out.length < 4; i += 1) {
-    value = (value << 8) | bytes[i];
+    value = (value << 8) | (bytes[i] ?? 0);
     bits += 8;
     while (bits >= 5 && out.length < 4) {
       bits -= 5;

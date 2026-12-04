@@ -14,7 +14,7 @@ const suggestionReviewLabel = (count: number) =>
   `Review ${count} group ${count === 1 ? 'suggestion' : 'suggestions'}`;
 
 export const AppMenu = ({ onCredentialsChanged }: AppMenuProps) => {
-  void onCredentialsChanged;
+  onCredentialsChanged;
   const navigate = useNavigate();
   const session = useHouseholdSession();
   const [opened, setOpened] = useState(false);
@@ -73,7 +73,7 @@ export const AppMenu = ({ onCredentialsChanged }: AppMenuProps) => {
             )}
             onClick={() => {
               setOpened(false);
-              navigate('/inventory?review=1');
+              void navigate('/inventory?review=1');
             }}
           >
             {suggestionReviewLabel(suggestionCount)}
@@ -89,9 +89,9 @@ export const AppMenu = ({ onCredentialsChanged }: AppMenuProps) => {
         <Menu.Item onClick={() => navigate('/diagnostics')}>Diagnostics</Menu.Item>
         {stage1 && (
           <>
-            <Menu.Item onClick={() => { setOpened(false); navigate('/household'); }}>Household</Menu.Item>
-            <Menu.Item onClick={() => { setOpened(false); navigate('/households'); }}>Other households</Menu.Item>
-            <Menu.Item onClick={() => { setOpened(false); navigate('/devices'); }}>Devices</Menu.Item>
+            <Menu.Item onClick={() => { setOpened(false); void navigate('/household'); }}>Household</Menu.Item>
+            <Menu.Item onClick={() => { setOpened(false); void navigate('/households'); }}>Other households</Menu.Item>
+            <Menu.Item onClick={() => { setOpened(false); void navigate('/devices'); }}>Devices</Menu.Item>
           </>
         )}
         <div className="app-menu-about">

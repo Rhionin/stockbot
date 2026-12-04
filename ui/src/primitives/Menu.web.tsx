@@ -277,7 +277,7 @@ const menuLabelStyle: CSSProperties = {
   padding: 'calc(var(--mantine-spacing-xs) / 2) var(--mantine-spacing-sm)',
   color: 'var(--mantine-color-dimmed)',
   fontSize: 'var(--mantine-font-size-xs)',
-  fontWeight: 'var(--mantine-font-weight-medium)' as CSSProperties['fontWeight'],
+  fontWeight: 'var(--mantine-font-weight-medium)',
   cursor: 'default',
 };
 const dividerStyle: CSSProperties = {

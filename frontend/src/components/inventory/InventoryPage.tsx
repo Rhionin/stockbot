@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { eventText } from '../../api/eventPayload';
 import { trackEventSource } from '../../telemetry/client';
 import { Alert, Button, Group, Loader, Stack, Text, TextInput, Title, UnstyledButton } from '@mantine/core';
 import { Drawer } from '@stockbot/ui/primitives';
@@ -152,7 +153,7 @@ export const InventoryPage = () => {
       eventSource = new EventSource('/api/events');
       trackEventSource(eventSource);
     eventSource.addEventListener('inventory', (message) => {
-      const inventoryItem = JSON.parse((message as MessageEvent).data) as InventoryItem;
+      const inventoryItem = JSON.parse(eventText(message)) as InventoryItem;
       const current = itemsRef.current;
       const touchesGroup = inventoryItem.group != null || current.some((item) =>
         item.group != null && item.item.productId === inventoryItem.item.productId);
@@ -165,7 +166,7 @@ export const InventoryPage = () => {
     eventSource.addEventListener('hint', (message) => {
       let hint: { type?: string };
       try {
-        hint = JSON.parse((message as MessageEvent).data) as { type?: string };
+        hint = JSON.parse(eventText(message)) as { type?: string };
       } catch {
         return;
       }
@@ -288,7 +289,7 @@ export const InventoryPage = () => {
     setError('');
     try {
       const created = await createGroup(name, [productId]);
-      navigate(`/groups/${created.id}`);
+      void navigate(`/groups/${created.id}`);
     } catch (requestError) {
       setError(inlineFailure(requestError, 'Unable to create the group.') ?? '');
     }
@@ -312,6 +313,9 @@ export const InventoryPage = () => {
 
   const renderExpanded = (inventoryItem: InventoryItem): ReactNode => {
     const view = restockByItem.get(inventoryItem.item.id);
+    const openCategoryId = view?.level === 'category'
+      ? (view.categories.find((category) => category.name === view.levelName) ?? view.categories[0])?.id
+      : undefined;
     return (
     <Stack gap="sm">
       {view && (
@@ -319,7 +323,7 @@ export const InventoryPage = () => {
           item={view}
           onEdit={() => setEditorItem(view)}
           onUseBroader={view.useAction ? () => { void clearItemTarget(view.itemId).then(() => loadInventory(true)); } : undefined}
-          onOpen={view.level === 'category' && view.categories[0] ? () => navigate(`/inventory/categories/${view.categories.find((category) => category.name === view.levelName)?.id ?? view.categories[0].id}`) : undefined}
+          onOpen={openCategoryId !== undefined ? () => navigate(`/inventory/categories/${openCategoryId}`) : undefined}
         />
       )}
       {view && (

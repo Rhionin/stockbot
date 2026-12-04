@@ -32,10 +32,12 @@ export const groupScansIntoBatches = (entries: ScanEntry[]): ScanEntry[][] => {
       batches.push([entry]);
       continue;
     }
-    const previous = current[current.length - 1];
-    const gap = scannedAtMillis(previous) - scannedAtMillis(entry);
-    if (gap < BATCH_GAP_MS) current.push(entry);
-    else batches.push([entry]);
+    const previous = current.at(-1);
+    if (previous !== undefined && scannedAtMillis(previous) - scannedAtMillis(entry) < BATCH_GAP_MS) {
+      current.push(entry);
+    } else {
+      batches.push([entry]);
+    }
   }
   return batches;
 };
@@ -67,10 +69,11 @@ export const formatBatchTimeRange = (earliestIso: string, latestIso: string): st
 };
 
 export const batchTimeBounds = (entries: ScanEntry[]): { earliest: string; latest: string } => {
-  if (entries.length === 0) return { earliest: '', latest: '' };
-  let earliest = entries[0];
-  let latest = entries[0];
-  for (const entry of entries.slice(1)) {
+  const [first, ...rest] = entries;
+  if (first === undefined) return { earliest: '', latest: '' };
+  let earliest = first;
+  let latest = first;
+  for (const entry of rest) {
     if (scannedAtMillis(entry) < scannedAtMillis(earliest)) earliest = entry;
     if (scannedAtMillis(entry) > scannedAtMillis(latest)) latest = entry;
   }
@@ -152,7 +155,7 @@ export const settleProcessingNotice = (
   if (!DISPLAYABLE_SCAN_STATUSES.includes(event.status)) return notices;
   for (let index = notices.length - 1; index >= 0; index -= 1) {
     const notice = notices[index];
-    if (notice.barcode === event.barcode && notice.direction === event.direction) {
+    if (notice?.barcode === event.barcode && notice.direction === event.direction) {
       return notices.filter((_, noticeIndex) => noticeIndex !== index);
     }
   }

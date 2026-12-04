@@ -6,7 +6,6 @@ import {
   SETUP_PATH,
   hostedErrorSentence,
   inlineFailure,
-  type HostedErrorCode,
 } from '@stockbot/shared/contract';
 import { ApiError, loginAccount } from '../../api/client';
 import { loginBrand, loginLede } from './loginStyles';
@@ -18,7 +17,7 @@ export interface AccountLoginPageProps {
 
 function failureText(error: unknown): string {
   if (error instanceof ApiError && error.code in HOSTED_ERROR_SENTENCES) {
-    return hostedErrorSentence(error.code as HostedErrorCode);
+    return hostedErrorSentence(error.code);
   }
   return inlineFailure(error, hostedErrorSentence('unauthorized')) ?? '';
 }

@@ -593,8 +593,8 @@ describe('kroger app vitest mutants', () => {
     fireEvent.click(screen.getByRole('button', { name: krogerAppCopy.s6Test }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
     const putCall = fetchMock.mock.calls.find((call) => {
-      const init = call[1] as RequestInit | undefined;
-      return apiPath(call[0] as string) === `/api/households/${householdId}/kroger-app` && init?.method === 'PUT';
+      const init = call[1];
+      return apiPath(call[0]) === `/api/households/${householdId}/kroger-app` && init?.method === 'PUT';
     });
     expect(putCall).toBeDefined();
     expect(JSON.parse(String((putCall?.[1] as RequestInit).body))).toEqual({

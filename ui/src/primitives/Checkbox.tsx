@@ -1,5 +1,5 @@
 import { useCallback, useId, useLayoutEffect, useRef, type ComponentRef, type ReactNode } from 'react';
-import { Pressable, Text as NativeText, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { Pressable, Text as NativeText, View, type StyleProp, type ViewStyle } from 'react-native';
 import { focusRingProps, useDomAttributes, useTheme, webHookProps, webProps, webStyle } from '../theme';
 import type { SizeKey } from '../theme/themeVars';
 import { CheckIcon } from './CheckIcon';
@@ -136,7 +136,7 @@ export function Checkbox({
                 fontSize: theme.length(`--mantine-font-size-${size}`),
                 lineHeight: theme.rem(LABEL_LINE[size]),
                 color: disabled ? theme.color('--mantine-color-disabled-color') : theme.inheritedColor,
-              } as TextStyle,
+              },
             ]}
           >
             {label}

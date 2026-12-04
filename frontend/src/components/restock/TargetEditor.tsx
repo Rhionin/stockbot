@@ -43,7 +43,7 @@ function TargetEditorForm({
     <Stack gap="sm">
       <SegmentedControl
         value={kind}
-        onChange={(next) => setKind(next as 'months' | 'amount')}
+        onChange={(next) => setKind(next)}
         data={[
           { value: 'months', label: 'Months of supply' },
           { value: 'amount', label: 'Fixed amount' },

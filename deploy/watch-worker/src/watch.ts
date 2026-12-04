@@ -129,8 +129,9 @@ export function formatInstant(ms: number): string {
       .filter((part) => part.type !== 'literal')
       .map((part) => [part.type, part.value]),
   );
-  const hour = parts.hour === '24' ? '00' : parts.hour;
-  const local = `${parts.year}-${parts.month}-${parts.day} ${hour}:${parts.minute}:${parts.second} ${parts.timeZoneName}`;
+  const { hour: rawHour, year, month, day, minute, second, timeZoneName } = parts;
+  const hour = rawHour === '24' ? '00' : rawHour;
+  const local = `${year}-${month}-${day} ${hour}:${minute}:${second} ${timeZoneName}`;
   return `${local} (${utc})`;
 }
 
@@ -532,12 +533,12 @@ export function parseWatchState(text: string): WatchState {
   try {
     const raw: unknown = JSON.parse(text);
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return emptyWatchState();
-    const rec = raw as Record<string, unknown>;
+    const { updatedAt, uptime, backup } = raw as Record<string, unknown>;
     return {
       version: 1,
-      updatedAt: typeof rec.updatedAt === 'string' ? rec.updatedAt : null,
-      uptime: normalizeCheck(rec.uptime),
-      backup: normalizeCheck(rec.backup),
+      updatedAt: typeof updatedAt === 'string' ? updatedAt : null,
+      uptime: normalizeCheck(uptime),
+      backup: normalizeCheck(backup),
     };
   } catch {
     return emptyWatchState();
@@ -550,13 +551,13 @@ async function writeWatchState(store: ObjectStore, state: WatchState): Promise<v
 
 function normalizeCheck(value: unknown): CheckState {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return emptyCheckState();
-  const rec = value as Record<string, unknown>;
-  const status = rec.status === 'failing' ? 'failing' : 'ok';
+  const { status: rawStatus, failingSince, lastAlertAt, reason } = value as Record<string, unknown>;
+  const status = rawStatus === 'failing' ? 'failing' : 'ok';
   return {
     status,
-    failingSince: typeof rec.failingSince === 'string' ? rec.failingSince : null,
-    lastAlertAt: typeof rec.lastAlertAt === 'string' ? rec.lastAlertAt : null,
-    reason: typeof rec.reason === 'string' ? rec.reason : '',
+    failingSince: typeof failingSince === 'string' ? failingSince : null,
+    lastAlertAt: typeof lastAlertAt === 'string' ? lastAlertAt : null,
+    reason: typeof reason === 'string' ? reason : '',
   };
 }
 
@@ -614,11 +615,10 @@ function parseManifest(raw: string): ParsedManifest {
   try {
     const value: unknown = JSON.parse(raw);
     if (!value || typeof value !== 'object' || Array.isArray(value)) return { valid: false };
-    const rec = value as Record<string, unknown>;
-    const size = rec.ciphertext_size;
+    const { ciphertext_size: size, integrity } = value as Record<string, unknown>;
     return {
       valid: true,
-      integrity: rec.integrity,
+      integrity,
       ciphertextSize: typeof size === 'number' && Number.isFinite(size) ? size : undefined,
     };
   } catch {

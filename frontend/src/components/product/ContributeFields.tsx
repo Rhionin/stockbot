@@ -35,8 +35,8 @@ export const ContributeFields = ({ onChange, allowProductOptIn = true }: Contrib
     void getContributionSettings()
       .then((settings) => {
         if (!active) return;
-        setEnabled(settings.enabled === true);
-        setConfigured(settings.configured === true);
+        setEnabled(settings.enabled);
+        setConfigured(settings.configured);
       })
       .catch(() => {
         // A failed read leaves sharing off, which is the safe default.

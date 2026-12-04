@@ -7,7 +7,7 @@ import { loginLede } from './loginStyles';
 
 export const ResetPasswordPage = ({ code: codeProp }: { code?: string }) => {
   const params = useParams();
-  const code = codeProp ?? params.code ?? '';
+  const code = codeProp ?? params['code'] ?? '';
   const navigate = useNavigate();
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -22,7 +22,7 @@ export const ResetPasswordPage = ({ code: codeProp }: { code?: string }) => {
     setError('');
     try {
       await resetPassword({ code, password });
-      navigate('/');
+      void navigate('/');
     } catch (requestError) {
       const hosted = requestError instanceof ApiError ? requestError.code : '';
       setError(hosted !== '' ? hostedErrorSentence(hosted) : (inlineFailure(requestError, hostedErrorSentence('reset_expired')) ?? ''));
