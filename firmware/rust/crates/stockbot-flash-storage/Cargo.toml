@@ -1,0 +1,13 @@
+[package]
+name = "stockbot-flash-storage"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.86"
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+stockbot-scanner-core = { path = "../stockbot-scanner-core" }
+esp-idf-svc = { version = "=0.51.0", features = ["std"] }
+
+[[package.metadata.esp-idf-sys.extra_components]]
+remote_component = { name = "joltwallet/littlefs", version = "==1.23.4" }

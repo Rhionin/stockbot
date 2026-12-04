@@ -642,6 +642,7 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
                     | UiScreen::S8OfflineSent
                     | UiScreen::S6DockReminder
                     | UiScreen::S7OfflineBufferRefused
+                    | UiScreen::SStorageUnavailable
                     | UiScreen::SConnected
                     | UiScreen::SPairingExpired
                     | UiScreen::SPairingTooManyTries
@@ -742,17 +743,17 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
         }
         self.state.on_scan_or_activity(now_ms);
 
-        if self
-            .ring
-            .enqueue(
-                barcode,
-                self.state.active_direction,
-                now_ms,
-                self.config.boot_count,
-            )
-            .is_err()
-        {
+        if let Err(error) = self.ring.enqueue(
+            barcode,
+            self.state.active_direction,
+            now_ms,
+            self.config.boot_count,
+        ) {
             self.feedback_offline_buffer_refused(barcode, now_ms);
+            if error == crate::RingEnqueueError::PersistFailed {
+                self.ui_screen = UiScreen::SStorageUnavailable;
+                self.render(now_ms);
+            }
             return false;
         }
 

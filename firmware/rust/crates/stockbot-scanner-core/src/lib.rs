@@ -22,6 +22,7 @@ mod ota_semver;
 mod protocol_json;
 mod retry_policy;
 mod ring_buffer;
+pub mod ring_file;
 mod scanner_controller;
 mod scanner_ports;
 mod scanner_state;

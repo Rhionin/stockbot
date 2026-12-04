@@ -20,6 +20,7 @@ pub enum UiScreen {
     S6DockReminder,
     S7HardError,
     S7OfflineBufferRefused,
+    SStorageUnavailable,
     SConnected,
     SPairingExpired,
     SPairingTooManyTries,
@@ -510,6 +511,15 @@ pub fn build_display_model(in_val: &DisplayModelInput) -> DisplayBands {
             out.band2_line1 = "Scan the pairing".to_string();
             out.band2_line2 = "barcode to connect".to_string();
             out.band3 = "Wi-Fi connected - Ready".to_string();
+            out.audio = AudioCue::Silent;
+            return out;
+        }
+        UiScreen::SStorageUnavailable => {
+            out.band1 = "NOT SAVED".to_string();
+            style_band1(&mut out, "#DC2626", 0xFFFF);
+            out.band2_line1 = "Couldn't save scan".to_string();
+            out.band2_line2 = format_band2_barcode_keep_end(&in_val.last_scan.barcode);
+            out.band3 = "Storage error - try again".to_string();
             out.audio = AudioCue::Silent;
             return out;
         }

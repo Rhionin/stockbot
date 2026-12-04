@@ -54,10 +54,8 @@ use std::time::Duration;
     feature = "atoms3lite_u173_bench"
 ))]
 use stockbot_scanner_core::buttons::{self, ButtonPoller};
-use stockbot_scanner_core::{
-    fw_target, ClockHal, MemoryRingStorage, RingBuffer, ScannerController,
-};
 use stockbot_scanner_core::diagnostics::DiagnosticCode;
+use stockbot_scanner_core::{fw_target, ClockHal, RingBuffer, ScannerController};
 
 /// TLS handshakes need more stack than the main task has.
 const CONTROLLER_STACK_BYTES: usize = 32 * 1024;
@@ -251,8 +249,11 @@ fn run() -> Result<(), esp_idf_svc::sys::EspError> {
         imu.set_fault_signals(fault_signals.clone());
     }
     let mut portal = captive_portal::EspCaptivePortal::new(radio);
-    // RAM only until #469 puts the offline ring in flash.
-    let mut ring = RingBuffer::new(MemoryRingStorage::default());
+    let storage = stockbot_flash_storage::PersistentRing::open().unwrap_or_else(|error| {
+        log::error!("Offline storage unavailable; scans will be refused: {error}");
+        stockbot_flash_storage::PersistentRing::unavailable()
+    });
+    let mut ring = RingBuffer::new(storage);
 
     let mut controller = ScannerController::new(
         &mut scanner,
