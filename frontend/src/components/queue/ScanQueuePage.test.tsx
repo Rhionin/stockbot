@@ -732,6 +732,7 @@ describe('ScanQueuePage', () => {
 
     // Verify clicking Stock_In tab changes the content
     stockInTab.click();
+    await expectScannerMode('stock_in');
 
     // The open stock-in session shows the barcode as secondary text.
     await findScan('222');
@@ -858,6 +859,7 @@ describe('ScanQueuePage', () => {
     await screen.findByText('Barcode: 222');
     const stockInTab = screen.getByRole('tab', { name: 'Stock in' });
     stockInTab.click();
+    await expectScannerMode('stock_in');
 
     // Verify only the stock_in entry is rendered
     await findScan('111');
@@ -958,6 +960,7 @@ describe('ScanQueuePage', () => {
     // Switch to Stock_In_View
     const stockInTab = screen.getByRole('tab', { name: 'Stock in' });
     stockInTab.click();
+    await expectScannerMode('stock_in');
 
     // Wait for the stock_in entry to appear and verify stock_out/null entries disappear
     await findScan('111');
@@ -1167,6 +1170,7 @@ describe('ScanQueuePage', () => {
       // Switch to Stock_In_View
       const stockInTab = screen.getByRole('tab', { name: 'Stock in' });
       stockInTab.click();
+      await expectScannerMode('stock_in');
 
       // Verify selection was cleared
       await findScan('111');
@@ -1181,6 +1185,7 @@ describe('ScanQueuePage', () => {
       // Switch back to Stock_Out_View
       const stockOutTab = screen.getByRole('tab', { name: 'Stock out' });
       stockOutTab.click();
+      await expectScannerMode('stock_out');
 
       // Verify selection was cleared again
       await screen.findByText('Barcode: 222');
@@ -1242,6 +1247,7 @@ describe('ScanQueuePage', () => {
       // Switch to Stock_In_View
       const stockInTab = screen.getByRole('tab', { name: 'Stock in' });
       stockInTab.click();
+      await expectScannerMode('stock_in');
 
       // Verify stock_in entries are not selected (selection was cleared)
       await findScan('111');
@@ -1421,6 +1427,7 @@ describe('ScanQueuePage', () => {
       // Switch to Stock_In_View (clears selection per Requirement 11)
       const stockInTab = screen.getByRole('tab', { name: 'Stock in' });
       stockInTab.click();
+      await expectScannerMode('stock_in');
 
       // Verify we're now showing only the stock_in entry
       await findScan('111');
@@ -1597,6 +1604,7 @@ describe('ScanQueuePage', () => {
       // Switch to Stock_In_View
       const stockInTab = screen.getByRole('tab', { name: 'Stock in' });
       stockInTab.click();
+      await expectScannerMode('stock_in');
 
       selectAllCheckbox = screen.getByRole('checkbox', { name: 'Select all eligible scans for batch approval' });
       
