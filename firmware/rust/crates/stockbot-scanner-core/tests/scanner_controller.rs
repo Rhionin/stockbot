@@ -83,7 +83,7 @@ fn failed_acknowledgment_yields_with_both_scans_still_durable() {
             ..Default::default()
         };
         controller.on_barcode_line("4012", false, 100);
-        assert_eq!(controller.ui_screen(), UiScreen::SStorageUnavailable);
+        assert_eq!(controller.ui_screen(), UiScreen::S5OfflineBuffered);
         controller.tick(101);
         controller.tick(5000);
         assert_eq!(
