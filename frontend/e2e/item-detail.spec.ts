@@ -421,7 +421,7 @@ test.describe.serial('item detail sheet and list view', () => {
   test('spec 32: a group member with no item row cannot open a sheet', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await page.goto('/inventory?filter=groups')
-    await page.getByRole('button', { name: 'Synth beans', exact: true }).click()
+    await page.getByRole('button', { name: 'Expand Synth beans', exact: true }).click()
     const member = page.locator('.shelf-member').filter({ hasText: 'Unstocked group member' })
     await expect(member).toBeVisible()
     const cursor = await member.evaluate((element) => getComputedStyle(element).cursor)
@@ -554,7 +554,7 @@ test.describe.serial('item detail sheet and list view', () => {
     await page.unroute('**/api/inventory')
 
     await page.goto('/inventory?filter=groups')
-    await page.getByRole('button', { name: 'Synth beans', exact: true }).click()
+    await page.getByRole('button', { name: 'Expand Synth beans', exact: true }).click()
     await expect(page.locator('.shelf-member').filter({ hasText: 'Unstocked group member' })).toBeVisible()
     await shot('item-detail-group-member-no-item')
   })
