@@ -834,11 +834,12 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
                 {
                     self.storage_retry_after_ms = now_ms.saturating_add(5_000);
                     self.last_scan.barcode = barcode.to_owned();
-                    self.ui_screen = UiScreen::SStorageUnavailable;
-                    self.transient_until_ms = now_ms + BUFFER_REFUSAL_TRANSIENT_MS;
-                    self.play(AudioCue::TripleErrorBuzz);
+                    self.last_scan.direction = self.state.active_direction;
+                    self.ui_screen = UiScreen::S5OfflineBuffered;
+                    self.transient_until_ms = now_ms + TRANSIENT_LONG_MS;
+                    self.play(AudioCue::ScanBeepLowTick);
                     self.render(now_ms);
-                    return false;
+                    return true;
                 }
             } else {
                 self.apply_retry_outcome(Op::Flush, Outcome::Reachable4xx, None, now_ms);
