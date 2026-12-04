@@ -79,6 +79,7 @@ has_stray_esp_manifest() {
   while IFS= read -r -d '' manifest; do
     [ "$manifest" = "$CRATE_CARGO" ] && continue
     [ "$manifest" = "$USB_HOST_CARGO" ] && continue
+    [ "$manifest" = "${REPO_ROOT}/firmware/rust/crates/stockbot-flash-storage/Cargo.toml" ] && continue
     if grep -qE 'esp-idf-(svc|hal|sys)' "$manifest" 2>/dev/null; then
       echo "${manifest#"$REPO_ROOT"/}"
       return 0

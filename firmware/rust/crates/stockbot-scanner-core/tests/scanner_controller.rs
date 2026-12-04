@@ -10,6 +10,95 @@
 
 mod common;
 
+#[test]
+fn failed_acknowledgment_yields_with_both_scans_still_durable() {
+    use common::controller_fakes::MockHttpScriptEntry;
+    use stockbot_scanner_core::{RingIoError, RingScanRecord, RingStorage};
+    #[derive(Default)]
+    struct FailShrink(MemoryRingStorage);
+    impl RingStorage for FailShrink {
+        fn read_all(&mut self) -> Result<Vec<RingScanRecord>, RingIoError> {
+            self.0.read_all()
+        }
+        fn write_all(&mut self, records: &[RingScanRecord]) -> Result<(), RingIoError> {
+            if records.len() < self.0.records.len() {
+                return Err(RingIoError::IoFailed);
+            }
+            self.0.write_all(records)
+        }
+    }
+    let mut ring = RingBuffer::new(FailShrink::default());
+    ring.enqueue("4011", Direction::StockOut, 1, 1).unwrap();
+    let mut scanner = MockScanner::default();
+    let mut display = MockDisplay::default();
+    let mut feedback = MockFeedback::default();
+    let mut power = MockPower::default();
+    let mut nvs = MockNvs::default();
+    nvs.cfg.wifi_ssid = "Home".into();
+    nvs.cfg.device_token = "sbd_x".into();
+    let mut portal = MockPortal::default();
+    let mut wifi = MockWifi {
+        connected: true,
+        ..Default::default()
+    };
+    let client_state = Rc::new(RefCell::new(MockClient::default()));
+    let mut client = SharedMockClient(client_state.clone());
+    client_state.borrow_mut().next_scan = HttpCallResult {
+        transport_ok: true,
+        http_status: 200,
+        ..Default::default()
+    };
+    let response = MockHttpScriptEntry {
+        result: HttpCallResult {
+            transport_ok: true,
+            http_status: 200,
+            ..Default::default()
+        },
+        scan_body: ParsedDeviceScanResponse {
+            status: "created".into(),
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    {
+        let mut controller = ScannerController::new(
+            &mut scanner,
+            &mut display,
+            &mut feedback,
+            &mut power,
+            &mut nvs,
+            &mut portal,
+            &mut client,
+            &mut wifi,
+            &mut ring,
+        );
+        controller.begin(0, 0, "");
+        controller.tick(0);
+        client_state.borrow_mut().http_log.clear();
+        client_state.borrow_mut().scan_queue.push_back(response);
+        // An unexpected second request fails quickly so the regression cannot hang.
+        client_state.borrow_mut().next_scan = HttpCallResult {
+            transport_ok: true,
+            http_status: 503,
+            ..Default::default()
+        };
+        controller.on_barcode_line("4012", false, 100);
+        assert_eq!(controller.ui_screen(), UiScreen::S5OfflineBuffered);
+        controller.tick(101);
+        controller.tick(5000);
+        assert_eq!(
+            client_state.borrow().http_log.len(),
+            1,
+            "storage retry must yield for five seconds"
+        );
+    }
+    assert_eq!(client_state.borrow().http_log.len(), 1);
+    assert_eq!(ring.count(), 2);
+    let mut recovered = RingBuffer::new(ring.into_storage());
+    assert!(recovered.recover_from_storage());
+    assert_eq!(recovered.count(), 2);
+}
+
 use std::cell::RefCell;
 use std::rc::Rc;
 

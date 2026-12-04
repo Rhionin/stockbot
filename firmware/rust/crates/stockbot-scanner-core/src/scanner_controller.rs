@@ -89,6 +89,7 @@ pub struct ScannerController<'a, RS: RingStorage> {
     boot_ms: u64,
     transient_until_ms: u64,
     last_heartbeat_ms: u64,
+    storage_retry_after_ms: u64,
     last_vbus: bool,
     /// Last continuous-mode value sent to the reader (it boots in manual trigger mode).
     continuous_applied: bool,
@@ -151,6 +152,7 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
             boot_ms: 0,
             transient_until_ms: 0,
             last_heartbeat_ms: 0,
+            storage_retry_after_ms: 0,
             last_vbus: false,
             continuous_applied: false,
             wifi_online: false,
@@ -243,7 +245,7 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
     }
 
     fn device_may_send_flush_traffic(&self, now_ms: u64) -> bool {
-        if self.config.device_token.is_empty() {
+        if self.config.device_token.is_empty() || now_ms < self.storage_retry_after_ms {
             return false;
         }
         may_send(&self.retry_state, Op::Flush, now_ms)
@@ -567,6 +569,7 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
 
     pub fn begin(&mut self, now_ms: u64, hw_random_nonce: u32, mac_override: &str) {
         self.boot_ms = now_ms;
+        self.storage_retry_after_ms = 0;
         let mac = if mac_override.is_empty() {
             "00:00:00:00:00:00"
         } else {
@@ -642,6 +645,7 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
                     | UiScreen::S8OfflineSent
                     | UiScreen::S6DockReminder
                     | UiScreen::S7OfflineBufferRefused
+                    | UiScreen::SStorageUnavailable
                     | UiScreen::SConnected
                     | UiScreen::SPairingExpired
                     | UiScreen::SPairingTooManyTries
@@ -742,17 +746,17 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
         }
         self.state.on_scan_or_activity(now_ms);
 
-        if self
-            .ring
-            .enqueue(
-                barcode,
-                self.state.active_direction,
-                now_ms,
-                self.config.boot_count,
-            )
-            .is_err()
-        {
+        if let Err(error) = self.ring.enqueue(
+            barcode,
+            self.state.active_direction,
+            now_ms,
+            self.config.boot_count,
+        ) {
             self.feedback_offline_buffer_refused(barcode, now_ms);
+            if error == crate::RingEnqueueError::PersistFailed {
+                self.ui_screen = UiScreen::SStorageUnavailable;
+                self.render(now_ms);
+            }
             return false;
         }
 
@@ -824,8 +828,19 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
 
             if scan_delivery_status_should_ack(&parsed.status) {
                 self.apply_retry_outcome(Op::Flush, Outcome::Ok, None, now_ms);
-                self.ring
-                    .acknowledge(&c_str_from_fixed(&record.client_scan_id));
+                if !self
+                    .ring
+                    .acknowledge(&c_str_from_fixed(&record.client_scan_id))
+                {
+                    self.storage_retry_after_ms = now_ms.saturating_add(5_000);
+                    self.last_scan.barcode = barcode.to_owned();
+                    self.last_scan.direction = self.state.active_direction;
+                    self.ui_screen = UiScreen::S5OfflineBuffered;
+                    self.transient_until_ms = now_ms + TRANSIENT_LONG_MS;
+                    self.play(AudioCue::ScanBeepLowTick);
+                    self.render(now_ms);
+                    return true;
+                }
             } else {
                 self.apply_retry_outcome(Op::Flush, Outcome::Reachable4xx, None, now_ms);
                 break;
@@ -1155,7 +1170,12 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
         let mut acknowledged = false;
         for item in items {
             if scan_delivery_status_should_ack(&item.status) {
-                acknowledged |= self.ring.acknowledge(&item.id);
+                if self.ring.acknowledge(&item.id) {
+                    acknowledged = true;
+                } else {
+                    self.storage_retry_after_ms = now_ms.saturating_add(5_000);
+                    break;
+                }
             }
         }
         if was_offline_saved && acknowledged && self.ring.count() == 0 {
