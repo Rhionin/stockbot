@@ -1,0 +1,116 @@
+package app
+
+import (
+	"context"
+	"database/sql"
+	"reflect"
+	"sync"
+	"testing"
+)
+
+// Test binaries open thousands of empty in-memory databases and migrate each
+// one, about 120 ms apiece. The first such call builds one fully migrated
+// copy, and every later call loads that copy instead of replaying the
+// migrations. Production never takes this path: it needs testing.Testing().
+//
+// Every clone has the same primary household id, where a replayed database
+// draws a new one. A test that needs two households creates the second one.
+
+var migratedCopy struct {
+	once sync.Once
+	data []byte
+	err  error
+}
+
+// memoryImage is what the SQLite driver's connection offers for copying a
+// whole in-memory database in and out.
+type memoryImage interface {
+	Serialize() ([]byte, error)
+	Deserialize([]byte) error
+}
+
+func defaultPrepareMigrationSQL(_ string, sqlText string) string { return sqlText }
+
+// canLoadMigratedCopy reports whether db is an empty in-memory database that a
+// full migration run would fill exactly as the shared copy is filled. A test
+// that rewrites the migration SQL, seeds rows before the household step, stops
+// partway or checks the progress log needs the real run.
+func canLoadMigratedCopy(db *sql.DB, stopBefore string) bool {
+	if !testing.Testing() || stopBefore != "" || showMigrationProgress {
+		return false
+	}
+	if !sameFunc(prepareMigrationSQL, defaultPrepareMigrationSQL) || !sameFunc(beforeHouseholdMigration, noHouseholdSeed) {
+		return false
+	}
+	path, err := sqliteMainPath(db)
+	if err != nil || (path != "" && path != ":memory:") {
+		return false
+	}
+	var objects int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM sqlite_master`).Scan(&objects); err != nil {
+		return false
+	}
+	return objects == 0
+}
+
+// sameFunc reports whether a test hook still holds the function the package
+// ships with. Tests swap hooks for closures, which have their own code.
+func sameFunc(a, b any) bool {
+	return reflect.ValueOf(a).Pointer() == reflect.ValueOf(b).Pointer()
+}
+
+// loadMigratedCopy replaces the empty database behind db with the shared
+// migrated copy. It reports false, leaving db untouched, when the driver
+// cannot do that, and the caller then migrates as usual.
+func loadMigratedCopy(db *sql.DB) bool {
+	migratedCopy.once.Do(buildMigratedCopy)
+	if migratedCopy.err != nil {
+		return false
+	}
+	conn, err := db.Conn(context.Background())
+	if err != nil {
+		return false
+	}
+	defer conn.Close()
+	loaded := false
+	err = conn.Raw(func(driverConn any) error {
+		image, ok := driverConn.(memoryImage)
+		if !ok {
+			return nil
+		}
+		if err := image.Deserialize(migratedCopy.data); err != nil {
+			return err
+		}
+		loaded = true
+		return nil
+	})
+	return err == nil && loaded
+}
+
+func buildMigratedCopy() {
+	db, err := OpenSQLite(":memory:")
+	if err != nil {
+		migratedCopy.err = err
+		return
+	}
+	defer db.Close()
+	if err := applyMigrations(db, ""); err != nil {
+		migratedCopy.err = err
+		return
+	}
+	conn, err := db.Conn(context.Background())
+	if err != nil {
+		migratedCopy.err = err
+		return
+	}
+	defer conn.Close()
+	migratedCopy.err = conn.Raw(func(driverConn any) error {
+		image, ok := driverConn.(memoryImage)
+		if !ok {
+			return sql.ErrConnDone
+		}
+		data, err := image.Serialize()
+		migratedCopy.data = data
+		return err
+	})
+}

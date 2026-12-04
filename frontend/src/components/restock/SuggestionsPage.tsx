@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Anchor } from '@mantine/core';
-import { Alert, Badge, Button, Checkbox, Group, Loader, Stack, Text, Title } from '@stockbot/ui/primitives';
+import { Alert, Anchor, Badge, Button, Checkbox, Group, Loader, Stack, Text, Title } from '@stockbot/ui/primitives';
 import { applyCategorySuggestions, dismissCategorySuggestions, getCategorySuggestions } from '../../api/client';
 import type { SuggestionCard } from '../../restock/types';
 import { restockCopy } from '../../restock/copy';
@@ -49,7 +47,7 @@ export function SuggestionsPage() {
 
   return (
     <Stack gap="md" webHook="shelf-page">
-      <Anchor component={Link} to="/settings" className="history-back">Settings</Anchor>
+      <Anchor to="/settings" webHook="history-back">Settings</Anchor>
       <div>
         <Title order={1} size="h3">Category suggestions</Title>
         <Text c="dimmed" size="sm">From Open Food Facts tags and product names. {restockCopy.nothingChanges}</Text>

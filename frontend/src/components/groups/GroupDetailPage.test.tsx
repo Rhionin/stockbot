@@ -143,8 +143,9 @@ describe('GroupDetailPage', () => {
     expect(within(picker).queryByText(/ran out/)).not.toBeInTheDocument();
 
     fireEvent.click(within(picker).getByRole('radio', { name: 'Favorite' }));
-    fireEvent.click(within(picker).getByRole('combobox', { name: 'Product' }));
-    fireEvent.click(await screen.findByRole('option', { name: 'Fruit punch thirst quencher powder' }));
+    const productSelect = within(picker).getByRole('combobox', { name: 'Product' });
+    const punch = within(productSelect).getByRole('option', { name: 'Fruit punch thirst quencher powder' }) as HTMLOptionElement;
+    fireEvent.change(productSelect, { target: { value: punch.value } });
     fireEvent.click(within(picker).getByRole('button', { name: 'Save' }));
 
     expect(await screen.findByRole('button', { name: 'Change rule, Fruit punch thirst quencher powder' })).toBeInTheDocument();

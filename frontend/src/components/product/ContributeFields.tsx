@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
-import { NativeSelect, Stack, Switch, Text } from '@mantine/core';
-import { Checkbox } from '@stockbot/ui/primitives';
+import { Checkbox, Select, Stack, Switch, Text } from '@stockbot/ui/primitives';
 import { getContributionSettings, updateContributionSettings } from '../../api/client';
 import type { ExternalSource } from '@stockbot/shared/types';
 import { DATABASE_NAMES } from './databaseNames';
@@ -75,7 +74,7 @@ export const ContributeFields = ({ onChange, allowProductOptIn = true }: Contrib
       <Switch
         label="Let me contribute products I type in"
         checked={enabled}
-        onChange={(event) => void toggleEnabled(event.currentTarget.checked)}
+        onChange={(on) => void toggleEnabled(on)}
       />
       <Text size="xs" c="dimmed">
         Off by default. Turning this on does not send anything until you also check Contribute on a product.
@@ -93,11 +92,13 @@ export const ContributeFields = ({ onChange, allowProductOptIn = true }: Contrib
             onChange={(on) => setChecked(on)}
           />
           {checked && (
-            <NativeSelect
+            <Select
               label="Open database"
               data={DATABASE_OPTIONS}
               value={database}
-              onChange={(event) => setDatabase(event.currentTarget.value as ExternalSource)}
+              onChange={(value) => {
+                if (value) setDatabase(value as ExternalSource);
+              }}
             />
           )}
         </>

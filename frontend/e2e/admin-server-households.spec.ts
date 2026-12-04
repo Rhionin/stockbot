@@ -272,17 +272,24 @@ async function assertRadioRowTouchTarget(page: Page, rootSelector: string, label
 }
 
 async function assertHouseholdSwitcherEllipsis(page: Page, fullName: string) {
-  const switcher = page.locator('.app-header .household-switch .mantine-Select-input')
+  const switcher = page.locator(".app-header [data-ui~='household-switch'] select")
   await expect(switcher).toBeVisible()
   const combobox = page.getByRole('combobox', { name: 'Household' })
   await expect(combobox).toBeVisible()
   await expect(combobox).toHaveAccessibleName('Household')
-  await expect(combobox).toHaveValue(fullName)
+  await expect(combobox.locator('option:checked')).toHaveText(fullName)
   await expect(combobox).not.toHaveAttribute('aria-valuetext')
   await expect(switcher).toHaveAttribute('title', fullName)
+  // A native select cuts a long name off inside its own box: the name is wider than
+  // the field, and the field stays inside the header.
   await expect(switcher.evaluate((el) => {
     const style = getComputedStyle(el)
-    return el.scrollWidth > el.clientWidth + 0.5 && style.textOverflow === 'ellipsis'
+    const canvas = document.createElement('canvas').getContext('2d')!
+    canvas.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+    const option = (el as HTMLSelectElement).selectedOptions[0]
+    const header = el.closest('.app-header')!.getBoundingClientRect()
+    const box = el.getBoundingClientRect()
+    return canvas.measureText(option.text).width > el.clientWidth && box.right <= header.right + 0.5
   })).resolves.toBe(true)
 }
 

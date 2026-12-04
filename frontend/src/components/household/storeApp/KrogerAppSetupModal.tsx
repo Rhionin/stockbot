@@ -7,13 +7,13 @@ import {
   Group,
   Modal,
   PasswordInput,
-  SegmentedControl,
   Stack,
   Text,
   TextInput,
   Title,
 } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
+import { SegmentedControl as SharedSegmentedControl } from '@stockbot/ui/primitives';
 import { krogerAppCopy, krogerAppModalityHelp } from '@stockbot/shared/krogerAppCopy';
 import { krogerLabels } from '@stockbot/shared/krogerLabels';
 import {
@@ -699,10 +699,10 @@ export function KrogerAppSetupModal({
                   <Text size="sm" fw={500} component="div" id="store-app-modality-label">
                     {krogerAppCopy.modalityLabel}
                   </Text>
-                  <SegmentedControl
-                    className="store-app-modality-control store-app-touch-target-wide"
+                  <SharedSegmentedControl
+                    webHook="store-app-modality-control"
+                    touch
                     aria-labelledby="store-app-modality-label"
-                    role="radiogroup"
                     value={modality}
                     onChange={(value) => { void saveModalityOnly(value); }}
                     fullWidth

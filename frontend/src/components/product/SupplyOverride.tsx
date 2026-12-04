@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, NativeSelect, NumberInput, Stack } from '@mantine/core';
+import { Alert, NumberInput, Select, Stack } from '@stockbot/ui/primitives';
 import { ApiError, getSupplyOverride, setSupplyOverride } from '../../api/client';
 import { InGroupInlineAlert } from '../groups/InGroupInlineAlert';
 import type { InGroupErrorMembers } from '@stockbot/shared/types';
@@ -75,7 +75,7 @@ export const SupplyOverride = ({ productId }: SupplyOverrideProps) => {
 
   return (
     <Stack gap="xs">
-      <NativeSelect
+      <Select
         size="xs"
         label="Supply"
         value={choice}
@@ -84,8 +84,9 @@ export const SupplyOverride = ({ productId }: SupplyOverrideProps) => {
           { value: 'months', label: 'Months of supply' },
           { value: 'quantity', label: 'Quantity on hand' },
         ]}
-        onChange={(event) => {
-          const next = event.currentTarget.value as SupplyChoice;
+        onChange={(value) => {
+          if (!value) return;
+          const next = value as SupplyChoice;
           setChoice(next);
           if (next === 'default') {
             void save('default', monthsValue, quantityValue);

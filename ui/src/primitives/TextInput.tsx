@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { useId, useImperativeHandle, useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { Text as NativeText, TextInput as NativeTextInput, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { useDomAttributes, useTheme, webHookProps, webProps, webStyle, type Theme } from '../theme';
 import type { SizeKey } from '../theme/themeVars';
@@ -45,7 +45,29 @@ export interface TextInputProps {
   /** Width of that control, in design pixels; defaults to the field height minus its borders. */
   rightSectionWidth?: number;
   secureTextEntry?: boolean;
+  onBlur?: () => void;
+  onFocus?: () => void;
+  /**
+   * A key pressed in the field. `preventDefault` stops the browser's own handling
+   * (a form submit on Enter). On native only Enter, Backspace and a few others arrive.
+   */
+  onKeyDown?: (key: string, preventDefault: () => void) => void;
+  autoFocus?: boolean;
+  /** The on-screen keyboard to bring up. */
+  inputMode?: 'text' | 'numeric' | 'decimal' | 'email';
+  enterKeyHint?: 'done' | 'go' | 'next' | 'search' | 'send';
+  /** Marks the field invalid when its error shows elsewhere (an inline message the caller lays out). */
+  'aria-invalid'?: boolean;
+  /** Extra ids that describe the field, added to its own description and error. */
+  'aria-describedby'?: string;
+  /** Focus and blur the field from outside. */
+  ref?: Ref<TextInputHandle>;
   style?: StyleProp<ViewStyle>;
+}
+
+export interface TextInputHandle {
+  focus(): void;
+  blur(): void;
 }
 
 /** Mantine's field label: a bold label, with a red asterisk when required. */
@@ -133,6 +155,15 @@ export function TextInput({
   rightSection,
   rightSectionWidth,
   secureTextEntry,
+  onBlur,
+  onFocus,
+  onKeyDown,
+  autoFocus,
+  inputMode,
+  enterKeyHint,
+  'aria-invalid': ariaInvalid,
+  'aria-describedby': ariaDescribedBy,
+  ref,
   style,
 }: TextInputProps) {
   const theme = useTheme();
@@ -143,6 +174,10 @@ export function TextInput({
   const errorId = `${inputId}-error`;
   const input = useRef<ComponentRef<typeof NativeTextInput>>(null);
   const [focused, setFocused] = useState(false);
+  useImperativeHandle(ref, () => ({
+    focus: () => input.current?.focus(),
+    blur: () => input.current?.blur(),
+  }), []);
 
   // A date field is a native date input on the web; native falls back to plain text.
   useDomAttributes(input, { name, required, ...(type === 'date' ? { type: 'date' } : {}) });
@@ -155,7 +190,7 @@ export function TextInput({
     : focused
       ? theme.color('--ui-input-bd-focus')
       : theme.color('--ui-input-bd');
-  const describedBy = [description ? descriptionId : '', hasError ? errorId : ''].filter(Boolean).join(' ') || undefined;
+  const describedBy = [description ? descriptionId : '', hasError ? errorId : '', ariaDescribedBy ?? ''].filter(Boolean).join(' ') || undefined;
   const sectionWidth = rightSectionWidth ?? (touch && rightSection ? 44 : height - 2);
   const sectionLength = touch && rightSection ? theme.px(sectionWidth) : theme.rem(sectionWidth);
 
@@ -183,20 +218,29 @@ export function TextInput({
           testID={testID}
           value={value}
           onChangeText={onChangeText}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
+          onFocus={() => {
+            setFocused(true);
+            onFocus?.();
+          }}
+          onBlur={() => {
+            setFocused(false);
+            onBlur?.();
+          }}
+          onKeyPress={onKeyDown ? (event) => onKeyDown(event.nativeEvent.key, () => event.preventDefault()) : undefined}
+          autoFocus={autoFocus}
+          enterKeyHint={enterKeyHint}
           placeholder={placeholder}
           placeholderTextColor={theme.color('--mantine-color-placeholder')}
           editable={!disabled}
-          inputMode={type === 'email' ? 'email' : undefined}
+          inputMode={inputMode ?? (type === 'email' ? 'email' : undefined)}
           secureTextEntry={secureTextEntry}
           autoComplete={autoComplete}
           autoCapitalize={autoCapitalize}
           autoCorrect={autoCorrect}
           spellCheck={spellCheck}
           aria-label={ariaLabel}
-          aria-labelledby={label ? labelId : undefined}
-          aria-invalid={hasError || undefined}
+          aria-labelledby={label && !ariaLabel ? labelId : undefined}
+          aria-invalid={hasError || ariaInvalid || undefined}
           aria-required={required || undefined}
           {...webProps({ 'aria-describedby': describedBy, disabled: disabled || undefined })}
           {...webHookProps(inputWebHook)}

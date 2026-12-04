@@ -15,7 +15,9 @@ import (
 // beforeHouseholdMigration runs after the numbered migrations and before
 // the household steps, outside their transaction. Tests seed a synthetic
 // pantry here. The household steps do not copy the database file.
-var beforeHouseholdMigration = func(*sql.DB) error { return nil }
+var beforeHouseholdMigration = noHouseholdSeed
+
+func noHouseholdSeed(*sql.DB) error { return nil }
 
 // isHouseholdMigration reports the stage-1 household steps. 022_ sorts
 // before 022a, so the unshelve backfill stays a normal migration.

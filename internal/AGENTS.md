@@ -43,7 +43,7 @@ Use `exchanges()` for `afterRequest` whenever the effect is observable via the H
 
 ## Database Setup in Tests
 
-Use `app.RunMigrations(conn)` to initialize test databases—never duplicate the schema inline. The `newTestPantry` helper in `internal/inventory/inventory_test.go` is the canonical pattern for the inventory package. Other packages follow the same convention (see `newTestCatalog` in `internal/product/product_test.go`, `newTestQueue` in `internal/scan/scan_test.go`, `newTestConsumptionLog` in `internal/suggestion/suggestion_test.go`).
+Use `app.RunMigrations(conn)` to initialize test databases—never duplicate the schema inline. In a test binary, `RunMigrations` on an empty `:memory:` database loads one shared, fully migrated copy instead of replaying every migration (`internal/app/migrate_clone.go`), so every such database has the same primary household id. File databases, partial runs (`RunMigrationsThrough`) and tests that replace a migration hook still replay for real. The `newTestPantry` helper in `internal/inventory/inventory_test.go` is the canonical pattern for the inventory package. Other packages follow the same convention (see `newTestCatalog` in `internal/product/product_test.go`, `newTestQueue` in `internal/scan/scan_test.go`, `newTestConsumptionLog` in `internal/suggestion/suggestion_test.go`).
 
 ## Streaming responses in tests
 
