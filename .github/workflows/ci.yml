@@ -96,11 +96,34 @@ jobs:
           go-version-file: go.mod
           cache: true
 
+      # setup-go saves one build cache per go.sum, and whichever Go job finishes
+      # first decides what is in it (the plain build job, which has no test or
+      # race objects). The coverage run then recompiles every package with -race
+      # and -cover, about 90s, on every run. This cache holds those objects and
+      # moves with each commit. GOCACHE entries are content-addressed, so
+      # restoring over setup-go's copy merges.
+      - name: Restore Go test build cache
+        id: go-test-build-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/go-build
+          key: go-test-build-${{ runner.os }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
+          restore-keys: |
+            go-test-build-${{ runner.os }}-${{ hashFiles('go.sum') }}-
+            go-test-build-${{ runner.os }}-
+
       - name: Install bc (required by coverage script)
         run: sudo apt-get update && sudo apt-get install -y bc
 
       - name: Run Go tests with coverage
         run: ./scripts/test-coverage.sh
+
+      - name: Save Go test build cache
+        if: always() && steps.go-test-build-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.cache/go-build
+          key: go-test-build-${{ runner.os }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
 
   go-build-linux:
     name: Go build on ubuntu-latest
