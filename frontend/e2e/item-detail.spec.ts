@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test'
 import { resetSharedState } from './helpers'
 
-const artifactDir = '/opt/cursor/artifacts'
+const artifactDir = process.env.STOCKBOT_ARTIFACT_DIR ?? '/opt/cursor/artifacts'
 
 async function seedShelf(request: APIRequestContext) {
   const created: { name: string; itemId: string; productId: string }[] = []
@@ -194,9 +194,17 @@ test.describe.serial('item detail sheet and list view', () => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await page.goto(`/inventory?filter=low&item=${items[2].itemId}`)
     await expect(page.getByRole('dialog', { name: 'Synth detail 03' })).toBeVisible()
+    await expect.poll(() => page.evaluate(() => (window.history.state as { usr?: { seeded?: boolean } } | null)?.usr?.seeded)).toBe(true)
+    const length = await page.evaluate(() => window.history.length)
+    await page.reload()
+    await expect(page.getByRole('dialog', { name: 'Synth detail 03' })).toBeVisible()
+    expect(await page.evaluate(() => window.history.length)).toBe(length)
     await page.goBack()
     await expect(page).toHaveURL('/inventory?filter=low')
     await expect(page.getByRole('dialog')).toHaveCount(0)
+    expect(await page.evaluate(() => window.history.length)).toBe(length)
+    await page.goForward()
+    await expect(page.getByRole('dialog', { name: 'Synth detail 03' })).toBeVisible()
   })
 
   test('spec R16: deep link with restock editor closes child then sheet on successive Back', async ({ page }) => {

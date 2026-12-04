@@ -43,6 +43,7 @@ import '../history/history.css';
 
 interface InventoryNavState {
   fromList?: boolean;
+  seeded?: boolean;
   overlay?: 'target' | 'group';
   section?: 'instances' | 'categories';
 }
@@ -319,14 +320,14 @@ export const InventoryPage = () => {
     updated.delete('suggestion');
     void navigate(
       { pathname: '/inventory', search: updated.toString() },
-      { state: { fromList: true, section } satisfies InventoryNavState },
+      { replace: itemParam !== null, state: { fromList: navState?.fromList ?? itemParam === null, seeded: navState?.seeded, section } satisfies InventoryNavState },
     );
   };
 
   const openChild = (overlay: 'target' | 'group') => {
     void navigate(
       { pathname: '/inventory', search: params.toString() },
-      { state: { fromList: navState?.fromList === true, section: navState?.section, overlay } satisfies InventoryNavState },
+      { state: { fromList: navState?.fromList === true, seeded: navState?.seeded, section: navState?.section, overlay } satisfies InventoryNavState },
     );
   };
 
@@ -335,7 +336,7 @@ export const InventoryPage = () => {
       void navigate(-1);
       return;
     }
-    if (navState?.fromList) {
+    if (navState?.fromList || navState?.seeded) {
       void navigate(-1);
       return;
     }
@@ -418,7 +419,7 @@ export const InventoryPage = () => {
       deepLinkSeeded.current = false;
       return;
     }
-    if (navState?.fromList === true || deepLinkSeeded.current) return;
+    if (navState?.fromList === true || navState?.seeded === true || deepLinkSeeded.current) return;
     deepLinkSeeded.current = true;
     const id = itemParam;
     const section = navState?.section;
@@ -435,11 +436,11 @@ export const InventoryPage = () => {
     withItem.set('item', id);
     queueMicrotask(() => {
       void navigate(
-        { pathname: '/inventory', search: withItem.toString() },
-        { state: { fromList: false, section } satisfies InventoryNavState },
+        { pathname: '/inventory', search: withItem.toString(), hash: location.hash },
+        { state: { seeded: true, section } satisfies InventoryNavState },
       );
     });
-  }, [itemParam, navState, navigate, params]);
+  }, [itemParam, navState, navigate, params, location.hash]);
 
   const empty = !loading && !offlineLoad && error === '' && inventoryItems.length === 0 && groups.length === 0;
 
