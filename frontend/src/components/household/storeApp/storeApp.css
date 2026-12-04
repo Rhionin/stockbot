@@ -67,28 +67,6 @@
   min-height: 44px;
 }
 
-.store-app-modality-control {
-  width: 100%;
-}
-
-.store-app-modality-control.mantine-SegmentedControl-root {
-  min-height: 44px;
-}
-
-.store-app-modality-control .mantine-SegmentedControl-label {
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding-inline: var(--mantine-spacing-sm);
-}
-
-.store-app-modality-control .mantine-SegmentedControl-control {
-  min-height: 44px;
-  min-width: 0;
-  flex: 1 1 0;
-}
-
 .store-app-modality-error {
   color: var(--mantine-color-red-text);
 }

@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, type ReactNode } from 'react';
-import { Pressable, Text as NativeText, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, Text as NativeText, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { focusRingProps, useTheme, webHookProps, webStyle } from '../theme';
 import type { SizeKey } from '../theme/themeVars';
 
@@ -46,8 +46,10 @@ export function Switch({
     if (!latest.current.disabled) latest.current.onChange(!latest.current.checked);
   }, []);
   const track = TRACK[size];
-  const inset = (track.height - track.thumb) / 2 - 1;
+  const pad = TRACK_PAD[size];
   const fontSize = theme.length(`--mantine-font-size-${size}`);
+  const trackColor = checked ? theme.color('--mantine-primary-color-filled') : theme.color('--ui-switch-track');
+  const dotColor = disabled ? theme.color('--mantine-color-disabled') : trackColor;
 
   return (
     <Pressable
@@ -59,7 +61,7 @@ export function Switch({
       onPress={toggle}
       disabled={disabled}
       {...focusRingProps({ ui: ['switch', webHook].filter(Boolean).join(' ') })}
-      style={[rowBase, { opacity: disabled ? 0.6 : 1 }, webStyle({ cursor: disabled ? 'not-allowed' : 'pointer' }), style]}
+      style={[rowBase, webStyle({ cursor: disabled ? 'not-allowed' : 'pointer', WebkitTapHighlightColor: 'transparent' }), style]}
     >
       <View
         style={[
@@ -68,11 +70,9 @@ export function Switch({
             width: theme.rem(track.width),
             height: theme.rem(track.height),
             borderRadius: theme.rem(1000),
-            borderWidth: theme.rem(1),
-            borderColor: checked ? theme.color('--mantine-primary-color-filled') : theme.color('--ui-input-bd'),
-            backgroundColor: checked ? theme.color('--mantine-primary-color-filled') : theme.color('--ui-switch-track'),
+            backgroundColor: disabled ? theme.color('--mantine-color-disabled') : trackColor,
           },
-          webStyle({ transition: 'background-color 150ms ease, border-color 150ms ease' }),
+          webStyle({ transition: 'background-color 150ms ease' }),
         ]}
       >
         <View
@@ -82,26 +82,33 @@ export function Switch({
               width: theme.rem(track.thumb),
               height: theme.rem(track.thumb),
               borderRadius: theme.rem(1000),
-              top: theme.rem(inset),
-              left: checked ? theme.rem(track.width - track.thumb - inset - 2) : theme.rem(inset),
+              top: theme.rem((track.height - track.thumb) / 2),
+              left: checked ? theme.rem(track.width - track.thumb - pad) : theme.rem(pad),
               backgroundColor: theme.color('--mantine-color-white'),
-              borderWidth: theme.rem(1),
-              borderColor: checked ? theme.color('--mantine-color-white') : theme.color('--ui-input-bd'),
             },
-            webStyle({ transition: 'left 150ms ease' }),
+            // Mantine's thumb indicator, a dot in the track color 40% of the thumb wide.
+            // The web paints it as a gradient so the thumb stays one box, like Mantine's ::before.
+            webStyle({
+              transition: 'left 150ms ease',
+              backgroundImage: `radial-gradient(circle closest-side, ${dotColor} 40%, transparent calc(40% + 0.5px))`,
+            }),
           ]}
-        />
+        >
+          <View style={[dotBase, { borderRadius: theme.rem(1000), backgroundColor: dotColor }, webStyle({ display: 'none' })]} />
+        </View>
       </View>
       {label !== undefined ? (
         <NativeText
           {...webHookProps('switch-label')}
-          style={{
-            paddingLeft: theme.lengthTimes('--mantine-spacing-sm', 1),
-            fontSize,
-            lineHeight: theme.lineHeight('--mantine-line-height', fontSize),
-            color: theme.color('--mantine-color-text'),
-            flexShrink: 1,
-          }}
+          style={[
+            labelBase,
+            {
+              paddingLeft: theme.length('--mantine-spacing-sm'),
+              fontSize,
+              lineHeight: theme.rem(track.height),
+              color: disabled ? theme.color('--mantine-color-disabled-color') : theme.color('--mantine-color-text'),
+            },
+          ]}
         >
           {label}
         </NativeText>
@@ -110,6 +117,11 @@ export function Switch({
   );
 }
 
-const rowBase: ViewStyle = { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start' };
-const trackBase: ViewStyle = { position: 'relative', borderStyle: 'solid', flexShrink: 0 };
-const thumbBase: ViewStyle = { position: 'absolute', borderStyle: 'solid' };
+// Mantine's --switch-track-label-padding: the thumb's inset from the track's ends.
+const TRACK_PAD: Record<SizeKey, number> = { xs: 2, sm: 2.5, md: 3, lg: 3, xl: 3.5 };
+
+const rowBase: ViewStyle = { flexDirection: 'row', alignItems: 'flex-start', alignSelf: 'flex-start' };
+const trackBase: ViewStyle = { position: 'relative', flexShrink: 0, overflow: 'hidden' };
+const thumbBase: ViewStyle = { position: 'absolute', alignItems: 'center', justifyContent: 'center' };
+const dotBase: ViewStyle = { width: '40%', height: '40%' };
+const labelBase = [{ flexShrink: 1 } as TextStyle, webStyle({ fontFamily: 'inherit' })];

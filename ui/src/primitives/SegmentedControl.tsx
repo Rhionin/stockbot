@@ -1,6 +1,6 @@
 import { useRef, type ComponentRef } from 'react';
 import { Pressable, Text as NativeText, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
-import { focusRingProps, useDomEvent, useTheme, webHookProps, webProps, webStyle } from '../theme';
+import { focusRingProps, useDomEvent, useTheme, webHookProps, webOr, webProps, webStyle } from '../theme';
 import type { SizeKey } from '../theme/themeVars';
 import { normalizeOptions, type SelectOption } from './selectTypes';
 
@@ -12,6 +12,8 @@ export interface SegmentedControlProps {
   fullWidth?: boolean;
   size?: SizeKey;
   disabled?: boolean;
+  /** Raises each segment to a literal 44px touch target. */
+  touch?: boolean;
   'aria-label'?: string;
   'aria-labelledby'?: string;
   testID?: string;
@@ -21,7 +23,7 @@ export interface SegmentedControlProps {
 }
 
 // Mantine's segment label padding per size, in design pixels (vertical, horizontal).
-const PADDING: Record<SizeKey, [number, number]> = { xs: [3, 6], sm: [5, 10], md: [7, 14], lg: [9, 16], xl: [12, 20] };
+const PADDING: Record<SizeKey, [number, number]> = { xs: [2, 6], sm: [3, 10], md: [4, 14], lg: [7, 16], xl: [10, 20] };
 
 /**
  * A row of mutually exclusive choices on a track, the chosen one raised. It is a
@@ -34,6 +36,7 @@ export function SegmentedControl({
   fullWidth = false,
   size = 'sm',
   disabled = false,
+  touch = false,
   'aria-label': ariaLabel,
   'aria-labelledby': ariaLabelledBy,
   testID,
@@ -76,7 +79,9 @@ export function SegmentedControl({
           borderRadius: theme.length('--mantine-radius-default'),
           backgroundColor: theme.color('--ui-segmented-bg'),
           alignSelf: fullWidth ? 'stretch' : 'flex-start',
+          overflow: 'hidden',
         },
+        webStyle({ display: fullWidth ? 'flex' : 'inline-flex' }),
         style,
       ]}
     >
@@ -98,15 +103,18 @@ export function SegmentedControl({
             style={[
               segmentBase,
               {
-                flexGrow: fullWidth ? 1 : 0,
-                flexBasis: fullWidth ? 0 : 'auto',
+                // Mantine gives every segment flex: 1, so they share the track evenly.
+                flexGrow: 1,
+                flexBasis: 0,
+                minHeight: touch ? theme.px(44) : undefined,
                 paddingVertical: theme.rem(padY),
                 paddingHorizontal: theme.rem(padX),
-                borderRadius: theme.length('--mantine-radius-default'),
+                // Mantine's indicator radius: max(radius - 4px, radius / 4).
+                borderRadius: webOr('max(calc(var(--mantine-radius-default) - 4px), calc(var(--mantine-radius-default) / 4))', 2) as unknown as number,
                 backgroundColor: active ? theme.color('--ui-segmented-active') : 'transparent',
                 opacity: optionDisabled ? 0.5 : 1,
               },
-              active ? webStyle({ boxShadow: 'var(--mantine-shadow-xs)' }) : null,
+              active ? webStyle({ boxShadow: 'var(--ui-segmented-shadow)' }) : null,
               webStyle({ cursor: optionDisabled ? 'not-allowed' : active ? 'default' : 'pointer', transition: 'background-color 150ms ease' }),
             ]}
           >
@@ -116,9 +124,9 @@ export function SegmentedControl({
                 labelBase,
                 {
                   fontSize,
-                  lineHeight: theme.multiple(1.55, fontSize),
+                  lineHeight: theme.lineHeight('--mantine-line-height', fontSize),
                   fontWeight: String(theme.number('--mantine-font-weight-medium')) as TextStyle['fontWeight'],
-                  color: active ? theme.color('--mantine-color-text') : theme.color('--ui-segmented-label'),
+                  color: active ? theme.color('--ui-segmented-active-label') : theme.color('--ui-segmented-label'),
                 },
               ]}
             >
@@ -132,5 +140,6 @@ export function SegmentedControl({
 }
 
 const trackBase: ViewStyle = { flexDirection: 'row', alignItems: 'stretch' };
-const segmentBase: ViewStyle = { alignItems: 'center', justifyContent: 'center', minWidth: 0 };
-const labelBase: TextStyle = { textAlign: 'center' };
+// A segment never shrinks below its label (Mantine's min-width: auto with nowrap labels).
+const segmentBase = [{ alignItems: 'center', justifyContent: 'center' } as ViewStyle, webStyle({ minWidth: 'auto' })];
+const labelBase = [{ textAlign: 'center' } as TextStyle, webStyle({ fontFamily: 'inherit', userSelect: 'none' })];

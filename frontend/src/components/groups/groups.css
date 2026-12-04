@@ -61,6 +61,30 @@
   color: var(--mantine-color-gray-0);
 }
 
+[data-ui~='bin-page'] :is([data-ui~='suggestion-rescan'], [data-ui~='suggestion-dismiss'], [data-ui~='suggestion-skip']) {
+  --ui-button-bg: var(--bin-well);
+  --ui-button-hover: var(--bin-row-hover);
+  --ui-button-color: var(--bin-ink);
+  --ui-button-bd: var(--bin-line);
+  --ui-button-fw: 650;
+}
+
+[data-ui~='bin-page'] [data-ui~='suggestion-dismiss'] {
+  --ui-button-color: var(--suggestion-danger);
+  --ui-button-bd: var(--suggestion-danger);
+}
+
+[data-ui~='bin-page'] [data-ui~='suggestion-primary'] {
+  --ui-button-bg: var(--suggestion-primary-bg);
+  --ui-button-hover: var(--suggestion-primary-bg);
+  --ui-button-color: var(--suggestion-primary-ink);
+  --ui-button-bd: transparent;
+}
+
+[data-ui~='bin-page'] .suggestion-member [data-ui~='suggestion-name'] {
+  color: inherit !important;
+}
+
 .bin-page .suggestion-rescan,
 .bin-page .suggestion-dismiss,
 .bin-page .suggestion-skip {

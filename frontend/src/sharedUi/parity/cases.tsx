@@ -421,6 +421,35 @@ export const PARITY_CASES: ParityCase[] = [
     shared: <U.Group><U.CloseButton onPress={noop} /></U.Group>,
     pixelTolerance: 0.01,
   },
+  ...([true, false] as const).map((checked) => ({
+    name: `switch-${checked ? 'on' : 'off'}`,
+    mantine: <M.Switch label="Let me contribute products I type in" checked={checked} onChange={noop} />,
+    shared: <U.Switch label="Let me contribute products I type in" checked={checked} onChange={noop} />,
+    // The thumb's dot is a gradient here and a pseudo-element in Mantine; its edge anti-aliases differently.
+    pixelTolerance: 0.004,
+  })),
+  {
+    name: 'segmented-control',
+    mantine: (
+      <M.SegmentedControl
+        value="months"
+        onChange={noop}
+        data={[{ value: 'months', label: 'Months of supply' }, { value: 'amount', label: 'Fixed amount' }]}
+      />
+    ),
+    shared: (
+      <U.SegmentedControl
+        value="months"
+        onChange={noop}
+        data={[{ value: 'months', label: 'Months of supply' }, { value: 'amount', label: 'Fixed amount' }]}
+      />
+    ),
+  },
+  {
+    name: 'number-input',
+    mantine: <M.NumberInput label="Months" description="0 means don't restock." value={3} onChange={noop} hideControls />,
+    shared: <U.NumberInput label="Months" description="0 means don't restock." value={3} onChange={noop} hideControls />,
+  },
   {
     name: 'radio-description',
     mantine: (
