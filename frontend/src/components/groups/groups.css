@@ -1,4 +1,5 @@
-.bin-page {
+.bin-page,
+[data-ui~='bin-page'] {
   --bin-ink: var(--mantine-color-dark-9);
   --bin-muted: var(--mantine-color-gray-7);
   --bin-well: var(--mantine-color-gray-1);
@@ -20,7 +21,7 @@
   --mantine-color-anchor: var(--bin-link);
 }
 
-:where([data-mantine-color-scheme='dark']) .bin-page {
+:where([data-mantine-color-scheme='dark']) :is(.bin-page, [data-ui~='bin-page']) {
   --bin-ink: var(--mantine-color-gray-0);
   --bin-muted: var(--mantine-color-gray-3);
   --bin-well: var(--mantine-color-dark-6);
@@ -37,6 +38,11 @@
   --suggestion-danger: var(--mantine-color-red-4);
 }
 
+/* A shared sheet paints its own ink inline; a bin-page sheet keeps the bin ink. */
+[data-ui~='bin-page'][data-ui~='drawer'] {
+  color: var(--bin-ink) !important;
+}
+
 .bin-page .bin-action {
   color: var(--bin-ink);
   font-weight: 650;
@@ -44,13 +50,39 @@
 }
 
 .bin-page .mantine-Drawer-header,
-.bin-page .mantine-Drawer-title {
+.bin-page .mantine-Drawer-title,
+[data-ui~='bin-page'] :is([data-ui~='drawer-header'], [data-ui~='drawer-title']) {
   color: var(--mantine-color-dark-9);
 }
 
 :where([data-mantine-color-scheme='dark']) .bin-page .mantine-Drawer-header,
-:where([data-mantine-color-scheme='dark']) .bin-page .mantine-Drawer-title {
+:where([data-mantine-color-scheme='dark']) .bin-page .mantine-Drawer-title,
+:where([data-mantine-color-scheme='dark']) [data-ui~='bin-page'] :is([data-ui~='drawer-header'], [data-ui~='drawer-title']) {
   color: var(--mantine-color-gray-0);
+}
+
+[data-ui~='bin-page'] :is([data-ui~='suggestion-rescan'], [data-ui~='suggestion-dismiss'], [data-ui~='suggestion-skip']) {
+  --ui-button-bg: var(--bin-well);
+  --ui-button-hover: var(--bin-row-hover);
+  --ui-button-color: var(--bin-ink);
+  --ui-button-bd: var(--bin-line);
+  --ui-button-fw: 650;
+}
+
+[data-ui~='bin-page'] [data-ui~='suggestion-dismiss'] {
+  --ui-button-color: var(--suggestion-danger);
+  --ui-button-bd: var(--suggestion-danger);
+}
+
+[data-ui~='bin-page'] [data-ui~='suggestion-primary'] {
+  --ui-button-bg: var(--suggestion-primary-bg);
+  --ui-button-hover: var(--suggestion-primary-bg);
+  --ui-button-color: var(--suggestion-primary-ink);
+  --ui-button-bd: transparent;
+}
+
+[data-ui~='bin-page'] .suggestion-member [data-ui~='suggestion-name'] {
+  color: inherit !important;
 }
 
 .bin-page .suggestion-rescan,
@@ -92,6 +124,13 @@
 }
 
 /* Pin the field ink and border. A gray-4 edge is about 1.5:1 on white, and a gray-5 placeholder is about 2:1. */
+/* Shared TextInput reads these on its own field. */
+:is(.bin-page, [data-ui~='bin-page']) input {
+  --ui-input-bd: var(--bin-line);
+  --mantine-color-text: var(--bin-ink);
+  --mantine-color-placeholder: var(--bin-muted);
+}
+
 .bin-page .mantine-Input-input {
   --input-bd: var(--bin-line) !important;
   --input-color: var(--bin-ink) !important;
@@ -375,18 +414,19 @@
   color: var(--bin-muted);
 }
 
-.seesaw-editor {
+[data-ui~='seesaw-editor'] {
   width: 6.5rem;
 }
 
-.seesaw-editor .mantine-NumberInput-input {
-  min-height: 2.75rem;
-  font-weight: 650;
+/* The shared field paints its size and weight inline. */
+[data-ui~='seesaw-editor-input'] {
+  min-height: 2.75rem !important;
+  font-weight: 650 !important;
 }
 
 .seesaw-unknown,
 .seesaw-hint,
-.seesaw-error {
+[data-ui~='seesaw-error'] {
   margin: var(--mantine-spacing-sm) 0 0;
 }
 
@@ -402,15 +442,19 @@
   text-align: right;
 }
 
-.seesaw-actions {
+[data-ui~='seesaw-actions'] {
   margin-top: var(--mantine-spacing-sm);
 }
 
 .seesaw-pill:focus-visible,
-.seesaw-editor .mantine-NumberInput-input:focus-visible,
 .bin-icon-button:focus-visible,
 .rule-pill:focus-visible {
   outline: 2px solid var(--bin-focus);
+  outline-offset: 2px;
+}
+
+[data-ui~='seesaw-editor-input']:focus-visible {
+  outline: 2px solid var(--bin-focus) !important;
   outline-offset: 2px;
 }
 
@@ -483,7 +527,7 @@
 }
 
 
-.rule-choice-extra {
+[data-ui~='rule-choice-extra'] {
   margin-top: var(--mantine-spacing-xs);
   margin-left: calc(1.25rem + var(--mantine-spacing-sm));
 }
@@ -604,13 +648,13 @@
   color: var(--mantine-color-gray-3);
 }
 
-.rule-sheet {
+[data-ui~='rule-sheet'] {
   --mantine-color-dimmed: var(--mantine-color-gray-7);
   --mantine-color-text: var(--mantine-color-dark-9);
   color: var(--mantine-color-dark-9);
 }
 
-:where([data-mantine-color-scheme='dark']) .rule-sheet {
+:where([data-mantine-color-scheme='dark']) [data-ui~='rule-sheet'] {
   --mantine-color-dimmed: var(--mantine-color-gray-3);
   --mantine-color-text: var(--mantine-color-gray-0);
   color: var(--mantine-color-gray-0);
@@ -713,9 +757,15 @@
   justify-content: space-between;
 }
 
-.group-goal-editor .seesaw-actions .mantine-Button-root {
-  min-height: 2.75rem;
-  min-width: 2.75rem;
+.group-goal-kinds {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-md);
+}
+
+.group-goal-editor [data-ui~='seesaw-actions'] [data-ui-variant] {
+  min-height: 2.75rem !important;
+  min-width: 2.75rem !important;
 }
 
 .group-goal-status {
@@ -745,4 +795,12 @@
   .group-goal-blocker-row [data-ui~='group-goal-fix'] {
     width: 100%;
   }
+}
+
+.suggestion-member [role='checkbox'] {
+  --ui-checkbox-bd: var(--mantine-color-gray-7);
+}
+
+:where([data-mantine-color-scheme='dark']) .suggestion-member [role='checkbox'] {
+  --ui-checkbox-bd: var(--mantine-color-gray-3);
 }

@@ -1,46 +1,26 @@
-# Test Coverage Scripts
+# Scripts
 
-This directory contains scripts for managing test coverage in the Stockbot project.
+## CI and agent helpers
 
-## Scripts
+| Script | What it does |
+| --- | --- |
+| `ci_areas.py` | Maps changed files to the CI areas they can affect (go, frontend, e2e, deploy_tests, docker, watch_worker, firmware). CI's `changes` job uses it on pull requests; every other event runs every area. An area is skipped only when every changed file is on its exclusion list, and `ci_areas_test.py` locks the cross-tree reads (Go reads `deploy/` and `shared/contract.ts`, Vitest reads a scanner-core source file, and so on). Search the area's tests for reads of a path before you exclude it. |
+| `agent-checks.sh` | Optional local run of the rust, go and frontend checks for the areas `ci_areas.py` picks from your diff against `origin/master`. `--list` prints the groups without running them. |
+| `wait-for-checks.sh <pr>` | Waits for a PR's checks quietly, then prints one summary and a `--log-failed | tail` command per failure. Use it instead of `gh pr checks --watch`. |
+| `test-coverage.sh` | CI's Go job: `go test` with `-coverpkg` across the module, failing below `COVERAGE_THRESHOLD`. When coverage is more than 0.5 points above the threshold it raises the threshold in the script; commit that change. Prints only failing tests and the total. |
+| `check-stockbot-names.sh` | Fails on old product names outside the places that must stay `pantry`. |
+| `publish-moving-tags.sh` | Release only: moves the image's branch tags when the commit is still the tip. |
+| `firmware_rust_esp_ci.sh` | The ESP32-S3 build's detect, pin-loading and verification steps. |
 
-### test-coverage.sh
+Contract checks run in CI's **Shell script linting** job:
 
-Runs all tests with coverage and enforces a minimum coverage threshold.
+- `validate_ci_platform_matrix.py`: `ci.yml` stays Linux-only on pull requests (macOS and Windows builds are opt-in through **Run workflow**), manual runs never publish, `docker-publish` needs every test job, and the `changes` job turns every area on outside pull requests.
+- `check_workflow_path_filters.py`: path-filtered workflows include the fixture trees their tests read.
 
-```bash
-./scripts/test-coverage.sh
-```
+Each `*_test.sh` and `*_test.py` next to a script is its test.
 
-**Features:**
-- Runs tests with `-coverpkg=./...` to measure coverage across all packages
-- Calculates total line coverage percentage
-- Enforces minimum coverage threshold (configurable)
-- Exits with non-zero code if tests fail or coverage is below threshold
-- **Automatically updates the threshold** when actual coverage pulls more than 0.5% ahead of it (ratchet mechanism)
+## count-tests.py
 
-**Configuration:**
-The `COVERAGE_THRESHOLD` variable is set at the top of the script. 
-
-**Important:** When the script detects that actual coverage has moved more than 0.5% above the current threshold, it automatically updates itself to use the new, higher coverage value as the threshold. The 0.5% gap gives coverage some wiggle room to drift up and down in small doses during development without tripping the ratchet, while still enforcing a generally-increasing baseline over time. When the threshold does update, commit the updated script file to preserve the new baseline.
-
-### show-coverage.sh
-
-Runs tests and displays coverage without enforcement. Useful during development.
-
-```bash
-./scripts/show-coverage.sh
-
-# Generate HTML coverage report
-./scripts/show-coverage.sh --html
-```
-
-**Features:**
-- Shows total coverage percentage
-- Optional HTML report generation with `--html` flag
-- No threshold enforcement - purely informational
-
-### count-tests.py
 
 Advisory test calorie density. It never fails a build and never blocks a merge.
 
@@ -73,18 +53,4 @@ A line with code and a trailing comment counts. A `//` inside a string on that s
 
 `vi.fn(` is the web mock count (the call with the parenthesis). `rapid.Check(` and `fc.assert(`, `.prop(`, `fc.property(` are the property-test counts. Go sleeps are `time.Sleep(`. Assertions per 100 test lines use `t.Error` / `t.Fatal` (and the f variants), `assert.` / `require.`, and web `expect(`.
 
-`.github/workflows/test-metrics.yml` runs this on pull requests (one sticky comment) and on a weekly schedule plus `workflow_dispatch` (the metrics JSON is uploaded as an artifact). On a pull request the head tree is the merge commit and the base tree is that commit's first parent, so other commits that landed on the base branch are not part of the delta. The workflow is not `ci.yml`, and a failure there does not fail the build. The metrics job itself fails when Vitest does not write `coverage-final.json`, so a missing web density is not a green job with a warning. `@vitest/coverage-v8` is installed at the vitest version in `frontend/package-lock.json`, which keeps it on the same release as vitest when Dependabot bumps the lockfile.
-
-### CI Go platform builds (Linux default)
-
-`ci.yml` always runs **Go build on ubuntu-latest**. **macOS** and **Windows** compile jobs are opt-in so ordinary PRs and the default release path stay Linux-only.
-
-To run cross-platform Go builds manually: **Actions → CI → Run workflow**, check **Also run Go compile checks on macOS and Windows**, then run. Manual runs default `publish_image` to **skip** and never enter `docker-publish` (no image push, moving tags, or deploy hook). Reusable callers (including `release.yml`) can pass `go_cross_platform: true` on the `workflow_call` input when needed.
-
-Contract checks: `python3 scripts/validate_ci_platform_matrix.py` and `python3 scripts/validate_ci_platform_matrix_test.py` (also run in the **Shell script linting** CI job).
-
-## Usage Guidelines
-
-- Run `test-coverage.sh` after completing each task (required by AGENTS.md)
-- Use `show-coverage.sh` during development to check current coverage
-- Use `show-coverage.sh --html` to see detailed line-by-line coverage
+`.github/workflows/test-metrics.yml` runs this on pull requests that change more than docs (one sticky comment), on every master push, weekly, and on `workflow_dispatch`. On a pull request the head tree is the merge commit and the base tree is that commit's first parent, so other commits that landed on the base branch are not part of the delta. Each master push saves its report as the base for later pull requests, keyed by commit and by a hash of `count-tests.py` and `collect-test-metrics.sh`; a pull request that changes either script measures its base again. A failure there does not fail the build. The metrics job itself fails when Vitest does not write `coverage-final.json`, so a missing web density is not a green job with a warning.

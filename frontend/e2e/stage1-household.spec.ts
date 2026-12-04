@@ -71,7 +71,7 @@ test.describe('stage-1 household screens', () => {
     await expect(householdPairing.getByText('Print setup & wall sheet')).toBeVisible()
     await expect(householdPairing.locator('.pairing-screen-only').getByText(/Scan the pairing barcode to connect/)).toBeVisible()
     if (width === 390) {
-      const pairingCode = householdPairing.locator('.pairing-spaced')
+      const pairingCode = householdPairing.locator('[data-ui~=pairing-spaced]')
       await expect(pairingCode).toHaveCSS('white-space', 'nowrap')
       await expect(pairingCode.evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).resolves.toBe(true)
       const barcodeFrame = householdPairing.locator('.pairing-code128-frame')
@@ -87,7 +87,7 @@ test.describe('stage-1 household screens', () => {
       })).resolves.toBe(true)
     }
     await shot(page, 'household-pairing', width, false)
-    await householdPairing.getByRole('button', { name: 'Close' }).click()
+    await householdPairing.getByRole('button', { name: 'Close' }).last().click()
     const scannersSection = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Scanners', exact: true }) })
     await expect(scannersSection.getByRole('button', { name: 'Print wall barcodes' })).toHaveCount(1)
     await expect(scannersSection.getByRole('button', { name: 'Connect a scanner' })).toHaveCount(1)
@@ -129,7 +129,7 @@ test.describe('stage-1 household screens', () => {
     await page.emulateMedia({ media: 'print' })
     if (shots) await page.locator('.wall-kit-print-root[data-printing="true"]').screenshot({ path: `${shots}/wall-print-${width}.png` })
     await page.emulateMedia({ media: 'screen' })
-    await wallSheet.getByRole('button', { name: 'Close' }).click()
+    await wallSheet.getByRole('button', { name: 'Close' }).last().click()
     const kitchen = page.getByRole('listitem').filter({ hasText: 'Kitchen hub' })
     await kitchen.getByRole('button', { name: 'Disconnect' }).click()
     const queuedDialog = page.getByRole('dialog', { name: 'Disconnect hub' })
@@ -165,7 +165,7 @@ test.describe('stage-1 household screens', () => {
     await expect(page.getByRole('img', { name: 'Code 128 %%SpecCode99' })).toHaveCount(0)
     if (shots) await page.locator('.setup-kit-print-root').screenshot({ path: `${shots}/pairing-print-${width}.png` })
     await page.emulateMedia({ media: 'screen' })
-    await page.locator('.pairing-dialog-body').getByRole('button', { name: 'Close' }).click()
+    await page.locator('[data-ui~=pairing-dialog-body]').getByRole('button', { name: 'Close' }).click()
 
     stage.pairingExpired = true
     await page.getByRole('button', { name: 'Connect a scanner or hub' }).click()

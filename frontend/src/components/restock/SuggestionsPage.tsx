@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Anchor, Checkbox } from '@mantine/core';
-import { Alert, Badge, Button, Group, Loader, Stack, Text, Title } from '@stockbot/ui/primitives';
+import { Alert, Anchor, Badge, Button, Checkbox, Group, Loader, Stack, Text, Title } from '@stockbot/ui/primitives';
 import { applyCategorySuggestions, dismissCategorySuggestions, getCategorySuggestions } from '../../api/client';
 import type { SuggestionCard } from '../../restock/types';
 import { restockCopy } from '../../restock/copy';
@@ -49,7 +47,7 @@ export function SuggestionsPage() {
 
   return (
     <Stack gap="md" webHook="shelf-page">
-      <Anchor component={Link} to="/settings" className="history-back">Settings</Anchor>
+      <Anchor to="/settings" webHook="history-back">Settings</Anchor>
       <div>
         <Title order={1} size="h3">Category suggestions</Title>
         <Text c="dimmed" size="sm">From Open Food Facts tags and product names. {restockCopy.nothingChanges}</Text>
@@ -77,7 +75,7 @@ export function SuggestionsPage() {
                 <Checkbox
                   key={item.itemId}
                   checked={chosen.includes(item.itemId)}
-                  onChange={(event) => toggle(card.category, item.itemId, event.currentTarget.checked)}
+                  onChange={(on) => toggle(card.category, item.itemId, on)}
                   label={<span>{item.name}<span className="restock-quiet"> {item.reason}</span></span>}
                   my={6}
                 />

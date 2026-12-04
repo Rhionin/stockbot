@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ActionIcon, Alert, Anchor, Button, Group, Loader, Menu, Modal, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Alert, Anchor, Button, Group, Loader, Modal, Stack, Text, TextInput, Title } from '@mantine/core';
+import { ActionIcon, Menu, MenuDivider, MenuItem } from '@stockbot/ui/primitives';
 import {
   deleteCategory, getRestock, mergeCategory, previewCategoryTarget, renameCategory, setCategoryTarget,
 } from '../../api/client';
@@ -91,28 +92,26 @@ export function CategoryPage() {
               <Title order={1} size="h3">{category.name}</Title>
               <Text c="dimmed" size="sm">{`Household category · ${category.items} items`}</Text>
             </div>
-            <Menu position="bottom-end">
-              <Menu.Target>
-                <ActionIcon variant="subtle" aria-label={`Actions for ${category.name}`}><Kebab /></ActionIcon>
-              </Menu.Target>
-              <Menu.Dropdown>
-                <Menu.Item onClick={() => setEditor(true)}>Restock target…</Menu.Item>
-                <Menu.Item onClick={() => void apply({ kind: 'months', value: 0 })}>
-                  Don't restock…
-                  <Text size="xs" c="dimmed">{restockCopy.previewHint(category.items)}</Text>
-                </Menu.Item>
-                <Menu.Divider />
-                <Menu.Item onClick={() => { setRename(category.name); setRenaming(true); }}>Rename</Menu.Item>
-                <Menu.Item onClick={() => setMergeOpen(true)}>Merge into…</Menu.Item>
-                <Menu.Item color="red" onClick={() => {
-                  if (window.confirm(`Delete ${category.name}? Items stay in inventory.`)) {
-                    void deleteCategory(id).then(() => navigate('/inventory?filter=categories'));
-                  }
-                }}
-                >
-                  Delete category…
-                </Menu.Item>
-              </Menu.Dropdown>
+            <Menu
+              position="bottom-end"
+              target={(props) => <ActionIcon {...props} variant="subtle" aria-label={`Actions for ${category.name}`}><Kebab /></ActionIcon>}
+            >
+              <MenuItem onPress={() => setEditor(true)}>Restock target…</MenuItem>
+              <MenuItem onPress={() => void apply({ kind: 'months', value: 0 })}>
+                Don't restock…
+                <Text size="xs" c="dimmed">{restockCopy.previewHint(category.items)}</Text>
+              </MenuItem>
+              <MenuDivider />
+              <MenuItem onPress={() => { setRename(category.name); setRenaming(true); }}>Rename</MenuItem>
+              <MenuItem onPress={() => setMergeOpen(true)}>Merge into…</MenuItem>
+              <MenuItem color="red" onPress={() => {
+                if (window.confirm(`Delete ${category.name}? Items stay in inventory.`)) {
+                  void deleteCategory(id).then(() => navigate('/inventory?filter=categories'));
+                }
+              }}
+              >
+                Delete category…
+              </MenuItem>
             </Menu>
           </Group>
           <div className="restock-target">

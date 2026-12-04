@@ -36,12 +36,12 @@ web_pid=""
 run_vitest_coverage() {
   local repo="$1"
   local out="$2"
-  pushd "$repo/frontend" >/dev/null
+  pushd "$repo/frontend" >/dev/null || return 1
   npm ci
   local npm_ci_status=$?
   if [ "$npm_ci_status" -ne 0 ]; then
     echo "::error::npm ci failed (${npm_ci_status}); web coverage cannot be collected" >&2
-    popd >/dev/null
+    popd >/dev/null || return 1
     return "$npm_ci_status"
   fi
   # @vitest/coverage-v8 is an optional peer of vitest and must be the same
@@ -54,17 +54,17 @@ run_vitest_coverage() {
   local vitest_version=""
   if ! vitest_version=$(node -p "require('./package-lock.json').packages['node_modules/vitest'].version"); then
     echo "::error::could not read vitest from frontend/package-lock.json" >&2
-    popd >/dev/null
+    popd >/dev/null || return 1
     return 1
   fi
   if [ -z "$vitest_version" ] || [ "$vitest_version" = "undefined" ]; then
     echo "::error::vitest is missing from frontend/package-lock.json" >&2
-    popd >/dev/null
+    popd >/dev/null || return 1
     return 1
   fi
   if ! npm install --no-save "@vitest/coverage-v8@${vitest_version}"; then
     echo "::error::could not install @vitest/coverage-v8@${vitest_version} to match locked vitest" >&2
-    popd >/dev/null
+    popd >/dev/null || return 1
     return 1
   fi
   # shared/ sits outside this package. allowExternal lets v8 count it, and
@@ -83,7 +83,7 @@ run_vitest_coverage() {
     --reporter=json \
     --outputFile="$out/vitest-results.json"
   local status=$?
-  popd >/dev/null
+  popd >/dev/null || return 1
   return "$status"
 }
 
@@ -95,7 +95,7 @@ echo "Starting Vitest coverage in the background..."
 ) >"$OUT/vitest.log" 2>&1 &
 web_pid=$!
 
-pushd "$REPO" >/dev/null
+pushd "$REPO" >/dev/null || exit 1
 mapfile -t PKGS < <(go list ./... | grep -v '/node_modules/')
 COVERPKG=$(IFS=,; echo "${PKGS[*]}")
 echo "Running package-local Go coverage..."
@@ -104,7 +104,7 @@ go_local_status=$?
 echo "Running cross-package Go coverage..."
 go test -count=1 -json -coverpkg="${COVERPKG}" -coverprofile="$OUT/go.cover" "${PKGS[@]}" >"$OUT/go-test.json"
 go_status=$?
-popd >/dev/null
+popd >/dev/null || exit 1
 
 if [ "$go_local_status" -ne 0 ]; then
   echo "::warning::package-local go test exited ${go_local_status}; flag C uses whatever profile was written"

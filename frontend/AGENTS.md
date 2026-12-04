@@ -1,0 +1,46 @@
+# Frontend guidelines (`frontend/`, `ui/`, `shared/` UI code)
+
+Read with the root `AGENTS.md`.
+
+## UI work
+
+The existing web app in `frontend/` is the product and design source of truth. It currently uses React, Vite, and Mantine; `frontend/src/main.tsx` wraps the app in `MantineProvider`. CJ clarified the migration direction on 2026-12-02: evolve this web app incrementally from Mantine to React Native-compatible components, then derive Android from the same migrated UI. Read [ADR-004](docs/design/adr-004-web-led-react-native-migration.md) and the [readiness plan](docs/design/android-readiness-plan.md) before any web/mobile migration work.
+
+The separate Expo prototype that lived in `mobile/` was rejected and removed on 2026-12-03. Do not recreate it, replace web routes with an Expo app, use that prototype's appearance as the target, or rebuild the product in a new mobile application. ADR-003's mobile-replaces-`frontend/` direction and the Q10 route swap are withdrawn.
+
+For ordinary work on unmigrated screens, keep Mantine and the established web theme/layout. For explicitly scoped migration work, replace rendering incrementally inside the working web app with React Native-compatible shared components, preserving its appearance, workflows, accessibility, and regression tests. Prove the migrated UI in the web app before consuming it from an Android shell. Do not bundle a redesign or a web build/router replacement into the component migration.
+
+The shared components live in `ui/src/primitives` and `ui/src/theme` (React Native rendered on the web through react-native-web; [ADR-005](../docs/design/adr-005-react-native-primitives-shared-ui.md) records the decision and when a framework could come back). Follow [shared-ui-migration.md](docs/design/shared-ui-migration.md) to migrate a component: what moves into component styles, what stays as a `data-ui` web hook, and the parity spec to run.
+
+Also follow the `frontend-design` skill when the work is visual: new UI, or a reshape of an existing screen. The skill is the upstream Anthropic skill, unmodified, including `LICENSE.txt`:
+
+- `.cursor/skills/frontend-design/SKILL.md`
+- `.agents/skills/frontend-design/SKILL.md` (same files, installed with `npx skills add anthropics/skills --skill frontend-design`; `skills-lock.json` records the source)
+
+Apply that skill through the existing web design and the conventions in this file. A migration is not permission to invent a new visual direction: preserve the web app's palette, type, layout, copy, and interaction details in the replacement components. Unmigrated screens stay on Mantine; migrated components follow ADR-004's parity gates.
+
+## Running the app for Playwright MCP
+
+Local development is two processes. From the repository root, start the API:
+
+```bash
+go run ./cmd/server
+```
+
+It listens on `ADDR` (default `:8080`). In another terminal, from `frontend/`:
+
+```bash
+npm run dev
+```
+
+Vite serves the live UI, usually at `http://127.0.0.1:5173`, and proxies `/api` and `/brand` to the Go server (`frontend/vite.config.ts`, override with `VITE_API_PROXY_TARGET`). Open that Vite URL for layout checks. During development the Go address serves the placeholder assets document; the live UI is the Vite origin.
+
+Playwright MCP is the `playwright` server in `.cursor/mcp.json`. The server command is `npx @playwright/mcp@latest`, matching the [Playwright MCP getting-started guide](https://playwright.dev/docs/next/getting-started-mcp). After both processes are up, point that browser at the Vite origin (the URL Vite printed, typically `http://127.0.0.1:5173`) and use its snapshot and screenshot tools to check layout. That origin proxies API calls, so the page is the running app. On a machine with no display, add `--headless` to the server args in `.cursor/mcp.json`.
+
+## Frontend Node version
+
+The frontend requires Node.js 24. `frontend/.nvmrc` pins `24`. Vitest crashes under Node 20 (jsdom/undici). `frontend/package.json` sets `"engines": { "node": ">=24" }` and `frontend/.npmrc` sets `engine-strict=true`, so `npm ci` on an older Node fails immediately.
+
+Checks from `frontend/`: `npm ci` installs dependencies, then `npm test` (`vitest --run`), `npm run lint` and `npm run typecheck`.
+
+Vitest tests must not depend on the order they run in. `vi.stubGlobal` and `vi.stubEnv` are undone after each test, and `test-setup.ts` clears Mantine's toast store, but other state you set on `window` or `navigator` stays until you restore it. After adding a test that touches shared state, run `npx vitest --run --sequence.shuffle.files --sequence.shuffle.tests` a few times. The Cursor Cloud Agent image is `.cursor/Dockerfile`, referenced by `.cursor/environment.json`.

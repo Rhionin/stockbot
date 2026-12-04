@@ -11,10 +11,10 @@ import {
   type ReactNode,
 } from 'react';
 import { Pressable, Text as NativeText, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
-import { focusRingProps, useDomEvent, useTheme, webHookProps, webStyle } from '../theme';
+import { focusRingProps, useDomAttributes, useDomEvent, useTheme, webHookProps, webStyle } from '../theme';
 import type { SizeKey } from '../theme/themeVars';
 import { RadioDot } from './RadioDot';
-import { FieldLabel } from './TextInput';
+import { FieldLabel, FieldMessage } from './TextInput';
 
 // Mantine's --radio-size-*, --radio-icon-size-*, and --label-lh-* in design pixels.
 const CIRCLE: Record<SizeKey, number> = { xs: 16, sm: 20, md: 24, lg: 30, xl: 36 };
@@ -34,6 +34,8 @@ export interface RadioGroupProps {
   value: string;
   onChange: (value: string) => void;
   label?: string;
+  /** A quieter line under the label; the group is described by it. */
+  description?: string;
   children?: ReactNode;
   id?: string;
   webHook?: string;
@@ -44,10 +46,11 @@ export interface RadioGroupProps {
  * Mantine's Radio.Group: a labelled set of radios where one is selected. It is
  * one tab stop, and the arrow keys move the selection, like native radios.
  */
-export function RadioGroup({ value, onChange, label, children, id, webHook, style }: RadioGroupProps) {
+export function RadioGroup({ value, onChange, label, description, children, id, webHook, style }: RadioGroupProps) {
   const theme = useTheme();
   const generated = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const labelId = `${id ?? `ui-radiogroup-${generated}`}-label`;
+  const descriptionId = `${id ?? `ui-radiogroup-${generated}`}-description`;
   const host = useRef<ComponentRef<typeof View>>(null);
   const [values, setValues] = useState<string[]>([]);
 
@@ -80,10 +83,12 @@ export function RadioGroup({ value, onChange, label, children, id, webHook, styl
       {label ? (
         <FieldLabel id={labelId} size="sm" theme={theme}>{label}</FieldLabel>
       ) : null}
+      {description ? <FieldMessage id={descriptionId} tone="description" size="sm" theme={theme}>{description}</FieldMessage> : null}
       <View
         ref={host}
         role="radiogroup"
         aria-labelledby={label ? labelId : undefined}
+        aria-describedby={description ? descriptionId : undefined}
         style={groupBase}
       >
         <RadioGroupContext.Provider value={state}>{children}</RadioGroupContext.Provider>
@@ -95,6 +100,8 @@ export function RadioGroup({ value, onChange, label, children, id, webHook, styl
 export interface RadioProps {
   value: string;
   label: string;
+  /** A quieter line under the label; the radio is described by it. */
+  description?: string;
   size?: SizeKey;
   disabled?: boolean;
   /** Grows the row to the 44px minimum touch height with the whole row tappable. */
@@ -104,19 +111,28 @@ export interface RadioProps {
 }
 
 /** Mantine's Radio: a circle and its label, selected by pressing either. */
-export function Radio({ value, label, size = 'sm', disabled = false, touch = false, id, testID }: RadioProps) {
+export function Radio({ value, label, description, size = 'sm', disabled = false, touch = false, id, testID }: RadioProps) {
   const theme = useTheme();
   const group = useContext(RadioGroupContext);
   const generated = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const labelId = `${id ?? `ui-radio-${generated}`}-label`;
+  const descriptionId = `${id ?? `ui-radio-${generated}`}-description`;
   const circleRef = useRef<ComponentRef<typeof Pressable>>(null);
   const register = group?.register;
   useLayoutEffect(() => register?.(value), [register, value]);
 
   const checked = group?.value === value;
-  const select = () => {
-    if (!disabled) group?.onChange(value);
-  };
+  // react-native-web hands a Pressable its press config in a passive effect, so a press
+  // right after a state change can see stale props. Read the latest from a ref instead.
+  const latest = useRef({ disabled, value, onChange: group?.onChange });
+  useLayoutEffect(() => {
+    latest.current = { disabled, value, onChange: group?.onChange };
+  });
+  const select = useCallback(() => {
+    const current = latest.current;
+    if (!current.disabled) current.onChange?.(current.value);
+  }, []);
+  useDomAttributes(circleRef, { 'aria-disabled': disabled ? 'true' : undefined });
   const circle = theme.rem(CIRCLE[size]);
   const dot = theme.rem(DOT[size]);
   const lineHeight = theme.rem(LABEL_LINE[size]);
@@ -130,7 +146,6 @@ export function Radio({ value, label, size = 'sm', disabled = false, touch = fal
       <Pressable
         tabIndex={-1}
         role="none"
-        disabled={disabled}
         onPress={() => {
           select();
           circleRef.current?.focus?.();
@@ -149,7 +164,7 @@ export function Radio({ value, label, size = 'sm', disabled = false, touch = fal
           role="radio"
           aria-checked={checked}
           aria-labelledby={labelId}
-          disabled={disabled}
+          aria-describedby={description ? descriptionId : undefined}
           tabIndex={disabled ? -1 : group?.tabbable === value ? 0 : -1}
           onPress={select}
           {...focusRingProps()}
@@ -208,6 +223,11 @@ export function Radio({ value, label, size = 'sm', disabled = false, touch = fal
           >
             {label}
           </NativeText>
+          {description ? (
+            <View style={{ marginTop: theme.lengthTimes('--mantine-spacing-xs', 0.5) }}>
+              <FieldMessage id={descriptionId} tone="description" size={size} theme={theme}>{description}</FieldMessage>
+            </View>
+          ) : null}
         </View>
       </Pressable>
     </View>
