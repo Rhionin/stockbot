@@ -1,5 +1,4 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { krogerAppCopy } from '@stockbot/shared/krogerAppCopy';
 import type { KrogerApp } from '@stockbot/shared/types';
@@ -36,18 +35,16 @@ function stubPut() {
 }
 
 const tree = (opened: boolean, a: KrogerApp, replaceMode = false) => (
-  <MantineProvider env="test">
-    <KrogerAppSetupModal
-      opened={opened}
-      onClose={() => undefined}
-      householdId="hh-s"
-      householdName="Pantry"
-      app={a}
-      replaceMode={replaceMode}
-      initialStep={opened && !a.configured ? 6 : undefined}
-      onSaved={() => undefined}
-    />
-  </MantineProvider>
+  <KrogerAppSetupModal
+    opened={opened}
+    onClose={() => undefined}
+    householdId="hh-s"
+    householdName="Pantry"
+    app={a}
+    replaceMode={replaceMode}
+    initialStep={opened && !a.configured ? 6 : undefined}
+    onSaved={() => undefined}
+  />
 );
 
 const replaceTree = (opened: boolean, replaceMode: boolean) => tree(opened, saved, replaceMode);

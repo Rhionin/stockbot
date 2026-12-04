@@ -1,6 +1,5 @@
 import type { ComponentProps } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { describe, expect, it, vi } from 'vitest';
 import { nth } from '@stockbot/shared/indexed';
 import type { ProviderInfo, ProvisionReport, ShoppingListEntry } from '@stockbot/shared/types';
@@ -37,17 +36,15 @@ import { ProvisionButton } from './ProvisionButton';
 
 const renderButton = (props: Partial<ComponentProps<typeof ProvisionButton>> = {}) => render(
   <MemoryRouter>
-    <MantineProvider>
-      <ProvisionButton
-        provider={props.provider === undefined ? provider() : props.provider}
-        entries={props.entries ?? [entry()]}
-        explainEmpty={props.explainEmpty}
-        onFinished={props.onFinished ?? (() => undefined)}
-        householdAdmin={props.householdAdmin}
-        canConnect={props.canConnect}
-        connectNoticeCtx={props.connectNoticeCtx}
-      />
-    </MantineProvider>
+    <ProvisionButton
+      provider={props.provider === undefined ? provider() : props.provider}
+      entries={props.entries ?? [entry()]}
+      explainEmpty={props.explainEmpty}
+      onFinished={props.onFinished ?? (() => undefined)}
+      householdAdmin={props.householdAdmin}
+      canConnect={props.canConnect}
+      connectNoticeCtx={props.connectNoticeCtx}
+    />
   </MemoryRouter>,
 );
 

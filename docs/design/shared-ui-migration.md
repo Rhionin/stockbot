@@ -5,7 +5,7 @@
 
 ## How it fits together
 
-The web app renders React Native components through react-native-web. Nothing else about the web app changes: same Vite entry, router, Go serving, and Mantine on every unmigrated screen.
+The web app renders React Native components through react-native-web. Nothing else about the web app changes: same Vite entry, router, and Go serving. Every screen and the app frame now render through the primitives; Mantine remains only as the source of the theme (below).
 
 - `frontend/vite.config.ts` aliases `react-native` to `react-native-web` and prefers `.web.ts(x)` files. `frontend/tsconfig.app.json` does the same for types (`moduleSuffixes`) against React Native 0.88's real types. The native twins (files without `.web`) are in the same `include` globs, so `npm run typecheck` checks them against those types too.
 - `ui/src/theme` is the theme. Components ask for values by the web app's CSS variable name (`theme.color('--mantine-color-dimmed')`, `theme.length('--mantine-spacing-xs')`, `theme.rem(44)`). On the web each call returns `var(...)`, so a shared component paints with whatever Mantine resolves for the active scheme. On native the same names come from `nativeTheme.generated.ts`, which `frontend/src/sharedUi/nativeTheme.test.ts` generates from `frontend/src/theme.ts` and fails on drift. After changing the web theme or `themeVars.ts`, run `npx vitest --run src/sharedUi/nativeTheme.test.ts -u` in `frontend/`.
@@ -56,6 +56,13 @@ React Native Web's `TextInput` does not forward `name` or `required`, and a brow
 - `Fieldset` is a real `<fieldset>` and `<legend>` on the web (a named `group` on native), with Mantine's default padding unless `padding` is given.
 - `Alert icon` puts a 20px icon left of the message. `Badge` and `Text` take `aria-hidden`.
 - `NumberInput` without `allowDecimal` keeps the whole part of a typed or pasted decimal (`2.5` becomes `2`), as Mantine did; a lone point is still refused.
+
+## Shell, theme and toasts
+
+- There is no `MantineProvider`. `ui/src/theme/theme.generated.css` holds every `--mantine-*` variable for both schemes (Mantine's defaults plus `frontend/src/theme.ts`'s contrast fixes) and the page baseline. `frontend/src/sharedUi/themeStylesheet.test.tsx` generates it from Mantine's own provider output and fails on drift; after changing `theme.ts`, run `npx vitest --run src/sharedUi/themeStylesheet.test.tsx src/sharedUi/nativeTheme.test.ts -u` in `frontend/`. `main.tsx` imports it.
+- The color scheme follows the system setting, unless `localStorage['mantine-color-scheme-value']` holds `light` or `dark` (the key Mantine used; the e2e specs pin a scheme with it). `frontend/public/color-scheme.js` sets `data-mantine-color-scheme` on `<html>` before first paint and on every change; it is a file of its own because the CSP allows no inline script, and `src/colorScheme.ts` (called from `main.tsx`) does the same from the bundle in case that script did not load. The variable and attribute names keep their `mantine` spelling so migrated and unmigrated CSS agree; renaming them is a mechanical change for later.
+- The app frame is a plain `div.app-shell` with a fixed `header` and a scrolling `main` (`data-ui="app-shell-main"`). `App.css` sets `--app-shell-header-height` (7rem on phones, 3.5rem from 48em; rem, so 105px and 52.5px at the app's 15px root) and `--app-shell-padding` (xs, then md).
+- Toasts are `showToast`, `hideToast` and `cleanToasts` plus one `<ToastHost />` at the root. A toast has an optional title, a message (text or elements), a `color` for the accent bar, `autoClose` (4000ms; `false` keeps it), `position` (`bottom-right`, or `top-center`), `onOpen`/`onClose`, and a `webHook`. It is `role="alert"` with a "Dismiss notification" button, pauses its timer under the pointer or focus, and replaces an open toast with the same `id`. Five show at once; later ones wait. `cleanToasts` drops all without `onClose` (tests call it between cases).
 
 ## Shell and focus
 
@@ -177,10 +184,18 @@ React Native Web's `TextInput` does not forward `name` or `required`, and a brow
 - Unit tests: all frontend tests pass (1590), 7 new in `sharedUi/shellPrimitives.test.tsx` (burger and menu open/close reporting, menu item right section, indicator, focus handles on heading, status and button, dialog autofocus mark, read-only field, error color hook, controlled password toggle). The store-app tests now find the secret's error through `aria-describedby` and check that the dialogs add no `header` landmark.
 - e2e: Kroger store app and its v53 UX, contrast, theme layout (including the header menu at 320px), household admin, stage 1 household, pairing barcode print, and parity pass locally (237 tests).
 
+## Evidence (2026-12-04, theme, app frame and toasts)
+
+- Unit tests: all frontend tests pass (1603). New: `sharedUi/toast.test.tsx` (show, auto-close, pause under the pointer, replace by id, hide, `onOpen`/`onClose`, `cleanToasts`, stacks and the five-at-a-time limit, web hook), `colorScheme.test.ts` (system scheme, changes, the stored override), and `sharedUi/themeStylesheet.test.tsx` (the generated stylesheet). 70 test files lost their `MantineProvider` wrapper.
+- e2e: theme layout, contrast, focus ring, error red, primary teal, parity, scan confirm toast, scan queue scroll, admin households, backfill, nothing on hand, batch partial banner, find item and offline notice pass locally. The scheme-sensitive specs caught that the specs pin a scheme through Mantine's `mantine-color-scheme-value` storage key (now honored), and that the wordmark and toast selectors had to move to `data-ui` hooks.
+- Production bundle against the last measure (which carried all of Mantine): JavaScript 459.0 KB to 373.8 KB gzip (-85 KB, -19%); CSS 52.0 KB to 22.3 KB gzip.
+- Dead Mantine selectors left in the CSS were removed. Two of them hid real regressions that are now fixed: the suggestion buttons' 44px touch target and full-width primary button (`suggestion-actions`) pointed at classes the shared `Button` does not render.
+
 ## Known gaps
 
 - Not yet on device: native rendering is type-checked (`frontend/tsconfig.native.json`, part of `npx tsc -b`, resolves each primitive to its native twin), not run. `sharedUi/colorLiteralRatchet.test.ts` keeps hex and `rgba()` literals out of `ui/`. The Android shell is a later, separate decision (ADR-004).
-- Still on Mantine: the shell (`App`'s `AppShell` and header, `main.tsx`'s `MantineProvider` and theme, and the `@mantine/notifications` toasts the scan queue and others raise). App and test CSS still read `.mantine-AppShell-main` and `--app-shell-padding`, so those move with the shell.
+- Mantine is still a dev dependency: `frontend/src/theme.ts` is written against its `createTheme` and `v8CssVariablesResolver`, which the theme generators and `theme.test.ts` use, and the parity page renders real Mantine beside each primitive. Dropping it entirely means freezing the generated stylesheet and retiring the parity page, a later decision.
+- The `--mantine-*` variable names and the `data-mantine-color-scheme` attribute are still what CSS and the primitives read (about 1,100 uses).
 - The household switcher was a Mantine dropdown and is now a native select: the e2e check that a long name is cut off measures the name against the field instead of reading `scrollWidth`, which a select does not report.
 - The sign-in pages' shells (`main`, card, logo, gradient) are still web CSS; Android needs its own container around the shared form.
 - Native stand-ins: the password toggle shows the words Show/Hide on native, and the radio dot is a view. An icon choice belongs with the Android shell decision.

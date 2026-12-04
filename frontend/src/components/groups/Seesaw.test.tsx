@@ -1,5 +1,4 @@
 import { render, screen } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { describe, expect, it } from 'vitest';
 import type { MemberPackage } from './copy';
 import { Seesaw } from './Seesaw';
@@ -46,9 +45,7 @@ describe('seesaw pill name', () => {
   it.each(rows)('names $name and keeps the longer phrase as its description', ({ name, description, group, household }) => {
     const view: SeesawView = seesawView(group, [lemon], household, null);
     render(
-      <MantineProvider>
-        <Seesaw view={view} group={group} draft={null} onDraft={() => {}} onSave={async () => {}} />
-      </MantineProvider>,
+      <Seesaw view={view} group={group} draft={null} onDraft={() => {}} onSave={async () => {}} />,
     );
 
     const pill = screen.getByRole('button', { name, description });

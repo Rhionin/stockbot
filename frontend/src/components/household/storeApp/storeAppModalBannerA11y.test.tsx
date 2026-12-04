@@ -1,6 +1,5 @@
 import axe from 'axe-core';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { krogerAppCopy } from '@stockbot/shared/krogerAppCopy';
 import { KrogerAppSetupModal } from './KrogerAppSetupModal';
@@ -32,17 +31,15 @@ describe('store app modal banner landmarks', () => {
   for (const colorScheme of ['light', 'dark'] as const) {
     it(`Close setup confirm header is not a banner landmark, with clean landmark-no-duplicate-banner in ${colorScheme} mode`, async () => {
       const { unmount } = render(
-        <MantineProvider env="test" forceColorScheme={colorScheme}>
-          <KrogerAppSetupModal
-            opened
-            onClose={() => undefined}
-            householdId="hh-banner"
-            householdName="Test Household"
-            app={app}
-            initialStep={6}
-            onSaved={() => undefined}
-          />
-        </MantineProvider>,
+        <KrogerAppSetupModal
+          opened
+          onClose={() => undefined}
+          householdId="hh-banner"
+          householdName="Test Household"
+          app={app}
+          initialStep={6}
+          onSaved={() => undefined}
+        />,
       );
       fireEvent.change(screen.getByLabelText(/App ID/i), { target: { value: 'x' } });
       fireEvent.click(screen.getByRole('button', { name: krogerAppCopy.closeLabel }));
@@ -54,10 +51,10 @@ describe('store app modal banner landmarks', () => {
 
     it(`StoreLinkPreStepDialog header is not a banner landmark, with clean landmark-no-duplicate-banner in ${colorScheme} mode`, async () => {
       const { unmount } = render(
-        <MantineProvider env="test" forceColorScheme={colorScheme}>
+        <>
           <header>Page banner</header>
           <StoreLinkPreStepDialog opened onClose={() => undefined} onContinue={() => undefined} />
-        </MantineProvider>,
+        </>,
       );
       const dialog = await screen.findByRole('dialog', { name: krogerAppCopy.rowTitle });
       expect(dialog.querySelector('header')).toBeNull();

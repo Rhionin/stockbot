@@ -1,5 +1,4 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { describe, expect, it, vi } from 'vitest';
 import type { ProviderInfo, ShoppingListEntry } from '@stockbot/shared/types';
 import { ProvisionButton } from './ProvisionButton';
@@ -27,13 +26,11 @@ const entry = (): ShoppingListEntry => ({
 });
 
 const renderButton = () => render(
-  <MantineProvider>
-    <ProvisionButton
-      provider={provider()}
-      entries={[entry()]}
-      onFinished={() => undefined}
-    />
-  </MantineProvider>,
+  <ProvisionButton
+    provider={provider()}
+    entries={[entry()]}
+    onFinished={() => undefined}
+  />,
 );
 
 const partialDisconnectLine =

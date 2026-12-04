@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { notifications } from '@mantine/notifications';
 import { trackEventSource } from '../../telemetry/client';
-import { Alert, Badge, Button, Checkbox, Group, Loader, Stack, Tabs, Text, Title } from '@stockbot/ui/primitives';
+import { Alert, Badge, Button, Checkbox, Group, Loader, showToast, Stack, Tabs, Text, Title } from '@stockbot/ui/primitives';
 import { createScanEntry, getInventoryList, getScannerConfig, listScanEntries, setScannerMode, stage1AuthActive } from '../../api/client';
 import { eventText } from '../../api/eventPayload';
 import { clearOfflineNotice } from './offlineNotice';
@@ -529,7 +528,7 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
   const noteCameraCapture = (barcode: string) => {
     const targetMode = classifyControlBarcode(barcode);
     if (targetMode !== null) {
-      notifications.show({
+      showToast({
         message: targetMode === 'stock_in' ? 'Switched to stock in' : 'Switched to stock out',
         color: targetMode === 'stock_in' ? 'blue' : 'orange',
         autoClose: 2000,
@@ -539,7 +538,7 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
       setCapturedBarcode(barcode);
       window.clearTimeout(captureHighlightTimer.current);
       captureHighlightTimer.current = window.setTimeout(() => setCapturedBarcode(''), 4000);
-      notifications.show({
+      showToast({
         message: `Captured ${barcode}`,
         color: 'teal',
         autoClose: 2000,

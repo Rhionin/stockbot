@@ -150,7 +150,7 @@ code {
 /* The shell main is also a scrollport. On a phone a touch over the queue
    latches onto that outer box, and it has nothing to scroll while the queue
    is the flex child that actually overflows. */
-.app-shell:has(:is(.scan-page, [data-ui~='scan-page'])) > .mantine-AppShell-main {
+.app-shell:has(:is(.scan-page, [data-ui~='scan-page'])) > .app-shell-main {
   overflow: hidden;
 }
 
@@ -529,11 +529,11 @@ code {
   min-width: 0;
 }
 
-.scan-entry-titleline .mantine-Title-root {
+.scan-entry-titleline [data-ui~='scan-entry-title'] {
   flex: 1 1 auto;
   min-width: 0;
-  font-size: 0.92rem;
-  line-height: 1.25;
+  font-size: 0.92rem !important;
+  line-height: 1.25 !important;
 }
 
 .scan-entry-meta {
@@ -1002,10 +1002,6 @@ code {
   margin-top: 8px;
 }
 
-.scan-link-new .mantine-TextInput-root {
-  align-self: stretch;
-}
-
 /* iOS sizes a <video> from its intrinsic frame and ignores max-height, which
    used to cover the scan queue. The wrapper owns the height; the picture fills it. */
 .camera-preview {
@@ -1269,12 +1265,4 @@ code {
   }
 }
 
-.mantine-focus-auto:focus-visible,
-.mantine-focus-always:focus-visible {
-  outline-color: var(--stock-focus-ring);
-}
 
-[data-mantine-color-scheme='dark'] .mantine-Input-input:focus,
-[data-mantine-color-scheme='dark'] .mantine-NumberInput-input:focus {
-  border-color: var(--stock-focus-ring);
-}

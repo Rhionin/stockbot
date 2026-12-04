@@ -1,6 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
-import { Notifications } from '@mantine/notifications';
+import { ToastHost } from '@stockbot/ui/primitives';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { nth } from '@stockbot/shared/indexed';
@@ -108,14 +107,14 @@ const device = (overrides: Partial<Device>): Device => ({
 
 function renderStage(ui: React.ReactNode, auth: AuthSession, replaceAuth = vi.fn()) {
   return render(
-    <MantineProvider env="test">
-      <Notifications />
+    <>
+      <ToastHost />
       <MemoryRouter>
         <HouseholdSessionContext.Provider value={{ required: true, logout: vi.fn(), auth, replaceAuth }}>
           {ui}
         </HouseholdSessionContext.Provider>
       </MemoryRouter>
-    </MantineProvider>,
+    </>,
   );
 }
 
@@ -126,8 +125,8 @@ function renderStageRoutes(
   initialPath = '/',
 ) {
   return render(
-    <MantineProvider env="test">
-      <Notifications />
+    <>
+      <ToastHost />
       <MemoryRouter initialEntries={[initialPath]}>
         <HouseholdSessionContext.Provider value={{ required: true, logout: vi.fn(), auth, replaceAuth }}>
           <Routes>
@@ -137,7 +136,7 @@ function renderStageRoutes(
           </Routes>
         </HouseholdSessionContext.Provider>
       </MemoryRouter>
-    </MantineProvider>,
+    </>,
   );
 }
 
@@ -456,16 +455,14 @@ describe('household management', () => {
       return Promise.reject(new Error(url));
     }));
     render(
-      <MantineProvider env="test">
-        <MemoryRouter initialEntries={['/']}>
-          <HouseholdSessionContext.Provider value={{ required: true, logout: vi.fn(), auth: session('owner'), replaceAuth: vi.fn() }}>
-            <Routes>
-              <Route path="/" element={<AppMenu onCredentialsChanged={() => undefined} />} />
-              <Route path="/households" element={<HouseholdsPage />} />
-            </Routes>
-          </HouseholdSessionContext.Provider>
-        </MemoryRouter>
-      </MantineProvider>,
+      <MemoryRouter initialEntries={['/']}>
+        <HouseholdSessionContext.Provider value={{ required: true, logout: vi.fn(), auth: session('owner'), replaceAuth: vi.fn() }}>
+          <Routes>
+            <Route path="/" element={<AppMenu onCredentialsChanged={() => undefined} />} />
+            <Route path="/households" element={<HouseholdsPage />} />
+          </Routes>
+        </HouseholdSessionContext.Provider>
+      </MemoryRouter>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Other households' }));
@@ -489,9 +486,7 @@ describe('household management', () => {
     }));
     window.history.pushState({}, '', '/households');
     render(
-      <MantineProvider env="test">
-        <App />
-      </MantineProvider>,
+      <App />,
     );
     expect(await screen.findByRole('heading', { name: 'Your households' })).toBeVisible();
     window.history.pushState({}, '', '/');
@@ -872,7 +867,7 @@ describe('devices, pairing, and live hints', () => {
       return Promise.reject(new Error(url));
     }));
     await getSession();
-    render(<MantineProvider env="test"><ScanQueuePage /></MantineProvider>);
+    render(<ScanQueuePage />);
     await waitFor(() => expect(pendingLoads).toBeGreaterThan(0));
     const initial = pendingLoads;
     FakeEventSource.instances[0]?.dispatch('hint', { type: 'scans', cursor: '1' });
@@ -1121,12 +1116,12 @@ describe('devices, pairing, and live hints', () => {
 describe('offline banner sentences', () => {
   it('shows the unreachable sentence and the updating sentence', () => {
     applyHttpResponse(504, '');
-    const { unmount } = render(<MantineProvider><ServerNoticeBanner /></MantineProvider>);
+    const { unmount } = render(<ServerNoticeBanner />);
     expect(screen.getByText(OFFLINE_SENTENCE)).toBeVisible();
     expect(serverNoticeText()).toBe("Can't reach Stockbot. Check your connection and try again.");
     unmount();
     applyHttpResponse(503, 'updating');
-    render(<MantineProvider><ServerNoticeBanner /></MantineProvider>);
+    render(<ServerNoticeBanner />);
     expect(screen.getByText(UPDATING_SENTENCE)).toBeVisible();
   });
 });

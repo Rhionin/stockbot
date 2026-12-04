@@ -149,7 +149,7 @@ for (const shot of shots) {
     }
 
     await missingCard.getByRole('button', { name: 'Add it and take it out' }).click()
-    await expect(page.locator('.restock-toast').filter({ hasText: added })).toBeVisible()
+    await expect(page.locator("[data-ui~='restock-toast']").filter({ hasText: added })).toBeVisible()
     await settle(page)
     await page.screenshot({
       path: `${shotDir}/toast-${shot.width}-${shot.scheme}.png`,

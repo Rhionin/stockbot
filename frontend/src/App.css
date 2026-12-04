@@ -8,12 +8,44 @@
   overflow: hidden;
 }
 
-.app-shell > .mantine-AppShell-main {
+/* Phone: a two-row header (112 design px) and xs padding. From 48em up: a 56px
+   header and md padding. Heights are rem like Mantine's, so they follow the app's
+   15px root (105px and 52.5px). */
+.app-shell {
+  --app-shell-header-height: calc(7rem * var(--mantine-scale));
+  --app-shell-padding: var(--mantine-spacing-xs);
+  --app-shell-border-color: var(--mantine-color-gray-3);
+}
+
+:where([data-mantine-color-scheme='dark']) .app-shell {
+  --app-shell-border-color: var(--mantine-color-dark-4);
+}
+
+@media (min-width: 48em) {
+  .app-shell {
+    --app-shell-header-height: calc(3.5rem * var(--mantine-scale));
+    --app-shell-padding: var(--mantine-spacing-md);
+  }
+}
+
+.app-shell-header {
+  position: fixed;
+  top: 0;
+  inset-inline: 0;
+  z-index: 100;
+  height: var(--app-shell-header-height);
+  background-color: var(--mantine-color-body);
+  border-bottom: 1px solid var(--app-shell-border-color);
+}
+
+.app-shell-main {
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
   display: flex;
   flex-direction: column;
+  padding-inline: var(--app-shell-padding);
+  padding-top: calc(var(--app-shell-header-height) + var(--app-shell-padding));
   padding-bottom: calc(var(--mantine-spacing-xs) + env(safe-area-inset-bottom));
 }
 
@@ -61,10 +93,6 @@
   min-height: 44px;
 }
 
-.credentials-dialog .mantine-Button-root {
-  min-height: 44px;
-}
-
 .credentials-disconnect-label-stack {
   display: grid;
 }
@@ -88,11 +116,6 @@
 
 .credentials-disconnect-label-stack > span[aria-hidden='true'] {
   visibility: hidden;
-}
-
-.credentials-disconnect[data-loading] .mantine-Button-inner {
-  opacity: 1;
-  transform: none;
 }
 
 .credentials-disconnect[data-loading]::before {
@@ -121,8 +144,8 @@
   min-width: 0;
 }
 
-.app-header-wordmark {
-  display: flex;
+[data-ui~='app-header-wordmark'] {
+  display: flex !important;
   align-items: center;
   gap: 8px;
   min-width: 0;
@@ -317,7 +340,7 @@ a.group-row {
     align-items: center;
   }
 
-  .app-header-wordmark {
+  [data-ui~='app-header-wordmark'] {
     flex: none;
   }
 
@@ -799,12 +822,12 @@ a.group-row {
   gap: 8px;
 }
 
-.suggestion-actions .suggestion-primary {
+.suggestion-actions [data-ui~='suggestion-primary'] {
   grid-column: 1 / -1;
 }
 
-.suggestion-actions .mantine-Button-root {
-  min-height: 44px;
+.suggestion-actions :is([data-ui~='suggestion-primary'], [data-ui~='suggestion-dismiss'], [data-ui~='suggestion-skip']) {
+  min-height: 44px !important;
 }
 
 @media (min-width: 48em) {
@@ -822,7 +845,7 @@ a.group-row {
     align-items: center;
   }
 
-  .suggestion-actions .suggestion-primary {
+  .suggestion-actions [data-ui~='suggestion-primary'] {
     grid-column: auto;
   }
 }
@@ -832,10 +855,6 @@ button.rule-badge-button {
   font: inherit;
   appearance: none;
   min-height: 32px;
-}
-
-.zero-for-trip-change-amount.mantine-Button-root {
-  min-height: 44px;
 }
 
 [data-ui~='shopping-not-on-list-toggle'] {

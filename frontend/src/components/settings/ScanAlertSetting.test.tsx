@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { SettingsPage } from './SettingsPage';
 import { setBackgroundAlerts, writeScanAlertPreference } from '../queue/pushAlerts';
 
@@ -74,7 +73,7 @@ const installPush = (
 };
 
 const renderSettings = () => render(
-  <MantineProvider><SettingsPage /></MantineProvider>,
+  <SettingsPage />,
 );
 
 describe('Scan alerts on Settings', () => {

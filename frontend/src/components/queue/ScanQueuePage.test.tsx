@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ToastHost, cleanToasts } from '@stockbot/ui/primitives';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
-import { notifications, Notifications } from '@mantine/notifications';
 import { ScanQueuePage } from './ScanQueuePage';
 import { nth } from '@stockbot/shared/indexed';
 import type { ScanEntry } from '@stockbot/shared/types';
@@ -149,7 +148,7 @@ describe('ScanQueuePage', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+    render(<ScanQueuePage />);
 
     expect(await screen.findByText('Barcode: 222')).toBeInTheDocument();
     // The earlier scan is a separate session and starts collapsed.
@@ -207,7 +206,7 @@ describe('ScanQueuePage', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+    render(<ScanQueuePage />);
     await screen.findByText('No pending scans.');
 
     // The page defaults to STOCK OUT; scanning STOCK_IN must flip it to STOCK IN.
@@ -255,7 +254,7 @@ describe('ScanQueuePage', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+    render(<ScanQueuePage />);
     await screen.findByText('No pending scans.');
 
     // Switch to STOCK IN first via SSE so the STOCK_OUT scan produces a visible change.
@@ -303,7 +302,7 @@ describe('ScanQueuePage', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+    render(<ScanQueuePage />);
     await screen.findByText('No pending scans.');
 
     const input = screen.getByLabelText(/barcode scanner input/i);
@@ -346,7 +345,7 @@ describe('ScanQueuePage', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+    render(<ScanQueuePage />);
     await screen.findByText('No pending scans.');
     await expectScannerMode('stock_out');
 
@@ -385,7 +384,7 @@ describe('ScanQueuePage', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+    render(<ScanQueuePage />);
     await expectScannerMode('stock_out');
 
     // The server writes the direction as a JSON string, not { mode: ... }.
@@ -431,7 +430,7 @@ describe('ScanQueuePage', () => {
       });
       vi.stubGlobal('fetch', fetchMock);
 
-      render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+      render(<ScanQueuePage />);
       await expectScannerMode('stock_out');
 
       currentMode = 'stock_in';
@@ -480,7 +479,7 @@ describe('ScanQueuePage', () => {
       });
       vi.stubGlobal('fetch', fetchMock);
 
-      render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+      render(<ScanQueuePage />);
       await act(async () => {
         pendingConfig.shift()?.(jsonResponse({
           stockInBarcode: 'STOCK_IN',
@@ -543,7 +542,7 @@ describe('ScanQueuePage', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+    render(<ScanQueuePage />);
     await screen.findByText('No pending scans.');
 
     const input = screen.getByLabelText(/barcode scanner input/i);
@@ -569,7 +568,7 @@ describe('ScanQueuePage', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+    render(<ScanQueuePage />);
     await screen.findByText('No pending scans.');
 
     const eventSource = nth(FakeEventSource.instances, 0);
@@ -599,7 +598,7 @@ describe('ScanQueuePage', () => {
       throw new Error(`Unexpected request: ${url}`);
     });
 
-    render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+    render(<ScanQueuePage />);
     await screen.findByText('Barcode: 111');
 
     const eventSource = nth(FakeEventSource.instances, 0);
@@ -649,7 +648,7 @@ describe('ScanQueuePage', () => {
       throw new Error(`Unexpected request: ${url}`);
     });
 
-    render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+    render(<ScanQueuePage />);
     await screen.findByText('No pending scans.');
 
     const eventSource = nth(FakeEventSource.instances, 0);
@@ -685,7 +684,7 @@ describe('ScanQueuePage', () => {
       throw new Error(`Unexpected request: ${url}`);
     });
 
-    render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+    render(<ScanQueuePage />);
     expect(await screen.findByText('Scanner connected')).toBeInTheDocument();
   });
 
@@ -704,7 +703,7 @@ describe('ScanQueuePage', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+    render(<ScanQueuePage />);
     await screen.findByText('Barcode: 111');
 
     const eventSource = nth(FakeEventSource.instances, 0);
@@ -718,7 +717,7 @@ describe('ScanQueuePage', () => {
     const fetchMock = vi.fn(() => Promise.resolve(jsonResponse([])));
     vi.stubGlobal('fetch', fetchMock);
 
-    const { unmount } = render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+    const { unmount } = render(<ScanQueuePage />);
     await screen.findByText('No pending scans.');
 
     const eventSource = nth(FakeEventSource.instances, 0);
@@ -748,7 +747,7 @@ describe('ScanQueuePage', () => {
     });
     vi.stubGlobal('fetch', withScannerModeServer(fetchMock));
 
-    render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+    render(<ScanQueuePage />);
 
     // The visible tab follows the seeded scanner mode (stock_out). Wait for
     // the seeded view to settle before asserting the active tab.
@@ -805,7 +804,7 @@ describe('ScanQueuePage', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    const { unmount } = render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+    const { unmount } = render(<ScanQueuePage />);
 
     await screen.findByText('Barcode: 111');
     await expectScannerMode('stock_out');
@@ -818,7 +817,7 @@ describe('ScanQueuePage', () => {
 
     unmount();
 
-    render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+    render(<ScanQueuePage />);
 
     const cards2 = await screen.findAllByRole('article');
     expect(cards2).toHaveLength(1);
@@ -854,7 +853,7 @@ describe('ScanQueuePage', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+    render(<ScanQueuePage />);
     await screen.findByText('No pending scans.');
 
     // The seeded mode is stock_in, so the Stock in tab is the active view.
@@ -890,7 +889,7 @@ describe('ScanQueuePage', () => {
     });
     vi.stubGlobal('fetch', withScannerModeServer(fetchMock));
 
-    render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+    render(<ScanQueuePage />);
 
     // Let the seeded stock_out view settle, then switch to Stock_In_View.
     await screen.findByText('Barcode: 222');
@@ -924,7 +923,7 @@ describe('ScanQueuePage', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+    render(<ScanQueuePage />);
 
     // Stock_Out_View is the default, verify both stock_out and null-direction entries are rendered
     const cards = await screen.findAllByRole('article');
@@ -953,7 +952,7 @@ describe('ScanQueuePage', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+    render(<ScanQueuePage />);
 
     // Stock_Out_View is the default, verify stock_in entries are NOT rendered
     const cards = await screen.findAllByRole('article');
@@ -985,7 +984,7 @@ describe('ScanQueuePage', () => {
     });
     vi.stubGlobal('fetch', withScannerModeServer(fetchMock));
 
-    render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+    render(<ScanQueuePage />);
 
     // Initially Stock_Out_View should be active and showing stock_out and null-direction entries
     let cards = await screen.findAllByRole('article');
@@ -1026,7 +1025,7 @@ describe('ScanQueuePage', () => {
       });
       vi.stubGlobal('fetch', withScannerModeServer(fetchMock));
 
-      render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+      render(<ScanQueuePage />);
 
       // Start in Stock_Out_View with 1 eligible entry
       const cards = await screen.findAllByRole('article');
@@ -1071,7 +1070,7 @@ describe('ScanQueuePage', () => {
       });
       vi.stubGlobal('fetch', withScannerModeServer(fetchMock));
 
-      render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+      render(<ScanQueuePage />);
 
       // Let the seeded stock_out view settle, then switch to Stock_In_View.
       await screen.findByText('Barcode: 222');
@@ -1131,7 +1130,7 @@ describe('ScanQueuePage', () => {
       });
       vi.stubGlobal('fetch', withScannerModeServer(fetchMock));
 
-      render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+      render(<ScanQueuePage />);
 
       // Start in Stock_Out_View with 2 eligible entries
       let cards = await screen.findAllByRole('article');
@@ -1188,7 +1187,7 @@ describe('ScanQueuePage', () => {
       });
       vi.stubGlobal('fetch', withScannerModeServer(fetchMock));
 
-      render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+      render(<ScanQueuePage />);
 
       // Start in Stock_Out_View
       let cards = await screen.findAllByRole('article');
@@ -1250,7 +1249,7 @@ describe('ScanQueuePage', () => {
       });
       vi.stubGlobal('fetch', withScannerModeServer(fetchMock));
 
-      render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+      render(<ScanQueuePage />);
 
       // Start in Stock_Out_View
       await screen.findByText('Barcode: 333');
@@ -1311,7 +1310,7 @@ describe('ScanQueuePage', () => {
       });
       vi.stubGlobal('fetch', fetchMock);
 
-      render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+      render(<ScanQueuePage />);
 
       const selectAllCheckbox = await screen.findByRole('checkbox', { name: 'Select all eligible scans for batch approval' });
       expect(selectAllCheckbox).not.toBeChecked();
@@ -1335,7 +1334,7 @@ describe('ScanQueuePage', () => {
       });
       vi.stubGlobal('fetch', fetchMock);
 
-      render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+      render(<ScanQueuePage />);
 
       const selectAllCheckbox = await screen.findByRole('checkbox', { name: 'Select all eligible scans for batch approval' });
       expect(selectAllCheckbox).toHaveAttribute('aria-disabled', 'true');
@@ -1359,7 +1358,7 @@ describe('ScanQueuePage', () => {
       });
       vi.stubGlobal('fetch', fetchMock);
 
-      render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+      render(<ScanQueuePage />);
 
       const selectAllCheckbox = await screen.findByRole('checkbox', { name: 'Select all eligible scans for batch approval' });
       
@@ -1399,7 +1398,7 @@ describe('ScanQueuePage', () => {
       });
       vi.stubGlobal('fetch', fetchMock);
 
-      render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+      render(<ScanQueuePage />);
 
       const selectAllCheckbox = await screen.findByRole('checkbox', { name: 'Select all eligible scans for batch approval' });
 
@@ -1436,7 +1435,7 @@ describe('ScanQueuePage', () => {
       });
       vi.stubGlobal('fetch', withScannerModeServer(fetchMock));
 
-      render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+      render(<ScanQueuePage />);
 
       // Start in Stock_Out_View with 2 eligible entries
       let cards = await screen.findAllByRole('article');
@@ -1490,7 +1489,7 @@ describe('ScanQueuePage', () => {
       });
       vi.stubGlobal('fetch', fetchMock);
 
-      render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+      render(<ScanQueuePage />);
 
       // Get all entries (eligible and ineligible)
       const cards = await screen.findAllByRole('article');
@@ -1536,7 +1535,7 @@ describe('ScanQueuePage', () => {
       });
       vi.stubGlobal('fetch', fetchMock);
 
-      render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+      render(<ScanQueuePage />);
 
       const selectAllCheckbox = await screen.findByRole('checkbox', { name: 'Select all eligible scans for batch approval' });
 
@@ -1575,7 +1574,7 @@ describe('ScanQueuePage', () => {
       });
       vi.stubGlobal('fetch', withScannerModeServer(fetchMock));
 
-      render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+      render(<ScanQueuePage />);
 
       // Start in Stock_Out_View
       let selectAllCheckbox = await screen.findByRole('checkbox', { name: 'Select all eligible scans for batch approval' });
@@ -1668,7 +1667,7 @@ describe('ScanQueuePage', () => {
         scanEntry({ id: 'null-1', barcode: '333', direction: null }),
       ]));
 
-      render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+      render(<ScanQueuePage />);
 
       const stockInTab = await screen.findByRole('tab', { name: /Stock in/ });
       const stockOutTab = screen.getByRole('tab', { name: /Stock out/ });
@@ -1683,7 +1682,7 @@ describe('ScanQueuePage', () => {
         scanEntry({ id: 'out-1', barcode: '222', direction: 'stock_out' }),
       ]));
 
-      render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+      render(<ScanQueuePage />);
 
       const stockInTab = await screen.findByRole('tab', { name: /Stock in/ });
       const stockOutTab = screen.getByRole('tab', { name: /Stock out/ });
@@ -1700,7 +1699,7 @@ describe('ScanQueuePage', () => {
 
       vi.stubGlobal('fetch', seedQueue(manyStockIn));
 
-      render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+      render(<ScanQueuePage />);
 
       const stockInTab = await screen.findByRole('tab', { name: /Stock in/ });
       expect(await within(stockInTab).findByText('99+')).toBeInTheDocument();
@@ -1712,7 +1711,7 @@ describe('ScanQueuePage', () => {
 
       vi.stubGlobal('fetch', seedQueue(ninetyNineStockIn));
 
-      render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+      render(<ScanQueuePage />);
 
       const stockInTab = await screen.findByRole('tab', { name: /Stock in/ });
       expect(await within(stockInTab).findByText('99')).toBeInTheDocument();
@@ -1724,7 +1723,7 @@ describe('ScanQueuePage', () => {
         scanEntry({ id: 'out-1', barcode: '222', direction: 'stock_out' }),
       ]));
 
-      render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+      render(<ScanQueuePage />);
 
       const stockInTab = await screen.findByRole('tab', { name: /Stock in/ });
       expect(await within(stockInTab).findByText('1')).toBeInTheDocument();
@@ -1816,7 +1815,7 @@ describe('ScanQueuePage', () => {
       });
       vi.stubGlobal('fetch', fetchMock);
 
-      render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+      render(<ScanQueuePage />);
 
       const oats = await screen.findByRole('article', { name: 'Scan 111' });
       const milk = screen.getByRole('article', { name: 'Scan 222' });
@@ -1908,7 +1907,7 @@ describe('ScanQueuePage', () => {
         throw new Error(`Unexpected request: ${url}`);
       }));
 
-      render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+      render(<ScanQueuePage />);
 
       const bread = await screen.findByRole('article', { name: 'Scan 333' });
       expect(screen.getAllByRole('article').map((article) => article.getAttribute('aria-label'))).toEqual([
@@ -1971,7 +1970,7 @@ describe('ScanQueuePage', () => {
           }),
         ]));
 
-        render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+        render(<ScanQueuePage />);
         await act(async () => {
           await vi.advanceTimersByTimeAsync(0);
         });
@@ -2016,7 +2015,7 @@ describe('ScanQueuePage', () => {
         }),
       ]));
 
-      render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+      render(<ScanQueuePage />);
       await screen.findByRole('article', { name: 'Scan 333' });
       expect(screen.queryByRole('article', { name: 'Scan 444' })).not.toBeInTheDocument();
 
@@ -2117,7 +2116,7 @@ describe('ScanQueuePage', () => {
       vi.stubGlobal('navigator', { ...navigator, mediaDevices: { getUserMedia } });
       vi.stubGlobal('fetch', queueFetch({ connected: false }));
 
-      render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+      render(<ScanQueuePage />);
 
       expect(await screen.findByText('Scanner disconnected')).toBeInTheDocument();
       expect(screen.getByText(/scan with this device's camera instead/i)).toBeInTheDocument();
@@ -2137,7 +2136,7 @@ describe('ScanQueuePage', () => {
         },
       }));
 
-      render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+      render(<ScanQueuePage />);
       await expectScannerMode('stock_out');
 
       fireEvent.click(screen.getByRole('button', { name: 'Scan with camera' }));
@@ -2160,7 +2159,7 @@ describe('ScanQueuePage', () => {
         onMode: (mode) => modes.push(mode),
       }));
 
-      render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+      render(<ScanQueuePage />);
       await expectScannerMode('stock_out');
 
       fireEvent.click(screen.getByRole('button', { name: 'Scan with camera' }));
@@ -2203,7 +2202,7 @@ describe('ScanQueuePage', () => {
         },
       }));
 
-      render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+      render(<ScanQueuePage />);
       await expectScannerMode('stock_in');
       expect(screen.queryByRole('radiogroup', { name: 'Scanning mode' })).not.toBeInTheDocument();
       expect(screen.queryByText('Scanning mode')).not.toBeInTheDocument();
@@ -2232,7 +2231,7 @@ describe('ScanQueuePage', () => {
         onMode: (mode) => modes.push(mode),
       }));
 
-      render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+      render(<ScanQueuePage />);
       await expectScannerMode('stock_in');
 
       fireEvent.click(screen.getByRole('button', { name: 'Scan with camera' }));
@@ -2283,7 +2282,7 @@ describe('ScanQueuePage', () => {
         throw new Error(`Unexpected request: ${url}`);
       }));
 
-      render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+      render(<ScanQueuePage />);
       await expectScannerMode('stock_in');
 
       await clickTab('Stock out');
@@ -2327,7 +2326,7 @@ describe('ScanQueuePage', () => {
         throw new Error(`Unexpected request: ${url}`);
       }));
 
-      render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+      render(<ScanQueuePage />);
 
       expect(screen.getByLabelText('Loading scan queue')).toBeInTheDocument();
       await act(async () => {
@@ -2383,7 +2382,7 @@ describe('ScanQueuePage', () => {
         throw new Error(`Unexpected request: ${url}`);
       });
       vi.stubGlobal('fetch', fetchMock);
-      render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+      render(<ScanQueuePage />);
       return { patches, releaseRefresh, pendingLoads: () => pendingLoads };
     };
 
@@ -2481,7 +2480,7 @@ describe('QR misread', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+    render(<ScanQueuePage />);
 
     const card = await screen.findByRole('article', { name: /This was a QR code, not the barcode/ });
     expect(within(card).getByText('This was a QR code, not the barcode')).toBeInTheDocument();
@@ -2504,7 +2503,7 @@ describe('ScanQueuePage find by name', () => {
   beforeEach(() => {
     FakeEventSource.instances = [];
     vi.stubGlobal('EventSource', FakeEventSource);
-    notifications.clean();
+    cleanToasts();
   });
 
   it('searches, stocks in from a hit, and offers undo', async () => {
@@ -2544,7 +2543,7 @@ describe('ScanQueuePage find by name', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    render(<MantineProvider><Notifications /><ScanQueuePage /></MantineProvider>);
+    render(<><ToastHost /><ScanQueuePage /></>);
     await expectScannerMode('stock_in');
 
     fireEvent.click(screen.getByRole('button', { name: 'Find an item' }));

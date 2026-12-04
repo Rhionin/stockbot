@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ToastHost, cleanToasts } from '@stockbot/ui/primitives';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
-import { notifications, Notifications } from '@mantine/notifications';
 import { getInventoryList } from '../../api/client';
 import { BATCH_FAILURE_FALLBACK, OFFLINE_SENTENCE } from '@stockbot/shared/contract';
 import { ServerNoticeBanner } from '../shell/ServerNoticeBanner';
@@ -91,10 +90,10 @@ function renderQueue(failure: unknown) {
   });
   vi.stubGlobal('fetch', fetchMock);
   render(
-    <MantineProvider>
-      <Notifications />
+    <>
+      <ToastHost />
       <ScanQueuePage />
-    </MantineProvider>,
+    </>,
   );
   return {
     fetchMock,
@@ -122,12 +121,12 @@ async function press(action: Action, select: boolean) {
 describe('offline notice', () => {
   beforeEach(() => {
     FakeEventSource.instances = [];
-    notifications.clean();
+    cleanToasts();
     vi.stubGlobal('EventSource', FakeEventSource);
   });
 
   afterEach(() => {
-    notifications.clean();
+    cleanToasts();
     vi.unstubAllGlobals();
   });
 
@@ -144,7 +143,7 @@ describe('offline notice', () => {
     const banner = await screen.findByTestId('server-notice-banner');
     expect(banner).toHaveTextContent(OFFLINE_SENTENCE);
     expect(screen.getAllByText(OFFLINE_SENTENCE)).toHaveLength(1);
-    expect(document.querySelector('.restock-toast')).toBeNull();
+    expect(document.querySelector("[data-ui~='restock-toast']")).toBeNull();
     const milkCard = screen.getByRole('article', { name: /^Scan 111(,|$)/ });
     expect(milkCard).toBeInTheDocument();
     expect(within(milkCard).queryByText(OFFLINE_SENTENCE)).not.toBeInTheDocument();
@@ -191,10 +190,10 @@ describe('offline notice', () => {
       return Promise.reject(new Error(`Unexpected ${method} ${url}`));
     }));
     render(
-      <MantineProvider>
-        <Notifications />
+      <>
+        <ToastHost />
         <ScanQueuePage />
-      </MantineProvider>,
+      </>,
     );
 
     const milk = await screen.findByRole('article', { name: /^Scan 111(,|$)/ });
@@ -236,18 +235,16 @@ describe('offline notice', () => {
       return Promise.resolve(json([]));
     }));
     render(
-      <MantineProvider>
-        <MemoryRouter initialEntries={['/inventory']}>
-          <ServerNoticeBanner />
-          <InventoryPage />
-        </MemoryRouter>
-      </MantineProvider>,
+      <MemoryRouter initialEntries={['/inventory']}>
+        <ServerNoticeBanner />
+        <InventoryPage />
+      </MemoryRouter>,
     );
 
     expect(await screen.findByRole('heading', { name: 'Inventory' })).toBeInTheDocument();
     expect(await screen.findByTestId('server-notice-banner')).toHaveTextContent(OFFLINE_SENTENCE);
     expect(screen.getAllByText(OFFLINE_SENTENCE)).toHaveLength(1);
-    expect(document.querySelector('.restock-toast')).toBeNull();
+    expect(document.querySelector("[data-ui~='restock-toast']")).toBeNull();
 
     open = false;
     await getInventoryList();
@@ -295,10 +292,10 @@ describe('offline notice', () => {
       return Promise.reject(new Error(`Unexpected ${method} ${url}`));
     }));
     render(
-      <MantineProvider>
-        <Notifications />
+      <>
+        <ToastHost />
         <ScanQueuePage />
-      </MantineProvider>,
+      </>,
     );
 
     await screen.findByRole('article', { name: /^Scan 111(,|$)/ });
@@ -314,7 +311,7 @@ describe('offline notice', () => {
     expect(screen.queryByText(BATCH_FAILURE_FALLBACK)).not.toBeInTheDocument();
     expect(screen.getByText(itemFailure)).toBeInTheDocument();
     expect(within(screen.getByRole('article', { name: /^Scan 111(,|$)/ })).getByText(itemFailure)).toBeInTheDocument();
-    expect(document.querySelector('.restock-toast')).toBeNull();
+    expect(document.querySelector("[data-ui~='restock-toast']")).toBeNull();
 
     offline = false;
     await getInventoryList();

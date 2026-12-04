@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { getInventoryList } from '../../api/client';
 import { OFFLINE_SENTENCE } from '@stockbot/shared/contract';
 import { ServerNoticeBanner } from '../shell/ServerNoticeBanner';
@@ -12,9 +11,7 @@ const jsonResponse = (body: unknown) =>
 describe('BatchReviewPanel', () => {
   it('renders the approve heading, button with correct text and aria-label', () => {
     render(
-      <MantineProvider>
-        <BatchReviewPanel selectedIds={['a', 'b']} onComplete={vi.fn()} />
-      </MantineProvider>,
+      <BatchReviewPanel selectedIds={['a', 'b']} onComplete={vi.fn()} />,
     );
 
     expect(screen.getByRole('heading', { level: 2, name: 'Confirm scans' })).toBeInTheDocument();
@@ -31,9 +28,7 @@ describe('BatchReviewPanel', () => {
     const onComplete = vi.fn();
 
     render(
-      <MantineProvider>
-        <BatchReviewPanel selectedIds={['a', 'b']} onComplete={onComplete} />
-      </MantineProvider>,
+      <BatchReviewPanel selectedIds={['a', 'b']} onComplete={onComplete} />,
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Confirm 2 selected scans' }));
@@ -53,9 +48,7 @@ describe('BatchReviewPanel', () => {
     const activeViewSelectedIds = ['stock-out-1', 'stock-out-2'];
 
     render(
-      <MantineProvider>
-        <BatchReviewPanel selectedIds={activeViewSelectedIds} onComplete={onComplete} />
-      </MantineProvider>,
+      <BatchReviewPanel selectedIds={activeViewSelectedIds} onComplete={onComplete} />,
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Confirm 2 selected scans' }));
@@ -89,9 +82,7 @@ describe('BatchReviewPanel', () => {
     const viewScopedSelectedIds = ['stock-out-1', 'stock-out-2'];
 
     render(
-      <MantineProvider>
-        <BatchReviewPanel selectedIds={viewScopedSelectedIds} onComplete={onComplete} />
-      </MantineProvider>,
+      <BatchReviewPanel selectedIds={viewScopedSelectedIds} onComplete={onComplete} />,
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Confirm 2 selected scans' }));
@@ -119,10 +110,10 @@ describe('BatchReviewPanel offline sentence', () => {
   it('keeps the sentence until a later request succeeds', async () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
     render(
-      <MantineProvider>
+      <>
         <ServerNoticeBanner />
         <BatchReviewPanel selectedIds={['a', 'b']} onComplete={vi.fn()} />
-      </MantineProvider>,
+      </>,
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Confirm 2 selected scans' }));
@@ -148,9 +139,7 @@ describe('BatchReviewPanel offline sentence', () => {
   it('does not treat an invalid header as offline', async () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError("Failed to construct 'Headers': Invalid name"))));
     render(
-      <MantineProvider>
-        <BatchReviewPanel selectedIds={['a', 'b']} onComplete={vi.fn()} />
-      </MantineProvider>,
+      <BatchReviewPanel selectedIds={['a', 'b']} onComplete={vi.fn()} />,
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Confirm 2 selected scans' }));

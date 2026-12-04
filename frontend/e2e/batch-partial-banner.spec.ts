@@ -176,7 +176,7 @@ const expectSuccessBanner = async (page: Page, line: string) => {
     probe.remove()
     return style.borderTopWidth === '1px' && style.borderTopStyle === 'solid' && style.borderTopColor === expected
   })).toBe(true)
-  await expect(page.locator('.restock-toast').filter({ hasText: line })).toHaveCount(0)
+  await expect(page.locator("[data-ui~='restock-toast']").filter({ hasText: line })).toHaveCount(0)
   await fitsInViewport(banner)
 }
 
@@ -189,7 +189,7 @@ const expectFailureWithPartial = async (page: Page, line: string, head = fallbac
   await expect(partial).toHaveText(line)
   await expect(partial).not.toHaveAttribute('role', 'alert')
   await expect(page.locator("[data-ui~='scan-batch-banner--success']")).toHaveCount(0)
-  await expect(page.locator('.restock-toast').filter({ hasText: line })).toHaveCount(0)
+  await expect(page.locator("[data-ui~='restock-toast']").filter({ hasText: line })).toHaveCount(0)
   await expect.poll(() => page.evaluate(({ sentence, headText }) => {
     const alert = document.querySelector("[data-ui~='scan-batch-banner']:not([data-ui~='scan-batch-banner--success'])")
     const note = alert?.querySelector('.scan-batch-partial')

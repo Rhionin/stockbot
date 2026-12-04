@@ -1,6 +1,5 @@
 import type { ReactElement } from 'react';
 import { render, screen } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { describe, expect, it, vi } from 'vitest';
 import type { OffListRow } from '@stockbot/shared/types';
 import { ZeroForTripStatusBlock } from './ZeroForTripStatusBlock';
@@ -34,7 +33,7 @@ const restock = {
   suggestionCount: 0,
 };
 
-const renderBlock = (ui: ReactElement) => render(<MantineProvider>{ui}</MantineProvider>);
+const renderBlock = (ui: ReactElement) => render(ui);
 
 describe('ZeroForTripStatusBlock', () => {
   it('renders status nudge for someone who can change the target', () => {

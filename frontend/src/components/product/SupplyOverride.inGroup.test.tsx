@@ -1,5 +1,4 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api/client';
@@ -33,11 +32,9 @@ vi.mock('../../api/client', async (importOriginal) => {
 describe('in_group on supply override', () => {
   it('shows inline sentence and Open group settings link', async () => {
     render(
-      <MantineProvider>
-        <MemoryRouter>
-          <SupplyOverride productId="p1" />
-        </MemoryRouter>
-      </MantineProvider>,
+      <MemoryRouter>
+        <SupplyOverride productId="p1" />
+      </MemoryRouter>,
     );
     await waitFor(() => expect(screen.getByLabelText('Quantity')).toBeInTheDocument());
     fireEvent.blur(screen.getByLabelText('Quantity'));

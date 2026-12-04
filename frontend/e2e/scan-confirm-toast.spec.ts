@@ -57,15 +57,15 @@ const scrollLowCardIntoView = async (page: Page, barcode: string) => {
 }
 
 const expectToastInside = async (page: Page, text: string, borderToken?: string) => {
-  const toast = page.locator('.restock-toast').filter({ hasText: text })
+  const toast = page.locator("[data-ui~='restock-toast']").filter({ hasText: text })
   await expect(toast).toBeVisible()
   await expect.poll(() => page.evaluate(({ sentence, token }) => {
     // The same sentence can also sit on a backfill card. Measure the toast copy.
-    const leaves = [...document.querySelectorAll('.restock-toast *')].filter((node) =>
+    const leaves = [...document.querySelectorAll("[data-ui~='restock-toast'] *")].filter((node) =>
       node.childElementCount === 0 && node.textContent === sentence,
     )
     if (leaves.length !== 1) return false
-    const root = leaves[0]?.closest('.restock-toast')
+    const root = leaves[0]?.closest("[data-ui~='restock-toast']")
     if (!(root instanceof HTMLElement)) return false
     const box = root.getBoundingClientRect()
     const fits = box.left >= 0
@@ -102,7 +102,7 @@ const expectQueueClearsToast = async (page: Page) => {
   })
   await expect.poll(() => page.evaluate(() => {
     const list = document.querySelector('.scan-page-queue')
-    const toast = document.querySelector('.restock-toast')
+    const toast = document.querySelector("[data-ui~='restock-toast']")
     const cards = list?.querySelectorAll('article')
     const card = cards === undefined || cards.length === 0 ? undefined : cards[cards.length - 1]
     if (list === null || list === undefined || toast === null || card === undefined) return false
@@ -113,8 +113,8 @@ const expectQueueClearsToast = async (page: Page) => {
 }
 
 const dismissPartialToast = async (page: Page) => {
-  const toast = page.locator('.restock-toast').filter({ hasText: partialNote })
-  await toast.locator('.restock-toast-close').click()
+  const toast = page.locator("[data-ui~='restock-toast']").filter({ hasText: partialNote })
+  await toast.getByRole('button', { name: 'Dismiss notification' }).click()
   await expect(toast).toHaveCount(0)
   await expect.poll(() => page.evaluate(() =>
     document.documentElement.style.getPropertyValue('--scan-toast-clearance'),
@@ -219,7 +219,7 @@ test(`a low single confirm at ${viewport.width}px keeps its result in the toast 
   await expect(failureCard).toHaveClass(/scan-entry-card--nothing/)
   await expect(failureCard.getByText(failureNote, { exact: true })).toBeVisible()
   await expect(failureCard.getByRole('button', { name: 'Add it and take it out' })).toBeVisible()
-  await expect(page.locator('.restock-toast').filter({ hasText: failureNote })).toHaveCount(0)
+  await expect(page.locator("[data-ui~='restock-toast']").filter({ hasText: failureNote })).toHaveCount(0)
   await expectScrollUnchanged(page, beforeFailure)
 })
 }

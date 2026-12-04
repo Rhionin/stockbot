@@ -1,6 +1,5 @@
 import { StrictMode } from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { nth } from '@stockbot/shared/indexed';
@@ -27,32 +26,28 @@ function session(operator: boolean): AuthSession {
 
 function renderManagePage(auth: AuthSession) {
   return render(
-    <MantineProvider env="test">
-      <MemoryRouter initialEntries={['/household']}>
-        <Routes>
-          <Route
-            path="/household"
-            element={(
-              <HouseholdSessionContext.Provider value={{ required: true, logout: vi.fn(), auth, replaceAuth: vi.fn() }}>
-                <HouseholdPage />
-              </HouseholdSessionContext.Provider>
-            )}
-          />
-        </Routes>
-      </MemoryRouter>
-    </MantineProvider>,
+    <MemoryRouter initialEntries={['/household']}>
+      <Routes>
+        <Route
+          path="/household"
+          element={(
+            <HouseholdSessionContext.Provider value={{ required: true, logout: vi.fn(), auth, replaceAuth: vi.fn() }}>
+              <HouseholdPage />
+            </HouseholdSessionContext.Provider>
+          )}
+        />
+      </Routes>
+    </MemoryRouter>,
   );
 }
 
 function renderAdminPage(auth: AuthSession) {
   return render(
-    <MantineProvider env="test">
-      <MemoryRouter>
-        <HouseholdSessionContext.Provider value={{ required: true, logout: vi.fn(), auth, replaceAuth: vi.fn() }}>
-          <HouseholdsPage />
-        </HouseholdSessionContext.Provider>
-      </MemoryRouter>
-    </MantineProvider>,
+    <MemoryRouter>
+      <HouseholdSessionContext.Provider value={{ required: true, logout: vi.fn(), auth, replaceAuth: vi.fn() }}>
+        <HouseholdsPage />
+      </HouseholdSessionContext.Provider>
+    </MemoryRouter>,
   );
 }
 
@@ -303,13 +298,11 @@ describe('HouseholdsPage admin server list', () => {
       return Promise.reject(new Error(url));
     }));
     const view = (auth: AuthSession) => (
-      <MantineProvider env="test">
-        <MemoryRouter>
-          <HouseholdSessionContext.Provider value={{ required: true, logout: vi.fn(), auth, replaceAuth: vi.fn() }}>
-            <HouseholdsPage />
-          </HouseholdSessionContext.Provider>
-        </MemoryRouter>
-      </MantineProvider>
+      <MemoryRouter>
+        <HouseholdSessionContext.Provider value={{ required: true, logout: vi.fn(), auth, replaceAuth: vi.fn() }}>
+          <HouseholdsPage />
+        </HouseholdSessionContext.Provider>
+      </MemoryRouter>
     );
     const { rerender } = render(view(session(true)));
     await screen.findByText('Test Household', { selector: "[data-ui~='admin-household-name']" });
@@ -336,13 +329,11 @@ describe('HouseholdsPage admin server list', () => {
     }));
     render(
       <StrictMode>
-        <MantineProvider env="test">
-          <MemoryRouter>
-            <HouseholdSessionContext.Provider value={{ required: true, logout: vi.fn(), auth: session(true), replaceAuth: vi.fn() }}>
-              <HouseholdsPage />
-            </HouseholdSessionContext.Provider>
-          </MemoryRouter>
-        </MantineProvider>
+        <MemoryRouter>
+          <HouseholdSessionContext.Provider value={{ required: true, logout: vi.fn(), auth: session(true), replaceAuth: vi.fn() }}>
+            <HouseholdsPage />
+          </HouseholdSessionContext.Provider>
+        </MemoryRouter>
       </StrictMode>,
     );
     await waitFor(() => expect(calls).toBeGreaterThanOrEqual(2));
@@ -367,13 +358,11 @@ describe('HouseholdsPage admin server list', () => {
     }));
     render(
       <StrictMode>
-        <MantineProvider env="test">
-          <MemoryRouter>
-            <HouseholdSessionContext.Provider value={{ required: true, logout: vi.fn(), auth: session(true), replaceAuth: vi.fn() }}>
-              <HouseholdsPage />
-            </HouseholdSessionContext.Provider>
-          </MemoryRouter>
-        </MantineProvider>
+        <MemoryRouter>
+          <HouseholdSessionContext.Provider value={{ required: true, logout: vi.fn(), auth: session(true), replaceAuth: vi.fn() }}>
+            <HouseholdsPage />
+          </HouseholdSessionContext.Provider>
+        </MemoryRouter>
       </StrictMode>,
     );
     await waitFor(() => expect(calls).toBeGreaterThanOrEqual(2));
@@ -401,13 +390,11 @@ describe('HouseholdsPage admin server list', () => {
     }));
     render(
       <StrictMode>
-        <MantineProvider env="test">
-          <MemoryRouter>
-            <HouseholdSessionContext.Provider value={{ required: true, logout: vi.fn(), auth: session(true), replaceAuth: vi.fn() }}>
-              <HouseholdsPage />
-            </HouseholdSessionContext.Provider>
-          </MemoryRouter>
-        </MantineProvider>
+        <MemoryRouter>
+          <HouseholdSessionContext.Provider value={{ required: true, logout: vi.fn(), auth: session(true), replaceAuth: vi.fn() }}>
+            <HouseholdsPage />
+          </HouseholdSessionContext.Provider>
+        </MemoryRouter>
       </StrictMode>,
     );
     await waitFor(() => expect(calls).toBeGreaterThanOrEqual(2));
@@ -434,13 +421,11 @@ describe('HouseholdsPage admin server list', () => {
     }));
     render(
       <StrictMode>
-        <MantineProvider env="test">
-          <MemoryRouter>
-            <HouseholdSessionContext.Provider value={{ required: true, logout: vi.fn(), auth: session(true), replaceAuth: vi.fn() }}>
-              <HouseholdsPage />
-            </HouseholdSessionContext.Provider>
-          </MemoryRouter>
-        </MantineProvider>
+        <MemoryRouter>
+          <HouseholdSessionContext.Provider value={{ required: true, logout: vi.fn(), auth: session(true), replaceAuth: vi.fn() }}>
+            <HouseholdsPage />
+          </HouseholdSessionContext.Provider>
+        </MemoryRouter>
       </StrictMode>,
     );
     await waitFor(() => expect(calls).toBeGreaterThanOrEqual(2));

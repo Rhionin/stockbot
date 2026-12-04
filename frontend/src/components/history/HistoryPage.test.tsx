@@ -1,5 +1,4 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api/client';
@@ -61,14 +60,12 @@ vi.mock('../../api/client', async (importOriginal) => {
 });
 
 const renderHistory = (path = '/inventory/item-1/history') => render(
-  <MantineProvider env="test">
-    <MemoryRouter initialEntries={[path]}>
-      <Routes>
-        <Route path="/inventory/:itemId/history" element={<HistoryPage />} />
-        <Route path="/groups/:groupId/history" element={<HistoryPage />} />
-      </Routes>
-    </MemoryRouter>
-  </MantineProvider>,
+  <MemoryRouter initialEntries={[path]}>
+    <Routes>
+      <Route path="/inventory/:itemId/history" element={<HistoryPage />} />
+      <Route path="/groups/:groupId/history" element={<HistoryPage />} />
+    </Routes>
+  </MemoryRouter>,
 );
 
 describe('HistoryPage', () => {

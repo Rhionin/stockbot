@@ -3,7 +3,6 @@ import { join } from 'node:path';
 import { useEffect, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { ScanQueuePage } from './ScanQueuePage';
 import type { ScanEntry } from '@stockbot/shared/types';
 
@@ -234,9 +233,7 @@ describe('partial line transitions', () => {
 
     const leaveRef = { current: () => {} };
     const view = render(
-      <MantineProvider>
-        {trigger === 'leave' ? <QueueOrLeft leaveRef={leaveRef} /> : <ScanQueuePage />}
-      </MantineProvider>,
+      trigger === 'leave' ? <QueueOrLeft leaveRef={leaveRef} /> : <ScanQueuePage />,
     );
 
     const starting = secondBatch ? 2 : mixed ? 2 : 1;

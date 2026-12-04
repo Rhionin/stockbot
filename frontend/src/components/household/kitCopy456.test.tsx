@@ -1,6 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
-import { Notifications } from '@mantine/notifications';
+import { ToastHost } from '@stockbot/ui/primitives';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { formatPairingCode, type AuthSession, type Device } from '@stockbot/shared/contract';
@@ -57,14 +56,14 @@ const scannerDevice = (overrides: Partial<Device> = {}): Device => ({
 
 function renderStage(ui: React.ReactNode, auth: AuthSession) {
   return render(
-    <MantineProvider env="test">
-      <Notifications />
+    <>
+      <ToastHost />
       <MemoryRouter>
         <HouseholdSessionContext.Provider value={{ required: true, logout: vi.fn(), auth, replaceAuth: vi.fn() }}>
           {ui}
         </HouseholdSessionContext.Provider>
       </MemoryRouter>
-    </MantineProvider>,
+    </>,
   );
 }
 
@@ -89,11 +88,9 @@ describe('issue #456 kit copy (table B)', () => {
 
   it('B12: SetupPage lede says admin account', () => {
     render(
-      <MantineProvider env="test">
-        <MemoryRouter>
-          <SetupPage />
-        </MemoryRouter>
-      </MantineProvider>,
+      <MemoryRouter>
+        <SetupPage />
+      </MemoryRouter>,
     );
     expect(screen.getByText('Enter the setup code from the server, then create the admin account.')).toBeVisible();
     assertNoOperatorInVisibleCopy();
@@ -199,13 +196,11 @@ describe('issue #456 kit copy (table B)', () => {
 
   it('B10/B19: wall sheet uses scanner settings and Wall barcodes / Print labels', async () => {
     render(
-      <MantineProvider env="test">
-        <WallBarcodeSheetModal
-          opened
-          onClose={() => undefined}
-          devices={[scannerDevice()]}
-        />
-      </MantineProvider>,
+      <WallBarcodeSheetModal
+        opened
+        onClose={() => undefined}
+        devices={[scannerDevice()]}
+      />,
     );
     expect(await screen.findByRole('dialog', { name: 'Wall barcodes' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Print' })).toBeVisible();
@@ -217,9 +212,7 @@ describe('issue #456 kit copy (table B)', () => {
 
   it('B11: Symcode barcode stays behind disclosure until expanded', async () => {
     render(
-      <MantineProvider env="test">
-        <WallBarcodeSheetModal opened onClose={() => undefined} devices={[]} />
-      </MantineProvider>,
+      <WallBarcodeSheetModal opened onClose={() => undefined} devices={[]} />,
     );
     expect(screen.queryByRole('img', { name: 'Code 128 %%SpecCode99' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: SYMCODE_DISCLOSURE_LABEL }));

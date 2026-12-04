@@ -1,5 +1,4 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { describe, expect, it, vi } from 'vitest';
 import { nth } from '@stockbot/shared/indexed';
 import type { ItemInstanceWithStatus } from '@stockbot/shared/types';
@@ -29,15 +28,13 @@ const jsonResponse = (body: unknown, status = 200) =>
   });
 
 const renderList = (onHand: number, onHandChange = vi.fn(), onInventoryChanged = vi.fn()) => render(
-  <MantineProvider>
-    <ItemInstanceList
-      itemId="item-1"
-      productName="Milk"
-      onHand={onHand}
-      onHandChange={onHandChange}
-      onInventoryChanged={onInventoryChanged}
-    />
-  </MantineProvider>,
+  <ItemInstanceList
+    itemId="item-1"
+    productName="Milk"
+    onHand={onHand}
+    onHandChange={onHandChange}
+    onInventoryChanged={onInventoryChanged}
+  />,
 );
 
 describe('ItemInstanceList', () => {

@@ -1,5 +1,4 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { describe, expect, it, vi } from 'vitest';
 import { AddInstanceModal } from './AddInstanceModal';
 
@@ -20,14 +19,12 @@ describe('AddInstanceModal', () => {
     const onAdded = vi.fn();
 
     render(
-      <MantineProvider>
-        <AddInstanceModal
-          itemId="item-1"
-          opened
-          onClose={onClose}
-          onAdded={onAdded}
-        />
-      </MantineProvider>,
+      <AddInstanceModal
+        itemId="item-1"
+        opened
+        onClose={onClose}
+        onAdded={onAdded}
+      />,
     );
 
     const submitButton = screen.getByRole('button', { name: 'Add instance' });
@@ -56,14 +53,12 @@ describe('AddInstanceModal', () => {
     const onClose = vi.fn();
 
     render(
-      <MantineProvider>
-        <AddInstanceModal
-          itemId="item-1"
-          opened
-          onClose={onClose}
-          onAdded={vi.fn()}
-        />
-      </MantineProvider>,
+      <AddInstanceModal
+        itemId="item-1"
+        opened
+        onClose={onClose}
+        onAdded={vi.fn()}
+      />,
     );
 
     fireEvent.change(screen.getByLabelText(/Expiration date/), {
