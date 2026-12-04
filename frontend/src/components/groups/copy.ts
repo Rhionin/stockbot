@@ -244,6 +244,7 @@ export const matchesSearch = (group: ProductGroup, query: string) => {
 // the group payload itself only carries a name and a count.
 export interface MemberPackage {
   productId: string;
+  itemId?: string;
   name: string;
   onHand: number;
   unitOfMeasure?: string;
@@ -262,6 +263,7 @@ export function memberPackage(
 ): MemberPackage {
   return {
     productId: member.productId,
+    itemId: member.itemId ?? undefined,
     name: member.name,
     onHand: member.onHand,
     unitOfMeasure: product?.unitOfMeasure,

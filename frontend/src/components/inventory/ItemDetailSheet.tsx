@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useMediaQuery } from '@mantine/hooks';
 import { Alert, Badge, Button, Drawer, Group, Text } from '@mantine/core';
 import { getProduct, listItemInstances } from '../../api/client';
@@ -102,6 +102,7 @@ export function ItemDetailSheet({
   onHandChange,
   onQuietSaved,
 }: ItemDetailSheetProps) {
+  const location = useLocation();
   const wide = useMediaQuery('(min-width: 48em)', false, { getInitialValueInEffect: false });
   const childWas = useRef<'target' | 'group' | null>(child);
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -136,6 +137,18 @@ export function ItemDetailSheet({
     });
     return () => window.cancelAnimationFrame(frame);
   }, [opened, item, section]);
+
+  useEffect(() => {
+    if (!opened || !item || location.hash !== '#history') return undefined;
+    const frame = window.requestAnimationFrame(() => {
+      const heading = document.getElementById('item-detail-history-heading');
+      const scroller = heading?.closest<HTMLElement>('.mantine-Drawer-body');
+      if (!heading || !scroller) return;
+      scroller.scrollTop += heading.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+      heading.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [opened, item, location.hash]);
 
   const name = item?.item.product.name ?? '';
   const category = item ? visibleCategory(item.item.product.category) : null;
@@ -262,7 +275,7 @@ export function ItemDetailSheet({
                 <Button id="item-detail-group-opener" variant="default" onClick={onAddToGroup}>Add to a group…</Button>
               </div>
               <section id="history" aria-labelledby="item-detail-history-heading">
-                <h2 id="item-detail-history-heading">History</h2>
+                <h2 id="item-detail-history-heading" tabIndex={-1}>History</h2>
                 <HistoryPage key={item.item.id} inlineItemId={item.item.id} onChanged={onQuietSaved} />
               </section>
               <div className="item-detail-instances">

@@ -6,6 +6,7 @@ import { getHouseholdHistory, setMoveQuantity, undoMove } from '../../api/client
 import { inlineFailure, pairStockInMoveId, pairUndoCopy, pairUndoHideLine, quantityLocked } from '@stockbot/shared/contract';
 import type { LedgerMove } from '@stockbot/shared/types';
 import { ProductPhoto } from '../inventory/ProductPhoto';
+import { ProductLink } from '../inventory/ProductLink';
 import {
   deltaName, deltaText, directionWord, formatMoveClock, groupMovesByDay, ledgerEmptyCopy, quantityPrompt, undoCopy,
 } from './format';
@@ -62,6 +63,13 @@ export function LedgerPage() {
   const [quantity, setQuantity] = useState('1');
   const [undoing, setUndoing] = useState<LedgerMove | null>(null);
   const [pending, setPending] = useState(false);
+  const [paneRevision, setPaneRevision] = useState(0);
+
+  useEffect(() => {
+    const refresh = () => setPaneRevision((revision) => revision + 1);
+    window.addEventListener('stockbot:item-changed', refresh);
+    return () => window.removeEventListener('stockbot:item-changed', refresh);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -84,7 +92,7 @@ export function LedgerPage() {
     return () => {
       active = false;
     };
-  }, [direction, query]);
+  }, [direction, query, paneRevision]);
 
   const reload = async () => {
     const next = await readLedger(direction, query);
@@ -193,7 +201,7 @@ export function LedgerPage() {
                         <ProductPhoto src={move.imageUrl} name={move.productName} decorative />
                       </span>
                       <div className="ledger-copy">
-                        <p className="ledger-name">{move.productName}</p>
+                        <p className="ledger-name"><ProductLink itemId={move.itemId}>{move.productName}</ProductLink></p>
                         <p className="ledger-when">{clock}</p>
                         {move.groupName && <p className="ledger-group">{move.groupName}</p>}
                       </div>

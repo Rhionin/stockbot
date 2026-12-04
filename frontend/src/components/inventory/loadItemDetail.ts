@@ -1,13 +1,15 @@
 import { getItemHistory, getProduct, getRestock, listGroups, listItemInstances } from '../../api/client';
 import type { HistoryView, ItemInstanceWithStatus, ProductDetail, ProductGroup } from '@stockbot/shared/types';
-import type { RestockItem } from '../../restock/types';
+import type { CategorySummary, RestockItem } from '../../restock/types';
 
 export interface ItemDetailData {
   history: HistoryView;
   product: ProductDetail;
   instances: ItemInstanceWithStatus[];
   group: ProductGroup | null;
+  groups: ProductGroup[];
   restock: RestockItem | null;
+  categories: CategorySummary[];
 }
 
 /** The scoped history read establishes the item before any product data is requested. */
@@ -25,6 +27,8 @@ export async function loadItemDetail(itemId: string): Promise<ItemDetailData> {
     product,
     instances,
     group: groups.find((group) => group.members.some((member) => member.productId === history.productId)) ?? null,
+    groups,
     restock: restock?.items.find((item) => item.itemId === itemId) ?? null,
+    categories: restock?.categories ?? [],
   };
 }

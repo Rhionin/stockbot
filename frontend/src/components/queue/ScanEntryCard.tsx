@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ProductLink } from '../inventory/ProductLink';
 import { Alert, Avatar, Badge, Button, Card, Combobox, Drawer, Group, NumberInput, Stack, Text, TextInput, Title } from '@stockbot/ui/primitives';
 import { Checkbox, type NumberInputValue, type TextInputHandle } from '@stockbot/ui/primitives';
 import { addGroupMembers, ApiError, commitBackfill, commitScanEntry, createProduct, createProductOverride, getInventoryList, listLinkSuggestions, lookupProduct, noteGroupFromScan, undoMove, updateProduct, updateScanEntry } from '../../api/client';
@@ -839,7 +840,7 @@ export const ScanEntryCard = ({
         />
         <div className="scan-entry-body">
           <div className="scan-entry-titleline">
-            <Title order={3} size="sm" webHook="scan-entry-title">{productName}</Title>
+            <Title order={3} size="sm" webHook="scan-entry-title"><ProductLink itemId={itemId}>{productName}</ProductLink></Title>
             {entry.status === 'flagged' && <Badge size="xs" color="orange">Flagged</Badge>}
           </div>
           <div className="scan-entry-meta">

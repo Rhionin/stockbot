@@ -16,6 +16,8 @@ import './components/household/kitPrint.css';
 import { ScanAlertHost } from './components/queue/ScanAlertHost';
 import { ScanQueuePage } from './components/queue/ScanQueuePage';
 import { InventoryPage } from './components/inventory/InventoryPage';
+import { PaneHost } from './components/inventory/PaneHost';
+import { ItemRedirect } from './components/inventory/ItemRedirect';
 import { ListViewProvider } from './components/inventory/ListViewProvider';
 import { useListView } from './components/inventory/listViewContext';
 import { ShoppingListPage } from './components/shopping/ShoppingListPage';
@@ -104,12 +106,13 @@ function SignedInApp() {
             {pathname !== '/' && <ServerNoticeBanner shell />}
             <div className="page-frame">
               <Routes>
-                <Route path="/" element={<ScanQueuePage />} />
+                <Route path="/" element={<PaneHost showPane><ScanQueuePage /></PaneHost>} />
                 <Route path="/inventory" element={<InventoryPage key={auth?.activeHouseholdId ?? ''} />} />
-                <Route path="/inventory/categories/:id" element={<CategoryPage />} />
-                <Route path="/inventory/:itemId/history" element={<HistoryPage />} />
-                <Route path="/history" element={<LedgerPage />} />
-                <Route path="/shopping" element={<ShoppingListPage />} />
+                <Route path="/inventory/categories/:id" element={<PaneHost showPane><CategoryPage /></PaneHost>} />
+                <Route path="/inventory/:itemId/history" element={<ItemRedirect history />} />
+                <Route path="/items/:itemId" element={<ItemRedirect />} />
+                <Route path="/history" element={<PaneHost showPane><LedgerPage /></PaneHost>} />
+                <Route path="/shopping" element={<PaneHost showPane><ShoppingListPage /></PaneHost>} />
                 <Route path="/diagnostics" element={<DiagnosticsPage />} />
                 <Route path="/household" element={<HouseholdPage />} />
                 <Route path="/households" element={<HouseholdsPage />} />
@@ -118,8 +121,8 @@ function SignedInApp() {
                 <Route path="/settings/categories" element={<SuggestionsPage />} />
                 <Route path="/groups" element={<Navigate to="/inventory?filter=groups" replace />} />
                 <Route path="/groups/suggestions" element={<Navigate to="/inventory?review=1" replace />} />
-                <Route path="/groups/:id" element={<GroupDetailPage />} />
-                <Route path="/groups/:groupId/history" element={<HistoryPage />} />
+                <Route path="/groups/:id" element={<PaneHost showPane><GroupDetailPage /></PaneHost>} />
+                <Route path="/groups/:groupId/history" element={<PaneHost showPane><HistoryPage /></PaneHost>} />
               </Routes>
             </div>
           </AppShell.Main>

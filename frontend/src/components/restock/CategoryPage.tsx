@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useListView } from '../inventory/listViewContext';
+import { ProductLink } from '../inventory/ProductLink';
 import {
   ActionIcon, Alert, Anchor, Button, Group, Loader, Menu, MenuDivider, MenuItem, Modal, Stack, Text, TextInput, Title,
 } from '@stockbot/ui/primitives';
@@ -59,6 +60,12 @@ export function CategoryPage() {
 
   useEffect(() => {
     void Promise.resolve().then(load);
+  }, [load]);
+
+  useEffect(() => {
+    const refresh = () => { void load(); };
+    window.addEventListener('stockbot:item-changed', refresh);
+    return () => window.removeEventListener('stockbot:item-changed', refresh);
   }, [load]);
 
   const apply = async (target: RestockTarget) => {
@@ -137,7 +144,7 @@ export function CategoryPage() {
               <article key={item.itemId} className="shelf-row">
                 <div className="shelf-head">
                   <div className="shelf-copy">
-                    <h2 className="shelf-name">{item.name}</h2>
+                    <h2 className="shelf-name"><ProductLink itemId={item.itemId}>{item.name}</ProductLink></h2>
                     <p className="shelf-category">{item.rowSource}</p>
                   </div>
                 </div>

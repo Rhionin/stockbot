@@ -222,6 +222,12 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
     void Promise.resolve().then(() => loadQueue());
   }, [loadQueue]);
 
+  useEffect(() => {
+    const refresh = () => { void loadQueue(true); };
+    window.addEventListener('stockbot:item-changed', refresh);
+    return () => window.removeEventListener('stockbot:item-changed', refresh);
+  }, [loadQueue]);
+
   useEffect(() => () => {
     window.clearTimeout(captureHighlightTimer.current);
     setPartialLine(null);

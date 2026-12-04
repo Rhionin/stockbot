@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useListView } from '../inventory/listViewContext';
+import { ProductLink } from '../inventory/ProductLink';
 import {
   ActionIcon, Alert, Anchor, Button, Collapse, Group, Loader, Menu, MenuItem, Modal, NumberInput, Stack,
 } from '@stockbot/ui/primitives';
@@ -110,6 +111,13 @@ export function HistoryPage({ inlineItemId, onChanged }: { inlineItemId?: string
     void Promise.resolve().then(load);
   }, [load]);
 
+  useEffect(() => {
+    if (inlineItemId !== undefined) return undefined;
+    const refresh = () => { void load(); };
+    window.addEventListener('stockbot:item-changed', refresh);
+    return () => window.removeEventListener('stockbot:item-changed', refresh);
+  }, [inlineItemId, load]);
+
   const orderedMoves = view?.moves ?? [];
   const shown = orderedMoves.filter((move) => filter === 'recent' || move.direction === filter);
   const now = new Date();
@@ -204,7 +212,7 @@ export function HistoryPage({ inlineItemId, onChanged }: { inlineItemId?: string
                     <div className="history-move-copy">
                       <p className="history-move-title">{title}</p>
                       <p className="history-move-when">{when}</p>
-                      {view.kind === 'group' && <p className="history-move-product">{move.productName}</p>}
+                      {view.kind === 'group' && <p className="history-move-product"><ProductLink itemId={move.itemId}>{move.productName}</ProductLink></p>}
                     </div>
                     <span
                       className={move.direction === 'in' ? 'history-delta history-delta-in' : 'history-delta history-delta-out'}

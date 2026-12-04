@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ProductLink } from '../inventory/ProductLink';
 import { HOUSEHOLD_SWITCH_EVENT } from '../household/liveHints';
 import { useSearchParams } from 'react-router-dom';
 import {
@@ -213,6 +214,12 @@ export const ShoppingListPage = () => {
 
   useEffect(() => {
     void Promise.resolve().then(loadShoppingList);
+  }, [loadShoppingList]);
+
+  useEffect(() => {
+    const onItemChanged = () => { void loadShoppingList(); };
+    window.addEventListener('stockbot:item-changed', onItemChanged);
+    return () => window.removeEventListener('stockbot:item-changed', onItemChanged);
   }, [loadShoppingList]);
 
   useEffect(() => {
@@ -606,7 +613,7 @@ export const ShoppingListPage = () => {
                     <TableCell>
                       <Stack gap={2}>
                         <Group gap="xs" align="center">
-                          <Text fw={600}>{title}</Text>
+                          <Text fw={600}>{entry.group ? title : <ProductLink itemId={entry.itemId}>{title}</ProductLink>}</Text>
                           {(entry as ShoppingListEntryW3).touched && (entry as ShoppingListEntryW3).edited && (
                             <ShoppingListEditedTag
                               edited={(entry as ShoppingListEntryW3).edited!}
@@ -614,7 +621,7 @@ export const ShoppingListPage = () => {
                             />
                           )}
                         </Group>
-                        {entry.group && <Text size="sm">{productName}</Text>}
+                        {entry.group && <Text size="sm"><ProductLink itemId={entry.itemId}>{productName}</ProductLink></Text>}
                         {entry.group && (
                           <Badge variant="light" color={entry.group.ruleConfirmed ? undefined : 'yellow'} style={fitContent}>
                             {entry.group.ruleConfirmed ? ruleLabel(entry.group.rule) : 'Pick a rule'}
@@ -790,7 +797,7 @@ export const ShoppingListPage = () => {
                     const providerId = zft?.providerId ?? targetProvider?.id ?? '';
                     return (
                       <article key={rowKey} className="shopping-not-on-list-row" data-row-key={rowKey}>
-                        <Text fw={600}>{lineTitle}</Text>
+                        <Text fw={600}>{row.groupId ? lineTitle : <ProductLink itemId={row.itemId}>{lineTitle}</ProductLink>}</Text>
                         <ZeroForTripStatusBlock
                           row={row}
                           actorFields={actorFields}

@@ -217,6 +217,16 @@ test.describe.serial('item detail sheet and list view', () => {
     await expect(group).toHaveClass(/is-expanded/)
   })
 
+  test('a household history product opens in place and Back returns to history', async ({ page }) => {
+    await page.goto('/history')
+    await page.getByRole('link', { name: 'Synth detail 04', exact: true }).first().click()
+    await expect(page).toHaveURL(/\/history\?item=/)
+    await expect(page.getByRole('dialog', { name: 'Synth detail 04' })).toBeVisible()
+    await page.goBack()
+    await expect(page).toHaveURL('/history')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  })
+
   test('spec R16: deep link with restock editor closes child then sheet on successive Back', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await page.goto(`/inventory?item=${items[7].itemId}`)
@@ -363,15 +373,15 @@ test.describe.serial('item detail sheet and list view', () => {
     expect(Math.abs(await scrollTop(page) - before)).toBeLessThanOrEqual(1)
   })
 
-  test('spec 28: select mode is off after returning', async ({ page }) => {
+  test('spec 28: history opens inline from the inventory action', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await page.goto('/inventory')
     await page.getByRole('button', { name: 'Select' }).click()
     await expect(page.getByRole('button', { name: 'Done' })).toBeVisible()
     await page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Synth detail 03' }) }).getByRole('button', { name: 'History' }).click()
-    await page.locator('[data-ui~="history-back"]', { hasText: 'Inventory' }).click()
-    await expect(page.getByRole('button', { name: 'Select' })).toBeVisible()
-    await expect(page.getByRole('checkbox')).toHaveCount(0)
+    const sheet = page.getByRole('dialog', { name: 'Synth detail 03' })
+    await expect(sheet.getByRole('heading', { name: 'History', exact: true })).toBeVisible()
+    await expect(page).toHaveURL(/item=.*#history$/)
   })
 
   test('spec 29: History is inline and Back returns to the list', async ({ page }) => {

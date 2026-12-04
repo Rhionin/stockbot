@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useListView } from '../inventory/listViewContext';
+import { ProductLink } from '../inventory/ProductLink';
 import {
   ActionIcon, Alert, Anchor, Button, Group, Loader, Menu, MenuDivider, MenuItem, MenuLabel, Modal, Stack, Text, TextInput, Tooltip,
   type MenuTargetProps,
@@ -69,7 +70,7 @@ function MemberRows({
     <article key={member.productId} className={member.noRestock ? 'bin-member is-aside' : 'bin-member'}>
       <span className="bin-swatch" style={{ background: binColor(palette, member.productId) }} aria-hidden="true" />
       <div className="bin-member-copy">
-        <p className="bin-member-name">{member.name}</p>
+        <p className="bin-member-name"><ProductLink itemId={member.itemId}>{member.name}</ProductLink></p>
         {member.noRestock && <span className="bin-restock-tag">⊘ no restock</span>}
         <Text size="sm" c="dimmed">{memberLine(member)}</Text>
         {(member.barcodes ?? []).length > 0 && (
@@ -164,6 +165,12 @@ export const GroupDetailPage = () => {
 
   useEffect(() => {
     void Promise.resolve().then(load);
+  }, [load]);
+
+  useEffect(() => {
+    const refresh = () => { void load(); };
+    window.addEventListener('stockbot:item-changed', refresh);
+    return () => window.removeEventListener('stockbot:item-changed', refresh);
   }, [load]);
 
   const rename = async () => {
