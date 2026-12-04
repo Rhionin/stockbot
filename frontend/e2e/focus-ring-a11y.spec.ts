@@ -221,7 +221,9 @@ for (const scheme of ['light', 'dark'] as const) {
     await openHouseholdAndSettings(page, scheme)
     await page.goto('/household')
     await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-mantine-color-scheme'))).toBe(scheme)
-    const householdName = page.getByRole('textbox', { name: 'Household name' })
+    // Exact: the delete-household confirmation field's name also contains
+    // "household name", and a loose match makes the locator ambiguous.
+    const householdName = page.getByRole('textbox', { name: 'Household name', exact: true })
     await expect(householdName).toBeVisible()
     await stableFieldBorderContrast(page, householdName)
 

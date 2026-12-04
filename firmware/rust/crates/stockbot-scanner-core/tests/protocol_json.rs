@@ -81,6 +81,31 @@ fn test_protocol_json_smoke() {
     assert!(hb_req.contains("\"droppedCount\":0"));
     assert!(hb_req.contains("\"queued\":3"));
 
+    let event = stockbot_scanner_core::diagnostics::DiagnosticEvent::new(
+        "boot-1",
+        stockbot_scanner_core::diagnostics::DiagnosticCode::ResetBrownout,
+        0,
+    )
+    .unwrap();
+    let diagnostic_hb = stockbot_scanner_core::build_heartbeat_request_json_with_diagnostics(
+        "1.0.0",
+        "boot-1",
+        1,
+        0,
+        -1,
+        false,
+        true,
+        &[event],
+    );
+    assert!(diagnostic_hb.contains("\"code\":\"reset_brownout\""));
+    assert!(!diagnostic_hb.contains("barcode"));
+    assert!(parse_heartbeat_response_json(
+        200,
+        r#"{"diagnosticsAccepted":true}"#,
+        &mut hb
+    ));
+    assert!(hb.diagnostics_accepted);
+
     let mut setup = stockbot_scanner_core::SetupQrParsed::default();
     assert!(parse_setup_qr_payload(
         r#"{"v":1,"ssid":"Home","pass":"pw","url":"https://x","code":"SBP-0123-ABCD-G"}"#,

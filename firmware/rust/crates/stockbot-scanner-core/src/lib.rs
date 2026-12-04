@@ -7,6 +7,7 @@ mod button_hold_tracker;
 pub mod buttons;
 mod captive_portal;
 mod device_hal;
+pub mod diagnostics;
 mod display_model;
 pub mod es8311;
 pub mod fw_target;
@@ -21,6 +22,7 @@ mod ota_semver;
 mod protocol_json;
 mod retry_policy;
 mod ring_buffer;
+pub mod ring_file;
 mod scanner_controller;
 mod scanner_ports;
 mod scanner_state;
@@ -69,10 +71,11 @@ pub use hid_keycode::{HidKeycodeDecoder, HID_KEY_BACKSPACE, HID_KEY_ENTER};
 pub use nvs_config::NvsConfig;
 pub use protocol_json::{
     api_error_is_device_revoked, build_batch_scans_request_json, build_heartbeat_request_json,
-    build_pair_complete_request_json, build_single_scan_request_json, classify_device_auth_401,
-    http_failure_is_retryable, pairing_complete_failure_is_client_rejected,
-    pairing_complete_failure_is_expired, pairing_complete_failure_is_rate_limited,
-    parse_api_error_code, parse_device_scan_batch_response_json, parse_device_scan_response_json,
+    build_heartbeat_request_json_with_diagnostics, build_pair_complete_request_json,
+    build_single_scan_request_json, classify_device_auth_401, http_failure_is_retryable,
+    pairing_complete_failure_is_client_rejected, pairing_complete_failure_is_expired,
+    pairing_complete_failure_is_rate_limited, parse_api_error_code,
+    parse_device_scan_batch_response_json, parse_device_scan_response_json,
     parse_heartbeat_response_json, parse_pair_complete_response_json,
     parse_rotate_token_response_json, parse_setup_qr_payload, BatchScanResultItem,
     DeviceAuth401Kind, DeviceHubConfigParsed, HeartbeatParsed, PairCompleteParsed,

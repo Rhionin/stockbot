@@ -1,6 +1,5 @@
 import { memo, useRef, type ReactNode } from 'react';
-import { Badge } from '@mantine/core';
-import { Checkbox, Menu, MenuDivider, MenuItem } from '@stockbot/ui/primitives';
+import { Badge, Checkbox, Menu, MenuDivider, MenuItem } from '@stockbot/ui/primitives';
 import { RowMenuButton } from './RowMenuButton';
 import type { GroupSuggestion, InventoryItem } from '@stockbot/shared/types';
 import { ProvenanceBadge } from '../product/ProvenanceBadge';

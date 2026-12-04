@@ -51,4 +51,6 @@ Playwright MCP is the `playwright` server in `.cursor/mcp.json`. The server comm
 
 The frontend requires Node.js 24. `frontend/.nvmrc` pins `24`. Vitest crashes under Node 20 (jsdom/undici). `frontend/package.json` sets `"engines": { "node": ">=24" }` and `frontend/.npmrc` sets `engine-strict=true`, so `npm ci` on an older Node fails immediately.
 
-Checks from `frontend/`: `npm ci` installs dependencies, then `npm test` (`vitest --run`), `npm run lint` and `npm run typecheck`. The Cursor Cloud Agent image is `.cursor/Dockerfile`, referenced by `.cursor/environment.json`.
+Checks from `frontend/`: `npm ci` installs dependencies, then `npm test` (`vitest --run`), `npm run lint` and `npm run typecheck`.
+
+Vitest tests must not depend on the order they run in. `vi.stubGlobal` and `vi.stubEnv` are undone after each test, and `test-setup.ts` clears Mantine's toast store, but other state you set on `window` or `navigator` stays until you restore it. After adding a test that touches shared state, run `npx vitest --run --sequence.shuffle.files --sequence.shuffle.tests` a few times. The Cursor Cloud Agent image is `.cursor/Dockerfile`, referenced by `.cursor/environment.json`.

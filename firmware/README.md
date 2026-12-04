@@ -62,6 +62,12 @@ Targets (cargo features): `sticks3_u173`, `sticks3_u173_uart`, `atoms3lite_u173_
 
 ## First flash on Windows (StickS3)
 
+For a prebuilt image, follow [Flash a CI build on Windows](FLASH-CI.md). The
+`FlashArtifact` helper downloads an explicitly selected successful run, verifies
+the bundle, and flashes it without Python, Rust, Visual Studio, or ESP-IDF on your
+PC. `Bench` records the subsequent physical checks. The instructions below are
+for compiling firmware locally.
+
 From the repository root, the experimental PowerShell helper can install tools and build, then rebuild and flash on later runs:
 
 ```powershell

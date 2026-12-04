@@ -1635,8 +1635,9 @@ describe('ScanQueuePage', () => {
       const stockInTab = await screen.findByRole('tab', { name: /Stock in/ });
       const stockOutTab = screen.getByRole('tab', { name: /Stock out/ });
       // stock_in has one entry; stock_out is the catchall for stock_out + null.
-      expect(within(stockInTab).getByText('1')).toBeInTheDocument();
-      expect(within(stockOutTab).getByText('2')).toBeInTheDocument();
+      // The tabs render before the queue loads, so wait for each badge.
+      expect(await within(stockInTab).findByText('1')).toBeInTheDocument();
+      expect(await within(stockOutTab).findByText('2')).toBeInTheDocument();
     });
 
     it('hides the badge for a direction with an empty queue but keeps the tab', async () => {
@@ -1649,8 +1650,9 @@ describe('ScanQueuePage', () => {
       const stockInTab = await screen.findByRole('tab', { name: /Stock in/ });
       const stockOutTab = screen.getByRole('tab', { name: /Stock out/ });
       // Both tabs remain visible; only the empty stock_in tab has no badge.
+      // Wait for the stock-out badge first: until the queue loads, no tab has one.
       expect(stockInTab).toBeInTheDocument();
-      expect(within(stockOutTab).getByText('1')).toBeInTheDocument();
+      expect(await within(stockOutTab).findByText('1')).toBeInTheDocument();
       expect(within(stockInTab).queryByText(/\d/)).not.toBeInTheDocument();
     });
 
@@ -1663,7 +1665,7 @@ describe('ScanQueuePage', () => {
       render(<MantineProvider><ScanQueuePage /></MantineProvider>);
 
       const stockInTab = await screen.findByRole('tab', { name: /Stock in/ });
-      expect(within(stockInTab).getByText('99+')).toBeInTheDocument();
+      expect(await within(stockInTab).findByText('99+')).toBeInTheDocument();
     });
 
     it('shows exactly "99" at the cap boundary without the plus', async () => {
@@ -1675,7 +1677,7 @@ describe('ScanQueuePage', () => {
       render(<MantineProvider><ScanQueuePage /></MantineProvider>);
 
       const stockInTab = await screen.findByRole('tab', { name: /Stock in/ });
-      expect(within(stockInTab).getByText('99')).toBeInTheDocument();
+      expect(await within(stockInTab).findByText('99')).toBeInTheDocument();
     });
 
     it('drops a tab badge live when its queue empties over the event stream', async () => {
@@ -1687,7 +1689,7 @@ describe('ScanQueuePage', () => {
       render(<MantineProvider><ScanQueuePage /></MantineProvider>);
 
       const stockInTab = await screen.findByRole('tab', { name: /Stock in/ });
-      expect(within(stockInTab).getByText('1')).toBeInTheDocument();
+      expect(await within(stockInTab).findByText('1')).toBeInTheDocument();
 
       // Committing the only stock_in entry removes it from the displayed list.
       const eventSource = nth(FakeEventSource.instances, 0);

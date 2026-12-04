@@ -11,13 +11,12 @@ import {
   Group,
   Loader,
   Menu,
-  NativeSelect,
-  NumberInput,
   Stack,
   Table,
   Text,
   Title,
 } from '@mantine/core';
+import { NumberInput as SharedNumberInput, Select as SharedSelect } from '@stockbot/ui/primitives';
 import {
   addShoppingListItem,
   clearItemDeal,
@@ -487,14 +486,16 @@ export const ShoppingListPage = () => {
       {!loading && showDecisions && (
         <Alert className="page-cluster" variant="light" color="teal" title="Note a sale">
           <Group align="end" gap="xs" wrap="wrap">
-            <NativeSelect
+            <SharedSelect
               size="xs"
               label="Brand on sale"
-              value={saleItemId}
-              onChange={(event) => setSaleItemId(event.currentTarget.value)}
-              data={[{ value: '', label: 'Choose a brand' }, ...saleBrands]}
+              value={saleItemId === '' ? null : saleItemId}
+              onChange={(value) => setSaleItemId(value ?? '')}
+              placeholder="Choose a brand"
+              allowDeselect
+              data={saleBrands}
             />
-            <NumberInput
+            <SharedNumberInput
               size="xs"
               label="Sale price in cents"
               min={0}
@@ -502,7 +503,7 @@ export const ShoppingListPage = () => {
               allowDecimal={false}
               value={salePrice}
               onChange={setSalePrice}
-              w={160}
+              style={{ width: 160 }}
             />
             <Button size="xs" variant="light" disabled={saleItemId === '' || !salePriceIsValid} onClick={() => void noteSale()}>
               Note sale
@@ -524,20 +525,19 @@ export const ShoppingListPage = () => {
       }}>
         <Title order={2} size="h5">Add an item</Title>
         <Group align="end" gap="xs" wrap="wrap">
-          <NativeSelect
+          <SharedSelect
             size="xs"
             label="Pantry item"
-            value={selectedItemId}
-            onChange={(event) => setSelectedItemId(event.currentTarget.value)}
-            data={[
-              { value: '', label: 'Choose an item' },
-              ...inventory.map((inventoryItem) => ({
-                value: inventoryItem.item.id,
-                label: inventoryItem.item.product.name,
-              })),
-            ]}
+            value={selectedItemId === '' ? null : selectedItemId}
+            onChange={(value) => setSelectedItemId(value ?? '')}
+            placeholder="Choose an item"
+            allowDeselect
+            data={inventory.map((inventoryItem) => ({
+              value: inventoryItem.item.id,
+              label: inventoryItem.item.product.name,
+            }))}
           />
-          <NumberInput
+          <SharedNumberInput
             size="xs"
             label="Quantity"
             min={1}
@@ -545,7 +545,7 @@ export const ShoppingListPage = () => {
             allowDecimal={false}
             value={quantity}
             onChange={setQuantity}
-            w={100}
+            style={{ width: 100 }}
           />
           <Button
             size="xs"

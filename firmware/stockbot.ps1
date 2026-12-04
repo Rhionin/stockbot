@@ -1,10 +1,15 @@
 param(
     [Parameter(Mandatory = $true, Position = 0)]
-    [ValidateSet('Setup', 'Build', 'BuildFlash')]
+    [ValidateSet('Setup', 'Build', 'BuildFlash', 'FlashArtifact', 'Bench')]
     [string]$Action,
     [string]$Port,
     [string]$PythonPath,
-    [string]$TargetDir = 'C:\sbt'
+    [string]$TargetDir = 'C:\sbt',
+    [string]$RunId,
+    [string]$BundlePath,
+    [string]$ReportDirectory,
+    [ValidateRange(0, 60)]
+    [int]$CaptureSeconds = 15
 )
 
 $ErrorActionPreference = 'Stop'
@@ -93,7 +98,8 @@ function Cache-IdfTools {
         if ((Test-Path $archive) -and (Get-Item $archive).Length -eq $download.size -and (Get-FileHash $archive -Algorithm SHA256).Hash -eq $download.sha256) { continue }
         $temporary = "$archive.stockbot-download"
         try {
-            Run-Tool 'curl.exe' @('--fail', '--location', '--retry', '2', '--output', $temporary, $download.url)
+            $windowsCurl = Join-Path $env:SystemRoot 'System32\curl.exe'
+            Run-Tool $windowsCurl @('--fail', '--location', '--retry', '2', '--output', $temporary, $download.url)
             if ((Get-Item $temporary).Length -ne $download.size -or (Get-FileHash $temporary -Algorithm SHA256).Hash -ne $download.sha256) {
                 throw "Downloaded archive failed verification: $($download.url)"
             }
@@ -102,6 +108,12 @@ function Cache-IdfTools {
             if (Test-Path $temporary) { Remove-Item $temporary -Force }
         }
     }
+}
+
+if ($Action -in @('FlashArtifact', 'Bench')) {
+    . (Join-Path $PSScriptRoot 'artifact.ps1')
+    if ($Action -eq 'FlashArtifact') { Invoke-ArtifactFlash } else { Invoke-BenchReport }
+    return
 }
 
 if ($Action -eq 'Setup') {
