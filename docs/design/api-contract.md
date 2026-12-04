@@ -1881,6 +1881,8 @@ interface GroupMember {
   productId: string;
   name: string;
   onHand: number;
+  /** Pantry item id when the household has an item row for this product; null otherwise (#835). */
+  itemId: string | null;
   noRestock?: boolean;
   sizeKind?: 'weight' | 'volume' | null;
   size?: GroupMemberSize | null;
@@ -1924,6 +1926,16 @@ interface Group {
 ```
 
 `target: null` means the group follows `defaultKind` / `defaultMonths` (household default). `defaultMonths` is `0` only when `defaultKind` is `dont_restock` (household months 0 or amount 0 per §5.6).
+
+### History additive fields (#835)
+
+Authoritative detail lives in `docs/specs/835-unified-item-page.md` (PR #838). Additive only:
+
+- `GET /api/groups/{id}`: `members[].itemId` as above.
+- `GET /api/history`: each `moves[]` entry includes `itemId: string`.
+- `GET /api/items/{itemId}/history` and `GET /api/groups/{groupId}/history`: each `moves[]` entry includes `itemId: string`.
+- `GET /api/items/{itemId}/history` only: top-level `productId: string` and `shelved: boolean` (`true` when the item row is wiped). Group history responses omit `productId` and `shelved`.
+- `PATCH` / `DELETE /api/moves/{id}` responses reuse the item history view and pick up the same fields.
 
 ### `PUT /api/groups/{id}/target` (§6.2, §8.2)
 

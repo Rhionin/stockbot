@@ -447,10 +447,15 @@ func (h *GroupHandler) Preview(req Request[previewBody, struct{}]) (*previewResp
 
 	if len(body.Members) > 0 {
 		for _, m := range body.Members {
+			var itemID *string
+			if m.ItemID != "" {
+				id := m.ItemID
+				itemID = &id
+			}
 			members = append(members, group.Member{
 				ProductID:      m.ProductID,
 				Name:           m.Name,
-				ItemID:         m.ItemID,
+				ItemID:         itemID,
 				NetBase:        m.NetBase,
 				Dimension:      m.Dimension,
 				OnHand:         m.OnHand,
