@@ -1,6 +1,5 @@
 import type { ReactElement } from 'react';
 import { render, screen } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { describe, expect, it, vi } from 'vitest';
 import { ChangeAmountWithSkipConfirm } from './ChangeAmountWithSkipConfirm';
 
@@ -28,7 +27,7 @@ const restock = {
   suggestionCount: 0,
 };
 
-const renderConfirm = (ui: ReactElement) => render(<MantineProvider>{ui}</MantineProvider>);
+const renderConfirm = (ui: ReactElement) => render(ui);
 
 describe('ChangeAmountWithSkipConfirm', () => {
   it('shows inline nudge after saving 0', () => {
@@ -84,19 +83,17 @@ describe('ChangeAmountWithSkipConfirm', () => {
     );
     expect(screen.getByText("Don't want it back next trip?")).toBeInTheDocument();
     rerender(
-      <MantineProvider>
-        <ChangeAmountWithSkipConfirm
-          productName="Green Tea"
-          entryId="line-1"
-          line={{ itemId: 'tea', productName: 'Green Tea' }}
-          restock={restock}
-          defaultQuantity={2}
-          inputKey="line-1-2-false"
-          showInlineConfirm={false}
-          onBlurSave={vi.fn()}
-          nudge={{ onDontRestock: vi.fn() }}
-        />
-      </MantineProvider>,
+      <ChangeAmountWithSkipConfirm
+        productName="Green Tea"
+        entryId="line-1"
+        line={{ itemId: 'tea', productName: 'Green Tea' }}
+        restock={restock}
+        defaultQuantity={2}
+        inputKey="line-1-2-false"
+        showInlineConfirm={false}
+        onBlurSave={vi.fn()}
+        nudge={{ onDontRestock: vi.fn() }}
+      />,
     );
     expect(screen.queryByText("Don't want it back next trip?")).not.toBeInTheDocument();
   });

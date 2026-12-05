@@ -1,7 +1,7 @@
 // Native theme access. The web twin is theme.web.ts.
 import { createContext, useContext, type RefObject } from 'react';
 import { useColorScheme } from 'react-native';
-import { NATIVE_THEME } from './nativeTheme.generated';
+import { NATIVE_THEME } from './nativeTheme';
 import type { ColorVar, LengthVar, NumberVar } from './themeVars';
 
 export type ColorScheme = 'light' | 'dark';
@@ -52,7 +52,7 @@ function buildTheme(scheme: ColorScheme, inherited: ColorVar | null): Theme {
     multiple: (lineHeight, fontSize) => lineHeight * fontSize,
     lengthTimes: (name, factor) => values.lengths[name] * factor,
     lengthMinus: (name, px) => values.lengths[name] - (px / 16) * NATIVE_THEME.remPx,
-    inheritedColor: values.colors[inherited ?? '--mantine-color-text'],
+    inheritedColor: values.colors[inherited ?? '--stock-color-text'],
   };
 }
 

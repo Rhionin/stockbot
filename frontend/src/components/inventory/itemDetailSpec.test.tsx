@@ -3,7 +3,6 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { StrictMode, useState } from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { createMemoryRouter, MemoryRouter, Route, Routes, RouterProvider, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { InventoryItem } from '@stockbot/shared/types';
@@ -118,7 +117,7 @@ function LocationProbe() {
 
 function renderInventory(path = '/inventory') {
   return render(
-    <MantineProvider env="test">
+    <>
       <MemoryRouter initialEntries={[path]}>
         <ListViewProvider>
           <LocationProbe />
@@ -129,7 +128,7 @@ function renderInventory(path = '/inventory') {
           </Routes>
         </ListViewProvider>
       </MemoryRouter>
-    </MantineProvider>,
+    </>,
   );
 }
 
@@ -147,11 +146,11 @@ function renderInventoryRouter(path: string) {
     { initialEntries: [path] },
   );
   render(
-    <MantineProvider env="test">
+    <>
       <ListViewProvider>
         <RouterProvider router={router} />
       </ListViewProvider>
-    </MantineProvider>,
+    </>,
   );
   return router;
 }
@@ -301,9 +300,9 @@ describe('item detail sheet', () => {
 
   it('spec 12: a detail photo with no image says No photo', () => {
     render(
-      <MantineProvider>
+      <>
         <ProductPhoto name="Sourdough" detail />
-      </MantineProvider>,
+      </>,
     );
     expect(screen.getByText('No photo')).toBeInTheDocument();
     expect(screen.getByLabelText('No photo of Sourdough')).toBeInTheDocument();
@@ -332,20 +331,20 @@ describe('item detail sheet', () => {
       onQuietSaved: () => {},
     };
     const { rerender } = render(
-      <MantineProvider env="test">
+      <>
         <MemoryRouter>
           <ItemDetailSheet {...props} offlineWithData={false} />
         </MemoryRouter>
-      </MantineProvider>,
+      </>,
     );
     expect(await screen.findByRole('dialog', { name: 'Sourdough' })).toBeInTheDocument();
     expect(screen.queryByText(/You're offline/)).not.toBeInTheDocument();
     rerender(
-      <MantineProvider env="test">
+      <>
         <MemoryRouter>
           <ItemDetailSheet {...props} offlineWithData />
         </MemoryRouter>
-      </MantineProvider>,
+      </>,
     );
     expect(screen.getByRole('status')).toHaveTextContent("You're offline. This is what we knew at 3:04 PM.");
   });
@@ -383,19 +382,19 @@ describe('item detail sheet', () => {
       onQuietSaved: () => {},
     };
     const { rerender } = render(
-      <MantineProvider env="test">
+      <>
         <MemoryRouter>
           <ItemDetailSheet {...props} item={item} />
         </MemoryRouter>
-      </MantineProvider>,
+      </>,
     );
     expect(await screen.findByRole('dialog', { name: 'Sourdough' })).toBeInTheDocument();
     rerender(
-      <MantineProvider env="test">
+      <>
         <MemoryRouter>
           <ItemDetailSheet {...props} item={null} />
         </MemoryRouter>
-      </MantineProvider>,
+      </>,
     );
     const gone = await screen.findByText('This product is no longer in your inventory.');
     expect(gone).toHaveAttribute('role', 'status');
@@ -429,7 +428,7 @@ describe('group members without an item row', () => {
   it('spec 07 and spec 32: a member with no itemId has no open control and its menu still opens', () => {
     const onOpenMember = vi.fn();
     render(
-      <MantineProvider env="test">
+      <>
         <MemoryRouter>
           <GroupRow
             row={groupRow(false)}
@@ -440,7 +439,7 @@ describe('group members without an item row', () => {
             onChanged={vi.fn()}
           />
         </MemoryRouter>
-      </MantineProvider>,
+      </>,
     );
     const member = document.querySelector('.shelf-member') as HTMLElement;
     expect(member.className).not.toContain('is-openable');
@@ -557,7 +556,7 @@ describe('list view provider', () => {
 describe('restore once', () => {
   it('spec 38: StrictMode keeps the snapshot until the load that replaces the placeholder', async () => {
     const scroller = document.createElement('main');
-    scroller.className = 'mantine-AppShell-main';
+    scroller.className = 'app-shell-main';
     const shell = document.createElement('div');
     shell.className = 'app-shell';
     shell.appendChild(scroller);
@@ -602,17 +601,17 @@ describe('restore once', () => {
     }
     installFetch([inventoryItem('bread', 'Sourdough')]);
     const { rerender } = render(
-      <MantineProvider env="test">
+      <>
         <HouseholdSessionContext.Provider value={session}>
           <ListViewProvider>
             <Seed />
           </ListViewProvider>
         </HouseholdSessionContext.Provider>
-      </MantineProvider>,
+      </>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Seed' }));
     rerender(
-      <MantineProvider env="test">
+      <>
         <HouseholdSessionContext.Provider value={session}>
           <ListViewProvider>
             <StrictMode>
@@ -622,7 +621,7 @@ describe('restore once', () => {
             </StrictMode>
           </ListViewProvider>
         </HouseholdSessionContext.Provider>
-      </MantineProvider>,
+      </>,
     );
     expect(await screen.findByRole('link', { name: 'Details for Sourdough' })).toBeInTheDocument();
     expect(screen.getByDisplayValue('Sour')).toBeInTheDocument();
@@ -683,17 +682,17 @@ describe('restore once', () => {
       );
     }
     const view = render(
-      <MantineProvider env="test">
+      <>
         <HouseholdSessionContext.Provider value={session}>
           <ListViewProvider>
             <Seed onReady={() => {}} />
           </ListViewProvider>
         </HouseholdSessionContext.Provider>
-      </MantineProvider>,
+      </>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Seed' }));
     view.rerender(
-      <MantineProvider env="test">
+      <>
         <HouseholdSessionContext.Provider value={session}>
           <ListViewProvider>
             <MemoryRouter initialEntries={['/inventory']}>
@@ -701,13 +700,13 @@ describe('restore once', () => {
             </MemoryRouter>
           </ListViewProvider>
         </HouseholdSessionContext.Provider>
-      </MantineProvider>,
+      </>,
     );
     expect(await screen.findByText('Unable to load inventory.')).toBeInTheDocument();
     expect(screen.getByDisplayValue('Sour')).toBeInTheDocument();
     fail = false;
     view.rerender(
-      <MantineProvider env="test">
+      <>
         <HouseholdSessionContext.Provider value={session}>
           <ListViewProvider>
             <MemoryRouter initialEntries={['/history']}>
@@ -715,10 +714,10 @@ describe('restore once', () => {
             </MemoryRouter>
           </ListViewProvider>
         </HouseholdSessionContext.Provider>
-      </MantineProvider>,
+      </>,
     );
     view.rerender(
-      <MantineProvider env="test">
+      <>
         <HouseholdSessionContext.Provider value={session}>
           <ListViewProvider>
             <MemoryRouter initialEntries={['/inventory']}>
@@ -726,7 +725,7 @@ describe('restore once', () => {
             </MemoryRouter>
           </ListViewProvider>
         </HouseholdSessionContext.Provider>
-      </MantineProvider>,
+      </>,
     );
     expect(await screen.findByRole('link', { name: 'Details for Sourdough' })).toBeInTheDocument();
     expect(screen.getByDisplayValue('Sour')).toBeInTheDocument();

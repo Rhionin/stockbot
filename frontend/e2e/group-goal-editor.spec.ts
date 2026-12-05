@@ -42,8 +42,8 @@ async function capture(page: import('@playwright/test').Page, name: string, widt
   await page.setViewportSize({ width, height: 844 });
   const scheme = name.endsWith('-dark') ? 'dark' : 'light';
   await page.evaluate((value) => {
-    window.localStorage.setItem('mantine-color-scheme-value', value);
-    document.documentElement.setAttribute('data-mantine-color-scheme', value);
+    window.localStorage.setItem('stockbot-color-scheme', value);
+    document.documentElement.setAttribute('data-color-scheme', value);
   }, scheme);
   await expect(page.locator('.group-goal-read')).toBeVisible();
   expect(await page.locator('.group-goal-read').evaluate((el) => {
@@ -85,8 +85,8 @@ test.describe('group goal editor (mocked API)', () => {
     await expect.poll(() => putBody).toEqual({ kind: 'items', value: 2, expectedVersion: 'v-mock' });
     await capture(page, 'save-items-light', 390);
     await page.evaluate(() => {
-      window.localStorage.setItem('mantine-color-scheme-value', 'dark');
-      document.documentElement.setAttribute('data-mantine-color-scheme', 'dark');
+      window.localStorage.setItem('stockbot-color-scheme', 'dark');
+      document.documentElement.setAttribute('data-color-scheme', 'dark');
     });
     await capture(page, 'save-items-dark', 390);
     await capture(page, 'save-items-light', 320);
@@ -107,8 +107,8 @@ test.describe('group goal editor (mocked API)', () => {
     await expect(page.getByText('The group keeps 3 months of supply. Groups use this when the household default is an amount.')).toBeVisible();
     await capture(page, 'grouped-d2f-light', 390);
     await page.evaluate(() => {
-      window.localStorage.setItem('mantine-color-scheme-value', 'dark');
-      document.documentElement.setAttribute('data-mantine-color-scheme', 'dark');
+      window.localStorage.setItem('stockbot-color-scheme', 'dark');
+      document.documentElement.setAttribute('data-color-scheme', 'dark');
     });
     await capture(page, 'grouped-d2f-dark', 390);
     await capture(page, 'grouped-d2f-light', 320);

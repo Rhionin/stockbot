@@ -39,13 +39,13 @@ export function KrogerAppCopyRow({
       align="flex-start"
       wrap="nowrap"
       webHook="store-app-copy-row"
-      style={{ paddingVertical: theme.length('--mantine-spacing-xs') }}
+      style={{ paddingVertical: theme.length('--stock-spacing-xs') }}
     >
       <Stack gap={2} style={{ flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 }}>
         <Text size="sm" fw={500}>{label}</Text>
         <Text
           size="sm"
-          style={[{ fontFamily: webOr('var(--mantine-font-family-monospace)', 'monospace') }, breakAnywhere]}
+          style={[{ fontFamily: webOr('var(--stock-font-family-monospace)', 'monospace') }, breakAnywhere]}
         >
           {value}
         </Text>

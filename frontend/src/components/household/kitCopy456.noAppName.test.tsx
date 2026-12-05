@@ -1,5 +1,4 @@
 import { render, screen } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { describe, expect, it, vi } from 'vitest';
 import { KitPrintFooter } from './kitPrintFooter';
 import { PAIRING_DIALOG_STEP_TWO, PAIRING_DIALOG_WIFI_SETUP_STEP_ONE } from './kitCopy456';
@@ -74,9 +73,7 @@ describe('kit copy avoids app name in customer strings (#375)', () => {
   it('PairingDialog network error copy avoids the app name', async () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('network down'))));
     render(
-      <MantineProvider env="test">
-        <PairingDialog opened householdName="Pantry" onClose={() => undefined} />
-      </MantineProvider>,
+      <PairingDialog opened householdName="Pantry" onClose={() => undefined} />,
     );
     expect(await screen.findByText("Can't reach the server. Check your connection and try again.")).toBeVisible();
     expect(screen.queryByText(/Stockbot/i)).not.toBeInTheDocument();

@@ -1,6 +1,5 @@
 import { render, screen, within } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
-import { Notifications } from '@mantine/notifications';
+import { ToastHost } from '@stockbot/ui/primitives';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { InventoryItem, ShoppingListEntry } from '@stockbot/shared/types';
@@ -72,12 +71,12 @@ describe('shopping list with Kroger disabled on providers', () => {
     }));
 
     render(
-      <MantineProvider>
-        <Notifications />
+      <>
+        <ToastHost />
         <MemoryRouter>
           <ShoppingListPage />
         </MemoryRouter>
-      </MantineProvider>,
+      </>,
     );
 
     const table = await screen.findByRole('table', { name: 'Shopping plan entries' });

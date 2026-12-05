@@ -1,13 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { BarcodeInputField } from './BarcodeInputField';
 
 function renderField(onScan: (barcode: string) => void) {
   return render(
-    <MantineProvider>
-      <BarcodeInputField onScan={onScan} />
-    </MantineProvider>,
+    <BarcodeInputField onScan={onScan} />,
   );
 }
 

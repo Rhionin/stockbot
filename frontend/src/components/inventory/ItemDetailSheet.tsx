@@ -1,7 +1,7 @@
 import { useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router-dom';
-import { Alert, Badge, Button, Group, Text } from '@mantine/core';
+import { Alert, Badge, Button, Group, Text } from '@stockbot/ui/primitives';
 import { getProduct, listItemInstances } from '../../api/client';
 import type { InventoryItem } from '@stockbot/shared/types';
 import { ProvenanceBadge } from '../product/ProvenanceBadge';
@@ -162,7 +162,7 @@ export function ItemDetailSheet({
     if (!opened || !item || location.hash !== '#history') return undefined;
     const frame = window.requestAnimationFrame(() => {
       const heading = document.getElementById('item-detail-history-heading');
-      const scroller = heading?.closest<HTMLElement>('.mantine-Drawer-body');
+      const scroller = heading?.closest<HTMLElement>('.item-pane-body');
       if (!heading || !scroller) return;
       scroller.scrollTop += heading.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
       heading.focus({ preventScroll: true });
@@ -223,7 +223,7 @@ export function ItemDetailSheet({
             setPaneHeight(null);
             setExpanded((value) => !value);
           }}><span /></button>
-        <div className="mantine-Drawer-header item-pane-header">
+        <div className="item-pane-header">
           {item ? (
             <h2 id="item-detail-title" ref={titleRef} tabIndex={-1} className="item-detail-title">{name}</h2>
           ) : missing ? (
@@ -233,7 +233,7 @@ export function ItemDetailSheet({
           )}
           <button type="button" className="item-pane-close" aria-label="Close" onClick={onClose}>×</button>
         </div>
-        <div ref={bodyRef} className="mantine-Drawer-body item-pane-body">
+        <div ref={bodyRef} className="item-pane-body">
           {missing && (
             <p ref={goneRef} tabIndex={-1} data-autofocus role="status" className="item-detail-gone">
               This product is no longer in your inventory.
@@ -270,7 +270,7 @@ export function ItemDetailSheet({
                   {barcodes === null ? (
                     <span className="item-detail-line-skeleton" aria-hidden="true" />
                   ) : barcodes.length > 0 ? (
-                    <Text component="span" size="xs" c="dimmed" className="copyable-barcode">Barcode: {barcodes.join(', ')}</Text>
+                    <Text span size="xs" c="dimmed" webHook="copyable-barcode">Barcode: {barcodes.join(', ')}</Text>
                   ) : null}
                 </p>
               </div>
@@ -306,22 +306,22 @@ export function ItemDetailSheet({
               <div id="item-detail-categories" className="item-detail-categories">
                 <Group gap={6}>
                   {restockItem?.categories.map((entry) => (
-                    <Button key={entry.id} variant="default" radius="xl" onClick={() => onOpenCategory(entry.id)}>
+                    <Button key={entry.id} variant="default" onPress={() => onOpenCategory(entry.id)}>
                       {entry.name}
                     </Button>
                   ))}
                   {onAddCategory && (
-                    <Button variant="default" radius="xl" onClick={onAddCategory}>+ Category</Button>
+                    <Button variant="default" onPress={onAddCategory}>+ Category</Button>
                   )}
                   {restockItem?.categories.map((entry) => (
-                    <Button key={`remove-${entry.id}`} variant="subtle" onClick={() => onRemoveCategory(entry.id)}>
+                    <Button key={`remove-${entry.id}`} variant="subtle" onPress={() => onRemoveCategory(entry.id)}>
                       {`Remove ${entry.name}`}
                     </Button>
                   ))}
                 </Group>
               </div>
               <div className="item-detail-actions">
-                <Button id="item-detail-group-opener" variant="default" onClick={onAddToGroup}>Add to a group…</Button>
+                <Button id="item-detail-group-opener" variant="default" onPress={onAddToGroup}>Add to a group…</Button>
               </div>
               <section id="history" aria-labelledby="item-detail-history-heading">
                 <h2 id="item-detail-history-heading" tabIndex={-1}>History</h2>

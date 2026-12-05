@@ -349,12 +349,12 @@ function measuredOunces(members: MemberPackage[], dimension: NetDimension): Meas
 }
 
 const binPalette = [
-  'var(--mantine-color-yellow-5)',
-  'var(--mantine-color-blue-3)',
-  'var(--mantine-color-red-4)',
-  'var(--mantine-color-teal-4)',
-  'var(--mantine-color-orange-4)',
-  'var(--mantine-color-grape-3)',
+  'var(--stock-color-yellow-5)',
+  'var(--stock-color-blue-3)',
+  'var(--stock-color-red-4)',
+  'var(--stock-color-teal-4)',
+  'var(--stock-color-orange-4)',
+  'var(--stock-color-grape-3)',
 ];
 
 export function binColor(members: { productId: string }[], productId: string): string {

@@ -1,5 +1,4 @@
-import { useState } from 'react';
-import { useMediaQuery } from '@mantine/hooks';
+import { useEffect, useState } from 'react';
 import { Button, Drawer, Group, Modal, NumberInput, SegmentedControl, Stack } from '@stockbot/ui/primitives';
 import type { RestockTarget } from '../../restock/types';
 import { ApiError } from '../../api/client';
@@ -98,7 +97,15 @@ export function TargetEditor({
   onClose: () => void;
   onSave: (target: RestockTarget) => Promise<void>;
 }) {
-  const phone = useMediaQuery('(max-width: 47.99em)');
+  const [phone, setPhone] = useState(() => typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 47.99em)').matches);
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return undefined;
+    const media = window.matchMedia('(max-width: 47.99em)');
+    const update = () => setPhone(media.matches);
+    update();
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
   const form = opened ? (
     <TargetEditorForm
       key={targetEditorSessionKey(opened, sessionId ?? title)}

@@ -166,7 +166,7 @@ test.describe('phone touch scroll', () => {
     await expect.poll(() => queue.evaluate((element) => element.scrollHeight > element.clientHeight + 1)).toBe(true)
     await expect(page.locator("[data-ui~='scan-session-card']").first()).toHaveAttribute('data-ui', /scan-session-card--expanded/)
     await expect.poll(() => page.locator("[data-ui~='scan-session-card']").first().evaluate((element) => getComputedStyle(element).overflowY)).toBe('clip')
-    await expect.poll(() => page.locator('.mantine-AppShell-main').evaluate((element) => getComputedStyle(element).overflowY)).toBe('hidden')
+    await expect.poll(() => page.locator("[data-ui~='app-shell-main']").evaluate((element) => getComputedStyle(element).overflowY)).toBe('hidden')
     await expect(page.locator('.scan-page-queue article').first()).toHaveAttribute(
       'aria-label',
       `Scan ${phoneItems[phoneItems.length - 1].barcode}`,

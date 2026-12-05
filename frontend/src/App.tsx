@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { BrowserRouter, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { AppShell, Group, Title } from '@mantine/core';
+import { Title } from '@stockbot/ui/primitives';
 import { useHouseholdSession } from './components/auth/householdSession';
 import { HouseholdGate } from './components/auth/HouseholdGate';
 import { InviteAcceptPage } from './components/auth/InviteAcceptPage';
@@ -80,29 +80,25 @@ function SignedInApp() {
     <CredentialsRevisionContext.Provider value={credentialsRevision}>
       <RouteTelemetry />
       <ScanAlertHost />
-      <AppShell
-          className="app-shell"
-          header={{ height: { base: 112, sm: 56 } }}
-          padding={{ base: 'xs', sm: 'md' }}
-        >
-          <AppShell.Header>
+      <div className="app-shell" data-ui="app-shell">
+          <header className="app-shell-header" data-ui="app-shell-header">
             <div className="app-header">
               <div className="app-header-brand">
-                <Title order={3} size="h4" className="app-header-wordmark"><img className="app-header-mark" src="/mark.svg" alt="" width={28} height={28} />{"Stockbot"}</Title>
+                <Title order={3} size="h4" webHook="app-header-wordmark"><img className="app-header-mark" src="/mark.svg" alt="" width={28} height={28} />{"Stockbot"}</Title>
                 <HouseholdSwitcher />
               </div>
-              <Group component="nav" aria-label="Sections" gap={0} wrap="nowrap" className="app-nav">
+              <nav aria-label="Sections" className="app-nav">
                 <NavLink to="/" end className="app-nav-link">Scan Queue</NavLink>
                 <InventoryNavLink />
                 <NavLink to="/history" className="app-nav-link">History</NavLink>
                 <NavLink to="/shopping" className="app-nav-link">Shopping List</NavLink>
-              </Group>
+              </nav>
               <div className="app-header-menu">
                 <AppMenu onCredentialsChanged={notifyCredentialsChanged} />
               </div>
             </div>
-          </AppShell.Header>
-          <AppShell.Main>
+          </header>
+          <main className="app-shell-main" data-ui="app-shell-main">
             {pathname !== '/' && <ServerNoticeBanner shell />}
             <div className="page-frame">
               <Routes>
@@ -125,8 +121,8 @@ function SignedInApp() {
                 <Route path="/groups/:groupId/history" element={<PaneHost showPane><HistoryPage /></PaneHost>} />
               </Routes>
             </div>
-          </AppShell.Main>
-        </AppShell>
+          </main>
+        </div>
     </CredentialsRevisionContext.Provider>
     </ListViewProvider>
   );

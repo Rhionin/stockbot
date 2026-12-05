@@ -3,7 +3,6 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { describe, expect, it, vi } from 'vitest';
 import { ItemRow } from './ItemRow';
 import type { InventoryItem } from '@stockbot/shared/types';
@@ -35,7 +34,7 @@ const inventoryItem: InventoryItem = {
 };
 
 const renderRow = (item: InventoryItem = inventoryItem, onOpen = vi.fn()) => render(
-  <MantineProvider>
+  <>
     <ItemRow
       inventoryItem={item}
       hand={`${item.instanceCount} ${item.item.product.unitOfMeasure}`}
@@ -43,7 +42,7 @@ const renderRow = (item: InventoryItem = inventoryItem, onOpen = vi.fn()) => ren
       onAdd={vi.fn()}
       onStartGroup={vi.fn()}
     />
-  </MantineProvider>,
+  </>,
 );
 
 const withProduct = (product: Partial<InventoryItem['item']['product']>): InventoryItem => ({
@@ -60,7 +59,7 @@ describe('ItemRow', () => {
     expect(document.querySelector('.shelf-row')).toHaveAttribute('data-stock', 'full');
 
     rerender(
-      <MantineProvider>
+      <>
         <ItemRow
           inventoryItem={{ ...inventoryItem, instanceCount: 0 }}
           hand="0 carton"
@@ -68,7 +67,7 @@ describe('ItemRow', () => {
           onAdd={vi.fn()}
           onStartGroup={vi.fn()}
         />
-      </MantineProvider>,
+      </>,
     );
     expect(document.querySelector('.shelf-row')).toHaveAttribute('data-stock', 'out');
   });
@@ -95,7 +94,7 @@ describe('ItemRow', () => {
 
     for (const category of ['', '   ', 'undefined', 'UNDEFINED', 'null', 'Null']) {
       rerender(
-        <MantineProvider>
+        <>
           <ItemRow
             inventoryItem={withProduct({ category })}
             hand="3 carton"
@@ -103,7 +102,7 @@ describe('ItemRow', () => {
             onAdd={vi.fn()}
             onStartGroup={vi.fn()}
           />
-        </MantineProvider>,
+        </>,
       );
       const shown = category.trim();
       if (shown !== '') expect(screen.queryByText(shown)).not.toBeInTheDocument();
@@ -132,7 +131,7 @@ describe('ItemRow', () => {
     const onOpenSuggestion = vi.fn();
     const onChecked = vi.fn();
     render(
-      <MantineProvider>
+      <>
         <ItemRow
           inventoryItem={inventoryItem}
           hand="3 carton"
@@ -143,7 +142,7 @@ describe('ItemRow', () => {
           onOpenSuggestion={onOpenSuggestion}
           onViewHistory={onViewHistory}
         />
-      </MantineProvider>,
+      </>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Actions for Milk' }));
     fireEvent.click(screen.getByRole('button', { name: 'History' }));
@@ -153,7 +152,7 @@ describe('ItemRow', () => {
     expect(onOpenSuggestion).toHaveBeenCalledTimes(1);
 
     render(
-      <MantineProvider>
+      <>
         <ItemRow
           inventoryItem={inventoryItem}
           hand="3 carton"
@@ -164,7 +163,7 @@ describe('ItemRow', () => {
           checked={false}
           onChecked={onChecked}
         />
-      </MantineProvider>,
+      </>,
     );
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select Milk' }));
     expect(onOpen).not.toHaveBeenCalled();
@@ -179,7 +178,7 @@ describe('ItemRow', () => {
       const onOpen = vi.fn();
       const onLongPress = vi.fn();
       render(
-        <MantineProvider>
+        <>
           <ItemRow
             inventoryItem={inventoryItem}
             hand="3 carton"
@@ -188,7 +187,7 @@ describe('ItemRow', () => {
             onStartGroup={vi.fn()}
             onLongPress={onLongPress}
           />
-        </MantineProvider>,
+        </>,
       );
       const article = screen.getByRole('article');
       fireEvent.pointerDown(article);
@@ -217,7 +216,7 @@ describe('ItemRow', () => {
     const onOpen = vi.fn();
     const onChecked = vi.fn();
     render(
-      <MantineProvider>
+      <>
         <ItemRow
           inventoryItem={inventoryItem}
           hand="3 carton"
@@ -228,7 +227,7 @@ describe('ItemRow', () => {
           checked={false}
           onChecked={onChecked}
         />
-      </MantineProvider>,
+      </>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Details for Milk' }));
     expect(onOpen).not.toHaveBeenCalled();
@@ -237,7 +236,7 @@ describe('ItemRow', () => {
 
   it('puts the don\'t-restock hint on its own line', () => {
     render(
-      <MantineProvider>
+      <>
         <ItemRow
           inventoryItem={inventoryItem}
           hand="3 carton"
@@ -247,7 +246,7 @@ describe('ItemRow', () => {
           onDontRestock={vi.fn()}
           dontRestockHint="Sets this item's target to 0"
         />
-      </MantineProvider>,
+      </>,
     );
 
     const style = document.createElement('style');

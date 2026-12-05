@@ -1,7 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { ToastHost } from '@stockbot/ui/primitives';
 import { notifyApiSuccess, raiseOfflineBanner } from '@stockbot/shared/contract';
-import { MantineProvider } from '@mantine/core';
-import { Notifications } from '@mantine/notifications';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { InventoryItem } from '@stockbot/shared/types';
@@ -109,7 +108,7 @@ describe('InventoryPage', () => {
     ])));
     vi.stubGlobal('fetch', fetchMock);
 
-    render(<MantineProvider env="test"><MemoryRouter><InventoryPage /></MemoryRouter></MantineProvider>);
+    render(<MemoryRouter><InventoryPage /></MemoryRouter>);
 
     await screen.findByText('Whole Milk');
     expect(screen.getByText('1 near expiry')).toBeInTheDocument();
@@ -134,7 +133,7 @@ describe('InventoryPage', () => {
     ])));
     vi.stubGlobal('fetch', fetchMock);
 
-    render(<MantineProvider env="test"><MemoryRouter><InventoryPage /></MemoryRouter></MantineProvider>);
+    render(<MemoryRouter><InventoryPage /></MemoryRouter>);
 
     await screen.findByText('Crushed Pineapple');
     expect(screen.queryByText(/^undefined$/i)).not.toBeInTheDocument();
@@ -149,7 +148,7 @@ describe('InventoryPage', () => {
     expect(pineappleArticle).toBeDefined();
     expect(milkArticle).toBeDefined();
     const source = within(pineappleArticle as HTMLElement).getByText('Open Food Facts');
-    expect(source.closest('a, button, .mantine-Badge-root')).toBeNull();
+    expect(source.closest('a, button')).toBeNull();
     expect(within(milkArticle as HTMLElement).queryByText('Open Food Facts')).not.toBeInTheDocument();
   });
 
@@ -181,7 +180,7 @@ describe('InventoryPage', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    render(<MantineProvider env="test"><MemoryRouter><InventoryPage /></MemoryRouter></MantineProvider>);
+    render(<MemoryRouter><InventoryPage /></MemoryRouter>);
     await screen.findByText('Sourdough');
 
     fireEvent.click(screen.getByRole('button', { name: 'Actions for Sourdough' }));
@@ -201,7 +200,7 @@ describe('InventoryPage', () => {
     ])));
     vi.stubGlobal('fetch', fetchMock);
 
-    render(<MantineProvider env="test"><MemoryRouter><InventoryPage /></MemoryRouter></MantineProvider>);
+    render(<MemoryRouter><InventoryPage /></MemoryRouter>);
     await screen.findByText('Sourdough');
 
     const eventSource = FakeEventSource.instances[0]!;
@@ -220,7 +219,7 @@ describe('InventoryPage', () => {
     ])));
     vi.stubGlobal('fetch', fetchMock);
 
-    render(<MantineProvider env="test"><MemoryRouter><InventoryPage /></MemoryRouter></MantineProvider>);
+    render(<MemoryRouter><InventoryPage /></MemoryRouter>);
     await screen.findByText('Sourdough');
 
     const eventSource = FakeEventSource.instances[0]!;
@@ -233,7 +232,7 @@ describe('InventoryPage', () => {
   it('does not call an offline load a search miss', async () => {
     notifyApiSuccess();
     vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
-    render(<MantineProvider env="test"><MemoryRouter><InventoryPage /></MemoryRouter></MantineProvider>);
+    render(<MemoryRouter><InventoryPage /></MemoryRouter>);
     await waitFor(() => expect(screen.queryByLabelText('Loading inventory')).not.toBeInTheDocument());
     expect(screen.queryByText('No products or groups match.')).not.toBeInTheDocument();
     expect(screen.queryByText('Your inventory is empty.')).not.toBeInTheDocument();
@@ -243,7 +242,7 @@ describe('InventoryPage', () => {
     notifyApiSuccess();
     const fetchMock = vi.fn(() => Promise.resolve(jsonResponse({ error: 'Unable to load inventory.' }, 500)));
     vi.stubGlobal('fetch', fetchMock);
-    render(<MantineProvider env="test"><MemoryRouter><InventoryPage /></MemoryRouter></MantineProvider>);
+    render(<MemoryRouter><InventoryPage /></MemoryRouter>);
     expect(await screen.findByText('Unable to load inventory.')).toBeInTheDocument();
     const seen = fetchMock.mock.calls.length;
     raiseOfflineBanner();
@@ -255,7 +254,7 @@ describe('InventoryPage', () => {
     const fetchMock = vi.fn(() => Promise.resolve(jsonResponse([])));
     vi.stubGlobal('fetch', fetchMock);
 
-    const { unmount } = render(<MantineProvider env="test"><MemoryRouter><InventoryPage /></MemoryRouter></MantineProvider>);
+    const { unmount } = render(<MemoryRouter><InventoryPage /></MemoryRouter>);
     await screen.findByText('Your inventory is empty.');
 
     const eventSource = FakeEventSource.instances[0]!;
@@ -306,7 +305,7 @@ describe('InventoryPage', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    render(<MantineProvider env="test"><MemoryRouter><InventoryPage /></MemoryRouter></MantineProvider>);
+    render(<MemoryRouter><InventoryPage /></MemoryRouter>);
     await screen.findByText('Rolled Oats');
     expect(screen.getByText('0 unit')).toBeInTheDocument();
 
@@ -346,7 +345,7 @@ describe('InventoryPage', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    render(<MantineProvider env="test"><MemoryRouter><InventoryPage /></MemoryRouter></MantineProvider>);
+    render(<MemoryRouter><InventoryPage /></MemoryRouter>);
     await screen.findByText('Sourdough');
     expect(screen.getByRole('alert', { name: 'Opening inventory' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Wipe inventory' })).not.toBeInTheDocument();
@@ -384,7 +383,7 @@ describe('InventoryPage', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    render(<MantineProvider env="test"><MemoryRouter><InventoryPage /></MemoryRouter></MantineProvider>);
+    render(<MemoryRouter><InventoryPage /></MemoryRouter>);
     const article = await screen.findByRole('article');
     expect(within(article).queryByText(/Barcode:/)).not.toBeInTheDocument();
 
@@ -436,7 +435,7 @@ describe('InventoryPage', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    render(<MantineProvider env="test"><MemoryRouter><InventoryPage /></MemoryRouter></MantineProvider>);
+    render(<MemoryRouter><InventoryPage /></MemoryRouter>);
     expect(await screen.findByRole('heading', { name: 'Cut green beans' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Great Value Cut Green Beans' })).not.toBeInTheDocument();
     expect(screen.getByText('Pick a rule')).toBeInTheDocument();
@@ -468,7 +467,7 @@ describe('InventoryPage', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    render(<MantineProvider env="test"><MemoryRouter><InventoryPage /></MemoryRouter></MantineProvider>);
+    render(<MemoryRouter><InventoryPage /></MemoryRouter>);
     await screen.findByText('Whole Milk');
     fireEvent.click(screen.getByRole('button', { name: 'Select' }));
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select Whole Milk' }));
@@ -509,7 +508,7 @@ describe('InventoryPage', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    render(<MantineProvider env="test"><MemoryRouter><InventoryPage /></MemoryRouter></MantineProvider>);
+    render(<MemoryRouter><InventoryPage /></MemoryRouter>);
     fireEvent.click(await screen.findByRole('button', { name: 'Actions for Whole Milk' }));
     expect(screen.getByRole('menuitem', { name: 'Add to a group…' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Select' }));
@@ -571,7 +570,7 @@ describe('InventoryPage', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    render(<MantineProvider env="test"><MemoryRouter><InventoryPage /></MemoryRouter></MantineProvider>);
+    render(<MemoryRouter><InventoryPage /></MemoryRouter>);
     await screen.findByRole('heading', { name: 'Cut green beans' });
     fireEvent.click(screen.getByRole('button', { name: 'Expand Cut green beans' }));
     fireEvent.click(screen.getByRole('button', { name: 'Actions for Great Value Cut Green Beans' }));
@@ -607,7 +606,7 @@ describe('InventoryPage', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    render(<MantineProvider env="test"><MemoryRouter><InventoryPage /></MemoryRouter></MantineProvider>);
+    render(<MemoryRouter><InventoryPage /></MemoryRouter>);
     await screen.findByText('Cut green beans');
     const before = inventoryCalls;
     FakeEventSource.instances[0]?.dispatch('inventory', gv);
@@ -639,7 +638,7 @@ describe('InventoryPage', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    render(<MantineProvider env="test"><Notifications /><MemoryRouter><InventoryPage /></MemoryRouter></MantineProvider>);
+    render(<><ToastHost /><MemoryRouter><InventoryPage /></MemoryRouter></>);
 
     fireEvent.click(screen.getByRole('button', { name: 'Add an item' }));
     await screen.findByRole('heading', { name: 'Add an item' });
@@ -701,7 +700,7 @@ describe('InventoryPage', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    render(<MantineProvider env="test"><MemoryRouter><InventoryPage /></MemoryRouter></MantineProvider>);
+    render(<MemoryRouter><InventoryPage /></MemoryRouter>);
     await screen.findByText('Synth item 27');
 
     fireEvent.click(screen.getByRole('button', { name: 'Actions for Synth item 27' }));

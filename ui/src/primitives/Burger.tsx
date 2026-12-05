@@ -25,7 +25,7 @@ export function Burger({ opened, 'aria-label': ariaLabel, webHook, ref, onPress,
         {
           height: theme.rem(1.5),
           marginTop: theme.rem(-0.75),
-          backgroundColor: theme.color('--mantine-color-text'),
+          backgroundColor: theme.color('--stock-color-text'),
           opacity: hidden ? 0 : 1,
           transform: [{ translateY: theme.rem(shift) }, { rotate: `${String(turn)}deg` }],
         },

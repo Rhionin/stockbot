@@ -7,7 +7,7 @@ const repoRoot = join(__dirname, '../../..');
 // Shared UI reads its colors from the web theme. Native gets them from a file generated
 // from that theme (locked by nativeTheme.test.ts); themeVars.ts holds Mantine's own
 // scheme-dependent literals, which the web installs as CSS variables.
-const ALLOWED = new Set(['ui/src/theme/nativeTheme.generated.ts', 'ui/src/theme/themeVars.ts']);
+const ALLOWED = new Set(['ui/src/theme/nativeTheme.ts', 'ui/src/theme/themeVars.ts']);
 
 function walk(dir: string, acc: string[] = []): string[] {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -28,7 +28,7 @@ describe('color literal ratchet', () => {
   it('flags hex and rgba() literals', () => {
     expect(hasColorLiteral('const a = "rgba(18, 52, 86, 0.42)";')).toBe(true);
     expect(hasColorLiteral('const a = "#123456";')).toBe(true);
-    expect(hasColorLiteral('const a = theme.color("--mantine-color-text");')).toBe(false);
+    expect(hasColorLiteral('const a = theme.color("--stock-color-text");')).toBe(false);
   });
 
   it('keeps raw color literals out of ui/ except the theme files', () => {

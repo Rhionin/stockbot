@@ -1,0 +1,865 @@
+/* The web theme: every --stock-* variable for both color schemes, plus the page
+   baseline. Edit by hand; frontend/src/sharedUi/themeContract.test.ts locks the
+   contrast, the brand scales, and agreement with nativeTheme.ts. */
+
+:root,
+:host {
+  --stock-z-index-app: 100;
+  --stock-z-index-modal: 200;
+  --stock-z-index-popover: 300;
+  --stock-z-index-overlay: 400;
+  --stock-z-index-max: 9999;
+  --stock-scale: 1;
+  --stock-cursor-type: default;
+  --stock-webkit-font-smoothing: antialiased;
+  --stock-moz-font-smoothing: grayscale;
+  --stock-color-white: #fff;
+  --stock-color-black: #000;
+  --stock-line-height: 1.55;
+  --stock-font-family:
+    -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica, Arial, sans-serif,
+    Apple Color Emoji, Segoe UI Emoji;
+  --stock-font-family-monospace:
+    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, Liberation Mono, Courier New, monospace;
+  --stock-font-family-headings:
+    -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica, Arial, sans-serif,
+    Apple Color Emoji, Segoe UI Emoji;
+  --stock-heading-font-weight: 700;
+  --stock-heading-text-wrap: wrap;
+  --stock-radius-default: calc(0.5rem * var(--stock-scale));
+  --stock-primary-color-filled: var(--stock-color-blue-filled);
+  --stock-primary-color-filled-hover: var(--stock-color-blue-filled-hover);
+  --stock-primary-color-light: var(--stock-color-blue-light);
+  --stock-primary-color-light-hover: var(--stock-color-blue-light-hover);
+  --stock-primary-color-light-color: var(--stock-color-blue-light-color);
+  --stock-breakpoint-xs: 36em;
+  --stock-breakpoint-sm: 48em;
+  --stock-breakpoint-md: 62em;
+  --stock-breakpoint-lg: 75em;
+  --stock-breakpoint-xl: 88em;
+  --stock-spacing-xs: calc(0.625rem * var(--stock-scale));
+  --stock-spacing-sm: calc(0.75rem * var(--stock-scale));
+  --stock-spacing-md: calc(1rem * var(--stock-scale));
+  --stock-spacing-lg: calc(1.25rem * var(--stock-scale));
+  --stock-spacing-xl: calc(2rem * var(--stock-scale));
+  --stock-font-size-xs: calc(0.75rem * var(--stock-scale));
+  --stock-font-size-sm: calc(0.875rem * var(--stock-scale));
+  --stock-font-size-md: calc(1rem * var(--stock-scale));
+  --stock-font-size-lg: calc(1.125rem * var(--stock-scale));
+  --stock-font-size-xl: calc(1.25rem * var(--stock-scale));
+  --stock-line-height-xs: 1.4;
+  --stock-line-height-sm: 1.45;
+  --stock-line-height-md: 1.55;
+  --stock-line-height-lg: 1.6;
+  --stock-line-height-xl: 1.65;
+  --stock-shadow-xs:
+    0 calc(0.0625rem * var(--stock-scale)) calc(0.1875rem * var(--stock-scale))
+      rgba(0, 0, 0, 0.05),
+    0 calc(0.0625rem * var(--stock-scale)) calc(0.125rem * var(--stock-scale))
+      rgba(0, 0, 0, 0.1);
+  --stock-shadow-sm:
+    0 calc(0.0625rem * var(--stock-scale)) calc(0.1875rem * var(--stock-scale))
+      rgba(0, 0, 0, 0.05),
+    rgba(0, 0, 0, 0.05) 0 calc(0.625rem * var(--stock-scale))
+      calc(0.9375rem * var(--stock-scale)) calc(-0.3125rem * var(--stock-scale)),
+    rgba(0, 0, 0, 0.04) 0 calc(0.4375rem * var(--stock-scale))
+      calc(0.4375rem * var(--stock-scale)) calc(-0.3125rem * var(--stock-scale));
+  --stock-shadow-md:
+    0 calc(0.0625rem * var(--stock-scale)) calc(0.1875rem * var(--stock-scale))
+      rgba(0, 0, 0, 0.05),
+    rgba(0, 0, 0, 0.05) 0 calc(1.25rem * var(--stock-scale))
+      calc(1.5625rem * var(--stock-scale)) calc(-0.3125rem * var(--stock-scale)),
+    rgba(0, 0, 0, 0.04) 0 calc(0.625rem * var(--stock-scale))
+      calc(0.625rem * var(--stock-scale)) calc(-0.3125rem * var(--stock-scale));
+  --stock-shadow-lg:
+    0 calc(0.0625rem * var(--stock-scale)) calc(0.1875rem * var(--stock-scale))
+      rgba(0, 0, 0, 0.05),
+    rgba(0, 0, 0, 0.05) 0 calc(1.75rem * var(--stock-scale))
+      calc(1.4375rem * var(--stock-scale)) calc(-0.4375rem * var(--stock-scale)),
+    rgba(0, 0, 0, 0.04) 0 calc(0.75rem * var(--stock-scale)) calc(0.75rem * var(--stock-scale))
+      calc(-0.4375rem * var(--stock-scale));
+  --stock-shadow-xl:
+    0 calc(0.0625rem * var(--stock-scale)) calc(0.1875rem * var(--stock-scale))
+      rgba(0, 0, 0, 0.05),
+    rgba(0, 0, 0, 0.05) 0 calc(2.25rem * var(--stock-scale)) calc(1.75rem * var(--stock-scale))
+      calc(-0.4375rem * var(--stock-scale)),
+    rgba(0, 0, 0, 0.04) 0 calc(1.0625rem * var(--stock-scale))
+      calc(1.0625rem * var(--stock-scale)) calc(-0.4375rem * var(--stock-scale));
+  --stock-radius-xs: calc(0.125rem * var(--stock-scale));
+  --stock-radius-sm: calc(0.25rem * var(--stock-scale));
+  --stock-radius-md: calc(0.5rem * var(--stock-scale));
+  --stock-radius-lg: calc(1rem * var(--stock-scale));
+  --stock-radius-xl: calc(2rem * var(--stock-scale));
+  --stock-font-weight-regular: 400;
+  --stock-font-weight-medium: 600;
+  --stock-font-weight-bold: 700;
+  --stock-primary-color-0: var(--stock-color-blue-0);
+  --stock-primary-color-1: var(--stock-color-blue-1);
+  --stock-primary-color-2: var(--stock-color-blue-2);
+  --stock-primary-color-3: var(--stock-color-blue-3);
+  --stock-primary-color-4: var(--stock-color-blue-4);
+  --stock-primary-color-5: var(--stock-color-blue-5);
+  --stock-primary-color-6: var(--stock-color-blue-6);
+  --stock-primary-color-7: var(--stock-color-blue-7);
+  --stock-primary-color-8: var(--stock-color-blue-8);
+  --stock-primary-color-9: var(--stock-color-blue-9);
+  --stock-color-dark-0: #c9c9c9;
+  --stock-color-dark-1: #b8b8b8;
+  --stock-color-dark-2: #828282;
+  --stock-color-dark-3: #696969;
+  --stock-color-dark-4: #424242;
+  --stock-color-dark-5: #3b3b3b;
+  --stock-color-dark-6: #2e2e2e;
+  --stock-color-dark-7: #242424;
+  --stock-color-dark-8: #1f1f1f;
+  --stock-color-dark-9: #141414;
+  --stock-color-gray-0: #f8f9fa;
+  --stock-color-gray-1: #f1f3f5;
+  --stock-color-gray-2: #e9ecef;
+  --stock-color-gray-3: #dee2e6;
+  --stock-color-gray-4: #ced4da;
+  --stock-color-gray-5: #adb5bd;
+  --stock-color-gray-6: #868e96;
+  --stock-color-gray-7: #495057;
+  --stock-color-gray-8: #343a40;
+  --stock-color-gray-9: #212529;
+  --stock-color-red-0: #fff5f5;
+  --stock-color-red-1: #ffe3e3;
+  --stock-color-red-2: #ffc9c9;
+  --stock-color-red-3: #ffa8a8;
+  --stock-color-red-4: #ff8787;
+  --stock-color-red-5: #ff6b6b;
+  --stock-color-red-6: #fa5252;
+  --stock-color-red-7: #f03e3e;
+  --stock-color-red-8: #e03131;
+  --stock-color-red-9: #c92a2a;
+  --stock-color-pink-0: #fff0f6;
+  --stock-color-pink-1: #ffdeeb;
+  --stock-color-pink-2: #fcc2d7;
+  --stock-color-pink-3: #faa2c1;
+  --stock-color-pink-4: #f783ac;
+  --stock-color-pink-5: #f06595;
+  --stock-color-pink-6: #e64980;
+  --stock-color-pink-7: #d6336c;
+  --stock-color-pink-8: #c2255c;
+  --stock-color-pink-9: #a61e4d;
+  --stock-color-grape-0: #f8f0fc;
+  --stock-color-grape-1: #f3d9fa;
+  --stock-color-grape-2: #eebefa;
+  --stock-color-grape-3: #e599f7;
+  --stock-color-grape-4: #da77f2;
+  --stock-color-grape-5: #cc5de8;
+  --stock-color-grape-6: #be4bdb;
+  --stock-color-grape-7: #ae3ec9;
+  --stock-color-grape-8: #9c36b5;
+  --stock-color-grape-9: #862e9c;
+  --stock-color-violet-0: #f3f0ff;
+  --stock-color-violet-1: #e5dbff;
+  --stock-color-violet-2: #d0bfff;
+  --stock-color-violet-3: #b197fc;
+  --stock-color-violet-4: #9775fa;
+  --stock-color-violet-5: #845ef7;
+  --stock-color-violet-6: #7950f2;
+  --stock-color-violet-7: #7048e8;
+  --stock-color-violet-8: #6741d9;
+  --stock-color-violet-9: #5f3dc4;
+  --stock-color-indigo-0: #edf2ff;
+  --stock-color-indigo-1: #dbe4ff;
+  --stock-color-indigo-2: #bac8ff;
+  --stock-color-indigo-3: #91a7ff;
+  --stock-color-indigo-4: #748ffc;
+  --stock-color-indigo-5: #5c7cfa;
+  --stock-color-indigo-6: #4c6ef5;
+  --stock-color-indigo-7: #4263eb;
+  --stock-color-indigo-8: #3b5bdb;
+  --stock-color-indigo-9: #364fc7;
+  --stock-color-blue-0: #e7f5ff;
+  --stock-color-blue-1: #d0ebff;
+  --stock-color-blue-2: #a5d8ff;
+  --stock-color-blue-3: #74c0fc;
+  --stock-color-blue-4: #4dabf7;
+  --stock-color-blue-5: #339af0;
+  --stock-color-blue-6: #228be6;
+  --stock-color-blue-7: #1c7ed6;
+  --stock-color-blue-8: #1971c2;
+  --stock-color-blue-9: #1864ab;
+  --stock-color-cyan-0: #e3fafc;
+  --stock-color-cyan-1: #c5f6fa;
+  --stock-color-cyan-2: #99e9f2;
+  --stock-color-cyan-3: #66d9e8;
+  --stock-color-cyan-4: #3bc9db;
+  --stock-color-cyan-5: #22b8cf;
+  --stock-color-cyan-6: #15aabf;
+  --stock-color-cyan-7: #1098ad;
+  --stock-color-cyan-8: #0c8599;
+  --stock-color-cyan-9: #0b7285;
+  --stock-color-teal-0: #e6fcf5;
+  --stock-color-teal-1: #c3fae8;
+  --stock-color-teal-2: #96f2d7;
+  --stock-color-teal-3: #63e6be;
+  --stock-color-teal-4: #38d9a9;
+  --stock-color-teal-5: #20c997;
+  --stock-color-teal-6: #12b886;
+  --stock-color-teal-7: #0ca678;
+  --stock-color-teal-8: #099268;
+  --stock-color-teal-9: #087f5b;
+  --stock-color-green-0: #ebfbee;
+  --stock-color-green-1: #d3f9d8;
+  --stock-color-green-2: #b2f2bb;
+  --stock-color-green-3: #8ce99a;
+  --stock-color-green-4: #69db7c;
+  --stock-color-green-5: #51cf66;
+  --stock-color-green-6: #40c057;
+  --stock-color-green-7: #37b24d;
+  --stock-color-green-8: #2f9e44;
+  --stock-color-green-9: #2b8a3e;
+  --stock-color-lime-0: #f4fce3;
+  --stock-color-lime-1: #e9fac8;
+  --stock-color-lime-2: #d8f5a2;
+  --stock-color-lime-3: #c0eb75;
+  --stock-color-lime-4: #a9e34b;
+  --stock-color-lime-5: #94d82d;
+  --stock-color-lime-6: #82c91e;
+  --stock-color-lime-7: #74b816;
+  --stock-color-lime-8: #66a80f;
+  --stock-color-lime-9: #5c940d;
+  --stock-color-yellow-0: #fff9db;
+  --stock-color-yellow-1: #fff3bf;
+  --stock-color-yellow-2: #ffec99;
+  --stock-color-yellow-3: #ffe066;
+  --stock-color-yellow-4: #ffd43b;
+  --stock-color-yellow-5: #fcc419;
+  --stock-color-yellow-6: #fab005;
+  --stock-color-yellow-7: #f59f00;
+  --stock-color-yellow-8: #f08c00;
+  --stock-color-yellow-9: #e67700;
+  --stock-color-orange-0: #fff4e6;
+  --stock-color-orange-1: #ffe8cc;
+  --stock-color-orange-2: #ffd8a8;
+  --stock-color-orange-3: #ffc078;
+  --stock-color-orange-4: #ffa94d;
+  --stock-color-orange-5: #ff922b;
+  --stock-color-orange-6: #fd7e14;
+  --stock-color-orange-7: #f76707;
+  --stock-color-orange-8: #e8590c;
+  --stock-color-orange-9: #d9480f;
+  --stock-h1-font-size: calc(2.125rem * var(--stock-scale));
+  --stock-h1-line-height: 1.3;
+  --stock-h1-font-weight: 700;
+  --stock-h2-font-size: calc(1.625rem * var(--stock-scale));
+  --stock-h2-line-height: 1.35;
+  --stock-h2-font-weight: 700;
+  --stock-h3-font-size: calc(1.375rem * var(--stock-scale));
+  --stock-h3-line-height: 1.4;
+  --stock-h3-font-weight: 700;
+  --stock-h4-font-size: calc(1.125rem * var(--stock-scale));
+  --stock-h4-line-height: 1.45;
+  --stock-h4-font-weight: 700;
+  --stock-h5-font-size: calc(1rem * var(--stock-scale));
+  --stock-h5-line-height: 1.5;
+  --stock-h5-font-weight: 700;
+  --stock-h6-font-size: calc(0.875rem * var(--stock-scale));
+  --stock-h6-line-height: 1.5;
+  --stock-h6-font-weight: 700;
+}
+
+:root[data-color-scheme='dark'],
+:host([data-color-scheme='dark']) {
+  --stock-color-scheme: dark;
+  --stock-primary-color-contrast: var(--stock-color-white);
+  --stock-color-bright: var(--stock-color-white);
+  --stock-color-text: var(--stock-color-dark-0);
+  --stock-color-body: var(--stock-color-dark-7);
+  --stock-color-error: var(--stock-color-red-8);
+  --stock-color-success: var(--stock-color-teal-8);
+  --stock-color-placeholder: var(--stock-color-dark-3);
+  --stock-color-anchor: var(--stock-color-blue-4);
+  --stock-color-default: var(--stock-color-dark-6);
+  --stock-color-default-hover: var(--stock-color-dark-5);
+  --stock-color-default-color: var(--stock-color-white);
+  --stock-color-default-border: var(--stock-color-dark-4);
+  --stock-color-dimmed: var(--stock-color-dark-2);
+  --stock-color-disabled: var(--stock-color-dark-6);
+  --stock-color-disabled-color: var(--stock-color-dark-3);
+  --stock-color-disabled-border: var(--stock-color-dark-4);
+  --stock-color-dark-text: var(--stock-color-dark-4);
+  --stock-color-dark-filled: var(--stock-color-dark-8);
+  --stock-color-dark-filled-hover: var(--stock-color-dark-9);
+  --stock-color-dark-light: rgba(10, 10, 10, 1);
+  --stock-color-dark-light-hover: rgba(14, 14, 14, 1);
+  --stock-color-dark-light-color: var(--stock-color-dark-0);
+  --stock-color-dark-outline: var(--stock-color-dark-4);
+  --stock-color-dark-outline-hover: rgba(66, 66, 66, 0.05);
+  --stock-color-gray-text: var(--stock-color-gray-4);
+  --stock-color-gray-filled: var(--stock-color-gray-8);
+  --stock-color-gray-filled-hover: var(--stock-color-gray-9);
+  --stock-color-gray-light: rgba(17, 19, 21, 1);
+  --stock-color-gray-light-hover: rgba(23, 26, 29, 1);
+  --stock-color-gray-light-color: var(--stock-color-gray-0);
+  --stock-color-gray-outline: var(--stock-color-gray-4);
+  --stock-color-gray-outline-hover: rgba(206, 212, 218, 0.05);
+  --stock-color-red-text: var(--stock-color-red-4);
+  --stock-color-red-filled: var(--stock-color-red-8);
+  --stock-color-red-filled-hover: var(--stock-color-red-9);
+  --stock-color-red-light: rgba(101, 21, 21, 1);
+  --stock-color-red-light-hover: rgba(141, 29, 29, 1);
+  --stock-color-red-light-color: var(--stock-color-red-0);
+  --stock-color-red-outline: var(--stock-color-red-4);
+  --stock-color-red-outline-hover: rgba(255, 135, 135, 0.05);
+  --stock-color-pink-text: var(--stock-color-pink-4);
+  --stock-color-pink-filled: var(--stock-color-pink-8);
+  --stock-color-pink-filled-hover: var(--stock-color-pink-9);
+  --stock-color-pink-light: rgba(83, 15, 39, 1);
+  --stock-color-pink-light-hover: rgba(116, 21, 54, 1);
+  --stock-color-pink-light-color: var(--stock-color-pink-0);
+  --stock-color-pink-outline: var(--stock-color-pink-4);
+  --stock-color-pink-outline-hover: rgba(247, 131, 172, 0.05);
+  --stock-color-grape-text: var(--stock-color-grape-4);
+  --stock-color-grape-filled: var(--stock-color-grape-8);
+  --stock-color-grape-filled-hover: var(--stock-color-grape-9);
+  --stock-color-grape-light: rgba(67, 23, 78, 1);
+  --stock-color-grape-light-hover: rgba(94, 32, 109, 1);
+  --stock-color-grape-light-color: var(--stock-color-grape-0);
+  --stock-color-grape-outline: var(--stock-color-grape-4);
+  --stock-color-grape-outline-hover: rgba(218, 119, 242, 0.05);
+  --stock-color-violet-text: var(--stock-color-violet-4);
+  --stock-color-violet-filled: var(--stock-color-violet-8);
+  --stock-color-violet-filled-hover: var(--stock-color-violet-9);
+  --stock-color-violet-light: rgba(48, 31, 98, 1);
+  --stock-color-violet-light-hover: rgba(67, 43, 137, 1);
+  --stock-color-violet-light-color: var(--stock-color-violet-0);
+  --stock-color-violet-outline: var(--stock-color-violet-4);
+  --stock-color-violet-outline-hover: rgba(151, 117, 250, 0.05);
+  --stock-color-indigo-text: var(--stock-color-indigo-4);
+  --stock-color-indigo-filled: var(--stock-color-indigo-8);
+  --stock-color-indigo-filled-hover: var(--stock-color-indigo-9);
+  --stock-color-indigo-light: rgba(27, 40, 100, 1);
+  --stock-color-indigo-light-hover: rgba(38, 55, 139, 1);
+  --stock-color-indigo-light-color: var(--stock-color-indigo-0);
+  --stock-color-indigo-outline: var(--stock-color-indigo-4);
+  --stock-color-indigo-outline-hover: rgba(116, 143, 252, 0.05);
+  --stock-color-blue-text: var(--stock-color-blue-4);
+  --stock-color-blue-filled: var(--stock-color-blue-8);
+  --stock-color-blue-filled-hover: var(--stock-color-blue-9);
+  --stock-color-blue-light: rgba(12, 50, 86, 1);
+  --stock-color-blue-light-hover: rgba(17, 70, 120, 1);
+  --stock-color-blue-light-color: var(--stock-color-blue-0);
+  --stock-color-blue-outline: var(--stock-color-blue-4);
+  --stock-color-blue-outline-hover: rgba(77, 171, 247, 0.05);
+  --stock-color-cyan-text: var(--stock-color-cyan-4);
+  --stock-color-cyan-filled: var(--stock-color-cyan-8);
+  --stock-color-cyan-filled-hover: var(--stock-color-cyan-9);
+  --stock-color-cyan-light: rgba(6, 57, 67, 1);
+  --stock-color-cyan-light-hover: rgba(8, 80, 93, 1);
+  --stock-color-cyan-light-color: var(--stock-color-cyan-0);
+  --stock-color-cyan-outline: var(--stock-color-cyan-4);
+  --stock-color-cyan-outline-hover: rgba(59, 201, 219, 0.05);
+  --stock-color-teal-text: var(--stock-color-teal-4);
+  --stock-color-teal-filled: var(--stock-color-teal-8);
+  --stock-color-teal-filled-hover: var(--stock-color-teal-9);
+  --stock-color-teal-light: rgba(4, 64, 46, 1);
+  --stock-color-teal-light-hover: rgba(6, 89, 64, 1);
+  --stock-color-teal-light-color: var(--stock-color-teal-0);
+  --stock-color-teal-outline: var(--stock-color-teal-4);
+  --stock-color-teal-outline-hover: rgba(56, 217, 169, 0.05);
+  --stock-color-green-text: var(--stock-color-green-4);
+  --stock-color-green-filled: var(--stock-color-green-8);
+  --stock-color-green-filled-hover: var(--stock-color-green-9);
+  --stock-color-green-light: rgba(22, 69, 31, 1);
+  --stock-color-green-light-hover: rgba(30, 97, 43, 1);
+  --stock-color-green-light-color: var(--stock-color-green-0);
+  --stock-color-green-outline: var(--stock-color-green-4);
+  --stock-color-green-outline-hover: rgba(105, 219, 124, 0.05);
+  --stock-color-lime-text: var(--stock-color-lime-4);
+  --stock-color-lime-filled: var(--stock-color-lime-8);
+  --stock-color-lime-filled-hover: var(--stock-color-lime-9);
+  --stock-color-lime-light: rgba(46, 74, 7, 1);
+  --stock-color-lime-light-hover: rgba(64, 104, 9, 1);
+  --stock-color-lime-light-color: var(--stock-color-lime-0);
+  --stock-color-lime-outline: var(--stock-color-lime-4);
+  --stock-color-lime-outline-hover: rgba(169, 227, 75, 0.05);
+  --stock-color-yellow-text: var(--stock-color-yellow-4);
+  --stock-color-yellow-filled: var(--stock-color-yellow-8);
+  --stock-color-yellow-filled-hover: var(--stock-color-yellow-9);
+  --stock-color-yellow-light: rgba(115, 60, 0, 1);
+  --stock-color-yellow-light-hover: rgba(161, 83, 0, 1);
+  --stock-color-yellow-light-color: var(--stock-color-yellow-0);
+  --stock-color-yellow-outline: var(--stock-color-yellow-4);
+  --stock-color-yellow-outline-hover: rgba(255, 212, 59, 0.05);
+  --stock-color-orange-text: var(--stock-color-orange-4);
+  --stock-color-orange-filled: var(--stock-color-orange-8);
+  --stock-color-orange-filled-hover: var(--stock-color-orange-9);
+  --stock-color-orange-light: rgba(109, 36, 8, 1);
+  --stock-color-orange-light-hover: rgba(152, 50, 11, 1);
+  --stock-color-orange-light-color: var(--stock-color-orange-0);
+  --stock-color-orange-outline: var(--stock-color-orange-4);
+  --stock-color-orange-outline-hover: rgba(255, 169, 77, 0.05);
+}
+
+:root[data-color-scheme='light'],
+:host([data-color-scheme='light']) {
+  --stock-color-scheme: light;
+  --stock-primary-color-contrast: var(--stock-color-white);
+  --stock-color-bright: var(--stock-color-black);
+  --stock-color-text: #000;
+  --stock-color-body: #fff;
+  --stock-color-error: var(--stock-color-red-6);
+  --stock-color-success: var(--stock-color-teal-8);
+  --stock-color-placeholder: var(--stock-color-gray-5);
+  --stock-color-anchor: var(--stock-color-blue-6);
+  --stock-color-default: var(--stock-color-white);
+  --stock-color-default-hover: var(--stock-color-gray-0);
+  --stock-color-default-color: var(--stock-color-black);
+  --stock-color-default-border: var(--stock-color-gray-4);
+  --stock-color-dimmed: var(--stock-color-gray-6);
+  --stock-color-disabled: var(--stock-color-gray-2);
+  --stock-color-disabled-color: var(--stock-color-gray-5);
+  --stock-color-disabled-border: var(--stock-color-gray-3);
+  --stock-color-dark-text: var(--stock-color-dark-filled);
+  --stock-color-dark-filled: var(--stock-color-dark-6);
+  --stock-color-dark-filled-hover: var(--stock-color-dark-7);
+  --stock-color-dark-light: var(--stock-color-dark-1);
+  --stock-color-dark-light-hover: var(--stock-color-dark-2);
+  --stock-color-dark-light-color: var(--stock-color-dark-9);
+  --stock-color-dark-outline: var(--stock-color-dark-6);
+  --stock-color-dark-outline-hover: rgba(46, 46, 46, 0.05);
+  --stock-color-gray-text: var(--stock-color-gray-filled);
+  --stock-color-gray-filled: var(--stock-color-gray-6);
+  --stock-color-gray-filled-hover: var(--stock-color-gray-7);
+  --stock-color-gray-light: var(--stock-color-gray-1);
+  --stock-color-gray-light-hover: var(--stock-color-gray-2);
+  --stock-color-gray-light-color: var(--stock-color-gray-9);
+  --stock-color-gray-outline: var(--stock-color-gray-6);
+  --stock-color-gray-outline-hover: rgba(134, 142, 150, 0.05);
+  --stock-color-red-text: var(--stock-color-red-filled);
+  --stock-color-red-filled: var(--stock-color-red-6);
+  --stock-color-red-filled-hover: var(--stock-color-red-7);
+  --stock-color-red-light: var(--stock-color-red-1);
+  --stock-color-red-light-hover: var(--stock-color-red-2);
+  --stock-color-red-light-color: var(--stock-color-red-9);
+  --stock-color-red-outline: var(--stock-color-red-6);
+  --stock-color-red-outline-hover: rgba(250, 82, 82, 0.05);
+  --stock-color-pink-text: var(--stock-color-pink-filled);
+  --stock-color-pink-filled: var(--stock-color-pink-6);
+  --stock-color-pink-filled-hover: var(--stock-color-pink-7);
+  --stock-color-pink-light: var(--stock-color-pink-1);
+  --stock-color-pink-light-hover: var(--stock-color-pink-2);
+  --stock-color-pink-light-color: var(--stock-color-pink-9);
+  --stock-color-pink-outline: var(--stock-color-pink-6);
+  --stock-color-pink-outline-hover: rgba(230, 73, 128, 0.05);
+  --stock-color-grape-text: var(--stock-color-grape-filled);
+  --stock-color-grape-filled: var(--stock-color-grape-6);
+  --stock-color-grape-filled-hover: var(--stock-color-grape-7);
+  --stock-color-grape-light: var(--stock-color-grape-1);
+  --stock-color-grape-light-hover: var(--stock-color-grape-2);
+  --stock-color-grape-light-color: var(--stock-color-grape-9);
+  --stock-color-grape-outline: var(--stock-color-grape-6);
+  --stock-color-grape-outline-hover: rgba(190, 75, 219, 0.05);
+  --stock-color-violet-text: var(--stock-color-violet-filled);
+  --stock-color-violet-filled: var(--stock-color-violet-6);
+  --stock-color-violet-filled-hover: var(--stock-color-violet-7);
+  --stock-color-violet-light: var(--stock-color-violet-1);
+  --stock-color-violet-light-hover: var(--stock-color-violet-2);
+  --stock-color-violet-light-color: var(--stock-color-violet-9);
+  --stock-color-violet-outline: var(--stock-color-violet-6);
+  --stock-color-violet-outline-hover: rgba(121, 80, 242, 0.05);
+  --stock-color-indigo-text: var(--stock-color-indigo-filled);
+  --stock-color-indigo-filled: var(--stock-color-indigo-6);
+  --stock-color-indigo-filled-hover: var(--stock-color-indigo-7);
+  --stock-color-indigo-light: var(--stock-color-indigo-1);
+  --stock-color-indigo-light-hover: var(--stock-color-indigo-2);
+  --stock-color-indigo-light-color: var(--stock-color-indigo-9);
+  --stock-color-indigo-outline: var(--stock-color-indigo-6);
+  --stock-color-indigo-outline-hover: rgba(76, 110, 245, 0.05);
+  --stock-color-blue-text: var(--stock-color-blue-filled);
+  --stock-color-blue-filled: var(--stock-color-blue-6);
+  --stock-color-blue-filled-hover: var(--stock-color-blue-7);
+  --stock-color-blue-light: var(--stock-color-blue-1);
+  --stock-color-blue-light-hover: var(--stock-color-blue-2);
+  --stock-color-blue-light-color: var(--stock-color-blue-9);
+  --stock-color-blue-outline: var(--stock-color-blue-6);
+  --stock-color-blue-outline-hover: rgba(34, 139, 230, 0.05);
+  --stock-color-cyan-text: var(--stock-color-cyan-filled);
+  --stock-color-cyan-filled: var(--stock-color-cyan-6);
+  --stock-color-cyan-filled-hover: var(--stock-color-cyan-7);
+  --stock-color-cyan-light: var(--stock-color-cyan-1);
+  --stock-color-cyan-light-hover: var(--stock-color-cyan-2);
+  --stock-color-cyan-light-color: var(--stock-color-cyan-9);
+  --stock-color-cyan-outline: var(--stock-color-cyan-6);
+  --stock-color-cyan-outline-hover: rgba(21, 170, 191, 0.05);
+  --stock-color-teal-text: var(--stock-color-teal-filled);
+  --stock-color-teal-filled: var(--stock-color-teal-6);
+  --stock-color-teal-filled-hover: var(--stock-color-teal-7);
+  --stock-color-teal-light: var(--stock-color-teal-1);
+  --stock-color-teal-light-hover: var(--stock-color-teal-2);
+  --stock-color-teal-light-color: var(--stock-color-teal-9);
+  --stock-color-teal-outline: var(--stock-color-teal-6);
+  --stock-color-teal-outline-hover: rgba(18, 184, 134, 0.05);
+  --stock-color-green-text: var(--stock-color-green-filled);
+  --stock-color-green-filled: var(--stock-color-green-6);
+  --stock-color-green-filled-hover: var(--stock-color-green-7);
+  --stock-color-green-light: var(--stock-color-green-1);
+  --stock-color-green-light-hover: var(--stock-color-green-2);
+  --stock-color-green-light-color: var(--stock-color-green-9);
+  --stock-color-green-outline: var(--stock-color-green-6);
+  --stock-color-green-outline-hover: rgba(64, 192, 87, 0.05);
+  --stock-color-lime-text: var(--stock-color-lime-filled);
+  --stock-color-lime-filled: var(--stock-color-lime-6);
+  --stock-color-lime-filled-hover: var(--stock-color-lime-7);
+  --stock-color-lime-light: var(--stock-color-lime-1);
+  --stock-color-lime-light-hover: var(--stock-color-lime-2);
+  --stock-color-lime-light-color: var(--stock-color-lime-9);
+  --stock-color-lime-outline: var(--stock-color-lime-6);
+  --stock-color-lime-outline-hover: rgba(130, 201, 30, 0.05);
+  --stock-color-yellow-text: var(--stock-color-yellow-filled);
+  --stock-color-yellow-filled: var(--stock-color-yellow-6);
+  --stock-color-yellow-filled-hover: var(--stock-color-yellow-7);
+  --stock-color-yellow-light: var(--stock-color-yellow-1);
+  --stock-color-yellow-light-hover: var(--stock-color-yellow-2);
+  --stock-color-yellow-light-color: var(--stock-color-yellow-9);
+  --stock-color-yellow-outline: var(--stock-color-yellow-6);
+  --stock-color-yellow-outline-hover: rgba(250, 176, 5, 0.05);
+  --stock-color-orange-text: var(--stock-color-orange-filled);
+  --stock-color-orange-filled: var(--stock-color-orange-6);
+  --stock-color-orange-filled-hover: var(--stock-color-orange-7);
+  --stock-color-orange-light: var(--stock-color-orange-1);
+  --stock-color-orange-light-hover: var(--stock-color-orange-2);
+  --stock-color-orange-light-color: var(--stock-color-orange-9);
+  --stock-color-orange-outline: var(--stock-color-orange-6);
+  --stock-color-orange-outline-hover: rgba(253, 126, 20, 0.05);
+}
+
+:root,
+:host {
+  color-scheme: var(--stock-color-scheme);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+input,
+button,
+textarea,
+select {
+  font: inherit;
+}
+
+button,
+select {
+  text-transform: none;
+}
+
+body,
+:host {
+  margin: 0;
+  font-family: var(--stock-font-family);
+  font-size: var(--stock-font-size-md);
+  line-height: var(--stock-line-height);
+  background-color: var(--stock-color-body);
+  color: var(--stock-color-text);
+
+  -webkit-font-smoothing: var(--stock-webkit-font-smoothing);
+  -moz-osx-font-smoothing: var(--stock-moz-font-smoothing);
+}
+
+@media screen and (max-device-width: 31.25em) {
+
+body,
+:host {
+    -webkit-text-size-adjust: 100%
+}
+  }
+
+:root, :host {
+  --stock-radius-default: calc(0.25rem * var(--stock-scale));
+  --stock-primary-color-filled: var(--stock-color-teal-filled);
+  --stock-primary-color-filled-hover: var(--stock-color-teal-filled-hover);
+  --stock-primary-color-light: var(--stock-color-teal-light);
+  --stock-primary-color-light-hover: var(--stock-color-teal-light-hover);
+  --stock-primary-color-light-color: var(--stock-color-teal-light-color);
+  --stock-primary-color-0: var(--stock-color-teal-0);
+  --stock-primary-color-1: var(--stock-color-teal-1);
+  --stock-primary-color-2: var(--stock-color-teal-2);
+  --stock-primary-color-3: var(--stock-color-teal-3);
+  --stock-primary-color-4: var(--stock-color-teal-4);
+  --stock-primary-color-5: var(--stock-color-teal-5);
+  --stock-primary-color-6: var(--stock-color-teal-6);
+  --stock-primary-color-7: var(--stock-color-teal-7);
+  --stock-primary-color-8: var(--stock-color-teal-8);
+  --stock-primary-color-9: var(--stock-color-teal-9);
+  --stock-color-teal-0: #f0fdfa;
+  --stock-color-teal-1: #ccfbf1;
+  --stock-color-teal-2: #99f6e4;
+  --stock-color-teal-3: #5eead4;
+  --stock-color-teal-4: #2dd4bf;
+  --stock-color-teal-5: #14b8a6;
+  --stock-color-teal-6: #0d9488;
+  --stock-color-teal-7: #0f766e;
+  --stock-color-teal-8: #115e59;
+  --stock-color-teal-9: #134e4a;
+  --stock-color-amber-0: #fffbeb;
+  --stock-color-amber-1: #fef3c7;
+  --stock-color-amber-2: #fde68a;
+  --stock-color-amber-3: #fcd34d;
+  --stock-color-amber-4: #fbbf24;
+  --stock-color-amber-5: #f7b027;
+  --stock-color-amber-6: #f59e0b;
+  --stock-color-amber-7: #d97706;
+  --stock-color-amber-8: #b45309;
+  --stock-color-amber-9: #92400e;
+}
+
+:root[data-color-scheme="dark"], :host([data-color-scheme="dark"]) {
+  --stock-color-error: #e75d5d;
+  --stock-color-anchor: var(--stock-color-teal-4);
+  --stock-color-dimmed: var(--stock-color-dark-1);
+  --stock-color-dark-text: var(--stock-color-dark-1);
+  --stock-color-dark-filled: var(--stock-color-dark-7);
+  --stock-color-dark-filled-hover: var(--stock-color-dark-8);
+  --stock-color-dark-light: rgba(59, 59, 59, 0.15);
+  --stock-color-dark-light-hover: rgba(59, 59, 59, 0.2);
+  --stock-color-dark-light-color: var(--stock-color-dark-1);
+  --stock-color-dark-outline: var(--stock-color-dark-1);
+  --stock-color-dark-outline-hover: rgba(105, 105, 105, 0.05);
+  --stock-color-gray-text: var(--stock-color-gray-5);
+  --stock-color-gray-filled: var(--stock-color-gray-7);
+  --stock-color-gray-filled-hover: var(--stock-color-gray-8);
+  --stock-color-gray-light: rgba(173, 181, 189, 0.15);
+  --stock-color-gray-light-hover: rgba(173, 181, 189, 0.2);
+  --stock-color-gray-light-color: var(--stock-color-gray-2);
+  --stock-color-gray-outline: var(--stock-color-gray-3);
+  --stock-color-gray-outline-hover: rgba(222, 226, 230, 0.05);
+  --stock-color-red-text: #fa5252;
+  --stock-color-red-filled: var(--stock-color-red-7);
+  --stock-color-red-filled-hover: var(--stock-color-red-8);
+  --stock-color-red-light: rgba(255, 107, 107, 0.15);
+  --stock-color-red-light-hover: rgba(255, 107, 107, 0.2);
+  --stock-color-red-light-color: #ff8787;
+  --stock-color-red-outline: #fa5252;
+  --stock-color-red-outline-hover: rgba(255, 168, 168, 0.05);
+  --stock-color-pink-text: var(--stock-color-pink-5);
+  --stock-color-pink-filled: var(--stock-color-pink-7);
+  --stock-color-pink-filled-hover: var(--stock-color-pink-8);
+  --stock-color-pink-light: rgba(240, 101, 149, 0.15);
+  --stock-color-pink-light-hover: rgba(240, 101, 149, 0.2);
+  --stock-color-pink-light-color: var(--stock-color-pink-2);
+  --stock-color-pink-outline: var(--stock-color-pink-3);
+  --stock-color-pink-outline-hover: rgba(250, 162, 193, 0.05);
+  --stock-color-grape-text: var(--stock-color-grape-5);
+  --stock-color-grape-filled: var(--stock-color-grape-7);
+  --stock-color-grape-filled-hover: var(--stock-color-grape-8);
+  --stock-color-grape-light: rgba(204, 93, 232, 0.15);
+  --stock-color-grape-light-hover: rgba(204, 93, 232, 0.2);
+  --stock-color-grape-light-color: var(--stock-color-grape-2);
+  --stock-color-grape-outline: var(--stock-color-grape-3);
+  --stock-color-grape-outline-hover: rgba(229, 153, 247, 0.05);
+  --stock-color-violet-filled: var(--stock-color-violet-7);
+  --stock-color-violet-filled-hover: var(--stock-color-violet-8);
+  --stock-color-violet-light: rgba(132, 94, 247, 0.15);
+  --stock-color-violet-light-hover: rgba(132, 94, 247, 0.2);
+  --stock-color-violet-light-color: var(--stock-color-violet-2);
+  --stock-color-violet-outline: var(--stock-color-violet-3);
+  --stock-color-violet-outline-hover: rgba(177, 151, 252, 0.05);
+  --stock-color-indigo-filled: var(--stock-color-indigo-7);
+  --stock-color-indigo-filled-hover: var(--stock-color-indigo-8);
+  --stock-color-indigo-light: rgba(92, 124, 250, 0.15);
+  --stock-color-indigo-light-hover: rgba(92, 124, 250, 0.2);
+  --stock-color-indigo-light-color: var(--stock-color-indigo-2);
+  --stock-color-indigo-outline: var(--stock-color-indigo-3);
+  --stock-color-indigo-outline-hover: rgba(145, 167, 255, 0.05);
+  --stock-color-blue-text: var(--stock-color-blue-5);
+  --stock-color-blue-filled: var(--stock-color-blue-7);
+  --stock-color-blue-filled-hover: var(--stock-color-blue-8);
+  --stock-color-blue-light: rgba(51, 154, 240, 0.15);
+  --stock-color-blue-light-hover: rgba(51, 154, 240, 0.2);
+  --stock-color-blue-light-color: var(--stock-color-blue-2);
+  --stock-color-blue-outline: var(--stock-color-blue-3);
+  --stock-color-blue-outline-hover: rgba(116, 192, 252, 0.05);
+  --stock-color-cyan-text: var(--stock-color-cyan-5);
+  --stock-color-cyan-filled: var(--stock-color-cyan-7);
+  --stock-color-cyan-filled-hover: var(--stock-color-cyan-8);
+  --stock-color-cyan-light: rgba(34, 184, 207, 0.15);
+  --stock-color-cyan-light-hover: rgba(34, 184, 207, 0.2);
+  --stock-color-cyan-light-color: var(--stock-color-cyan-2);
+  --stock-color-cyan-outline: var(--stock-color-cyan-3);
+  --stock-color-cyan-outline-hover: rgba(102, 217, 232, 0.05);
+  --stock-color-teal-text: var(--stock-color-teal-5);
+  --stock-color-teal-filled: var(--stock-color-teal-7);
+  --stock-color-teal-filled-hover: var(--stock-color-teal-8);
+  --stock-color-teal-light: rgba(20, 184, 166, 0.15);
+  --stock-color-teal-light-hover: rgba(20, 184, 166, 0.2);
+  --stock-color-teal-light-color: var(--stock-color-teal-2);
+  --stock-color-teal-outline: var(--stock-color-teal-3);
+  --stock-color-teal-outline-hover: rgba(94, 234, 212, 0.05);
+  --stock-color-green-text: var(--stock-color-green-5);
+  --stock-color-green-filled: var(--stock-color-green-7);
+  --stock-color-green-filled-hover: var(--stock-color-green-8);
+  --stock-color-green-light: rgba(81, 207, 102, 0.15);
+  --stock-color-green-light-hover: rgba(81, 207, 102, 0.2);
+  --stock-color-green-light-color: var(--stock-color-green-2);
+  --stock-color-green-outline: var(--stock-color-green-3);
+  --stock-color-green-outline-hover: rgba(140, 233, 154, 0.05);
+  --stock-color-lime-text: var(--stock-color-lime-5);
+  --stock-color-lime-filled: var(--stock-color-lime-7);
+  --stock-color-lime-filled-hover: var(--stock-color-lime-8);
+  --stock-color-lime-light: rgba(148, 216, 45, 0.15);
+  --stock-color-lime-light-hover: rgba(148, 216, 45, 0.2);
+  --stock-color-lime-light-color: var(--stock-color-lime-2);
+  --stock-color-lime-outline: var(--stock-color-lime-3);
+  --stock-color-lime-outline-hover: rgba(192, 235, 117, 0.05);
+  --stock-color-yellow-text: var(--stock-color-yellow-5);
+  --stock-color-yellow-filled: var(--stock-color-yellow-7);
+  --stock-color-yellow-filled-hover: var(--stock-color-yellow-8);
+  --stock-color-yellow-light: rgba(252, 196, 25, 0.15);
+  --stock-color-yellow-light-hover: rgba(252, 196, 25, 0.2);
+  --stock-color-yellow-light-color: var(--stock-color-yellow-2);
+  --stock-color-yellow-outline: var(--stock-color-yellow-3);
+  --stock-color-yellow-outline-hover: rgba(255, 224, 102, 0.05);
+  --stock-color-orange-text: var(--stock-color-orange-5);
+  --stock-color-orange-filled: var(--stock-color-orange-7);
+  --stock-color-orange-filled-hover: var(--stock-color-orange-8);
+  --stock-color-orange-light: rgba(255, 146, 43, 0.15);
+  --stock-color-orange-light-hover: rgba(255, 146, 43, 0.2);
+  --stock-color-orange-light-color: var(--stock-color-orange-2);
+  --stock-color-orange-outline: var(--stock-color-orange-3);
+  --stock-color-orange-outline-hover: rgba(255, 192, 120, 0.05);
+  --stock-color-amber-text: var(--stock-color-amber-5);
+  --stock-color-amber-filled: var(--stock-color-amber-7);
+  --stock-color-amber-filled-hover: var(--stock-color-amber-8);
+  --stock-color-amber-light: rgba(247, 176, 39, 0.15);
+  --stock-color-amber-light-hover: rgba(247, 176, 39, 0.2);
+  --stock-color-amber-light-color: var(--stock-color-amber-2);
+  --stock-color-amber-outline: var(--stock-color-amber-3);
+  --stock-color-amber-outline-hover: rgba(252, 211, 77, 0.05);
+  --stock-focus-ring: #0d9488;
+}
+
+:root[data-color-scheme="light"], :host([data-color-scheme="light"]) {
+  --stock-color-error: #dc2626;
+  --stock-color-anchor: var(--stock-color-teal-7);
+  --stock-color-dimmed: var(--stock-color-gray-7);
+  --stock-color-dark-text: var(--stock-color-dark-7);
+  --stock-color-dark-filled: var(--stock-color-dark-7);
+  --stock-color-dark-filled-hover: var(--stock-color-dark-8);
+  --stock-color-dark-light: rgba(36, 36, 36, 0.1);
+  --stock-color-dark-light-hover: rgba(36, 36, 36, 0.12);
+  --stock-color-dark-light-color: var(--stock-color-dark-7);
+  --stock-color-dark-outline: var(--stock-color-dark-7);
+  --stock-color-dark-outline-hover: rgba(36, 36, 36, 0.05);
+  --stock-color-gray-text: var(--stock-color-gray-7);
+  --stock-color-gray-filled: var(--stock-color-gray-7);
+  --stock-color-gray-filled-hover: var(--stock-color-gray-8);
+  --stock-color-gray-light: rgba(73, 80, 87, 0.1);
+  --stock-color-gray-light-hover: rgba(73, 80, 87, 0.12);
+  --stock-color-gray-light-color: var(--stock-color-gray-7);
+  --stock-color-gray-outline: var(--stock-color-gray-7);
+  --stock-color-gray-outline-hover: rgba(73, 80, 87, 0.05);
+  --stock-color-red-text: #dc2626;
+  --stock-color-red-filled: var(--stock-color-red-7);
+  --stock-color-red-filled-hover: var(--stock-color-red-8);
+  --stock-color-red-light: rgba(240, 62, 62, 0.1);
+  --stock-color-red-light-hover: rgba(240, 62, 62, 0.12);
+  --stock-color-red-light-color: #c92a2a;
+  --stock-color-red-outline: #dc2626;
+  --stock-color-red-outline-hover: rgba(240, 62, 62, 0.05);
+  --stock-color-pink-text: var(--stock-color-pink-7);
+  --stock-color-pink-filled: var(--stock-color-pink-7);
+  --stock-color-pink-filled-hover: var(--stock-color-pink-8);
+  --stock-color-pink-light: rgba(214, 51, 108, 0.1);
+  --stock-color-pink-light-hover: rgba(214, 51, 108, 0.12);
+  --stock-color-pink-light-color: var(--stock-color-pink-8);
+  --stock-color-pink-outline: var(--stock-color-pink-7);
+  --stock-color-pink-outline-hover: rgba(214, 51, 108, 0.05);
+  --stock-color-grape-text: var(--stock-color-grape-7);
+  --stock-color-grape-filled: var(--stock-color-grape-7);
+  --stock-color-grape-filled-hover: var(--stock-color-grape-8);
+  --stock-color-grape-light: rgba(174, 62, 201, 0.1);
+  --stock-color-grape-light-hover: rgba(174, 62, 201, 0.12);
+  --stock-color-grape-light-color: var(--stock-color-grape-8);
+  --stock-color-grape-outline: var(--stock-color-grape-7);
+  --stock-color-grape-outline-hover: rgba(174, 62, 201, 0.05);
+  --stock-color-violet-text: var(--stock-color-violet-7);
+  --stock-color-violet-filled: var(--stock-color-violet-7);
+  --stock-color-violet-filled-hover: var(--stock-color-violet-8);
+  --stock-color-violet-light: rgba(112, 72, 232, 0.1);
+  --stock-color-violet-light-hover: rgba(112, 72, 232, 0.12);
+  --stock-color-violet-light-color: var(--stock-color-violet-7);
+  --stock-color-violet-outline: var(--stock-color-violet-7);
+  --stock-color-violet-outline-hover: rgba(112, 72, 232, 0.05);
+  --stock-color-indigo-text: var(--stock-color-indigo-7);
+  --stock-color-indigo-filled: var(--stock-color-indigo-7);
+  --stock-color-indigo-filled-hover: var(--stock-color-indigo-8);
+  --stock-color-indigo-light: rgba(66, 99, 235, 0.1);
+  --stock-color-indigo-light-hover: rgba(66, 99, 235, 0.12);
+  --stock-color-indigo-light-color: var(--stock-color-indigo-8);
+  --stock-color-indigo-outline: var(--stock-color-indigo-7);
+  --stock-color-indigo-outline-hover: rgba(66, 99, 235, 0.05);
+  --stock-color-blue-text: var(--stock-color-blue-8);
+  --stock-color-blue-filled: var(--stock-color-blue-7);
+  --stock-color-blue-filled-hover: var(--stock-color-blue-8);
+  --stock-color-blue-light: rgba(28, 126, 214, 0.1);
+  --stock-color-blue-light-hover: rgba(28, 126, 214, 0.12);
+  --stock-color-blue-outline: var(--stock-color-blue-8);
+  --stock-color-blue-outline-hover: rgba(28, 126, 214, 0.05);
+  --stock-color-cyan-text: var(--stock-color-cyan-9);
+  --stock-color-cyan-filled: var(--stock-color-cyan-7);
+  --stock-color-cyan-filled-hover: var(--stock-color-cyan-8);
+  --stock-color-cyan-light: rgba(16, 152, 173, 0.1);
+  --stock-color-cyan-light-hover: rgba(16, 152, 173, 0.12);
+  --stock-color-cyan-outline: var(--stock-color-cyan-9);
+  --stock-color-cyan-outline-hover: rgba(16, 152, 173, 0.05);
+  --stock-color-teal-text: var(--stock-color-teal-7);
+  --stock-color-teal-filled: var(--stock-color-teal-7);
+  --stock-color-teal-filled-hover: var(--stock-color-teal-8);
+  --stock-color-teal-light: rgba(15, 118, 110, 0.1);
+  --stock-color-teal-light-hover: rgba(15, 118, 110, 0.12);
+  --stock-color-teal-light-color: var(--stock-color-teal-7);
+  --stock-color-teal-outline: var(--stock-color-teal-7);
+  --stock-color-teal-outline-hover: rgba(15, 118, 110, 0.05);
+  --stock-color-green-text: #2a873d;
+  --stock-color-green-filled: var(--stock-color-green-7);
+  --stock-color-green-filled-hover: var(--stock-color-green-8);
+  --stock-color-green-light: rgba(55, 178, 77, 0.1);
+  --stock-color-green-light-hover: rgba(55, 178, 77, 0.12);
+  --stock-color-green-light-color: #287f39;
+  --stock-color-green-outline: #2a873d;
+  --stock-color-green-outline-hover: rgba(55, 178, 77, 0.05);
+  --stock-color-lime-text: #52840c;
+  --stock-color-lime-filled: var(--stock-color-lime-7);
+  --stock-color-lime-filled-hover: var(--stock-color-lime-8);
+  --stock-color-lime-light: rgba(116, 184, 22, 0.1);
+  --stock-color-lime-light-hover: rgba(116, 184, 22, 0.12);
+  --stock-color-lime-light-color: #4e7d0b;
+  --stock-color-lime-outline: #52840c;
+  --stock-color-lime-outline-hover: rgba(116, 184, 22, 0.05);
+  --stock-color-yellow-text: #b75f00;
+  --stock-color-yellow-filled: var(--stock-color-yellow-7);
+  --stock-color-yellow-filled-hover: var(--stock-color-yellow-8);
+  --stock-color-yellow-light: rgba(245, 159, 0, 0.1);
+  --stock-color-yellow-light-hover: rgba(245, 159, 0, 0.12);
+  --stock-color-yellow-light-color: #af5a00;
+  --stock-color-yellow-outline: #b75f00;
+  --stock-color-yellow-outline-hover: rgba(245, 159, 0, 0.05);
+  --stock-color-orange-text: #d3460f;
+  --stock-color-orange-filled: var(--stock-color-orange-7);
+  --stock-color-orange-filled-hover: var(--stock-color-orange-8);
+  --stock-color-orange-light: rgba(247, 103, 7, 0.1);
+  --stock-color-orange-light-hover: rgba(247, 103, 7, 0.12);
+  --stock-color-orange-light-color: #c5420e;
+  --stock-color-orange-outline: #d3460f;
+  --stock-color-orange-outline-hover: rgba(247, 103, 7, 0.05);
+  --stock-color-amber-text: var(--stock-color-amber-8);
+  --stock-color-amber-filled: var(--stock-color-amber-7);
+  --stock-color-amber-filled-hover: var(--stock-color-amber-8);
+  --stock-color-amber-light: rgba(217, 119, 6, 0.1);
+  --stock-color-amber-light-hover: rgba(217, 119, 6, 0.12);
+  --stock-color-amber-light-color: var(--stock-color-amber-8);
+  --stock-color-amber-outline: var(--stock-color-amber-8);
+  --stock-color-amber-outline-hover: rgba(217, 119, 6, 0.05);
+  --stock-focus-ring: #0f766e;
+}
+
+

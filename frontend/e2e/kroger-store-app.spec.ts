@@ -18,12 +18,7 @@ async function waitForStoreAppDialogSettled(page: Page, dialog: ReturnType<Page[
       const header = shared.querySelector("[data-ui~='modal-header']")
       return header instanceof HTMLElement && header.tagName !== 'HEADER'
     }
-    const content = document.querySelector(`.${className} .mantine-Modal-content`)
-    if (!(content instanceof HTMLElement)) return false
-    const header = document.querySelector(`.${className} .mantine-Modal-header`)
-    return getComputedStyle(content).opacity === '1'
-      && header instanceof HTMLElement
-      && header.getAttribute('role') === 'group'
+    return false
   }, modalClass)
 }
 

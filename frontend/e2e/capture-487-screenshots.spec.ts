@@ -97,7 +97,7 @@ for (const shot of shots) {
     await singleHouseholdSession(page, stage.householdName)
     await stubShopping(page)
     await page.addInitScript((scheme) => {
-      window.localStorage.setItem('mantine-color-scheme-value', scheme)
+      window.localStorage.setItem('stockbot-color-scheme', scheme)
     }, shot.scheme)
     if (shot.font125) {
       await page.addInitScript(() => {
@@ -139,7 +139,7 @@ for (const shot of headerShots) {
     await singleHouseholdSession(page, stage.householdName)
     await stubShopping(page)
     await page.addInitScript((scheme) => {
-      window.localStorage.setItem('mantine-color-scheme-value', scheme)
+      window.localStorage.setItem('stockbot-color-scheme', scheme)
     }, shot.scheme)
     if (shot.font125) {
       await page.addInitScript(() => {

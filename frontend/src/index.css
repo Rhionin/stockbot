@@ -25,8 +25,8 @@
 
   font: 15px/1.4 var(--sans);
   /* Follow the app theme. `light dark` would make light-dark() track the OS
-     while Mantine stays on its own scheme, so dark tokens paint on a white page. */
-  color-scheme: var(--mantine-color-scheme, light);
+     while the app stays on its own scheme, so dark tokens paint on a white page. */
+  color-scheme: var(--stock-color-scheme, light);
   color: var(--text);
   background: var(--bg);
   font-synthesis: none;
@@ -55,19 +55,19 @@
 }
 
 /* Headings follow the app theme. The OS media query is the same specificity,
-   so these later rules win once Mantine has set its scheme attribute. */
-[data-mantine-color-scheme='light'] {
+   so these later rules win once the scheme attribute is set. */
+[data-color-scheme='light'] {
   --text-h: #08060d;
 }
 
-[data-mantine-color-scheme='dark'] {
+[data-color-scheme='dark'] {
   --text-h: #f3f4f6;
   --stock-full-ink: #5eead4;
   --stock-low-ink: #fcd34d;
   --stock-out-ink: #fca5a5;
 }
 
-[data-mantine-color-scheme='dark'] .scan-link-offer {
+[data-color-scheme='dark'] .scan-link-offer {
   background: var(--accent-bg);
 }
 
@@ -100,7 +100,7 @@ h2 {
   font-weight: 600;
   /* App scheme, not the OS media query. Otherwise a dark heading paints on a
      light page (and the reverse) when the two schemes disagree. */
-  color: var(--mantine-color-text);
+  color: var(--stock-color-text);
   font-size: 18px;
   line-height: 1.2;
   margin: 0 0 4px;
@@ -150,11 +150,11 @@ code {
 /* The shell main is also a scrollport. On a phone a touch over the queue
    latches onto that outer box, and it has nothing to scroll while the queue
    is the flex child that actually overflows. */
-.app-shell:has(:is(.scan-page, [data-ui~='scan-page'])) > .mantine-AppShell-main {
+.app-shell:has(:is(.scan-page, [data-ui~='scan-page'])) > .app-shell-main {
   overflow: hidden;
 }
 
-/* Mantine buttons set overflow:hidden, which makes each control a scroll
+/* Buttons set overflow:hidden, which makes each control a scroll
    container. A pan that starts on Confirm or the stepper then dies there. */
 .scan-page-queue button {
   overflow: clip;
@@ -191,11 +191,11 @@ code {
 }
 
 :is(.scan-direction-hint--stock_in, [data-ui~='scan-direction-hint--stock_in']) {
-  color: var(--mantine-color-blue-text);
+  color: var(--stock-color-blue-text);
 }
 
 :is(.scan-direction-hint--stock_out, [data-ui~='scan-direction-hint--stock_out']) {
-  color: var(--mantine-color-orange-text);
+  color: var(--stock-color-orange-text);
 }
 
 /* "Mode: stock_…" stays available to queue drivers. It is not a control. */
@@ -263,7 +263,7 @@ code {
 }
 
 :is(.scan-status--off, [data-ui~='scan-status--off']) {
-  color: var(--mantine-color-red-text);
+  color: var(--stock-color-red-text);
 }
 
 /* Device scan alerts. The title and scope use the same label and description
@@ -273,7 +273,7 @@ code {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--mantine-spacing-xs);
+  gap: var(--stock-spacing-xs);
   width: min(100%, 34rem);
   margin: 0;
 }
@@ -281,14 +281,14 @@ code {
 .scan-alert-head {
   position: relative;
   width: 100%;
-  line-height: var(--mantine-line-height);
+  line-height: var(--stock-line-height);
 }
 
 .scan-alert-label {
   display: inline-block;
   max-width: calc(100% - 48px - 16px);
-  color: var(--mantine-color-text);
-  font-size: var(--mantine-font-size-sm);
+  color: var(--stock-color-text);
+  font-size: var(--stock-font-size-sm);
   font-weight: 500;
   overflow-wrap: break-word;
   cursor: pointer;
@@ -297,14 +297,14 @@ code {
 .scan-alert-scope {
   display: block;
   margin: 0;
-  color: var(--mantine-color-dimmed);
-  font-size: var(--mantine-font-size-xs);
+  color: var(--stock-color-dimmed);
+  font-size: var(--stock-font-size-xs);
   line-height: 1.2;
   overflow-wrap: break-word;
 }
 
 .scan-alert-label[data-disabled] {
-  color: var(--mantine-color-disabled-color);
+  color: var(--stock-color-disabled-color);
   cursor: not-allowed;
 }
 
@@ -316,7 +316,7 @@ code {
 
 .scan-alert-switch {
   position: absolute;
-  top: calc((var(--mantine-font-size-md) * var(--mantine-line-height) - 28px) / 2);
+  top: calc((var(--stock-font-size-md) * var(--stock-line-height) - 28px) / 2);
   right: 0;
   width: 48px;
   height: 28px;
@@ -343,7 +343,7 @@ code {
   width: 48px;
   height: 28px;
   border-radius: 999px;
-  background: var(--mantine-color-gray-4);
+  background: var(--stock-color-gray-4);
   position: relative;
 }
 
@@ -369,7 +369,7 @@ code {
 }
 
 .scan-alert-switch input:focus-visible + .scan-alert-switch-track {
-  outline: 2px solid var(--mantine-color-text);
+  outline: 2px solid var(--stock-color-text);
   outline-offset: 3px;
 }
 
@@ -392,11 +392,11 @@ code {
 }
 
 .scan-alert-status--quiet {
-  color: var(--mantine-color-dimmed);
+  color: var(--stock-color-dimmed);
 }
 
 .scan-alert-status--off {
-  color: var(--mantine-color-text);
+  color: var(--stock-color-text);
 }
 
 .scan-alert-status--on {
@@ -404,25 +404,25 @@ code {
 }
 
 .scan-alert-status--problem {
-  color: var(--mantine-color-red-9);
+  color: var(--stock-color-red-9);
 }
 
-[data-mantine-color-scheme='dark'] .scan-alert-status--on {
+[data-color-scheme='dark'] .scan-alert-status--on {
   color: var(--stock-full-ink);
 }
 
-[data-mantine-color-scheme='dark'] .scan-alert-status--problem {
-  color: var(--mantine-color-red-4);
+[data-color-scheme='dark'] .scan-alert-status--problem {
+  color: var(--stock-color-red-4);
 }
 
 .scan-alert-retry {
   margin: 0;
   min-height: 32px;
   padding: 6px 12px;
-  border: 1px solid var(--mantine-color-default-border);
-  border-radius: var(--mantine-radius-sm);
-  background: var(--mantine-color-body);
-  color: var(--mantine-color-text);
+  border: 1px solid var(--stock-color-default-border);
+  border-radius: var(--stock-radius-sm);
+  background: var(--stock-color-body);
+  color: var(--stock-color-text);
   font: inherit;
   font-size: 0.8125rem;
   font-weight: 600;
@@ -431,17 +431,17 @@ code {
 }
 
 .scan-alert-retry:focus-visible {
-  outline: 2px solid var(--mantine-color-text);
+  outline: 2px solid var(--stock-color-text);
   outline-offset: 2px;
 }
 
 @media (hover: hover) {
   .scan-alert-retry:hover {
-    background: var(--mantine-color-gray-0);
+    background: var(--stock-color-gray-0);
   }
 
-  [data-mantine-color-scheme='dark'] .scan-alert-retry:hover {
-    background: var(--mantine-color-dark-6);
+  [data-color-scheme='dark'] .scan-alert-retry:hover {
+    background: var(--stock-color-dark-6);
   }
 }
 
@@ -456,15 +456,15 @@ code {
 }
 
 [data-ui~='scan-view-tabs--stock_in'] {
-  --ui-tab-active-color: var(--mantine-color-blue-9);
-  --ui-tab-active-bg: var(--mantine-color-blue-1);
-  --ui-tab-active-bd: var(--mantine-color-blue-6);
+  --ui-tab-active-color: var(--stock-color-blue-9);
+  --ui-tab-active-bg: var(--stock-color-blue-1);
+  --ui-tab-active-bd: var(--stock-color-blue-6);
 }
 
 [data-ui~='scan-view-tabs--stock_out'] {
-  --ui-tab-active-color: var(--mantine-color-orange-9);
-  --ui-tab-active-bg: var(--mantine-color-orange-1);
-  --ui-tab-active-bd: var(--mantine-color-orange-6);
+  --ui-tab-active-color: var(--stock-color-orange-9);
+  --ui-tab-active-bg: var(--stock-color-orange-1);
+  --ui-tab-active-bd: var(--stock-color-orange-6);
 }
 
 /* A circle badge locks its width to its height and ellipsizes the label, so
@@ -489,15 +489,15 @@ code {
 /* All-commit is the brand teal wash with the same 1px edge as mobile.
    A mixed batch keeps one red alert and puts this line inside it as body text. */
 .scan-page-queue :is(.scan-batch-banner--success, [data-ui~='scan-batch-banner--success']) {
-  padding: 4px var(--mantine-spacing-md);
-  border-radius: var(--mantine-radius-default);
-  background: var(--mantine-color-teal-light);
+  padding: 4px var(--stock-spacing-md);
+  border-radius: var(--stock-radius-default);
+  background: var(--stock-color-teal-light);
   border: 1px solid var(--accent-border);
 }
 
 .scan-page-queue :is(.scan-batch-partial, [data-ui~='scan-batch-partial']) {
   margin: 0;
-  color: var(--mantine-color-text);
+  color: var(--stock-color-text);
   overflow-wrap: anywhere;
 }
 
@@ -529,11 +529,11 @@ code {
   min-width: 0;
 }
 
-.scan-entry-titleline .mantine-Title-root {
+.scan-entry-titleline [data-ui~='scan-entry-title'] {
   flex: 1 1 auto;
   min-width: 0;
-  font-size: 0.92rem;
-  line-height: 1.25;
+  font-size: 0.92rem !important;
+  line-height: 1.25 !important;
 }
 
 .scan-entry-meta {
@@ -581,7 +581,7 @@ code {
 
 .scan-entry-row {
   border: 0;
-  border-bottom: 1px solid var(--mantine-color-default-border);
+  border-bottom: 1px solid var(--stock-color-default-border);
   border-radius: 0;
   background: transparent;
   box-shadow: none;
@@ -638,8 +638,8 @@ code {
   }
 
   .scan-entry-list--flat > .scan-entry-row {
-    border: 1px solid var(--mantine-color-default-border);
-    border-radius: var(--mantine-radius-md);
+    border: 1px solid var(--stock-color-default-border);
+    border-radius: var(--stock-radius-md);
     padding: 8px 10px 10px;
   }
 
@@ -667,18 +667,18 @@ code {
      from shrinking away the queue's overflow. */
   flex: 0 0 auto !important;
   border-left-width: 3px !important;
-  border-left-color: var(--mantine-color-blue-filled) !important;
+  border-left-color: var(--stock-color-blue-filled) !important;
   overflow: clip !important;
   touch-action: pan-y;
 }
 
 :is(.scan-session-card--collapsed, [data-ui~='scan-session-card--collapsed']) {
-  border-left-color: var(--mantine-color-gray-5) !important;
+  border-left-color: var(--stock-color-gray-5) !important;
 }
 
 :is(.scan-session-card--flagged, [data-ui~='scan-session-card--flagged']) {
-  border-left-color: var(--mantine-color-red-filled) !important;
-  background: var(--mantine-color-red-light) !important;
+  border-left-color: var(--stock-color-red-filled) !important;
+  background: var(--stock-color-red-light) !important;
 }
 
 .scan-session-toggle {
@@ -699,7 +699,7 @@ code {
 }
 
 :is(.scan-session-card--expanded, [data-ui~='scan-session-card--expanded']) .scan-session-toggle {
-  border-bottom: 1px solid var(--mantine-color-default-border);
+  border-bottom: 1px solid var(--stock-color-default-border);
 }
 
 .scan-session-toggle:focus-visible {
@@ -716,13 +716,13 @@ code {
 
 .scan-session-time {
   font-weight: 650;
-  color: var(--mantine-color-text);
+  color: var(--stock-color-text);
   line-height: 1.3;
 }
 
 .scan-session-meta {
-  color: var(--mantine-color-dimmed);
-  font-size: var(--mantine-font-size-xs);
+  color: var(--stock-color-dimmed);
+  font-size: var(--stock-font-size-xs);
   line-height: 1.3;
 }
 
@@ -731,8 +731,8 @@ code {
   width: 8px;
   height: 8px;
   margin-right: 4px;
-  border-right: 2px solid var(--mantine-color-dimmed);
-  border-bottom: 2px solid var(--mantine-color-dimmed);
+  border-right: 2px solid var(--stock-color-dimmed);
+  border-bottom: 2px solid var(--stock-color-dimmed);
   transform: rotate(-45deg);
 }
 
@@ -815,7 +815,7 @@ code {
   font-weight: 500;
   line-height: 1;
   font-family: inherit;
-  color: var(--mantine-color-text);
+  color: var(--stock-color-text);
   background: transparent;
   border: 0;
   border-radius: 8px;
@@ -824,7 +824,7 @@ code {
 }
 
 .scan-entry-stepper-btn:hover:not(:disabled) {
-  background-color: var(--mantine-color-default-hover);
+  background-color: var(--stock-color-default-hover);
 }
 
 .scan-entry-stepper-btn:disabled {
@@ -873,8 +873,8 @@ code {
   gap: 0 8px;
   width: max-content;
   max-width: 100%;
-  color: var(--mantine-color-dimmed);
-  font-size: var(--mantine-font-size-xs);
+  color: var(--stock-color-dimmed);
+  font-size: var(--stock-font-size-xs);
 }
 
 .scan-entry-add-expiry,
@@ -885,9 +885,9 @@ code {
   padding: 0 2px;
   border: 0;
   background: transparent;
-  color: var(--mantine-color-dimmed);
+  color: var(--stock-color-dimmed);
   font-family: inherit;
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--stock-font-size-xs);
   font-weight: 400;
   line-height: 1.2;
   cursor: pointer;
@@ -896,7 +896,7 @@ code {
 .scan-entry-add-expiry:hover,
 .scan-entry-expiry-action:hover,
 .scan-entry-more:hover {
-  color: var(--mantine-color-text);
+  color: var(--stock-color-text);
 }
 
 .scan-entry-add-expiry:focus-visible,
@@ -919,7 +919,7 @@ code {
 
 .scan-link-offer-title {
   margin: 0;
-  color: var(--mantine-color-text);
+  color: var(--stock-color-text);
   font-size: 0.92rem;
   font-weight: 650;
   line-height: 1.3;
@@ -962,8 +962,8 @@ code {
 .scan-link-offer-copy {
   margin: 2px 0 8px;
   max-width: 62ch;
-  color: var(--mantine-color-dimmed);
-  font-size: var(--mantine-font-size-xs);
+  color: var(--stock-color-dimmed);
+  font-size: var(--stock-font-size-xs);
   line-height: 1.4;
 }
 
@@ -1000,10 +1000,6 @@ code {
   align-items: flex-start;
   gap: 6px;
   margin-top: 8px;
-}
-
-.scan-link-new .mantine-TextInput-root {
-  align-self: stretch;
 }
 
 /* iOS sizes a <video> from its intrinsic frame and ignores max-height, which
@@ -1144,7 +1140,7 @@ code {
   --scan-nothing-border: #b45309;
 }
 
-[data-mantine-color-scheme='dark'] {
+[data-color-scheme='dark'] {
   --scan-nothing-wash: #2c2116;
   --scan-nothing-ink: #fde68a;
   --scan-nothing-border: #fbbf24;
@@ -1205,7 +1201,7 @@ code {
 
 .scan-nothing-body {
   margin: 2px 0 0;
-  color: var(--mantine-color-text);
+  color: var(--stock-color-text);
   font-size: 0.875rem;
   line-height: 1.45;
 }
@@ -1241,7 +1237,7 @@ code {
   gap: 6px;
   margin: 0;
   color: var(--scan-nothing-ink);
-  font-size: var(--mantine-font-size-sm);
+  font-size: var(--stock-font-size-sm);
   font-weight: 650;
   line-height: 1.35;
 }
@@ -1269,12 +1265,4 @@ code {
   }
 }
 
-.mantine-focus-auto:focus-visible,
-.mantine-focus-always:focus-visible {
-  outline-color: var(--stock-focus-ring);
-}
 
-[data-mantine-color-scheme='dark'] .mantine-Input-input:focus,
-[data-mantine-color-scheme='dark'] .mantine-NumberInput-input:focus {
-  border-color: var(--stock-focus-ring);
-}

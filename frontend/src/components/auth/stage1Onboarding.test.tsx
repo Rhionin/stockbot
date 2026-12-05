@@ -1,5 +1,4 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { InviteAcceptPage } from './InviteAcceptPage';
@@ -38,7 +37,7 @@ describe('setup, invites, and import', () => {
       if (url === '/api/config') return Promise.resolve(json({ live: 'sse', minClientVersion: { expo: '1' }, appBaseUrl: 'https://app.example' }));
       return Promise.reject(new Error(url));
     }));
-    render(<MantineProvider><SetupPage /></MantineProvider>);
+    render(<SetupPage />);
     fireEvent.change(screen.getByLabelText(/^Setup code/), { target: { value: 'setup-code' } });
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Ada' } });
     fireEvent.change(screen.getByLabelText(/^Email/), { target: { value: 'ada@example.com' } });
@@ -56,7 +55,7 @@ describe('setup, invites, and import', () => {
       if (url === '/api/config') return Promise.reject(new Error('offline'));
       return Promise.reject(new Error(url));
     }));
-    render(<MantineProvider><SetupPage /></MantineProvider>);
+    render(<SetupPage />);
     fireEvent.change(screen.getByLabelText(/^Setup code/), { target: { value: 'setup-code' } });
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Ada' } });
     fireEvent.change(screen.getByLabelText(/^Email/), { target: { value: 'ada@example.com' } });
@@ -93,14 +92,12 @@ describe('setup, invites, and import', () => {
       return Promise.reject(new Error(url));
     }));
     render(
-      <MantineProvider>
-        <MemoryRouter initialEntries={['/invite/start-code']}>
-          <Routes>
-            <Route path="/invite/:code" element={<InviteAcceptPage />} />
-            <Route path="/" element={<h1>Home</h1>} />
-          </Routes>
-        </MemoryRouter>
-      </MantineProvider>,
+      <MemoryRouter initialEntries={['/invite/start-code']}>
+        <Routes>
+          <Route path="/invite/:code" element={<InviteAcceptPage />} />
+          <Route path="/" element={<h1>Home</h1>} />
+        </Routes>
+      </MemoryRouter>,
     );
     expect(await screen.findByRole('heading', { name: 'Start a household' })).toBeVisible();
     for (const label of PM_HOUSEHOLD_RESTOCK_LABELS) {
@@ -145,11 +142,9 @@ describe('setup, invites, and import', () => {
     }));
     const onAccepted = vi.fn();
     render(
-      <MantineProvider>
-        <MemoryRouter>
-          <InviteAcceptPage code="start-2" signedIn onAccepted={onAccepted} />
-        </MemoryRouter>
-      </MantineProvider>,
+      <MemoryRouter>
+        <InviteAcceptPage code="start-2" signedIn onAccepted={onAccepted} />
+      </MemoryRouter>,
     );
     expect(await screen.findByRole('heading', { name: 'Start a household' })).toBeVisible();
     for (const label of PM_HOUSEHOLD_RESTOCK_LABELS) {
@@ -179,13 +174,11 @@ describe('setup, invites, and import', () => {
       return Promise.reject(new Error(url));
     }));
     render(
-      <MantineProvider env="test">
-        <MemoryRouter>
-          <HouseholdSessionContext.Provider value={{ required: true, logout: vi.fn(), auth: owner, replaceAuth: vi.fn() }}>
-            <HouseholdPage />
-          </HouseholdSessionContext.Provider>
-        </MemoryRouter>
-      </MantineProvider>,
+      <MemoryRouter>
+        <HouseholdSessionContext.Provider value={{ required: true, logout: vi.fn(), auth: owner, replaceAuth: vi.fn() }}>
+          <HouseholdPage />
+        </HouseholdSessionContext.Provider>
+      </MemoryRouter>,
     );
     expect(await screen.findByRole('button', { name: 'Export household' })).toBeVisible();
     const file = new File([JSON.stringify({ schemaVersion: 1, importId: 'imp-1' })], 'pantry.json', { type: 'application/json' });

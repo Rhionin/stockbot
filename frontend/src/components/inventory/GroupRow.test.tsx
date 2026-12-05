@@ -1,5 +1,4 @@
 import { render, screen } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { b4A11y, b4Label, b5A11y, b5Label } from '../groups/groupGoalCopy';
@@ -37,7 +36,7 @@ function rowWithGoalWarning(goalWarning: NonNullable<ShelfGroupRow['goalWarning'
 
 function mount(row: ShelfGroupRow) {
   render(
-    <MantineProvider env="test">
+    <>
       <MemoryRouter>
         <GroupRow
           row={row}
@@ -48,7 +47,7 @@ function mount(row: ShelfGroupRow) {
           onChanged={vi.fn()}
         />
       </MemoryRouter>
-    </MantineProvider>,
+    </>,
   );
 }
 

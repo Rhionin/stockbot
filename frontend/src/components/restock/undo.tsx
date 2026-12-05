@@ -1,11 +1,11 @@
-import { Button } from '@stockbot/ui/primitives';
-import { notifications } from '@mantine/notifications';
+import { Button, hideToast, showToast } from '@stockbot/ui/primitives';
+import type { ThemeColor } from '@stockbot/ui/theme/themeVars';
 
 export interface UndoToast {
   title?: string;
   detail: string;
   onUndo?: () => void;
-  color?: string;
+  color?: ThemeColor;
   id?: string;
   autoClose?: number | false;
 }
@@ -16,7 +16,7 @@ const CLEARANCE_VAR = '--scan-toast-clearance';
 let clearanceObserver: ResizeObserver | undefined;
 
 const visibleToasts = (): HTMLElement[] =>
-  [...document.querySelectorAll<HTMLElement>('.restock-toast')].filter((toast) => {
+  [...document.querySelectorAll<HTMLElement>("[data-ui~='restock-toast']")].filter((toast) => {
     const box = toast.getBoundingClientRect();
     return box.width > 0 && box.height > 0;
   });
@@ -57,18 +57,12 @@ export function showUndo(
     : titleOrToast;
   const id = toast.id ?? `restock-${Date.now()}-${toastSerial}`;
   toastSerial += 1;
-  notifications.show({
+  showToast({
     id,
     title: toast.title,
     autoClose: toast.autoClose === undefined ? 5000 : toast.autoClose,
     color: toast.color ?? 'teal',
-    classNames: {
-      root: 'restock-toast',
-      body: 'restock-toast-body',
-      title: 'restock-toast-title',
-      description: 'restock-toast-description',
-      closeButton: 'restock-toast-close',
-    },
+    webHook: 'restock-toast',
     onOpen: () => applyToastClearance(),
     onClose: () => {
       window.setTimeout(applyToastClearance, 300);
@@ -81,7 +75,7 @@ export function showUndo(
             variant="subtle"
             size="compact-sm"
             onPress={() => {
-              notifications.hide(id);
+              hideToast(id);
               toast.onUndo?.();
             }}
           >
@@ -96,5 +90,5 @@ export function showUndo(
 
 export function dismissUndo(id: string): void {
   if (id === '') return;
-  notifications.hide(id);
+  hideToast(id);
 }

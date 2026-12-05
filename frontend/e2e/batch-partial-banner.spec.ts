@@ -176,7 +176,7 @@ const expectSuccessBanner = async (page: Page, line: string) => {
     probe.remove()
     return style.borderTopWidth === '1px' && style.borderTopStyle === 'solid' && style.borderTopColor === expected
   })).toBe(true)
-  await expect(page.locator('.restock-toast').filter({ hasText: line })).toHaveCount(0)
+  await expect(page.locator("[data-ui~='restock-toast']").filter({ hasText: line })).toHaveCount(0)
   await fitsInViewport(banner)
 }
 
@@ -189,7 +189,7 @@ const expectFailureWithPartial = async (page: Page, line: string, head = fallbac
   await expect(partial).toHaveText(line)
   await expect(partial).not.toHaveAttribute('role', 'alert')
   await expect(page.locator("[data-ui~='scan-batch-banner--success']")).toHaveCount(0)
-  await expect(page.locator('.restock-toast').filter({ hasText: line })).toHaveCount(0)
+  await expect(page.locator("[data-ui~='restock-toast']").filter({ hasText: line })).toHaveCount(0)
   await expect.poll(() => page.evaluate(({ sentence, headText }) => {
     const alert = document.querySelector("[data-ui~='scan-batch-banner']:not([data-ui~='scan-batch-banner--success'])")
     const note = alert?.querySelector('.scan-batch-partial')
@@ -408,7 +408,7 @@ test('a successful confirm clears the busy banner', async ({ page, request }) =>
       await expect(page.getByText(busySentence)).toHaveCount(0)
       await expect(page.getByRole('article', { name: `Scan ${waiting.barcode}`, exact: true })).toBeVisible()
       if (shotDir !== undefined) {
-        await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-mantine-color-scheme'))).toBe(scheme)
+        await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-color-scheme'))).toBe(scheme)
         await saveShot(page, `${shotDir}/single_confirm_390_${scheme}.png`)
       }
     } finally {
@@ -438,7 +438,7 @@ test.describe('batch banner screenshots', () => {
         const one = await seedStockOuts(page, request, [
           { barcode: `${prefix}01`, name: 'Tortilla chips' },
         ])
-        await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-mantine-color-scheme'))).toBe(scheme)
+        await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-color-scheme'))).toBe(scheme)
         const oneScan = one[0]
         if (oneScan === undefined) throw new Error('missing one-partial scan')
         await confirmBatch(page, one, (ids) => ({

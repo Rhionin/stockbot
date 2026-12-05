@@ -110,12 +110,12 @@ async function openShoppingToolbar(
   scheme: 'light' | 'dark',
 ) {
   await page.addInitScript((value) => {
-    window.localStorage.setItem('mantine-color-scheme-value', value)
+    window.localStorage.setItem('stockbot-color-scheme', value)
   }, scheme)
   await installRootFontPercent(page, fontPercent)
   await page.setViewportSize({ width: viewportWidth, height: 844 })
   await page.goto('/shopping')
-  await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-mantine-color-scheme'))).toBe(scheme)
+  await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-color-scheme'))).toBe(scheme)
   if (fontPercent !== 100) {
     await assertRootFontSizePx(page, expectedRootFontPx(fontPercent))
   } else {
@@ -210,7 +210,7 @@ async function assertShortHouseholdHugsText(page: Page, householdName: string) {
   const metrics = await page.evaluate(() => {
     const switchButton = document.querySelector('.app-header .household-switch-name') as HTMLElement | null
     const text = document.querySelector('.app-header .household-switch-name-text') as HTMLElement | null
-    const wordmark = document.querySelector('.app-header-wordmark') as HTMLElement | null
+    const wordmark = document.querySelector("[data-ui~='app-header-wordmark']") as HTMLElement | null
     if (!switchButton || !text || !wordmark) return null
     const buttonStyle = getComputedStyle(switchButton)
     const textStyle = getComputedStyle(text)
@@ -268,12 +268,12 @@ async function openSingleHouseholdHeader(
   }, { times: Number.POSITIVE_INFINITY })
   await stubShopping(page, 'Kroger')
   await page.addInitScript((value) => {
-    window.localStorage.setItem('mantine-color-scheme-value', value)
+    window.localStorage.setItem('stockbot-color-scheme', value)
   }, scheme)
   await installRootFontPercent(page, fontPercent)
   await page.setViewportSize({ width: viewportWidth, height: 844 })
   await page.goto('/shopping')
-  await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-mantine-color-scheme'))).toBe(scheme)
+  await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-color-scheme'))).toBe(scheme)
   if (fontPercent !== 100) {
     await assertRootFontSizePx(page, expectedRootFontPx(fontPercent))
   } else {
@@ -401,11 +401,11 @@ for (const { scheme, fontPercent } of [
     await stubShopping(page, 'Kroger')
     if (fontPercent === 100) {
       await page.addInitScript((value) => {
-        window.localStorage.setItem('mantine-color-scheme-value', value)
+        window.localStorage.setItem('stockbot-color-scheme', value)
       }, scheme)
       await page.setViewportSize({ width: 320, height: 844 })
       await page.goto('/shopping')
-      await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-mantine-color-scheme'))).toBe(scheme)
+      await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-color-scheme'))).toBe(scheme)
       await assertRootFontSizePx(page, ROOT_FONT_PX_AT_100)
     } else {
       await openShoppingToolbar(page, 320, fontPercent, scheme)
@@ -497,11 +497,11 @@ for (const scheme of ['light', 'dark'] as const) {
       canManage: true,
     })
     await page.addInitScript((value) => {
-      window.localStorage.setItem('mantine-color-scheme-value', value)
+      window.localStorage.setItem('stockbot-color-scheme', value)
     }, scheme)
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/household')
-    await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-mantine-color-scheme'))).toBe(scheme)
+    await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-color-scheme'))).toBe(scheme)
     await assertTouchTargetSize(page.getByRole('button', { name: krogerAppCopy.rowSetUp }))
     await page.getByRole('button', { name: krogerAppCopy.rowSetUp }).click()
     const dialog = page.getByRole('dialog', { name: krogerAppCopy.title })

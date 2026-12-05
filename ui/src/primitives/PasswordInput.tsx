@@ -61,11 +61,11 @@ export function PasswordInput({ size = 'sm', touch, disabled, autoComplete = 'of
             borderWidth: theme.rem(1),
             borderStyle: 'solid',
             borderColor: 'transparent',
-            borderRadius: theme.length('--mantine-radius-default'),
-            backgroundColor: pressed || hovered ? theme.color('--mantine-color-gray-light-hover') : 'transparent',
+            borderRadius: theme.length('--stock-radius-default'),
+            backgroundColor: pressed || hovered ? theme.color('--stock-color-gray-light-hover') : 'transparent',
           })}
         >
-          <VisibilityIcon reveal={visible} size={theme.rem(ICON[size])} color={theme.color('--mantine-color-gray-light-color')} />
+          <VisibilityIcon reveal={visible} size={theme.rem(ICON[size])} color={theme.color('--stock-color-gray-light-color')} />
         </Pressable>
       )}
     />

@@ -68,7 +68,7 @@ export function ActionIcon({
     else if (ref) (ref as { current: unknown }).current = node;
   }, [ref]);
   const box = typeof size === 'number' ? theme.px(size) : theme.rem(SIZE[size]);
-  const ink = disabled ? theme.color('--mantine-color-disabled-color') : theme.override('--ui-action-icon-color', colors.color);
+  const ink = disabled ? theme.color('--stock-color-disabled-color') : theme.override('--ui-action-icon-color', colors.color);
   return (
     <Pressable
       ref={setRef}
@@ -92,12 +92,12 @@ export function ActionIcon({
           height: box,
           minWidth: box,
           minHeight: box,
-          borderRadius: theme.length('--mantine-radius-default'),
+          borderRadius: theme.length('--stock-radius-default'),
           borderWidth: theme.rem(1),
           borderStyle: 'solid',
           borderColor: disabled ? 'transparent' : colors.border,
           backgroundColor: disabled
-            ? theme.color('--mantine-color-disabled')
+            ? theme.color('--stock-color-disabled')
             : hovered || pressed ? colors.hover : theme.override('--ui-action-icon-bg', colors.background),
           transform: !disabled && pressed && Platform.OS === 'web' ? [{ translateY: theme.rem(1) }] : undefined,
         },

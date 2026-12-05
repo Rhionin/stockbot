@@ -1,5 +1,4 @@
 import { render, screen } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { describe, expect, it } from 'vitest';
 import type { RestockItem } from '../../restock/types';
 import { plainCopy } from '../../restock/copy';
@@ -28,7 +27,7 @@ const item: RestockItem = {
 
 describe('TargetCard', () => {
   it('names the category that set the target', () => {
-    render(<MantineProvider><TargetCard item={item} onEdit={() => {}} /></MantineProvider>);
+    render(<TargetCard item={item} onEdit={() => {}} />);
     expect(screen.getByText('Snacks & sweets')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Set for this item' })).toBeInTheDocument();
     expect(screen.getByText('2 mo')).toBeInTheDocument();

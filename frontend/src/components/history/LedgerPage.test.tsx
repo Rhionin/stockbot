@@ -1,5 +1,4 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nth } from '@stockbot/shared/indexed';
@@ -73,11 +72,9 @@ const filtered = (filter?: { direction?: string; q?: string }): HistoryLedger =>
 };
 
 const renderLedger = () => render(
-  <MantineProvider env="test">
-    <MemoryRouter>
-      <LedgerPage />
-    </MemoryRouter>
-  </MantineProvider>,
+  <MemoryRouter>
+    <LedgerPage />
+  </MemoryRouter>,
 );
 
 describe('LedgerPage', () => {

@@ -90,10 +90,10 @@ async function stubShopping(page: Page) {
 
 async function openThemed(page: Page, path: string, scheme: 'light' | 'dark') {
   await page.addInitScript((value) => {
-    window.localStorage.setItem('mantine-color-scheme-value', value)
+    window.localStorage.setItem('stockbot-color-scheme', value)
   }, scheme)
   await page.goto(path)
-  await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-mantine-color-scheme'))).toBe(scheme)
+  await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-color-scheme'))).toBe(scheme)
 }
 
 async function expectFilledPrimaryButton(page: Page, name: string | RegExp) {
@@ -110,7 +110,7 @@ async function expectFilledPrimaryButton(page: Page, name: string | RegExp) {
 async function expectTealFilledToken(page: Page) {
   const filled = await page.evaluate(() => {
     const root = getComputedStyle(document.documentElement)
-    return root.getPropertyValue('--mantine-color-teal-filled').trim()
+    return root.getPropertyValue('--stock-color-teal-filled').trim()
   })
   expect(filled.toLowerCase()).toBe(TEAL_700)
 }

@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { ScanQueuePage } from './ScanQueuePage';
 import { openScanAlert } from './browserScanAlert';
 import { setBackgroundAlerts } from './pushAlerts';
@@ -60,7 +59,7 @@ describe('ScanQueuePage scan alerts', () => {
       throw new Error(`Unexpected request: ${url}`);
     });
 
-    render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+    render(<ScanQueuePage />);
     expect(await screen.findByRole('textbox', { name: 'Barcode scanner input' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Notify me about scans' })).not.toBeInTheDocument();
     expect(screen.queryByRole('switch', { name: 'Scan alerts on this device' })).not.toBeInTheDocument();
@@ -91,7 +90,7 @@ describe('ScanQueuePage scan alerts', () => {
     });
 
     openScanAlert('stock_out');
-    render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+    render(<ScanQueuePage />);
 
     expect(await screen.findByRole('tab', { name: /^Stock out/ })).toHaveAttribute('aria-selected', 'true');
     await waitFor(() => expect(modePosts).toEqual(['stock_out']));
@@ -122,7 +121,7 @@ describe('ScanQueuePage scan alerts', () => {
       throw new Error(`Unexpected request: ${url}`);
     });
 
-    render(<MantineProvider><ScanQueuePage /></MantineProvider>);
+    render(<ScanQueuePage />);
 
     expect(await screen.findByRole('tab', { name: /^Stock out/ })).toHaveAttribute('aria-selected', 'true');
     await waitFor(() => expect(modePosts).toEqual(['stock_out']));

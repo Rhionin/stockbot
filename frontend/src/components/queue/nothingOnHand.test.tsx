@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ToastHost, cleanToasts } from '@stockbot/ui/primitives';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
-import { notifications, Notifications } from '@mantine/notifications';
 import { BATCH_FAILURE_FALLBACK, BUSY_SENTENCE, NOTHING_ON_HAND_TITLE, NO_SPACE_SENTENCE, OFFLINE_SENTENCE } from '@stockbot/shared/contract';
 import { ScanQueuePage } from './ScanQueuePage';
 import type { ScanEntry } from '@stockbot/shared/types';
@@ -207,10 +206,10 @@ const renderQueue = (harness: QueueHarness) => {
   });
   vi.stubGlobal('fetch', fetchMock);
   render(
-    <MantineProvider>
-      <Notifications />
+    <>
+      <ToastHost />
       <ScanQueuePage />
-    </MantineProvider>,
+    </>,
   );
   return { commits, batches, batchBodies, patches, releaseInventory, fetchMock };
 };
@@ -233,7 +232,7 @@ const unresolved = scan({ id: 'scan-open', barcode: '444', productId: null, prod
 
 describe('nothing on hand queue', () => {
   beforeEach(() => {
-    notifications.clean();
+    cleanToasts();
     FakeEventSource.instances = [];
     vi.stubGlobal('EventSource', FakeEventSource);
   });
@@ -432,7 +431,7 @@ describe('nothing on hand queue', () => {
     expect(amber).toHaveFocus();
     expect(within(amber).getByText(NOTHING_ON_HAND_TITLE)).toHaveAttribute('role', 'status');
     expect(within(amber).queryByRole('alert')).not.toBeInTheDocument();
-    expect(document.querySelector('.restock-toast')).toBeNull();
+    expect(document.querySelector("[data-ui~='restock-toast']")).toBeNull();
     expect(within(amber).getByRole('button', { name: 'Increase unit count' })).toBeEnabled();
     expect(within(amber).getByRole('button', { name: 'Decrease unit count' })).toBeDisabled();
     expect(within(amber).getByRole('textbox', { name: 'Unit count' })).toBeEnabled();
@@ -1071,7 +1070,7 @@ describe('nothing on hand queue', () => {
     expect((await screen.findByText(BUSY_SENTENCE)).closest(":is(.scan-batch-banner, [data-ui~='scan-batch-banner'])")).not.toBeNull();
     fireEvent.click(within(screen.getByRole('article', { name: 'Scan 555' })).getByRole('button', { name: 'Confirm' }));
     await waitFor(() => expect(commits).toContain('scan-busy-fail'));
-    expect(document.querySelector('.restock-toast')).toBeNull();
+    expect(document.querySelector("[data-ui~='restock-toast']")).toBeNull();
     expect(screen.getAllByText(BUSY_SENTENCE)).toHaveLength(1);
     expect(document.querySelector(":is(.scan-batch-banner, [data-ui~='scan-batch-banner'])")?.textContent).toContain(BUSY_SENTENCE);
     expect(screen.getByRole('article', { name: 'Scan 555' })).toBeInTheDocument();
@@ -1108,7 +1107,7 @@ describe('nothing on hand queue', () => {
     expect((await screen.findByText(NO_SPACE_SENTENCE)).closest(":is(.scan-batch-banner, [data-ui~='scan-batch-banner'])")).not.toBeNull();
     fireEvent.click(within(screen.getByRole('article', { name: 'Scan 555' })).getByRole('button', { name: 'Confirm' }));
     await waitFor(() => expect(commits).toContain('scan-nospace-fail'));
-    expect(document.querySelector('.restock-toast')).toBeNull();
+    expect(document.querySelector("[data-ui~='restock-toast']")).toBeNull();
     expect(screen.getAllByText(NO_SPACE_SENTENCE)).toHaveLength(1);
     expect(document.querySelector(":is(.scan-batch-banner, [data-ui~='scan-batch-banner'])")?.textContent).toContain(NO_SPACE_SENTENCE);
     expect(screen.getByRole('article', { name: 'Scan 555' })).toBeInTheDocument();
@@ -1204,7 +1203,7 @@ describe('nothing on hand queue', () => {
       return;
     }
     await waitFor(() => expect(commits.filter((commit) => commit === id)).toHaveLength(2));
-    expect(document.querySelector('.restock-toast')).toBeNull();
+    expect(document.querySelector("[data-ui~='restock-toast']")).toBeNull();
     expect(screen.getAllByText(banner)).toHaveLength(1);
     expect(document.querySelector(":is(.scan-batch-banner, [data-ui~='scan-batch-banner'])")?.textContent).toContain(banner);
     expect(within(screen.getByRole('article', { name: 'Scan 555' })).queryByText(banner)).not.toBeInTheDocument();
@@ -1229,7 +1228,7 @@ describe('nothing on hand queue', () => {
     const card = await screen.findByRole('article', { name: 'Scan 555' });
     fireEvent.click(within(card).getByRole('button', { name: 'Confirm' }));
     await waitFor(() => expect(commits).toContain(id));
-    expect(document.querySelector('.restock-toast')).toBeNull();
+    expect(document.querySelector("[data-ui~='restock-toast']")).toBeNull();
     expect(screen.getAllByText(sentence)).toHaveLength(1);
     expect(document.querySelector(":is(.scan-batch-banner, [data-ui~='scan-batch-banner'])")?.textContent).toContain(sentence);
     expect(within(screen.getByRole('article', { name: 'Scan 555' })).queryByText(sentence)).not.toBeInTheDocument();
@@ -1252,7 +1251,7 @@ describe('nothing on hand queue', () => {
     const card = await screen.findByRole('article', { name: 'Scan 555' });
     fireEvent.click(within(card).getByRole('button', { name: 'Remove' }));
     await waitFor(() => expect(patches.map((patch) => patch.id)).toContain(id));
-    expect(document.querySelector('.restock-toast')).toBeNull();
+    expect(document.querySelector("[data-ui~='restock-toast']")).toBeNull();
     expect(screen.getAllByText(sentence)).toHaveLength(1);
     expect(document.querySelector(":is(.scan-batch-banner, [data-ui~='scan-batch-banner'])")?.textContent).toContain(sentence);
     expect(within(screen.getByRole('article', { name: 'Scan 555' })).queryByRole('alert')).not.toBeInTheDocument();
@@ -1298,7 +1297,7 @@ describe('nothing on hand queue', () => {
     expect(document.querySelector(":is(.scan-batch-banner, [data-ui~='scan-batch-banner'])")).toBeNull();
     fireEvent.click(within(screen.getByRole('article', { name: 'Scan 777' })).getByRole('button', { name: 'Confirm' }));
     await waitFor(() => expect(commits).toContain(id));
-    expect(document.querySelector('.restock-toast')).toBeNull();
+    expect(document.querySelector("[data-ui~='restock-toast']")).toBeNull();
     expect(screen.queryByText('confirmed.', { exact: false })).not.toBeInTheDocument();
     expect(screen.getAllByText(sentence)).toHaveLength(1);
     expect(document.querySelector(":is(.scan-batch-banner, [data-ui~='scan-batch-banner'])")?.textContent?.replace(/\s+/g, ' ').trim()).toBe(sentence);
@@ -1337,7 +1336,7 @@ describe('nothing on hand queue', () => {
     expect(within(screen.getByRole('article', { name: 'Scan 666' })).getByText('Which item is this?')).toBeInTheDocument();
     fireEvent.click(within(screen.getByRole('article', { name: 'Scan 666' })).getByRole('button', { name: 'Confirm' }));
     await waitFor(() => expect(commits).toContain('scan-busy-fail'));
-    expect(document.querySelector('.restock-toast')).toBeNull();
+    expect(document.querySelector("[data-ui~='restock-toast']")).toBeNull();
     expect(screen.queryByText(BUSY_SENTENCE)).not.toBeInTheDocument();
     expect(screen.getAllByText(banner)).toHaveLength(1);
     expect(document.querySelector(":is(.scan-batch-banner, [data-ui~='scan-batch-banner'])")?.textContent?.replace(/\s+/g, ' ').trim()).toBe(banner);
@@ -1378,7 +1377,7 @@ describe('nothing on hand queue', () => {
     expect(within(screen.getByRole('article', { name: 'Scan 666' })).getByText('Which item is this?')).toBeInTheDocument();
     fireEvent.click(within(screen.getByRole('article', { name: 'Scan 666' })).getByRole('button', { name: 'Confirm' }));
     await waitFor(() => expect(commits).toContain('scan-nospace-fail'));
-    expect(document.querySelector('.restock-toast')).toBeNull();
+    expect(document.querySelector("[data-ui~='restock-toast']")).toBeNull();
     expect(screen.queryByText(NO_SPACE_SENTENCE)).not.toBeInTheDocument();
     expect(screen.getAllByText(banner)).toHaveLength(1);
     expect(document.querySelector(":is(.scan-batch-banner, [data-ui~='scan-batch-banner'])")?.textContent?.replace(/\s+/g, ' ').trim()).toBe(banner);

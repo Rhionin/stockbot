@@ -7,7 +7,7 @@ export type Spacing = SizeKey | number;
 export function spacing(theme: Theme, value: Spacing | undefined): number | undefined {
   if (value === undefined) return undefined;
   if (typeof value === 'number') return value === 0 ? 0 : theme.rem(value);
-  if ((SIZE_KEYS as readonly string[]).includes(value)) return theme.length(`--mantine-spacing-${value}`);
+  if ((SIZE_KEYS as readonly string[]).includes(value)) return theme.length(`--stock-spacing-${value}`);
   return undefined;
 }
 

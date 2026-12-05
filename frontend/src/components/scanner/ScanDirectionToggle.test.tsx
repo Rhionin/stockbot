@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { useRef } from 'react';
 import { ScanDirectionToggle, type ScanDirectionToggleHandle } from './ScanDirectionToggle';
 
@@ -22,9 +21,7 @@ function ToggleHarness({ onDirectionChange }: { onDirectionChange: (direction: s
 
 function renderToggle(onDirectionChange: (direction: string | null) => void) {
   return render(
-    <MantineProvider>
-      <ToggleHarness onDirectionChange={onDirectionChange} />
-    </MantineProvider>,
+    <ToggleHarness onDirectionChange={onDirectionChange} />,
   );
 }
 

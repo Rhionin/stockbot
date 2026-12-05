@@ -1,6 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
-import { Notifications, notifications } from '@mantine/notifications';
+import { ToastHost, cleanToasts } from '@stockbot/ui/primitives';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import type { InventoryItem, Product, ProductGroup } from '@stockbot/shared/types';
@@ -78,8 +77,8 @@ const renderDetail = (
   return render(
     // env="test" disables Popover hideDetached. Mantine 8+ turns that on,
     // and jsdom elements have no box, so the rule sheet's options never open.
-    <MantineProvider env="test">
-      <Notifications />
+<>
+      <ToastHost />
       <ListViewProvider>
         <MemoryRouter initialEntries={['/groups/g1']}>
           <Routes>
@@ -88,7 +87,7 @@ const renderDetail = (
           </Routes>
         </MemoryRouter>
       </ListViewProvider>
-    </MantineProvider>,
+    </>,
   );
 };
 
@@ -622,7 +621,7 @@ describe('GroupDetailPage', () => {
   });
 
   it('deletes the group, shows a toast, and returns to grouped inventory', async () => {
-    notifications.clean();
+    cleanToasts();
     const current: ProductGroup = {
       ...baseGroup(),
       name: 'Pasta Sauce',
@@ -643,7 +642,7 @@ describe('GroupDetailPage', () => {
 
     expect(await screen.findByText('Inventory?filter=groups')).toBeInTheDocument();
     expect(await screen.findByText('Deleted Pasta Sauce. Items stay in inventory.')).toBeInTheDocument();
-    notifications.clean();
+    cleanToasts();
   });
 
   it('keeps the delete dialog open on failure, allows retry, and navigates after success', async () => {

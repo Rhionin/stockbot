@@ -10,14 +10,14 @@ export function Fieldset({ legend, children, padding, webHook }: FieldsetProps) 
   const theme = useTheme();
   const box: CSSProperties = {
     minWidth: 0,
-    padding: padding === undefined ? 'var(--mantine-spacing-xs) var(--mantine-spacing-lg) var(--mantine-spacing-lg)' : spacing(theme, padding),
+    padding: padding === undefined ? 'var(--stock-spacing-xs) var(--stock-spacing-lg) var(--stock-spacing-lg)' : spacing(theme, padding),
     border: `${theme.rem(1) as unknown as string} solid var(--ui-fieldset-border)`,
-    borderRadius: 'var(--mantine-radius-default)',
+    borderRadius: 'var(--stock-radius-default)',
     background: 'var(--ui-fieldset-bg)',
   };
   const caption: CSSProperties = {
-    fontSize: 'var(--mantine-font-size-sm)',
-    color: 'var(--mantine-color-text)',
+    fontSize: 'var(--stock-font-size-sm)',
+    color: 'var(--stock-color-text)',
   };
   return (
     <fieldset data-ui={['fieldset', webHook].filter(Boolean).join(' ')} style={box}>

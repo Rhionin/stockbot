@@ -124,5 +124,5 @@ export function writeListView(view: ListViewSnapshot | null) {
 
 export function inventoryScroller(): HTMLElement | null {
   if (typeof document === 'undefined') return null;
-  return document.querySelector('.app-shell > .mantine-AppShell-main');
+  return document.querySelector('.app-shell > .app-shell-main');
 }

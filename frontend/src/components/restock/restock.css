@@ -1,14 +1,14 @@
 .restock-settings h2 {
-  color: var(--mantine-color-text);
+  color: var(--stock-color-text);
 }
 
 .restock-target,
 .restock-card {
-  border: 1px solid var(--mantine-color-default-border);
+  border: 1px solid var(--stock-color-default-border);
   border-radius: 6px;
   padding: 12px;
-  background: var(--mantine-color-body);
-  color: var(--mantine-color-text);
+  background: var(--stock-color-body);
+  color: var(--stock-color-text);
 }
 
 .restock-kicker {
@@ -16,7 +16,7 @@
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--mantine-color-gray-7);
+  color: var(--stock-color-gray-7);
 }
 
 .restock-value {
@@ -28,7 +28,7 @@
 
 .restock-unit {
   font-weight: 500;
-  color: var(--mantine-color-gray-7);
+  color: var(--stock-color-gray-7);
   font-size: 15px;
 }
 
@@ -38,11 +38,11 @@
   gap: 6px;
   font-size: 14px;
   margin-top: 4px;
-  color: var(--mantine-color-gray-7);
+  color: var(--stock-color-gray-7);
 }
 
 .restock-source b {
-  color: var(--mantine-color-dark-9);
+  color: var(--stock-color-dark-9);
   font-weight: 600;
 }
 
@@ -50,12 +50,12 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  border: 2px solid var(--mantine-color-teal-6);
+  border: 2px solid var(--stock-color-teal-6);
   flex: none;
 }
 
 .restock-dot.is-solid {
-  background: var(--mantine-color-teal-6);
+  background: var(--stock-color-teal-6);
 }
 
 .restock-chain {
@@ -63,7 +63,7 @@
   margin-top: 10px;
   border-radius: 4px;
   overflow: hidden;
-  border: 1px solid var(--mantine-color-gray-2);
+  border: 1px solid var(--stock-color-gray-2);
 }
 
 .restock-cell {
@@ -71,7 +71,7 @@
   min-width: 0;
   padding: 6px 8px;
   background: #fafbfc;
-  border-right: 1px solid var(--mantine-color-gray-2);
+  border-right: 1px solid var(--stock-color-gray-2);
 }
 
 .restock-cell:last-child {
@@ -80,25 +80,25 @@
 
 .restock-cell .k {
   font-size: 12px;
-  color: var(--mantine-color-gray-7);
+  color: var(--stock-color-gray-7);
   font-weight: 600;
 }
 
 .restock-cell .v {
   font-size: 13px;
-  color: var(--mantine-color-gray-7);
+  color: var(--stock-color-gray-7);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .restock-cell.is-win {
-  background: var(--mantine-color-teal-0);
-  box-shadow: inset 0 -2px 0 var(--mantine-color-teal-6);
+  background: var(--stock-color-teal-0);
+  box-shadow: inset 0 -2px 0 var(--stock-color-teal-6);
 }
 
 .restock-cell.is-win .v {
-  color: var(--mantine-color-teal-9);
+  color: var(--stock-color-teal-9);
   font-weight: 650;
 }
 
@@ -120,19 +120,19 @@
   gap: 4px;
   font-size: 12px;
   font-weight: 600;
-  color: var(--mantine-color-gray-7);
+  color: var(--stock-color-gray-7);
 }
 
 .restock-quiet.is-own {
-  color: var(--mantine-color-teal-9);
+  color: var(--stock-color-teal-9);
 }
 
-:where([data-mantine-color-scheme='dark']) .restock-quiet {
-  color: var(--mantine-color-gray-3);
+:where([data-color-scheme='dark']) .restock-quiet {
+  color: var(--stock-color-gray-3);
 }
 
-:where([data-mantine-color-scheme='dark']) .restock-quiet.is-own {
-  color: var(--mantine-color-teal-4);
+:where([data-color-scheme='dark']) .restock-quiet.is-own {
+  color: var(--stock-color-teal-4);
 }
 
 .restock-order {
@@ -142,21 +142,21 @@
   flex-wrap: wrap;
   margin-top: 8px;
   font-size: 13px;
-  color: var(--mantine-color-gray-7);
+  color: var(--stock-color-gray-7);
 }
 
 .restock-order span {
   padding: 2px 8px;
   border-radius: 999px;
-  background: var(--mantine-color-gray-1);
-  color: var(--mantine-color-dark-9);
+  background: var(--stock-color-gray-1);
+  color: var(--stock-color-dark-9);
   font-weight: 600;
   font-size: 12px;
 }
 
 .restock-order span.is-here {
-  background: var(--mantine-color-teal-0);
-  color: var(--mantine-color-teal-9);
+  background: var(--stock-color-teal-0);
+  color: var(--stock-color-teal-9);
 }
 
 .restock-row {
@@ -164,7 +164,7 @@
   align-items: center;
   gap: 10px;
   padding: 10px 0;
-  border-bottom: 1px solid var(--mantine-color-gray-2);
+  border-bottom: 1px solid var(--stock-color-gray-2);
 }
 
 .restock-row .name {
@@ -179,20 +179,20 @@
 
 .restock-row .name a,
 .restock-row .name a:visited {
-  color: var(--mantine-color-teal-8);
+  color: var(--stock-color-teal-8);
   text-decoration: underline;
   text-underline-offset: 0.16em;
 }
 
 .restock-stop-after,
 [data-ui~='restock-stop-after'] {
-  color: var(--mantine-color-text);
+  color: var(--stock-color-text);
 }
 
 .restock-row .name span,
 .restock-row .meta {
   font-size: 13px;
-  color: var(--mantine-color-gray-7);
+  color: var(--stock-color-gray-7);
 }
 
 .restock-row .value {
@@ -204,13 +204,13 @@
 .restock-row .value span {
   display: block;
   font-size: 12px;
-  color: var(--mantine-color-gray-7);
+  color: var(--stock-color-gray-7);
 }
 
 .restock-suggest {
   border-radius: 6px;
-  background: var(--mantine-color-teal-0);
-  color: var(--mantine-color-teal-9);
+  background: var(--stock-color-teal-0);
+  color: var(--stock-color-teal-9);
   padding: 12px;
   display: flex;
   gap: 10px;
@@ -219,41 +219,10 @@
 
 .restock-note {
   font-size: 13px;
-  color: var(--mantine-color-gray-7);
-  background: var(--mantine-color-gray-1);
+  color: var(--stock-color-gray-7);
+  background: var(--stock-color-gray-1);
   border-radius: 4px;
   padding: 8px 10px;
-}
-
-/* Keep the 440px toast, and never wider than the viewport minus both side margins. */
-.mantine-Notifications-root {
-  box-sizing: border-box;
-  max-width: min(var(--notifications-container-width), calc(100vw - var(--mantine-spacing-md) * 2));
-}
-
-.mantine-Notifications-root > * {
-  max-width: 100%;
-  min-width: 0;
-}
-
-.restock-toast {
-  box-sizing: border-box;
-  width: 100%;
-  max-width: 100%;
-  min-width: 0;
-  border-left: 4px solid var(--notification-color, var(--mantine-color-teal-6));
-}
-
-.restock-toast-body {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.restock-toast-title,
-.restock-toast-description {
-  overflow: visible;
-  white-space: normal;
-  text-overflow: unset;
 }
 
 .restock-toast-message {
@@ -272,92 +241,88 @@
   overflow-wrap: anywhere;
 }
 
-.restock-toast-close {
-  flex: none;
+:where([data-color-scheme='dark']) .restock-target,
+:where([data-color-scheme='dark']) .restock-card,
+:where([data-color-scheme='dark']) .restock-suggest,
+:where([data-color-scheme='dark']) .restock-note {
+  background: var(--stock-color-dark-6);
+  color: var(--stock-color-gray-1);
+  border-color: var(--stock-color-dark-4);
 }
 
-:where([data-mantine-color-scheme='dark']) .restock-target,
-:where([data-mantine-color-scheme='dark']) .restock-card,
-:where([data-mantine-color-scheme='dark']) .restock-suggest,
-:where([data-mantine-color-scheme='dark']) .restock-note {
-  background: var(--mantine-color-dark-6);
-  color: var(--mantine-color-gray-1);
-  border-color: var(--mantine-color-dark-4);
+:where([data-color-scheme='dark']) .restock-kicker,
+:where([data-color-scheme='dark']) .restock-unit,
+:where([data-color-scheme='dark']) .restock-source,
+:where([data-color-scheme='dark']) .restock-cell .k,
+:where([data-color-scheme='dark']) .restock-cell .v,
+:where([data-color-scheme='dark']) .restock-row .name span,
+:where([data-color-scheme='dark']) .restock-row .meta,
+:where([data-color-scheme='dark']) .restock-row .value span {
+  color: var(--stock-color-gray-4);
 }
 
-:where([data-mantine-color-scheme='dark']) .restock-kicker,
-:where([data-mantine-color-scheme='dark']) .restock-unit,
-:where([data-mantine-color-scheme='dark']) .restock-source,
-:where([data-mantine-color-scheme='dark']) .restock-cell .k,
-:where([data-mantine-color-scheme='dark']) .restock-cell .v,
-:where([data-mantine-color-scheme='dark']) .restock-row .name span,
-:where([data-mantine-color-scheme='dark']) .restock-row .meta,
-:where([data-mantine-color-scheme='dark']) .restock-row .value span {
-  color: var(--mantine-color-gray-4);
+:where([data-color-scheme='dark']) .restock-source b,
+:where([data-color-scheme='dark']) .restock-value,
+:where([data-color-scheme='dark']) .restock-row .name b {
+  color: var(--stock-color-gray-0);
 }
 
-:where([data-mantine-color-scheme='dark']) .restock-source b,
-:where([data-mantine-color-scheme='dark']) .restock-value,
-:where([data-mantine-color-scheme='dark']) .restock-row .name b {
-  color: var(--mantine-color-gray-0);
+:where([data-color-scheme='dark']) .restock-row .name a,
+:where([data-color-scheme='dark']) .restock-row .name a:visited {
+  color: var(--stock-color-teal-4);
 }
 
-:where([data-mantine-color-scheme='dark']) .restock-row .name a,
-:where([data-mantine-color-scheme='dark']) .restock-row .name a:visited {
-  color: var(--mantine-color-teal-4);
+:where([data-color-scheme='dark']) .restock-cell {
+  background: var(--stock-color-dark-7);
+  border-color: var(--stock-color-dark-4);
 }
 
-:where([data-mantine-color-scheme='dark']) .restock-cell {
-  background: var(--mantine-color-dark-7);
-  border-color: var(--mantine-color-dark-4);
+:where([data-color-scheme='dark']) .restock-cell.is-win {
+  background: var(--stock-color-dark-5);
 }
 
-:where([data-mantine-color-scheme='dark']) .restock-cell.is-win {
-  background: var(--mantine-color-dark-5);
+:where([data-color-scheme='dark']) .restock-cell.is-win .v,
+:where([data-color-scheme='dark']) .restock-quiet.is-own,
+:where([data-color-scheme='dark']) .restock-order span.is-here {
+  color: var(--stock-color-teal-2);
 }
 
-:where([data-mantine-color-scheme='dark']) .restock-cell.is-win .v,
-:where([data-mantine-color-scheme='dark']) .restock-quiet.is-own,
-:where([data-mantine-color-scheme='dark']) .restock-order span.is-here {
-  color: var(--mantine-color-teal-2);
+:where([data-color-scheme='dark']) .restock-order span {
+  background: var(--stock-color-dark-5);
+  color: var(--stock-color-gray-1);
 }
 
-:where([data-mantine-color-scheme='dark']) .restock-order span {
-  background: var(--mantine-color-dark-5);
-  color: var(--mantine-color-gray-1);
-}
-
-:where([data-mantine-color-scheme='dark']) .restock-order span.is-here {
-  background: var(--mantine-color-teal-9);
+:where([data-color-scheme='dark']) .restock-order span.is-here {
+  background: var(--stock-color-teal-9);
 }
 
 /* Restock buttons are teal ink on a teal wash, through the shared button's override variables. */
 :is(.restock-target, .restock-settings, .restock-card) [data-ui-variant='subtle'] {
-  --ui-button-color: var(--mantine-color-teal-9);
+  --ui-button-color: var(--stock-color-teal-9);
 }
 
 :is(.restock-target, .restock-settings, .restock-card) [data-ui-variant='light'],
 .restock-suggest [data-ui-variant='filled'] {
-  --ui-button-color: var(--mantine-color-teal-9);
-  --ui-button-bg: var(--mantine-color-teal-0);
-  --ui-button-hover: var(--mantine-color-teal-1);
+  --ui-button-color: var(--stock-color-teal-9);
+  --ui-button-bg: var(--stock-color-teal-0);
+  --ui-button-hover: var(--stock-color-teal-1);
 }
 
-:where([data-mantine-color-scheme='dark']) :is(.restock-target, .restock-settings, .restock-card) [data-ui-variant='subtle'] {
-  --ui-button-color: var(--mantine-color-teal-2);
+:where([data-color-scheme='dark']) :is(.restock-target, .restock-settings, .restock-card) [data-ui-variant='subtle'] {
+  --ui-button-color: var(--stock-color-teal-2);
 }
 
-:where([data-mantine-color-scheme='dark']) :is(.restock-target, .restock-settings, .restock-card) [data-ui-variant='light'],
-:where([data-mantine-color-scheme='dark']) .restock-suggest [data-ui-variant='filled'] {
-  --ui-button-color: var(--mantine-color-gray-0);
-  --ui-button-bg: var(--mantine-color-teal-9);
-  --ui-button-hover: var(--mantine-color-teal-8);
+:where([data-color-scheme='dark']) :is(.restock-target, .restock-settings, .restock-card) [data-ui-variant='light'],
+:where([data-color-scheme='dark']) .restock-suggest [data-ui-variant='filled'] {
+  --ui-button-color: var(--stock-color-gray-0);
+  --ui-button-bg: var(--stock-color-teal-9);
+  --ui-button-hover: var(--stock-color-teal-8);
 }
 
 .restock-card [role='checkbox'] {
-  --ui-checkbox-bd: var(--mantine-color-gray-7);
+  --ui-checkbox-bd: var(--stock-color-gray-7);
 }
 
-:where([data-mantine-color-scheme='dark']) .restock-card [role='checkbox'] {
-  --ui-checkbox-bd: var(--mantine-color-gray-3);
+:where([data-color-scheme='dark']) .restock-card [role='checkbox'] {
+  --ui-checkbox-bd: var(--stock-color-gray-3);
 }

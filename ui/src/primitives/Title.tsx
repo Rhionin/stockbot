@@ -47,10 +47,10 @@ export function Title({
   const fontSize = fz !== undefined
     ? theme.rem(fz)
     : size === undefined || size.startsWith('h')
-      ? theme.length(`--mantine-h${scale}-font-size`)
-      : theme.length(`--mantine-font-size-${size as SizeKey}`);
+      ? theme.length(`--stock-h${scale}-font-size`)
+      : theme.length(`--stock-font-size-${size as SizeKey}`);
   // index.css colors every h2 with the app text color; other levels inherit.
-  const color = c !== undefined ? textColor(theme, c) : order === 2 ? theme.color('--mantine-color-text') : theme.inheritedColor;
+  const color = c !== undefined ? textColor(theme, c) : order === 2 ? theme.color('--stock-color-text') : theme.inheritedColor;
   return (
     <NativeText
       ref={node}
@@ -63,8 +63,8 @@ export function Title({
         headingBase,
         {
           fontSize,
-          lineHeight: lh !== undefined ? theme.multiple(lh, fontSize) : theme.lineHeight(`--mantine-h${scale}-line-height`, fontSize),
-          fontWeight: String(theme.number(`--mantine-h${scale}-font-weight`)) as TextStyle['fontWeight'],
+          lineHeight: lh !== undefined ? theme.multiple(lh, fontSize) : theme.lineHeight(`--stock-h${scale}-line-height`, fontSize),
+          fontWeight: String(theme.number(`--stock-h${scale}-font-weight`)) as TextStyle['fontWeight'],
           color,
           textAlign: ta,
           margin: 0,
@@ -80,6 +80,6 @@ export function Title({
 
 const headingBase = webStyle({
   display: 'block',
-  fontFamily: 'var(--mantine-font-family-headings)',
+  fontFamily: 'var(--stock-font-family-headings)',
   whiteSpace: 'normal',
 });

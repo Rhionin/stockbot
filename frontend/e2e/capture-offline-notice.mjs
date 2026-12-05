@@ -213,7 +213,7 @@ async function captureWeb(browser) {
     const page = await context.newPage();
     await page.goto(webURL);
     await page.waitForFunction(
-      (scheme) => document.documentElement.getAttribute('data-mantine-color-scheme') === scheme,
+      (scheme) => document.documentElement.getAttribute('data-color-scheme') === scheme,
       shot.scheme,
     );
     const mode = page.getByRole('alert').filter({ hasText: /^Mode: stock_(in|out)/ });
@@ -239,7 +239,7 @@ async function captureWeb(browser) {
       throw new Error(`queue banner is not below the tabs: ${JSON.stringify({ bannerBox, tabBox, titleBox })}`);
     }
     if (await page.getByText('Failed to fetch').count()) throw new Error('raw fetch text is visible');
-    if (await page.locator('.restock-toast').count()) throw new Error('offline notice used a toast');
+    if (await page.locator("[data-ui~='restock-toast']").count()) throw new Error('offline notice used a toast');
     await page.screenshot({ path: join(shotDir, shot.file) });
     console.log('saved', shot.file);
 
@@ -256,7 +256,7 @@ async function captureWeb(browser) {
       await page.reload();
       await page.getByRole('heading', { name: 'Inventory' }).waitFor({ state: 'visible' });
       await page.getByText(sentence).waitFor({ state: 'hidden' });
-      await page.locator('.restock-toast').waitFor({ state: 'detached' });
+      await page.locator("[data-ui~='restock-toast']").waitFor({ state: 'detached' });
       await page.waitForTimeout(400);
       await page.screenshot({ path: join(shotDir, shot.cleared) });
       console.log('saved', shot.cleared);
@@ -355,7 +355,7 @@ async function captureWebBusy(browser) {
   if (!bannerBox || !tabBox || bannerBox.top < tabBox.bottom - 1) {
     throw new Error('busy banner is not below the tabs');
   }
-  if (await page.locator('.restock-toast').count()) throw new Error('busy notice used a toast');
+  if (await page.locator("[data-ui~='restock-toast']").count()) throw new Error('busy notice used a toast');
   await page.screenshot({ path: join(shotDir, 'web_busy_queue_390_light.png') });
   console.log('saved web_busy_queue_390_light.png');
   await context.close();

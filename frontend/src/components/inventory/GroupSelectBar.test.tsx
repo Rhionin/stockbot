@@ -1,5 +1,4 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { describe, expect, it, vi } from 'vitest';
 import type { ProductGroup } from '@stockbot/shared/types';
 import { goalTarget, syntheticGroup } from '../groups/syntheticGroup';
@@ -34,13 +33,11 @@ describe('GroupSelectBar', () => {
     }));
 
     render(
-      <MantineProvider>
-        <GroupSelectBar
-          productIds={['glacier']}
-          groups={[group({ target: goalTarget({ kind: 'months', value: 6, unit: 'months', status: 'ok' }) })]}
-          onDone={() => {}}
-        />
-      </MantineProvider>,
+      <GroupSelectBar
+        productIds={['glacier']}
+        groups={[group({ target: goalTarget({ kind: 'months', value: 6, unit: 'months', status: 'ok' }) })]}
+        onDone={() => {}}
+      />,
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Add to group' }));
@@ -64,9 +61,7 @@ describe('GroupSelectBar', () => {
     }));
 
     render(
-      <MantineProvider>
-        <GroupSelectBar productIds={['glacier']} groups={[]} onDone={() => {}} />
-      </MantineProvider>,
+      <GroupSelectBar productIds={['glacier']} groups={[]} onDone={() => {}} />,
     );
 
     fireEvent.change(screen.getByLabelText('New group'), { target: { value: 'Drinks' } });

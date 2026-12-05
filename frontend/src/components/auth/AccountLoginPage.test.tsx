@@ -1,5 +1,4 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { describe, expect, it, vi } from 'vitest';
 import { PASSWORD_TOO_SHORT, SETUP_PATH } from '@stockbot/shared/contract';
 import { AccountLoginPage } from './AccountLoginPage';
@@ -44,9 +43,7 @@ describe('AccountLoginPage', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
     render(
-      <MantineProvider>
-        <HouseholdGate><h1>Inside</h1></HouseholdGate>
-      </MantineProvider>,
+      <HouseholdGate><h1>Inside</h1></HouseholdGate>,
     );
     expect(await screen.findByRole('link', { name: 'Set up Stockbot' })).toHaveAttribute('href', SETUP_PATH);
     expect(document.body.textContent).not.toMatch(/pi:8080/);
@@ -70,9 +67,7 @@ describe('AccountLoginPage', () => {
       return Promise.reject(new Error(url));
     }));
     render(
-      <MantineProvider>
-        <AccountLoginPage onSignedIn={vi.fn()} />
-      </MantineProvider>,
+      <AccountLoginPage onSignedIn={vi.fn()} />,
     );
     fireEvent.change(screen.getByLabelText(/^Email/), { target: { value: 'ada@example.com' } });
     fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: 'long-password' } });

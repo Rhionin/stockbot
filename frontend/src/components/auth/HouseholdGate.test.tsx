@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OFFLINE_SENTENCE, SESSION_EXPIRED_SENTENCE, notifyApiSuccess } from '@stockbot/shared/contract';
 import { listProducts } from '../../api/client';
@@ -36,11 +35,9 @@ const accountSession = {
 };
 
 const renderGate = () => render(
-  <MantineProvider>
-    <HouseholdGate>
-      <h1>Scan Queue</h1>
-    </HouseholdGate>
-  </MantineProvider>,
+  <HouseholdGate>
+    <h1>Scan Queue</h1>
+  </HouseholdGate>,
 );
 
 describe('HouseholdGate', () => {
@@ -239,11 +236,9 @@ describe('HouseholdGate', () => {
       return Promise.resolve(json([]));
     }));
     render(
-      <MantineProvider>
-        <HouseholdGate>
-          <button type="button" onClick={() => { void listProducts().catch(() => undefined); }}>Load products</button>
-        </HouseholdGate>
-      </MantineProvider>,
+      <HouseholdGate>
+        <button type="button" onClick={() => { void listProducts().catch(() => undefined); }}>Load products</button>
+      </HouseholdGate>,
     );
     await screen.findByRole('button', { name: 'Load products' });
     await act(async () => { await Promise.resolve(); });

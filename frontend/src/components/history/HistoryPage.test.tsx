@@ -1,5 +1,4 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api/client';
@@ -66,14 +65,12 @@ vi.mock('../../api/client', async (importOriginal) => {
 });
 
 const renderHistory = (path = '/inventory/item-1/history') => render(
-  <MantineProvider env="test">
-    <MemoryRouter initialEntries={[path]}>
-      <Routes>
-        <Route path="/inventory/:itemId/history" element={<HistoryPage />} />
-        <Route path="/groups/:groupId/history" element={<HistoryPage />} />
-      </Routes>
-    </MemoryRouter>
-  </MantineProvider>,
+  <MemoryRouter initialEntries={[path]}>
+    <Routes>
+      <Route path="/inventory/:itemId/history" element={<HistoryPage />} />
+      <Route path="/groups/:groupId/history" element={<HistoryPage />} />
+    </Routes>
+  </MemoryRouter>,
 );
 
 describe('HistoryPage', () => {
@@ -94,7 +91,7 @@ describe('HistoryPage', () => {
       direction: index < 7 ? 'out' as const : 'in' as const,
     }));
     getItemHistory.mockResolvedValue({ ...view, moves });
-    render(<MantineProvider env="test"><MemoryRouter><HistoryPage inlineItemId="item-1" /></MemoryRouter></MantineProvider>);
+    render(<><MemoryRouter><HistoryPage inlineItemId="item-1" /></MemoryRouter></>);
 
     await screen.findByText('Used 1');
     expect(screen.getAllByRole('listitem')).toHaveLength(5);
@@ -109,9 +106,9 @@ describe('HistoryPage', () => {
 
   it('uses Back to dismiss an inline correction before the pane', async () => {
     function Back() { const navigate = useNavigate(); return <button onClick={() => void navigate(-1)}>Browser Back</button>; }
-    render(<MantineProvider env="test"><MemoryRouter initialEntries={['/history', { pathname: '/history', search: '?item=item-1', state: { fromList: true } }]} initialIndex={1}>
+    render(<><MemoryRouter initialEntries={['/history', { pathname: '/history', search: '?item=item-1', state: { fromList: true } }]} initialIndex={1}>
       <PaneHost><Back /><HistoryPage inlineItemId="item-1" /></PaneHost>
-    </MemoryRouter></MantineProvider>);
+    </MemoryRouter></>);
     await screen.findByText('Used 1');
     fireEvent.click(screen.getByRole('button', { name: /Actions for Used 1/ }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Change quantity' }));

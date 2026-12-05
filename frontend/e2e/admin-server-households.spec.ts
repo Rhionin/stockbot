@@ -2,16 +2,15 @@ import { expect, test, type Locator, type Page, type TestInfo } from '@playwrigh
 import { assertSectionsWithinViewport, assertVisibleControlsWithinViewport } from './helpers'
 import { install, resetStage, stage } from './householdStageFixtures'
 
-// The invite page renders the shared controls and the Households page still
-// renders Mantine's. These selectors name each control's parts in either one.
-const PASSWORD_FIELD = ":is(.mantine-PasswordInput-input, [data-ui~='password-field'])"
+// Selectors for the shared controls' parts.
+const PASSWORD_FIELD = "[data-ui~='password-field']"
 const PASSWORD_TOGGLE = "[aria-label='Toggle password visibility']"
-const RADIO_ROOT = ":is(.mantine-Radio-root, [data-ui~='radio-root'])"
-const RADIO_BODY = ":is(.mantine-Radio-body, [data-ui~='radio-row'])"
-const RADIO_CIRCLE = ":is(.mantine-Radio-inner, [role='radio'])"
-const RADIO_LABEL = ":is(.mantine-Radio-label, [data-ui~='radio-label'])"
+const RADIO_ROOT = "[data-ui~='radio-root']"
+const RADIO_BODY = "[data-ui~='radio-row']"
+const RADIO_CIRCLE = "[role='radio']"
+const RADIO_LABEL = "[data-ui~='radio-label']"
 const RADIO_INPUT = ":is(input[type='radio'], [role='radio'])"
-const RADIO_GROUP = ":is(.mantine-RadioGroup-root, [data-ui~='radio-group'])"
+const RADIO_GROUP = "[data-ui~='radio-group']"
 
 
 const MIN_TOUCH_TARGET_CSS_PX = 44
@@ -54,7 +53,7 @@ async function blurActiveElement(page: Page) {
 
 async function assertDocumentAndMainNoHorizontalScroll(page: Page) {
   await expect(page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).resolves.toBe(true)
-  await expect(page.locator('main.mantine-AppShell-main').evaluate((el) => el.scrollWidth <= el.clientWidth)).resolves.toBe(true)
+  await expect(page.locator("main[data-ui~='app-shell-main']").evaluate((el) => el.scrollWidth <= el.clientWidth)).resolves.toBe(true)
 }
 
 const PM_HOUSEHOLD_RESTOCK_LABELS = [
@@ -331,15 +330,15 @@ async function assertNoHorizontalScroll(page: Page) {
     return root.scrollWidth <= root.clientWidth
   })).resolves.toBe(true)
   await expect(page.locator('[data-ui~="households-admin-page"]').evaluate((el) => el.scrollWidth <= el.clientWidth)).resolves.toBe(true)
-  // The AppShell main is the real horizontal scroll container (.app-shell clips overflow on html).
-  await expect(page.locator('main.mantine-AppShell-main').evaluate((el) => el.scrollWidth <= el.clientWidth)).resolves.toBe(true)
+  // The app shell main is the real horizontal scroll container (.app-shell clips overflow on html).
+  await expect(page.locator("main[data-ui~='app-shell-main']").evaluate((el) => el.scrollWidth <= el.clientWidth)).resolves.toBe(true)
 }
 
 async function assertAdminLayoutWithinViewport(page: Page) {
   await assertNoHorizontalScroll(page)
   await assertSectionsWithinViewport(page, [
     '.app-header',
-    'main.mantine-AppShell-main',
+    "main[data-ui~='app-shell-main']",
     '[data-testid="operator-households-section"]',
   ])
   await assertVisibleControlsWithinViewport(page)

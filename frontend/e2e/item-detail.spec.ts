@@ -42,7 +42,7 @@ async function seedShelf(request: APIRequestContext) {
 }
 
 async function scroller(page: Page) {
-  return page.locator('.app-shell > .mantine-AppShell-main')
+  return page.locator('.app-shell > .app-shell-main')
 }
 
 async function scrollTop(page: Page) {
@@ -51,8 +51,8 @@ async function scrollTop(page: Page) {
 
 async function setScheme(page: Page, scheme: 'light' | 'dark') {
   await page.evaluate((value) => {
-    window.localStorage.setItem('mantine-color-scheme-value', value)
-    document.documentElement.setAttribute('data-mantine-color-scheme', value)
+    window.localStorage.setItem('stockbot-color-scheme', value)
+    document.documentElement.setAttribute('data-color-scheme', value)
   }, scheme)
   await page.reload()
 }
@@ -73,7 +73,7 @@ test.describe.serial('item detail sheet and list view', () => {
     const minTarget = 43.99
     const assertModalBelowHeader = async () => {
       const cleared = await page.evaluate(() => {
-        const header = document.querySelector('.app-shell > .mantine-AppShell-header')
+        const header = document.querySelector('.app-shell > .app-shell-header')
         const content = document.querySelector('[data-ui~="restock-target-editor"][data-ui~="modal"]')
         if (!(header instanceof HTMLElement) || !(content instanceof HTMLElement)) return false
         return content.getBoundingClientRect().top >= header.getBoundingClientRect().bottom - 1
@@ -147,7 +147,7 @@ test.describe.serial('item detail sheet and list view', () => {
     }
     const assertModalBelowHeader = async () => {
       const cleared = await page.evaluate(() => {
-        const header = document.querySelector('.app-shell > .mantine-AppShell-header')
+        const header = document.querySelector('.app-shell > .app-shell-header')
         const content =
           document.querySelector('[data-ui~="restock-target-editor"][data-ui~="modal"]')
           ?? document.querySelector('[data-ui~="restock-target-editor"][data-ui~="drawer"]')

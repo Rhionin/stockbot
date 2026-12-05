@@ -1,5 +1,4 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getSession, resetStage1Client } from '../../api/client';
@@ -106,11 +105,11 @@ describe('ShoppingListPage restock editor', () => {
     vi.stubGlobal('fetch', fetchMock);
     await getSession();
     render(
-      <MantineProvider env="test">
+      <>
         <MemoryRouter>
           <ShoppingListPage />
         </MemoryRouter>
-      </MantineProvider>,
+      </>,
     );
     fireEvent.click(await screen.findByRole('button', { name: 'Actions for Green Tea' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Change target…' }));

@@ -102,7 +102,7 @@ function PaneHostSession({ children, showPane }: { children: ReactNode; showPane
       const pane = document.querySelector<HTMLElement>('.item-detail');
       const scroller = pathname === '/' ? document.querySelector<HTMLElement>('.scan-page-queue') : inventoryScroller();
       if (!row || !pane || !scroller) return;
-      const headerBottom = document.querySelector<HTMLElement>('.mantine-AppShell-header')?.getBoundingClientRect().bottom ?? 112;
+      const headerBottom = document.querySelector<HTMLElement>('.app-shell-header')?.getBoundingClientRect().bottom ?? 112;
       const peekHeight = Math.max(0, pane.getBoundingClientRect().top - headerBottom);
       if (peekHeight > 0) scroller.scrollTop += row.getBoundingClientRect().top - headerBottom - Math.max(0, (peekHeight - row.offsetHeight) / 2);
       peekedItem.current = id;

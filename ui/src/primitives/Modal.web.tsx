@@ -30,9 +30,9 @@ export function Modal({
   const panelStyle: CSSProperties = fullScreen
     ? { flex: '0 0 100%', height: '100dvh', maxHeight: '100dvh', borderRadius: 0 }
     : {
-      flex: `0 0 calc(${MODAL_WIDTH[size] / 16}rem * var(--mantine-scale))`,
+      flex: `0 0 calc(${MODAL_WIDTH[size] / 16}rem * var(--stock-scale))`,
       maxHeight: 'calc(100dvh - 5dvh * 2)',
-      borderRadius: 'var(--mantine-radius-default)',
+      borderRadius: 'var(--stock-radius-default)',
     };
   return (
     <DialogFrame
