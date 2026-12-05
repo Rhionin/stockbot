@@ -1,0 +1,104 @@
+# Measurement-only spike (see docs/design/spike-tamagui-slice.md). Builds the demo
+# as two sideloadable Android APKs and as three web builds, then reports sizes.
+# It never publishes anything and is not part of the product CI.
+name: Spike Tamagui slice
+
+on:
+  push:
+    branches: [spike/tamagui-slice]
+    paths:
+      - spikes/tamagui-slice/**
+      - ui/**
+      - .github/workflows/spike-tamagui-slice.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spike-tamagui-slice-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: spikes/tamagui-slice
+
+jobs:
+  android:
+    name: APK (${{ matrix.kit }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        kit: [current, tamagui]
+    env:
+      KIT: ${{ matrix.kit }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: frontend/.nvmrc
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: spike-gradle-${{ hashFiles('spikes/tamagui-slice/package-lock.json') }}
+          restore-keys: spike-gradle-
+      - name: Install JavaScript dependencies
+        run: npm ci
+      - name: Generate the Android project
+        run: npx expo prebuild --platform android --no-install
+      - name: Build the release APK
+        working-directory: spikes/tamagui-slice/android
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon --console=plain
+      - name: Report sizes
+        run: |
+          apk="$(ls android/app/build/outputs/apk/release/*.apk | head -n 1)"
+          cp "$apk" "spike-${KIT}.apk"
+          {
+            echo "### APK (${KIT})"
+            echo
+            echo "Total: $(stat -c %s "spike-${KIT}.apk" | numfmt --to=iec) (arm64-v8a, debug-signed, not minified)"
+            echo
+            echo '```'
+            unzip -lv "spike-${KIT}.apk" | sort -k1 -n -r | head -n 12
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: apk-${{ matrix.kit }}
+          path: spikes/tamagui-slice/spike-${{ matrix.kit }}.apk
+          retention-days: 14
+
+  web:
+    name: Web builds and probes
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: frontend/.nvmrc
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Build and probe each kit
+        run: node scripts/web-measure.mjs
+      - name: Summarize
+        if: always()
+        run: |
+          {
+            echo "### Web (Chromium on a CI runner; compare kits, not absolutes)"
+            echo '```json'
+            cat dist/report/web.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: web-report
+          path: spikes/tamagui-slice/dist/report
+          retention-days: 14

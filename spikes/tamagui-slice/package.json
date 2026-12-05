@@ -1,0 +1,29 @@
+{
+  "name": "tamagui-slice-spike",
+  "private": true,
+  "version": "0.0.0",
+  "main": "index.js",
+  "description": "Measurement-only spike: one demo screen on the current shared primitives and on Tamagui 3, built as two Android APKs and a web harness. Not part of the product build.",
+  "scripts": {
+    "web:build": "node scripts/web-measure.mjs"
+  },
+  "dependencies": {
+    "@tamagui/animations-css": "3.3.3",
+    "@tamagui/animations-react-native": "3.3.3",
+    "expo": "58.1.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-native": "0.88.1",
+    "react-native-safe-area-context": "5.11.1",
+    "react-native-web": "0.21.4",
+    "tamagui": "3.3.3"
+  },
+  "devDependencies": {
+    "@tamagui/vite-plugin": "3.3.3",
+    "@types/react": "^19.3.3",
+    "@vitejs/plugin-react": "6.3.0",
+    "playwright": "1.65.1",
+    "typescript": "^5.9.3",
+    "vite": "8.4.0"
+  }
+}
