@@ -1,0 +1,24 @@
+{
+  "name": "stockbot-android-shell",
+  "private": true,
+  "version": "0.1.0",
+  "main": "index.js",
+  "description": "Android host for the Stockbot web app: a shared-primitives connect screen, then the app itself in a WebView.",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.typecheck.json"
+  },
+  "dependencies": {
+    "@react-native-async-storage/async-storage": "2.2.0",
+    "expo": "58.1.1",
+    "expo-build-properties": "58.0.12",
+    "expo-system-ui": "58.0.7",
+    "react": "19.3.1",
+    "react-native": "0.88.1",
+    "react-native-safe-area-context": "5.11.1",
+    "react-native-webview": "13.16.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "typescript": "^5.9.3"
+  }
+}

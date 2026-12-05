@@ -40,6 +40,10 @@ Choose and review the native shell/build approach explicitly. The previous Expo 
 
 Produce a sideloadable APK after shared UI fidelity is demonstrated. Review signing continuity, versioning, update delivery, and any required account setup for the chosen tooling. Google Play and iOS are separate later decisions; neither blocks the web component migration.
 
+### Status, 2026-12-05
+
+Step 4's native host is decided: [ADR-006](adr-006-android-webview-host.md). `android-shell/` ships the web app in a WebView behind a connect screen built from the shared primitives, and CI builds the APK. Rendering individual workflows natively remains a later, per-workflow step.
+
 ## Completion evidence
 
 - Existing web behavior and design remain intact as Mantine usage is reduced.
