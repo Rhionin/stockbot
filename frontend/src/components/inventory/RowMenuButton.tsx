@@ -21,7 +21,7 @@ export function RowMenuButton({ 'aria-label': ariaLabel, ...target }: MenuTarget
       webHook="shelf-menu"
       aria-label={ariaLabel}
       stopPointerDown
-      style={{ width: theme.rem(44), height: theme.rem(44), minWidth: theme.rem(44), minHeight: theme.rem(44), borderRadius: theme.length('--mantine-radius-sm') }}
+      style={{ width: theme.rem(44), height: theme.rem(44), minWidth: theme.rem(44), minHeight: theme.rem(44), borderRadius: theme.length('--stock-radius-sm') }}
     >
       <KebabIcon />
     </ActionIcon>

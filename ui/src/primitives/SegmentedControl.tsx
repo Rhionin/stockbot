@@ -48,7 +48,7 @@ export function SegmentedControl({
   const options = normalizeOptions(data);
   const current = options.some((option) => option.value === value) ? value : options[0]?.value;
   const [padY, padX] = PADDING[size];
-  const fontSize = theme.length(`--mantine-font-size-${size}`);
+  const fontSize = theme.length(`--stock-font-size-${size}`);
 
   useDomEvent(host, 'keydown', (event) => {
     const key = (event as KeyboardEvent).key;
@@ -77,7 +77,7 @@ export function SegmentedControl({
         trackBase,
         {
           padding: theme.rem(4),
-          borderRadius: theme.length('--mantine-radius-default'),
+          borderRadius: theme.length('--stock-radius-default'),
           backgroundColor: theme.color('--ui-segmented-bg'),
           alignSelf: fullWidth ? 'stretch' : 'flex-start',
           overflow: 'hidden',
@@ -111,7 +111,7 @@ export function SegmentedControl({
                 paddingVertical: theme.rem(padY),
                 paddingHorizontal: theme.rem(padX),
                 // Mantine's indicator radius: max(radius - 4px, radius / 4).
-                borderRadius: webOr('max(calc(var(--mantine-radius-default) - 4px), calc(var(--mantine-radius-default) / 4))', 2) as unknown as number,
+                borderRadius: webOr('max(calc(var(--stock-radius-default) - 4px), calc(var(--stock-radius-default) / 4))', 2) as unknown as number,
                 backgroundColor: active ? theme.color('--ui-segmented-active') : 'transparent',
                 opacity: optionDisabled ? 0.5 : 1,
               },
@@ -125,8 +125,8 @@ export function SegmentedControl({
                 labelBase,
                 {
                   fontSize,
-                  lineHeight: theme.lineHeight('--mantine-line-height', fontSize),
-                  fontWeight: String(theme.number('--mantine-font-weight-medium')) as TextStyle['fontWeight'],
+                  lineHeight: theme.lineHeight('--stock-line-height', fontSize),
+                  fontWeight: String(theme.number('--stock-font-weight-medium')) as TextStyle['fontWeight'],
                   color: active ? theme.color('--ui-segmented-active-label') : theme.color('--ui-segmented-label'),
                 },
               ]}

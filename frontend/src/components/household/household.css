@@ -30,8 +30,8 @@
 }
 
 /* The name sits on the app header. The light-mode teal fails on the dark header. */
-[data-mantine-color-scheme='dark'] .household-switch-name,
-[data-mantine-color-scheme='dark'] .household-switch-link {
+[data-color-scheme='dark'] .household-switch-name,
+[data-color-scheme='dark'] .household-switch-link {
   color: var(--stock-full-ink);
 }
 
@@ -104,7 +104,7 @@
 
 .admin-household-stats,
 [data-ui~='admin-household-stats'] {
-  font-size: var(--mantine-font-size-sm);
+  font-size: var(--stock-font-size-sm);
 }
 
 .admin-household-stat-part {
@@ -136,7 +136,7 @@
   align-items: center;
   justify-content: center;
   justify-self: center;
-  gap: var(--mantine-spacing-xs);
+  gap: var(--stock-spacing-xs);
 }
 
 .admin-household-retry-label-stack > span[aria-hidden='true'] {

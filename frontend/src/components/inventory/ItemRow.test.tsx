@@ -83,7 +83,7 @@ describe('ItemRow', () => {
 
     const source = screen.getByLabelText('Product data from Open Food Facts');
     expect(source).toHaveTextContent('Open Food Facts');
-    expect(source.closest('.mantine-Badge-root, a, button')).toBeNull();
+    expect(source.closest('a, button')).toBeNull();
     expect(screen.queryByRole('link', { name: /Open Food Facts/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Open Food Facts/i })).not.toBeInTheDocument();
   });

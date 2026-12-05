@@ -243,7 +243,7 @@ describe('server notice banner', () => {
     const shell = banner.closest('main');
     expect(shell).toHaveAttribute('data-ui', expect.stringContaining('app-shell-main'));
     const shellPadding = appShellPaddingToken();
-    expect(shellPadding).toBe('var(--mantine-spacing-xs)');
+    expect(shellPadding).toBe('var(--stock-spacing-xs)');
     expect(banner).toHaveClass('server-notice-shell');
     expect(phoneShellSide(shellPadding, banner.style.marginLeft)).toBe(20);
     expect(phoneShellSide(shellPadding, banner.style.marginRight)).toBe(20);

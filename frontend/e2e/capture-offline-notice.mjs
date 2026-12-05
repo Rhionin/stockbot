@@ -213,7 +213,7 @@ async function captureWeb(browser) {
     const page = await context.newPage();
     await page.goto(webURL);
     await page.waitForFunction(
-      (scheme) => document.documentElement.getAttribute('data-mantine-color-scheme') === scheme,
+      (scheme) => document.documentElement.getAttribute('data-color-scheme') === scheme,
       shot.scheme,
     );
     const mode = page.getByRole('alert').filter({ hasText: /^Mode: stock_(in|out)/ });

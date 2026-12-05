@@ -75,11 +75,11 @@ async function stubShopping(page: Page) {
 
 async function openThemed(page: Page, scheme: 'light' | 'dark') {
   await page.addInitScript((value) => {
-    window.localStorage.setItem('mantine-color-scheme-value', value)
+    window.localStorage.setItem('stockbot-color-scheme', value)
   }, scheme)
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/shopping')
-  await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-mantine-color-scheme'))).toBe(scheme)
+  await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-color-scheme'))).toBe(scheme)
 }
 
 async function showProviderPanelError(page: Page) {

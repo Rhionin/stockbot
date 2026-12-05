@@ -9,7 +9,7 @@ export type TextColor = 'dimmed' | 'inherit' | ThemeColor;
 
 export function textColor(theme: Theme, c: TextColor | undefined): string | undefined {
   if (c === undefined || c === 'inherit') return theme.inheritedColor;
-  const name: ColorVar = c === 'dimmed' ? '--mantine-color-dimmed' : `--mantine-color-${c}-text`;
+  const name: ColorVar = c === 'dimmed' ? '--stock-color-dimmed' : `--stock-color-${c}-text`;
   return theme.color(name);
 }
 
@@ -83,7 +83,7 @@ export function Text({
   useDomAttributes(node, { tabindex: focusable ? '-1' : undefined, 'data-autofocus': dialogAutoFocus ? 'true' : undefined });
   const sized = !span || size !== undefined || fz !== undefined;
   const sizeKey = size ?? 'md';
-  const fontSize = fz !== undefined ? theme.rem(fz) : theme.length(`--mantine-font-size-${sizeKey}`);
+  const fontSize = fz !== undefined ? theme.rem(fz) : theme.length(`--stock-font-size-${sizeKey}`);
   return (
     <NativeText
       ref={node}
@@ -100,7 +100,7 @@ export function Text({
         span ? spanBase : textBase,
         {
           fontSize: sized ? fontSize : undefined,
-          lineHeight: lh !== undefined ? theme.multiple(lh, fontSize) : sized ? theme.lineHeight(`--mantine-line-height-${sizeKey}`, fontSize) : undefined,
+          lineHeight: lh !== undefined ? theme.multiple(lh, fontSize) : sized ? theme.lineHeight(`--stock-line-height-${sizeKey}`, fontSize) : undefined,
           fontWeight: fw === undefined ? undefined : (String(fw) as TextStyle['fontWeight']),
           color: textColor(theme, c),
           textAlign: ta,
@@ -118,7 +118,7 @@ export function Text({
 export const textBase = webStyle({
   display: 'block',
   fontFamily: 'inherit',
-  fontWeight: 'var(--mantine-font-weight-regular)',
+  fontWeight: 'var(--stock-font-weight-regular)',
   whiteSpace: 'normal',
 });
 

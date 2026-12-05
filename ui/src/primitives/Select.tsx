@@ -34,7 +34,7 @@ export function Select({
   const chosen = options.find((option) => option.value === value);
   const hasError = error !== undefined && error !== '';
   const height = inputHeight(size);
-  const fontSize = theme.length(`--mantine-font-size-${size}`);
+  const fontSize = theme.length(`--stock-font-size-${size}`);
   const pick = (next: string | null) => {
     setOpen(false);
     if (next !== (chosen?.value ?? null)) onChange(next);
@@ -47,7 +47,7 @@ export function Select({
       onPress={() => pick(next)}
       style={[rowBase, { opacity: rowDisabled ? 0.5 : 1, backgroundColor: next === (chosen?.value ?? null) ? theme.color('--ui-menu-item-hover') : 'transparent' }]}
     >
-      <NativeText style={{ fontSize, color: theme.color('--mantine-color-text') }}>{text}</NativeText>
+      <NativeText style={{ fontSize, color: theme.color('--stock-color-text') }}>{text}</NativeText>
     </Pressable>
   );
 
@@ -70,26 +70,26 @@ export function Select({
             minHeight: touch ? Math.max(44, theme.rem(height)) : theme.rem(height),
             paddingHorizontal: theme.rem(height / 3),
             borderWidth: theme.rem(1),
-            borderColor: hasError ? theme.color('--mantine-color-error') : theme.color('--ui-input-bd'),
-            borderRadius: theme.length('--mantine-radius-default'),
-            backgroundColor: disabled ? theme.color('--mantine-color-disabled') : theme.color('--ui-input-bg'),
+            borderColor: hasError ? theme.color('--stock-color-error') : theme.color('--ui-input-bd'),
+            borderRadius: theme.length('--stock-radius-default'),
+            backgroundColor: disabled ? theme.color('--stock-color-disabled') : theme.color('--ui-input-bg'),
             opacity: disabled ? 0.6 : 1,
           },
         ]}
       >
         <NativeText
           numberOfLines={1}
-          style={[labelText, { fontSize, color: chosen ? theme.color('--mantine-color-text') : theme.color('--mantine-color-placeholder') }]}
+          style={[labelText, { fontSize, color: chosen ? theme.color('--stock-color-text') : theme.color('--stock-color-placeholder') }]}
         >
           {chosen?.label ?? placeholder ?? ''}
         </NativeText>
-        <NativeText aria-hidden style={{ fontSize, color: theme.color('--mantine-color-dimmed') }}>{'▾'}</NativeText>
+        <NativeText aria-hidden style={{ fontSize, color: theme.color('--stock-color-dimmed') }}>{'▾'}</NativeText>
       </Pressable>
       {hasError ? <FieldMessage id={`${selectId}-error`} tone="error" size={size} theme={theme}>{error}</FieldMessage> : null}
       <NativeModal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <Pressable style={backdrop} onPress={() => setOpen(false)}>
           <View pointerEvents="none" style={dim} />
-          <View style={[sheet, { backgroundColor: theme.color('--ui-popover-bg'), borderRadius: theme.length('--mantine-radius-default') }]}>
+          <View style={[sheet, { backgroundColor: theme.color('--ui-popover-bg'), borderRadius: theme.length('--stock-radius-default') }]}>
             <ScrollView>
               {allowDeselect && placeholder !== undefined ? row('__placeholder', placeholder, null) : null}
               {options.map((option) => row(option.value, option.label, option.value, option.disabled))}

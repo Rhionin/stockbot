@@ -1,5 +1,5 @@
-const ATTRIBUTE = 'data-mantine-color-scheme';
-const STORAGE_KEY = 'mantine-color-scheme-value';
+const ATTRIBUTE = 'data-color-scheme';
+const STORAGE_KEY = 'stockbot-color-scheme';
 
 function pinnedScheme(): 'light' | 'dark' | null {
   try {
@@ -12,7 +12,7 @@ function pinnedScheme(): 'light' | 'dark' | null {
 
 /**
  * Sets the scheme attribute that every theme variable keys off, from the system
- * setting (or a "light" or "dark" stored under `mantine-color-scheme-value`), and keeps it in step. `public/color-scheme.js` does the same before
+ * setting (or a "light" or "dark" stored under `stockbot-color-scheme`), and keeps it in step. `public/color-scheme.js` does the same before
  * first paint; this covers a page where that script did not load.
  */
 export function followSystemColorScheme(root: HTMLElement = document.documentElement): () => void {

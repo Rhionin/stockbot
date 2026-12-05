@@ -10,7 +10,7 @@ const saveReview = async (page: Page, name: string) => {
   if (reviewDir === undefined) return
   await page.setViewportSize({ width: 390, height: 844 })
   await page.emulateMedia({ colorScheme: 'light' })
-  await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-mantine-color-scheme'))).toBe('light')
+  await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-color-scheme'))).toBe('light')
   await page.screenshot({ path: join(reviewDir, name), fullPage: true })
 }
 
@@ -71,7 +71,7 @@ const shoot = async (page: Page, testInfo: TestInfo, slug: string) => {
     for (const scheme of ['light', 'dark'] as const) {
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
       await page.emulateMedia({ colorScheme: scheme })
-      await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', scheme)
+      await expect(page.locator('html')).toHaveAttribute('data-color-scheme', scheme)
       if (slug.startsWith('undo-confirm')) await settleUndoModal(page)
       const card = page.getByRole('article', { name: `Scan ${barcode}`, exact: true })
       if (await card.count()) await card.scrollIntoViewIfNeeded()
@@ -381,7 +381,7 @@ test('an offline backfill shows the connection sentence', async ({ page, request
   await page.setViewportSize({ width: 390, height: 844 })
   await page.emulateMedia({ colorScheme: 'light' })
   await page.goto('/')
-  await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-mantine-color-scheme'))).toBe('light')
+  await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-color-scheme'))).toBe('light')
   await resetToStockIn(page)
   await setScannerMode(page, 'stock_out')
   const card = await scanBarcode(page, emptyBarcode)

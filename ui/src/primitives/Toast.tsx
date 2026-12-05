@@ -95,9 +95,9 @@ function ToastItem({ toast }: { toast: ToastEntry }) {
   }, [autoClose, paused, toast.id, toast]);
 
   const messageStyle = {
-    color: toast.title === undefined ? theme.color('--mantine-color-text') : theme.color('--mantine-color-dimmed'),
-    fontSize: theme.length('--mantine-font-size-sm'),
-    lineHeight: theme.lineHeight('--mantine-line-height-sm', 14),
+    color: toast.title === undefined ? theme.color('--stock-color-text') : theme.color('--stock-color-dimmed'),
+    fontSize: theme.length('--stock-font-size-sm'),
+    lineHeight: theme.lineHeight('--stock-line-height-sm', 14),
   };
   const accent = variantColors(theme, 'filled', toast.color ?? 'teal').background;
   const hook = toast.webHook === undefined ? 'toast' : `toast ${toast.webHook}`;
@@ -117,18 +117,18 @@ function ToastItem({ toast }: { toast: ToastEntry }) {
           flexDirection: 'row',
           alignItems: 'center',
           width: '100%',
-          paddingVertical: theme.length('--mantine-spacing-xs'),
-          paddingLeft: theme.length('--mantine-spacing-md'),
-          paddingRight: theme.length('--mantine-spacing-xs'),
-          borderRadius: theme.length('--mantine-radius-default'),
+          paddingVertical: theme.length('--stock-spacing-xs'),
+          paddingLeft: theme.length('--stock-spacing-md'),
+          paddingRight: theme.length('--stock-spacing-xs'),
+          borderRadius: theme.length('--stock-radius-default'),
           borderLeftWidth: theme.rem(4),
           borderLeftColor: accent,
-          backgroundColor: theme.color('--mantine-color-body'),
+          backgroundColor: theme.color('--stock-color-body'),
         },
         webStyle({
           boxSizing: 'border-box',
           minWidth: 0,
-          boxShadow: 'var(--mantine-shadow-md)',
+          boxShadow: 'var(--stock-shadow-md)',
           '--notification-color': accent,
         }),
       ]}
@@ -137,10 +137,10 @@ function ToastItem({ toast }: { toast: ToastEntry }) {
         {toast.title === undefined ? null : (
           <NativeText
             style={{
-              color: theme.color('--mantine-color-text'),
-              fontSize: theme.length('--mantine-font-size-sm'),
+              color: theme.color('--stock-color-text'),
+              fontSize: theme.length('--stock-font-size-sm'),
               fontWeight: '500',
-              lineHeight: theme.lineHeight('--mantine-line-height-sm', 14),
+              lineHeight: theme.lineHeight('--stock-line-height-sm', 14),
             }}
           >
             {toast.title}
@@ -167,16 +167,16 @@ function ToastStack({ position, toasts }: { position: ToastPosition; toasts: Toa
     <View
       {...webHookProps(`toast-stack toast-stack--${position}`)}
       style={[
-        { gap: theme.length('--mantine-spacing-xs') },
+        { gap: theme.length('--stock-spacing-xs') },
         webStyle({
           position: 'fixed',
           zIndex: 400,
           boxSizing: 'border-box',
-          width: 'min(440px, calc(100vw - var(--mantine-spacing-md) * 2))',
-          maxWidth: 'calc(100vw - var(--mantine-spacing-md) * 2)',
+          width: 'min(440px, calc(100vw - var(--stock-spacing-md) * 2))',
+          maxWidth: 'calc(100vw - var(--stock-spacing-md) * 2)',
           ...(bottom
-            ? { right: 'var(--mantine-spacing-md)', bottom: 'var(--mantine-spacing-md)' }
-            : { top: 'var(--mantine-spacing-md)', left: '50%', transform: 'translateX(-50%)' }),
+            ? { right: 'var(--stock-spacing-md)', bottom: 'var(--stock-spacing-md)' }
+            : { top: 'var(--stock-spacing-md)', left: '50%', transform: 'translateX(-50%)' }),
         }),
       ]}
     >

@@ -158,7 +158,7 @@ async function openHouseholdAndSettings(page: Page, scheme: 'light' | 'dark') {
     body: JSON.stringify({ rule: 'same_as_ran_out' }),
   }))
   await page.addInitScript((value) => {
-    window.localStorage.setItem('mantine-color-scheme-value', value)
+    window.localStorage.setItem('stockbot-color-scheme', value)
   }, scheme)
   await page.setViewportSize({ width: 1280, height: 900 })
 }
@@ -197,11 +197,11 @@ for (const scheme of ['light', 'dark'] as const) {
   test(`keyboard focus indicators meet 3:1 on button and link (${scheme})`, async ({ page }) => {
     await stubShopping(page)
     await page.addInitScript((value) => {
-      window.localStorage.setItem('mantine-color-scheme-value', value)
+      window.localStorage.setItem('stockbot-color-scheme', value)
     }, scheme)
     await page.setViewportSize({ width: 1280, height: 900 })
     await page.goto('/shopping')
-    await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-mantine-color-scheme'))).toBe(scheme)
+    await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-color-scheme'))).toBe(scheme)
 
     const send = page.getByRole('button', { name: /Send to Kroger/ })
     await send.focus()
@@ -220,7 +220,7 @@ for (const scheme of ['light', 'dark'] as const) {
   test(`Mantine field focus border meets 3:1 on household TextInput and settings Select (${scheme})`, async ({ page }) => {
     await openHouseholdAndSettings(page, scheme)
     await page.goto('/household')
-    await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-mantine-color-scheme'))).toBe(scheme)
+    await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-color-scheme'))).toBe(scheme)
     // Exact: the delete-household confirmation field's name also contains
     // "household name", and a loose match makes the locator ambiguous.
     const householdName = page.getByRole('textbox', { name: 'Household name', exact: true })
@@ -239,11 +239,11 @@ for (const scheme of ['light', 'dark'] as const) {
 test('provision check row focus outline meets 3:1 in dark mode', async ({ page }) => {
   await installProvisionPanelMocks(page)
   await page.addInitScript((value) => {
-    window.localStorage.setItem('mantine-color-scheme-value', value)
+    window.localStorage.setItem('stockbot-color-scheme', value)
   }, 'dark')
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/shopping')
-  await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-mantine-color-scheme'))).toBe('dark')
+  await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-color-scheme'))).toBe('dark')
   await page.getByRole('button', { name: /Send to Kroger/ }).click()
   const panel = page.getByRole('status', { name: 'Cart send result' })
   await expect(panel).toBeVisible()

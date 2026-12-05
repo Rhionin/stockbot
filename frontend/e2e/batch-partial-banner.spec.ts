@@ -408,7 +408,7 @@ test('a successful confirm clears the busy banner', async ({ page, request }) =>
       await expect(page.getByText(busySentence)).toHaveCount(0)
       await expect(page.getByRole('article', { name: `Scan ${waiting.barcode}`, exact: true })).toBeVisible()
       if (shotDir !== undefined) {
-        await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-mantine-color-scheme'))).toBe(scheme)
+        await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-color-scheme'))).toBe(scheme)
         await saveShot(page, `${shotDir}/single_confirm_390_${scheme}.png`)
       }
     } finally {
@@ -438,7 +438,7 @@ test.describe('batch banner screenshots', () => {
         const one = await seedStockOuts(page, request, [
           { barcode: `${prefix}01`, name: 'Tortilla chips' },
         ])
-        await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-mantine-color-scheme'))).toBe(scheme)
+        await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-color-scheme'))).toBe(scheme)
         const oneScan = one[0]
         if (oneScan === undefined) throw new Error('missing one-partial scan')
         await confirmBatch(page, one, (ids) => ({

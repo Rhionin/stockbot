@@ -71,7 +71,7 @@ export function Badge({
           {
             color: colors.color,
             fontSize: theme.rem(FONT[size]),
-            fontWeight: String(theme.number('--mantine-font-weight-bold')) as TextStyle['fontWeight'],
+            fontWeight: String(theme.number('--stock-font-weight-bold')) as TextStyle['fontWeight'],
             letterSpacing: theme.rem(0.25),
             lineHeight: theme.rem(HEIGHT[size] - 2),
           },

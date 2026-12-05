@@ -1,4 +1,4 @@
-// React Native components that reproduce the web app's Mantine look. The web
+// React Native components that reproduce the look the web app had under Mantine. The web
 // renders them through react-native-web; Android renders them natively.
 export { ActionIcon } from './ActionIcon';
 export type { ActionIconProps } from './ActionIcon';

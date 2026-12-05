@@ -1,6 +1,6 @@
 // Web theme access: every value is the web app's own CSS custom property, so a
-// shared component paints with whatever Mantine resolves for the active scheme
-// and stays in step with the Mantine screens around it. Native twin: theme.ts.
+// shared component paints with whatever theme.css resolves for the active scheme.
+// Native twin: theme.ts.
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 import { SCHEME_VARS, type ColorVar, type LengthVar, type NumberVar } from './themeVars';
 
@@ -48,11 +48,11 @@ function themeStyleSheet(): string {
   const scheme = (key: 'light' | 'dark') =>
     Object.entries(SCHEME_VARS).map(([name, values]) => `${name}: ${values[key]};`).join(' ');
   return [
-    `:root, :root[data-mantine-color-scheme='light'] { ${scheme('light')} }`,
-    `:root[data-mantine-color-scheme='dark'] { ${scheme('dark')} }`,
+    `:root, :root[data-color-scheme='light'] { ${scheme('light')} }`,
+    `:root[data-color-scheme='dark'] { ${scheme('dark')} }`,
     // Mantine's .mantine-focus-auto with the app's ring color (index.css).
     `[${UI_FOCUS_ATTRIBUTE}]:focus { outline: none; }`,
-    `[${UI_FOCUS_ATTRIBUTE}]:focus-visible { outline: 2px solid var(--stock-focus-ring); outline-offset: calc(0.125rem * var(--mantine-scale)); }`,
+    `[${UI_FOCUS_ATTRIBUTE}]:focus-visible { outline: 2px solid var(--stock-focus-ring); outline-offset: calc(0.125rem * var(--stock-scale)); }`,
     `@keyframes ui-loader-spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }`,
     `@keyframes ui-skeleton-fade { 0%, 100% { opacity: 0.4; } 50% { opacity: 1; } }`,
     `@media (prefers-reduced-motion: reduce) { [data-ui~='skeleton'] { animation: none !important; } }`,
@@ -77,13 +77,13 @@ const WEB_THEME: Theme = {
   color: cssVar,
   length: (name) => css(cssVar(name)),
   number: (name) => css(cssVar(name)),
-  rem: (px) => css(`calc(${px / 16}rem * var(--mantine-scale))`),
+  rem: (px) => css(`calc(${px / 16}rem * var(--stock-scale))`),
   px: (px) => css(`${px}px`),
   override: (name, fallback) => `var(${name}, ${fallback})`,
   lineHeight: (multiplier) => css(cssVar(multiplier)),
   multiple: (lineHeight) => css(String(lineHeight)),
   lengthTimes: (name, factor) => css(`calc(${cssVar(name)} * ${factor})`),
-  lengthMinus: (name, px) => css(`calc(${cssVar(name)} - calc(${px / 16}rem * var(--mantine-scale)))`),
+  lengthMinus: (name, px) => css(`calc(${cssVar(name)} - calc(${px / 16}rem * var(--stock-scale)))`),
   // CSS inheritance already carries the parent's color.
   inheritedColor: 'inherit',
 };

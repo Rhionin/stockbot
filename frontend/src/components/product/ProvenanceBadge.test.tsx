@@ -51,7 +51,6 @@ describe('ProvenanceBadge', () => {
 
     const label = screen.getByLabelText('Product data from Open Food Facts');
     expect(label).toHaveTextContent('Open Food Facts');
-    expect(label.closest('.mantine-Badge-root')).toBeNull();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });

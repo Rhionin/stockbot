@@ -141,14 +141,6 @@
       "count": 1
     }
   },
-  "e2e/shared-ui-parity.spec.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 3
-    },
-    "@typescript-eslint/no-unused-expressions": {
-      "count": 1
-    }
-  },
   "e2e/theme-layout-a11y.spec.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
@@ -160,11 +152,6 @@
   "src/api/client.test.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
-    }
-  },
-  "src/brandTokensParity.test.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 2
     }
   },
   "src/components/diagnostics/DiagnosticsPage.tsx": {
@@ -593,11 +580,6 @@
       "count": 1
     }
   },
-  "src/sharedUi/parity/main.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    }
-  },
   "src/telemetry/client.test.ts": {
     "@typescript-eslint/no-unsafe-member-access": {
       "count": 2
@@ -606,11 +588,6 @@
   "src/test-setup.ts": {
     "@typescript-eslint/no-deprecated": {
       "count": 2
-    }
-  },
-  "src/theme.test.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
     }
   },
   "src/utils/buildLabel.ts": {

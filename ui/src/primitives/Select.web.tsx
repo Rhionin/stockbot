@@ -56,15 +56,15 @@ export function Select({
     paddingLeft: theme.rem(height / 3),
     paddingRight: theme.rem(height),
     border: `${theme.rem(1)} solid ${
-      hasError ? theme.color('--mantine-color-error') : focused ? theme.color('--ui-input-bd-focus') : theme.color('--ui-input-bd')
+      hasError ? theme.color('--stock-color-error') : focused ? theme.color('--ui-input-bd-focus') : theme.color('--ui-input-bd')
     }`,
-    borderRadius: theme.length('--mantine-radius-default'),
-    backgroundColor: disabled ? theme.color('--mantine-color-disabled') : theme.color('--ui-input-bg'),
+    borderRadius: theme.length('--stock-radius-default'),
+    backgroundColor: disabled ? theme.color('--stock-color-disabled') : theme.color('--ui-input-bg'),
     // The placeholder is the select's shown text, so it keeps the text color: the
     // input placeholder gray fails the 4.5:1 text contrast a select is held to.
-    color: disabled ? theme.color('--mantine-color-disabled-color') : theme.color('--mantine-color-text'),
-    fontFamily: 'var(--mantine-font-family)',
-    fontSize: theme.length(`--mantine-font-size-${size}`),
+    color: disabled ? theme.color('--stock-color-disabled-color') : theme.color('--stock-color-text'),
+    fontFamily: 'var(--stock-font-family)',
+    fontSize: theme.length(`--stock-font-size-${size}`),
     lineHeight: 'normal',
     textOverflow: 'ellipsis',
     appearance: 'none',
@@ -74,7 +74,7 @@ export function Select({
     opacity: disabled ? 0.6 : 1,
     WebkitTapHighlightColor: 'transparent',
   } as unknown as CSSProperties;
-  const optionStyle = { color: theme.color('--mantine-color-text'), backgroundColor: theme.color('--ui-input-bg') } as CSSProperties;
+  const optionStyle = { color: theme.color('--stock-color-text'), backgroundColor: theme.color('--ui-input-bg') } as CSSProperties;
 
   return (
     <View {...webHookProps(['select', webHook].filter(Boolean).join(' '))} style={[rootBase, style]}>
@@ -85,8 +85,8 @@ export function Select({
       <div
         style={{
           position: 'relative',
-          marginTop: description ? theme.lengthTimes('--mantine-spacing-xs', 0.5) : 0,
-          marginBottom: hasError ? theme.lengthTimes('--mantine-spacing-xs', 0.5) : 0,
+          marginTop: description ? theme.lengthTimes('--stock-spacing-xs', 0.5) : 0,
+          marginBottom: hasError ? theme.lengthTimes('--stock-spacing-xs', 0.5) : 0,
         } as unknown as CSSProperties}
       >
         <select
@@ -130,7 +130,7 @@ export function Select({
             height: theme.rem(size === 'xs' ? 12 : 15),
             transform: 'translateY(-50%)',
             pointerEvents: 'none',
-            color: theme.color('--mantine-color-dimmed'),
+            color: theme.color('--stock-color-dimmed'),
           } as unknown as CSSProperties}
         >
           <path
@@ -146,4 +146,4 @@ export function Select({
   );
 }
 
-const rootBase = webStyle({ display: 'block', lineHeight: 'var(--mantine-line-height)' });
+const rootBase = webStyle({ display: 'block', lineHeight: 'var(--stock-line-height)' });

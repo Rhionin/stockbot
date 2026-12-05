@@ -43,7 +43,7 @@ export function Indicator({ children, label, disabled = false, size = 10, color 
           ]}
         >
           {label === undefined ? null : (
-            <NativeText style={[text, { color: colors.color, fontSize: theme.length('--mantine-font-size-xs'), lineHeight: theme.rem(size) }]}>
+            <NativeText style={[text, { color: colors.color, fontSize: theme.length('--stock-font-size-xs'), lineHeight: theme.rem(size) }]}>
               {label}
             </NativeText>
           )}
