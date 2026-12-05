@@ -153,7 +153,7 @@ export function NumberInput({
           style={[
             controlBase,
             { width: theme.rem(height * 0.55), height: '50%' },
-            webStyle({ cursor: 'pointer', color: 'var(--mantine-color-dimmed)' }),
+            webStyle({ cursor: 'pointer', color: 'var(--stock-color-dimmed)' }),
           ]}
         >
           <ChevronIcon direction={direction === 1 ? 'up' : 'down'} size={size === 'xs' ? '0.75rem' : '0.875rem'} />

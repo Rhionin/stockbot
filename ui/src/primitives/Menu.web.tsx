@@ -197,8 +197,8 @@ export function MenuItem({ children, onPress, to, color, disabled = false, leftS
   };
   const style: CSSProperties = {
     ...itemStyle,
-    color: disabled ? 'var(--mantine-color-disabled-color)' : color ? `var(--mantine-color-${color}-6)` : 'var(--mantine-color-text)',
-    background: hovered && !disabled ? (color ? `var(--mantine-color-${color}-light-hover)` : 'var(--ui-menu-item-hover)') : 'transparent',
+    color: disabled ? 'var(--stock-color-disabled-color)' : color ? `var(--stock-color-${color}-6)` : 'var(--stock-color-text)',
+    background: hovered && !disabled ? (color ? `var(--stock-color-${color}-light-hover)` : 'var(--ui-menu-item-hover)') : 'transparent',
     cursor: disabled ? 'not-allowed' : 'pointer',
     opacity: disabled ? 0.6 : 1,
   };
@@ -259,42 +259,42 @@ const dropdownStyle: CSSProperties = {
   position: 'fixed',
   zIndex: 300,
   maxWidth: 'calc(100vw - 16px)',
-  padding: 'calc(0.25rem * var(--mantine-scale))',
+  padding: 'calc(0.25rem * var(--stock-scale))',
   background: 'var(--ui-popover-bg)',
   border: '1px solid var(--ui-popover-border)',
-  borderRadius: 'var(--mantine-radius-default)',
-  boxShadow: 'var(--mantine-shadow-md)',
-  color: 'var(--mantine-color-text)',
+  borderRadius: 'var(--stock-radius-default)',
+  boxShadow: 'var(--stock-shadow-md)',
+  color: 'var(--stock-color-text)',
 };
 const itemStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
   width: '100%',
   boxSizing: 'border-box',
-  padding: 'calc(var(--mantine-spacing-xs) / 1.5) var(--mantine-spacing-sm)',
+  padding: 'calc(var(--stock-spacing-xs) / 1.5) var(--stock-spacing-sm)',
   border: 0,
-  borderRadius: 'var(--mantine-radius-default)',
+  borderRadius: 'var(--stock-radius-default)',
   font: 'inherit',
-  fontSize: 'var(--mantine-font-size-sm)',
-  lineHeight: 'var(--mantine-line-height)',
+  fontSize: 'var(--stock-font-size-sm)',
+  lineHeight: 'var(--stock-line-height)',
   textAlign: 'left',
   textDecoration: 'none',
   userSelect: 'none',
   WebkitTapHighlightColor: 'transparent',
 };
-const sectionStyle: CSSProperties = { display: 'flex', alignItems: 'center', marginInlineEnd: 'var(--mantine-spacing-xs)' };
+const sectionStyle: CSSProperties = { display: 'flex', alignItems: 'center', marginInlineEnd: 'var(--stock-spacing-xs)' };
 const labelStyle: CSSProperties = { flex: 1, minWidth: 0 };
-const rightSectionStyle: CSSProperties = { display: 'flex', alignItems: 'center', flex: 'none', marginInlineStart: 'var(--mantine-spacing-xs)' };
+const rightSectionStyle: CSSProperties = { display: 'flex', alignItems: 'center', flex: 'none', marginInlineStart: 'var(--stock-spacing-xs)' };
 const menuLabelStyle: CSSProperties = {
-  padding: 'calc(var(--mantine-spacing-xs) / 2) var(--mantine-spacing-sm)',
-  color: 'var(--mantine-color-dimmed)',
-  fontSize: 'var(--mantine-font-size-xs)',
-  fontWeight: 'var(--mantine-font-weight-medium)',
+  padding: 'calc(var(--stock-spacing-xs) / 2) var(--stock-spacing-sm)',
+  color: 'var(--stock-color-dimmed)',
+  fontSize: 'var(--stock-font-size-xs)',
+  fontWeight: 'var(--stock-font-weight-medium)',
   cursor: 'default',
 };
 const dividerStyle: CSSProperties = {
-  margin: 'calc(0.25rem * var(--mantine-scale)) 0',
+  margin: 'calc(0.25rem * var(--stock-scale)) 0',
   border: 0,
-  borderTop: 'calc(0.0625rem * var(--mantine-scale)) solid',
+  borderTop: 'calc(0.0625rem * var(--stock-scale)) solid',
   borderColor: 'var(--ui-popover-border)',
 };

@@ -149,7 +149,7 @@ describe('InventoryPage', () => {
     expect(pineappleArticle).toBeDefined();
     expect(milkArticle).toBeDefined();
     const source = within(pineappleArticle as HTMLElement).getByText('Open Food Facts');
-    expect(source.closest('a, button, .mantine-Badge-root')).toBeNull();
+    expect(source.closest('a, button')).toBeNull();
     expect(within(milkArticle as HTMLElement).queryByText('Open Food Facts')).not.toBeInTheDocument();
   });
 

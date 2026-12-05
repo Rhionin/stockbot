@@ -26,7 +26,7 @@ export function Skeleton({ height = 16, width = '100%', circle = false, testID, 
         {
           height: theme.rem(height),
           width: circle ? theme.rem(height) : resolvedWidth,
-          borderRadius: circle ? theme.rem(1000) : theme.length('--mantine-radius-default'),
+          borderRadius: circle ? theme.rem(1000) : theme.length('--stock-radius-default'),
           backgroundColor: theme.color('--ui-skeleton'),
         },
         webStyle({ animation: 'ui-skeleton-fade 1500ms linear infinite' }),

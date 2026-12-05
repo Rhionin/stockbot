@@ -41,7 +41,7 @@ export function Avatar({ src, name = '', size = 38, radius = 'xl', webHook, styl
         {
           width: length,
           height: length,
-          borderRadius: radius === 'xl' ? 1000 : theme.length(`--mantine-radius-${radius}`),
+          borderRadius: radius === 'xl' ? 1000 : theme.length(`--stock-radius-${radius}`),
           backgroundColor: showImage ? 'transparent' : colors.background,
         },
         style,
@@ -56,7 +56,7 @@ export function Avatar({ src, name = '', size = 38, radius = 'xl', webHook, styl
             {
               color: colors.color,
               fontSize: theme.rem(size / 2.5),
-              fontWeight: String(theme.number('--mantine-font-weight-bold')) as TextStyle['fontWeight'],
+              fontWeight: String(theme.number('--stock-font-weight-bold')) as TextStyle['fontWeight'],
             },
           ]}
         >

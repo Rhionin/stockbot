@@ -47,9 +47,9 @@ export function Switch({
   }, []);
   const track = TRACK[size];
   const pad = TRACK_PAD[size];
-  const fontSize = theme.length(`--mantine-font-size-${size}`);
-  const trackColor = checked ? theme.color('--mantine-primary-color-filled') : theme.color('--ui-switch-track');
-  const dotColor = disabled ? theme.color('--mantine-color-disabled') : trackColor;
+  const fontSize = theme.length(`--stock-font-size-${size}`);
+  const trackColor = checked ? theme.color('--stock-primary-color-filled') : theme.color('--ui-switch-track');
+  const dotColor = disabled ? theme.color('--stock-color-disabled') : trackColor;
 
   return (
     <Pressable
@@ -70,7 +70,7 @@ export function Switch({
             width: theme.rem(track.width),
             height: theme.rem(track.height),
             borderRadius: theme.rem(1000),
-            backgroundColor: disabled ? theme.color('--mantine-color-disabled') : trackColor,
+            backgroundColor: disabled ? theme.color('--stock-color-disabled') : trackColor,
           },
           webStyle({ transition: 'background-color 150ms ease' }),
         ]}
@@ -84,7 +84,7 @@ export function Switch({
               borderRadius: theme.rem(1000),
               top: theme.rem((track.height - track.thumb) / 2),
               left: checked ? theme.rem(track.width - track.thumb - pad) : theme.rem(pad),
-              backgroundColor: theme.color('--mantine-color-white'),
+              backgroundColor: theme.color('--stock-color-white'),
             },
             // Mantine's thumb indicator, a dot in the track color 40% of the thumb wide.
             // The web paints it as a gradient so the thumb stays one box, like Mantine's ::before.
@@ -103,10 +103,10 @@ export function Switch({
           style={[
             labelBase,
             {
-              paddingLeft: theme.length('--mantine-spacing-sm'),
+              paddingLeft: theme.length('--stock-spacing-sm'),
               fontSize,
               lineHeight: theme.rem(track.height),
-              color: disabled ? theme.color('--mantine-color-disabled-color') : theme.color('--mantine-color-text'),
+              color: disabled ? theme.color('--stock-color-disabled-color') : theme.color('--stock-color-text'),
             },
           ]}
         >

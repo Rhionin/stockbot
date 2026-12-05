@@ -1,5 +1,5 @@
 .store-app-section {
-  margin-top: var(--mantine-spacing-md);
+  margin-top: var(--stock-spacing-md);
 }
 
 .store-app-row {
@@ -7,8 +7,8 @@
   flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
-  gap: var(--mantine-spacing-sm);
-  padding: var(--mantine-spacing-sm) 0;
+  gap: var(--stock-spacing-sm);
+  padding: var(--stock-spacing-sm) 0;
 }
 
 :is(.store-app-row-title, [data-ui~='store-app-row-title']) {
@@ -27,7 +27,7 @@
   min-width: 44px !important;
   min-height: 44px !important;
   width: 44px !important;
-  --ui-action-icon-color: var(--mantine-color-text);
+  --ui-action-icon-color: var(--stock-color-text);
 }
 
 /* The shared close button sizes itself inline. */
@@ -41,17 +41,17 @@
   align-items: center;
   align-self: flex-start;
   min-height: 44px;
-  padding-block: var(--mantine-spacing-xs) !important;
-  color: var(--mantine-color-teal-9) !important;
+  padding-block: var(--stock-spacing-xs) !important;
+  color: var(--stock-color-teal-9) !important;
   text-decoration: underline !important;
 }
 
-[data-mantine-color-scheme='dark'] [data-ui~='store-app-external-link'] {
-  color: var(--mantine-color-teal-4) !important;
+[data-color-scheme='dark'] [data-ui~='store-app-external-link'] {
+  color: var(--stock-color-teal-4) !important;
 }
 
 :is(.store-app-note-unknown, [data-ui~='store-app-note-unknown']) {
-  color: var(--mantine-color-amber-text) !important;
+  color: var(--stock-color-amber-text) !important;
 }
 
 :is(.store-app-menu-item, [data-ui~='store-app-menu-item']) {
@@ -59,17 +59,17 @@
 }
 
 [data-ui~='store-app-modality-error'] {
-  color: var(--mantine-color-red-text) !important;
+  color: var(--stock-color-red-text) !important;
 }
 
 .store-app-rm-body,
 [data-ui~='store-app-rm-body'] {
-  color: var(--mantine-color-text);
+  color: var(--stock-color-text);
 }
 
 /* Field errors take the darker red ink, for contrast on the dialog's paper. */
 [data-ui~='store-app-setup-modal'] {
-  --ui-field-error: var(--mantine-color-red-text);
+  --ui-field-error: var(--stock-color-red-text);
 }
 
 [data-ui~='store-app-credential-input'] {
@@ -86,7 +86,7 @@
   max-height: min(70vh, 640px);
   overflow-x: hidden;
   overflow-y: auto;
-  padding-bottom: var(--mantine-spacing-md);
+  padding-bottom: var(--stock-spacing-md);
   width: 100%;
   box-sizing: border-box;
   min-width: 0;
@@ -102,9 +102,9 @@
   position: sticky;
   bottom: 0;
   z-index: 2;
-  padding: var(--mantine-spacing-md) 0 var(--mantine-spacing-xs);
-  background: var(--mantine-color-body);
-  border-top: 1px solid var(--mantine-color-default-border);
+  padding: var(--stock-spacing-md) 0 var(--stock-spacing-xs);
+  background: var(--stock-color-body);
+  border-top: 1px solid var(--stock-color-default-border);
 }
 
 @media (max-width: 20em) {
@@ -115,7 +115,7 @@
 }
 
 [data-ui~='store-app-copy-row'] + [data-ui~='store-app-copy-row'] {
-  border-top: 1px solid var(--mantine-color-default-border);
+  border-top: 1px solid var(--stock-color-default-border);
 }
 
 .store-app-checklist {
@@ -124,13 +124,13 @@
 }
 
 .store-app-checklist li {
-  margin-bottom: var(--mantine-spacing-xs);
+  margin-bottom: var(--stock-spacing-xs);
 }
 
 .store-app-step-nav {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--mantine-spacing-xs);
+  gap: var(--stock-spacing-xs);
 }
 
 [data-ui~='store-app-busy-button'][data-loading] {

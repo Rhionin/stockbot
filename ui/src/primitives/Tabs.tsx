@@ -37,9 +37,9 @@ export function Tabs({ data, value, onChange, color, grow = false, 'aria-label':
   const host = useRef<ComponentRef<typeof View>>(null);
   const [hovered, setHovered] = useState<string | null>(null);
   const current = data.some((tab) => tab.value === value) ? value : data[0]?.value;
-  const fontSize = theme.length('--mantine-font-size-sm');
-  const regular = String(theme.number('--mantine-font-weight-regular'));
-  const accent = theme.color(color ? `--mantine-color-${color}-filled` : '--mantine-primary-color-filled');
+  const fontSize = theme.length('--stock-font-size-sm');
+  const regular = String(theme.number('--stock-font-weight-regular'));
+  const accent = theme.color(color ? `--stock-color-${color}-filled` : '--stock-primary-color-filled');
 
   useDomEvent(host, 'keydown', (event) => {
     const key = (event as KeyboardEvent).key;
@@ -93,12 +93,12 @@ export function Tabs({ data, value, onChange, color, grow = false, 'aria-label':
               {
                 flexGrow: grow ? 1 : 0,
                 flexBasis: grow ? 0 : 'auto',
-                paddingVertical: theme.length('--mantine-spacing-xs'),
-                paddingHorizontal: theme.length('--mantine-spacing-md'),
+                paddingVertical: theme.length('--stock-spacing-xs'),
+                paddingHorizontal: theme.length('--stock-spacing-md'),
                 borderBottomWidth: theme.rem(2),
                 borderStyle: 'solid',
-                borderTopLeftRadius: theme.length('--mantine-radius-default'),
-                borderTopRightRadius: theme.length('--mantine-radius-default'),
+                borderTopLeftRadius: theme.length('--stock-radius-default'),
+                borderTopRightRadius: theme.length('--stock-radius-default'),
                 borderBottomColor: active ? theme.override('--ui-tab-active-bd', accent) : 'transparent',
                 backgroundColor: active
                   ? theme.override('--ui-tab-active-bg', 'transparent')
@@ -115,13 +115,13 @@ export function Tabs({ data, value, onChange, color, grow = false, 'aria-label':
                   fontSize,
                   lineHeight: fontSize,
                   fontWeight: (active ? theme.override('--ui-tab-active-weight', regular) : regular) as TextStyle['fontWeight'],
-                  color: active ? theme.override('--ui-tab-active-color', theme.color('--mantine-color-text')) : theme.color('--mantine-color-text'),
+                  color: active ? theme.override('--ui-tab-active-color', theme.color('--stock-color-text')) : theme.color('--stock-color-text'),
                 },
               ]}
             >
               {tab.label}
             </NativeText>
-            {tab.rightSection ? <View style={{ marginLeft: theme.length('--mantine-spacing-xs'), flexShrink: 0 }}>{tab.rightSection}</View> : null}
+            {tab.rightSection ? <View style={{ marginLeft: theme.length('--stock-spacing-xs'), flexShrink: 0 }}>{tab.rightSection}</View> : null}
           </Pressable>
         );
       })}

@@ -22,19 +22,19 @@ function stubSystemScheme(initiallyDark: boolean) {
 }
 
 afterEach(() => {
-  document.documentElement.removeAttribute('data-mantine-color-scheme');
-  window.localStorage.removeItem('mantine-color-scheme-value');
+  document.documentElement.removeAttribute('data-color-scheme');
+  window.localStorage.removeItem('stockbot-color-scheme');
 });
 
 describe('followSystemColorScheme', () => {
   it('sets the attribute from the system scheme and follows later changes', () => {
     const system = stubSystemScheme(true);
     const stop = followSystemColorScheme();
-    expect(document.documentElement).toHaveAttribute('data-mantine-color-scheme', 'dark');
+    expect(document.documentElement).toHaveAttribute('data-color-scheme', 'dark');
     system.set(false);
-    expect(document.documentElement).toHaveAttribute('data-mantine-color-scheme', 'light');
+    expect(document.documentElement).toHaveAttribute('data-color-scheme', 'light');
     system.set(true);
-    expect(document.documentElement).toHaveAttribute('data-mantine-color-scheme', 'dark');
+    expect(document.documentElement).toHaveAttribute('data-color-scheme', 'dark');
     stop();
     expect(system.listenerCount()).toBe(0);
   });
@@ -42,20 +42,20 @@ describe('followSystemColorScheme', () => {
   it('stops following once stopped', () => {
     const system = stubSystemScheme(false);
     const stop = followSystemColorScheme();
-    expect(document.documentElement).toHaveAttribute('data-mantine-color-scheme', 'light');
+    expect(document.documentElement).toHaveAttribute('data-color-scheme', 'light');
     stop();
     system.set(true);
-    expect(document.documentElement).toHaveAttribute('data-mantine-color-scheme', 'light');
+    expect(document.documentElement).toHaveAttribute('data-color-scheme', 'light');
   });
 
   it('lets a stored light or dark choice win over the system, and ignores anything else', () => {
     stubSystemScheme(false);
-    window.localStorage.setItem('mantine-color-scheme-value', 'dark');
+    window.localStorage.setItem('stockbot-color-scheme', 'dark');
     const stop = followSystemColorScheme();
-    expect(document.documentElement).toHaveAttribute('data-mantine-color-scheme', 'dark');
+    expect(document.documentElement).toHaveAttribute('data-color-scheme', 'dark');
     stop();
-    window.localStorage.setItem('mantine-color-scheme-value', 'auto');
+    window.localStorage.setItem('stockbot-color-scheme', 'auto');
     followSystemColorScheme()();
-    expect(document.documentElement).toHaveAttribute('data-mantine-color-scheme', 'light');
+    expect(document.documentElement).toHaveAttribute('data-color-scheme', 'light');
   });
 });

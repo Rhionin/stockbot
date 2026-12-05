@@ -24,21 +24,21 @@ export function Modal({ opened, onClose, title, size = 'md', children, withClose
             maxWidth: fullScreen ? '100%' : theme.rem(MODAL_WIDTH[size]),
             maxHeight: fullScreen ? '100%' : '90%',
             height: fullScreen ? '100%' : undefined,
-            borderRadius: fullScreen ? 0 : theme.length('--mantine-radius-default'),
-            backgroundColor: theme.color('--mantine-color-body'),
+            borderRadius: fullScreen ? 0 : theme.length('--stock-radius-default'),
+            backgroundColor: theme.color('--stock-color-body'),
           }}
         >
           {title || withCloseButton ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: theme.length('--mantine-spacing-md') }}>
-              {title ? <Text role="heading" style={{ fontSize: theme.length('--mantine-font-size-md'), color: theme.color('--mantine-color-text') }}>{title}</Text> : <View />}
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: theme.length('--stock-spacing-md') }}>
+              {title ? <Text role="heading" style={{ fontSize: theme.length('--stock-font-size-md'), color: theme.color('--stock-color-text') }}>{title}</Text> : <View />}
               {withCloseButton ? (
                 <Pressable role="button" aria-label={closeLabel} onPress={onClose}>
-                  <Text style={{ color: theme.color('--mantine-color-text') }}>✕</Text>
+                  <Text style={{ color: theme.color('--stock-color-text') }}>✕</Text>
                 </Pressable>
               ) : null}
             </View>
           ) : null}
-          <ScrollView contentContainerStyle={{ padding: theme.length('--mantine-spacing-md'), paddingTop: title || withCloseButton ? 0 : theme.length('--mantine-spacing-md') }}>
+          <ScrollView contentContainerStyle={{ padding: theme.length('--stock-spacing-md'), paddingTop: title || withCloseButton ? 0 : theme.length('--stock-spacing-md') }}>
             {children}
           </ScrollView>
         </Pressable>

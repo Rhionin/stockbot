@@ -26,9 +26,9 @@ export function SheetChoice({ onPress, disabled, name, reason, children, webHook
         gap: 2,
         width: '100%',
         minHeight: theme.rem(44),
-        paddingVertical: theme.length('--mantine-spacing-xs'),
-        paddingHorizontal: theme.length('--mantine-spacing-sm'),
-        borderRadius: theme.length('--mantine-radius-sm'),
+        paddingVertical: theme.length('--stock-spacing-xs'),
+        paddingHorizontal: theme.length('--stock-spacing-sm'),
+        borderRadius: theme.length('--stock-radius-sm'),
       }}
     >
       {name !== undefined ? <SheetChoiceName>{name}</SheetChoiceName> : null}

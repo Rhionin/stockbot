@@ -27,7 +27,7 @@ describe('ZeroForTripNudge', () => {
     expect(button).toBeDisabled();
     // The spinner takes the label's place inside a button with a fixed minimum width.
     expect(button.querySelector("[data-ui~='zero-for-trip-nudge-spinner']")).toBeTruthy();
-    expect(button.style.minWidth).toBe('calc(7.5rem * var(--mantine-scale))');
+    expect(button.style.minWidth).toBe('calc(7.5rem * var(--stock-scale))');
   });
 
   it('shows offline copy without the app name', () => {

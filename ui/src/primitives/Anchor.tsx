@@ -30,7 +30,7 @@ export interface AnchorProps {
 export function Anchor({ children, href, to, external, size = 'md', fw, id, testID, 'aria-label': ariaLabel, webHook, style }: AnchorProps) {
   const theme = useTheme();
   const navigate = useAppNavigate();
-  const fontSize = theme.length(`--mantine-font-size-${size}`);
+  const fontSize = theme.length(`--stock-font-size-${size}`);
   const [hovered, setHovered] = useState(false);
   const target = to ?? href ?? '';
   const web = Platform.OS === 'web';
@@ -63,13 +63,13 @@ export function Anchor({ children, href, to, external, size = 'md', fw, id, test
       style={[
         anchorBase,
         {
-          color: theme.override('--ui-anchor-color', theme.color('--mantine-color-anchor')),
+          color: theme.override('--ui-anchor-color', theme.color('--stock-color-anchor')),
           textDecorationLine: hovered ? 'underline' : 'none',
           // An anchor is Mantine Text: it sets its own size, line height, and weight
           // instead of inheriting the paragraph's.
           fontSize,
-          lineHeight: theme.lineHeight(`--mantine-line-height-${size}`, fontSize),
-          fontWeight: String(fw ?? theme.number('--mantine-font-weight-regular')) as TextStyle['fontWeight'],
+          lineHeight: theme.lineHeight(`--stock-line-height-${size}`, fontSize),
+          fontWeight: String(fw ?? theme.number('--stock-font-weight-regular')) as TextStyle['fontWeight'],
         },
         style,
       ]}

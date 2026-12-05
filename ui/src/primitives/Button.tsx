@@ -104,7 +104,7 @@ export function Button({
   const height = theme.rem(HEIGHT[size]);
   const paddingX = theme.rem(PADDING_X[size]);
   const sectionPadding = theme.rem(PADDING_X[size] / 1.5);
-  const fontSize = theme.length(`--mantine-font-size-${size.replace('compact-', '') as SizeKey}`);
+  const fontSize = theme.length(`--stock-font-size-${size.replace('compact-', '') as SizeKey}`);
   const muted = disabled && !loading && !busy;
 
   // react-native-web hands Pressable's `disabled` to its press handler in a
@@ -145,11 +145,11 @@ export function Button({
     click.preventDefault();
     navigate(to);
   });
-  const ink = muted ? theme.color('--mantine-color-disabled-color') : theme.override('--ui-button-color', colors.color);
+  const ink = muted ? theme.color('--stock-color-disabled-color') : theme.override('--ui-button-color', colors.color);
   const labelInk = {
     color: ink,
     fontSize,
-    fontWeight: theme.override('--ui-button-fw', String(theme.number('--mantine-font-weight-medium'))) as TextStyle['fontWeight'],
+    fontWeight: theme.override('--ui-button-fw', String(theme.number('--stock-font-weight-medium'))) as TextStyle['fontWeight'],
   };
 
   return (
@@ -178,12 +178,12 @@ export function Button({
           height,
           paddingLeft: leftSection ? sectionPadding : paddingX,
           paddingRight: rightSection ? sectionPadding : paddingX,
-          borderRadius: theme.length('--mantine-radius-default'),
+          borderRadius: theme.length('--stock-radius-default'),
           borderWidth: theme.rem(1),
           borderStyle: 'solid',
           borderColor: muted ? 'transparent' : theme.override('--ui-button-bd', colors.border),
           backgroundColor: muted
-            ? theme.color('--mantine-color-disabled')
+            ? theme.color('--stock-color-disabled')
             : !inert && (hovered || pressed) ? theme.override('--ui-button-hover', colors.hover) : theme.override('--ui-button-bg', colors.background),
           alignSelf: fullWidth ? 'stretch' : undefined,
           transform: !inert && pressed ? [{ translateY: theme.rem(1) }] : undefined,
@@ -196,14 +196,14 @@ export function Button({
     >
       {loading ? (
         <>
-          <View aria-hidden {...webProps({ dataSet: { uiVeil: '' } })} style={[veil, { borderRadius: theme.length('--mantine-radius-default'), backgroundColor: theme.color('--ui-button-loading-veil') }]} />
+          <View aria-hidden {...webProps({ dataSet: { uiVeil: '' } })} style={[veil, { borderRadius: theme.length('--stock-radius-default'), backgroundColor: theme.color('--ui-button-loading-veil') }]} />
           <View aria-hidden style={loaderSlot}>
             <Loader size={HEIGHT[size] / 1.8} ink={colors.color} />
           </View>
         </>
       ) : null}
       <View style={[inner, loading ? hiddenInner : null]}>
-        {leftSection ? <View style={[section, { marginRight: theme.length('--mantine-spacing-xs') }]}>{leftSection}</View> : null}
+        {leftSection ? <View style={[section, { marginRight: theme.length('--stock-spacing-xs') }]}>{leftSection}</View> : null}
         {isTextLabel(children) ? (
           <NativeText {...labelHook} style={[labelBase, labelInk]}>{children}</NativeText>
         ) : (
@@ -211,7 +211,7 @@ export function Button({
           // node. The web inherits the label font; native children set their own.
           <View {...labelHook} style={[labelBox, webStyle({ color: ink, fontSize: fontSize, fontWeight: labelInk.fontWeight as string })]}>{children}</View>
         )}
-        {rightSection ? <View style={[section, { marginLeft: theme.length('--mantine-spacing-xs') }]}>{rightSection}</View> : null}
+        {rightSection ? <View style={[section, { marginLeft: theme.length('--stock-spacing-xs') }]}>{rightSection}</View> : null}
       </View>
     </Pressable>
   );

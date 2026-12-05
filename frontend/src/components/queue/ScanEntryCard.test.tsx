@@ -52,7 +52,6 @@ describe('ScanEntryCard stock-out review', () => {
 
     const row = screen.getByRole('article', { name: 'Scan 123' });
     expect(row).toHaveClass('scan-entry-row');
-    expect(row).not.toHaveClass('mantine-Card-root');
     expect(within(row).getByText('Barcode: 123')).toBeInTheDocument();
     expect(within(row).getByRole('button', { name: 'Decrease unit count' })).toBeInTheDocument();
     expect(within(row).getByRole('button', { name: 'Increase unit count' })).toBeInTheDocument();
@@ -1178,7 +1177,6 @@ describe('ScanEntryCard stock-in confirmation', () => {
 
     const row = screen.getByRole('article', { name: 'Scan 123' });
     expect(row).toHaveClass('scan-entry-row');
-    expect(row).not.toHaveClass('mantine-Card-root');
     expect(screen.getByRole('heading', { name: 'Milk' })).toBeInTheDocument();
     const barcode = screen.getByText('Barcode: 123');
     expect(barcode).toHaveAttribute('data-ui', expect.stringMatching(/\bcopyable-barcode\b/));

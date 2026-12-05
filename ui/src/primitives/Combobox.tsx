@@ -71,7 +71,7 @@ export function Combobox({
   const shown = open && (options.length > 0 || emptyMessage !== undefined);
   const active = open && highlight >= 0 && highlight < options.length ? highlight : -1;
   const optionId = (index: number) => `${listId}-option-${String(index)}`;
-  const fontSize = theme.length(`--mantine-font-size-${size}`);
+  const fontSize = theme.length(`--stock-font-size-${size}`);
 
   // A press on the list would blur the field and close the list before the press lands.
   useDomEvent(list, 'mousedown', (event) => event.preventDefault());
@@ -150,17 +150,17 @@ export function Combobox({
               top: '100%',
               marginTop: theme.rem(4),
               padding: theme.rem(4),
-              borderRadius: theme.length('--mantine-radius-default'),
+              borderRadius: theme.length('--stock-radius-default'),
               borderWidth: theme.rem(1),
               borderStyle: 'solid',
               borderColor: theme.color('--ui-popover-border'),
               backgroundColor: theme.color('--ui-popover-bg'),
             },
-            webStyle({ boxShadow: 'var(--mantine-shadow-md)', maxHeight: '15rem', overflowY: 'auto' }),
+            webStyle({ boxShadow: 'var(--stock-shadow-md)', maxHeight: '15rem', overflowY: 'auto' }),
           ]}
         >
           {options.length === 0 ? (
-            <NativeText style={[optionText, { fontSize, color: theme.color('--mantine-color-dimmed'), textAlign: 'center', paddingVertical: theme.rem(6) }]}>
+            <NativeText style={[optionText, { fontSize, color: theme.color('--stock-color-dimmed'), textAlign: 'center', paddingVertical: theme.rem(6) }]}>
               {emptyMessage}
             </NativeText>
           ) : options.map((option, index) => (
@@ -177,7 +177,7 @@ export function Combobox({
                 {
                   paddingVertical: theme.rem(6),
                   paddingHorizontal: theme.rem(10),
-                  borderRadius: theme.length('--mantine-radius-sm'),
+                  borderRadius: theme.length('--stock-radius-sm'),
                   backgroundColor: index === active ? theme.color('--ui-menu-item-hover') : 'transparent',
                 },
               ]}
@@ -187,7 +187,7 @@ export function Combobox({
                   optionText,
                   {
                     fontSize,
-                    color: theme.color('--mantine-color-text'),
+                    color: theme.color('--stock-color-text'),
                     fontWeight: (option.value === selectedValue ? '600' : '400') as TextStyle['fontWeight'],
                   },
                 ]}

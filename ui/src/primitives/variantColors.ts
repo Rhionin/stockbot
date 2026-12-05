@@ -1,5 +1,5 @@
 import type { Theme } from '../theme';
-import { FILLED_INK } from '../theme/nativeTheme.generated';
+import { FILLED_INK } from '../theme/nativeTheme';
 import type { ColorVar, ThemeColor } from '../theme/themeVars';
 
 export type Variant = 'filled' | 'light' | 'outline' | 'subtle' | 'default' | 'transparent';
@@ -18,7 +18,7 @@ export interface VariantColors {
  */
 export function variantColors(theme: Theme, variant: Variant, color: ThemeColor | undefined): VariantColors {
   const v = (suffix: string): string => theme.color(
-    (color === undefined ? `--mantine-primary-color-${suffix}` : `--mantine-color-${color}-${suffix}`) as ColorVar,
+    (color === undefined ? `--stock-primary-color-${suffix}` : `--stock-color-${color}-${suffix}`) as ColorVar,
   );
   const transparent = 'transparent';
   switch (variant) {
@@ -26,7 +26,7 @@ export function variantColors(theme: Theme, variant: Variant, color: ThemeColor 
       return {
         background: v('filled'),
         hover: v('filled-hover'),
-        color: theme.color(FILLED_INK[color ?? 'teal'] === 'black' ? '--mantine-color-black' : '--mantine-color-white'),
+        color: theme.color(FILLED_INK[color ?? 'teal'] === 'black' ? '--stock-color-black' : '--stock-color-white'),
         border: transparent,
       };
     case 'light':
@@ -39,18 +39,18 @@ export function variantColors(theme: Theme, variant: Variant, color: ThemeColor 
       return { background: transparent, hover: transparent, color: v('light-color'), border: transparent };
     case 'default':
       return {
-        background: theme.color('--mantine-color-default'),
-        hover: theme.color('--mantine-color-default-hover'),
-        color: theme.color('--mantine-color-default-color'),
-        border: theme.color('--mantine-color-default-border'),
+        background: theme.color('--stock-color-default'),
+        hover: theme.color('--stock-color-default-hover'),
+        color: theme.color('--stock-color-default-color'),
+        border: theme.color('--stock-color-default-border'),
       };
   }
 }
 
 function outline(theme: Theme, color: ThemeColor | undefined): string {
-  return theme.color(`--mantine-color-${color ?? 'teal'}-outline`);
+  return theme.color(`--stock-color-${color ?? 'teal'}-outline`);
 }
 
 function outlineHover(theme: Theme, color: ThemeColor | undefined): string {
-  return theme.color(`--mantine-color-${color ?? 'teal'}-outline-hover`);
+  return theme.color(`--stock-color-${color ?? 'teal'}-outline-hover`);
 }

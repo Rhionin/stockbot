@@ -20,21 +20,21 @@ export function Drawer({ opened, onClose, title, children, position = 'bottom', 
           aria-modal
           aria-label={title}
           style={{
-            backgroundColor: theme.color('--mantine-color-body'),
+            backgroundColor: theme.color('--stock-color-body'),
             ...(bottom ? { height: length, maxHeight: '100%' } : { width: length, maxWidth: '100%', height: '100%' }),
           }}
         >
           {title || withCloseButton ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: theme.length('--mantine-spacing-md') }}>
-              {title ? <Text role="heading" style={{ fontSize: theme.length('--mantine-font-size-md'), color: theme.color('--mantine-color-text') }}>{title}</Text> : <View />}
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: theme.length('--stock-spacing-md') }}>
+              {title ? <Text role="heading" style={{ fontSize: theme.length('--stock-font-size-md'), color: theme.color('--stock-color-text') }}>{title}</Text> : <View />}
               {withCloseButton ? (
                 <Pressable role="button" aria-label={closeLabel} onPress={onClose} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
-                  <Text style={{ color: theme.color('--mantine-color-text') }}>✕</Text>
+                  <Text style={{ color: theme.color('--stock-color-text') }}>✕</Text>
                 </Pressable>
               ) : null}
             </View>
           ) : null}
-          <ScrollView contentContainerStyle={{ padding: theme.length('--mantine-spacing-md'), paddingTop: 0 }}>{children}</ScrollView>
+          <ScrollView contentContainerStyle={{ padding: theme.length('--stock-spacing-md'), paddingTop: 0 }}>{children}</ScrollView>
         </View>
       </View>
     </NativeModal>

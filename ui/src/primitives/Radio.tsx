@@ -137,7 +137,7 @@ export function Radio({ value, label, description, size = 'sm', disabled = false
   const circle = theme.rem(CIRCLE[size]);
   const dot = theme.rem(DOT[size]);
   const lineHeight = theme.rem(LABEL_LINE[size]);
-  const accent = theme.color('--mantine-primary-color-filled');
+  const accent = theme.color('--stock-primary-color-filled');
 
   // Like Mantine, an outer root holds the row (its "body") of circle and label.
   // The whole row is pressable, so the label text and the space around the circle
@@ -178,12 +178,12 @@ export function Radio({ value, label, description, size = 'sm', disabled = false
               borderWidth: theme.rem(1),
               borderStyle: 'solid',
               borderColor: disabled
-                ? theme.color('--mantine-color-disabled-border')
+                ? theme.color('--stock-color-disabled-border')
                 : checked
                   ? accent
                   : theme.color('--ui-input-bd'),
               backgroundColor: disabled
-                ? theme.color('--mantine-color-disabled')
+                ? theme.color('--stock-color-disabled')
                 : checked
                   ? accent
                   : theme.color('--ui-input-bg'),
@@ -196,7 +196,7 @@ export function Radio({ value, label, description, size = 'sm', disabled = false
           {checked ? (
             <RadioDot
               size={dot}
-              color={disabled ? theme.color('--mantine-color-disabled-color') : theme.color('--mantine-color-white')}
+              color={disabled ? theme.color('--stock-color-disabled-color') : theme.color('--stock-color-white')}
             />
           ) : null}
         </Pressable>
@@ -205,7 +205,7 @@ export function Radio({ value, label, description, size = 'sm', disabled = false
           style={[
             labelBase,
             {
-              paddingLeft: theme.length('--mantine-spacing-sm'),
+              paddingLeft: theme.length('--stock-spacing-sm'),
               minHeight: touch ? 44 : undefined,
               justifyContent: touch ? 'center' : 'flex-start',
             },
@@ -216,16 +216,16 @@ export function Radio({ value, label, description, size = 'sm', disabled = false
             style={[
               labelText,
               {
-                fontSize: theme.length(`--mantine-font-size-${size}`),
+                fontSize: theme.length(`--stock-font-size-${size}`),
                 lineHeight,
-                color: disabled ? theme.color('--mantine-color-disabled-color') : theme.inheritedColor,
+                color: disabled ? theme.color('--stock-color-disabled-color') : theme.inheritedColor,
               },
             ]}
           >
             {label}
           </NativeText>
           {description ? (
-            <View style={{ marginTop: theme.lengthTimes('--mantine-spacing-xs', 0.5) }}>
+            <View style={{ marginTop: theme.lengthTimes('--stock-spacing-xs', 0.5) }}>
               <FieldMessage id={descriptionId} tone="description" size={size} theme={theme}>{description}</FieldMessage>
             </View>
           ) : null}
@@ -235,7 +235,7 @@ export function Radio({ value, label, description, size = 'sm', disabled = false
   );
 }
 
-const rootBase = webStyle({ display: 'block', lineHeight: 'var(--mantine-line-height)' });
+const rootBase = webStyle({ display: 'block', lineHeight: 'var(--stock-line-height)' });
 const groupBase = webStyle({ display: 'block' });
 const rootRow: ViewStyle = { width: '100%' };
 const rowBase: ViewStyle = { flexDirection: 'row', width: '100%' };

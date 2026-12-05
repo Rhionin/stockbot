@@ -85,7 +85,7 @@ export function FieldLabel({ id, htmlFor, size, required, theme, children }: {
 }) {
   const ref = useRef<ComponentRef<typeof NativeText>>(null);
   useDomAttributes(ref, { for: htmlFor });
-  const fontSize = theme.length(`--mantine-font-size-${size}`);
+  const fontSize = theme.length(`--stock-font-size-${size}`);
   return (
     <NativeText
       ref={ref}
@@ -95,15 +95,15 @@ export function FieldLabel({ id, htmlFor, size, required, theme, children }: {
         labelBase,
         {
           fontSize,
-          lineHeight: theme.lineHeight('--mantine-line-height', fontSize),
-          fontWeight: String(theme.number('--mantine-font-weight-medium')) as TextStyle['fontWeight'],
-          color: theme.color('--mantine-color-text'),
+          lineHeight: theme.lineHeight('--stock-line-height', fontSize),
+          fontWeight: String(theme.number('--stock-font-weight-medium')) as TextStyle['fontWeight'],
+          color: theme.color('--stock-color-text'),
         },
       ]}
     >
       {children}
       {required ? (
-        <NativeText aria-hidden style={{ color: theme.color('--mantine-color-error') }}>{' *'}</NativeText>
+        <NativeText aria-hidden style={{ color: theme.color('--stock-color-error') }}>{' *'}</NativeText>
       ) : null}
     </NativeText>
   );
@@ -124,8 +124,8 @@ export function FieldMessage({ id, tone, size, theme, children }: {
         messageBase,
         {
           // A surface may darken its errors for contrast (`--ui-field-error`).
-          color: tone === 'error' ? theme.override('--ui-field-error', theme.color('--mantine-color-error')) : theme.color('--mantine-color-dimmed'),
-          fontSize: theme.lengthMinus(`--mantine-font-size-${size}`, 2),
+          color: tone === 'error' ? theme.override('--ui-field-error', theme.color('--stock-color-error')) : theme.color('--stock-color-dimmed'),
+          fontSize: theme.lengthMinus(`--stock-font-size-${size}`, 2),
         },
       ]}
     >
@@ -190,10 +190,10 @@ export function TextInput({
   useDomAttributes(input, { name, required, ...(type === 'date' ? { type: 'date' } : {}), ...inputAttributes });
 
   const height = inputHeight(size);
-  const fontSize = theme.length(`--mantine-font-size-${size}`);
+  const fontSize = theme.length(`--stock-font-size-${size}`);
   const hasError = error !== undefined && error !== '';
   const borderColor = hasError
-    ? theme.color('--mantine-color-error')
+    ? theme.color('--stock-color-error')
     : focused
       ? theme.color('--ui-input-bd-focus')
       : theme.color('--ui-input-bd');
@@ -214,8 +214,8 @@ export function TextInput({
         style={[
           wrapperBase,
           {
-            marginTop: description ? theme.lengthTimes('--mantine-spacing-xs', 0.5) : 0,
-            marginBottom: hasError ? theme.lengthTimes('--mantine-spacing-xs', 0.5) : 0,
+            marginTop: description ? theme.lengthTimes('--stock-spacing-xs', 0.5) : 0,
+            marginBottom: hasError ? theme.lengthTimes('--stock-spacing-xs', 0.5) : 0,
           },
         ]}
       >
@@ -237,7 +237,7 @@ export function TextInput({
           autoFocus={autoFocus}
           enterKeyHint={enterKeyHint}
           placeholder={placeholder}
-          placeholderTextColor={theme.color('--mantine-color-placeholder')}
+          placeholderTextColor={theme.color('--stock-color-placeholder')}
           editable={!disabled && !readOnly}
           inputMode={inputMode ?? (type === 'email' ? 'email' : undefined)}
           secureTextEntry={secureTextEntry}
@@ -261,13 +261,13 @@ export function TextInput({
               borderWidth: theme.rem(1),
               borderStyle: 'solid',
               borderColor,
-              borderRadius: theme.length('--mantine-radius-default'),
-              backgroundColor: disabled ? theme.color('--mantine-color-disabled') : theme.color('--ui-input-bg'),
+              borderRadius: theme.length('--stock-radius-default'),
+              backgroundColor: disabled ? theme.color('--stock-color-disabled') : theme.color('--ui-input-bg'),
               color: disabled
-                ? theme.color('--mantine-color-disabled-color')
+                ? theme.color('--stock-color-disabled-color')
                 : hasError
-                  ? theme.color('--mantine-color-error')
-                  : theme.color('--mantine-color-text'),
+                  ? theme.color('--stock-color-error')
+                  : theme.color('--stock-color-text'),
               fontSize,
               lineHeight: theme.rem(height - 2),
               opacity: disabled ? 0.6 : 1,
@@ -285,8 +285,8 @@ export function TextInput({
                 top: theme.rem(1),
                 bottom: theme.rem(1),
                 right: theme.rem(1),
-                borderTopRightRadius: theme.length('--mantine-radius-default'),
-                borderBottomRightRadius: theme.length('--mantine-radius-default'),
+                borderTopRightRadius: theme.length('--stock-radius-default'),
+                borderBottomRightRadius: theme.length('--stock-radius-default'),
               },
             ]}
           >
@@ -301,7 +301,7 @@ export function TextInput({
 
 // Mantine's wrapper is a plain block with the body line height, so an inline-block
 // label sits on the same baseline grid as the field below it.
-const rootBase = webStyle({ display: 'block', lineHeight: 'var(--mantine-line-height)' });
+const rootBase = webStyle({ display: 'block', lineHeight: 'var(--stock-line-height)' });
 const wrapperBase = [{ position: 'relative' } as ViewStyle, webStyle({ display: 'block' })];
 const labelBase = webStyle({
   display: 'inline-block',
@@ -322,7 +322,7 @@ const inputBase = [
   { width: '100%' } as TextStyle,
   webStyle({
     display: 'block',
-    fontFamily: 'var(--mantine-font-family)',
+    fontFamily: 'var(--stock-font-family)',
     outlineStyle: 'none',
     appearance: 'none',
     WebkitTapHighlightColor: 'transparent',

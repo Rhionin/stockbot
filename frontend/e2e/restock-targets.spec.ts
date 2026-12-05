@@ -12,11 +12,11 @@ async function expectContrast(page: Page, selector: string) {
 
 async function setScheme(page: Page, scheme: 'light' | 'dark') {
   await page.evaluate((value) => {
-    window.localStorage.setItem('mantine-color-scheme-value', value)
-    document.documentElement.setAttribute('data-mantine-color-scheme', value)
+    window.localStorage.setItem('stockbot-color-scheme', value)
+    document.documentElement.setAttribute('data-color-scheme', value)
   }, scheme)
   await page.reload()
-  await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-mantine-color-scheme'))).toBe(scheme)
+  await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-color-scheme'))).toBe(scheme)
 }
 
 async function applySchemes(page: Page, os: 'light' | 'dark', app: 'light' | 'dark') {
@@ -191,14 +191,14 @@ test('restock headings follow the app theme when the OS scheme differs', async (
     await expect(restockHeading).toBeVisible()
     await expect(categoriesHeading).toBeVisible()
     await expectContrast(page, '.restock-settings h2')
-    await expectToken(restockHeading, '--mantine-color-text')
-    await expectToken(categoriesHeading, '--mantine-color-text')
+    await expectToken(restockHeading, '--stock-color-text')
+    await expectToken(categoriesHeading, '--stock-color-text')
     const link = page.locator('.restock-row .name a').first()
     await expect(link).toBeVisible()
     await expectContrast(page, '.restock-row .name a')
     const colors = await link.evaluate((el) => {
-      const scheme = document.documentElement.getAttribute('data-mantine-color-scheme')
-      const token = scheme === 'dark' ? '--mantine-color-teal-4' : '--mantine-color-teal-8'
+      const scheme = document.documentElement.getAttribute('data-color-scheme')
+      const token = scheme === 'dark' ? '--stock-color-teal-4' : '--stock-color-teal-8'
       const probe = document.createElement('span')
       probe.style.color = `var(${token})`
       document.body.appendChild(probe)
@@ -224,18 +224,18 @@ test('restock headings follow the app theme when the OS scheme differs', async (
     })
     const dialogTitle = dialog.getByRole('heading', { name: 'Stop restocking Produce?' })
     await expectContrast(page, '[role="dialog"] h2')
-    await expectToken(dialogTitle, '--mantine-color-text')
+    await expectToken(dialogTitle, '--stock-color-text')
     const stoppedAt = dialog.locator("[data-ui~='restock-stop-after']", { hasText: '0' })
     await expect(stoppedAt).toBeVisible()
     await expectContrast(page, "[data-ui~='restock-stop-after']")
-    await expectToken(stoppedAt, '--mantine-color-text')
+    await expectToken(stoppedAt, '--stock-color-text')
     await page.keyboard.press('Escape')
 
     await page.goto('/shopping')
     const cartNote = page.getByText('This forgets what was already sent and clears checked-off lines.')
     await expect(cartNote).toBeVisible()
     await expectContrast(page, "[data-ui~='cart-reset-note']")
-    await expectToken(cartNote, '--mantine-color-dimmed')
+    await expectToken(cartNote, '--stock-color-dimmed')
     await page.getByRole('button', { name: /the list$/ }).click()
     await expect(page.getByRole('heading', { name: 'Add an item' })).toBeVisible()
     await expectContrast(page, 'form h2')

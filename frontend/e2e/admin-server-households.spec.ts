@@ -2,16 +2,15 @@ import { expect, test, type Locator, type Page, type TestInfo } from '@playwrigh
 import { assertSectionsWithinViewport, assertVisibleControlsWithinViewport } from './helpers'
 import { install, resetStage, stage } from './householdStageFixtures'
 
-// The invite page renders the shared controls and the Households page still
-// renders Mantine's. These selectors name each control's parts in either one.
-const PASSWORD_FIELD = ":is(.mantine-PasswordInput-input, [data-ui~='password-field'])"
+// Selectors for the shared controls' parts.
+const PASSWORD_FIELD = "[data-ui~='password-field']"
 const PASSWORD_TOGGLE = "[aria-label='Toggle password visibility']"
-const RADIO_ROOT = ":is(.mantine-Radio-root, [data-ui~='radio-root'])"
-const RADIO_BODY = ":is(.mantine-Radio-body, [data-ui~='radio-row'])"
-const RADIO_CIRCLE = ":is(.mantine-Radio-inner, [role='radio'])"
-const RADIO_LABEL = ":is(.mantine-Radio-label, [data-ui~='radio-label'])"
+const RADIO_ROOT = "[data-ui~='radio-root']"
+const RADIO_BODY = "[data-ui~='radio-row']"
+const RADIO_CIRCLE = "[role='radio']"
+const RADIO_LABEL = "[data-ui~='radio-label']"
 const RADIO_INPUT = ":is(input[type='radio'], [role='radio'])"
-const RADIO_GROUP = ":is(.mantine-RadioGroup-root, [data-ui~='radio-group'])"
+const RADIO_GROUP = "[data-ui~='radio-group']"
 
 
 const MIN_TOUCH_TARGET_CSS_PX = 44
