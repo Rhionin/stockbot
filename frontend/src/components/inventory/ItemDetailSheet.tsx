@@ -266,13 +266,13 @@ export function ItemDetailSheet({
                   {nextExpiry === undefined ? <span className="item-detail-line-skeleton" aria-hidden="true" /> : nextExpiry === null ? 'No expiration date' : `Expires ${formatDate(nextExpiry)}`}
                 </p>
                 <ProvenanceBadge quiet externalSource={item.item.product.externalSource} />
-                <p className="item-detail-barcode">
+                <div className="item-detail-barcode">
                   {barcodes === null ? (
                     <span className="item-detail-line-skeleton" aria-hidden="true" />
                   ) : barcodes.length > 0 ? (
                     <Text span size="xs" c="dimmed" webHook="copyable-barcode">Barcode: {barcodes.join(', ')}</Text>
                   ) : null}
-                </p>
+                </div>
               </div>
               <div className="item-detail-group-slot">
                 {groupName && groupId && (
