@@ -155,6 +155,10 @@ describe('InventoryPage', () => {
   it('fetches instances only after an item is selected', async () => {
     const fetchMock = vi.fn((input: RequestInfo | URL) => {
       const url = String(input);
+      const history = url.match(/^\/api\/items\/([^/]+)\/history$/);
+      if (history) return Promise.resolve(jsonResponse({ kind: 'product', id: history[1], productId: `product-${history[1]}`, shelved: false, name: '', onHand: 1, pace: { known: false, daysLeftKnown: false, sparkline: [] }, moves: [] }));
+      if (url === '/api/groups') return Promise.resolve(jsonResponse([]));
+      if (url === '/api/restock') return Promise.resolve(jsonResponse(restockSnapshot([])));
       if (url === '/api/inventory') {
         return Promise.resolve(jsonResponse([
           inventoryItem('bread', 'Sourdough', 'Bakery', false),
@@ -273,6 +277,10 @@ describe('InventoryPage', () => {
     });
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
+      const history = url.match(/^\/api\/items\/([^/]+)\/history$/);
+      if (history) return Promise.resolve(jsonResponse({ kind: 'product', id: history[1], productId: `product-${history[1]}`, shelved: false, name: '', onHand: onHand, pace: { known: false, daysLeftKnown: false, sparkline: [] }, moves: [] }));
+      if (url === '/api/groups') return Promise.resolve(jsonResponse([]));
+      if (url === '/api/restock') return Promise.resolve(jsonResponse(restockSnapshot([])));
       const method = init?.method ?? 'GET';
       if (url === '/api/settings/supply') {
         return Promise.resolve(jsonResponse({ months: 3, opening: false, wipePhrase: 'WIPE INVENTORY' }));
@@ -358,6 +366,10 @@ describe('InventoryPage', () => {
   it('shows the product barcode only in the expanded row', async () => {
     const fetchMock = vi.fn((input: RequestInfo | URL) => {
       const url = String(input);
+      const history = url.match(/^\/api\/items\/([^/]+)\/history$/);
+      if (history) return Promise.resolve(jsonResponse({ kind: 'product', id: history[1], productId: `product-${history[1]}`, shelved: false, name: '', onHand: 1, pace: { known: false, daysLeftKnown: false, sparkline: [] }, moves: [] }));
+      if (url === '/api/groups') return Promise.resolve(jsonResponse([]));
+      if (url === '/api/restock') return Promise.resolve(jsonResponse(restockSnapshot([])));
       if (url === '/api/inventory') {
         return Promise.resolve(jsonResponse([
           inventoryItem('bread', 'Sourdough', 'Bakery', false),
@@ -663,6 +675,8 @@ describe('InventoryPage', () => {
     ]);
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
+      const history = url.match(/^\/api\/items\/([^/]+)\/history$/);
+      if (history) return Promise.resolve(jsonResponse({ kind: 'product', id: history[1], productId: `product-${history[1]}`, shelved: false, name: '', onHand: 1, pace: { known: false, daysLeftKnown: false, sparkline: [] }, moves: [] }));
       const method = init?.method ?? 'GET';
       if (url === '/api/settings/supply') {
         return Promise.resolve(jsonResponse({ months: 3, opening: false, wipePhrase: 'WIPE INVENTORY' }));
