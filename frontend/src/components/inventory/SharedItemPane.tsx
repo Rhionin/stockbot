@@ -54,7 +54,7 @@ export function SharedItemPane() {
   return <>
     <ItemDetailSheet
       itemId={itemId} item={item} hand={item ? itemHand(item) : ''}
-      loading={!!inventory?.loading || (itemId !== null && !current && !item)} loadError={current?.error || inventory?.error || ''}
+      loading={itemId !== null && !item && (!current || !!inventory?.loading)} loadError={current?.error || inventory?.error || ''}
       offlineWithData={!!inventory?.offline && !!item} knownAt={inventory?.knownAt ?? ''} groupName={group?.name ?? null} groupId={group?.id ?? null}
       restockItem={restockItem} section={state?.section ?? null} child={child}
       onClose={close} onEditTarget={() => openChild('target')}
