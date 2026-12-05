@@ -59,6 +59,19 @@ Scrolling is a tie. The theme switch is faster on Tamagui. Mounting the list is 
 
 On web the Tamagui screen looks fine in its own way: slightly lighter type, softer badges, same teal buttons. Screenshots are in the CI web report. Two rough edges were fixed (the filter field fell back to a serif font; tab badges crowded the labels). Parity with the current look was not a goal.
 
+## On-device results (CJ's Android phone, one run each, 2026-12-05)
+
+| Probe | current | Tamagui |
+|---|---|---|
+| Scroll 4 s: average frame | 16.9 ms | 18.4 ms |
+| Scroll: p95 frame | 18.6 ms | 32.0 ms |
+| Scroll: worst frame | 73.1 ms | 105.4 ms |
+| Scroll: slow frames (over 25 ms) | 2 of 237 | 32 of 218 |
+| Theme switch to paint | 76.1 ms | 253.3 ms |
+| List mount to paint | 70.5 ms | 127.3 ms |
+
+No crashes, and everything worked in both. On a device Tamagui is slower on every probe, the opposite of the web, where its theme switch was faster. Caveats: one run each; the frame numbers are JS-thread gaps, not UI-thread frames; the Tamagui kit is a straightforward first pass (inline style props, no Babel plugin for native, no build-time flattening), so this is not its best case.
+
 ## Against the agreed gates
 
 | Gate | Result |
@@ -66,14 +79,14 @@ On web the Tamagui screen looks fine in its own way: slightly lighter type, soft
 | Web parity with the current look | Waived by CJ: looking okay is enough |
 | Web cost, at most +25 KB gzip | **Not met:** +57 KB gzip. CJ said size matters less because it is cacheable |
 | Compiler builds in CI and extracts more than a toy | Builds; extraction is negligible on this screen |
-| Android scroll no worse than plain React Native, no crashes | **Not measured yet:** needs the device |
+| Android scroll no worse than plain React Native, no crashes | **Not met:** 32 of 218 slow frames against 2 of 237, p95 32 ms against 18.6 ms. No crashes |
 | Theme defined in one place | Met for native and web; `theme.css` becomes optional |
 | Fewer per-platform twins | Met for this slice: the kit has none for its eight components, only the animation driver pair |
 | No native modules | Met: Tamagui 3 is pure JS. The only extra dependency is `react-native-safe-area-context`, in both APKs |
 
 ## Reading so far
 
-The size cost is real on web (+57 KB gzip) and modest on Android (+0.47 MB download, +1.0 MB installed). The theme switch is faster, and one set of components runs on both platforms without per-platform twins. Whether Tamagui is worth adopting now depends on the device: scroll feel, the bottom sheet gesture, keyboard handling and any crash, none of which could be checked from CI.
+The size cost is real on web (+57 KB gzip) and modest on Android (+0.47 MB download, +1.0 MB installed). One set of components runs on both platforms without per-platform twins. But on the device the first-pass Tamagui kit is clearly slower than the current primitives: about 16 times as many slow frames while scrolling, a theme switch 3.3 times slower, and a list mount 1.8 times slower. Since the Android app is meant to matter more than the web, that fails the scroll gate. A fair second look would need the native Babel plugin and `styled()` components, repeated runs, and a second candidate (Unistyles, which is built for native) on the same screen.
 
 ## Device checklist
 
