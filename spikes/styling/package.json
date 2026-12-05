@@ -1,0 +1,33 @@
+{
+  "name": "styling-spike",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Measurement-only spike: Tamagui 3 vs Unistyles 3 vs the current react-native-web primitives. Not part of the product build.",
+  "scripts": {
+    "measure:web": "node scripts/measure.mjs",
+    "render-check": "node scripts/render-check.mjs",
+    "measure:android": "node scripts/native-bundle.mjs"
+  },
+  "dependencies": {
+    "@babel/core": "7.29.17",
+    "@react-native/babel-preset": "0.88.1",
+    "@react-native/metro-config": "0.88.1",
+    "@react-native/normalize-colors": "0.88.1",
+    "@rolldown/plugin-babel": "0.3.0",
+    "@tamagui/vite-plugin": "3.3.3",
+    "@vitejs/plugin-react": "6.3.0",
+    "metro": "0.88.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-native": "0.88.1",
+    "react-native-edge-to-edge": "1.8.2",
+    "react-native-nitro-modules": "0.37.2",
+    "react-native-reanimated": "4.8.1",
+    "react-native-unistyles": "3.9.0",
+    "react-native-web": "0.21.4",
+    "tamagui": "3.3.3",
+    "typescript": "5.9.3",
+    "vite": "8.4.0"
+  }
+}
