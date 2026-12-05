@@ -1,0 +1,20 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "types": [],
+    "baseUrl": ".",
+    "paths": {
+      "@stockbot/ui/*": ["../ui/src/*"],
+      "@stockbot/shared/*": ["../shared/*"]
+    }
+  },
+  "include": ["src", "index.js"],
+  "exclude": ["src/**/*.test.ts"]
+}

@@ -65,6 +65,7 @@ STATIC_AREAS: dict[str, list[str]] = {
         "!deploy/watch-worker/**",
         "!scripts/**",
         "scripts/test-coverage.sh",
+        "!android-shell/**",
         *AGENT_CONFIG,
     ],
     # Frontend typecheck, lint, and Vitest (UTC and Denver).
@@ -84,6 +85,7 @@ STATIC_AREAS: dict[str, list[str]] = {
         "!Dockerfile",
         "!Dockerfile.grocy-sync",
         "!.dockerignore",
+        "!android-shell/**",
         *AGENT_CONFIG,
     ],
     # Playwright against the real server binary and the Vite app.
@@ -105,6 +107,7 @@ STATIC_AREAS: dict[str, list[str]] = {
         "!Dockerfile",
         "!Dockerfile.grocy-sync",
         "!.dockerignore",
+        "!android-shell/**",
         *AGENT_CONFIG,
     ],
     # Deploy and backup behaviour tests in the shell job. restore-drill builds
@@ -117,6 +120,7 @@ STATIC_AREAS: dict[str, list[str]] = {
         "!ui/**",
         "!firmware/**",
         "!**/*_test.go",
+        "!android-shell/**",
         *AGENT_CONFIG,
     ],
     # Both container images. The frontend build type-checks frontend/src,
@@ -140,6 +144,7 @@ STATIC_AREAS: dict[str, list[str]] = {
         "deploy/runtime-setup.sh",
         "deploy/vapid-env.sh",
         "deploy/systemd/**",
+        "!android-shell/**",
         *AGENT_CONFIG,
     ],
     "watch_worker": ["deploy/watch-worker/**", "frontend/.nvmrc"],
