@@ -1,8 +1,8 @@
 // The demo's component kit built on Tamagui 3. Its theme is generated from the
 // app's own nativeTheme values, so the colors and sizes stay defined in one place.
 import { useEffect, useSyncExternalStore, type ReactNode } from 'react'
-import { animations } from './animations'
-import { FILLED_INK, NATIVE_THEME } from '@stockbot/ui/theme/nativeTheme'
+import config from './tamagui.config'
+import { FILLED_INK } from '@stockbot/ui/theme/nativeTheme'
 import {
   Input,
   Sheet,
@@ -10,51 +10,12 @@ import {
   TamaguiProvider,
   XStack,
   YStack,
-  createFont,
-  createTamagui,
-  createTokens,
 } from 'tamagui'
 
 export const KIT_NAME = 'tamagui'
 
 type Scheme = 'light' | 'dark'
 type Size = 'xs' | 'sm' | 'md' | 'lg' | 'xl'
-const SIZES: Size[] = ['xs', 'sm', 'md', 'lg', 'xl']
-
-const camel = (name: string) => name.replace(/^--stock-/, '').replace(/-([a-z0-9])/g, (_, char: string) => char.toUpperCase())
-
-function themeFor(scheme: Scheme) {
-  return Object.fromEntries(Object.entries(NATIVE_THEME[scheme].colors).map(([name, value]) => [camel(name), value]))
-}
-
-const lengths = NATIVE_THEME.light.lengths
-const sized = (prefix: string) => Object.fromEntries(SIZES.map((key, index) => [key, lengths[`--stock-${prefix}-${key}` as keyof typeof lengths]]).concat([['0', 0]])) as Record<string, number>
-void SIZES
-
-const font = createFont({
-  family: 'System',
-  size: Object.fromEntries(SIZES.map((key) => [key, lengths[`--stock-font-size-${key}` as keyof typeof lengths]])),
-  lineHeight: Object.fromEntries(SIZES.map((key) => [key, Math.round(lengths[`--stock-font-size-${key}` as keyof typeof lengths] * 1.4)])),
-  weight: { 4: '400', 6: '600' },
-  letterSpacing: { 4: 0 },
-})
-
-const tokens = createTokens({
-  size: sized('spacing'),
-  space: { ...sized('spacing'), '-xs': -lengths['--stock-spacing-xs'] } as Record<string, number>,
-  radius: { ...sized('radius'), full: 999 },
-  zIndex: { 0: 0, 1: 100, 2: 200 },
-  color: {},
-})
-
-const config = createTamagui({
-  tokens,
-  fonts: { body: font, heading: font },
-  themes: { light: themeFor('light'), dark: themeFor('dark') },
-  animations,
-  defaultFont: 'body',
-  settings: { disableSSR: true },
-})
 
 export function KitProvider({ scheme, children }: { scheme: Scheme; children: ReactNode }) {
   return <TamaguiProvider config={config} defaultTheme={scheme}>{children}</TamaguiProvider>
@@ -147,6 +108,8 @@ export function TextInput({ value, onChangeText, placeholder, 'aria-label': aria
       onChangeText={onChangeText}
       placeholder={placeholder}
       aria-label={ariaLabel}
+      fontFamily="$body"
+      fontSize="$sm"
       placeholderTextColor="$colorPlaceholder"
       color="$colorText"
       backgroundColor="$colorBody"
@@ -174,8 +137,10 @@ export function Tabs({ data, value, onChange }: { data: { value: string; label: 
             onPress={() => onChange(tab.value)}
             gap="$xs"
             paddingVertical="$sm"
+            gap={4}
             alignItems="center"
             justifyContent="center"
+            flexShrink={1}
             borderBottomWidth={2}
             borderBottomColor={active ? '$primaryColorFilled' : 'transparent'}
             marginBottom={-1}
@@ -195,10 +160,13 @@ export function Modal({ opened, onClose, title, children }: { opened: boolean; o
     <Sheet open={opened} onOpenChange={(open: boolean) => { if (!open) onClose() }} snapPoints={[55]} dismissOnSnapToBottom animation="quick" zIndex={200}>
       <Sheet.Overlay backgroundColor="black" opacity={0.5} />
       <Sheet.Handle />
-      <Sheet.Frame backgroundColor="$colorBody" padding="$md" gap="$sm">
-        {title ? <Title order={4}>{title}</Title> : null}
-        {children}
-      </Sheet.Frame>
+      <Sheet.Container>
+        <Sheet.Background backgroundColor="$colorBody" />
+        <YStack padding="$md" gap="$sm">
+          {title ? <Title order={4}>{title}</Title> : null}
+          {children}
+        </YStack>
+      </Sheet.Container>
     </Sheet>
   )
 }
