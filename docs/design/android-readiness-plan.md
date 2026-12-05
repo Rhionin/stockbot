@@ -42,7 +42,7 @@ Produce a sideloadable APK after shared UI fidelity is demonstrated. Review sign
 
 ### Status, 2026-12-05
 
-Step 4's native host is decided: [ADR-006](adr-006-android-webview-host.md). `android-shell/` ships the web app in a WebView behind a connect screen built from the shared primitives, and CI builds the APK. Rendering individual workflows natively remains a later, per-workflow step.
+Step 4's native host is decided: [ADR-006](adr-006-android-webview-host.md). `android-shell/` ships the web app in a WebView from `https://stockbot.rhionin.com`, and CI builds the APK. Rendering individual workflows natively remains a later, per-workflow step.
 
 ## Completion evidence
 

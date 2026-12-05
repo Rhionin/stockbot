@@ -1,6 +1,6 @@
 # Builds the Android host (android-shell/) into a sideloadable APK. The shell
-# renders its connect screen with the shared primitives in ui/ and shows the web
-# app in a WebView, so a change to ui/ or shared/ rebuilds it.
+# shows the web app in a WebView, with an offline screen from the shared
+# primitives in ui/, so a change to ui/ or shared/ rebuilds it.
 name: Android APK
 
 on:
@@ -51,8 +51,6 @@ jobs:
         run: npm ci
       - name: Type-check the shell and the shared code it renders
         run: npm run typecheck
-      - name: Test the address helpers
-        run: node --test src/serverUrl.test.ts
       - name: Generate the Android project
         run: npx expo prebuild --platform android --no-install
       - name: Build the release APK
