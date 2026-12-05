@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ProductLink } from '../inventory/ProductLink';
+import { usePaneSequence } from '../inventory/paneContext';
+import { useRememberedHostState } from '../inventory/listViewContext';
 import { HOUSEHOLD_SWITCH_EVENT } from '../household/liveHints';
 import { useSearchParams } from 'react-router-dom';
 import {
@@ -119,7 +122,7 @@ export const ShoppingListPage = () => {
   const [krogerNotice, setKrogerNotice] = useState('');
   const [krogerNoticeIsError, setKrogerNoticeIsError] = useState(false);
   const [listStatus, setListStatus] = useState<ShoppingListStatusResponse | null>(null);
-  const [notOnListOpen, setNotOnListOpen] = useState(false);
+  const [notOnListOpen, setNotOnListOpen] = useRememberedHostState<boolean>('shopping:not-on-list', false);
   const [inlineSkipConfirm, setInlineSkipConfirm] = useState<Record<string, boolean>>({});
   const [nudgeLoadingKey, setNudgeLoadingKey] = useState<string | null>(null);
   const [nudgeErrorByRow, setNudgeErrorByRow] = useState<Record<string, string>>({});
@@ -216,6 +219,12 @@ export const ShoppingListPage = () => {
   }, [loadShoppingList]);
 
   useEffect(() => {
+    const onItemChanged = () => { void loadShoppingList(); };
+    window.addEventListener('stockbot:item-changed', onItemChanged);
+    return () => window.removeEventListener('stockbot:item-changed', onItemChanged);
+  }, [loadShoppingList]);
+
+  useEffect(() => {
     if (!stage1AuthActive() || typeof EventSource !== 'function') return undefined;
     let source: EventSource | null = null;
     let poll = 0;
@@ -303,7 +312,7 @@ export const ShoppingListPage = () => {
     [entries],
   );
   const zeroForTripOffList = useMemo(
-    () => listStatus?.offList?.filter((row) => {
+    () => listStatus?.offList.filter((row) => {
       if (row.offListReason !== 'zero_for_trip') return false;
       const entryId = row.zeroForTrip?.entryId;
       return entryId == null || entryId === '' || !zeroAdjustmentEntryIds.has(entryId);
@@ -324,7 +333,6 @@ export const ShoppingListPage = () => {
       delete next[rowKey];
       return next;
     });
-    const productName = zeroForTripDisplayName(line.productName);
     const groupName = line.groupName?.trim();
     try {
       if (line.groupId != null && line.groupId !== '' && groupName) {
@@ -337,7 +345,7 @@ export const ShoppingListPage = () => {
         });
       } else if (line.itemId != null && line.itemId !== '') {
         const result = await dontRestockItem(line.itemId);
-        showUndo(result.title ?? productName, result.detail, () => {
+        showUndo(result.title, result.detail, () => {
           void (result.previous ? setItemTarget(line.itemId!, result.previous) : clearItemTarget(line.itemId!)).then(() => refresh());
         });
       }
@@ -358,6 +366,10 @@ export const ShoppingListPage = () => {
     () => new Map(inventory.map((inventoryItem) => [inventoryItem.item.id, inventoryItem])),
     [inventory],
   );
+  usePaneSequence([
+    ...entries.map((entry) => ({ itemId: entry.itemId, name: inventoryByItemId.get(entry.itemId)?.item.product.name ?? '' })),
+    ...(notOnListOpen ? zeroForTripOffList.filter((row) => !row.groupId).map((row) => ({ itemId: row.itemId, name: row.name })) : []),
+  ], inventory.map((item) => item.item.id), !loading);
   const saleBrands = useMemo(
     () => inventory.map((inventoryItem) => ({
       value: inventoryItem.item.id,
@@ -606,7 +618,7 @@ export const ShoppingListPage = () => {
                     <TableCell>
                       <Stack gap={2}>
                         <Group gap="xs" align="center">
-                          <Text fw={600}>{title}</Text>
+                          <Text fw={600}>{entry.group ? title : <ProductLink itemId={entry.itemId}>{title}</ProductLink>}</Text>
                           {(entry as ShoppingListEntryW3).touched && (entry as ShoppingListEntryW3).edited && (
                             <ShoppingListEditedTag
                               edited={(entry as ShoppingListEntryW3).edited!}
@@ -614,7 +626,7 @@ export const ShoppingListPage = () => {
                             />
                           )}
                         </Group>
-                        {entry.group && <Text size="sm">{productName}</Text>}
+                        {entry.group && <Text size="sm"><ProductLink itemId={entry.itemId}>{productName}</ProductLink></Text>}
                         {entry.group && (
                           <Badge variant="light" color={entry.group.ruleConfirmed ? undefined : 'yellow'} style={fitContent}>
                             {entry.group.ruleConfirmed ? ruleLabel(entry.group.rule) : 'Pick a rule'}
@@ -784,13 +796,13 @@ export const ShoppingListPage = () => {
                       itemId: row.itemId,
                       groupId: row.groupId,
                       productName: lineTitle,
-                      groupName: row.groupId ? row.name?.trim() || undefined : undefined,
+                      groupName: row.groupId ? row.name.trim() || undefined : undefined,
                     };
                     const entryId = zft?.entryId ?? '';
                     const providerId = zft?.providerId ?? targetProvider?.id ?? '';
                     return (
                       <article key={rowKey} className="shopping-not-on-list-row" data-row-key={rowKey}>
-                        <Text fw={600}>{lineTitle}</Text>
+                        <Text fw={600}>{row.groupId ? lineTitle : <ProductLink itemId={row.itemId}>{lineTitle}</ProductLink>}</Text>
                         <ZeroForTripStatusBlock
                           row={row}
                           actorFields={actorFields}
@@ -830,6 +842,7 @@ export const ShoppingListPage = () => {
       )}
       <TargetEditor
         opened={editorId !== ''}
+        sessionId={editorId}
         title="Restock target"
         initial={restock?.items.find((item) => item.itemId === editorId)?.target}
         onClose={() => {

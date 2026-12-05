@@ -72,14 +72,16 @@ func productView(ctx context.Context, scope tenant.Scope, tx *sql.Tx, itemID str
 	if err := scope.Require(); err != nil {
 		return View{}, err
 	}
-	var name, unit, dimension string
+	var name, unit, dimension, productID string
 	var base sql.NullFloat64
 	var pack sql.NullInt64
+	var shelved int
 	err := tx.QueryRowContext(ctx, `
-		SELECT `+product.DisplayNameSQL("p")+`, COALESCE(p.unit_of_measure, ''), p.net_base_value, COALESCE(p.net_dimension, ''), p.pack_count
+		SELECT `+product.DisplayNameSQL("p")+`, COALESCE(p.unit_of_measure, ''), p.net_base_value, COALESCE(p.net_dimension, ''), p.pack_count,
+			i.product_id, i.shelved
 		FROM items i
 		JOIN products p ON p.id = i.product_id
-		WHERE i.id = ? AND i.household_id = ?`, scope.HouseholdID(), itemID, scope.HouseholdID()).Scan(&name, &unit, &base, &dimension, &pack)
+		WHERE i.id = ? AND i.household_id = ?`, scope.HouseholdID(), itemID, scope.HouseholdID()).Scan(&name, &unit, &base, &dimension, &pack, &productID, &shelved)
 	if err == sql.ErrNoRows {
 		return View{}, &NotFoundError{Message: "That product was not found."}
 	}
@@ -98,14 +100,17 @@ func productView(ctx context.Context, scope tenant.Scope, tx *sql.Tx, itemID str
 	if err != nil {
 		return View{}, err
 	}
+	wiped := shelved != 0
 	return View{
-		Kind:   "product",
-		ID:     itemID,
-		Name:   name,
-		Detail: productDetail(unit, base, dimension, pack),
-		OnHand: onHand,
-		Pace:   PaceFromUses(now, onHand, uses),
-		Moves:  moves,
+		Kind:      "product",
+		ID:        itemID,
+		ProductID: productID,
+		Name:      name,
+		Detail:    productDetail(unit, base, dimension, pack),
+		OnHand:    onHand,
+		Shelved:   &wiped,
+		Pace:      PaceFromUses(now, onHand, uses),
+		Moves:     moves,
 	}, nil
 }
 
@@ -230,7 +235,7 @@ func listMoves(ctx context.Context, scope tenant.Scope, tx *sql.Tx, itemIDs []st
 		return []Move{}, nil
 	}
 	query := `
-		SELECT m.id, m.direction, m.quantity, m.at, m.source, m.product_id, ` + product.DisplayNameSQL("p") + `
+		SELECT m.id, m.direction, m.quantity, m.at, m.source, m.product_id, ` + product.DisplayNameSQL("p") + `, m.item_id
 		FROM stock_moves m
 		JOIN products p ON p.id = m.product_id
 		WHERE m.household_id = ? AND m.item_id IN (` + placeholders(len(itemIDs)) + `)
@@ -247,7 +252,7 @@ func listMoves(ctx context.Context, scope tenant.Scope, tx *sql.Tx, itemIDs []st
 	for rows.Next() {
 		var move Move
 		var at time.Time
-		if err := rows.Scan(&move.ID, &move.Direction, &move.Quantity, &at, &move.Source, &move.ProductID, &move.ProductName); err != nil {
+		if err := rows.Scan(&move.ID, &move.Direction, &move.Quantity, &at, &move.Source, &move.ProductID, &move.ProductName, &move.ItemID); err != nil {
 			return nil, err
 		}
 		move.At = at.UTC().Format(time.RFC3339)

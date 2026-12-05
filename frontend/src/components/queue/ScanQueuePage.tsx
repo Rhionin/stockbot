@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { trackEventSource } from '../../telemetry/client';
 import { Alert, Badge, Button, Checkbox, Group, Loader, showToast, Stack, Tabs, Text, Title } from '@stockbot/ui/primitives';
 import { createScanEntry, getInventoryList, getScannerConfig, listScanEntries, setScannerMode, stage1AuthActive } from '../../api/client';
+import { usePaneSequence } from '../inventory/paneContext';
 import { eventText } from '../../api/eventPayload';
 import { clearOfflineNotice } from './offlineNotice';
 import { inlineFailure, batchCardCommitNotice, batchFailureBannerText, batchFailureNotices, CODE_NONE_ON_HAND, confirmSkipsNothingOnHand, DEFAULT_SCAN_USER_ID, failuresAfterConfirm, formatPartialRemoval, offlineBannerActive, scanReportsNothingOnHand, skippedNothingOnHandBanner, subscribeOfflineBanner, type BatchCommitResponse, type BatchFailureNotice, type ScanListEntry } from '@stockbot/shared/contract';
@@ -221,6 +222,12 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
     void Promise.resolve().then(() => loadQueue());
   }, [loadQueue]);
 
+  useEffect(() => {
+    const refresh = () => { void loadQueue(true); };
+    window.addEventListener('stockbot:item-changed', refresh);
+    return () => window.removeEventListener('stockbot:item-changed', refresh);
+  }, [loadQueue]);
+
   useEffect(() => () => {
     window.clearTimeout(captureHighlightTimer.current);
     setPartialLine(null);
@@ -368,6 +375,10 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
     () => new Map(inventory.map((inventoryItem) => [inventoryItem.item.productId, inventoryItem.item.id])),
     [inventory],
   );
+  usePaneSequence(sessionEntries.map((entry) => ({
+    itemId: entry.productId === null ? null : itemIdByProductId.get(entry.productId),
+    name: entry.product?.name ?? '',
+  })), inventory.map((entry) => entry.item.id), !loading && inventoryReady);
   const onHandByProductId = useMemo(
     () => new Map(inventory.map((inventoryItem) => [inventoryItem.item.productId, inventoryItem.instanceCount])),
     [inventory],
@@ -472,7 +483,7 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
       params.delete('scanAlert');
       const rest = params.toString();
       const path = window.location.pathname || '/';
-      window.history.replaceState(null, '', rest === '' ? path : `${path}?${rest}`);
+      window.history.replaceState(window.history.state, '', `${rest === '' ? path : `${path}?${rest}`}${window.location.hash}`);
     }
     openDirection(fromQuery === 'stock_in' || fromQuery === 'stock_out' ? fromQuery : takeScanAlertDirection());
     const onOpen = (event: Event) => {

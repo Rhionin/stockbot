@@ -40,8 +40,8 @@ const powder = (): ProductGroup => syntheticGroup({
   usage: { perMonth: 16, unit: 'oz' },
   runningLow: true,
   members: [
-    { productId: 'lemon', name: 'Lemon-Lime', onHand: 1 },
-    { productId: 'glacier', name: 'Glacier Freeze', onHand: 0 },
+    { productId: 'lemon', itemId: 'item-lemon', name: 'Lemon-Lime', onHand: 1 },
+    { productId: 'glacier', itemId: 'item-glacier', name: 'Glacier Freeze', onHand: 0 },
   ],
 });
 
@@ -68,7 +68,7 @@ describe('buildShelf', () => {
       id: 'milks',
       name: 'Milks',
       ruleConfirmed: true,
-      members: [{ productId: 'almond', name: 'Almond milk', onHand: 1 }],
+      members: [{ productId: 'almond', itemId: 'item-almond', name: 'Almond milk', onHand: 1 }],
     })],
     suggestions,
     catalog,
@@ -145,7 +145,7 @@ describe('suggestedDestinations', () => {
         id: 'milks',
         name: 'Milks',
         ruleConfirmed: true,
-        members: [{ productId: 'almond', name: 'Almond milk', onHand: 1 }],
+        members: [{ productId: 'almond', itemId: 'item-almond', name: 'Almond milk', onHand: 1 }],
       }),
     ];
     const cards: GroupSuggestion[] = [{

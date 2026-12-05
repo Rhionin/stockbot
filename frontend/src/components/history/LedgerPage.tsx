@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useContext, useEffect, useState } from 'react';
 import {
   ActionIcon, Alert, Button, Collapse, Group, Loader, Menu, MenuItem, Modal, NumberInput, Stack, TextInput, Title,
 } from '@stockbot/ui/primitives';
@@ -6,6 +6,9 @@ import { getHouseholdHistory, setMoveQuantity, undoMove } from '../../api/client
 import { inlineFailure, pairStockInMoveId, pairUndoCopy, pairUndoHideLine, quantityLocked } from '@stockbot/shared/contract';
 import type { LedgerMove } from '@stockbot/shared/types';
 import { ProductPhoto } from '../inventory/ProductPhoto';
+import { ProductLink } from '../inventory/ProductLink';
+import { PaneContext, usePaneSequence } from '../inventory/paneContext';
+import { useRememberedHostState } from '../inventory/listViewContext';
 import {
   deltaName, deltaText, directionWord, formatMoveClock, groupMovesByDay, ledgerEmptyCopy, quantityPrompt, undoCopy,
 } from './format';
@@ -50,18 +53,37 @@ function KebabIcon() {
 }
 
 export function LedgerPage() {
+  const paneHost = useContext(PaneContext);
+  const paneEnabled = paneHost !== null;
   const [moves, setMoves] = useState<LedgerMove[] | null>(null);
   const [lockMoves, setLockMoves] = useState<LedgerMove[]>([]);
   const [setupAt, setSetupAt] = useState<string | undefined>();
   const [inspectedKey, setInspectedKey] = useState<string | null>(null);
-  const [direction, setDirection] = useState<Direction>('all');
-  const [query, setQuery] = useState('');
+  const [direction, setDirection] = useRememberedHostState<Direction>('ledger:direction', 'all');
+  const [query, setQuery] = useRememberedHostState<string>('ledger:query', '');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [editing, setEditing] = useState<LedgerMove | null>(null);
   const [quantity, setQuantity] = useState('1');
   const [undoing, setUndoing] = useState<LedgerMove | null>(null);
   const [pending, setPending] = useState(false);
+  const [paneRevision, setPaneRevision] = useState(0);
+  const [availableItems, setAvailableItems] = useState<string[] | null>(null);
+
+  useEffect(() => {
+    if (!paneEnabled) return undefined;
+    let active = true;
+    void getHouseholdHistory().then((ledger) => {
+      if (active) setAvailableItems(ledger.moves.map((move) => move.itemId));
+    }).catch(() => { if (active) setAvailableItems([]); });
+    return () => { active = false; };
+  }, [paneEnabled, paneRevision]);
+
+  useEffect(() => {
+    const refresh = () => setPaneRevision((revision) => revision + 1);
+    window.addEventListener('stockbot:item-changed', refresh);
+    return () => window.removeEventListener('stockbot:item-changed', refresh);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -84,7 +106,7 @@ export function LedgerPage() {
     return () => {
       active = false;
     };
-  }, [direction, query]);
+  }, [direction, query, paneRevision]);
 
   const reload = async () => {
     const next = await readLedger(direction, query);
@@ -134,6 +156,8 @@ export function LedgerPage() {
 
   const now = new Date();
   const groups = groupMovesByDay(moves ?? [], now);
+  usePaneSequence(groups.flatMap((day) => day.moves.map((move) => ({ itemId: move.itemId, name: move.productName }))),
+    availableItems ?? (moves ?? []).map((move) => move.itemId), !loading && moves !== null && (!paneEnabled || availableItems !== null));
   const pair = undoing !== null && quantityLocked(undoing, lockMoves);
   const stockInMoveId = pair && undoing !== null ? pairStockInMoveId(undoing, lockMoves) : '';
   const hideLine = usePairHideLine(stockInMoveId);
@@ -190,10 +214,10 @@ export function LedgerPage() {
                   return (
                     <li key={move.id} className="ledger-move">
                       <span className="ledger-photo">
-                        <ProductPhoto src={move.imageUrl} name={move.productName} decorative />
+                        <ProductLink itemId={move.itemId} label={`Photo of ${move.productName}`}><ProductPhoto src={move.imageUrl} name={move.productName} decorative /></ProductLink>
                       </span>
                       <div className="ledger-copy">
-                        <p className="ledger-name">{move.productName}</p>
+                        <p className="ledger-name"><ProductLink itemId={move.itemId}>{move.productName}</ProductLink></p>
                         <p className="ledger-when">{clock}</p>
                         {move.groupName && <p className="ledger-group">{move.groupName}</p>}
                       </div>

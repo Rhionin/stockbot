@@ -1,13 +1,16 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api/client';
 import type { HistoryView } from '@stockbot/shared/types';
 import { HistoryPage } from './HistoryPage';
+import { PaneHost } from '../inventory/PaneHost';
 
 const view: HistoryView = {
   kind: 'product',
   id: 'item-1',
+  productId: 'prod-1',
+  shelved: false,
   name: 'Black Beans',
   detail: '15 oz cans',
   onHand: 4,
@@ -22,6 +25,7 @@ const view: HistoryView = {
   moves: [
     {
       id: 'move-out',
+      itemId: 'item-1',
       direction: 'out',
       quantity: 1,
       at: '2026-10-10T12:14:00Z',
@@ -31,6 +35,7 @@ const view: HistoryView = {
     },
     {
       id: 'move-in',
+      itemId: 'item-1',
       direction: 'in',
       quantity: 6,
       at: '2026-10-08T15:05:00Z',
@@ -78,6 +83,39 @@ describe('HistoryPage', () => {
     previewUndo.mockResolvedValue({ effects: [] });
     getItemHistory.mockResolvedValue(view);
     getGroupHistory.mockResolvedValue({ ...view, kind: 'group', name: 'Beans' });
+  });
+
+  it('reveals inline history five moves at a time after filtering', async () => {
+    const moves = Array.from({ length: 12 }, (_, index) => ({
+      ...view.moves[0]!, id: `move-${index}`, quantity: index + 1,
+      direction: index < 7 ? 'out' as const : 'in' as const,
+    }));
+    getItemHistory.mockResolvedValue({ ...view, moves });
+    render(<><MemoryRouter><HistoryPage inlineItemId="item-1" /></MemoryRouter></>);
+
+    await screen.findByText('Used 1');
+    expect(screen.getAllByRole('listitem')).toHaveLength(5);
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
+    expect(screen.getAllByRole('listitem')).toHaveLength(10);
+    fireEvent.click(screen.getByRole('button', { name: 'Used' }));
+    expect(screen.getAllByRole('listitem')).toHaveLength(5);
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
+    expect(screen.getAllByRole('listitem')).toHaveLength(7);
+    expect(screen.queryByRole('button', { name: 'Show more' })).not.toBeInTheDocument();
+  });
+
+  it('uses Back to dismiss an inline correction before the pane', async () => {
+    function Back() { const navigate = useNavigate(); return <button onClick={() => void navigate(-1)}>Browser Back</button>; }
+    render(<><MemoryRouter initialEntries={['/history', { pathname: '/history', search: '?item=item-1', state: { fromList: true } }]} initialIndex={1}>
+      <PaneHost><Back /><HistoryPage inlineItemId="item-1" /></PaneHost>
+    </MemoryRouter></>);
+    await screen.findByText('Used 1');
+    fireEvent.click(screen.getByRole('button', { name: /Actions for Used 1/ }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Change quantity' }));
+    expect(await screen.findByRole('dialog', { name: 'Change quantity' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Browser Back', hidden: true }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Change quantity' })).not.toBeInTheDocument());
+    expect(screen.getByText('Used 1')).toBeInTheDocument();
   });
 
   it('leads with pace and then the recent moves', async () => {

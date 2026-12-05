@@ -3,13 +3,14 @@ import { ToastHost, cleanToasts } from '@stockbot/ui/primitives';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import type { InventoryItem, Product, ProductGroup } from '@stockbot/shared/types';
+import { ListViewProvider } from '../inventory/ListViewProvider';
 import { GroupDetailPage } from './GroupDetailPage';
 import { goalTarget } from './syntheticGroup';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
-const member = (productId: string, name: string, onHand: number) => ({ productId, name, onHand });
+const member = (productId: string, name: string, onHand: number) => ({ productId, itemId: `item-${productId}`, name, onHand });
 
 const baseGroup = (): ProductGroup => ({
   id: 'g1',
@@ -76,14 +77,16 @@ const renderDetail = (
   return render(
     // env="test" disables Popover hideDetached. Mantine 8+ turns that on,
     // and jsdom elements have no box, so the rule sheet's options never open.
-    <>
+<>
       <ToastHost />
-      <MemoryRouter initialEntries={['/groups/g1']}>
-        <Routes>
-          <Route path="/groups/:id" element={<GroupDetailPage />} />
-          <Route path="/inventory" element={<InventoryLanding />} />
-        </Routes>
-      </MemoryRouter>
+      <ListViewProvider>
+        <MemoryRouter initialEntries={['/groups/g1']}>
+          <Routes>
+            <Route path="/groups/:id" element={<GroupDetailPage />} />
+            <Route path="/inventory" element={<InventoryLanding />} />
+          </Routes>
+        </MemoryRouter>
+      </ListViewProvider>
     </>,
   );
 };

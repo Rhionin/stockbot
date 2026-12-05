@@ -12,8 +12,8 @@ const juiceGroup: ProductGroup = {
   rule: 'same_as_ran_out',
   ruleConfirmed: true,
   members: [
-    { productId: 'apple', name: 'Apple juice 64 fl oz', onHand: 1, sizeKind: 'volume', size: { amount: 64, unit: 'fl oz' } },
-    { productId: 'grape', name: 'Grape juice 64 fl oz', onHand: 1, sizeKind: 'volume', size: { amount: 64, unit: 'fl oz' } },
+    { productId: 'apple', itemId: 'item-apple', name: 'Apple juice 64 fl oz', onHand: 1, sizeKind: 'volume', size: { amount: 64, unit: 'fl oz' } },
+    { productId: 'grape', itemId: 'item-grape', name: 'Grape juice 64 fl oz', onHand: 1, sizeKind: 'volume', size: { amount: 64, unit: 'fl oz' } },
   ],
   runningLow: false,
   target: null,

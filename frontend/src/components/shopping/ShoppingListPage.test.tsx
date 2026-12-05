@@ -293,7 +293,7 @@ describe('ShoppingListPage', () => {
 
     const table = await screen.findByRole('table', { name: 'Shopping plan entries' });
     expect(within(table).getByText('Cut green beans')).toBeInTheDocument();
-    expect(within(table).getByText('Great Value Cut Green Beans', { selector: 'p' })).toBeInTheDocument();
+    expect(within(table).getByText('Great Value Cut Green Beans', { selector: 'p > span' })).toBeInTheDocument();
     expect(within(table).getByText('Always my favorite')).toBeInTheDocument();
     expect(within(table).getByText('This is the one with the star.')).toBeInTheDocument();
     expect(screen.queryByLabelText('Preferred brand for cut green beans')).not.toBeInTheDocument();
