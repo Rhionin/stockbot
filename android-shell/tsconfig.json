@@ -15,6 +15,5 @@
       "@stockbot/shared/*": ["../shared/*"]
     }
   },
-  "include": ["src", "index.js"],
-  "exclude": ["src/**/*.test.ts"]
+  "include": ["src", "index.js"]
 }
