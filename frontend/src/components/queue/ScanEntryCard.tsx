@@ -831,13 +831,13 @@ export const ScanEntryCard = ({
             />
           )}
         </div>
-        <Avatar
+        <ProductLink itemId={itemId} label={`Photo of ${productName}`}><Avatar
           webHook="scan-entry-avatar"
           src={entry.product?.imageUrl}
           name={productName}
           radius="sm"
           size={32}
-        />
+        /></ProductLink>
         <div className="scan-entry-body">
           <div className="scan-entry-titleline">
             <Title order={3} size="sm" webHook="scan-entry-title"><ProductLink itemId={itemId}>{productName}</ProductLink></Title>

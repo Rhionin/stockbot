@@ -11,7 +11,7 @@ import { goalTarget } from './syntheticGroup';
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
-const member = (productId: string, name: string, onHand: number) => ({ productId, name, onHand });
+const member = (productId: string, name: string, onHand: number) => ({ productId, itemId: `item-${productId}`, name, onHand });
 
 const baseGroup = (): ProductGroup => ({
   id: 'g1',

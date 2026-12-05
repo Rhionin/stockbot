@@ -91,7 +91,8 @@ function installFetch(items: InventoryItem[], options?: { restockMonths?: number
     if (options?.fail) return Promise.resolve(json({ error: 'Unable to load inventory.' }, 500));
     if (url === '/api/inventory') return Promise.resolve(json(items));
     if (/^\/api\/items\/[^/]+\/history$/.test(url)) {
-      return Promise.resolve(json({ kind: 'product', id: 'item', name: 'Item', onHand: 0, pace: { known: false, daysLeftKnown: false, sparkline: [] }, moves: [] }));
+      const id = url.split('/')[3] ?? 'item';
+      return Promise.resolve(json({ kind: 'product', id, productId: `product-${id}`, shelved: false, name: 'Item', onHand: 0, pace: { known: false, daysLeftKnown: false, sparkline: [] }, moves: [] }));
     }
     if (url === '/api/restock' && items[0] && options?.restockMonths !== undefined) {
       return Promise.resolve(json(restockFor(items[0].item.id, items[0].item.product.name, options.restockMonths)));
@@ -188,7 +189,7 @@ describe('item detail sheet', () => {
   it('spec 01: a row body click opens the sheet at ?item=', async () => {
     installFetch([inventoryItem('bread', 'Sourdough')]);
     renderInventory();
-    fireEvent.click(await screen.findByRole('button', { name: 'Details for Sourdough' }));
+    fireEvent.click(await screen.findByRole('link', { name: 'Details for Sourdough' }));
     expect(screen.getByTestId('loc')).toHaveTextContent('/inventory?item=bread');
     expect(await screen.findByRole('dialog', { name: 'Sourdough' })).toBeInTheDocument();
   });
@@ -242,13 +243,13 @@ describe('item detail sheet', () => {
     expect(dialog.querySelector('.item-detail-target-slot')).toBeNull();
   });
 
-  it('spec 10: a deep-link close focuses the Inventory heading', async () => {
+  it('spec 10: a deep-link close focuses the matching row', async () => {
     installFetch([inventoryItem('bread', 'Sourdough')]);
     renderInventory('/inventory?item=bread');
     const dialog = await screen.findByRole('dialog', { name: 'Sourdough' });
     await waitFor(() => expect(dialog.querySelector('.item-detail-title')).toHaveFocus());
     fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'Inventory' })).toHaveFocus());
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Details for Sourdough' })).toHaveFocus());
   });
 
   it('spec R16: Back from a deep-linked sheet stays on /inventory and drops item', async () => {
@@ -413,8 +414,8 @@ describe('item detail sheet', () => {
   it('spec 36: opening an item drops review and suggestion, and a suggestion drops item', async () => {
     installFetch([inventoryItem('bread', 'Sourdough')]);
     renderInventory('/inventory?review=1&suggestion=sug-1');
-    await screen.findByRole('button', { name: 'Details for Sourdough' });
-    fireEvent.click(screen.getByRole('button', { name: 'Details for Sourdough' }));
+    await screen.findByRole('link', { name: 'Details for Sourdough' });
+    fireEvent.click(screen.getByRole('link', { name: 'Details for Sourdough' }));
     await waitFor(() => {
       const loc = screen.getByTestId('loc').textContent;
       expect(loc).toContain('item=bread');
@@ -465,14 +466,14 @@ describe('group members without an item row', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
       const url = String(input);
       if (url === '/api/inventory') return Promise.resolve(json([loose]));
-      if (/^\/api\/items\/[^/]+\/history$/.test(url)) return Promise.resolve(json({ kind: 'product', id: 'item-loose', name: 'Loose beans', onHand: 0, pace: { known: false, daysLeftKnown: false, sparkline: [] }, moves: [] }));
+      if (/^\/api\/items\/[^/]+\/history$/.test(url)) return Promise.resolve(json({ kind: 'product', id: 'item-loose', productId: 'product-item-loose', shelved: false, name: 'Loose beans', onHand: 0, pace: { known: false, daysLeftKnown: false, sparkline: [] }, moves: [] }));
       if (url === '/api/groups') {
         return Promise.resolve(json([syntheticGroup({
           id: 'group-1',
           name: 'Beans',
           rule: 'same_as_ran_out',
           ruleConfirmed: true,
-          members: [{ productId: 'product-item-loose', name: 'Loose beans', onHand: 1 }],
+          members: [{ productId: 'product-item-loose', itemId: 'item-loose', name: 'Loose beans', onHand: 1 }],
         })]));
       }
       if (url === '/api/restock') return Promise.resolve(json(restockFor('item-loose', 'Loose beans', 3)));
@@ -486,7 +487,7 @@ describe('group members without an item row', () => {
     renderInventory('/inventory?filter=groups');
     await screen.findByRole('button', { name: 'Expand Beans' });
     fireEvent.click(screen.getByRole('button', { name: 'Expand Beans' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Details for Loose beans' }));
+    fireEvent.click(await screen.findByRole('link', { name: 'Details for Loose beans' }));
     expect(screen.getByTestId('loc')).toHaveTextContent('/inventory?filter=groups&item=item-loose');
     expect(await screen.findByRole('dialog', { name: 'Loose beans' })).toBeInTheDocument();
   });
@@ -623,7 +624,7 @@ describe('restore once', () => {
         </HouseholdSessionContext.Provider>
       </MantineProvider>,
     );
-    expect(await screen.findByRole('button', { name: 'Details for Sourdough' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Details for Sourdough' })).toBeInTheDocument();
     expect(screen.getByDisplayValue('Sour')).toBeInTheDocument();
     expect(scroller.scrollTop).toBe(640);
     shell.remove();
@@ -727,7 +728,7 @@ describe('restore once', () => {
         </HouseholdSessionContext.Provider>
       </MantineProvider>,
     );
-    expect(await screen.findByRole('button', { name: 'Details for Sourdough' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Details for Sourdough' })).toBeInTheDocument();
     expect(screen.getByDisplayValue('Sour')).toBeInTheDocument();
   });
 });

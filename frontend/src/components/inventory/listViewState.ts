@@ -78,10 +78,38 @@ export function scrollAfterLoad(input: {
 }
 
 let slot: { scope: string; view: ListViewSnapshot | null } = { scope: '', view: null };
+const positions = new Map<string, { value: number; savedAt: number }>();
+const hostStates = new Map<string, { value: string | boolean; savedAt: number }>();
 
 /** Clears a saved view when the signed-in user or household changes, before children render. */
 export function adoptListViewScope(scope: string) {
-  if (slot.scope !== scope) slot = { scope, view: null };
+  if (slot.scope !== scope) {
+    slot = { scope, view: null };
+    positions.clear();
+    hostStates.clear();
+  }
+}
+
+export function readHostState(key: string, now = Date.now()): string | boolean | null {
+  const entry = hostStates.get(key);
+  if (!entry) return null;
+  if (!viewIsFresh(entry.savedAt, now)) { hostStates.delete(key); return null; }
+  return entry.value;
+}
+
+export function writeHostState(key: string, value: string | boolean, now = Date.now()) {
+  hostStates.set(key, { value, savedAt: now });
+}
+
+export function readSavedPosition(key: string, now = Date.now()): number | null {
+  const entry = positions.get(key);
+  if (!entry) return null;
+  if (!viewIsFresh(entry.savedAt, now)) { positions.delete(key); return null; }
+  return entry.value;
+}
+
+export function writeSavedPosition(key: string, value: number, now = Date.now()) {
+  positions.set(key, { value, savedAt: now });
 }
 
 export function readListView(now = Date.now()): ListViewSnapshot | null {

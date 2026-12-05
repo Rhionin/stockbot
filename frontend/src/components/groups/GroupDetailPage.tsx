@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useListView } from '../inventory/listViewContext';
 import { ProductLink } from '../inventory/ProductLink';
+import { usePaneSequence } from '../inventory/paneContext';
 import {
   ActionIcon, Alert, Anchor, Button, Group, Loader, Menu, MenuDivider, MenuItem, MenuLabel, Modal, Stack, Text, TextInput, Tooltip,
   type MenuTargetProps,
@@ -274,11 +275,12 @@ export const GroupDetailPage = () => {
     }
   };
 
-  if (loading) return <Loader aria-label="Loading group" />;
-
   const members: MemberPackage[] = memberOrder((group?.members ?? []).map((member) => (
     memberPackage(member, details[member.productId])
   )));
+  usePaneSequence(members.map((member) => ({ itemId: member.itemId, name: member.name })),
+    members.flatMap((member) => member.itemId ? [member.itemId] : []), !loading);
+  if (loading) return <Loader aria-label="Loading group" />;
   const resolved = group ? resolveGroupGoal(group) : null;
   const seesawGroup = group ? groupForSeesaw(group) : null;
   const shown = seesawGroup ? seesawView(seesawGroup, members, householdMonths ?? resolved?.defaultMonths, null) : null;

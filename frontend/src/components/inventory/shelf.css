@@ -115,6 +115,7 @@
   background: none;
   color: inherit;
   font: inherit;
+  text-decoration: none;
   text-align: left;
   cursor: pointer;
 }
@@ -443,10 +444,59 @@
   outline-offset: 2px;
 }
 
-.item-detail .mantine-Drawer-content {
+.item-pane-layer {
+  position: fixed;
+  inset: 56px 0 0;
+  z-index: 90;
+  pointer-events: none;
+}
+
+.item-pane-dim {
+  position: absolute;
+  inset: 0;
+  background: rgb(0 0 0 / 0.24);
+}
+
+:is(.ledger-move, .history-move, .bin-member, .shopping-not-on-list-row, .scan-entry-card, tr, .shelf-row):has([data-pane-selected]) {
+  background-color: var(--bin-row-hover);
+  box-shadow: inset 3px 0 var(--bin-focus);
+}
+
+.item-detail {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: min(28rem, 100%);
+  height: 100%;
+  background: var(--mantine-color-body);
+  box-shadow: 0 0 20px rgb(0 0 0 / 0.18);
+  pointer-events: auto;
   display: flex;
   flex-direction: column;
 }
+
+.item-pane-header {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 16px;
+  background: var(--mantine-color-body);
+}
+
+.item-pane-close {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 30px;
+  cursor: pointer;
+}
+
+.item-pane-handle { display: none; }
+.item-pane-navigation { display: none; }
 
 .item-detail .mantine-Drawer-header {
   position: sticky;
@@ -458,6 +508,8 @@
 .item-detail .mantine-Drawer-body {
   overflow: auto;
   flex: 1 1 auto;
+  min-height: 0;
+  padding: 0 16px;
   padding-bottom: calc(16px + env(safe-area-inset-bottom));
 }
 
@@ -576,23 +628,63 @@
 /* The sheet sits under the app header (z-index 100) so Inventory stays
    clickable, and under modals (z-index 200). Header height is 112px below
    sm and 56px from sm, matching AppShell. */
-.item-detail .mantine-Drawer-content {
-  box-sizing: border-box;
-  padding-top: 56px;
-}
-
 @media (max-width: 47.99em) {
-  .item-detail .mantine-Drawer-content {
-    height: 100dvh;
-    max-height: 100dvh;
-    border-radius: 0;
-    padding-top: 112px;
+  .item-pane-layer { top: 112px; }
+  .item-detail {
+    inset: auto 0 0;
+    width: 100%;
+    height: var(--item-pane-height, min(78%, 48rem));
+    border-radius: 16px 16px 0 0;
+  }
+  .item-detail.is-expanded { height: 100%; border-radius: 0; }
+  .item-pane-handle {
+    display: grid;
+    flex: 0 0 44px;
+    place-items: center;
+    width: 100%;
+    height: 44px;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    touch-action: none;
+  }
+  .item-pane-handle span {
+    width: 40px;
+    height: 4px;
+    border-radius: 4px;
+    background: var(--bin-line);
+  }
+  .item-pane-navigation {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 16px calc(8px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--bin-line);
+    background: var(--mantine-color-body);
+  }
+  .item-pane-navigation button {
+    min-width: 44px;
+    min-height: 44px;
+    max-width: 38%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    border: 0;
+    background: transparent;
+    color: var(--bin-link);
+    cursor: pointer;
   }
 
   .item-detail .mantine-Drawer-body {
     padding-left: 16px;
     padding-right: 16px;
   }
+}
+
+@media (max-width: 320px), (max-width: 47.99em) and (max-height: 400px) {
+  .item-detail { height: 100%; border-radius: 0; }
 }
 
 @media (prefers-reduced-motion: no-preference) {

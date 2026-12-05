@@ -1,6 +1,11 @@
 # #835 Unified item page: technical design (Architect, rev 4.2)
 
-Status: rev 4.2, test-plan tightening only (SDET NO-GO on PR #838, exact `d3d26d44`). No design change. Rev 4.1 (sha `8f2d156e`, with A1.1) is kept at `/workspace/835-design.rev4.1.md`. Planning only.
+Status: combined implementation for #835. The rev 4.2 design and its historical rationale are retained below; the implementation notes here supersede references to the earlier standalone PRs.
+
+`PaneHost` owns the host-relative item URL, frozen navigation sequence and shared item pane. `ProductLink` opens that pane from each covered host. Online item loading establishes the household-scoped item through history before composing product, instance, group and restock data; Inventory can retain its last known data while offline. History is inline, with five additional moves revealed at a time from the returned 40. Host and per-item scroll memories expire after 30 minutes and are scoped to the user and household. The two legacy item URLs seed an Inventory entry and redirect to its pane. The API additions remain additive and require no migration.
+
+On the first direct link, seeding replaces the incoming entry with the bare host and pushes the item URL, increasing `history.length` by one. Reload does not add an entry. Back and Close change the current history position without reducing `history.length`; Forward reopens the item.
+
 Sources:
 - master `00b04523`. The only change since `4eaab7a0` is #836.
 - PR #734 head `d7a86316`. #734 is still **open and not merged**. `P734:` marks lines read there.
@@ -289,7 +294,7 @@ Acceptance criteria:
 Tests (Playwright unless noted):
 - One open-and-Back test per entry E1–E13, including E6 with its own scroller and tab.
 - Direct load and reload of `/items/{id}`, with and without `#history`.
-- Redirect tests for both legacy URLs. Assert `history.length` grows by 0 on the redirect, and that Back lands on bare Inventory with `filter` kept.
+- Redirect tests for both legacy URLs. The initial seed increases `history.length` by one; reload adds no entry. Back moves to bare Inventory with `filter` kept and does not reduce `history.length`.
 - Show more: 5 → 10 → … → end.
 - Overlay tests carried over from PR734.
 - Vitest guard and its fixtures (§6 Q9).

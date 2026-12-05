@@ -7,6 +7,7 @@ import { removeGroupMember, setMemberRestock } from '../../api/client';
 import { memberLine } from '../groups/copy';
 import { ProductPhoto } from './ProductPhoto';
 import type { ShelfGroupRow, ShelfMember } from './shelf';
+import { ProductLink } from './ProductLink';
 import { groupStock } from '../../stockState';
 import { inlineFailure } from '@stockbot/shared/contract';
 
@@ -145,22 +146,17 @@ export function GroupRow({
               ].filter(Boolean).join(' ')}
               id={member.itemId ? `shelf-row-${member.itemId}` : undefined}
             >
-              <ProductPhoto src={member.imageUrl} name={member.name} />
+              <ProductLink itemId={member.itemId} label={`Photo of ${member.name}`} onActivate={() => onOpenMember(member)}><ProductPhoto src={member.imageUrl} name={member.name} /></ProductLink>
               <div className="shelf-member-copy">
-                {member.itemId ? (
-                  <button
-                    type="button"
+                <ProductLink
+                    itemId={member.itemId}
                     id={`shelf-open-${member.itemId}`}
                     className="shelf-open"
-                    aria-label={`Details for ${member.name}`}
-                    aria-haspopup="dialog"
-                    onClick={() => onOpenMember(member)}
+                    label={`Details for ${member.name}`}
+                    onActivate={() => onOpenMember(member)}
                   >
                     <p className="shelf-member-name">{member.name}</p>
-                  </button>
-                ) : (
-                  <p className="shelf-member-name">{member.name}</p>
-                )}
+                  </ProductLink>
                 <Text size="sm" c="dimmed">{memberLine(member)}</Text>
                 {member.noRestock && <span className="shelf-aside">⊘ no restock</span>}
                 {member.nearExpiryCount > 0 && <Badge size="sm" color="yellow">{member.nearExpiryCount} near expiry</Badge>}

@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router-dom';
-import { useMediaQuery } from '@mantine/hooks';
-import { Alert, Badge, Button, Drawer, Group, Text } from '@mantine/core';
+import { Alert, Badge, Button, Group, Text } from '@mantine/core';
 import { getProduct, listItemInstances } from '../../api/client';
 import type { InventoryItem } from '@stockbot/shared/types';
 import { ProvenanceBadge } from '../product/ProvenanceBadge';
@@ -12,6 +12,9 @@ import { ItemInstanceList } from './ItemInstanceList';
 import { ProductPhoto } from './ProductPhoto';
 import { visibleCategory } from './inventoryUtils';
 import { HistoryPage } from '../history/HistoryPage';
+import { PaneContext } from './paneContext';
+import { readSavedPosition, writeSavedPosition } from './listViewState';
+import type { PaneNavigationState } from './usePaneNavigation';
 
 const formatDate = (value: string): string =>
   new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(value));
@@ -67,7 +70,7 @@ export interface ItemDetailSheetProps {
   groupId: string | null;
   restockItem: RestockItem | null;
   section: 'instances' | 'categories' | null;
-  child: 'target' | 'group' | null;
+  child: PaneNavigationState['overlay'] | null;
   onClose: () => void;
   onEditTarget: () => void;
   onUseBroader?: () => void;
@@ -103,12 +106,29 @@ export function ItemDetailSheet({
   onQuietSaved,
 }: ItemDetailSheetProps) {
   const location = useLocation();
-  const wide = useMediaQuery('(min-width: 48em)', false, { getInitialValueInEffect: false });
-  const childWas = useRef<'target' | 'group' | null>(child);
+  const pane = useContext(PaneContext);
+  const [expanded, setExpanded] = useState(false);
+  const [paneHeight, setPaneHeight] = useState<number | null>(null);
+  const drag = useRef<{ start: number; moved: boolean } | null>(null);
+  const childWas = useRef<PaneNavigationState['overlay'] | null>(child);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const goneRef = useRef<HTMLParagraphElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
   const opened = itemId !== null;
   const missing = opened && !loading && loadError === '' && item === null;
+  const loadedItemId = item?.item.id;
+
+  useEffect(() => {
+    if (!opened || child !== null) return undefined;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented && !document.querySelector('[role="dialog"][aria-modal="true"]')) {
+        event.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [opened, child, onClose]);
 
   useEffect(() => {
     const previous = childWas.current;
@@ -150,41 +170,70 @@ export function ItemDetailSheet({
     return () => window.cancelAnimationFrame(frame);
   }, [opened, item, location.hash]);
 
+  useEffect(() => {
+    const body = bodyRef.current;
+    if (!itemId || loadedItemId !== itemId || !body) return undefined;
+    const key = `item:${itemId}`;
+    let moved = false;
+    const onMove = () => { moved = true; };
+    const save = () => writeSavedPosition(key, body.scrollTop);
+    body.addEventListener('wheel', onMove, { passive: true });
+    body.addEventListener('touchstart', onMove, { passive: true });
+    body.addEventListener('scroll', save, { passive: true });
+    const frame = window.requestAnimationFrame(() => {
+      const saved = readSavedPosition(key);
+      if (!moved && location.hash !== '#history') body.scrollTop = saved ?? 0;
+    });
+    return () => {
+      window.cancelAnimationFrame(frame);
+      save();
+      body.removeEventListener('wheel', onMove);
+      body.removeEventListener('touchstart', onMove);
+      body.removeEventListener('scroll', save);
+    };
+  }, [itemId, loadedItemId, location.hash]);
+
   const name = item?.item.product.name ?? '';
   const category = item ? visibleCategory(item.item.product.category) : null;
+  const sequence = pane?.sequence ?? [];
+  const sequenceIndex = sequence.findIndex((entry) => entry.itemId === itemId);
+  const available = new Set(pane?.available ?? []);
+  const previous = sequence.slice(0, Math.max(0, sequenceIndex)).reverse().find((entry) => available.has(entry.itemId));
+  const next = sequence.slice(sequenceIndex + 1).find((entry) => available.has(entry.itemId));
 
-  return (
-    <Drawer.Root
-      opened={opened}
-      onClose={onClose}
-      position={wide ? 'right' : 'bottom'}
-      size={wide ? '28rem' : '100%'}
-      closeOnEscape={child === null}
-      trapFocus={child === null}
-      returnFocus={false}
-      zIndex={90}
-      transitionProps={{
-        duration: 0,
-        onEntered: () => {
-          if (child !== null) return;
-          if (missing) goneRef.current?.focus();
-          else titleRef.current?.focus();
-        },
-      }}
-    >
-      <Drawer.Overlay />
-      <Drawer.Content className="bin-page item-detail">
-        <Drawer.Header component="div">
+  if (!opened) return null;
+  return createPortal(
+    <div className="item-pane-layer">
+      <div className="item-pane-dim" aria-hidden="true" />
+      <section role="dialog" aria-labelledby="item-detail-title" className={`bin-page item-detail${expanded ? ' is-expanded' : ''}`}
+        style={paneHeight === null ? undefined : { '--item-pane-height': `${paneHeight}px` } as CSSProperties}>
+        <button type="button" className="item-pane-handle" aria-label={expanded ? 'Shrink details' : 'Expand details'}
+          onPointerDown={(event) => { drag.current = { start: event.clientY, moved: false }; event.currentTarget.setPointerCapture(event.pointerId); }}
+          onPointerMove={(event) => {
+            if (!drag.current || Math.abs(event.clientY - drag.current.start) < 4) return;
+            drag.current.moved = true;
+            setExpanded(false);
+            const available = Math.max(0, window.innerHeight - 112);
+            setPaneHeight(Math.max(available * 0.5, Math.min(available, window.innerHeight - event.clientY)));
+          }}
+          onPointerCancel={() => { drag.current = null; }}
+          onClick={() => {
+            if (drag.current?.moved) { drag.current = null; return; }
+            drag.current = null;
+            setPaneHeight(null);
+            setExpanded((value) => !value);
+          }}><span /></button>
+        <div className="mantine-Drawer-header item-pane-header">
           {item ? (
-            <Drawer.Title ref={titleRef} tabIndex={-1} data-autofocus className="item-detail-title">{name}</Drawer.Title>
+            <h2 id="item-detail-title" ref={titleRef} tabIndex={-1} className="item-detail-title">{name}</h2>
           ) : missing ? (
-            <Drawer.Title className="shelf-sr">Inventory</Drawer.Title>
+            <h2 id="item-detail-title" className="shelf-sr">Inventory</h2>
           ) : (
-            <Drawer.Title className="item-detail-title-skeleton">{' '}</Drawer.Title>
+            <h2 id="item-detail-title" className="item-detail-title-skeleton"><span className="shelf-sr">Loading item</span></h2>
           )}
-          <Drawer.CloseButton aria-label="Close" />
-        </Drawer.Header>
-        <Drawer.Body>
+          <button type="button" className="item-pane-close" aria-label="Close" onClick={onClose}>×</button>
+        </div>
+        <div ref={bodyRef} className="mantine-Drawer-body item-pane-body">
           {missing && (
             <p ref={goneRef} tabIndex={-1} data-autofocus role="status" className="item-detail-gone">
               This product is no longer in your inventory.
@@ -297,8 +346,13 @@ export function ItemDetailSheet({
             )}
             </DetailRecords>
           )}
-        </Drawer.Body>
-      </Drawer.Content>
-    </Drawer.Root>
+        </div>
+        {sequenceIndex >= 0 && pane && <nav className="item-pane-navigation" aria-label="Item navigation">
+          <button type="button" disabled={!previous} onClick={() => { if (previous) pane.openItem(previous.itemId); }} aria-label={previous ? `Previous: ${previous.name}` : 'Previous'}>{previous?.name ?? 'Previous'}</button>
+          <span>{sequenceIndex + 1} of {sequence.length}</span>
+          <button type="button" disabled={!next} onClick={() => { if (next) pane.openItem(next.itemId); }} aria-label={next ? `Next: ${next.name}` : 'Next'}>{next?.name ?? 'Next'}</button>
+        </nav>}
+      </section>
+    </div>, document.body,
   );
 }

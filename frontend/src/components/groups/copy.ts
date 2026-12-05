@@ -258,7 +258,7 @@ export interface MemberPackage {
 }
 
 export function memberPackage(
-  member: GroupMember,
+  member: Omit<GroupMember, 'itemId'> & { itemId?: string | null },
   product?: { unitOfMeasure?: string; netAmount?: number; netUnit?: string; packCount?: number; barcodes?: string[] },
 ): MemberPackage {
   return {

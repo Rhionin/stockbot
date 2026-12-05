@@ -567,9 +567,6 @@
     },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 4
-    },
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 3
     }
   },
   "src/components/shopping/TripBuyPicker.test.tsx": {

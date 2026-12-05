@@ -4,8 +4,8 @@ import { eventText } from '../../api/eventPayload';
 import { trackEventSource } from '../../telemetry/client';
 import { Alert, Button, Drawer, Group, Stack, Text, TextInput, Title, UnstyledButton } from '@stockbot/ui/primitives';
 import {
-  ApiError, addItemCategory, clearItemTarget, createGroup, dontRestockItem, getInventoryList, getRestock, getSupplySettings,
-  listGroups, listProducts, listSuggestions, removeItemCategory, rescanSuggestions, setItemTarget, stage1AuthActive,
+  clearItemTarget, createGroup, dontRestockItem, getInventoryList, getRestock, getSupplySettings,
+  listGroups, listProducts, listSuggestions, rescanSuggestions, setItemTarget, stage1AuthActive,
 } from '../../api/client';
 import { inlineFailure, offlineBannerActive, subscribeOfflineBanner } from '@stockbot/shared/contract';
 import type { GroupSuggestion, InventoryItem, Product, ProductGroup } from '@stockbot/shared/types';
@@ -16,10 +16,8 @@ import { AddToGroupSheet } from './AddToGroupSheet';
 import { ADD_ITEM_BUTTON, addedItemToast } from './noBarcodeCopy';
 import { GroupRow } from './GroupRow';
 import { GroupSelectBar } from './GroupSelectBar';
-import { ItemDetailSheet } from './ItemDetailSheet';
-import { loadItemDetail, type ItemDetailData } from './loadItemDetail';
 import { PaneHost } from './PaneHost';
-import { usePaneHost } from './paneContext';
+import { usePaneHost, usePaneSequence } from './paneContext';
 import { ItemRow } from './ItemRow';
 import { useListView } from './listViewContext';
 import {
@@ -32,7 +30,7 @@ import {
 import { OpeningBanner } from './OpeningBanner';
 import { mergeInventoryEvent } from './inventoryUtils';
 import {
-  asCatalog, asSuggestions, buildShelf, filterShelf, groupsForShelf, itemHand, parseShelfFilter, type ShelfFilter, type ShelfMember,
+  asCatalog, asSuggestions, buildShelf, filterShelf, groupsForShelf, parseShelfFilter, type ShelfFilter, type ShelfMember,
 } from './shelf';
 import type { RestockItem, RestockSnapshot } from '../../restock/types';
 import { restockCopy } from '../../restock/copy';
@@ -54,12 +52,12 @@ const chips: { id: ShelfFilter; label: string }[] = [
   { id: 'restock', label: 'Not restocked' },
 ];
 
-export const InventoryPage = () => <PaneHost><InventoryContent /></PaneHost>;
+export const InventoryPage = () => <PaneHost showPane><InventoryContent /></PaneHost>;
 
 const InventoryContent = () => {
   const navigate = useNavigate();
   const listView = useListView();
-  const { state: navState, openItem, openChild, close: closeSheet } = usePaneHost();
+  const { state: navState, openItem, openChild, registerInventory } = usePaneHost();
   const initialView = listView.peek();
   const pendingSnapshot = useRef<ListViewSnapshot | null>(initialView);
   const restorePending = useRef(initialView !== null);
@@ -67,18 +65,11 @@ const InventoryContent = () => {
   const [params, setParams] = useSearchParams();
   const filter = parseShelfFilter(params.get('filter'));
   const itemParam = params.get('item');
-  const initialLinkedItem = useRef(navState?.fromList ? null : itemParam);
+  const [initialLinkedItem] = useState(navState?.fromList ? null : itemParam);
   const expandedLinkedItem = useRef(false);
   const reviewOpen = itemParam === null && (params.get('review') === '1' || params.get('suggestion') !== null);
   const suggestionId = itemParam === null ? params.get('suggestion') ?? undefined : undefined;
   const [inventoryItems, setInventoryItems] = useState<InventoryItem[]>([]);
-  const [fallbackItemId, setFallbackItemId] = useState(itemParam);
-  const [detailFallback, setDetailFallback] = useState<{ id: string; data: ItemDetailData | null; error: string } | null>(null);
-  if (fallbackItemId !== itemParam) {
-    setFallbackItemId(itemParam);
-    setDetailFallback(null);
-  }
-  const [detailRevision, setDetailRevision] = useState(0);
   const [groups, setGroups] = useState<ProductGroup[]>([]);
   const [suggestions, setSuggestions] = useState<GroupSuggestion[]>([]);
   const [catalog, setCatalog] = useState<Product[]>([]);
@@ -141,6 +132,23 @@ const InventoryContent = () => {
   useEffect(() => {
     void Promise.resolve().then(() => loadInventory());
   }, [loadInventory]);
+
+  useEffect(() => {
+    const refresh = () => { void loadInventory(true); };
+    window.addEventListener('stockbot:item-changed', refresh);
+    return () => window.removeEventListener('stockbot:item-changed', refresh);
+  }, [loadInventory]);
+
+  useEffect(() => {
+    registerInventory({
+      items: inventoryItems, groups, suggestions, restock,
+      offline: loadedAt !== null && (offlineLoad || offlineNow || browserOffline),
+      knownAt: loadedAt === null ? '' : formatKnownAt(loadedAt), loading, error,
+      onHandChange: (itemId, delta) => setInventoryItems((current) => current.map((entry) => (
+        entry.item.id === itemId ? { ...entry, instanceCount: Math.max(0, entry.instanceCount + delta) } : entry
+      ))),
+    });
+  }, [registerInventory, inventoryItems, groups, suggestions, restock, loadedAt, offlineLoad, offlineNow, browserOffline, loading, error]);
 
   useEffect(() => subscribeOfflineBanner(() => setOfflineNow(offlineBannerActive())), []);
 
@@ -294,8 +302,16 @@ const InventoryContent = () => {
     }), searchQuery, shelfFilter);
   }, [inventoryItems, groups, suggestions, catalog, householdMonths, searchQuery, filter, restock, restockByItem]);
 
+  const linkedGroup = initialLinkedItem
+    ? rows.find((row) => row.kind === 'group' && row.members.some((member) => member.itemId === initialLinkedItem))
+    : undefined;
+  usePaneSequence(rows.flatMap((row) => row.kind === 'item'
+    ? [{ itemId: row.item.item.id, name: row.item.item.product.name }]
+    : expandedGroupId === row.id ? row.members.map((member) => ({ itemId: member.itemId, name: member.name })) : []),
+  inventoryItems.map((entry) => entry.item.id), !loading && (itemParam !== initialLinkedItem || !linkedGroup || expandedGroupId === linkedGroup.id));
+
   useEffect(() => {
-    const linked = initialLinkedItem.current;
+    const linked = initialLinkedItem;
     if (loading || expandedLinkedItem.current || !linked || itemParam !== linked) return undefined;
     const group = rows.find((row) => row.kind === 'group' && row.members.some((member) => member.itemId === linked));
     expandedLinkedItem.current = true;
@@ -310,7 +326,7 @@ const InventoryContent = () => {
       });
     });
     return () => { active = false; window.cancelAnimationFrame(frame); };
-  }, [loading, rows, itemParam]);
+  }, [loading, rows, itemParam, initialLinkedItem]);
 
   const setFilter = (next: ShelfFilter) => {
     const updated = new URLSearchParams(params);
@@ -343,13 +359,6 @@ const InventoryContent = () => {
     if (productId) toggleChecked(productId, true);
   };
 
-  const shiftOnHand = (itemId: string, delta: number) => {
-    setInventoryItems((current) => current.map((entry) => (
-      entry.item.id === itemId
-        ? { ...entry, instanceCount: Math.max(0, entry.instanceCount + delta) }
-        : entry
-    )));
-  };
 
   const startGroup = async (productId: string, name: string) => {
     setError('');
@@ -372,35 +381,9 @@ const InventoryContent = () => {
     });
   };
 
-  const listedDetail = itemParam === null ? null : inventoryItems.find((entry) => entry.item.id === itemParam) ?? null;
-  useEffect(() => {
-    if (!itemParam || listedDetail || loading) return undefined;
-    let active = true;
-    void loadItemDetail(itemParam).then((data) => {
-      if (active) setDetailFallback({ id: itemParam, data, error: '' });
-    }).catch((requestError: unknown) => {
-      if (!active) return;
-      const missing = requestError instanceof ApiError && requestError.status === 404;
-      setDetailFallback({ id: itemParam, data: null, error: missing ? '' : (inlineFailure(requestError, 'Unable to load item.') ?? '') });
-    });
-    return () => { active = false; };
-  }, [itemParam, listedDetail, loading, detailRevision]);
-  const fallback = detailFallback?.id === itemParam ? detailFallback : null;
-  const fallbackData = fallback?.data ?? null;
-  const fallbackItem: InventoryItem | null = fallbackData && itemParam ? {
-    item: { id: itemParam, productId: fallbackData.product.id, product: fallbackData.product, userId: '', targetQuantity: null, createdAt: fallbackData.product.createdAt },
-    instanceCount: fallbackData.history.onHand,
-    nearExpiryCount: fallbackData.instances.filter((instance) => instance.expiryStatus === 'near_expiry').length,
-    expiredCount: fallbackData.instances.filter((instance) => instance.expiryStatus === 'expired').length,
-    needsAttention: false,
-  } : null;
-  const detailItem = listedDetail ?? fallbackItem;
-  const detailView = fallbackData ? fallbackData.restock : detailItem ? restockByItem.get(detailItem.item.id) ?? null : null;
   const childOverlay = itemParam !== null ? navState?.overlay ?? null : null;
-  const sheetEditorOpen = childOverlay === 'target';
   const lastItemRef = useRef<string | null>(initialView?.lastItemId ?? null);
   const itemWas = useRef<string | null>(itemParam);
-  const openedFromList = useRef(false);
   const empty = !loading && !offlineLoad && error === '' && inventoryItems.length === 0 && groups.length === 0;
 
   const live = useRef({
@@ -427,8 +410,7 @@ const InventoryContent = () => {
   useEffect(() => {
     if (!itemParam) return;
     lastItemRef.current = itemParam;
-    openedFromList.current = navState?.fromList === true;
-  }, [itemParam, navState]);
+  }, [itemParam]);
 
   useEffect(() => {
     const previous = itemWas.current;
@@ -441,7 +423,7 @@ const InventoryContent = () => {
         return;
       }
       setHighlightId(previous);
-      const opener = openedFromList.current ? document.getElementById(`shelf-open-${previous}`) : null;
+      const opener = document.getElementById(`shelf-open-${previous}`);
       if (opener) opener.focus({ preventScroll: true });
       else document.getElementById('inventory-heading')?.focus({ preventScroll: true });
     }
@@ -636,7 +618,7 @@ const InventoryContent = () => {
                   onOpenMember={(member) => {
                     if (member.itemId) openItem(member.itemId, 'instances');
                   }}
-                  highlightedItemId={highlightId}
+                  highlightedItemId={itemParam ?? highlightId}
                   onChanged={() => { void loadInventory(true); }}
                 />
               );
@@ -667,7 +649,7 @@ const InventoryContent = () => {
                 useBroaderLabel={restockByItem.get(inventoryItem.item.id)?.useAction}
                 useBroaderHint={restockByItem.get(inventoryItem.item.id)?.useHint}
                 onUseBroader={restockByItem.get(inventoryItem.item.id)?.useAction ? () => { void clearItemTarget(inventoryItem.item.id).then(() => loadInventory(true)); } : undefined}
-                highlighted={highlightId === inventoryItem.item.id}
+                highlighted={(itemParam ?? highlightId) === inventoryItem.item.id}
               />
             );
           })}
@@ -693,74 +675,15 @@ const InventoryContent = () => {
           void loadInventory(true);
         }}
       />
-      {(sheet || childOverlay === 'group') && (
-        <AddToGroupSheet
-          opened
-          productId={childOverlay === 'group' ? (detailItem?.item.productId ?? sheet?.productId ?? '') : (sheet?.productId ?? '')}
-          productName={childOverlay === 'group' ? (detailItem?.item.product.name ?? sheet?.name ?? '') : (sheet?.name ?? '')}
-          fromGroupId={childOverlay === 'group' ? detailItem?.group?.id : sheet?.fromGroupId}
-          groups={groups}
-          suggestions={suggestions}
-          onClose={() => {
-            if (childOverlay === 'group') void navigate(-1);
-            else setSheet(null);
-          }}
-          onChanged={() => {
-            if (childOverlay === 'group') void navigate(-1);
-            setSheet(null);
-            void loadInventory(true);
-          }}
-        />
+      {sheet && (
+        <AddToGroupSheet opened productId={sheet.productId} productName={sheet.name}
+          fromGroupId={sheet.fromGroupId} groups={groups} suggestions={suggestions}
+          onClose={() => setSheet(null)} onChanged={() => { setSheet(null); void loadInventory(true); }} />
       )}
-      <TargetEditor
-        opened={editorItem !== null || sheetEditorOpen}
-        sessionId={sheetEditorOpen ? (detailItem?.item.id ?? '') : (editorItem?.itemId ?? '')}
-        title={(sheetEditorOpen ? detailItem?.item.product.name : editorItem?.name)
-          ? `Restock target for ${sheetEditorOpen ? detailItem?.item.product.name : editorItem?.name}`
-          : 'Restock target'}
-        initial={sheetEditorOpen ? detailView?.target : editorItem?.target}
-        onClose={() => {
-          if (sheetEditorOpen) void navigate(-1);
-          else setEditorItem(null);
-        }}
-        onSave={async (target) => {
-          const id = sheetEditorOpen ? detailItem?.item.id : editorItem?.itemId;
-          if (!id) return;
-          await setItemTarget(id, target);
-          await loadInventory(true);
-        }}
-      />
-      <ItemDetailSheet
-        itemId={itemParam}
-        item={detailItem}
-        hand={detailItem ? itemHand(detailItem) : ''}
-        loading={loading || (itemParam !== null && !listedDetail && !fallback)}
-        loadError={fallback?.error || error}
-        offlineWithData={loadedAt !== null && (offlineLoad || offlineNow || browserOffline)}
-        knownAt={loadedAt === null ? '' : formatKnownAt(loadedAt)}
-        groupName={detailItem?.group?.name ?? fallbackData?.group?.name ?? null}
-        groupId={detailItem?.group?.id ?? fallbackData?.group?.id ?? null}
-        restockItem={detailView}
-        section={navState?.section ?? null}
-        child={childOverlay}
-        onClose={closeSheet}
-        onEditTarget={() => openChild('target')}
-        onUseBroader={detailView?.useAction ? () => { void clearItemTarget(detailView.itemId).then(() => loadInventory(true)); } : undefined}
-        onOpenCategory={(id) => navigate(`/inventory/categories/${id}`)}
-        onAddCategory={detailView ? () => {
-          const next = restock?.categories.find((category) => !detailView.categories.some((member) => member.id === category.id));
-          if (next) void addItemCategory(detailView.itemId, next.id).then(() => loadInventory(true));
-        } : undefined}
-        onRemoveCategory={(id) => {
-          if (!detailView) return;
-          void removeItemCategory(detailView.itemId, id).then(() => loadInventory(true));
-        }}
-        onAddToGroup={() => openChild('group')}
-        onHandChange={(delta) => {
-          if (detailItem) shiftOnHand(detailItem.item.id, delta);
-        }}
-        onQuietSaved={() => { void loadInventory(true); setDetailRevision((revision) => revision + 1); }}
-      />
+      <TargetEditor opened={editorItem !== null} sessionId={editorItem?.itemId ?? ''}
+        title={editorItem?.name ? `Restock target for ${editorItem.name}` : 'Restock target'}
+        initial={editorItem?.target} onClose={() => setEditorItem(null)}
+        onSave={async (target) => { if (editorItem) { await setItemTarget(editorItem.itemId, target); await loadInventory(true); } }} />
       <Drawer opened={reviewOpen} onClose={closeReview} position="right" size="md" title="Suggestions" webHook="bin-page">
         <InboxPage embedded focusId={suggestionId} />
       </Drawer>

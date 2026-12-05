@@ -4,8 +4,10 @@ import { ListViewContext, type ListViewApi } from './listViewContext';
 import {
   adoptListViewScope,
   readListView,
+  readHostState,
   rememberedInventoryPath,
   writeListView,
+  writeHostState,
   type ListViewSnapshot,
 } from './listViewState';
 
@@ -46,6 +48,8 @@ export function ListViewProvider({ children }: { children: ReactNode }) {
     rememberedUrl,
     resetNonce,
     requestReset,
+    readHost: readHostState,
+    saveHost: writeHostState,
   };
 
   return <ListViewContext.Provider value={api}>{children}</ListViewContext.Provider>;

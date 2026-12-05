@@ -1,12 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
   LIST_VIEW_TTL_MS,
+  adoptListViewScope,
   neighborIds,
   rememberedInventoryPath,
+  readSavedPosition,
+  readHostState,
   restorationTarget,
   restoredScrollTop,
   scrollAfterLoad,
   viewIsFresh,
+  writeSavedPosition,
+  writeHostState,
   type ListViewSnapshot,
 } from './listViewState';
 
@@ -25,6 +30,19 @@ const view = (patch: Partial<ListViewSnapshot> = {}): ListViewSnapshot => ({
 });
 
 describe('list view state', () => {
+  it('isolates saved positions by key and expires them on time or scope change', () => {
+    adoptListViewScope('user-a\0house-a');
+    writeSavedPosition('item:a', 120, 1_000);
+    writeSavedPosition('host:/history', 240, 1_001);
+    writeHostState('ledger:query', 'beans', 1_001);
+    expect(readSavedPosition('item:a', 1_001)).toBe(120);
+    expect(readSavedPosition('host:/history', 1_001)).toBe(240);
+    expect(readHostState('ledger:query', 1_001)).toBe('beans');
+    expect(readSavedPosition('item:a', 1_000 + LIST_VIEW_TTL_MS)).toBeNull();
+    adoptListViewScope('user-a\0house-b');
+    expect(readSavedPosition('host:/history', 1_002)).toBeNull();
+    expect(readHostState('ledger:query', 1_002)).toBeNull();
+  });
   it('spec 23: a view is fresh one millisecond inside 30 minutes and expired at exactly 30 minutes', () => {
     const savedAt = 10_000;
     expect(viewIsFresh(savedAt, savedAt + LIST_VIEW_TTL_MS - 1)).toBe(true);

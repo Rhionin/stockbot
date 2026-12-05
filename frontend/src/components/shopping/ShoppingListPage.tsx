@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ProductLink } from '../inventory/ProductLink';
+import { usePaneSequence } from '../inventory/paneContext';
+import { useRememberedHostState } from '../inventory/listViewContext';
 import { HOUSEHOLD_SWITCH_EVENT } from '../household/liveHints';
 import { useSearchParams } from 'react-router-dom';
 import {
@@ -120,7 +122,7 @@ export const ShoppingListPage = () => {
   const [krogerNotice, setKrogerNotice] = useState('');
   const [krogerNoticeIsError, setKrogerNoticeIsError] = useState(false);
   const [listStatus, setListStatus] = useState<ShoppingListStatusResponse | null>(null);
-  const [notOnListOpen, setNotOnListOpen] = useState(false);
+  const [notOnListOpen, setNotOnListOpen] = useRememberedHostState<boolean>('shopping:not-on-list', false);
   const [inlineSkipConfirm, setInlineSkipConfirm] = useState<Record<string, boolean>>({});
   const [nudgeLoadingKey, setNudgeLoadingKey] = useState<string | null>(null);
   const [nudgeErrorByRow, setNudgeErrorByRow] = useState<Record<string, string>>({});
@@ -310,7 +312,7 @@ export const ShoppingListPage = () => {
     [entries],
   );
   const zeroForTripOffList = useMemo(
-    () => listStatus?.offList?.filter((row) => {
+    () => listStatus?.offList.filter((row) => {
       if (row.offListReason !== 'zero_for_trip') return false;
       const entryId = row.zeroForTrip?.entryId;
       return entryId == null || entryId === '' || !zeroAdjustmentEntryIds.has(entryId);
@@ -331,7 +333,6 @@ export const ShoppingListPage = () => {
       delete next[rowKey];
       return next;
     });
-    const productName = zeroForTripDisplayName(line.productName);
     const groupName = line.groupName?.trim();
     try {
       if (line.groupId != null && line.groupId !== '' && groupName) {
@@ -344,7 +345,7 @@ export const ShoppingListPage = () => {
         });
       } else if (line.itemId != null && line.itemId !== '') {
         const result = await dontRestockItem(line.itemId);
-        showUndo(result.title ?? productName, result.detail, () => {
+        showUndo(result.title, result.detail, () => {
           void (result.previous ? setItemTarget(line.itemId!, result.previous) : clearItemTarget(line.itemId!)).then(() => refresh());
         });
       }
@@ -365,6 +366,10 @@ export const ShoppingListPage = () => {
     () => new Map(inventory.map((inventoryItem) => [inventoryItem.item.id, inventoryItem])),
     [inventory],
   );
+  usePaneSequence([
+    ...entries.map((entry) => ({ itemId: entry.itemId, name: inventoryByItemId.get(entry.itemId)?.item.product.name ?? '' })),
+    ...(notOnListOpen ? zeroForTripOffList.filter((row) => !row.groupId).map((row) => ({ itemId: row.itemId, name: row.name })) : []),
+  ], inventory.map((item) => item.item.id), !loading);
   const saleBrands = useMemo(
     () => inventory.map((inventoryItem) => ({
       value: inventoryItem.item.id,
@@ -791,7 +796,7 @@ export const ShoppingListPage = () => {
                       itemId: row.itemId,
                       groupId: row.groupId,
                       productName: lineTitle,
-                      groupName: row.groupId ? row.name?.trim() || undefined : undefined,
+                      groupName: row.groupId ? row.name.trim() || undefined : undefined,
                     };
                     const entryId = zft?.entryId ?? '';
                     const providerId = zft?.providerId ?? targetProvider?.id ?? '';

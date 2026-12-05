@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useListView } from '../inventory/listViewContext';
 import { ProductLink } from '../inventory/ProductLink';
+import { usePaneSequence } from '../inventory/paneContext';
 import {
   ActionIcon, Alert, Anchor, Button, Group, Loader, Menu, MenuDivider, MenuItem, Modal, Stack, Text, TextInput, Title,
 } from '@stockbot/ui/primitives';
@@ -40,6 +41,7 @@ export function CategoryPage() {
   const [renaming, setRenaming] = useState(false);
   const [mergeOpen, setMergeOpen] = useState(false);
   const [others, setOthers] = useState<CategorySummary[]>([]);
+  usePaneSequence(items.map((item) => ({ itemId: item.itemId, name: item.name })), items.map((item) => item.itemId), !loading);
 
   const load = useCallback(async () => {
     setLoading(true);

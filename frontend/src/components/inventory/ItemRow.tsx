@@ -5,6 +5,7 @@ import type { GroupSuggestion, InventoryItem } from '@stockbot/shared/types';
 import { ProvenanceBadge } from '../product/ProvenanceBadge';
 import { visibleCategory } from './inventoryUtils';
 import { ProductPhoto } from './ProductPhoto';
+import { ProductLink } from './ProductLink';
 import { stockState } from '../../stockState';
 
 export interface ItemRowProps {
@@ -106,23 +107,25 @@ export const ItemRow = memo(({
             stopPointerDown
           />
         )}
-        <ProductPhoto src={item.product.imageUrl} name={item.product.name} />
+        <ProductLink itemId={item.id} label={`Photo of ${item.product.name}`} onActivate={openFromRow} onClick={(event) => {
+          if (longPressFired.current || selecting) { event.preventDefault(); openFromRow(); }
+        }}><ProductPhoto src={item.product.imageUrl} name={item.product.name} /></ProductLink>
         <div className="shelf-copy">
-          <button
-            type="button"
+          <ProductLink
+            itemId={item.id}
             id={`shelf-open-${item.id}`}
             className="shelf-open"
-            aria-label={`Details for ${item.product.name}`}
-            aria-haspopup="dialog"
-            onClick={openFromRow}
-            onKeyDown={(event) => {
-              if (event.key !== 'Enter' && event.key !== ' ') return;
-              event.preventDefault();
-              openFromRow();
+            label={`Details for ${item.product.name}`}
+            onActivate={openFromRow}
+            onClick={(event) => {
+              if (longPressFired.current || selecting) {
+                event.preventDefault();
+                openFromRow();
+              }
             }}
           >
             <h2 className="shelf-name">{item.product.name}</h2>
-          </button>
+          </ProductLink>
           {category !== null && <p className="shelf-category">{category}</p>}
           <div className="shelf-meta">
             <span>{hand}</span>

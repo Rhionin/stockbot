@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 export interface PaneNavigationState {
   fromList?: boolean;
   seeded?: boolean;
-  overlay?: 'target' | 'group';
+  overlay?: 'target' | 'group' | 'history-edit' | 'history-undo';
   section?: 'instances' | 'categories';
 }
 
