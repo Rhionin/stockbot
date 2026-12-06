@@ -1,10 +1,10 @@
-import { useCallback, useContext, useEffect, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import {
   ActionIcon, Alert, Button, Collapse, Group, Loader, Menu, MenuItem, Modal, NumberInput, Stack, TextInput, Title,
 } from '@stockbot/ui/primitives';
 import { getHouseholdHistory, setMoveQuantity, undoMove } from '../../api/client';
 import { inlineFailure, pairStockInMoveId, pairUndoCopy, pairUndoHideLine, quantityLocked } from '@stockbot/shared/contract';
-import type { LedgerMove } from '@stockbot/shared/types';
+import type { HistoryLedger, LedgerMove } from '@stockbot/shared/types';
 import { ProductPhoto } from '../inventory/ProductPhoto';
 import { ProductLink } from '../inventory/ProductLink';
 import { PaneContext, usePaneSequence } from '../inventory/paneContext';
@@ -20,19 +20,8 @@ import './history.css';
 
 type Direction = 'all' | 'in' | 'out';
 
-// The Used response is only stock-outs, so the backfill stock-in that locks
-// the matching use is loaded with the same search and no direction.
-async function readLedger(direction: Direction, query: string) {
-  const trimmed = query.trim();
-  const q = trimmed === '' ? undefined : trimmed;
-  const next = await getHouseholdHistory({
-    direction: direction === 'all' ? undefined : direction,
-    q,
-  });
-  if (direction !== 'out') return { moves: next.moves, lockMoves: next.moves, setupAt: next.setupAt };
-  const wider = await getHouseholdHistory({ q });
-  return { moves: next.moves, lockMoves: wider.moves, setupAt: next.setupAt };
-}
+// SQLite's default LOWER folds ASCII characters only.
+const foldSearch = (value: string) => value.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
 
 const grow = { flex: 1 };
 
@@ -54,10 +43,7 @@ function KebabIcon() {
 
 export function LedgerPage() {
   const paneHost = useContext(PaneContext);
-  const paneEnabled = paneHost !== null;
-  const [moves, setMoves] = useState<LedgerMove[] | null>(null);
-  const [lockMoves, setLockMoves] = useState<LedgerMove[]>([]);
-  const [setupAt, setSetupAt] = useState<string | undefined>();
+  const [ledger, setLedger] = useState<HistoryLedger | null>(null);
   const [inspectedKey, setInspectedKey] = useState<string | null>(null);
   const [direction, setDirection] = useRememberedHostState<Direction>('ledger:direction', 'all');
   const [query, setQuery] = useRememberedHostState<string>('ledger:query', '');
@@ -68,16 +54,14 @@ export function LedgerPage() {
   const [undoing, setUndoing] = useState<LedgerMove | null>(null);
   const [pending, setPending] = useState(false);
   const [paneRevision, setPaneRevision] = useState(0);
-  const [availableItems, setAvailableItems] = useState<string[] | null>(null);
-
-  useEffect(() => {
-    if (!paneEnabled) return undefined;
-    let active = true;
-    void getHouseholdHistory().then((ledger) => {
-      if (active) setAvailableItems(ledger.moves.map((move) => move.itemId));
-    }).catch(() => { if (active) setAvailableItems([]); });
-    return () => { active = false; };
-  }, [paneEnabled, paneRevision]);
+  const lockMoves = useMemo(() => {
+    const search = foldSearch(query.trim());
+    return (ledger?.moves ?? []).filter((move) => search === ''
+      || foldSearch(move.productName).includes(search)
+      || foldSearch(move.groupName ?? '').includes(search));
+  }, [ledger, query]);
+  const moves = ledger === null ? null : lockMoves.filter((move) => direction === 'all' || move.direction === direction);
+  const setupAt = ledger?.setupAt;
 
   useEffect(() => {
     const refresh = () => setPaneRevision((revision) => revision + 1);
@@ -90,11 +74,9 @@ export function LedgerPage() {
     void Promise.resolve().then(async () => {
       if (!active) return;
       try {
-        const next = await readLedger(direction, query);
+        const next = await getHouseholdHistory();
         if (!active) return;
-        setMoves(next.moves);
-        setLockMoves(next.lockMoves);
-        setSetupAt(next.setupAt);
+        setLedger(next);
         setError('');
       } catch (requestError) {
         if (!active) return;
@@ -106,13 +88,10 @@ export function LedgerPage() {
     return () => {
       active = false;
     };
-  }, [direction, query, paneRevision]);
+  }, [paneRevision]);
 
   const reload = async () => {
-    const next = await readLedger(direction, query);
-    setMoves(next.moves);
-    setLockMoves(next.lockMoves);
-    setSetupAt(next.setupAt);
+    setLedger(await getHouseholdHistory());
   };
 
   const onInspect = useCallback((day: PulseInspect | null) => {
@@ -157,7 +136,7 @@ export function LedgerPage() {
   const now = new Date();
   const groups = groupMovesByDay(moves ?? [], now);
   usePaneSequence(groups.flatMap((day) => day.moves.map((move) => ({ itemId: move.itemId, name: move.productName }))),
-    availableItems ?? (moves ?? []).map((move) => move.itemId), !loading && moves !== null && (!paneEnabled || availableItems !== null));
+    (ledger?.moves ?? []).map((move) => move.itemId), !loading && moves !== null);
   const pair = undoing !== null && quantityLocked(undoing, lockMoves);
   const stockInMoveId = pair && undoing !== null ? pairStockInMoveId(undoing, lockMoves) : '';
   const hideLine = usePairHideLine(stockInMoveId);
@@ -192,13 +171,13 @@ export function LedgerPage() {
           ))}
         </div>
       </div>
-      {error === '' && moves !== null && moves.length > 0 && (
+      {moves !== null && moves.length > 0 && (
         <PulseChart moves={moves} now={now} setupAt={setupAt} onInspect={onInspect} />
       )}
       {loading && moves === null && <Loader aria-label="Loading history" />}
       {error !== '' && editing === null && undoing === null && <Alert color="red">{error}</Alert>}
       {showEmpty && <p className="ledger-empty">{ledgerEmptyCopy(direction, query)}</p>}
-      {error === '' && groups.length > 0 && (
+      {groups.length > 0 && (
         <div className="ledger-days">
           {groups.map((day) => (
             <section
