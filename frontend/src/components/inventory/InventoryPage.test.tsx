@@ -403,7 +403,7 @@ describe('InventoryPage', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'View details' }));
 
     const dialog = await screen.findByRole('dialog', { name: 'Sourdough' });
-    const barcode = within(dialog).getByText('Barcode: 012345678905, 998877665544');
+    const barcode = await within(dialog).findByText('Barcode: 012345678905, 998877665544');
     expect(barcode.closest('.copyable-barcode, [data-ui~="copyable-barcode"]')).not.toBeNull();
     expect(barcode.closest('button')).toBeNull();
 
