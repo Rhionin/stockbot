@@ -19,5 +19,5 @@ export function ProductLink({ itemId, children, className, id, label, onClick, o
       onClick={(event) => { onClick?.(event); if (!event.defaultPrevented) onActivate(); }}>{children}</button>
     : <span className={className}>{children}</span>;
   const link = host.itemLink(itemId);
-  return <Link id={id} className={className} aria-label={label} aria-haspopup="dialog" data-item-id={itemId} data-pane-selected={host.itemId === itemId ? '' : undefined} to={link.to} state={link.state} replace={link.replace} onClick={onClick}>{children}</Link>;
+  return <Link id={id} className={className} aria-label={label} aria-haspopup="dialog" data-product-link="" data-item-id={itemId} data-pane-selected={host.itemId === itemId ? '' : undefined} to={link.to} state={link.state} replace={link.replace} onClick={onClick}>{children}</Link>;
 }

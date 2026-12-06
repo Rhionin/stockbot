@@ -145,6 +145,11 @@ export function GroupRow({
                 member.itemId && highlightedItemId === member.itemId ? 'is-return' : '',
               ].filter(Boolean).join(' ')}
               id={member.itemId ? `shelf-row-${member.itemId}` : undefined}
+              onClick={(event) => {
+                const target = event.target;
+                if (target instanceof Element && target.closest('a, button, input, [role="button"], [role="menuitem"]')) return;
+                if (member.itemId) onOpenMember(member);
+              }}
             >
               <ProductLink itemId={member.itemId} label={`Photo of ${member.name}`} onActivate={() => onOpenMember(member)}><ProductPhoto src={member.imageUrl} name={member.name} /></ProductLink>
               <div className="shelf-member-copy">

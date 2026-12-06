@@ -212,7 +212,11 @@ export function LedgerPage() {
                   const clock = formatMoveClock(new Date(move.at), move.source);
                   const word = directionWord(move.direction);
                   return (
-                    <li key={move.id} className="ledger-move">
+                    <li key={move.id} className="ledger-move" data-openable={move.itemId ? '' : undefined} onClick={(event) => {
+                      const target = event.target;
+                      if (target instanceof Element && target.closest('a, button, input, [role="button"], [role="menuitem"]')) return;
+                      if (move.itemId) paneHost?.openItem(move.itemId);
+                    }}>
                       <span className="ledger-photo">
                         <ProductLink itemId={move.itemId} label={`Photo of ${move.productName}`}><ProductPhoto src={move.imageUrl} name={move.productName} decorative /></ProductLink>
                       </span>

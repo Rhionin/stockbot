@@ -227,6 +227,19 @@ test.describe.serial('item detail sheet and list view', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0)
   })
 
+  test('tapping the body of an inventory or history row opens its item', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/inventory')
+    const row = page.locator('.shelf-row').filter({ has: page.getByRole('heading', { name: 'Synth detail 02' }) })
+    await row.locator('.shelf-category').click()
+    await expect(page.getByRole('dialog', { name: 'Synth detail 02' })).toBeVisible()
+    await page.goBack()
+    await page.goto('/history')
+    const move = page.locator('.ledger-move').filter({ hasText: 'Synth detail 02' }).first()
+    await move.locator('.ledger-when').click()
+    await expect(page.getByRole('dialog', { name: 'Synth detail 02' })).toBeVisible()
+  })
+
   test('the dimmed inventory remains interactive while a pane is open', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await page.goto('/inventory')

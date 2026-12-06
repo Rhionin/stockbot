@@ -97,6 +97,11 @@ export const ItemRow = memo(({
       onPointerUp={clearHold}
       onPointerLeave={clearHold}
       onPointerCancel={cancelHold}
+      onClick={(event) => {
+        const target = event.target;
+        if (target instanceof Element && target.closest('a, button, input, [role="button"], [role="menuitem"]')) return;
+        openFromRow();
+      }}
     >
       <div className="shelf-head">
         {selecting && (
