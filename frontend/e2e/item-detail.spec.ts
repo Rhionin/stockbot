@@ -240,6 +240,46 @@ test.describe.serial('item detail sheet and list view', () => {
     await expect(page.getByRole('dialog', { name: 'Synth detail 02' })).toBeVisible()
   })
 
+  test('shows the inventory photo while item detail requests are pending', async ({ page }) => {
+    const image = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="100" height="100"%3E%3Crect width="100" height="100" fill="orange"/%3E%3C/svg%3E'
+    await page.route('**/api/inventory', async (route) => {
+      const response = await route.fetch()
+      const list = await response.json() as { item: { id: string; product: { imageUrl?: string } } }[]
+      for (const entry of list) {
+        if (entry.item.id === items[1].itemId) entry.item.product.imageUrl = image
+      }
+      await route.fulfill({ response, json: list })
+    })
+    await page.route(`**/api/products/${items[1].productId}`, async (route) => {
+      const response = await route.fetch()
+      const product = await response.json() as { imageUrl?: string }
+      product.imageUrl = image
+      await route.fulfill({ response, json: product })
+    })
+    let release: () => void = () => {}
+    let pending = new Promise<void>((resolve) => { release = resolve })
+    await page.route(`**/api/items/${items[1].itemId}/history`, async (route) => {
+      await pending
+      await route.continue()
+    })
+    await page.goto('/inventory')
+    const row = page.locator('.shelf-row').filter({ has: page.getByRole('heading', { name: items[1].name }) })
+    await expect.poll(() => row.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
+    for (let i = 0; i < 2; i += 1) {
+      await row.getByRole('link', { name: `Details for ${items[1].name}` }).click()
+      const pane = page.getByRole('dialog')
+      const photo = pane.locator('.shelf-photo img')
+      await expect(photo).toHaveAttribute('src', image)
+      await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
+      await expect(pane.locator('.item-detail-title-skeleton')).toBeVisible()
+      release()
+      await expect(page.getByRole('dialog', { name: items[1].name })).toBeVisible()
+      await expect(page.getByRole('dialog', { name: items[1].name }).locator('img')).toHaveAttribute('src', image)
+      await pane.getByRole('button', { name: 'Close' }).click()
+      pending = new Promise<void>((resolve) => { release = resolve })
+    }
+  })
+
   test('a decoded detail photo is visible even before its load event is handled', async ({ page }) => {
     const image = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="100" height="100"%3E%3Crect width="100" height="100" fill="orange"/%3E%3C/svg%3E'
     await page.route('**/api/inventory', async (route) => {

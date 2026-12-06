@@ -61,6 +61,7 @@ function DetailRecords({
 export interface ItemDetailSheetProps {
   itemId: string | null;
   item: InventoryItem | null;
+  previewPhoto?: { src?: string; name: string };
   hand: string;
   loading: boolean;
   loadError: string;
@@ -85,6 +86,7 @@ export interface ItemDetailSheetProps {
 export function ItemDetailSheet({
   itemId,
   item,
+  previewPhoto,
   hand,
   loading,
   loadError,
@@ -242,7 +244,7 @@ export function ItemDetailSheet({
           {!item && !missing && loadError !== '' && <Alert color="red">{loadError}</Alert>}
           {!item && !missing && loadError === '' && (
             <div className="item-detail-loading">
-              <ProductPhoto name="" detail showSkeleton />
+              <ProductPhoto src={previewPhoto?.src} name={previewPhoto?.name ?? ''} detail showSkeleton />
             </div>
           )}
           {item && (
