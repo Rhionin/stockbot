@@ -307,6 +307,7 @@ function groupFromSummary(summary: InventoryGroup): ProductGroup {
     dimension: summary.dimension,
     members: summary.members.map((member) => ({
       productId: member.productId,
+      itemId: member.itemId ?? null,
       name: member.name,
       onHand: member.onHand,
     })),

@@ -12,6 +12,7 @@ const yesterdayAt = new Date(2026, 9, 13, 18, 42, 0);
 const moves: LedgerMove[] = [
   {
     id: 'move-milk',
+    itemId: 'item-milk',
     direction: 'in',
     quantity: 2,
     at: todayAt.toISOString(),
@@ -22,6 +23,7 @@ const moves: LedgerMove[] = [
   },
   {
     id: 'move-oats',
+    itemId: 'item-oats',
     direction: 'in',
     quantity: 4,
     at: earlierAt.toISOString(),
@@ -31,6 +33,7 @@ const moves: LedgerMove[] = [
   },
   {
     id: 'move-peas',
+    itemId: 'item-peas',
     direction: 'out',
     quantity: 1,
     at: yesterdayAt.toISOString(),

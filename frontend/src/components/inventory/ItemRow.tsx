@@ -1,23 +1,23 @@
-import { memo, useRef, type ReactNode } from 'react';
+import { memo, useRef } from 'react';
 import { Badge, Checkbox, Menu, MenuDivider, MenuItem } from '@stockbot/ui/primitives';
 import { RowMenuButton } from './RowMenuButton';
 import type { GroupSuggestion, InventoryItem } from '@stockbot/shared/types';
 import { ProvenanceBadge } from '../product/ProvenanceBadge';
 import { visibleCategory } from './inventoryUtils';
 import { ProductPhoto } from './ProductPhoto';
+import { ProductLink } from './ProductLink';
 import { stockState } from '../../stockState';
 
 export interface ItemRowProps {
   inventoryItem: InventoryItem;
   hand: string;
   suggestion?: GroupSuggestion | null;
-  selected: boolean;
-  controlsId: string;
-  onSelect: () => void;
+  onOpen: (section?: 'instances' | 'categories') => void;
   onAdd: () => void;
   onStartGroup: () => void;
   onOpenSuggestion?: () => void;
   selecting?: boolean;
+  highlighted?: boolean;
   checked?: boolean;
   onChecked?: (checked: boolean) => void;
   onLongPress?: () => void;
@@ -29,22 +29,18 @@ export interface ItemRowProps {
   useBroaderLabel?: string;
   useBroaderHint?: string;
   onUseBroader?: () => void;
-  onCategories?: () => void;
-  children?: ReactNode;
 }
-
 
 export const ItemRow = memo(({
   inventoryItem,
   hand,
   suggestion = null,
-  selected,
-  controlsId,
-  onSelect,
+  onOpen,
   onAdd,
   onStartGroup,
   onOpenSuggestion,
   selecting = false,
+  highlighted = false,
   checked = false,
   onChecked,
   onLongPress,
@@ -56,17 +52,19 @@ export const ItemRow = memo(({
   useBroaderLabel,
   useBroaderHint,
   onUseBroader,
-  onCategories,
-  children,
 }: ItemRowProps) => {
   const { item, nearExpiryCount, expiredCount } = inventoryItem;
   const category = visibleCategory(item.product.category);
   const stock = stockState(inventoryItem.instanceCount);
   const hold = useRef<number | null>(null);
+  const longPressFired = useRef(false);
 
   const startHold = () => {
     if (!onLongPress || selecting) return;
-    hold.current = window.setTimeout(() => onLongPress(), 500);
+    hold.current = window.setTimeout(() => {
+      longPressFired.current = true;
+      onLongPress();
+    }, 500);
   };
   const clearHold = () => {
     if (hold.current !== null) {
@@ -74,15 +72,31 @@ export const ItemRow = memo(({
       hold.current = null;
     }
   };
+  const cancelHold = () => {
+    clearHold();
+    longPressFired.current = false;
+  };
+  const openFromRow = () => {
+    if (longPressFired.current) {
+      longPressFired.current = false;
+      return;
+    }
+    if (selecting) {
+      onChecked?.(!checked);
+      return;
+    }
+    onOpen();
+  };
 
   return (
     <article
-      className="shelf-row"
+      className={highlighted ? 'shelf-row is-return' : 'shelf-row'}
+      id={`shelf-row-${item.id}`}
       data-stock={stock}
       onPointerDown={startHold}
       onPointerUp={clearHold}
       onPointerLeave={clearHold}
-      onPointerCancel={clearHold}
+      onPointerCancel={cancelHold}
     >
       <div className="shelf-head">
         {selecting && (
@@ -93,9 +107,25 @@ export const ItemRow = memo(({
             stopPointerDown
           />
         )}
-        <ProductPhoto src={item.product.imageUrl} name={item.product.name} />
+        <ProductLink itemId={item.id} label={`Photo of ${item.product.name}`} onActivate={openFromRow} onClick={(event) => {
+          if (longPressFired.current || selecting) { event.preventDefault(); openFromRow(); }
+        }}><ProductPhoto src={item.product.imageUrl} name={item.product.name} /></ProductLink>
         <div className="shelf-copy">
-          <h2 className="shelf-name">{item.product.name}</h2>
+          <ProductLink
+            itemId={item.id}
+            id={`shelf-open-${item.id}`}
+            className="shelf-open"
+            label={`Details for ${item.product.name}`}
+            onActivate={openFromRow}
+            onClick={(event) => {
+              if (longPressFired.current || selecting) {
+                event.preventDefault();
+                openFromRow();
+              }
+            }}
+          >
+            <h2 className="shelf-name">{item.product.name}</h2>
+          </ProductLink>
           {category !== null && <p className="shelf-category">{category}</p>}
           <div className="shelf-meta">
             <span>{hand}</span>
@@ -117,7 +147,7 @@ export const ItemRow = memo(({
           </div>
           <ProvenanceBadge quiet externalSource={item.product.externalSource} />
           {suggestion && (
-            <button type="button" className="shelf-suggestion" onClick={onOpenSuggestion}>
+            <button type="button" className="shelf-suggestion" onClick={onOpenSuggestion} onPointerDown={(event) => event.stopPropagation()}>
               {`suggested group: ${suggestion.title}`}
             </button>
           )}
@@ -126,7 +156,9 @@ export const ItemRow = memo(({
           <Menu
             position="bottom-end"
             dropdownWebHook="bin-member-menu"
-            target={(props) => <RowMenuButton {...props} aria-label={`Actions for ${item.product.name}`} />}
+            target={(props) => (
+              <RowMenuButton {...props} aria-label={`Actions for ${item.product.name}`} />
+            )}
           >
             {onRestockTarget && <MenuItem onPress={onRestockTarget}>Restock target…</MenuItem>}
             {onDontRestock && (
@@ -142,20 +174,13 @@ export const ItemRow = memo(({
               </MenuItem>
             )}
             {(onRestockTarget || onDontRestock) && <MenuDivider />}
-            {onCategories && <MenuItem onPress={onCategories}>Categories…</MenuItem>}
+            <MenuItem onPress={() => onOpen('categories')}>Categories…</MenuItem>
             <MenuItem onPress={onAdd}>Add to a group…</MenuItem>
             <MenuItem onPress={onStartGroup}>Start a group with this</MenuItem>
-            <MenuItem aria-expanded={selected} aria-controls={controlsId} onPress={onSelect}>
-              {selected ? 'Hide instances' : 'View instances'}
-            </MenuItem>
+            <MenuItem onPress={() => onOpen('instances')}>View details</MenuItem>
           </Menu>
         )}
       </div>
-      {selected && children != null && (
-        <div id={controlsId} className="shelf-details">
-          {children}
-        </div>
-      )}
     </article>
   );
 });

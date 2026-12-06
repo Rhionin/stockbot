@@ -1,0 +1,181 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"testing"
+	"time"
+
+	"github.com/Rhionin/stockbot/internal/product"
+)
+
+func Test835ItemHistoryViewFields(t *testing.T) {
+	runHandlerTests(t, []handlerTestCase{{
+		name: "item history exposes productId shelved and move itemId",
+		setup: func(env testEnv) {
+			finishOpening(env)
+			seedShelfItem(env, "prod-835-active", "Active beans", "item-835-active")
+			seedShelfItem(env, "prod-835-wiped", "Wiped oats", "item-835-wiped")
+			if _, err := env.DB.Exec(`UPDATE items SET shelved = 1 WHERE id = 'item-835-wiped'`); err != nil {
+				env.T.Fatal(err)
+			}
+			at := time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC)
+			insertStockMove(env, "move-835-active", "item-835-active", "prod-835-active", "in", 2, at, "manual")
+		},
+		httpExchange: httpExchange{
+			method:         http.MethodGet,
+			path:           "/api/items/item-835-active/history",
+			expectedStatus: http.StatusOK,
+			assertions: []assertion{
+				{path: "$.kind", value: "product"},
+				{path: "$.id", value: "item-835-active"},
+				{path: "$.productId", value: "prod-835-active"},
+				{path: "$.shelved", value: false},
+				{path: "$.moves[0].itemId", value: "item-835-active"},
+				{path: "$.moves[0].productId", value: "prod-835-active"},
+			},
+		},
+		afterRequest: exchanges(httpExchange{
+			method:         http.MethodGet,
+			path:           "/api/items/item-835-wiped/history",
+			expectedStatus: http.StatusOK,
+			assertions: []assertion{
+				{path: "$.productId", value: "prod-835-wiped"},
+				{path: "$.shelved", value: true},
+				{path: "$.moves", value: []any{}},
+			},
+		}),
+	}})
+}
+
+func Test835GroupMemberItemId(t *testing.T) {
+	runHandlerTests(t, []handlerTestCase{{
+		name: "group members expose itemId including shelved and null without item row",
+		setup: func(env testEnv) {
+			finishOpening(env)
+			seedShelfItem(env, "prod-835-on-shelf", "On shelf", "item-835-on-shelf")
+			seedShelfItem(env, "prod-835-shelved", "Shelved line", "item-835-shelved")
+			if _, err := env.DB.Exec(`UPDATE items SET shelved = 1 WHERE id = 'item-835-shelved'`); err != nil {
+				env.T.Fatal(err)
+			}
+			if err := env.ProductStore.CreateProduct(context.Background(), product.Product{
+				ID: "prod-835-no-item", Name: "Catalog only", Category: "Pantry", UnitOfMeasure: "unit",
+			}); err != nil {
+				env.T.Fatal(err)
+			}
+			mustExec(env, `INSERT INTO product_groups (id, user_id, name, name_key, rule, rule_confirmed)
+				VALUES ('group-835-members', 'user-1', 'Pick three', 'pick three', 'same_as_ran_out', 1)`)
+			for _, pid := range []string{"prod-835-on-shelf", "prod-835-shelved", "prod-835-no-item"} {
+				mustExec(env, `INSERT INTO product_group_members (product_id, group_id) VALUES (?, 'group-835-members')`, pid)
+			}
+		},
+		httpExchange: httpExchange{
+			method:         http.MethodGet,
+			path:           "/api/groups/group-835-members",
+			expectedStatus: http.StatusOK,
+		},
+		afterRequest: func(env testEnv) {
+			var group struct {
+				Members []struct {
+					ProductID string  `json:"productId"`
+					ItemID    *string `json:"itemId"`
+				} `json:"members"`
+			}
+			body, _ := io.ReadAll(env.Res.Body)
+			if err := json.Unmarshal(body, &group); err != nil {
+				env.T.Fatal(err)
+			}
+			itemIDs := map[string]*string{}
+			for _, m := range group.Members {
+				itemIDs[m.ProductID] = m.ItemID
+			}
+			if itemIDs["prod-835-on-shelf"] == nil || *itemIDs["prod-835-on-shelf"] != "item-835-on-shelf" {
+				env.T.Fatalf("on-shelf member itemId = %v", itemIDs["prod-835-on-shelf"])
+			}
+			if itemIDs["prod-835-shelved"] == nil || *itemIDs["prod-835-shelved"] != "item-835-shelved" {
+				env.T.Fatalf("shelved member itemId = %v", itemIDs["prod-835-shelved"])
+			}
+			if v, ok := itemIDs["prod-835-no-item"]; !ok || v != nil {
+				env.T.Fatalf("no-item row itemId = %v, want null", v)
+			}
+		},
+	}})
+}
+
+func Test835GroupHistoryMoveItemId(t *testing.T) {
+	runHandlerTests(t, []handlerTestCase{{
+		name: "group history moves include itemId",
+		setup: func(env testEnv) {
+			finishOpening(env)
+			seedShelfItem(env, "prod-835-a", "Bean A", "item-835-a")
+			seedShelfItem(env, "prod-835-b", "Bean B", "item-835-b")
+			mustExec(env, `INSERT INTO product_groups (id, user_id, name, name_key, rule, rule_confirmed)
+				VALUES ('group-835-history', 'user-1', 'Pair', 'pair', 'same_as_ran_out', 1)`)
+			mustExec(env, `INSERT INTO product_group_members (product_id, group_id) VALUES ('prod-835-a', 'group-835-history'), ('prod-835-b', 'group-835-history')`)
+			at := time.Date(2026, 11, 2, 9, 0, 0, 0, time.UTC)
+			insertStockMove(env, "move-835-a", "item-835-a", "prod-835-a", "in", 1, at, "scan")
+		},
+		httpExchange: httpExchange{
+			method:         http.MethodGet,
+			path:           "/api/groups/group-835-history/history",
+			expectedStatus: http.StatusOK,
+			assertions: []assertion{
+				{path: "$.kind", value: "group"},
+				{path: "$.productId", absent: true},
+				{path: "$.shelved", absent: true},
+				{path: "$.moves[0].itemId", value: "item-835-a"},
+				{path: "$.moves[0].productId", value: "prod-835-a"},
+			},
+		},
+	}})
+}
+
+func Test835LedgerMoveItemId(t *testing.T) {
+	runHandlerTests(t, []handlerTestCase{{
+		name: "household ledger moves include itemId",
+		setup: func(env testEnv) {
+			finishOpening(env)
+			seedShelfItem(env, "prod-835-ledger", "Ledger milk", "item-835-ledger")
+			at := time.Date(2026, 11, 3, 10, 0, 0, 0, time.UTC)
+			insertStockMove(env, "move-835-ledger", "item-835-ledger", "prod-835-ledger", "out", 1, at, "manual")
+		},
+		httpExchange: httpExchange{
+			method:         http.MethodGet,
+			path:           "/api/history",
+			expectedStatus: http.StatusOK,
+			assertions: []assertion{
+				{path: "$.moves[0].itemId", value: "item-835-ledger"},
+				{path: "$.moves[0].productId", value: "prod-835-ledger"},
+			},
+		},
+	}})
+}
+
+func seed835HouseholdItemPage(t *testing.T, fx *twoHouseholds, h fixtureHousehold, itemID, groupID, moveID string) {
+	t.Helper()
+	if _, err := fx.DB.Exec(`
+		INSERT INTO items (id, user_id, product_id, household_id)
+		VALUES (?, ?, ?, ?)`, itemID, h.ID, h.ProductID, h.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fx.DB.Exec(`
+		INSERT INTO product_groups (id, household_id, user_id, name, name_key, rule, rule_confirmed)
+		VALUES (?, ?, ?, ?, lower(?), 'same_as_ran_out', 1)`,
+		groupID, h.ID, h.ID, h.Marker+" group", h.Marker+" group"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fx.DB.Exec(`
+		INSERT INTO product_group_members (product_id, group_id, household_id)
+		VALUES (?, ?, ?)`, h.ProductID, groupID, h.ID); err != nil {
+		t.Fatal(err)
+	}
+	at := time.Date(2026, 11, 4, 8, 0, 0, 0, time.UTC)
+	if _, err := fx.DB.Exec(`
+		INSERT INTO stock_moves (id, item_id, product_id, direction, quantity, at, source, household_id)
+		VALUES (?, ?, ?, 'in', 1, ?, 'manual', ?)`,
+		moveID, itemID, h.ProductID, at, h.ID); err != nil {
+		t.Fatal(err)
+	}
+}

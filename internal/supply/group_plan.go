@@ -146,11 +146,16 @@ func pickMembers(head Fact, members []Fact) (group.Result, []group.Member, error
 	gm := make([]group.Member, len(members))
 	var deals []shopping.Deal
 	for i, member := range members {
+		var itemID *string
+		if member.ItemID != "" {
+			id := member.ItemID
+			itemID = &id
+		}
 		gm[i] = group.Member{
 			ProductID:      string(member.Product),
 			Name:           member.Name,
 			OnHand:         int(member.OnHand),
-			ItemID:         member.ItemID,
+			ItemID:         itemID,
 			NetBase:        member.NetBase,
 			Dimension:      member.NetDimension,
 			LastConsumedAt: member.LastConsumed,

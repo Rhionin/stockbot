@@ -1,5 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useContext, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
+import { useListView, useRememberedHostState } from '../inventory/listViewContext';
+import { ProductLink } from '../inventory/ProductLink';
+import { PaneContext, usePaneSequence } from '../inventory/paneContext';
 import {
   ActionIcon, Alert, Anchor, Button, Collapse, Group, Loader, Menu, MenuItem, Modal, NumberInput, Stack,
 } from '@stockbot/ui/primitives';
@@ -78,18 +81,21 @@ function PaceBlock({ view }: { view: HistoryView }) {
   );
 }
 
-export function HistoryPage() {
+export function HistoryPage({ inlineItemId, onChanged }: { inlineItemId?: string; onChanged?: () => void } = {}) {
+  const pane = useContext(PaneContext);
+  const listView = useListView();
   const { itemId, groupId } = useParams();
-  const subjectId = itemId ?? groupId ?? '';
-  const grouped = groupId !== undefined;
+  const subjectId = inlineItemId ?? itemId ?? groupId ?? '';
+  const grouped = inlineItemId === undefined && groupId !== undefined;
   const [view, setView] = useState<HistoryView | null>(null);
-  const [filter, setFilter] = useState<Filter>('recent');
+  const [filter, setFilter] = useRememberedHostState<Filter>(`group-history:${subjectId}:filter`, 'recent', grouped);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [editing, setEditing] = useState<HistoryMove | null>(null);
   const [quantity, setQuantity] = useState('1');
   const [undoing, setUndoing] = useState<HistoryMove | null>(null);
   const [pending, setPending] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(5);
 
   const load = useCallback(async () => {
     setError('');
@@ -107,9 +113,23 @@ export function HistoryPage() {
     void Promise.resolve().then(load);
   }, [load]);
 
+  useEffect(() => {
+    if (inlineItemId !== undefined) return undefined;
+    const refresh = () => { void load(); };
+    window.addEventListener('stockbot:item-changed', refresh);
+    return () => window.removeEventListener('stockbot:item-changed', refresh);
+  }, [inlineItemId, load]);
+
   const orderedMoves = view?.moves ?? [];
   const shown = orderedMoves.filter((move) => filter === 'recent' || move.direction === filter);
+  usePaneSequence(shown.map((move) => ({ itemId: move.itemId, name: move.productName })),
+    orderedMoves.flatMap((move) => move.itemId ? [move.itemId] : []), !loading && view !== null, grouped);
   const now = new Date();
+  const inlinePane = inlineItemId !== undefined && pane !== null;
+  const editingVisible = editing !== null && (!inlinePane || pane.state?.overlay === 'history-edit');
+  const undoingVisible = undoing !== null && (!inlinePane || pane.state?.overlay === 'history-undo');
+  const closeEditing = () => { setEditing(null); if (inlinePane && pane.state?.overlay === 'history-edit') pane.close(); };
+  const closeUndoing = () => { setUndoing(null); if (inlinePane && pane.state?.overlay === 'history-undo') pane.close(); };
 
   const saveQuantity = async () => {
     if (!editing) return;
@@ -122,8 +142,9 @@ export function HistoryPage() {
     setError('');
     try {
       await setMoveQuantity(editing.id, next);
-      setEditing(null);
+      closeEditing();
       await load();
+      onChanged?.();
     } catch (requestError) {
       setError(inlineFailure(requestError, 'Unable to change that quantity.') ?? '');
     } finally {
@@ -137,8 +158,9 @@ export function HistoryPage() {
     setError('');
     try {
       await undoMove(undoing.id);
-      setUndoing(null);
+      closeUndoing();
       await load();
+      onChanged?.();
     } catch (requestError) {
       setError(inlineFailure(requestError, 'Unable to undo that move.') ?? '');
     } finally {
@@ -156,17 +178,17 @@ export function HistoryPage() {
 
   return (
     <Stack webHook="bin-page history-page" gap="md">
-      <Anchor webHook="history-back" to={grouped ? `/groups/${subjectId}` : '/inventory'}>
+      {inlineItemId === undefined && <Anchor webHook="history-back" to={grouped ? `/groups/${subjectId}` : listView.rememberedUrl('/inventory')}>
         {grouped ? 'Group' : 'Inventory'}
-      </Anchor>
+      </Anchor>}
       {loading && <Loader aria-label="Loading history" />}
       {error !== '' && editing === null && undoing === null && <Alert color="red">{error}</Alert>}
       {view && (
         <>
-          <div className="history-heading">
+          {inlineItemId === undefined && <div className="history-heading">
             <h1 className="history-name">{view.name}</h1>
             {view.detail && <p className="history-detail">{view.detail}</p>}
-          </div>
+          </div>}
           <PaceBlock view={view} />
           <div className="history-filters" role="group" aria-label="Which moves to show">
             {filters.map((item) => (
@@ -175,7 +197,7 @@ export function HistoryPage() {
                 type="button"
                 className="history-filter"
                 aria-pressed={filter === item.id}
-                onClick={() => setFilter(item.id)}
+                onClick={() => { setFilter(item.id); setVisibleCount(5); }}
               >
                 {item.label}
               </button>
@@ -191,7 +213,7 @@ export function HistoryPage() {
           )}
           {shown.length > 0 && (
             <ol className="history-trail">
-              {shown.map((move) => {
+              {(inlineItemId === undefined ? shown : shown.slice(0, visibleCount)).map((move) => {
                 const when = formatMoveWhen(new Date(move.at), now, move.source);
                 const title = moveTitle(move.direction, move.quantity);
                 return (
@@ -199,7 +221,7 @@ export function HistoryPage() {
                     <div className="history-move-copy">
                       <p className="history-move-title">{title}</p>
                       <p className="history-move-when">{when}</p>
-                      {view.kind === 'group' && <p className="history-move-product">{move.productName}</p>}
+                      {view.kind === 'group' && <p className="history-move-product"><ProductLink itemId={move.itemId}>{move.productName}</ProductLink></p>}
                     </div>
                     <span
                       className={move.direction === 'in' ? 'history-delta history-delta-in' : 'history-delta history-delta-out'}
@@ -216,11 +238,11 @@ export function HistoryPage() {
                         )}
                       >
                         {!quantityLocked(move, view.moves) && (
-                          <MenuItem onPress={() => { setQuantity(String(move.quantity)); setError(''); setEditing(move); }}>
+                          <MenuItem onPress={() => { setQuantity(String(move.quantity)); setError(''); setEditing(move); if (inlinePane) pane.openChild('history-edit'); }}>
                             Change quantity
                           </MenuItem>
                         )}
-                        <MenuItem onPress={() => { setError(''); setUndoing(move); }}>
+                        <MenuItem onPress={() => { setError(''); setUndoing(move); if (inlinePane) pane.openChild('history-undo'); }}>
                           {move.direction === 'in' ? 'Undo this stock in' : 'Undo this use'}
                         </MenuItem>
                                           </Menu>
@@ -229,11 +251,14 @@ export function HistoryPage() {
               })}
             </ol>
           )}
+          {inlineItemId !== undefined && shown.length > visibleCount && (
+            <Button variant="default" onPress={() => setVisibleCount((count) => count + 5)}>Show more</Button>
+          )}
         </>
       )}
       <Modal
-        opened={editing !== null}
-        onClose={() => { if (!pending) setEditing(null); }}
+        opened={editingVisible}
+        onClose={() => { if (!pending) closeEditing(); }}
         title="Change quantity"
       >
         {editing && (
@@ -255,8 +280,8 @@ export function HistoryPage() {
         )}
       </Modal>
       <Modal
-        opened={undoing !== null}
-        onClose={() => { if (!pending) setUndoing(null); }}
+        opened={undoingVisible}
+        onClose={() => { if (!pending) closeUndoing(); }}
         title={pairCopy?.title ?? undo?.title ?? 'Undo this move?'}
       >
         {(pairCopy ?? undo) && (
@@ -271,7 +296,7 @@ export function HistoryPage() {
             </Collapse>
             {error !== '' && <Alert color="red">{error}</Alert>}
             <Group gap="sm" wrap="nowrap">
-              <Button variant="default" disabled={pending} style={grow} onPress={() => setUndoing(null)}>
+              <Button variant="default" disabled={pending} style={grow} onPress={closeUndoing}>
                 {pairCopy?.cancel ?? 'Keep it'}
               </Button>
               <Button color="red" loading={pending} style={grow} onPress={() => void confirmUndo()}>
