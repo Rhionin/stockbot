@@ -305,9 +305,15 @@ a[data-product-link]:not([aria-label^='Photo of ']) {
 
 .shelf-photo {
   position: relative;
+  display: block;
   width: 3rem;
   height: 3rem;
   flex: none;
+}
+
+/* The selected item is already pictured in the pane; keep its list row compact. */
+a[data-pane-selected][aria-label^='Photo of '] {
+  display: none;
 }
 
 .shelf-photo.is-stack {
@@ -563,6 +569,10 @@ a[data-product-link]:not([aria-label^='Photo of ']) {
 
 .item-detail-group-slot {
   min-height: 2.75rem;
+}
+
+.item-detail-group-slot:empty {
+  display: none;
 }
 
 .item-detail-target-slot {
