@@ -665,4 +665,36 @@ test.describe.serial('item detail sheet and list view', () => {
     const transition = await row.evaluate((element) => getComputedStyle(element).transitionProperty)
     expect(transition).not.toBe('background-color')
   })
+
+  test('product links open and return within the other list hosts', async ({ page, request }) => {
+    const target = items[1]
+    const categoryResponse = await request.post('/api/restock/categories', { data: { name: 'Pane coverage' } })
+    expect(categoryResponse.ok()).toBe(true)
+    const category = await categoryResponse.json() as { id: string }
+    expect((await request.post(`/api/restock/items/${target.itemId}/categories`, { data: { categoryId: category.id } })).ok()).toBe(true)
+    expect((await request.post('/api/shopping-list/items', { data: { itemId: target.itemId, quantity: 1 } })).ok()).toBe(true)
+    expect((await request.post('/api/scans', { data: { barcode: '230000000002', direction: 'stock_in', userId: 'user-1', unitCount: 1 } })).ok()).toBe(true)
+    const groups = await (await request.get('/api/groups')).json() as { id: string; name: string }[]
+    const group = groups.find((entry) => entry.name === 'Synth beans')!
+    const hosts = [
+      { path: '/', item: target },
+      { path: '/history', item: target },
+      { path: '/shopping', item: target },
+      { path: `/inventory/categories/${category.id}`, item: target },
+      { path: `/groups/${group.id}`, item: items[0] },
+      { path: `/groups/${group.id}/history`, item: items[0] },
+    ]
+    await page.setViewportSize({ width: 390, height: 844 })
+    for (const host of hosts) {
+      await page.goto(host.path)
+      const link = page.locator(`[data-item-id="${host.item.itemId}"]`).first()
+      await expect(link, host.path).toBeVisible()
+      await link.click()
+      await expect(page.getByRole('dialog', { name: host.item.name }), host.path).toBeVisible()
+      await expect(page).toHaveURL(new RegExp(`item=${host.item.itemId}`))
+      await page.goBack()
+      await expect(page.getByRole('dialog', { name: host.item.name }), host.path).toBeHidden()
+      await expect(page).toHaveURL(new RegExp(`${host.path.replaceAll('/', '\\/')}(?:\\?.*)?$`))
+    }
+  })
 })
