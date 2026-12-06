@@ -1,0 +1,69 @@
+# Builds the Android host (android-shell/) into a sideloadable APK. The shell
+# shows the web app in a WebView, with an offline screen from the shared
+# primitives in ui/, so a change to ui/ or shared/ rebuilds it.
+name: Android APK
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - android-shell/**
+      - ui/**
+      - shared/**
+      - .github/workflows/android-apk.yml
+  pull_request:
+    paths:
+      - android-shell/**
+      - ui/**
+      - shared/**
+      - .github/workflows/android-apk.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: android-shell
+
+jobs:
+  apk:
+    name: Build APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: frontend/.nvmrc
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: android-gradle-${{ hashFiles('android-shell/package-lock.json') }}
+          restore-keys: android-gradle-
+      - name: Install JavaScript dependencies
+        run: npm ci
+      - name: Type-check the shell and the shared code it renders
+        run: npm run typecheck
+      - name: Generate the Android project
+        run: npx expo prebuild --platform android --no-install
+      - name: Build the release APK
+        working-directory: android-shell/android
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon --console=plain
+      - name: Name the APK and report its size
+        run: |
+          cp android/app/build/outputs/apk/release/*.apk stockbot.apk
+          echo "APK: $(stat -c %s stockbot.apk | numfmt --to=iec) (arm64-v8a, debug-signed, not minified)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: stockbot-apk
+          path: android-shell/stockbot.apk
+          retention-days: 30
