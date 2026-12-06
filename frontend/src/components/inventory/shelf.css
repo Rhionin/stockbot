@@ -336,15 +336,11 @@ a[data-pane-selected][aria-label^='Photo of '] {
 
 .shelf-photo-skeleton {
   position: absolute;
-  z-index: 2;
+  z-index: 0;
   inset: 0;
   border-radius: var(--stock-radius-sm);
   background: var(--bin-well);
   border: 1px solid var(--bin-line);
-}
-
-.shelf-photo img.is-loading {
-  opacity: 0;
 }
 
 .shelf-photo-initials {

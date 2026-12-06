@@ -58,13 +58,12 @@ export function ProductPhoto({
           <img
             src={trimmed}
             alt={decorative ? '' : name}
-            loading="lazy"
+            loading={detail ? 'eager' : 'lazy'}
             onLoad={() => setLoadedFor(trimmed)}
             onError={() => {
               setFailedFor(trimmed);
               onImageFailed?.();
             }}
-            className={showSkeleton && !loaded ? 'is-loading' : undefined}
           />
         </>
       ) : decorative ? (
