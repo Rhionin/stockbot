@@ -240,7 +240,7 @@ test.describe.serial('item detail sheet and list view', () => {
     await expect(page.getByRole('dialog', { name: 'Synth detail 02' })).toBeVisible()
   })
 
-  test('shows the inventory photo while item detail requests are pending', async ({ page }) => {
+  test('shows inventory details immediately and replaces them with fresh detail data', async ({ page }) => {
     const image = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="100" height="100"%3E%3Crect width="100" height="100" fill="orange"/%3E%3C/svg%3E'
     await page.route('**/api/inventory', async (route) => {
       const response = await route.fetch()
@@ -257,10 +257,18 @@ test.describe.serial('item detail sheet and list view', () => {
       await route.fulfill({ response, json: product })
     })
     let release: () => void = () => {}
+    let removed = false
     let pending = new Promise<void>((resolve) => { release = resolve })
     await page.route(`**/api/items/${items[1].itemId}/history`, async (route) => {
       await pending
-      await route.continue()
+      if (removed) {
+        await route.fulfill({ status: 404, json: { error: 'Not found' } })
+        return
+      }
+      const response = await route.fetch()
+      const history = await response.json() as { onHand: number }
+      history.onHand = 5
+      await route.fulfill({ response, json: history })
     })
     await page.goto('/inventory')
     const row = page.locator('.shelf-row').filter({ has: page.getByRole('heading', { name: items[1].name }) })
@@ -268,14 +276,23 @@ test.describe.serial('item detail sheet and list view', () => {
     for (let i = 0; i < 2; i += 1) {
       await row.getByRole('link', { name: `Details for ${items[1].name}` }).click()
       const pane = page.getByRole('dialog')
+      await expect(pane).toHaveAccessibleName(items[1].name)
       const photo = pane.locator('.shelf-photo img')
       await expect(photo).toHaveAttribute('src', image)
       await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
-      await expect(pane.locator('.item-detail-title-skeleton')).toBeVisible()
+      await expect(pane.locator('.shelf-category')).toHaveText('Pantry')
+      await expect(pane.locator('.item-detail-hand')).toHaveText('1 unit')
+      await expect(pane.getByRole('button', { name: 'Add to a group…' })).toHaveCount(0)
       release()
-      await expect(page.getByRole('dialog', { name: items[1].name })).toBeVisible()
-      await expect(page.getByRole('dialog', { name: items[1].name }).locator('img')).toHaveAttribute('src', image)
+      if (removed) {
+        await expect(pane.getByText('This product is no longer in your inventory.')).toBeVisible()
+        await expect(pane.locator('.item-detail-hand')).toHaveCount(0)
+      } else {
+        await expect(pane.locator('.item-detail-hand')).toHaveText('5 unit')
+        await expect(pane.locator('img')).toHaveAttribute('src', image)
+      }
       await pane.getByRole('button', { name: 'Close' }).click()
+      removed = true
       pending = new Promise<void>((resolve) => { release = resolve })
     }
   })

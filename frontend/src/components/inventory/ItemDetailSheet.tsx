@@ -11,6 +11,7 @@ import type { RestockItem } from '../../restock/types';
 import { ItemInstanceList } from './ItemInstanceList';
 import { ProductPhoto } from './ProductPhoto';
 import { visibleCategory } from './inventoryUtils';
+import { itemHand } from './shelf';
 import { HistoryPage } from '../history/HistoryPage';
 import { PaneContext } from './paneContext';
 import { readSavedPosition, writeSavedPosition } from './listViewState';
@@ -61,7 +62,8 @@ function DetailRecords({
 export interface ItemDetailSheetProps {
   itemId: string | null;
   item: InventoryItem | null;
-  previewPhoto?: { src?: string; name: string };
+  previewItem?: InventoryItem | null;
+  previewQuietLine?: string;
   hand: string;
   loading: boolean;
   loadError: string;
@@ -86,7 +88,8 @@ export interface ItemDetailSheetProps {
 export function ItemDetailSheet({
   itemId,
   item,
-  previewPhoto,
+  previewItem,
+  previewQuietLine,
   hand,
   loading,
   loadError,
@@ -195,8 +198,9 @@ export function ItemDetailSheet({
     };
   }, [itemId, loadedItemId, location.hash]);
 
-  const name = item?.item.product.name ?? '';
-  const category = item ? visibleCategory(item.item.product.category) : null;
+  const displayedItem = item ?? previewItem;
+  const name = displayedItem?.item.product.name ?? '';
+  const category = displayedItem ? visibleCategory(displayedItem.item.product.category) : null;
   const sequence = pane?.sequence ?? [];
   const sequenceIndex = sequence.findIndex((entry) => entry.itemId === itemId);
   const available = new Set(pane?.available ?? []);
@@ -226,7 +230,7 @@ export function ItemDetailSheet({
             setExpanded((value) => !value);
           }}><span /></button>
         <div className="item-pane-header">
-          {item ? (
+          {displayedItem ? (
             <h2 id="item-detail-title" ref={titleRef} tabIndex={-1} className="item-detail-title">{name}</h2>
           ) : missing ? (
             <h2 id="item-detail-title" className="shelf-sr">Inventory</h2>
@@ -243,8 +247,18 @@ export function ItemDetailSheet({
           )}
           {!item && !missing && loadError !== '' && <Alert color="red">{loadError}</Alert>}
           {!item && !missing && loadError === '' && (
-            <div className="item-detail-loading">
-              <ProductPhoto src={previewPhoto?.src} name={previewPhoto?.name ?? ''} detail showSkeleton />
+            <div className="item-detail-body item-detail-loading">
+              <ProductPhoto src={previewItem?.item.product.imageUrl} name={name} detail showSkeleton />
+              {previewItem && <div className="item-detail-facts">
+                {category !== null && <p className="shelf-category">{category}</p>}
+                <p className="item-detail-hand">{itemHand(previewItem)}</p>
+                <div className="shelf-meta">
+                  {previewQuietLine && <span className={previewQuietLine.startsWith('Keep') ? 'restock-quiet is-own' : 'restock-quiet'}>{previewQuietLine}</span>}
+                  {previewItem.nearExpiryCount > 0 && <Badge size="sm" color="yellow">{previewItem.nearExpiryCount} near expiry</Badge>}
+                  {previewItem.expiredCount > 0 && <Badge size="sm" color="red">{previewItem.expiredCount} expired</Badge>}
+                </div>
+                <ProvenanceBadge quiet externalSource={previewItem.item.product.externalSource} />
+              </div>}
             </div>
           )}
           {item && (
