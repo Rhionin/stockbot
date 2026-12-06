@@ -120,6 +120,24 @@
   cursor: pointer;
 }
 
+/* Product names remain visibly actionable on touch devices, which have no hover. */
+a[data-product-link]:not([aria-label^='Photo of ']) {
+  color: var(--bin-link, var(--stock-color-anchor));
+  text-decoration: underline;
+  text-underline-offset: 0.16em;
+}
+
+.shelf-open[data-product-link] .shelf-name {
+  color: var(--bin-link);
+  text-decoration: underline;
+  text-underline-offset: 0.16em;
+}
+
+.shelf-row:has(.shelf-open[data-product-link]),
+.ledger-move[data-openable] {
+  cursor: pointer;
+}
+
 .shelf-head,
 .shelf-member {
   position: relative;

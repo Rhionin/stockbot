@@ -125,6 +125,13 @@ describe('ItemRow', () => {
     expect(screen.queryByRole('menuitem', { name: 'View instances' })).not.toBeInTheDocument();
   });
 
+  it('opens the item when the non-interactive part of its row is tapped', () => {
+    const onOpen = vi.fn();
+    renderRow(inventoryItem, onOpen);
+    fireEvent.click(screen.getByRole('article'));
+    expect(onOpen).toHaveBeenCalledOnce();
+  });
+
   it('spec 03: menu, history, suggestion and checkbox clicks do not open the sheet', () => {
     const onOpen = vi.fn();
     const onViewHistory = vi.fn();
