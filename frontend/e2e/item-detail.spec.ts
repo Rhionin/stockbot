@@ -285,6 +285,12 @@ test.describe.serial('item detail sheet and list view', () => {
     await expect(firstPhoto).toBeHidden()
     await pane.getByRole('button', { name: 'Close' }).click()
     await expect(firstPhoto).toBeVisible()
+    await page.setViewportSize({ width: 390, height: 844 })
+    await setScheme(page, 'dark')
+    await first.getByRole('link', { name: `Details for ${items[1].name}` }).click()
+    await expect(pane.locator('.shelf-photo img')).toBeVisible()
+    await expect(firstPhoto).toBeHidden()
+    if (process.env.STOCKBOT_ARTIFACT_DIR) await page.screenshot({ path: `${artifactDir}/item-photo-layout-phone-dark.png` })
   })
 
   test('the dimmed inventory remains interactive while a pane is open', async ({ page }) => {
