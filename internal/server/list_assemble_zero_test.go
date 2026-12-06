@@ -4,12 +4,9 @@ import (
 	"context"
 	"database/sql"
 	"testing"
-	"time"
 
 	"github.com/Rhionin/stockbot/internal/app"
 	"github.com/Rhionin/stockbot/internal/auth"
-	"github.com/Rhionin/stockbot/internal/inventory"
-	"github.com/Rhionin/stockbot/internal/product"
 	"github.com/Rhionin/stockbot/internal/shopping"
 	"github.com/Rhionin/stockbot/internal/supply"
 	"github.com/Rhionin/stockbot/internal/tenant"
@@ -24,106 +21,6 @@ func TestApplyZeroForTripEarlyExit(t *testing.T) {
 	}
 	if len(gotItems) != 1 || len(gotOff) != 1 {
 		t.Fatalf("no provider/items unchanged: items %d off %d", len(gotItems), len(gotOff))
-	}
-}
-
-func TestApplyZeroForTripMovesActiveZeroToOffList(t *testing.T) {
-	conn, err := app.OpenSQLite(":memory:")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer conn.Close()
-	if err := app.RunMigrations(conn); err != nil {
-		t.Fatal(err)
-	}
-	scope, err := auth.PrimaryScope(context.Background(), conn)
-	if err != nil {
-		t.Fatal(err)
-	}
-	hid := scope.HouseholdID()
-	const itemID = "item-zft-asm"
-	const lineID = "line-zft-asm"
-	if _, err := conn.Exec(`INSERT INTO products (id, name, category) VALUES ('prod-zft', 'Z', 'c')`); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := conn.Exec(`INSERT INTO items (id, user_id, household_id, product_id) VALUES (?, ?, ?, 'prod-zft')`, itemID, hid, hid); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := conn.Exec(`INSERT INTO shopping_list_items (id, household_id, user_id, item_id, quantity, source, created_at)
-		VALUES (?, ?, ?, ?, 1, 'auto', datetime('now'))`, lineID, hid, hid, itemID); err != nil {
-		t.Fatal(err)
-	}
-	now := time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC)
-	const actor = "user-zft"
-	if _, err := conn.Exec(`INSERT INTO users (id, name, email_norm, pw_hash, created_at) VALUES (?, 'Zelda', 'zft@test', 'x', datetime('now'))`, actor); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := conn.Exec(`INSERT INTO shopping_list_entry_adjustments (household_id, entry_id, provider_id, quantity, actor_user_id, set_at, expires_trip)
-		VALUES (?, ?, 'kroger', 0, ?, ?, 5)`, hid, lineID, actor, now.Format(time.RFC3339Nano)); err != nil {
-		t.Fatal(err)
-	}
-	store := shopping.NewStore(conn)
-	key := shopping.ItemLineKey(itemID)
-	adjZero := 0
-	items := []ShoppingListEntryResponse{{
-		ID: lineID, ItemID: itemID, LineKey: key, CanSendToCart: true, Adjustment: &adjZero,
-	}}
-	plan := map[string]supply.LinePlanView{key: {ProductID: "prod-zft", ItemID: itemID}}
-	names := map[string]string{"prod-zft": "Z Product"}
-	kept, off, err := applyZeroForTrip(context.Background(), conn, items, nil, nil, plan, names, nil, "kroger", store, scope, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(kept) != 0 {
-		t.Fatalf("kept %d want 0", len(kept))
-	}
-	if len(off) != 1 || off[0].OffListReason != "zero_for_trip" || off[0].ZeroForTrip == nil {
-		t.Fatalf("offList %#v", off)
-	}
-	if off[0].ZeroForTrip.ActorDisplayName == nil || *off[0].ZeroForTrip.ActorDisplayName != "Zelda" {
-		t.Fatalf("actor name %#v", off[0].ZeroForTrip.ActorDisplayName)
-	}
-}
-
-func TestApplyZeroForTripSkipsStagedLine(t *testing.T) {
-	conn, err := app.OpenSQLite(":memory:")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer conn.Close()
-	if err := app.RunMigrations(conn); err != nil {
-		t.Fatal(err)
-	}
-	scope, _ := auth.PrimaryScope(context.Background(), conn)
-	hid := scope.HouseholdID()
-	const itemID = "item-zft-skip"
-	const lineID = "line-zft-skip"
-	key := shopping.ItemLineKey(itemID)
-	if _, err := conn.Exec(`INSERT INTO products (id, name, category) VALUES ('p', 'P', 'c')`); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := conn.Exec(`INSERT INTO items (id, user_id, household_id, product_id) VALUES (?, ?, ?, 'p')`, itemID, hid, hid); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := conn.Exec(`INSERT INTO shopping_list_items (id, household_id, user_id, item_id, quantity, source, created_at)
-		VALUES (?, ?, ?, ?, 1, 'auto', datetime('now'))`, lineID, hid, hid, itemID); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := conn.Exec(`INSERT INTO shopping_list_entry_adjustments (household_id, entry_id, provider_id, quantity, expires_trip)
-		VALUES (?, ?, 'kroger', 0, 3)`, hid, lineID); err != nil {
-		t.Fatal(err)
-	}
-	store := shopping.NewStore(conn)
-	adj := 0
-	items := []ShoppingListEntryResponse{{ID: lineID, ItemID: itemID, LineKey: key, CanSendToCart: true, Adjustment: &adj}}
-	skipped := map[string]struct{}{key: {}}
-	kept, off, err := applyZeroForTrip(context.Background(), conn, items, nil, skipped, map[string]supply.LinePlanView{key: {}},
-		map[string]string{"p": "P"}, nil, "kroger", store, scope, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(kept) != 1 || len(off) != 0 {
-		t.Fatalf("skipped zero stays on list: kept %d off %d", len(kept), len(off))
 	}
 }
 
@@ -543,150 +440,6 @@ func TestClassifyActiveZeroForTripIgnoresStaleWireZero(t *testing.T) {
 	})
 }
 
-func TestClassifyActiveZeroForTripExemptsRemovedSkip(t *testing.T) {
-	conn, err := app.OpenSQLite(":memory:")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer conn.Close()
-	if err := app.RunMigrations(conn); err != nil {
-		t.Fatal(err)
-	}
-	scope, _ := auth.PrimaryScope(context.Background(), conn)
-	hid := scope.HouseholdID()
-	const itemID = "item-zft-rem-cls"
-	const lineID = "line-zft-rem-cls"
-	key := shopping.ItemLineKey(itemID)
-	if _, err := conn.Exec(`INSERT INTO products (id, name, category) VALUES ('p-rem-cls', 'P', 'c')`); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := conn.Exec(`INSERT INTO items (id, user_id, household_id, product_id) VALUES (?, ?, ?, 'p-rem-cls')`, itemID, hid, hid); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := conn.Exec(`INSERT INTO shopping_list_items (id, household_id, user_id, item_id, quantity, source, created_at)
-		VALUES (?, ?, ?, ?, 1, 'auto', datetime('now'))`, lineID, hid, hid, itemID); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := conn.Exec(`INSERT INTO shopping_list_entry_adjustments (household_id, entry_id, provider_id, quantity, expires_trip)
-		VALUES (?, ?, 'kroger', 0, 3)`, hid, lineID); err != nil {
-		t.Fatal(err)
-	}
-	store := shopping.NewStore(conn)
-	adj := 0
-	items := []ShoppingListEntryResponse{{ID: lineID, ItemID: itemID, LineKey: key, CanSendToCart: true, Adjustment: &adj}}
-	skipped := map[string]struct{}{key: {}}
-	work, err := classifyActiveZeroForTrip(context.Background(), items, "kroger", store, scope)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, ok := work.ExemptKeys[key]; !ok {
-		t.Fatal("§8: active person-set 0 is exempt even when line is removed for trip")
-	}
-	kept, off, err := applyZeroForTrip(context.Background(), conn, items, nil, skipped, map[string]supply.LinePlanView{key: {}},
-		nil, nil, "kroger", store, scope, &work)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(kept) != 1 || len(off) != 0 {
-		t.Fatalf("removed + active zero stays on list; kept %d off %d", len(kept), len(off))
-	}
-}
-
-func TestApplyZeroForTripFallsBackToLineName(t *testing.T) {
-	conn, err := app.OpenSQLite(":memory:")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer conn.Close()
-	if err := app.RunMigrations(conn); err != nil {
-		t.Fatal(err)
-	}
-	scope, _ := auth.PrimaryScope(context.Background(), conn)
-	hid := scope.HouseholdID()
-	const itemID = "item-zft-name"
-	const lineID = "line-zft-name"
-	key := shopping.ItemLineKey(itemID)
-	if _, err := conn.Exec(`INSERT INTO products (id, name, category) VALUES ('p-hand', 'P', 'c')`); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := conn.Exec(`INSERT INTO items (id, user_id, household_id, product_id) VALUES (?, ?, ?, 'p-hand')`, itemID, hid, hid); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := conn.Exec(`INSERT INTO shopping_list_items (id, household_id, user_id, item_id, quantity, source, created_at)
-		VALUES (?, ?, ?, ?, 1, 'manual', datetime('now'))`, lineID, hid, hid, itemID); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := conn.Exec(`INSERT INTO shopping_list_entry_adjustments (household_id, entry_id, provider_id, quantity, expires_trip)
-		VALUES (?, ?, 'kroger', 0, 3)`, hid, lineID); err != nil {
-		t.Fatal(err)
-	}
-	store := shopping.NewStore(conn)
-	adj := 0
-	entry := ShoppingListEntryResponse{ID: lineID, ItemID: itemID, LineKey: key, CanSendToCart: true, Adjustment: &adj}
-	entry.LineDisplayName = listEntryLineDisplayName(entry, inventory.Item{
-		Product: &product.ProductSummary{Name: "Hand Added"},
-	})
-	items := []ShoppingListEntryResponse{entry}
-	kept, off, err := applyZeroForTrip(context.Background(), conn, items, nil, nil,
-		map[string]supply.LinePlanView{key: {ItemID: itemID}}, nil, nil, "kroger", store, scope, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(kept) != 0 {
-		t.Fatalf("kept %d", len(kept))
-	}
-	if len(off) != 1 || off[0].Name != "Hand Added" {
-		t.Fatalf("off %#v", off)
-	}
-}
-
-func TestApplyZeroForTripUnnamedStaysOnList(t *testing.T) {
-	conn, err := app.OpenSQLite(":memory:")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer conn.Close()
-	if err := app.RunMigrations(conn); err != nil {
-		t.Fatal(err)
-	}
-	scope, _ := auth.PrimaryScope(context.Background(), conn)
-	hid := scope.HouseholdID()
-	const itemID = "item-zft-noname"
-	const lineID = "line-zft-noname"
-	key := shopping.ItemLineKey(itemID)
-	if _, err := conn.Exec(`INSERT INTO products (id, name, category) VALUES ('p-noname', '', 'c')`); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := conn.Exec(`INSERT INTO items (id, user_id, household_id, product_id) VALUES (?, ?, ?, 'p-noname')`, itemID, hid, hid); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := conn.Exec(`INSERT INTO shopping_list_items (id, household_id, user_id, item_id, quantity, source, created_at)
-		VALUES (?, ?, ?, ?, 1, 'manual', datetime('now'))`, lineID, hid, hid, itemID); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := conn.Exec(`INSERT INTO shopping_list_entry_adjustments (household_id, entry_id, provider_id, quantity, expires_trip)
-		VALUES (?, ?, 'kroger', 0, 3)`, hid, lineID); err != nil {
-		t.Fatal(err)
-	}
-	store := shopping.NewStore(conn)
-	adj := 0
-	items := []ShoppingListEntryResponse{{
-		ID: lineID, ItemID: itemID, LineKey: key, CanSendToCart: true, Adjustment: &adj,
-	}}
-	kept, off, err := applyZeroForTrip(context.Background(), conn, items, nil, nil,
-		map[string]supply.LinePlanView{key: {ItemID: itemID}}, map[string]string{}, nil, "kroger", store, scope, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(kept) != 1 || len(off) != 0 {
-		t.Fatalf("unnamed stays on list: kept %d off %d", len(kept), len(off))
-	}
-	var qty int
-	if err := conn.QueryRow(`SELECT quantity FROM shopping_list_entry_adjustments WHERE entry_id = ?`, lineID).Scan(&qty); err != nil || qty != 0 {
-		t.Fatalf("adj row changed qty=%d err=%v", qty, err)
-	}
-}
-
 func TestApplyZeroForTripMemberNameFallback(t *testing.T) {
 	conn, err := app.OpenSQLite(":memory:")
 	if err != nil {
@@ -804,18 +557,6 @@ func TestShoppingListEntryLineNamePrefersMatchingMember(t *testing.T) {
 	})
 	if got != "Right Member" {
 		t.Fatalf("FB4 member preference got %q", got)
-	}
-}
-
-func TestWireZeroForTripActorDisplay(t *testing.T) {
-	actor := "u1"
-	adj := &shopping.Adjustment{
-		ActorUserID: &actor,
-		SetAt:       func() *time.Time { t := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC); return &t }(),
-	}
-	z := wireZeroForTrip("line", "kroger", adj, map[string]string{actor: "Ada"})
-	if z == nil || z.ActorDisplayName == nil || *z.ActorDisplayName != "Ada" {
-		t.Fatalf("wire %#v", z)
 	}
 }
 

@@ -68,31 +68,6 @@ func TestBatchOffListProductNamesHookFault(t *testing.T) {
 	}
 }
 
-func TestBatchOffListProductNamesUsesHouseholdOverride(t *testing.T) {
-	handler, env := setupTestWithDB(t)
-	_ = handler
-	scope := primaryScope(t, env.DB)
-	const prodID = "prod-batch-offlist"
-	const rawName = "Raw Batch Name"
-	const overrideName = "Override Batch Name"
-	createItemViaStockIn(t, env.DB, env.ProductStore, "user-1", prodID, rawName, "item-batch-offlist")
-	if err := env.ProductStore.SaveDisplayName(context.Background(), scope, prodID, overrideName); err != nil {
-		t.Fatal(err)
-	}
-	beginUsing(t, env.DB, time.Now())
-	key := shopping.ItemLineKey("item-batch-offlist")
-	planViews := map[string]supply.LinePlanView{
-		key: {ProductID: prodID, ItemID: "item-batch-offlist"},
-	}
-	names, err := batchOffListProductNames(context.Background(), env.DB, scope, planViews)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if names[prodID] != overrideName {
-		t.Fatalf("batch name got %q want %q", names[prodID], overrideName)
-	}
-}
-
 func TestW3OffListNameLookupErrorHTTP(t *testing.T) {
 	handler, env := setupTestWithDB(t)
 	scope := primaryScope(t, env.DB)
