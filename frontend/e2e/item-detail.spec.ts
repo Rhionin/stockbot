@@ -240,6 +240,53 @@ test.describe.serial('item detail sheet and list view', () => {
     await expect(page.getByRole('dialog', { name: 'Synth detail 02' })).toBeVisible()
   })
 
+  test('real product photos stay thumbnail sized and appear once when a pane is open', async ({ page }) => {
+    const portrait = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="320" height="640"%3E%3Crect width="320" height="640" fill="orange"/%3E%3C/svg%3E'
+    const landscape = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="640" height="320"%3E%3Crect width="640" height="320" fill="teal"/%3E%3C/svg%3E'
+    await page.route('**/api/inventory', async (route) => {
+      const response = await route.fetch()
+      const list = await response.json() as { item: { id: string; product: { imageUrl?: string } } }[]
+      for (const entry of list) {
+        if (entry.item.id === items[1].itemId) entry.item.product.imageUrl = portrait
+        if (entry.item.id === items[2].itemId) entry.item.product.imageUrl = landscape
+      }
+      await route.fulfill({ response, json: list })
+    })
+    await page.route(`**/api/products/${items[1].productId}`, async (route) => {
+      const response = await route.fetch()
+      const product = await response.json() as { imageUrl?: string }
+      product.imageUrl = portrait
+      await route.fulfill({ response, json: product })
+    })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/inventory')
+    const first = page.locator('.shelf-row').filter({ has: page.getByRole('heading', { name: items[1].name }) })
+    const second = page.locator('.shelf-row').filter({ has: page.getByRole('heading', { name: items[2].name }) })
+    const firstPhoto = first.locator('.shelf-photo img')
+    const secondPhoto = second.locator('.shelf-photo img')
+    await expect(firstPhoto).toBeVisible()
+    await expect(secondPhoto).toBeVisible()
+    for (const photo of [firstPhoto, secondPhoto]) {
+      const box = await photo.boundingBox()
+      expect(box).not.toBeNull()
+      expect(box!.width).toBeLessThanOrEqual(52)
+      expect(box!.height).toBeLessThanOrEqual(52)
+    }
+    await first.getByRole('link', { name: `Details for ${items[1].name}` }).click()
+    const pane = page.getByRole('dialog', { name: items[1].name })
+    await expect(pane.locator('.shelf-photo img')).toBeVisible()
+    await expect(firstPhoto).toBeHidden()
+    if (process.env.STOCKBOT_ARTIFACT_DIR) await page.screenshot({ path: `${artifactDir}/item-photo-layout-phone.png` })
+    await pane.getByRole('button', { name: 'Close' }).click()
+    await expect(firstPhoto).toBeVisible()
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await first.getByRole('link', { name: `Details for ${items[1].name}` }).click()
+    await expect(pane.locator('.shelf-photo img')).toBeVisible()
+    await expect(firstPhoto).toBeHidden()
+    await pane.getByRole('button', { name: 'Close' }).click()
+    await expect(firstPhoto).toBeVisible()
+  })
+
   test('the dimmed inventory remains interactive while a pane is open', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await page.goto('/inventory')
