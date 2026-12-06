@@ -240,6 +240,48 @@ test.describe.serial('item detail sheet and list view', () => {
     await expect(page.getByRole('dialog', { name: 'Synth detail 02' })).toBeVisible()
   })
 
+  test('a decoded detail photo is visible even before its load event is handled', async ({ page }) => {
+    const image = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="100" height="100"%3E%3Crect width="100" height="100" fill="orange"/%3E%3C/svg%3E'
+    await page.route('**/api/inventory', async (route) => {
+      const response = await route.fetch()
+      const list = await response.json() as { item: { id: string; product: { imageUrl?: string } } }[]
+      for (const entry of list) {
+        if (entry.item.id === items[1].itemId) entry.item.product.imageUrl = image
+      }
+      await route.fulfill({ response, json: list })
+    })
+    await page.route(`**/api/products/${items[1].productId}`, async (route) => {
+      const response = await route.fetch()
+      const product = await response.json() as { imageUrl?: string }
+      product.imageUrl = image
+      await route.fulfill({ response, json: product })
+    })
+    await page.addInitScript(() => {
+      document.addEventListener('load', (event) => {
+        if (event.target instanceof HTMLImageElement && event.target.closest('.shelf-photo.is-detail')) {
+          event.stopImmediatePropagation()
+        }
+      }, true)
+    })
+    await page.goto('/inventory')
+    const row = page.locator('.shelf-row').filter({ has: page.getByRole('heading', { name: items[1].name }) })
+    const thumbnail = row.locator('.shelf-photo img')
+    await expect.poll(() => thumbnail.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
+    for (let i = 0; i < 2; i += 1) {
+      await row.getByRole('link', { name: `Details for ${items[1].name}` }).click()
+      const pane = page.getByRole('dialog', { name: items[1].name })
+      const photo = pane.locator('.shelf-photo img')
+      await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
+      await expect(pane.locator('.shelf-photo-skeleton')).toBeAttached()
+      await expect(photo).toHaveCSS('opacity', '1')
+      expect(await photo.evaluate((img) => Number(getComputedStyle(img).zIndex))).toBeGreaterThan(
+        await pane.locator('.shelf-photo-skeleton').evaluate((skeleton) => Number(getComputedStyle(skeleton).zIndex)),
+      )
+      await expect(photo).toHaveAttribute('loading', 'eager')
+      await pane.getByRole('button', { name: 'Close' }).click()
+    }
+  })
+
   test('real product photos stay thumbnail sized and appear once when a pane is open', async ({ page }) => {
     const portrait = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="320" height="640"%3E%3Crect width="320" height="640" fill="orange"/%3E%3C/svg%3E'
     const landscape = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="640" height="320"%3E%3Crect width="640" height="320" fill="teal"/%3E%3C/svg%3E'
