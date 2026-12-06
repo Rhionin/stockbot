@@ -21,8 +21,9 @@ function Host() {
 }
 
 describe('pane sequence', () => {
-  it('captures visible order once, dropping missing IDs and duplicates', async () => {
-    render(<MemoryRouter initialEntries={['/shopping']}><PaneHost><Host /></PaneHost></MemoryRouter>);
+  it.each(['/inventory', '/', '/history', '/groups/group-1/history', '/shopping', '/groups/group-1', '/inventory/categories/category-1'])(
+    'captures visible order once for %s, dropping missing IDs and duplicates', async (path) => {
+    render(<MemoryRouter initialEntries={[path]}><PaneHost><Host /></PaneHost></MemoryRouter>);
     fireEvent.click(screen.getByRole('link', { name: 'A' }));
     await waitFor(() => expect(screen.getByTestId('sequence')).toHaveTextContent('a,b,c'));
     fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
