@@ -72,14 +72,10 @@ describe('ItemRow', () => {
     expect(document.querySelector('.shelf-row')).toHaveAttribute('data-stock', 'out');
   });
 
-  it('names the data source in quiet text instead of a control', () => {
+  it('omits the Open Food Facts source label', () => {
     renderRow(withProduct({ externalSource: 'openfoodfacts' }));
 
-    const source = screen.getByLabelText('Product data from Open Food Facts');
-    expect(source).toHaveTextContent('Open Food Facts');
-    expect(source.closest('.mantine-Badge-root, a, button')).toBeNull();
-    expect(screen.queryByRole('link', { name: /Open Food Facts/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Open Food Facts/i })).not.toBeInTheDocument();
+    expect(screen.queryByText('Open Food Facts')).not.toBeInTheDocument();
   });
 
   it('omits the source line when the product has no external source', () => {

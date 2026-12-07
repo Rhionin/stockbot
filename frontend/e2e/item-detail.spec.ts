@@ -265,16 +265,20 @@ test.describe.serial('item detail sheet and list view', () => {
     const image = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="100" height="100"%3E%3Crect width="100" height="100" fill="orange"/%3E%3C/svg%3E'
     await page.route('**/api/inventory', async (route) => {
       const response = await route.fetch()
-      const list = await response.json() as { item: { id: string; product: { imageUrl?: string } } }[]
+      const list = await response.json() as { item: { id: string; product: { imageUrl?: string; externalSource?: string } } }[]
       for (const entry of list) {
-        if (entry.item.id === items[1].itemId) entry.item.product.imageUrl = image
+        if (entry.item.id === items[1].itemId) {
+          entry.item.product.imageUrl = image
+          entry.item.product.externalSource = 'openfoodfacts'
+        }
       }
       await route.fulfill({ response, json: list })
     })
     await page.route(`**/api/products/${items[1].productId}`, async (route) => {
       const response = await route.fetch()
-      const product = await response.json() as { imageUrl?: string }
+      const product = await response.json() as { imageUrl?: string; externalSource?: string }
       product.imageUrl = image
+      product.externalSource = 'openfoodfacts'
       await route.fulfill({ response, json: product })
     })
     let release: () => void = () => {}
@@ -305,6 +309,7 @@ test.describe.serial('item detail sheet and list view', () => {
       await expect(pane.locator('.item-detail-hand')).toHaveText('1 unit')
       await expect(pane.getByRole('status').filter({ hasText: 'Loading item details…' })).toBeVisible()
       await expect(pane.getByRole('button', { name: 'Add to a group…' })).toHaveCount(0)
+      const positions = await pane.locator('.shelf-photo, .shelf-category, .item-detail-hand, .item-detail-expiry, .item-detail-barcode, .item-detail-loading-slot').evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().top))
       release()
       if (removed) {
         await expect(pane.getByText('This product is no longer in your inventory.')).toBeVisible()
@@ -313,6 +318,9 @@ test.describe.serial('item detail sheet and list view', () => {
         await expect(pane.locator('.item-detail-hand')).toHaveText('5 unit')
         await expect(pane.locator('img')).toHaveAttribute('src', image)
         await expect(pane.getByRole('status').filter({ hasText: 'Loading item details…' })).toHaveCount(0)
+        const loadedPositions = await pane.locator('.shelf-photo, .shelf-category, .item-detail-hand, .item-detail-expiry, .item-detail-barcode, .item-detail-loading-slot').evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().top))
+        expect(loadedPositions).toEqual(positions)
+        await expect(pane.getByText('Open Food Facts')).toHaveCount(0)
       }
       await pane.getByRole('button', { name: 'Close' }).click()
       removed = true
@@ -430,15 +438,15 @@ test.describe.serial('item detail sheet and list view', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0)
   })
 
-  test('phone Previous and Next follow the frozen inventory order', async ({ page }) => {
+  test('phone item view returns to inventory for another item', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/inventory')
     await page.getByRole('link', { name: 'Details for Synth detail 03' }).click()
     await expect(page.getByRole('dialog', { name: 'Synth detail 03' })).toBeVisible()
-    await page.getByRole('button', { name: 'Next: Synth detail 04' }).click()
+    await expect(page.getByRole('navigation', { name: 'Item navigation' })).toHaveCount(0)
+    await page.getByRole('dialog', { name: 'Synth detail 03' }).getByRole('button', { name: 'Close' }).click()
+    await page.getByRole('link', { name: 'Details for Synth detail 04' }).click()
     await expect(page.getByRole('dialog', { name: 'Synth detail 04' })).toBeVisible()
-    await page.getByRole('button', { name: 'Previous: Synth detail 03' }).click()
-    await expect(page.getByRole('dialog', { name: 'Synth detail 03' })).toBeVisible()
     await page.goBack()
     await expect(page.getByRole('dialog')).toHaveCount(0)
   })
