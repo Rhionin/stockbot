@@ -16,6 +16,7 @@ from check_workflow_path_filters import load_workflow
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "scripts/ci-browser-setup.sh"
+PLAYWRIGHT = "node_modules/.bin/playwright"
 # One realistic output line per alternative in the script's permanent-error guard.
 PERMANENT_ERRORS = {
     "Unable to locate package": "E: Unable to locate package poppler-utils",
@@ -30,30 +31,55 @@ PERMANENT_ERRORS = {
     "Permission denied": "bash: /usr/local/bin/x: Permission denied",
     "No space left on device": "dpkg: error: cannot write: No space left on device",
 }
+# One realistic output line per alternative in the script's transient-failure guard.
+TRANSIENT_ERRORS = {
+    "Connection timed out": "E: Failed to fetch http://azure.archive.ubuntu.com/x.deb  Connection timed out [IP: 1.2.3.4 80]",
+    "Connection failed": "E: Failed to fetch http://azure.archive.ubuntu.com/x.deb  Connection failed [IP: 1.2.3.4 80]",
+    "Could not connect": "E: Could not connect to azure.archive.ubuntu.com:80 (1.2.3.4).",
+    "Connection reset": "E: Failed to fetch http://azure.archive.ubuntu.com/x.deb  Connection reset by peer",
+    "Unable to fetch some archives": "E: Unable to fetch some archives, maybe run apt-get update?",
+}
+DNS = "Temporary failure resolving 'archive.ubuntu.com'"
+RECORD = re.compile(
+    r"^ci_browser_setup mode=(\S+) attempt=(\d+) status=(\d+) duration_seconds=(\d+) "
+    r"dns_failure=(true|false) timed_out=(true|false) transient_failure=(true|false)$",
+    re.M,
+)
+# Stands in for sudo, timeout, sleep, dpkg, apt-get and playwright. sudo and
+# timeout pass through to the command they wrap; apt-get and playwright do the
+# "work" and return the next status from RESULTS.
 DRIVER = """#!/usr/bin/env python3
 import json
 import os
 from pathlib import Path
 import sys
+import time
 
 name = Path(sys.argv[0]).name
 args = sys.argv[1:]
 with open(os.environ["CALLS"], "a") as stream:
     stream.write(json.dumps([name, *args]) + "\\n")
+if name == "sudo":
+    env = dict(os.environ)
+    if args[0] == "env":
+        args = args[1:]
+        while "=" in args[0]:
+            key, value = args.pop(0).split("=", 1)
+            env[key] = value
+    os.execvpe(args[0], args, env)
 if name == "timeout":
-    assert args[:2] == ["--kill-after=5s", "180s"], args
+    assert args[0].startswith("--kill-after=") and args[1].endswith("s"), args
     if os.environ.get("REAL_TIMEOUT"):
-        os.execv(os.environ["REAL_TIMEOUT"], [
-            os.environ["REAL_TIMEOUT"], "--kill-after=0.1s", "0.1s", *args[2:],
-        ])
-    if os.environ.get("TIMEOUT_RESULT"):
-        print(os.environ.get("FAILURE_TEXT", ""), flush=True)
-        sys.exit(int(os.environ["TIMEOUT_RESULT"]))
+        os.execv(os.environ["REAL_TIMEOUT"], [os.environ["REAL_TIMEOUT"], *args])
     os.execvp(args[2], args[2:])
-if name == "sleep":
+if name in ("sleep", "dpkg"):
     sys.exit(0)
+if os.environ.get("APT_CONFIG"):
+    with open(os.environ["APT_SEEN"], "a") as stream:
+        stream.write(Path(os.environ["APT_CONFIG"]).read_text())
 if os.environ.get("BLOCK_SETUP"):
-    __import__("time").sleep(60)
+    time.sleep(60)
+time.sleep(float(os.environ.get("SETUP_SECONDS", "0")))
 state = Path(os.environ["STATE"])
 count = int(state.read_text()) + 1 if state.exists() else 1
 state.write_text(str(count))
@@ -63,6 +89,15 @@ if result:
     print(os.environ.get("FAILURE_TEXT", ""), flush=True)
 sys.exit(result)
 """
+WORK = {"apt-get", "playwright"}
+
+
+def records(output):
+    return [
+        {"attempt": int(m[2]), "status": int(m[3]), "dns": m[5] == "true",
+         "timed_out": m[6] == "true", "transient": m[7] == "true"}
+        for m in RECORD.finditer(output)
+    ]
 
 
 class BrowserSetupTests(unittest.TestCase):
@@ -74,8 +109,11 @@ class BrowserSetupTests(unittest.TestCase):
         self.directory = Path(self.temp.name)
         binaries = self.directory / "bin"
         binaries.mkdir()
-        for name in ("sudo", "npx", "sleep", "timeout"):
-            path = binaries / name
+        local = self.directory / "node_modules/.bin"
+        local.mkdir(parents=True)
+        for path in [binaries / name for name in ("sudo", "timeout", "sleep", "dpkg", "apt-get")] + [
+            local / "playwright"
+        ]:
             path.write_text(DRIVER)
             path.chmod(0o755)
         self.env = {
@@ -83,15 +121,18 @@ class BrowserSetupTests(unittest.TestCase):
             "PATH": f"{binaries}:{os.environ['PATH']}",
             "CALLS": str(self.directory / "calls"),
             "STATE": str(self.directory / "state"),
+            "APT_SEEN": str(self.directory / "apt-seen"),
         }
 
     def run_setup(self, *args, results=(0,), text="", **env):
+        (self.directory / "state").unlink(missing_ok=True)
         return subprocess.run(
             ["bash", str(SCRIPT), *args],
+            cwd=self.directory,
             env={**self.env, "RESULTS": json.dumps(results), "FAILURE_TEXT": text, **env},
             capture_output=True,
             text=True,
-            timeout=10,
+            timeout=15,
         )
 
     def calls(self, name=None):
@@ -99,70 +140,132 @@ class BrowserSetupTests(unittest.TestCase):
         calls = [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
         return [call for call in calls if name is None or call[0] == name]
 
-    def test_healthy_modes_keep_exact_install_commands(self):
-        for mode, expected in (
+    def mark(self):
+        return len(self.calls())
+
+    def since(self, mark, names):
+        return [call for call in self.calls()[mark:] if call[0] in names]
+
+    def assert_root_bounded(self, call, command, limit=180, kill_after=10):
+        self.assertEqual(call[0], "sudo")
+        self.assertEqual(call[1], "env")
+        self.assertTrue(call[2].startswith("PATH="), call)
+        self.assertTrue(call[3].startswith("APT_CONFIG="), call)
+        # The deadline belongs to root: a runner-owned timeout cannot kill root apt.
+        self.assertEqual(call[4:6], ["timeout", f"--kill-after={kill_after}s"])
+        self.assertLessEqual(int(call[6].rstrip("s")), limit)
+        self.assertEqual(call[7:], command)
+
+    def test_healthy_modes_run_root_work_under_a_root_deadline(self):
+        for mode, root, user in (
             ("poppler", [
-                ["sudo", "apt-get", "-o", "APT::Update::Error-Mode=any", "update"],
-                ["sudo", "apt-get", "install", "-y", "poppler-utils"],
-            ]),
-            ("chromium", [["npx", "playwright", "install", "--with-deps", "chromium"]]),
-            ("chromium-deps", [["npx", "playwright", "install-deps", "chromium"]]),
+                ["apt-get", "-o", "APT::Update::Error-Mode=any", "update"],
+                ["apt-get", "install", "-y", "poppler-utils"],
+            ], []),
+            ("chromium", [[PLAYWRIGHT, "install-deps", "chromium"]], [[PLAYWRIGHT, "install", "chromium"]]),
+            ("chromium-deps", [[PLAYWRIGHT, "install-deps", "chromium"]], []),
         ):
             with self.subTest(mode=mode):
-                before = len(self.calls())
+                mark = self.mark()
                 result = self.run_setup(mode)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-                commands = [call for call in self.calls()[before:] if call[0] in {"sudo", "npx"}]
-                self.assertEqual(commands, expected)
-                self.assertIn("attempt=1 status=0", result.stdout)
+                sudo = self.since(mark, {"sudo"})
+                self.assertEqual(len(sudo), len(root))
+                for call, command in zip(sudo, root):
+                    self.assert_root_bounded(call, command)
+                # Browser downloads stay with the runner user, still under a deadline.
+                user_timeouts = [c for c in self.since(mark, {"timeout"}) if c[3:] in user]
+                self.assertEqual([c[3:] for c in user_timeouts], user)
+                self.assertEqual(len(self.since(mark, WORK)), len(root) + len(user))
+                self.assertEqual(records(result.stdout), [
+                    {"attempt": 1, "status": 0, "dns": False, "timed_out": False, "transient": False}])
         self.assertEqual(self.calls("sleep"), [])
+        self.assertEqual(self.calls("dpkg"), [])
+
+    def test_apt_sees_connection_retries_and_timeouts(self):
+        result = self.run_setup("chromium-deps")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        seen = (self.directory / "apt-seen").read_text()
+        self.assertIn('Acquire::Retries "3";', seen)
+        self.assertIn('Acquire::http::Timeout "30";', seen)
+        self.assertIn('Acquire::https::Timeout "30";', seen)
 
     def test_control_fails_but_candidate_recovers_transient_dns(self):
-        control = self.run_setup("--once", "chromium-deps", results=(100, 0),
-                                 text="Temporary failure resolving 'archive.ubuntu.com'")
+        control = self.run_setup("--once", "chromium-deps", results=(100, 0), text=DNS)
         self.assertEqual(control.returncode, 100)
-        (self.directory / "state").unlink()
-        candidate = self.run_setup("chromium-deps", results=(100, 0),
-                                   text="Temporary failure resolving 'archive.ubuntu.com'")
+        candidate = self.run_setup("chromium-deps", results=(100, 0), text=DNS)
         self.assertEqual(candidate.returncode, 0, candidate.stdout)
-        self.assertIn("attempt=1 status=100", candidate.stdout)
-        self.assertIn("attempt=2 status=0", candidate.stdout)
+        self.assertEqual([(r["status"], r["dns"]) for r in records(candidate.stdout)], [(100, True), (0, False)])
         self.assertEqual(self.calls("sleep"), [["sleep", "15"]])
-        self.assertEqual(len(self.calls("npx")), 3)
 
-    def test_persistent_dns_fails_after_two_attempts(self):
-        result = self.run_setup("chromium", results=(100,), text="Temporary failure resolving 'archive.ubuntu.com'")
-        self.assertEqual(result.returncode, 100)
-        self.assertEqual(len(self.calls("npx")), 2)
-        self.assertEqual(len(self.calls("timeout")), 2)
-        self.assertEqual(self.calls("sleep"), [["sleep", "15"]])
+    def test_timed_out_attempt_is_retried_after_dpkg_recovery(self):
+        mark = self.mark()
+        result = self.run_setup("chromium-deps", results=(124, 0))
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual([(r["status"], r["timed_out"]) for r in records(result.stdout)],
+                         [(124, True), (0, False)])
+        order = [c[0] for c in self.since(mark, {"playwright", "sleep", "dpkg"})]
+        self.assertEqual(order, ["playwright", "sleep", "dpkg", "playwright"])
+        self.assertEqual(self.calls("dpkg"), [["dpkg", "--configure", "-a"]])
+        dpkg_sudo = [c for c in self.calls("sudo") if "dpkg" in c]
+        self.assertEqual(dpkg_sudo, [["sudo", "timeout", "--kill-after=10s", "60s", "dpkg", "--configure", "-a"]])
+
+    def test_each_transient_failure_is_retried(self):
+        for pattern, line in TRANSIENT_ERRORS.items():
+            with self.subTest(pattern=pattern):
+                result = self.run_setup("chromium-deps", results=(100, 0), text=line)
+                self.assertEqual(result.returncode, 0, result.stdout)
+                self.assertEqual([(r["status"], r["transient"]) for r in records(result.stdout)],
+                                 [(100, True), (0, False)])
+
+    def test_transient_error_list_matches_the_script(self):
+        script = SCRIPT.read_text()
+        match = re.search(r"grep -Eqi '([^']*Connection timed out[^']*)'", script)
+        self.assertIsNotNone(match, "transient failure guard not found in the script")
+        self.assertEqual(set(match.group(1).split("|")), set(TRANSIENT_ERRORS))
+        for pattern, line in TRANSIENT_ERRORS.items():
+            matching = [p for p in TRANSIENT_ERRORS if re.search(p, line, re.I)]
+            self.assertEqual(matching, [pattern], line)
+            self.assertFalse(any(re.search(p, line, re.I) for p in PERMANENT_ERRORS), line)
+
+    def test_persistent_failure_stops_after_three_attempts(self):
+        result = self.run_setup("chromium-deps", results=(124,))
+        self.assertEqual(result.returncode, 124)
+        self.assertEqual([r["attempt"] for r in records(result.stdout)], [1, 2, 3])
+        self.assertEqual(len(self.calls("playwright")), 3)
+        self.assertEqual(self.calls("sleep"), [["sleep", "15"], ["sleep", "30"]])
+        self.assertIn("::error title=CI setup failure (network, safe to re-run)::mode=chromium-deps attempts=3 "
+                      "last_status=124", result.stdout)
 
     def test_poppler_update_failure_does_not_install(self):
         result = self.run_setup("poppler", results=(100,), text="E: The repository is not signed.")
         self.assertEqual(result.returncode, 100)
-        self.assertEqual(len(self.calls("sudo")), 1)
-        self.assertEqual(self.calls("sudo")[0][-1], "update")
+        self.assertEqual([c[-1] for c in self.calls("apt-get")], ["update"])
         self.assertEqual(self.calls("sleep"), [])
+        self.assertIn("CI setup failure (permanent, a re-run will not help)", result.stdout)
 
     def test_poppler_recovers_transient_dns_during_install(self):
-        result = self.run_setup("poppler", results=(0, 100, 0, 0),
-                                text="Temporary failure resolving 'security.ubuntu.com'")
+        result = self.run_setup("poppler", results=(0, 100, 0, 0), text=DNS)
         self.assertEqual(result.returncode, 0)
-        self.assertEqual(len(self.calls("sudo")), 4)
-        self.assertEqual(len(self.calls("timeout")), 2)
+        self.assertEqual([c[-1] for c in self.calls("apt-get")],
+                         ["update", "poppler-utils", "update", "poppler-utils"])
+        self.assertEqual(len(records(result.stdout)), 2)
 
-    def test_each_permanent_pattern_blocks_dns_retry(self):
+    def test_each_permanent_pattern_blocks_retry(self):
         # Every alternative needs its own lock: each fixture would recover on a
         # second attempt (results 100 then 0), so deleting one alternative from
         # the script turns a 100 exit into a retried success.
         for pattern, line in PERMANENT_ERRORS.items():
             with self.subTest(pattern=pattern):
-                before = len(self.calls("timeout"))
-                (self.directory / "state").unlink(missing_ok=True)
-                result = self.run_setup("chromium-deps", results=(100, 0),
-                                        text=f"Temporary failure resolving 'archive.ubuntu.com'\n{line}")
+                result = self.run_setup("chromium-deps", results=(100, 0), text=f"{DNS}\n{line}")
                 self.assertEqual(result.returncode, 100, result.stdout)
-                self.assertEqual(len(self.calls("timeout")) - before, 1)
+                self.assertEqual(len(records(result.stdout)), 1)
+        self.assertEqual(self.calls("sleep"), [])
+
+    def test_permanent_error_wins_over_a_timeout(self):
+        result = self.run_setup("chromium-deps", results=(124, 0), text=PERMANENT_ERRORS["404 Not Found"])
+        self.assertEqual(result.returncode, 124)
+        self.assertEqual(len(records(result.stdout)), 1)
         self.assertEqual(self.calls("sleep"), [])
 
     def test_permanent_error_list_matches_the_script(self):
@@ -175,60 +278,40 @@ class BrowserSetupTests(unittest.TestCase):
             matching = [p for p in PERMANENT_ERRORS if re.search(p, line, re.I)]
             self.assertEqual(matching, [pattern], line)
 
-    def test_non_dns_failures_are_not_retried(self):
-        # Without DNS output these are never retried, so this does not lock the
-        # permanent-error list; test_each_permanent_pattern_blocks_dns_retry does.
-        for text in ("E: Unable to locate package poppler-utils", "Hash Sum mismatch", "403 Forbidden",
-                     "AssertionError: expected true", "Process timed out"):
+    def test_unknown_failures_are_not_retried(self):
+        for text in ("AssertionError: expected true", "Process timed out", ""):
             with self.subTest(text=text):
-                before = len(self.calls("timeout"))
-                result = self.run_setup("chromium-deps", results=(42,), text=text)
+                result = self.run_setup("chromium-deps", results=(42, 0), text=text)
                 self.assertEqual(result.returncode, 42)
-                self.assertEqual(len(self.calls("timeout")) - before, 1)
+                self.assertEqual(len(records(result.stdout)), 1)
+                self.assertIn("CI setup failure (not a known network failure)", result.stdout)
         self.assertEqual(self.calls("sleep"), [])
 
-    def test_retry_preserves_final_permanent_error(self):
-        # The first attempt has a DNS error; the second fails with its own status.
-        result = self.run_setup("chromium-deps", results=(100, 43), text="Temporary failure resolving")
-        self.assertEqual(result.returncode, 43)
-        self.assertEqual(len(self.calls("npx")), 2)
-
-    def test_permanent_error_wins_over_dns_output(self):
-        result = self.run_setup("chromium-deps", results=(100, 0),
-                                text="Temporary failure resolving\nE: Unable to locate package missing")
-        self.assertEqual(result.returncode, 100)
-        self.assertEqual(len(self.calls("npx")), 1)
-        self.assertEqual(self.calls("sleep"), [])
-
-    def test_real_timeout_terminates_blocked_setup(self):
-        started = time.monotonic()
-        result = self.run_setup("chromium", REAL_TIMEOUT=self.real_timeout, BLOCK_SETUP="1")
-        self.assertEqual(result.returncode, 124)
-        self.assertLess(time.monotonic() - started, 3)
-        self.assertEqual(len(self.calls("timeout")), 1)
-        self.assertEqual(self.calls("sleep"), [])
-
-    def test_timeout_without_dns_is_not_retried(self):
-        result = self.run_setup("chromium", TIMEOUT_RESULT="124")
-        self.assertEqual(result.returncode, 124)
-        self.assertEqual(len(self.calls("timeout")), 1)
-        self.assertEqual(self.calls("sleep"), [])
-
-    def test_dns_timeout_is_bounded_to_two_attempts(self):
-        result = self.run_setup("chromium", TIMEOUT_RESULT="124", text="Temporary failure resolving")
-        self.assertEqual(result.returncode, 124)
-        self.assertEqual(len(self.calls("timeout")), 2)
-        self.assertEqual(self.calls("sleep"), [["sleep", "15"]])
-
-    def test_cancellation_is_not_retried_even_after_dns_output(self):
+    def test_cancellation_is_not_retried_even_after_network_output(self):
+        # A fast 137 is the runner killing the step, not the attempt deadline.
         for status in (130, 137, 143):
             with self.subTest(status=status):
-                before = len(self.calls("timeout"))
-                result = self.run_setup("chromium", TIMEOUT_RESULT=str(status),
-                                        text="Temporary failure resolving")
+                result = self.run_setup("chromium", results=(status, 0), text=DNS)
                 self.assertEqual(result.returncode, status)
-                self.assertEqual(len(self.calls("timeout")) - before, 1)
+                self.assertEqual([r["timed_out"] for r in records(result.stdout)], [False])
+                self.assertNotIn("::error", result.stdout)
         self.assertEqual(self.calls("sleep"), [])
+
+    def test_real_deadline_terminates_a_blocked_attempt(self):
+        started = time.monotonic()
+        result = self.run_setup("chromium-deps", REAL_TIMEOUT=self.real_timeout, BLOCK_SETUP="1",
+                                CI_SETUP_ATTEMPT_SECONDS="1", CI_SETUP_KILL_AFTER_SECONDS="1",
+                                CI_SETUP_MAX_ATTEMPTS="1")
+        self.assertEqual(result.returncode, 124, result.stdout)
+        self.assertLess(time.monotonic() - started, 5)
+        self.assertEqual([r["timed_out"] for r in records(result.stdout)], [True])
+
+    def test_commands_share_one_attempt_deadline(self):
+        # Update uses the whole second; install must not get a fresh one.
+        result = self.run_setup("poppler", SETUP_SECONDS="1.2", CI_SETUP_ATTEMPT_SECONDS="1",
+                                CI_SETUP_MAX_ATTEMPTS="1")
+        self.assertEqual(result.returncode, 124, result.stdout)
+        self.assertEqual([c[-1] for c in self.calls("apt-get")], ["update"])
 
     def test_only_closed_setup_modes_are_accepted(self):
         for args in ((), ("npm test",), ("poppler", "unexpected"), ("--once", "npm test")):
@@ -236,6 +319,87 @@ class BrowserSetupTests(unittest.TestCase):
                 result = self.run_setup(*args)
                 self.assertEqual(result.returncode, 2)
         self.assertEqual(self.calls(), [])
+
+
+BLOCKER = """#!/usr/bin/env python3
+import os
+from pathlib import Path
+import signal
+import sys
+import time
+
+signal.signal(signal.SIGTERM, signal.SIG_IGN)
+# sudo resets the environment, so the pid file sits beside node_modules.
+with open(Path(os.path.abspath(sys.argv[0])).parents[2] / "blocker", "w") as stream:
+    stream.write(f"{os.getpid()} {os.getuid()}")
+print("downloading slowly", flush=True)
+time.sleep(60)
+"""
+
+
+def passwordless_sudo():
+    try:
+        return subprocess.run(["sudo", "-n", "true"], capture_output=True, timeout=10).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+class PrivilegedDeadlineTests(unittest.TestCase):
+    """The #859 release failure: root apt outlived a runner-owned timeout and held the log pipe."""
+
+    def setUp(self):
+        reason = None
+        if os.getuid() == 0:
+            reason = "needs a non-root user: root can kill root processes without the fix"
+        elif not passwordless_sudo():
+            reason = "needs passwordless sudo"
+        if reason:
+            if os.environ.get("GITHUB_ACTIONS") == "true":
+                self.fail(f"must run on the Linux CI runner: {reason}")
+            self.skipTest(reason)
+
+    def test_root_process_that_ignores_sigterm_is_killed_at_the_deadline(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        directory = Path(temp.name)
+        local = directory / "node_modules/.bin"
+        local.mkdir(parents=True)
+        (local / "playwright").write_text(BLOCKER)
+        (local / "playwright").chmod(0o755)
+        pid_file = directory / "blocker"
+        # Runs before the directory cleanup, so a fixed script cannot hide a leak.
+        self.addCleanup(self.kill_leftover, pid_file)
+        started = time.monotonic()
+        result = subprocess.run(
+            ["bash", str(SCRIPT), "chromium-deps"],
+            cwd=directory,
+            env={**os.environ, "CI_SETUP_ATTEMPT_SECONDS": "2",
+                 "CI_SETUP_KILL_AFTER_SECONDS": "1", "CI_SETUP_MAX_ATTEMPTS": "1"},
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        elapsed = time.monotonic() - started
+        pid, uid = (int(field) for field in pid_file.read_text().split())
+        self.assertEqual(uid, 0, "the fixture must run as root to reproduce the failure")
+        self.assertIn("downloading slowly", result.stdout)
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertEqual([r["timed_out"] for r in records(result.stdout)], [True], result.stdout)
+        self.assertLess(elapsed, 10, result.stdout)
+        self.assertFalse(self.alive(pid), "the root process outlived the deadline")
+
+    @staticmethod
+    def alive(pid):
+        try:
+            state = Path(f"/proc/{pid}/status").read_text()
+        except FileNotFoundError:
+            return False
+        return not re.search(r"^State:\s+Z", state, re.M)
+
+    def kill_leftover(self, pid_file):
+        if pid_file.exists():
+            pid = pid_file.read_text().split()[0]
+            subprocess.run(["sudo", "-n", "kill", "-9", pid], capture_output=True)
 
 
 class WorkflowContractTests(unittest.TestCase):
@@ -259,6 +423,8 @@ class WorkflowContractTests(unittest.TestCase):
         for key, mode in expected.items():
             step = wrapped[key]
             self.assertEqual(step["run"], f"bash ../scripts/ci-browser-setup.sh {mode}")
+            # Three bounded attempts, dpkg recovery and backoff fit in this.
+            self.assertEqual(step["timeout-minutes"], 15, key)
             if key[0] == "denver":
                 self.assertEqual(step["working-directory"], "frontend")
             # Denver runs each step only when its area changed.
@@ -268,6 +434,16 @@ class WorkflowContractTests(unittest.TestCase):
             if mode == "chromium-deps":
                 self.assertEqual(step["if"], gate + "steps.playwright-cache.outputs.cache-hit == 'true'")
         self.assertEqual(jobs["e2e-shard"]["defaults"]["run"]["working-directory"], "frontend")
+
+    def test_every_job_has_a_deadline(self):
+        # Without one, a hung step holds the release for GitHub's six-hour default.
+        jobs = load_workflow(ROOT / ".github/workflows/ci.yml")["jobs"]
+        for job_id, job in jobs.items():
+            if "uses" in job:
+                continue
+            with self.subTest(job=job_id):
+                self.assertIsInstance(job.get("timeout-minutes"), int)
+                self.assertLessEqual(job["timeout-minutes"], 60)
 
     def test_test_commands_remain_direct_and_unchanged(self):
         jobs = load_workflow(ROOT / ".github/workflows/ci.yml")["jobs"]
