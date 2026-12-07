@@ -240,6 +240,26 @@ test.describe.serial('item detail sheet and list view', () => {
     await expect(page.getByRole('dialog', { name: 'Synth detail 02' })).toBeVisible()
   })
 
+  test('opens the item pane at the top of the mobile viewport each time', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/inventory')
+    const link = page.getByRole('link', { name: `Details for ${items[1].name}` })
+    await link.click()
+    const pane = page.getByRole('dialog', { name: items[1].name })
+    await expect(pane).toBeVisible()
+    const first = await pane.boundingBox()
+    expect(first!.y).toBe(0)
+    expect(first!.height).toBe(844)
+    await pane.getByRole('button', { name: 'Shrink details' }).click()
+    await expect(pane.getByRole('button', { name: 'Expand details' })).toBeVisible()
+    await pane.getByRole('button', { name: 'Close' }).click()
+    await link.click()
+    await expect(pane.getByRole('button', { name: 'Shrink details' })).toBeVisible()
+    const reopened = await pane.boundingBox()
+    expect(reopened!.y).toBe(0)
+    expect(reopened!.height).toBe(844)
+  })
+
   test('shows inventory details immediately and replaces them with fresh detail data', async ({ page }) => {
     const image = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="100" height="100"%3E%3Crect width="100" height="100" fill="orange"/%3E%3C/svg%3E'
     await page.route('**/api/inventory', async (route) => {
@@ -282,6 +302,7 @@ test.describe.serial('item detail sheet and list view', () => {
       await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
       await expect(pane.locator('.shelf-category')).toHaveText('Pantry')
       await expect(pane.locator('.item-detail-hand')).toHaveText('1 unit')
+      await expect(pane.getByRole('status').filter({ hasText: 'Loading item details…' })).toBeVisible()
       await expect(pane.getByRole('button', { name: 'Add to a group…' })).toHaveCount(0)
       release()
       if (removed) {
@@ -290,6 +311,7 @@ test.describe.serial('item detail sheet and list view', () => {
       } else {
         await expect(pane.locator('.item-detail-hand')).toHaveText('5 unit')
         await expect(pane.locator('img')).toHaveAttribute('src', image)
+        await expect(pane.getByRole('status').filter({ hasText: 'Loading item details…' })).toHaveCount(0)
       }
       await pane.getByRole('button', { name: 'Close' }).click()
       removed = true
@@ -701,8 +723,8 @@ test.describe.serial('item detail sheet and list view', () => {
     await setScheme(page, 'light')
     await expect(detail).toBeVisible()
     const phone = await detail.boundingBox()
-    expect(phone && phone.height).toBeGreaterThan(400)
-    expect(phone && phone.height).toBeLessThan(732)
+    expect(phone!.y).toBe(0)
+    expect(phone!.height).toBe(844)
     await assertTargets()
     await axeSheet()
     await shot('item-detail-390-light-ideal')
