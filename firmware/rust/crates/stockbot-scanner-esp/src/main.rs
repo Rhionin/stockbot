@@ -55,6 +55,7 @@ use std::time::Duration;
 ))]
 use stockbot_scanner_core::buttons::{self, ButtonPoller};
 use stockbot_scanner_core::diagnostics::DiagnosticCode;
+use stockbot_scanner_core::telemetry::{BenchCommand, BuildInfo};
 use stockbot_scanner_core::{fw_target, ClockHal, RingBuffer, ScannerController};
 
 /// TLS handshakes need more stack than the main task has.
@@ -121,7 +122,7 @@ fn run() -> Result<(), esp_idf_svc::sys::EspError> {
     let mut wifi = wifi::EspWifiStation::new(radio.clone());
     let mac = wifi.mac_string();
     let mut client = http_client::EspDeviceClient::new();
-    let serial_scanner = bench::SerialScanner::spawn().map_err(|err| {
+    let (serial_scanner, bench_commands) = bench::SerialScanner::spawn().map_err(|err| {
         log::error!("serial scanner thread failed to start: {err}");
         esp_idf_svc::sys::EspError::from_infallible::<{ esp_idf_svc::sys::ESP_FAIL }>()
     })?;
@@ -188,6 +189,20 @@ fn run() -> Result<(), esp_idf_svc::sys::EspError> {
             peripherals.pins.gpio48,
         )?,
     )));
+    // The amplifier enable survives an ESP32 reset, so clear it before anything else can make a
+    // noise. The power chip may not answer the first transfer after being idle.
+    #[cfg(any(feature = "sticks3_u173", feature = "sticks3_u173_uart"))]
+    {
+        let mut bus = internal_bus.clone();
+        let off = (0..3).any(|_| {
+            let sent = stockbot_scanner_core::m5pm1::set_speaker_amp(&mut bus, false).is_ok();
+            if !sent {
+                std::thread::sleep(Duration::from_millis(2));
+            }
+            sent
+        });
+        log::info!("speaker: amplifier off at boot = {off}");
+    }
     #[cfg(any(feature = "sticks3_u173", feature = "sticks3_u173_uart"))]
     let speaker = std::cell::RefCell::new(speaker_sticks3::Sticks3Speaker::new(
         internal_bus.clone(),
@@ -247,13 +262,19 @@ fn run() -> Result<(), esp_idf_svc::sys::EspError> {
         display.set_fault_signals(fault_signals.clone());
         power.set_fault_signals(fault_signals.clone());
         imu.set_fault_signals(fault_signals.clone());
+        speaker
+            .borrow_mut()
+            .set_fault_signals(fault_signals.clone());
     }
     let mut portal = captive_portal::EspCaptivePortal::new(radio);
     let storage = stockbot_flash_storage::PersistentRing::open().unwrap_or_else(|error| {
         log::error!("Offline storage unavailable; scans will be refused: {error}");
         stockbot_flash_storage::PersistentRing::unavailable()
     });
+    let storage_state = storage.state();
     let mut ring = RingBuffer::new(storage);
+    // One line per telemetry record, in the schema the heartbeat sends.
+    let mut trace = |line: &str| println!("TLM {line}");
 
     let mut controller = ScannerController::new(
         &mut scanner,
@@ -269,6 +290,14 @@ fn run() -> Result<(), esp_idf_svc::sys::EspError> {
     controller.set_hub_version(env!("CARGO_PKG_VERSION"));
     controller.set_fault_signals(fault_signals);
     controller.set_reset_reason(reset_diagnostic(esp_idf_svc::hal::reset::ResetReason::get()));
+    controller.set_build_info(BuildInfo::new(
+        env!("CARGO_PKG_VERSION"),
+        env!("STOCKBOT_BUILD_SHA"),
+        selected_target_id(),
+    ));
+    controller.set_storage_state(storage_state);
+    controller.set_trace(&mut trace);
+    controller.on_free_heap(stockbot_flash_storage::min_free_heap());
     // std seeds `RandomState` from the hardware RNG on ESP-IDF.
     let nonce = std::hash::RandomState::new().build_hasher().finish() as u32;
     controller.begin(clock.now_ms(), nonce, &mac);
@@ -302,9 +331,29 @@ fn run() -> Result<(), esp_idf_svc::sys::EspError> {
                 controller.on_accel_sample(accel_mg, now_ms);
             }
         }
+        while let Ok(command) = bench_commands.try_recv() {
+            match command {
+                BenchCommand::Scan(code) => controller.on_barcode_line(&code, false, now_ms),
+                BenchCommand::Wifi(on) => controller.bench_set_wifi(on, now_ms),
+                BenchCommand::Cue(cue) => controller.bench_play(cue),
+                BenchCommand::Telemetry => controller.trace_telemetry(now_ms),
+                BenchCommand::Screen => controller.trace_screen(now_ms),
+                BenchCommand::Reboot => {
+                    controller.checkpoint_telemetry(now_ms);
+                    esp_idf_svc::hal::reset::restart();
+                }
+            }
+        }
         controller.tick(now_ms);
         #[cfg(any(feature = "sticks3_u173", feature = "sticks3_u173_uart"))]
         speaker.borrow_mut().tick();
+        #[cfg(any(feature = "sticks3_u173", feature = "sticks3_u173_uart"))]
+        let amp_changes = speaker.borrow_mut().take_amp_changes();
+        #[cfg(any(feature = "sticks3_u173", feature = "sticks3_u173_uart"))]
+        for on in amp_changes {
+            controller.on_amp_changed(on, now_ms);
+        }
+        controller.on_free_heap(stockbot_flash_storage::min_free_heap());
         std::thread::sleep(LOOP_PERIOD);
     }
 }

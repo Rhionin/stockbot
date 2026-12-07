@@ -8,6 +8,7 @@ use esp_idf_svc::sys::{EspError, ESP_ERR_INVALID_STATE, ESP_ERR_NOT_FOUND};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use stockbot_scanner_core::ring_file::{DirectorySnapshots, FileRingStorage};
+use stockbot_scanner_core::telemetry::StorageState;
 use stockbot_scanner_core::{RingIoError, RingScanRecord, RingStorage};
 
 static TAKEN: AtomicBool = AtomicBool::new(false);
@@ -15,6 +16,13 @@ const MOUNT: &str = "/stockbot-queue";
 
 pub struct PersistentRing {
     files: Option<FileRingStorage<DirectorySnapshots>>,
+    state: StorageState,
+}
+
+/// Lowest free heap since boot, in bytes.
+pub fn min_free_heap() -> u32 {
+    // SAFETY: reads an allocator statistic; no arguments and no preconditions.
+    unsafe { sys::esp_get_minimum_free_heap_size() }
 }
 
 impl PersistentRing {
@@ -40,12 +48,25 @@ impl PersistentRing {
             files: Some(FileRingStorage::new(DirectorySnapshots::new(Path::new(
                 MOUNT,
             )))),
+            state: if blank {
+                StorageState::FormattedBlank
+            } else {
+                StorageState::Mounted
+            },
         })
     }
 
     /// Continue setup and diagnostics while refusing scans when storage cannot mount.
     pub fn unavailable() -> Self {
-        Self { files: None }
+        Self {
+            files: None,
+            state: StorageState::Refused,
+        }
+    }
+
+    /// What opening did this boot.
+    pub fn state(&self) -> StorageState {
+        self.state
     }
 }
 

@@ -34,10 +34,15 @@ pub enum DiagnosticCode {
     SpeakerTransfer = 21,
     ImuInit = 22,
     ImuRead = 23,
+    StorageFormattedBlank = 24,
+    StorageFormattedForeign = 25,
+    StorageMountRefused = 26,
+    StorageWriteFailed = 27,
+    ScanRefused = 28,
 }
 
 impl DiagnosticCode {
-    pub const ALL: [Self; 24] = [
+    pub const ALL: [Self; 29] = [
         Self::ResetPowerOn,
         Self::ResetExternal,
         Self::ResetSoftware,
@@ -62,6 +67,11 @@ impl DiagnosticCode {
         Self::SpeakerTransfer,
         Self::ImuInit,
         Self::ImuRead,
+        Self::StorageFormattedBlank,
+        Self::StorageFormattedForeign,
+        Self::StorageMountRefused,
+        Self::StorageWriteFailed,
+        Self::ScanRefused,
     ];
 
     pub const fn as_str(self) -> &'static str {
@@ -90,6 +100,11 @@ impl DiagnosticCode {
             Self::SpeakerTransfer => "speaker_transfer",
             Self::ImuInit => "imu_init",
             Self::ImuRead => "imu_read",
+            Self::StorageFormattedBlank => "storage_formatted_blank",
+            Self::StorageFormattedForeign => "storage_formatted_foreign",
+            Self::StorageMountRefused => "storage_mount_refused",
+            Self::StorageWriteFailed => "storage_write_failed",
+            Self::ScanRefused => "scan_refused",
         }
     }
 

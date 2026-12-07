@@ -5,6 +5,7 @@ use std::io::{BufRead, ErrorKind};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::time::Duration;
 
+use stockbot_scanner_core::telemetry::{parse_bench_command, BenchCommand};
 use stockbot_scanner_core::{
     AudioCue, BacklightLevel, DisplayBands, DisplayHal, FeedbackHal, PowerHal, PowerStatus,
     ScanLine, ScannerHal,
@@ -13,14 +14,16 @@ use stockbot_scanner_core::{
 const STDIN_THREAD_STACK_BYTES: usize = 8 * 1024;
 const STDIN_RETRY_DELAY: Duration = Duration::from_millis(20);
 
-/// Typed lines on the serial console, one barcode (or setup QR text) per line.
+/// Typed lines on the serial console, one barcode (or setup QR text) per line. Lines starting
+/// with `!` are bench commands and go to a separate queue, so no barcode reader can issue one.
 pub struct SerialScanner {
     lines: Receiver<String>,
 }
 
 impl SerialScanner {
-    pub fn spawn() -> std::io::Result<Self> {
+    pub fn spawn() -> std::io::Result<(Self, Receiver<BenchCommand>)> {
         let (tx, lines) = mpsc::channel();
+        let (command_tx, commands) = mpsc::channel();
         std::thread::Builder::new()
             .name("serial-scanner".to_owned())
             .stack_size(STDIN_THREAD_STACK_BYTES)
@@ -35,7 +38,15 @@ impl SerialScanner {
                         Ok(0) => std::thread::sleep(STDIN_RETRY_DELAY),
                         Ok(_) => {
                             let line = buf.trim();
-                            if !line.is_empty() && tx.send(line.to_owned()).is_err() {
+                            if line.starts_with('!') {
+                                let Some(command) = parse_bench_command(line) else {
+                                    log::warn!("bench: unknown command");
+                                    continue;
+                                };
+                                if command_tx.send(command).is_err() {
+                                    return;
+                                }
+                            } else if !line.is_empty() && tx.send(line.to_owned()).is_err() {
                                 return;
                             }
                         }
@@ -54,7 +65,7 @@ impl SerialScanner {
                     }
                 }
             })?;
-        Ok(Self { lines })
+        Ok((Self { lines }, commands))
     }
 }
 
