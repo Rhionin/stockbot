@@ -1347,7 +1347,7 @@ describe('ScanEntryCard stock-in confirmation', () => {
 });
 
 describe('ScanEntryCard provenance badge', () => {
-  it('displays provenance badge when product has externalSource', async () => {
+  it('does not show the Open Food Facts label', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
 
@@ -1361,9 +1361,7 @@ describe('ScanEntryCard provenance badge', () => {
       />,
     );
 
-    const badge = screen.getByLabelText('Product data from Open Food Facts');
-    expect(badge).toBeInTheDocument();
-    expect(badge).toHaveTextContent('Open Food Facts');
+    expect(screen.queryByText('Open Food Facts')).not.toBeInTheDocument();
   });
 
   it('does not display badge when product has no externalSource', async () => {

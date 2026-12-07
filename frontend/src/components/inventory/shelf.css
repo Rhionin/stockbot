@@ -516,7 +516,6 @@ a[data-pane-selected][aria-label^='Photo of '] {
 }
 
 .item-pane-handle { display: none; }
-.item-pane-navigation { display: none; }
 
 .item-detail .item-pane-header {
   position: sticky;
@@ -557,10 +556,6 @@ a[data-pane-selected][aria-label^='Photo of '] {
 .item-detail-title:focus-visible {
   outline: 2px solid var(--bin-focus);
   outline-offset: 2px;
-}
-
-.item-detail-facts {
-  min-height: 7.5rem;
 }
 
 .item-detail-group-slot {
@@ -619,6 +614,14 @@ a[data-pane-selected][aria-label^='Photo of '] {
   color: var(--bin-ink);
 }
 
+.item-detail-expiry,
+.item-detail-barcode {
+  display: flex;
+  align-items: center;
+  min-height: 1.5rem;
+  line-height: 1.5rem;
+}
+
 .item-detail-title-skeleton,
 .item-detail-line-skeleton,
 .item-detail-block-skeleton {
@@ -657,6 +660,10 @@ a[data-pane-selected][aria-label^='Photo of '] {
   font-size: var(--stock-font-size-sm);
 }
 
+.item-detail-loading-slot {
+  min-height: 1.5rem;
+}
+
 /* On mobile, cover the app header while keeping child modals above the pane. */
 @media (max-width: 47.99em) {
   .item-pane-layer { top: 0; z-index: 110; }
@@ -684,29 +691,6 @@ a[data-pane-selected][aria-label^='Photo of '] {
     border-radius: 4px;
     background: var(--bin-line);
   }
-  .item-pane-navigation {
-    display: flex;
-    flex: 0 0 auto;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 8px 16px calc(8px + env(safe-area-inset-bottom));
-    border-top: 1px solid var(--bin-line);
-    background: var(--stock-color-body);
-  }
-  .item-pane-navigation button {
-    min-width: 44px;
-    min-height: 44px;
-    max-width: 38%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    border: 0;
-    background: transparent;
-    color: var(--bin-link);
-    cursor: pointer;
-  }
-
   .item-detail .item-pane-body {
     padding-left: 16px;
     padding-right: 16px;

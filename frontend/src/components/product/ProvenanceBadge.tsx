@@ -9,7 +9,7 @@ export interface ProvenanceBadgeProps {
 }
 
 export const ProvenanceBadge = ({ externalSource, quiet = false }: ProvenanceBadgeProps) => {
-  if (!externalSource || !(externalSource in DATABASE_NAMES)) {
+  if (!externalSource || externalSource === 'openfoodfacts' || !(externalSource in DATABASE_NAMES)) {
     return null;
   }
 

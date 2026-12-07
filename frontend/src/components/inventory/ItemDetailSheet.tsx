@@ -1,10 +1,9 @@
-import { useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router-dom';
 import { Alert, Badge, Button, Group, Loader, Text } from '@stockbot/ui/primitives';
 import { getProduct, listItemInstances } from '../../api/client';
 import type { InventoryItem } from '@stockbot/shared/types';
-import { ProvenanceBadge } from '../product/ProvenanceBadge';
 import { ProductEditor } from '../product/ProductEditor';
 import { TargetCard } from '../restock/TargetCard';
 import type { RestockItem } from '../../restock/types';
@@ -13,7 +12,6 @@ import { ProductPhoto } from './ProductPhoto';
 import { visibleCategory } from './inventoryUtils';
 import { itemHand } from './shelf';
 import { HistoryPage } from '../history/HistoryPage';
-import { PaneContext } from './paneContext';
 import { readSavedPosition, writeSavedPosition } from './listViewState';
 import type { PaneNavigationState } from './usePaneNavigation';
 
@@ -22,6 +20,31 @@ const formatDate = (value: string): string =>
 
 function DetailsLoading() {
   return <div className="item-detail-loading-status" role="status"><Loader size="sm" /> <span>Loading item details…</span></div>;
+}
+
+function ItemFacts({ item, hand, barcodes, nextExpiry }: {
+  item: InventoryItem;
+  hand: string;
+  barcodes: string[] | null;
+  nextExpiry: string | null | undefined;
+}) {
+  const category = visibleCategory(item.item.product.category);
+  return <div className="item-detail-facts">
+    {category !== null && <p className="shelf-category">{category}</p>}
+    <p className="item-detail-hand">{hand}</p>
+    <div className="shelf-meta">
+      {item.nearExpiryCount > 0 && <Badge size="sm" color="yellow">{item.nearExpiryCount} near expiry</Badge>}
+      {item.expiredCount > 0 && <Badge size="sm" color="red">{item.expiredCount} expired</Badge>}
+    </div>
+    <p className="item-detail-expiry">
+      {nextExpiry === undefined ? <span className="item-detail-line-skeleton" aria-hidden="true" /> : nextExpiry === null ? 'No expiration date' : `Expires ${formatDate(nextExpiry)}`}
+    </p>
+    <div className="item-detail-barcode">
+      {barcodes === null ? <span className="item-detail-line-skeleton" aria-hidden="true" /> : barcodes.length > 0 ? (
+        <Text span size="xs" c="dimmed" webHook="copyable-barcode">Barcode: {barcodes.join(', ')}</Text>
+      ) : null}
+    </div>
+  </div>;
 }
 
 function DetailRecords({
@@ -67,7 +90,6 @@ export interface ItemDetailSheetProps {
   itemId: string | null;
   item: InventoryItem | null;
   previewItem?: InventoryItem | null;
-  previewQuietLine?: string;
   hand: string;
   loading: boolean;
   loadError: string;
@@ -93,7 +115,6 @@ export function ItemDetailSheet({
   itemId,
   item,
   previewItem,
-  previewQuietLine,
   hand,
   loading,
   loadError,
@@ -115,7 +136,6 @@ export function ItemDetailSheet({
   onQuietSaved,
 }: ItemDetailSheetProps) {
   const location = useLocation();
-  const pane = useContext(PaneContext);
   const [expanded, setExpanded] = useState(true);
   const [paneHeight, setPaneHeight] = useState<number | null>(null);
   const drag = useRef<{ start: number; moved: boolean } | null>(null);
@@ -213,12 +233,6 @@ export function ItemDetailSheet({
 
   const displayedItem = item ?? previewItem;
   const name = displayedItem?.item.product.name ?? '';
-  const category = displayedItem ? visibleCategory(displayedItem.item.product.category) : null;
-  const sequence = pane?.sequence ?? [];
-  const sequenceIndex = sequence.findIndex((entry) => entry.itemId === itemId);
-  const available = new Set(pane?.available ?? []);
-  const previous = sequence.slice(0, Math.max(0, sequenceIndex)).reverse().find((entry) => available.has(entry.itemId));
-  const next = sequence.slice(sequenceIndex + 1).find((entry) => available.has(entry.itemId));
 
   if (!opened) return null;
   return createPortal(
@@ -262,17 +276,8 @@ export function ItemDetailSheet({
           {!item && !missing && loadError === '' && (
             <div className="item-detail-body item-detail-loading">
               <ProductPhoto src={previewItem?.item.product.imageUrl} name={name} detail showSkeleton />
-              {previewItem && <div className="item-detail-facts">
-                {category !== null && <p className="shelf-category">{category}</p>}
-                <p className="item-detail-hand">{itemHand(previewItem)}</p>
-                <div className="shelf-meta">
-                  {previewQuietLine && <span className={previewQuietLine.startsWith('Keep') ? 'restock-quiet is-own' : 'restock-quiet'}>{previewQuietLine}</span>}
-                  {previewItem.nearExpiryCount > 0 && <Badge size="sm" color="yellow">{previewItem.nearExpiryCount} near expiry</Badge>}
-                  {previewItem.expiredCount > 0 && <Badge size="sm" color="red">{previewItem.expiredCount} expired</Badge>}
-                </div>
-                <ProvenanceBadge quiet externalSource={previewItem.item.product.externalSource} />
-              </div>}
-              <DetailsLoading />
+              {previewItem && <ItemFacts item={previewItem} hand={itemHand(previewItem)} barcodes={null} nextExpiry={undefined} />}
+              <div className="item-detail-loading-slot"><DetailsLoading /></div>
             </div>
           )}
           {item && (
@@ -285,25 +290,9 @@ export function ItemDetailSheet({
                 </p>
               )}
               <ProductPhoto src={item.item.product.imageUrl} name={name} detail showSkeleton />
-              {(barcodes === null || nextExpiry === undefined) && <DetailsLoading />}
-              <div className="item-detail-facts">
-                {category !== null && <p className="shelf-category">{category}</p>}
-                <p className="item-detail-hand">{hand}</p>
-                <div className="shelf-meta">
-                  {item.nearExpiryCount > 0 && <Badge size="sm" color="yellow">{item.nearExpiryCount} near expiry</Badge>}
-                  {item.expiredCount > 0 && <Badge size="sm" color="red">{item.expiredCount} expired</Badge>}
-                </div>
-                <p className="item-detail-expiry">
-                  {nextExpiry === undefined ? <span className="item-detail-line-skeleton" aria-hidden="true" /> : nextExpiry === null ? 'No expiration date' : `Expires ${formatDate(nextExpiry)}`}
-                </p>
-                <ProvenanceBadge quiet externalSource={item.item.product.externalSource} />
-                <div className="item-detail-barcode">
-                  {barcodes === null ? (
-                    <span className="item-detail-line-skeleton" aria-hidden="true" />
-                  ) : barcodes.length > 0 ? (
-                    <Text span size="xs" c="dimmed" webHook="copyable-barcode">Barcode: {barcodes.join(', ')}</Text>
-                  ) : null}
-                </div>
+              <ItemFacts item={item} hand={hand} barcodes={barcodes} nextExpiry={nextExpiry} />
+              <div className="item-detail-loading-slot">
+                {(barcodes === null || nextExpiry === undefined) && <DetailsLoading />}
               </div>
               <div className="item-detail-group-slot">
                 {groupName && groupId && (
@@ -378,11 +367,6 @@ export function ItemDetailSheet({
             </DetailRecords>
           )}
         </div>
-        {sequenceIndex >= 0 && pane && <nav className="item-pane-navigation" aria-label="Item navigation">
-          <button type="button" disabled={!previous} onClick={() => { if (previous) pane.openItem(previous.itemId); }} aria-label={previous ? `Previous: ${previous.name}` : 'Previous'}>{previous?.name ?? 'Previous'}</button>
-          <span>{sequenceIndex + 1} of {sequence.length}</span>
-          <button type="button" disabled={!next} onClick={() => { if (next) pane.openItem(next.itemId); }} aria-label={next ? `Next: ${next.name}` : 'Next'}>{next?.name ?? 'Next'}</button>
-        </nav>}
       </section>
     </div>, document.body,
   );
