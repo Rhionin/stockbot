@@ -90,6 +90,7 @@ pub struct ScannerController<'a, RS: RingStorage> {
     transient_until_ms: u64,
     last_heartbeat_ms: u64,
     storage_retry_after_ms: u64,
+    storage_recovery_failed: bool,
     last_vbus: bool,
     /// Last continuous-mode value sent to the reader (it boots in manual trigger mode).
     continuous_applied: bool,
@@ -153,6 +154,7 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
             transient_until_ms: 0,
             last_heartbeat_ms: 0,
             storage_retry_after_ms: 0,
+            storage_recovery_failed: false,
             last_vbus: false,
             continuous_applied: false,
             wifi_online: false,
@@ -618,7 +620,7 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
         self.diagnostics.record(&self.boot_id, self.reset_reason, 0);
         self.diagnostics.persist(self.nvs, now_ms);
 
-        self.ring.recover_from_storage();
+        self.storage_recovery_failed = !self.ring.recover_from_storage();
         self.ring
             .seed_id_counter_from_records(self.config.boot_count);
 
@@ -663,6 +665,9 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
             };
         } else if self.wifi_update_mode && self.portal_active {
             self.ui_screen = UiScreen::SWifiSetup;
+        } else if self.state.operational == OperationalState::Paired && self.storage_recovery_failed
+        {
+            self.ui_screen = UiScreen::SStorageUnavailable;
         } else if self.device_revoked || self.ring.is_full() {
             self.ui_screen = UiScreen::S7HardError;
         } else if self.state.operational == OperationalState::Unprovisioned {

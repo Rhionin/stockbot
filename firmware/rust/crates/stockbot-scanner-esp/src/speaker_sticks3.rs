@@ -116,14 +116,18 @@ impl<B: I2cBus> Sticks3Speaker<B> {
             return;
         }
         self.last_codec_attempt = Some(now);
-        let started = m5pm1::set_speaker_amp(&mut self.bus, true)
-            .and_then(|()| es8311::enable_speaker(&mut self.bus));
+        let started = m5pm1::set_speaker_amp(&mut self.bus, false)
+            .and_then(|()| es8311::enable_speaker(&mut self.bus))
+            .and_then(|()| m5pm1::set_speaker_amp(&mut self.bus, true));
         match started {
             Ok(()) => {
                 self.codec_ready = true;
                 log::info!("speaker: ES8311 and amplifier on");
             }
-            Err(_) => log::error!("speaker: could not start the ES8311 codec; retrying in 30 s"),
+            Err(_) => {
+                let _ = m5pm1::set_speaker_amp(&mut self.bus, false);
+                log::error!("speaker: could not start the ES8311 codec; retrying in 30 s");
+            }
         }
     }
 
