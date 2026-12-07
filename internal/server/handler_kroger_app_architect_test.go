@@ -185,7 +185,7 @@ func TestKrogerAppPutTestAppKeysStatusTableDoesNotSave(t *testing.T) {
 
 func TestKrogerAppSaveAppReplaceRollsBackOnFailure(t *testing.T) {
 	saveHookCalls := 0
-	caller, db, primary, _ := setupKrogerAppOperator(t, WithKrogerAppAfterSaveTestHook(func() error {
+	caller, db, primary, _ := setupKrogerAppOperator(t, withKrogerAppAfterSaveTestHook(func() error {
 		saveHookCalls++
 		if saveHookCalls > 1 {
 			return errors.New("injected post-save failure")
