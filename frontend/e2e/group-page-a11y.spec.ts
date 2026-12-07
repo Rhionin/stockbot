@@ -48,8 +48,8 @@ async function expectListColors(page: Page, scheme: 'light' | 'dark') {
   const row = page.locator('.shelf-row').first()
   const sample = await row.evaluate((el) => {
     const name = el.querySelector('.shelf-name')
-    const meta = el.querySelector('.shelf-meta')
-    const meter = el.querySelector('.shelf-meter')
+    const meta = el.querySelector('.shelf-note')
+    const quantity = el.querySelector('.shelf-qty')
     const input = document.querySelector("[data-ui~='bin-page'] input")
     const walk = (start: Element | null) => {
       let node = start
@@ -66,7 +66,7 @@ async function expectListColors(page: Page, scheme: 'light' | 'dark') {
       color: name ? getComputedStyle(name).color : '',
       background,
       summary: meta ? getComputedStyle(meta).color : '',
-      well: meter ? getComputedStyle(meter).backgroundColor : '',
+      quantity: quantity ? getComputedStyle(quantity).color : '',
       placeholder: input ? getComputedStyle(input, '::placeholder').color : '',
       field: input ? getComputedStyle(input).backgroundColor : '',
       border: input ? getComputedStyle(input).borderTopColor : '',
@@ -74,15 +74,9 @@ async function expectListColors(page: Page, scheme: 'light' | 'dark') {
   })
   expect(contrast(sample.color, sample.background), JSON.stringify(sample)).toBeGreaterThanOrEqual(4.5)
   expect(contrast(sample.summary, sample.background), JSON.stringify(sample)).toBeGreaterThanOrEqual(4.5)
+  expect(contrast(sample.quantity, sample.background), JSON.stringify(sample)).toBeGreaterThanOrEqual(4.5)
   expect(contrast(sample.placeholder, sample.field), JSON.stringify(sample)).toBeGreaterThanOrEqual(4.5)
   expect(contrast(sample.border, sample.field), JSON.stringify(sample)).toBeGreaterThanOrEqual(3)
-  const well = channels(sample.well)
-  if (scheme === 'light') {
-    expect(well[0], JSON.stringify(sample)).toBeGreaterThan(220)
-  } else {
-    expect(well[0], JSON.stringify(sample)).toBeGreaterThan(30)
-    expect(well[0], JSON.stringify(sample)).toBeLessThan(70)
-  }
   await expectClean(page)
 }
 

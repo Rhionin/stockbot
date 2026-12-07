@@ -147,7 +147,7 @@ export function CategoryPage() {
                 <div className="shelf-head">
                   <div className="shelf-copy">
                     <h2 className="shelf-name"><ProductLink itemId={item.itemId}>{item.name}</ProductLink></h2>
-                    <p className="shelf-category">{item.rowSource}</p>
+                    <p className="shelf-note">{item.rowSource}</p>
                   </div>
                 </div>
               </article>

@@ -1,67 +1,43 @@
-import { useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useContext, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router-dom';
-import { Alert, Badge, Button, Group, Text } from '@stockbot/ui/primitives';
-import { getProduct, listItemInstances } from '../../api/client';
-import type { InventoryItem } from '@stockbot/shared/types';
+import { Alert, Button, Group, Text } from '@stockbot/ui/primitives';
+import type { InventoryItem, ItemInstanceWithStatus } from '@stockbot/shared/types';
 import { ProvenanceBadge } from '../product/ProvenanceBadge';
 import { ProductEditor } from '../product/ProductEditor';
 import { TargetCard } from '../restock/TargetCard';
 import type { RestockItem } from '../../restock/types';
+import { Disclosure } from './Disclosure';
 import { ItemInstanceList } from './ItemInstanceList';
 import { ProductPhoto } from './ProductPhoto';
+import { StockActions } from './StockActions';
 import { visibleCategory } from './inventoryUtils';
 import { HistoryPage } from '../history/HistoryPage';
 import { PaneContext } from './paneContext';
 import { readSavedPosition, writeSavedPosition } from './listViewState';
+import { expiryNote, packageQualifier } from './shelf';
+import { computeExpiryStatus } from '../../utils/expiry';
 import type { PaneNavigationState } from './usePaneNavigation';
 
-const formatDate = (value: string): string =>
-  new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(value));
-
-function DetailRecords({
-  item,
-  children,
-}: {
-  item: InventoryItem;
-  children: (barcodes: string[] | null, nextExpiry: string | null | undefined) => ReactNode;
-}) {
-  const [barcodes, setBarcodes] = useState<string[] | null>(null);
-  const [nextExpiry, setNextExpiry] = useState<string | null | undefined>(undefined);
-
-  useEffect(() => {
-    let active = true;
-    void getProduct(item.item.productId)
-      .then((product) => {
-        if (active) setBarcodes(product.barcodes);
-      })
-      .catch(() => {
-        if (active) setBarcodes([]);
-      });
-    void listItemInstances(item.item.id)
-      .then((instances) => {
-        if (!active) return;
-        const dated = instances
-          .map((instance) => instance.expiresAt)
-          .filter((value): value is string => value !== null)
-          .sort();
-        setNextExpiry(dated[0] ?? null);
-      })
-      .catch(() => {
-        if (active) setNextExpiry(null);
-      });
-    return () => {
-      active = false;
-    };
-  }, [item.item.id, item.item.productId]);
-
-  return children(barcodes, nextExpiry);
+function packagesSummary(instances: ItemInstanceWithStatus[]): string {
+  const count = instances.length;
+  const packages = count === 1 ? '1 package' : `${count} packages`;
+  const now = new Date();
+  const statuses = instances.map((instance) => computeExpiryStatus(instance.expiresAt, now));
+  const expiry = expiryNote(
+    statuses.filter((status) => status === 'near_expiry').length,
+    statuses.filter((status) => status === 'expired').length,
+  );
+  return expiry === '' ? packages : `${packages} · ${expiry}`;
 }
 
 export interface ItemDetailSheetProps {
   itemId: string | null;
   item: InventoryItem | null;
-  hand: string;
+  /** Packages on hand, when the online read has them. */
+  instances: ItemInstanceWithStatus[] | null;
+  /** Barcodes from the product read; null until known. */
+  barcodes: string[] | null;
   loading: boolean;
   loadError: string;
   offlineWithData: boolean;
@@ -73,19 +49,23 @@ export interface ItemDetailSheetProps {
   child: PaneNavigationState['overlay'] | null;
   onClose: () => void;
   onEditTarget: () => void;
-  onUseBroader?: () => void;
   onOpenCategory: (id: string) => void;
   onAddCategory?: () => void;
   onRemoveCategory: (id: string) => void;
   onAddToGroup: () => void;
+  onRemoveFromGroup?: () => void;
+  onStartGroup?: () => void;
   onHandChange: (delta: number) => void;
   onQuietSaved: () => void;
+  /** Bumps when stock changes, so recent activity reloads. */
+  historyRevision: number;
 }
 
 export function ItemDetailSheet({
   itemId,
   item,
-  hand,
+  instances,
+  barcodes,
   loading,
   loadError,
   offlineWithData,
@@ -97,17 +77,27 @@ export function ItemDetailSheet({
   child,
   onClose,
   onEditTarget,
-  onUseBroader,
   onOpenCategory,
   onAddCategory,
   onRemoveCategory,
   onAddToGroup,
+  onRemoveFromGroup,
+  onStartGroup,
   onHandChange,
   onQuietSaved,
+  historyRevision,
 }: ItemDetailSheetProps) {
   const location = useLocation();
   const pane = useContext(PaneContext);
   const [expanded, setExpanded] = useState(false);
+  const [organizing, setOrganizing] = useState(section === 'categories');
+  const [packagesOpen, setPackagesOpen] = useState(section === 'instances');
+  const [sectionWas, setSectionWas] = useState(section);
+  if (section !== sectionWas) {
+    setSectionWas(section);
+    if (section === 'categories') setOrganizing(true);
+    if (section === 'instances') setPackagesOpen(true);
+  }
   const [paneHeight, setPaneHeight] = useState<number | null>(null);
   const drag = useRef<{ start: number; moved: boolean } | null>(null);
   const childWas = useRef<PaneNavigationState['overlay'] | null>(child);
@@ -151,7 +141,7 @@ export function ItemDetailSheet({
 
   useEffect(() => {
     if (!opened || !item || !section) return;
-    const targetId = section === 'instances' ? `instances-${item.item.id}` : 'item-detail-categories';
+    const targetId = section === 'instances' ? 'item-detail-packages' : 'item-detail-categories';
     const frame = window.requestAnimationFrame(() => {
       document.getElementById(targetId)?.scrollIntoView({ block: 'start' });
     });
@@ -194,7 +184,9 @@ export function ItemDetailSheet({
   }, [itemId, loadedItemId, location.hash]);
 
   const name = item?.item.product.name ?? '';
-  const category = item ? visibleCategory(item.item.product.category) : null;
+  const product = item?.item.product;
+  const category = product ? visibleCategory(product.category) : null;
+  const qualifier = product ? packageQualifier(product) : '';
   const sequence = pane?.sequence ?? [];
   const sequenceIndex = sequence.findIndex((entry) => entry.itemId === itemId);
   const available = new Set(pane?.available ?? []);
@@ -245,106 +237,123 @@ export function ItemDetailSheet({
               <ProductPhoto name="" detail showSkeleton />
             </div>
           )}
-          {item && (
-            <DetailRecords key={item.item.id} item={item}>
-            {(barcodes, nextExpiry) => (
+          {item && product && (
             <div className="item-detail-body">
               {offlineWithData && (
                 <p className="item-detail-offline" role="status">
                   {`You're offline. This is what we knew at ${knownAt}.`}
                 </p>
               )}
-              <ProductPhoto src={item.item.product.imageUrl} name={name} detail showSkeleton />
-              <div className="item-detail-facts">
-                {category !== null && <p className="shelf-category">{category}</p>}
-                <p className="item-detail-hand">{hand}</p>
-                <div className="shelf-meta">
-                  {item.nearExpiryCount > 0 && <Badge size="sm" color="yellow">{item.nearExpiryCount} near expiry</Badge>}
-                  {item.expiredCount > 0 && <Badge size="sm" color="red">{item.expiredCount} expired</Badge>}
-                </div>
-                <p className="item-detail-expiry">
-                  {nextExpiry === undefined ? <span className="item-detail-line-skeleton" aria-hidden="true" /> : nextExpiry === null ? 'No expiration date' : `Expires ${formatDate(nextExpiry)}`}
-                </p>
-                <ProvenanceBadge quiet externalSource={item.item.product.externalSource} />
-                <div className="item-detail-barcode">
-                  {barcodes === null ? (
-                    <span className="item-detail-line-skeleton" aria-hidden="true" />
-                  ) : barcodes.length > 0 ? (
-                    <Text span size="xs" c="dimmed" webHook="copyable-barcode">Barcode: {barcodes.join(', ')}</Text>
-                  ) : null}
-                </div>
-              </div>
-              <div className="item-detail-group-slot">
-                {groupName && groupId && (
-                  <>
-                    <p>{`This product is part of the ${groupName} group.`}</p>
-                    <Link className="shelf-settings" to={`/groups/${groupId}`}>Open group settings ›</Link>
-                  </>
+              <div className="item-detail-identity">
+                <ProductPhoto src={product.imageUrl} name={name} detail showSkeleton />
+                {(qualifier !== '' || category !== null) && (
+                  <p className="item-detail-qualifier">{[qualifier, category ?? ''].filter((part) => part !== '').join(' · ')}</p>
                 )}
               </div>
+              <StockActions
+                itemId={item.item.id}
+                productName={name}
+                onHand={item.instanceCount}
+                unit={product.unitOfMeasure}
+                onHandChange={onHandChange}
+              />
+              <section id="history" className="item-detail-section" aria-labelledby="item-detail-history-heading">
+                <h3 id="item-detail-history-heading" className="item-detail-heading" tabIndex={-1}>Recent activity</h3>
+                <HistoryPage key={item.item.id} inlineItemId={item.item.id} revision={historyRevision} onChanged={onQuietSaved} />
+              </section>
               {(loading || restockItem) && (
-                <div className="item-detail-target-slot">
+                <section className="item-detail-section item-detail-target-slot" aria-labelledby="item-detail-restock-heading">
+                  <h3 id="item-detail-restock-heading" className="item-detail-heading">Restock</h3>
                   {restockItem ? (
-                    <TargetCard
-                      item={restockItem}
-                      editButtonId="item-detail-target-opener"
-                      onEdit={onEditTarget}
-                      onUseBroader={onUseBroader}
-                      onOpen={restockItem.level === 'category' && restockItem.categories[0]
-                        ? () => {
-                          const match = restockItem.categories.find((entry) => entry.name === restockItem.levelName);
-                          const categoryId = match?.id ?? restockItem.categories[0]?.id;
-                          if (categoryId) onOpenCategory(categoryId);
-                        }
-                        : undefined}
-                    />
+                    <TargetCard item={restockItem} editButtonId="item-detail-target-opener" onEdit={onEditTarget} />
                   ) : (
                     <div className="item-detail-block-skeleton" aria-hidden="true" />
                   )}
-                </div>
+                </section>
               )}
-              <div id="item-detail-categories" className="item-detail-categories">
-                <Group gap={6}>
-                  {restockItem?.categories.map((entry) => (
-                    <Button key={entry.id} variant="default" onPress={() => onOpenCategory(entry.id)}>
-                      {entry.name}
-                    </Button>
-                  ))}
-                  {onAddCategory && (
-                    <Button variant="default" onPress={onAddCategory}>+ Category</Button>
-                  )}
-                  {restockItem?.categories.map((entry) => (
-                    <Button key={`remove-${entry.id}`} variant="subtle" onPress={() => onRemoveCategory(entry.id)}>
-                      {`Remove ${entry.name}`}
-                    </Button>
-                  ))}
-                </Group>
-              </div>
-              <div className="item-detail-actions">
-                <Button id="item-detail-group-opener" variant="default" onPress={onAddToGroup}>Add to a group…</Button>
-              </div>
-              <section id="history" aria-labelledby="item-detail-history-heading">
-                <h2 id="item-detail-history-heading" tabIndex={-1}>History</h2>
-                <HistoryPage key={item.item.id} inlineItemId={item.item.id} onChanged={onQuietSaved} />
+              <section id="item-detail-categories" className="item-detail-section" aria-labelledby="item-detail-organize-heading">
+                <div className="item-detail-section-head">
+                  <h3 id="item-detail-organize-heading" className="item-detail-heading">Categories and group</h3>
+                  <Button size="xs" variant="subtle" aria-expanded={organizing} onPress={() => setOrganizing((value) => !value)}>
+                    {organizing ? 'Done' : 'Edit'}
+                  </Button>
+                </div>
+                {(restockItem?.categories.length ?? 0) > 0 ? (
+                  <Group gap={6}>
+                    {restockItem?.categories.map((entry) => (
+                      <Button key={entry.id} variant="default" size="xs" onPress={() => onOpenCategory(entry.id)}>
+                        {entry.name}
+                      </Button>
+                    ))}
+                  </Group>
+                ) : (
+                  <p className="item-detail-note">No categories.</p>
+                )}
+                {groupName && groupId ? (
+                  <p className="item-detail-note">
+                    {`Part of the ${groupName} group. `}
+                    <Link className="shelf-settings" to={`/groups/${groupId}`}>Open group settings ›</Link>
+                  </p>
+                ) : (
+                  <p className="item-detail-note">Not in a group.</p>
+                )}
+                {organizing && (
+                  <div className="item-detail-organize">
+                    {(onAddCategory || (restockItem?.categories.length ?? 0) > 0) && (
+                      <Group gap={6}>
+                        {onAddCategory && <Button variant="default" size="xs" onPress={onAddCategory}>+ Category</Button>}
+                        {restockItem?.categories.map((entry) => (
+                          <Button key={`remove-${entry.id}`} variant="subtle" size="xs" onPress={() => onRemoveCategory(entry.id)}>
+                            {`Remove ${entry.name}`}
+                          </Button>
+                        ))}
+                      </Group>
+                    )}
+                    <Group gap={6}>
+                      <Button id="item-detail-group-opener" variant="default" size="xs" onPress={onAddToGroup}>
+                        {groupId ? 'Move to another group…' : 'Add to a group…'}
+                      </Button>
+                      {groupId && onRemoveFromGroup && (
+                        <Button variant="subtle" size="xs" onPress={onRemoveFromGroup}>Remove from group</Button>
+                      )}
+                      {!groupId && onStartGroup && (
+                        <Button variant="subtle" size="xs" onPress={onStartGroup}>Start a group with this</Button>
+                      )}
+                    </Group>
+                  </div>
+                )}
               </section>
-              <div className="item-detail-instances">
-                <ItemInstanceList
-                  itemId={item.item.id}
-                  productName={name}
-                  onHand={item.instanceCount}
-                  onHandChange={onHandChange}
-                  onInventoryChanged={onQuietSaved}
-                />
-              </div>
-              <ProductEditor
-                productId={item.item.productId}
-                group={null}
-                onSaved={onQuietSaved}
-              />
+              <section className="item-detail-section" aria-labelledby="item-detail-product-heading">
+                <h3 id="item-detail-product-heading" className="item-detail-heading">Product information</h3>
+                <dl className="item-detail-facts">
+                  {category !== null && <div><dt>Category</dt><dd>{category}</dd></div>}
+                  {qualifier !== '' && <div><dt>Size</dt><dd>{qualifier}</dd></div>}
+                  {product.externalSource && (
+                    <div><dt>Source</dt><dd><ProvenanceBadge quiet externalSource={product.externalSource} /></dd></div>
+                  )}
+                  {barcodes !== null && barcodes.length > 0 && (
+                    <div>
+                      <dt>Barcode</dt>
+                      <dd><Text span size="sm" webHook="copyable-barcode">{barcodes.join(', ')}</Text></dd>
+                    </div>
+                  )}
+                </dl>
+                <ProductEditor productId={item.item.productId} group={null} onSaved={onQuietSaved} />
+              </section>
+              {instances !== null && (
+                <Disclosure
+                  title="Package details"
+                  summary={packagesSummary(instances)}
+                  open={packagesOpen}
+                  onToggle={setPackagesOpen}
+                  headingId="item-detail-packages"
+                  className="item-detail-section"
+                >
+                  <ItemInstanceList itemId={item.item.id} instances={instances} />
+                </Disclosure>
+              )}
               {loadError !== '' && <Alert color="red">{loadError}</Alert>}
             </div>
-            )}
-            </DetailRecords>
           )}
         </div>
         {sequenceIndex >= 0 && pane && <nav className="item-pane-navigation" aria-label="Item navigation">

@@ -33,7 +33,7 @@ test('inventory gap is derived, purchased, and leaves inventory unchanged', asyn
   })
   await page.getByRole('link', { name: 'Inventory' }).click()
   const riceRow = inventoryRow(page, productName)
-  await expect(riceRow.getByText('2 bag', { exact: true })).toBeVisible()
+  await expect(riceRow.getByText('2 bags', { exact: true })).toBeVisible()
   const settings = await supplySettings.then((response) => response.json() as Promise<{ opening?: boolean }>)
   if (settings.opening === true) {
     await page.getByRole('button', { name: 'This scan is complete' }).click()

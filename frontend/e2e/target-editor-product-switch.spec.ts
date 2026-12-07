@@ -117,6 +117,32 @@ async function installSyntheticInventory(page: Page) {
   await page.route('**/api/groups', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }))
   await page.route('**/api/products', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }))
   await page.route('**/api/group-suggestions', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }))
+  // The item pane's own reads.
+  await page.route('**/api/items/*/history', (route) => {
+    const itemId = new URL(route.request().url()).pathname.split('/')[3] ?? ''
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ kind: 'product', id: itemId, productId: '', shelved: false, name: '', onHand: 1, pace: { known: false, daysLeftKnown: false, sparkline: [] }, moves: [] }),
+    })
+  })
+  await page.route('**/api/inventory/*/instances', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }))
+  await page.route('**/api/products/product-*', (route) => {
+    const productId = new URL(route.request().url()).pathname.split('/').pop() ?? ''
+    const name = productId === 'product-a' ? 'Synth item 27' : 'Synth item 28'
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ id: productId, name, category: 'Pantry', unitOfMeasure: 'unit', createdAt: '2026-01-01T00:00:00Z', barcodes: [] }),
+    })
+  })
+}
+
+// Rows carry no menu: the restock target is changed from the item pane.
+async function openTargetEditor(page: Page, name: string) {
+  const pane = page.getByRole('dialog', { name })
+  if (!(await pane.isVisible())) await page.getByRole('link', { name: `Details for ${name}` }).click()
+  await pane.getByRole('button', { name: 'Change' }).click()
 }
 
 async function monthsInDialog(page: Page, title: string) {
@@ -131,15 +157,15 @@ test('restock editor shows each product\'s saved target after switching items', 
   await page.goto('/inventory')
   await expect(page.getByRole('heading', { name: 'Inventory' })).toBeVisible()
 
-  await page.getByRole('button', { name: 'Actions for Synth item 27' }).click()
-  await page.getByRole('menuitem', { name: 'Restock target…' }).click()
+  await openTargetEditor(page, 'Synth item 27')
   const firstMonths = await monthsInDialog(page, 'Restock target for Synth item 27')
   await expect(firstMonths).toHaveValue('7')
   await page.getByRole('dialog', { name: 'Restock target for Synth item 27' }).getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('dialog', { name: /Restock target/ })).toHaveCount(0)
+  await page.getByRole('dialog', { name: 'Synth item 27' }).getByRole('button', { name: 'Close' }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
 
-  await page.getByRole('button', { name: 'Actions for Synth item 28' }).click()
-  await page.getByRole('menuitem', { name: 'Restock target…' }).click()
+  await openTargetEditor(page, 'Synth item 28')
   const secondMonths = await monthsInDialog(page, 'Restock target for Synth item 28')
   await expect(secondMonths).toHaveValue('2')
 })
@@ -149,13 +175,13 @@ for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 844 })
     await installSyntheticInventory(page)
     await page.goto('/inventory')
-    await page.getByRole('button', { name: 'Actions for Synth item 27' }).click()
-    await page.getByRole('menuitem', { name: 'Restock target…' }).click()
+    await openTargetEditor(page, 'Synth item 27')
     const firstMonths = await monthsInDialog(page, 'Restock target for Synth item 27')
     await expect(firstMonths).toHaveValue('7')
     await page.getByRole('dialog', { name: 'Restock target for Synth item 27' }).getByRole('button', { name: 'Save' }).click()
-    await page.getByRole('button', { name: 'Actions for Synth item 28' }).click()
-    await page.getByRole('menuitem', { name: 'Restock target…' }).click()
+    await expect(page.getByRole('dialog', { name: /Restock target/ })).toHaveCount(0)
+    await page.getByRole('dialog', { name: 'Synth item 27' }).getByRole('button', { name: 'Close' }).click()
+    await openTargetEditor(page, 'Synth item 28')
     await expect(await monthsInDialog(page, 'Restock target for Synth item 28')).toHaveValue('2')
   })
 }

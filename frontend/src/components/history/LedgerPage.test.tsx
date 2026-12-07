@@ -194,6 +194,10 @@ describe('LedgerPage', () => {
     });
     renderLedger();
 
+    const trends = await screen.findByRole('button', { name: /^Usage trends/ });
+    expect(trends).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('img', { name: /Last 30 days/ })).not.toBeInTheDocument();
+    fireEvent.click(trends);
     const chart = await screen.findByRole('img', { name: 'Last 30 days. 6 units stocked in. 1 unit used.' });
     expect(chart.querySelectorAll('.pulse-hump')).toHaveLength(2);
     expect(screen.getByRole('button', { name: '30 days' })).toHaveAttribute('aria-pressed', 'true');
@@ -234,6 +238,7 @@ describe('LedgerPage', () => {
     });
     renderLedger();
 
+    fireEvent.click(await screen.findByRole('button', { name: /^Usage trends/ }));
     expect(await screen.findByRole('img', { name: `Since ${since}. 6 units stocked in. 1 unit used.` })).toBeInTheDocument();
     expect(screen.getByText('The opening stock in is where this chart starts.')).toBeInTheDocument();
     expect(screen.getByText('6 stocked in')).toBeInTheDocument();
@@ -252,6 +257,7 @@ describe('LedgerPage', () => {
     Element.prototype.scrollIntoView = scroll;
     renderLedger();
 
+    fireEvent.click(await screen.findByRole('button', { name: /^Usage trends/ }));
     await screen.findByRole('img', { name: /Last 30 days/ });
     const hit = document.querySelector('.pulse-hit');
     if (!(hit instanceof HTMLElement)) throw new Error('chart hit target missing');

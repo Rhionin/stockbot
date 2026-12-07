@@ -170,6 +170,7 @@ test.describe.serial('item detail sheet and list view', () => {
     await page.keyboard.press('Escape')
     await expect(editorDialog).toHaveCount(0)
 
+    await sheet.getByRole('button', { name: 'Edit', exact: true }).click()
     await sheet.getByRole('button', { name: 'Add to a group…' }).click()
     const groupDialog = page.locator('[data-ui~="inventory-child-overlay"][role="dialog"]')
     await assertDialogTargets(groupDialog)

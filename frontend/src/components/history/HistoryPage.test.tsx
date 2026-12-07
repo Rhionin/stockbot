@@ -104,6 +104,41 @@ describe('HistoryPage', () => {
     expect(screen.queryByRole('button', { name: 'Show more' })).not.toBeInTheDocument();
   });
 
+  it.each([
+    { count: 40, shown: true },
+    { count: 39, shown: false },
+  ])('says older moves are on the History page only when $count moves came back: $shown', async ({ count, shown }) => {
+    const moves = Array.from({ length: count }, (_, index) => ({ ...view.moves[0]!, id: `move-${index}`, quantity: index + 1 }));
+    getItemHistory.mockResolvedValue({ ...view, moves });
+    render(<><MemoryRouter><HistoryPage inlineItemId="item-1" /></MemoryRouter></>);
+
+    await screen.findByText('Used 1');
+    const note = /Showing the latest 40 movements/;
+    while (screen.queryByRole('button', { name: 'Show more' })) {
+      expect(screen.queryByText(note)).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
+    }
+    expect(screen.getAllByRole('listitem')).toHaveLength(count);
+    if (shown) {
+      expect(screen.getByText(note)).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'History page' })).toHaveAttribute('href', '/history');
+    } else {
+      expect(screen.queryByText(note)).not.toBeInTheDocument();
+    }
+  });
+
+  it('puts the usage pace after the inline trail, collapsed', async () => {
+    render(<><MemoryRouter><HistoryPage inlineItemId="item-1" /></MemoryRouter></>);
+
+    const firstMove = await screen.findByText('Used 1');
+    const pace = screen.getByRole('button', { name: /^Usage pace/ });
+    expect(pace).toHaveAttribute('aria-expanded', 'false');
+    expect(firstMove.compareDocumentPosition(pace) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(pace);
+    expect(pace).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('days between uses')).toBeVisible();
+  });
+
   it('uses Back to dismiss an inline correction before the pane', async () => {
     function Back() { const navigate = useNavigate(); return <button onClick={() => void navigate(-1)}>Browser Back</button>; }
     render(<><MemoryRouter initialEntries={['/history', { pathname: '/history', search: '?item=item-1', state: { fromList: true } }]} initialIndex={1}>
