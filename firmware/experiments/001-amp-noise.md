@@ -1,8 +1,8 @@
 # 001: amplifier noise
 
 - Hypothesis: H-2 in `../FINDINGS.md`
-- Date:
-- Build (from the `boot` telemetry line):
+- Date: 2026-12-07
+- Build (from the `boot` telemetry line): `fbc6f1f5e8d4`
 
 ## Prediction
 
@@ -28,4 +28,21 @@ whole rather than clipped.
 
 ## Evidence
 
+Partial run (steps 1 and 2 not yet done): one 40-second capture from reset, two `!cue` commands,
+then two resets into download mode for flash reads.
+
+```
+speaker: amplifier off at boot = true
+TLM {"t":"cue","cue":"DockTick","ms":25461}
+TLM {"t":"amp","on":true,"ms":25477}
+TLM {"t":"amp","on":false,"ms":25593}
+TLM {"t":"cue","cue":"AscendingPairSuccess","ms":29439}
+TLM {"t":"amp","on":true,"ms":29455}
+TLM {"t":"amp","on":false,"ms":29689}
+```
+
+The log shows the amplifier behaving as designed. Whether anything was audible: no report yet.
+
 ## Verdict
+
+Open until a person reports what they heard.

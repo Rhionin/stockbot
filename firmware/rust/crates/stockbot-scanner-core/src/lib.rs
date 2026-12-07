@@ -29,6 +29,7 @@ mod scanner_ports;
 mod scanner_state;
 pub mod screen;
 mod setup_network;
+pub mod storage_policy;
 pub mod telemetry;
 mod text;
 pub mod tone;

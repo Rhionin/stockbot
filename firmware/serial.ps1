@@ -4,7 +4,7 @@
 function Format-SerialLine {
     param([string]$Line)
     $clean = $Line -replace "$([char]27)\[[0-9;]*m", ''
-    if ($clean -match '(?i)token|password|passwd|ssid|SBP-|SBSETUP|barcode|credential') {
+    if ($clean -match '(?i)token|password|passwd|ssid|SBP-|SBSETUP|barcode|credential|wifi: connecting to (?!the saved network)') {
         return '[redacted line containing a credential or scan field]'
     }
     return $clean

@@ -26,17 +26,10 @@ after an experiment.
 | F-002 | The board can appear as COM3 normally and COM4 in download mode. Look the port up each time. | Bench, PR #786 |
 | F-003 | The Windows build needs a short target directory (`-TargetDir C:\sbr`) and `CARGO_WORKSPACE_DIR` set to the ESP crate, or the LittleFS component is not found. `stockbot.ps1` sets the latter. | Build, 2026-12-07 |
 | F-004 | `espflash monitor` with redirected output captures nothing useful. Use `stockbot.ps1 Monitor`. | `serial.log` of 59 bytes, bench of CI run 47281157937, 2026-12-07 |
+| F-005 | The storage partition mount fails because it holds another firmware's leftovers, not our data: blocks 0 and 1 are erased, and a MicroPython filesystem starts at block 33. Formatting only a wholly erased partition refuses scans forever on such a device. | `experiments/002-storage-header.md`, build `fbc6f1f5e8d4`, 2026-12-07 |
+| F-006 | The bench can run unattended over USB: `espflash` flashes and reads flash with `--before usb-reset`, and `stockbot.ps1 Monitor` resets the board, logs it and sends console commands. | `boot.log`, build `fbc6f1f5e8d4`, 2026-12-07 |
 
 ## Open hypotheses
-
-### H-1: the storage partition holds foreign data, so it is never formatted
-
-`Corrupted dir pair at {0x0, 0x1}` and `mount failed (-84)` mean blocks 0 and 1 are not a LittleFS
-superblock. Stockbot kept scans in RAM until PR #827 and no mount has succeeded since, so the
-partition is most likely left over from earlier firmware. The format-only-if-blank rule would then
-refuse scans on any StickS3 that ever ran something else.
-
-Settled by: reading `0x620000`, length `0x2000`, and looking for the `littlefs` magic.
 
 ### H-2: the repeating noise is the amplifier left on through an ESP32 reset
 
