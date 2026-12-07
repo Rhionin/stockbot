@@ -649,11 +649,17 @@ a[data-pane-selected][aria-label^='Photo of '] {
   min-width: 0;
 }
 
-/* The sheet sits under the app header (z-index 100) so Inventory stays
-   clickable, and under modals (z-index 200). Header height is 112px below
-   sm and 56px from sm, matching AppShell. */
+.item-detail-loading-status {
+  display: flex;
+  align-items: center;
+  gap: var(--stock-spacing-xs);
+  color: var(--bin-ink);
+  font-size: var(--stock-font-size-sm);
+}
+
+/* On mobile, cover the app header while keeping child modals above the pane. */
 @media (max-width: 47.99em) {
-  .item-pane-layer { top: 112px; }
+  .item-pane-layer { top: 0; z-index: 110; }
   .item-detail {
     inset: auto 0 0;
     width: 100%;

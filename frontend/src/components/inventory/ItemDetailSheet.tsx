@@ -1,7 +1,7 @@
 import { useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router-dom';
-import { Alert, Badge, Button, Group, Text } from '@stockbot/ui/primitives';
+import { Alert, Badge, Button, Group, Loader, Text } from '@stockbot/ui/primitives';
 import { getProduct, listItemInstances } from '../../api/client';
 import type { InventoryItem } from '@stockbot/shared/types';
 import { ProvenanceBadge } from '../product/ProvenanceBadge';
@@ -19,6 +19,10 @@ import type { PaneNavigationState } from './usePaneNavigation';
 
 const formatDate = (value: string): string =>
   new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(value));
+
+function DetailsLoading() {
+  return <div className="item-detail-loading-status" role="status"><Loader size="sm" /> <span>Loading item details…</span></div>;
+}
 
 function DetailRecords({
   item,
@@ -112,7 +116,7 @@ export function ItemDetailSheet({
 }: ItemDetailSheetProps) {
   const location = useLocation();
   const pane = useContext(PaneContext);
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(true);
   const [paneHeight, setPaneHeight] = useState<number | null>(null);
   const drag = useRef<{ start: number; moved: boolean } | null>(null);
   const childWas = useRef<PaneNavigationState['overlay'] | null>(child);
@@ -122,6 +126,15 @@ export function ItemDetailSheet({
   const opened = itemId !== null;
   const missing = opened && !loading && loadError === '' && item === null;
   const loadedItemId = item?.item.id;
+
+  const [wasOpened, setWasOpened] = useState(opened);
+  if (wasOpened !== opened) {
+    setWasOpened(opened);
+    if (opened) {
+      setExpanded(true);
+      setPaneHeight(null);
+    }
+  }
 
   useEffect(() => {
     if (!opened || child !== null) return undefined;
@@ -219,7 +232,7 @@ export function ItemDetailSheet({
             if (!drag.current || Math.abs(event.clientY - drag.current.start) < 4) return;
             drag.current.moved = true;
             setExpanded(false);
-            const available = Math.max(0, window.innerHeight - 112);
+            const available = window.innerHeight;
             setPaneHeight(Math.max(available * 0.5, Math.min(available, window.innerHeight - event.clientY)));
           }}
           onPointerCancel={() => { drag.current = null; }}
@@ -259,6 +272,7 @@ export function ItemDetailSheet({
                 </div>
                 <ProvenanceBadge quiet externalSource={previewItem.item.product.externalSource} />
               </div>}
+              <DetailsLoading />
             </div>
           )}
           {item && (
@@ -271,6 +285,7 @@ export function ItemDetailSheet({
                 </p>
               )}
               <ProductPhoto src={item.item.product.imageUrl} name={name} detail showSkeleton />
+              {(barcodes === null || nextExpiry === undefined) && <DetailsLoading />}
               <div className="item-detail-facts">
                 {category !== null && <p className="shelf-category">{category}</p>}
                 <p className="item-detail-hand">{hand}</p>
