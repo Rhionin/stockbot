@@ -1,6 +1,3 @@
-.shelf-page {
-  max-width: 42rem;
-}
 
 .bin-page .shelf-select {
   --button-bg: var(--bin-well);
@@ -26,6 +23,8 @@
   padding: 0;
   display: flex;
   flex-direction: column;
+  /* The same measure as the search and filters, so a quantity stays near its name. */
+  width: min(100%, 42rem);
 }
 
 .shelf-row {
@@ -905,11 +904,5 @@ a[data-product-link]:not([aria-label^='Photo of ']) {
   .shelf-placeholder {
     transition: none;
     animation: none;
-  }
-}
-
-@media (min-width: 80em) {
-  .shelf-page {
-    max-width: 46rem;
   }
 }

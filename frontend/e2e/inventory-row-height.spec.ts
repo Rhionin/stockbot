@@ -65,7 +65,7 @@ test.describe.serial('inventory rows', () => {
         whiteSpace: getComputedStyle(element).whiteSpace,
         textOverflow: getComputedStyle(element).textOverflow,
       }))
-      expect(clipped).toEqual({ overflow: width < 600, whiteSpace: 'nowrap', textOverflow: 'ellipsis' })
+      expect(clipped).toEqual({ overflow: true, whiteSpace: 'nowrap', textOverflow: 'ellipsis' })
       const nameHeights = await Promise.all([long, plain].map(async (entry) => (await entry.locator('.shelf-name').boundingBox())?.height ?? 0))
       expect(Math.max(...nameHeights) - Math.min(...nameHeights)).toBeLessThanOrEqual(0.5)
       await expect(long.getByRole('link', { name: `Details for ${longName}` })).toBeVisible()
