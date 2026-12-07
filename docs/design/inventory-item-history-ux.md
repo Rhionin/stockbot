@@ -3,6 +3,8 @@
 Date: 2026-12-06. Revised: 2026-12-07 after owner feedback.
 Status: proposal for agent review and mockups, not an approved redesign.
 
+[Open the interactive inventory UX mockup](mocks/inventory-ux.html). Download the HTML and open it in a browser to explore the customer paths and compare the row concepts. It uses illustrative data and is not production code.
+
 ## Evidence and scope
 
 This review starts from the current web implementation, the [unified item pane
