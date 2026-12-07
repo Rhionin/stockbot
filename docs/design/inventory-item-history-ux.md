@@ -1,7 +1,8 @@
 # Inventory, item, and history UX discussion
 
 Date: 2026-12-06. Revised: 2026-12-07 after owner feedback.
-Status: proposal for agent review and mockups, not an approved redesign.
+Status: implemented on 2026-12-07, with the owner decisions recorded below.
+Where a decision differs from the proposal text, the decision wins.
 
 [Open the interactive inventory UX mockup](mocks/inventory-ux.html). Download the HTML and open it in a browser to explore the customer paths and compare the row concepts. It uses illustrative data and is not production code.
 
@@ -34,8 +35,38 @@ below are proposals.
 - Automatically estimated expiry would be welcome if the required data and
   calculation are available. Treat this as a future feasibility question,
   not a capability established by this review or a prerequisite for mockups.
-- The next deliverable is another agent's review and mockups. Only removal
-  of the Inventory source label has been implemented on this branch.
+
+## Owner decisions (2026-12-07) and what was built
+
+- **Row concept A: no quick use in the list.** Rows never change stock. Stock in
+  and Stock out live only in the item pane, because a list action is too easy
+  to trigger by accident while browsing.
+- **Keep the "Stock out" wording** everywhere. It is not renamed to "Use". The
+  History filter keeps its existing "Used" label.
+- **Manual expiry entry is removed from the item pane only.** The pane's Stock in
+  asks for no date and shows no "No expiration date" text. The scan queue keeps
+  its optional date field.
+- **Undo for both Stock in and Stock out.** Stock-in now returns the id of the
+  move it recorded (`moveId`), so its toast can undo it.
+- **History limit.** The item pane reads at most 40 moves. When exactly 40 come
+  back and all are shown, it says older ones are on the History page.
+
+Built to the hierarchy below:
+
+- Rows: one fixed height, a single-line name and a reserved note line (expiry
+  warning, then "Not restocked", then package size such as "15 oz can"), and a
+  pluralized quantity ("2 cans", "Out"). Category, source, History, suggestion
+  and the row menu are gone; one "Review groups · N" chip opens group review.
+- Group rows: pooled quantity in its unit with "combined", and one note (the
+  goal blocker, or "Pooled group · N products"). Rules, pins and targets stay
+  in group settings. Members have no menus.
+- Item pane: identity, Stock in / Stock out with Undo, Recent activity (Usage
+  pace collapsed below it), a compact Restock summary whose inheritance chain
+  shows while editing, Categories and group (an Edit mode holds the add, move,
+  remove and start-a-group actions), Product information with Edit product,
+  and collapsed Package details.
+- Household History: events first, with Usage trends collapsed below. Item and
+  household history share one correction flow.
 
 ## User stories, before choosing a layout
 
@@ -189,9 +220,9 @@ Reorder it around action, then explanation:
 
 1. **Identity and current stock.** Name, modest product image, distinguishing
    size/brand, and on-hand quantity. The pane reveals names truncated in rows.
-2. **Stock actions.** "Stock in" and "Use" beside the quantity, with no expiry
-   date entry or date prompt in the proposed flow. "Use" replaces "Stock out"
-   wording consistently wherever that action appears. Keep it disabled with
+2. **Stock actions.** "Stock in" and "Stock out" beside the quantity, with no
+   expiry date entry or date prompt. (The owner kept the "Stock out" wording
+   rather than renaming it to "Use".) Keep Stock out disabled with
    an explanation when nothing is on hand. Preserve feedback and provide an
    immediate Undo path with correct movement semantics.
 3. **Recent activity.** A short movement list with quantity correction and
@@ -244,7 +275,7 @@ calculation prerequisites.
 
 Use a shared presentation and correction flow for a stock movement in item
 history and household history. Keep corrections attached to the event; record
-fresh activity through Stock in / Use. This distinction helps people fix the
+fresh activity through Stock in / Stock out. This distinction helps people fix the
 cause of a discrepancy rather than compensating with another unexplained move.
 
 ## Golden paths
@@ -252,7 +283,7 @@ cause of a discrepancy rather than compensating with another unexplained move.
 | Intent | Path | Successful finish |
 |---|---|---|
 | Check whether we have something | Inventory → search → read quantity | No item opening required |
-| Record use | Inventory → item → Use | Count updates, feedback with Undo, close returns to the same place |
+| Record use | Inventory → item → Stock out | Count updates, feedback with Undo, close returns to the same place |
 | Put purchases away | Scan flow when using a scanner, or Inventory → item → Stock in | Quantity recorded without date entry or organization required first |
 | Fix an incorrect scan | History → find event → Change quantity / Undo | Stock and usage evidence update; linked-movement effects explained |
 | Investigate one item's count | Item → recent activity → correct event | Item count refreshes without losing context |
