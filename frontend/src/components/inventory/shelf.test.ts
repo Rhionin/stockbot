@@ -104,7 +104,20 @@ describe('buildShelf', () => {
     const built = rows();
     expect(built.some((row) => row.kind === 'item' && row.item.item.productId === 'lemon')).toBe(false);
     const oat = built.find((row) => row.kind === 'item');
-    expect(oat).toEqual({ kind: 'item', id: 'oat', item: expect.anything() as unknown });
+    expect(oat).toEqual({ kind: 'item', id: 'oat', item: expect.anything() as unknown, qualifier: expect.any(String) as unknown });
+  });
+
+  it('takes an item row\'s package size from the catalog, since the inventory read has none', () => {
+    const built = buildShelf({
+      items: [item('soup', 'Tomato soup')],
+      groups: [],
+      suggestions: [],
+      catalog: [product('soup', 'Tomato soup', { unitOfMeasure: 'can', netAmount: 15, netUnit: 'oz' })],
+      householdMonths: 3,
+    });
+    expect(built).toEqual([expect.objectContaining({ kind: 'item', qualifier: '15 oz canister' })]);
+    const bare = buildShelf({ items: [item('soup', 'Tomato soup')], groups: [], suggestions: [], catalog: [], householdMonths: 3 });
+    expect(bare).toEqual([expect.objectContaining({ kind: 'item', qualifier: '' })]);
   });
 
   it('counts packages when the members cannot be pooled by size', () => {

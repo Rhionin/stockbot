@@ -123,7 +123,7 @@ async function installSyntheticInventory(page: Page) {
     return route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ kind: 'product', id: itemId, productId: '', shelved: false, name: '', onHand: 1, pace: { known: false, daysLeftKnown: false, sparkline: [] }, moves: [] }),
+      body: JSON.stringify({ kind: 'product', id: itemId, productId: itemId === 'item-a' ? 'product-a' : 'product-b', shelved: false, name: '', onHand: 1, pace: { known: false, daysLeftKnown: false, sparkline: [] }, moves: [] }),
     })
   })
   await page.route('**/api/inventory/*/instances', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }))

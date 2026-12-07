@@ -601,6 +601,7 @@ const InventoryContent = () => {
               <ItemRow
                 key={row.id}
                 inventoryItem={inventoryItem}
+                qualifier={row.qualifier}
                 onOpen={() => openItem(inventoryItem.item.id)}
                 notRestocked={restockByItem.get(inventoryItem.item.id)?.target.value === 0}
                 selecting={selecting}

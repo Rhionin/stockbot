@@ -39,6 +39,8 @@ export interface ShelfItemRow {
   kind: 'item';
   id: string;
   item: InventoryItem;
+  /** Package size and unit ("15 oz can"); the inventory read has no size, so it comes from the catalog. */
+  qualifier: string;
 }
 
 export type ShelfRow = ShelfGroupRow | ShelfItemRow;
@@ -127,7 +129,8 @@ export function buildShelf(input: ShelfInput): ShelfRow[] {
   const rows: ShelfRow[] = input.groups.map((group) => groupRow(group, input, images));
   for (const item of input.items) {
     if (grouped.has(item.item.productId)) continue;
-    rows.push({ kind: 'item', id: item.item.id, item });
+    const product = mergedProduct(item.item.product, input.catalog.find((row) => row.id === item.item.productId)) ?? item.item.product;
+    rows.push({ kind: 'item', id: item.item.id, item, qualifier: packageQualifier(product) });
   }
   rows.sort((a, b) => rowName(a).localeCompare(rowName(b)));
   return rows;

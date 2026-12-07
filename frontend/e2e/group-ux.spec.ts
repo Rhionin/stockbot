@@ -99,8 +99,9 @@ test('add an inventory item to a group, and open a group just created', async ({
   const cakesPane = page.getByRole('dialog', { name: 'Rice cakes' })
   await cakesPane.getByRole('button', { name: 'Edit', exact: true }).click()
   await cakesPane.getByRole('button', { name: 'Start a group with this' }).click()
-  await expect(page.getByRole('heading', { name: 'Rice cakes' })).toBeVisible()
   await expect(page).toHaveURL(/\/groups\/[^/]+$/)
+  await expect(cakesPane).toBeHidden()
+  await expect(page.getByRole('heading', { name: 'Rice cakes' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Add a product' })).toBeVisible()
 })
 

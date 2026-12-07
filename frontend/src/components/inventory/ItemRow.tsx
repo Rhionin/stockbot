@@ -9,6 +9,8 @@ import { stockState } from '../../stockState';
 
 export interface ItemRowProps {
   inventoryItem: InventoryItem;
+  /** Package size and unit; defaults to what the inventory read carries. */
+  qualifier?: string;
   onOpen: () => void;
   notRestocked?: boolean;
   selecting?: boolean;
@@ -20,6 +22,7 @@ export interface ItemRowProps {
 
 export const ItemRow = memo(({
   inventoryItem,
+  qualifier,
   onOpen,
   notRestocked = false,
   selecting = false,
@@ -31,7 +34,7 @@ export const ItemRow = memo(({
   const { item, nearExpiryCount, expiredCount, instanceCount } = inventoryItem;
   const product = item.product;
   const stock = stockState(instanceCount);
-  const note = itemNote({ nearExpiryCount, expiredCount, notRestocked, qualifier: packageQualifier(product) });
+  const note = itemNote({ nearExpiryCount, expiredCount, notRestocked, qualifier: qualifier ?? packageQualifier(product) });
   const hold = useRef<number | null>(null);
   const longPressFired = useRef(false);
 

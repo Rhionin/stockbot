@@ -44,7 +44,7 @@ function contrast(foreground: string, background: string) {
   return (hi + 0.05) / (lo + 0.05)
 }
 
-async function expectListColors(page: Page, scheme: 'light' | 'dark') {
+async function expectListColors(page: Page) {
   const row = page.locator('.shelf-row').first()
   const sample = await row.evaluate((el) => {
     const name = el.querySelector('.shelf-name')
@@ -177,13 +177,14 @@ test('group page meets axe in light and dark', async ({ page, request }) => {
   await expect(page.getByRole('heading', { name: 'Inventory' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Groups', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('textbox', { name: 'Search products or groups' })).toBeVisible()
+  await expect(page.locator('.shelf-list')).toHaveAttribute('aria-busy', 'false')
   await expectClean(page)
-  await expectListColors(page, 'light')
+  await expectListColors(page)
 
   await setScheme(page, 'dark')
   await expect(page.getByRole('heading', { name: 'Inventory' })).toBeVisible()
   await expectClean(page)
-  await expectListColors(page, 'dark')
+  await expectListColors(page)
 
   const bran = await createProduct(request, {
     name: 'Axe bran muffin', category: 'Baking', unitOfMeasure: 'box', netAmount: 16, netUnit: 'oz',

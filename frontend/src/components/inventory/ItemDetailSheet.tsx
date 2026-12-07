@@ -93,7 +93,14 @@ export function ItemDetailSheet({
   const [organizing, setOrganizing] = useState(section === 'categories');
   const [packagesOpen, setPackagesOpen] = useState(section === 'instances');
   const [sectionWas, setSectionWas] = useState(section);
-  if (section !== sectionWas) {
+  const [itemWas, setItemWas] = useState(itemId);
+  if (itemId !== itemWas) {
+    // Each opened item starts with its sections in their resting state.
+    setItemWas(itemId);
+    setSectionWas(section);
+    setOrganizing(section === 'categories');
+    setPackagesOpen(section === 'instances');
+  } else if (section !== sectionWas) {
     setSectionWas(section);
     if (section === 'categories') setOrganizing(true);
     if (section === 'instances') setPackagesOpen(true);
