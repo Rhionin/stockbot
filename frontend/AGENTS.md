@@ -14,8 +14,8 @@ The shared components live in `ui/src/primitives` and `ui/src/theme` (React Nati
 
 Also follow the `frontend-design` skill when the work is visual: new UI, or a reshape of an existing screen. The skill is the upstream Anthropic skill, unmodified, including `LICENSE.txt`:
 
-- `.cursor/skills/frontend-design/SKILL.md`
-- `.agents/skills/frontend-design/SKILL.md` (same files, installed with `npx skills add anthropics/skills --skill frontend-design`; `skills-lock.json` records the source)
+- `.agents/skills/frontend-design/SKILL.md` (installed with `npx skills add anthropics/skills --skill frontend-design`; `skills-lock.json` records the source)
+- `.cursor/skills/frontend-design` is a symlink to it, so edit or reinstall only the `.agents/` copy.
 
 Apply that skill through the existing web design and the conventions in this file. A migration is not permission to invent a new visual direction: preserve the web app's palette, type, layout, copy, and interaction details in the replacement components. 
 
