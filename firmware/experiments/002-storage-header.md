@@ -44,5 +44,5 @@ in `%LOCALAPPDATA%\Stockbot\bench\2026-12-07\`.
 ## Verdict
 
 Confirmed (F-005). The fix, `storage_policy.rs`, formats when no superblock is in the first two
-blocks. It is built and host-tested but not yet flashed: it needs the owner's approval, and then a
-run showing `storage_formatted_foreign` once and `"storage":"mounted"` on the next boot.
+blocks. Flashed with the owner's approval as build `c9e53d090a3d`: one boot reported
+`storage_formatted_foreign`, and every boot since reported `"storage":"mounted"` (F-007).

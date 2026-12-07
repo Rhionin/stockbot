@@ -28,6 +28,10 @@ after an experiment.
 | F-004 | `espflash monitor` with redirected output captures nothing useful. Use `stockbot.ps1 Monitor`. | `serial.log` of 59 bytes, bench of CI run 47281157937, 2026-12-07 |
 | F-005 | The storage partition mount fails because it holds another firmware's leftovers, not our data: blocks 0 and 1 are erased, and a MicroPython filesystem starts at block 33. Formatting only a wholly erased partition refuses scans forever on such a device. | `experiments/002-storage-header.md`, build `fbc6f1f5e8d4`, 2026-12-07 |
 | F-006 | The bench can run unattended over USB: `espflash` flashes and reads flash with `--before usb-reset`, and `stockbot.ps1 Monitor` resets the board, logs it and sends console commands. | `boot.log`, build `fbc6f1f5e8d4`, 2026-12-07 |
+| F-007 | Formatting a partition with no superblock in blocks 0 and 1 gives a mounted queue that stays mounted. | `experiments/002-storage-header.md`, build `c9e53d090a3d`, 2026-12-07 |
+| F-008 | ESP-IDF's LittleFS reports an open file's size as last synced. Checking it before `sync_all` refused every offline scan. | `experiments/003-offline-save.md`, builds `3e5039961036` and `c58b8dc40ee2`, 2026-12-07 |
+| F-009 | At full Wi-Fi power the StickS3 browns out while its 5 V output feeds a decoding U173, mostly while joining Wi-Fi and at restart. Capping transmit power at 11 dBm stops it. | `experiments/004-brownout-supply.md`, `005-brownout-tx-power.md`, 2026-12-07 |
+| F-010 | Offline scans are saved, survive a restart and are delivered after reconnecting. Not yet tried: losing power rather than restarting. | `experiments/003-offline-save.md`, build `71ab637ff400`, 2026-12-07 |
 
 ## Open hypotheses
 
@@ -40,6 +44,13 @@ playing in a loop, which the `cue` telemetry lines would show.
 Fix under test: amplifier off first thing at boot, and on only while a cue plays (`amp_gate.rs`).
 
 Settled by: `experiments/001-amp-noise.md`.
+
+### H-4: the first amplifier clear at boot can fail after an abrupt reset
+
+Three boots logged `amplifier off at boot = false`: two right after a brownout and one after a USB
+reset. Power setup clears the same pin again moments later, so nothing audible is expected.
+
+Settled by: logging the I2C error from that first clear across repeated abrupt resets.
 
 ### H-3: a full diagnostic journal reads back as empty
 
