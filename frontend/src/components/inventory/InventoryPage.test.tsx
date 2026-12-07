@@ -123,7 +123,7 @@ describe('InventoryPage', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/inventory', expect.any(Object));
   });
 
-  it('hides a missing category and keeps the source label out of the controls', async () => {
+  it('hides missing categories and source labels from inventory rows', async () => {
     const pineapple = inventoryItem('pineapple', 'Crushed Pineapple', 'undefined', false);
     pineapple.item.product.externalSource = 'openfoodfacts';
     const fetchMock = vi.fn(() => Promise.resolve(jsonResponse([
@@ -147,8 +147,7 @@ describe('InventoryPage', () => {
     const milkArticle = articleNamed('Evaporated milk');
     expect(pineappleArticle).toBeDefined();
     expect(milkArticle).toBeDefined();
-    const source = within(pineappleArticle as HTMLElement).getByText('Open Food Facts');
-    expect(source.closest('a, button')).toBeNull();
+    expect(within(pineappleArticle as HTMLElement).queryByText('Open Food Facts')).not.toBeInTheDocument();
     expect(within(milkArticle as HTMLElement).queryByText('Open Food Facts')).not.toBeInTheDocument();
   });
 

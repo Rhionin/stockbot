@@ -2,7 +2,6 @@ import { memo, useRef } from 'react';
 import { Badge, Checkbox, Menu, MenuDivider, MenuItem } from '@stockbot/ui/primitives';
 import { RowMenuButton } from './RowMenuButton';
 import type { GroupSuggestion, InventoryItem } from '@stockbot/shared/types';
-import { ProvenanceBadge } from '../product/ProvenanceBadge';
 import { visibleCategory } from './inventoryUtils';
 import { ProductPhoto } from './ProductPhoto';
 import { ProductLink } from './ProductLink';
@@ -150,7 +149,6 @@ export const ItemRow = memo(({
             {nearExpiryCount > 0 && <Badge size="sm" color="yellow">{nearExpiryCount} near expiry</Badge>}
             {expiredCount > 0 && <Badge size="sm" color="red">{expiredCount} expired</Badge>}
           </div>
-          <ProvenanceBadge quiet externalSource={item.product.externalSource} />
           {suggestion && (
             <button type="button" className="shelf-suggestion" onClick={onOpenSuggestion} onPointerDown={(event) => event.stopPropagation()}>
               {`suggested group: ${suggestion.title}`}
