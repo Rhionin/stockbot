@@ -154,6 +154,27 @@ fn earlier_boots_are_dropped_only_once_the_server_stores_them() {
 }
 
 #[test]
+fn the_trace_shows_scans_waiting_after_a_reboot() {
+    let mut r = rig();
+    {
+        let mut first = controller!(r);
+        first.begin(0, 1, "");
+        first.on_barcode_line(BARCODE, false, 10_000);
+    }
+    let mut lines = Vec::new();
+    let mut sink = |line: &str| lines.push(line.to_owned());
+    let mut controller = controller!(r);
+    controller.set_trace(&mut sink);
+    controller.begin(0, 2, "");
+    controller.tick(100);
+    drop(controller);
+    assert!(
+        lines.iter().any(|l| l == "{\"t\":\"queue\",\"waiting\":1}"),
+        "{lines:?}"
+    );
+}
+
+#[test]
 fn a_server_that_refuses_diagnostics_still_gets_heartbeats() {
     let mut r = rig();
     r.wifi.borrow_mut().connected = true;

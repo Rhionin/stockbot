@@ -132,6 +132,7 @@ pub struct ScannerController<'a, RS: RingStorage> {
     /// Receives each telemetry line as JSON; the firmware prints it as `TLM {json}`.
     trace: Option<&'a mut dyn FnMut(&str)>,
     traced_screen: String,
+    traced_waiting: Option<usize>,
     station_was_up: bool,
     station_seen_up: bool,
     /// Set when the server refuses a heartbeat that carries diagnostics, so an older server
@@ -205,6 +206,7 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
             min_free_heap: 0,
             trace: None,
             traced_screen: String::new(),
+            traced_waiting: None,
             station_was_up: false,
             station_seen_up: false,
             diagnostics_refused: false,
@@ -303,9 +305,21 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
         }
     }
 
-    /// Traces the screen again even if it has not changed.
+    /// Traces how many scans are waiting to be sent, whenever that changes.
+    fn trace_waiting(&mut self) {
+        let waiting = self.ring.count();
+        if self.traced_waiting != Some(waiting) {
+            self.traced_waiting = Some(waiting);
+            let line = format!("{{\"t\":\"queue\",\"waiting\":{waiting}}}");
+            self.emit(&line);
+        }
+    }
+
+    /// Traces the screen and queue again even if they have not changed.
     pub fn trace_screen(&mut self, now_ms: u64) {
         self.traced_screen.clear();
+        self.traced_waiting = None;
+        self.trace_waiting();
         self.render(now_ms);
     }
 
@@ -1571,7 +1585,10 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
             self.render(now_ms);
         }
 
+        // Both sides of the flush, so a queue that empties at once still shows what it held.
+        self.trace_waiting();
         self.flush_offline_batch(now_ms);
+        self.trace_waiting();
         self.maybe_heartbeat(now_ms);
 
         if now_ms >= self.transient_until_ms {
