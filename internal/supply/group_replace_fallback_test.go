@@ -54,12 +54,12 @@ func stockInAt(daysAfterStart int) time.Time {
 
 func baseMember(productID, name, group string, resolved restock.Resolution, outs ...Withdrawal) Fact {
 	return Fact{
-		Product:  ProductID(productID),
-		Group:    GroupID(group),
-		Name:     name,
-		Rule:     "favor_variety",
-		ItemID:   "item-" + productID,
-		Resolved: resolved,
+		Product:   ProductID(productID),
+		Group:     GroupID(group),
+		Name:      name,
+		Rule:      "favor_variety",
+		ItemID:    "item-" + productID,
+		Resolved:  resolved,
 		StockOuts: outs,
 	}
 }

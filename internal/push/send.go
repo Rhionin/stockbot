@@ -57,8 +57,9 @@ func NewSender(subs *Subscriptions, cfg Config) *Sender {
 // when a batch settles, so a scan already confirmed is not announced again.
 // A batch that was still waiting out its quiet period is armed again from
 // the due time stored for it, so a restart does not drop that alert.
+// The listener stops when ctx ends.
 func Listen(ctx context.Context, scope tenant.Scope, b *events.Broadcaster, sender *Sender, scans scanReader) {
-	if b == nil || sender == nil || !sender.cfg.CanSend() {
+	if b == nil || sender == nil || !sender.cfg.CanSend() || !scope.Valid() {
 		return
 	}
 	msgs, unsub := b.SubscribeAll()
@@ -74,7 +75,7 @@ func Listen(ctx context.Context, scope tenant.Scope, b *events.Broadcaster, send
 			}
 			house, err := tenant.New(id)
 			if err != nil {
-				house = scope
+				return nil
 			}
 			alerts := newAttention(func(notice Notice) {
 				go sender.Notify(context.Background(), house, notice)
@@ -95,13 +96,28 @@ func Listen(ctx context.Context, scope tenant.Scope, b *events.Broadcaster, send
 				alerts.stop()
 			}
 		}()
-		for msg := range msgs {
-			id := msg.HouseholdID
-			if id == "" {
+		for {
+			var msg events.Message
+			var open bool
+			select {
+			case <-ctx.Done():
+				return
+			case msg, open = <-msgs:
+			}
+			if !open {
+				return
+			}
+			if msg.HouseholdID == "" {
 				primary.handle(msg)
 				continue
 			}
-			ensure(id).handle(msg)
+			alerts := ensure(msg.HouseholdID)
+			if alerts == nil {
+				// Sending to any other household would leak this household's scans.
+				log.Printf("scan alerts: dropped an event for an unknown household")
+				continue
+			}
+			alerts.handle(msg)
 		}
 	}()
 }

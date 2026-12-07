@@ -50,26 +50,26 @@ const (
 
 // config holds the optional configuration for NewHandler.
 type config struct {
-	broadcaster      *events.Broadcaster
-	statusFn         func() scanlistener.Status
-	scannerConfig    ScannerConfig
-	registry         *cart.Registry
-	ledger           *cart.Ledger
-	providerEnv      ProviderEnv
-	retailer         shopping.RetailerDealConfig
-	contributor      product.UpstreamContributor
-	scannerMode      *scannerMode
-	deployHookSecret string
-	deployHookPath   string
-	syncToken        string
-	readDB           *sql.DB
-	listCoalescer    *shopping.ListCoalescer
-	push             push.Config
-	sentryTunnel     SentryTunnelConfig
-	streamShutdown   *StreamShutdown
-	stage1svc        *auth.Service
-	site             app.RuntimeConfig
-	gate             *stage1
+	broadcaster                *events.Broadcaster
+	statusFn                   func() scanlistener.Status
+	scannerConfig              ScannerConfig
+	registry                   *cart.Registry
+	ledger                     *cart.Ledger
+	providerEnv                ProviderEnv
+	retailer                   shopping.RetailerDealConfig
+	contributor                product.UpstreamContributor
+	scannerMode                *scannerMode
+	deployHookSecret           string
+	deployHookPath             string
+	syncToken                  string
+	readDB                     *sql.DB
+	listCoalescer              *shopping.ListCoalescer
+	push                       push.Config
+	sentryTunnel               SentryTunnelConfig
+	streamShutdown             *StreamShutdown
+	stage1svc                  *auth.Service
+	site                       app.RuntimeConfig
+	gate                       *stage1
 	krogerAppAfterSaveTestHook func() error
 }
 
@@ -664,14 +664,14 @@ func newAPIMux(
 	}
 	shoppingListExportHandler := &ShoppingListExportHandler{
 		ShoppingList: shoppingList, Coalescer: listCoalescer,
-		Pantry:       pantry,
-		Provisioner:  engine,
-		Ledger:       ledger,
-		Registry:     registry,
-		Connections:  connDir,
-		Credentials:  credentialVault,
-		Env:          envFallback,
-		DB:           db,
+		Pantry:      pantry,
+		Provisioner: engine,
+		Ledger:      ledger,
+		Registry:    registry,
+		Connections: connDir,
+		Credentials: credentialVault,
+		Env:         envFallback,
+		DB:          db,
 	}
 	shoppingDealPutHandler := &ShoppingDealPutHandler{
 		ShoppingList: shoppingList,
@@ -821,7 +821,7 @@ func newAPIMux(
 	// including scans from the headless reader when it shares that broadcaster.
 	if db != nil {
 		if primary, err := auth.PrimaryScope(context.Background(), db); err == nil {
-			push.Listen(context.Background(), primary, broadcaster, push.NewSender(pushSubscriptions, pushCfg), scanQueue)
+			push.Listen(streams.listenContext(), primary, broadcaster, push.NewSender(pushSubscriptions, pushCfg), scanQueue)
 		}
 	}
 

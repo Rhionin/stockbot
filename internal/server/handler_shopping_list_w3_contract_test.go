@@ -22,9 +22,8 @@ import (
 	"github.com/Rhionin/stockbot/internal/inventory"
 	"github.com/Rhionin/stockbot/internal/product"
 	"github.com/Rhionin/stockbot/internal/shopping"
-	"github.com/Rhionin/stockbot/internal/trip"
 	"github.com/Rhionin/stockbot/internal/tenant"
-
+	"github.com/Rhionin/stockbot/internal/trip"
 )
 
 // --- T4 touched line (HTTP) ---
@@ -257,7 +256,9 @@ func TestW3T5PutAwayStockInToPar(t *testing.T) {
 		t.Fatal(err)
 	}
 	created := exchangeJSON(t, handler, http.MethodPost, "/api/scans", `{"barcode":"`+barcode+`","direction":"stock_in","userId":"user-1"}`, http.StatusCreated)
-	var scan struct{ ID string `json:"id"` }
+	var scan struct {
+		ID string `json:"id"`
+	}
 	if err := json.Unmarshal(created, &scan); err != nil {
 		t.Fatal(err)
 	}
@@ -1278,7 +1279,9 @@ func TestW3T34PutAwayPreservesRowKinds(t *testing.T) {
 			t.Fatal(err)
 		}
 		created := exchangeJSON(t, handler, http.MethodPost, "/api/scans", `{"barcode":"`+barcode+`","direction":"stock_in","userId":"user-1"}`, http.StatusCreated)
-		var scan struct{ ID string `json:"id"` }
+		var scan struct {
+			ID string `json:"id"`
+		}
 		_ = json.Unmarshal(created, &scan)
 		env.Refresher.Wait()
 		exchangeJSON(t, handler, http.MethodPost, "/api/scans/"+scan.ID+"/commit", ``, http.StatusOK)
@@ -1356,7 +1359,9 @@ func TestW3T34PutAwayPreservesRowKinds(t *testing.T) {
 			t.Fatal(err)
 		}
 		created := exchangeJSON(t, handler, http.MethodPost, "/api/scans", `{"barcode":"`+barcode+`","direction":"stock_in","userId":"user-1"}`, http.StatusCreated)
-		var scan struct{ ID string `json:"id"` }
+		var scan struct {
+			ID string `json:"id"`
+		}
 		_ = json.Unmarshal(created, &scan)
 		env.Refresher.Wait()
 		exchangeJSON(t, handler, http.MethodPost, "/api/scans/"+scan.ID+"/commit", ``, http.StatusOK)
@@ -1418,7 +1423,9 @@ func TestW3T34PutAwayPreservesRowKinds(t *testing.T) {
 			t.Fatal(err)
 		}
 		created := exchangeJSON(t, handler, http.MethodPost, "/api/scans", `{"barcode":"`+barcode+`","direction":"stock_in","userId":"user-1"}`, http.StatusCreated)
-		var scan struct{ ID string `json:"id"` }
+		var scan struct {
+			ID string `json:"id"`
+		}
 		_ = json.Unmarshal(created, &scan)
 		env.Refresher.Wait()
 		exchangeJSON(t, handler, http.MethodPost, "/api/scans/"+scan.ID+"/commit", ``, http.StatusOK)
@@ -1888,19 +1895,19 @@ func TestW3T26AttentionRowKeysResolve(t *testing.T) {
 		scope.HouseholdID(), tripSeq, scope.HouseholdID(), tripSeq)
 	seedCartLineFailedSend(t, env.DB, scope.HouseholdID(), "item-571-attn", "api_error")
 	seedCartLineFailedSend(t, env.DB, scope.HouseholdID(), "item-571-attn-b", "store_sign_in")
-		body := exchangeStatusJSON(t, handler, "/api/shopping-list?status=1&provider=kroger")
-		var doc struct {
-			Items           []map[string]any `json:"items"`
-			OffList         []map[string]any `json:"offList"`
-			AttentionGroups []struct {
-				Count   int      `json:"count"`
-				RowKeys []string `json:"rowKeys"`
-			} `json:"attentionGroups"`
-		}
-		if err := json.Unmarshal(body, &doc); err != nil {
-			t.Fatal(err)
-		}
-		keys := map[string]struct{}{}
+	body := exchangeStatusJSON(t, handler, "/api/shopping-list?status=1&provider=kroger")
+	var doc struct {
+		Items           []map[string]any `json:"items"`
+		OffList         []map[string]any `json:"offList"`
+		AttentionGroups []struct {
+			Count   int      `json:"count"`
+			RowKeys []string `json:"rowKeys"`
+		} `json:"attentionGroups"`
+	}
+	if err := json.Unmarshal(body, &doc); err != nil {
+		t.Fatal(err)
+	}
+	keys := map[string]struct{}{}
 	for _, row := range doc.Items {
 		if lk, ok := row["lineKey"].(string); ok {
 			keys[lk] = struct{}{}
@@ -2137,7 +2144,9 @@ func TestW3T31BatchScanCommitEnqueuesCoalescer(t *testing.T) {
 	}
 	b1 := exchangeJSON(t, handler, http.MethodPost, "/api/scans", `{"barcode":"571310000032","direction":"stock_out","userId":"user-1"}`, http.StatusCreated)
 	b2 := exchangeJSON(t, handler, http.MethodPost, "/api/scans", `{"barcode":"571310000032","direction":"stock_out","userId":"user-1"}`, http.StatusCreated)
-	var c1, c2 struct{ ID string `json:"id"` }
+	var c1, c2 struct {
+		ID string `json:"id"`
+	}
 	_ = json.Unmarshal(b1, &c1)
 	_ = json.Unmarshal(b2, &c2)
 	env.Refresher.Wait()

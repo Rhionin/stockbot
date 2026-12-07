@@ -118,22 +118,6 @@ func (s *stage1) account(w http.ResponseWriter, r *http.Request) (auth.Principal
 	return p, true
 }
 
-func (s *stage1) people(w http.ResponseWriter, r *http.Request) (auth.Principal, bool) {
-	if s.unavailable(w) {
-		return auth.Principal{}, false
-	}
-	p, ok := auth.PrincipalFrom(r.Context())
-	if !ok || p.Kind != "account" {
-		writeStage1(w, unauthorizedSentinel())
-		return auth.Principal{}, false
-	}
-	if p.Kind == "account" && p.UserID == "" {
-		writeStage1(w, unauthorizedSentinel())
-		return auth.Principal{}, false
-	}
-	return p, true
-}
-
 func readStage1(w http.ResponseWriter, r *http.Request, dst any) bool {
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 	if err := json.NewDecoder(r.Body).Decode(dst); err != nil {
@@ -553,7 +537,7 @@ func (s *stage1) serveResetLink(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *stage1) serveSettings(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.people(w, r)
+	p, ok := s.account(w, r)
 	if !ok {
 		return
 	}
@@ -1197,15 +1181,15 @@ func printableScan(value string) bool {
 }
 
 type heartbeatBody struct {
-	Version      string `json:"version"`
-	BootID       string `json:"bootId"`
-	UptimeS      int    `json:"uptimeS"`
-	Queued       int    `json:"queued"`
-	DroppedCount int    `json:"droppedCount"`
-	ClockSynced  bool   `json:"clockSynced"`
-	Rollback     bool   `json:"rollback"`
-	BatteryPct   *int   `json:"batteryPct"`
-	Charging     *bool  `json:"charging"`
+	Version      string                       `json:"version"`
+	BootID       string                       `json:"bootId"`
+	UptimeS      int                          `json:"uptimeS"`
+	Queued       int                          `json:"queued"`
+	DroppedCount int                          `json:"droppedCount"`
+	ClockSynced  bool                         `json:"clockSynced"`
+	Rollback     bool                         `json:"rollback"`
+	BatteryPct   *int                         `json:"batteryPct"`
+	Charging     *bool                        `json:"charging"`
 	Diagnostics  []auth.DeviceDiagnosticInput `json:"diagnostics"`
 }
 

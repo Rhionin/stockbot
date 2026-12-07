@@ -153,8 +153,8 @@ func Test835MoveCorrectionAdditiveFields(t *testing.T) {
 func Test835ForeignMoveCorrectionReturnsNotFound(t *testing.T) {
 	fx := newTwoHouseholds(t)
 	const (
-		moveID   = "move-alder-835-b3"
-		itemID   = "item-alder-835-b3"
+		moveID = "move-alder-835-b3"
+		itemID = "item-alder-835-b3"
 	)
 	seed835HouseholdItemPage(t, fx, fx.Alder, itemID, "group-alder-835-b3", moveID)
 	seed835HouseholdItemPage(t, fx, fx.Birch, "item-birch-835-b3", "group-birch-835-b3", "move-birch-835-b3")
@@ -249,18 +249,18 @@ func householdRequestStatus(t *testing.T, fx *twoHouseholds, h fixtureHousehold,
 }
 
 type stockMoveRow struct {
-	ID           string
-	ItemID       string
-	ProductID    string
-	Direction    string
-	Quantity     int
-	At           string
-	Source       string
-	ScanEntryID  string
-	Tracked      int
-	Unshelved    int
-	HouseholdID  string
-	CreatedAt    string
+	ID          string
+	ItemID      string
+	ProductID   string
+	Direction   string
+	Quantity    int
+	At          string
+	Source      string
+	ScanEntryID string
+	Tracked     int
+	Unshelved   int
+	HouseholdID string
+	CreatedAt   string
 }
 
 func loadStockMoveRow(t *testing.T, db *sql.DB, moveID, householdID string) (stockMoveRow, bool) {

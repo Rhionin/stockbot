@@ -197,7 +197,9 @@ func setupOnDB(t *testing.T, db *sql.DB, contributor product.UpstreamContributor
 	}
 
 	registry := cart.NewRegistry()
-	opts := []Option{WithCartRegistry(registry, cart.NewLedger(db))}
+	streams := NewStreamShutdown()
+	t.Cleanup(streams.Stop)
+	opts := []Option{WithStreamShutdown(streams), WithCartRegistry(registry, cart.NewLedger(db))}
 	if contributor != nil {
 		opts = append(opts, WithContributor(contributor))
 	}

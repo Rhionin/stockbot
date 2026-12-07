@@ -268,7 +268,9 @@ func handlerFromEnv(env testEnv) http.Handler {
 	if registry == nil {
 		registry = cart.NewRegistry()
 	}
-	opts := []Option{WithCartRegistry(registry, cart.NewLedger(env.DB))}
+	streams := NewStreamShutdown()
+	env.T.Cleanup(streams.Stop)
+	opts := []Option{WithStreamShutdown(streams), WithCartRegistry(registry, cart.NewLedger(env.DB))}
 	if env.Contributor != nil {
 		opts = append(opts, WithContributor(env.Contributor))
 	}

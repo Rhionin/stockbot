@@ -13,6 +13,7 @@ import (
 
 	"github.com/Rhionin/stockbot/internal/app"
 	"github.com/Rhionin/stockbot/internal/auth"
+	"github.com/Rhionin/stockbot/internal/events"
 	"github.com/Rhionin/stockbot/internal/push"
 	webpush "github.com/SherClockHolmes/webpush-go"
 )
@@ -280,6 +281,28 @@ func TestPushUnrecognizedScan(t *testing.T) {
 	}
 	if got[0]["url"] != "/?scanAlert=stock_in" {
 		t.Fatalf("url = %q", got[0]["url"])
+	}
+}
+
+func TestPushListenerStopsWithTheServer(t *testing.T) {
+	cfg := testPushConfig(t, func(context.Context, push.Subscription, []byte) (int, error) {
+		return http.StatusCreated, nil
+	})
+	b := events.NewBroadcaster()
+	streams := NewStreamShutdown()
+	before := b.SubscriberCount()
+	setupOnDB(t, setupTestDB(t), nil, WithBroadcaster(b), WithPush(cfg), WithStreamShutdown(streams))
+	listening := b.SubscriberCount()
+	if listening <= before {
+		t.Fatalf("subscribers = %d after the handler started, want more than %d", listening, before)
+	}
+	streams.Stop()
+	deadline := time.Now().Add(2 * time.Second)
+	for b.SubscriberCount() >= listening && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if got := b.SubscriberCount(); got != listening-1 {
+		t.Fatalf("subscribers after shutdown = %d, want %d", got, listening-1)
 	}
 }
 

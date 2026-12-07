@@ -78,13 +78,13 @@ func extractReceiptParserFromScript(t *testing.T) string {
 }
 
 type parsedReceipt struct {
-	ResultSource      string
-	CiphertextSHA256  string
-	CiphertextSize    string
-	ManifestKey       string
-	ToolVersion       string
-	ObjectKey         string
-	ErrorClass        string
+	ResultSource     string
+	CiphertextSHA256 string
+	CiphertextSize   string
+	ManifestKey      string
+	ToolVersion      string
+	ObjectKey        string
+	ErrorClass       string
 }
 
 func parseStdoutWithWrapperParser(t *testing.T, parserSrc, stdoutPath, stderrPath string) parsedReceipt {

@@ -36,6 +36,15 @@ func (s *StreamShutdown) Stop() {
 	s.cancel()
 }
 
+// listenContext is for background listeners that live as long as the server.
+// Without a StreamShutdown they run until the process exits.
+func (s *StreamShutdown) listenContext() context.Context {
+	if s == nil || s.ctx == nil {
+		return context.Background()
+	}
+	return s.ctx
+}
+
 // Context is cancelled when parent ends or Stop runs.
 func (s *StreamShutdown) Context(parent context.Context) context.Context {
 	if s == nil || parent == nil {

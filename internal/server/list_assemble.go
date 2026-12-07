@@ -9,9 +9,9 @@ import (
 
 	"github.com/Rhionin/stockbot/internal/attention"
 	"github.com/Rhionin/stockbot/internal/cart"
-	"github.com/Rhionin/stockbot/internal/inventory"
 	"github.com/Rhionin/stockbot/internal/cart/appcred"
 	"github.com/Rhionin/stockbot/internal/changes"
+	"github.com/Rhionin/stockbot/internal/inventory"
 	"github.com/Rhionin/stockbot/internal/product"
 	"github.com/Rhionin/stockbot/internal/shopping"
 	"github.com/Rhionin/stockbot/internal/store"
@@ -433,7 +433,6 @@ func batchActiveSkips(ctx context.Context, db *sql.DB, scope tenant.Scope) (map[
 	return out, rows.Err()
 }
 
-
 func unpurchasedStagedMaps(rows []shopping.ShoppingListItem) (map[string]attention.StagedRow, map[string]int) {
 	byItem := map[string]attention.StagedRow{}
 	byKey := map[string]int{}
@@ -787,7 +786,7 @@ func offListRow(key, name string, pv supply.LinePlanView, ch shopping.LineChange
 	row := OffListRowResponse{
 		ID: key, Name: name, OffListReason: offListReason, Sent: sent,
 		CanSendToCart: false, NeedsAttention: wireNeedsAttention(na),
-		StoreID:       effectiveStoreID(lineCtx, shopping.ShoppingListItem{ItemID: pv.ItemID}, pv.ProductID),
+		StoreID: effectiveStoreID(lineCtx, shopping.ShoppingListItem{ItemID: pv.ItemID}, pv.ProductID),
 	}
 	if pv.ItemID != "" {
 		row.ItemID = pv.ItemID

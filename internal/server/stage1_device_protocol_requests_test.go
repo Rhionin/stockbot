@@ -39,11 +39,11 @@ type deviceProtocolSnap struct {
 }
 
 type deviceProtocolDeviceSnap struct {
-	Queued    int
-	LastSeen  string
-	BootID    string
-	HubVer    string
-	Battery   sql.NullInt64
+	Queued   int
+	LastSeen string
+	BootID   string
+	HubVer   string
+	Battery  sql.NullInt64
 }
 
 func loadDeviceProtocolRequestVectors(t *testing.T) []deviceProtocolRequestVector {
@@ -155,7 +155,7 @@ func deviceProtocolPairedScanner(t *testing.T, c *stage1Caller) (token, deviceID
 	}
 	done := c.anon(http.MethodPost, "/api/devices/pair/complete", map[string]any{
 		"code": issued.Code, "label": "protocol-fixture",
-		"hub":  map[string]string{"kind": "esp32_scanner", "version": "1.0.0", "bootId": "boot-fixture"},
+		"hub": map[string]string{"kind": "esp32_scanner", "version": "1.0.0", "bootId": "boot-fixture"},
 	}, app.EntryPublic)
 	if done.Code != http.StatusCreated {
 		t.Fatalf("pair complete %d %s", done.Code, done.Body.String())
@@ -198,9 +198,9 @@ func assertDeviceProtocolScanEffect(t *testing.T, db *sql.DB, house, deviceID st
 		Barcode string `json:"barcode"`
 	}
 	var req struct {
-		ID    string     `json:"id"`
-		Barcode string `json:"barcode"`
-		Scans []scanItem `json:"scans"`
+		ID      string     `json:"id"`
+		Barcode string     `json:"barcode"`
+		Scans   []scanItem `json:"scans"`
 	}
 	if err := json.Unmarshal([]byte(body), &req); err != nil {
 		t.Fatal(err)

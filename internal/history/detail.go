@@ -19,7 +19,7 @@ type View struct {
 	OnHand    int    `json:"onHand"`
 	Shelved   *bool  `json:"shelved,omitempty"`
 	Pace      Pace   `json:"pace"`
-	Moves     []Move  `json:"moves"`
+	Moves     []Move `json:"moves"`
 }
 
 // Move is one stock in or stock out on the trail.
