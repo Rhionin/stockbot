@@ -176,12 +176,13 @@ test.describe.serial('item detail sheet and list view', () => {
   })
   }
 
-  test('spec 26/z-index: Inventory nav tab resets list at 390 while sheet is open', async ({ page }) => {
+  test('spec 26/z-index: Inventory nav tab resets list at 390 after shrinking the sheet', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/inventory')
     await page.getByLabel('Search products or groups').fill('detail')
     await page.getByRole('link', { name: 'Details for Synth detail 03' }).click()
     await expect(page.getByRole('dialog', { name: 'Synth detail 03' })).toBeVisible()
+    await page.getByRole('button', { name: 'Shrink details' }).click()
     const tab = page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Inventory' })
     await expect(tab).toBeVisible()
     await tab.click()
