@@ -543,6 +543,7 @@ a[data-product-link]:not([aria-label^='Photo of ']) {
 }
 
 .item-detail-organize-block {
+  min-height: 44px;
   display: flex;
   flex-direction: column;
   gap: var(--stock-spacing-xs);

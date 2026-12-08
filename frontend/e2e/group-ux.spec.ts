@@ -68,7 +68,7 @@ test('add an inventory item to a group, and open a group just created', async ({
   await expect(addSheet.getByRole('button', { name: /Barley drinks/ })).toBeVisible()
   await addSheet.getByRole('button', { name: /Sesame snacks/ }).click()
   await expect(addSheet).toBeHidden()
-  await expect(crackersPane.getByText('Part of the Sesame snacks group.')).toBeVisible()
+  await expect(crackersPane.getByText('Sesame snacks', { exact: true })).toBeVisible()
   await crackersPane.getByRole('button', { name: 'Close' }).click()
   await expect(crackersPane).toBeHidden()
   await expect(page.getByRole('heading', { name: 'Rice crackers' })).toHaveCount(0)
@@ -86,7 +86,7 @@ test('add an inventory item to a group, and open a group just created', async ({
   await expect(moveSheet.getByRole('button', { name: /Sesame snacks/ })).toHaveCount(0)
   await moveSheet.getByRole('button', { name: /Barley drinks/ }).click()
   await expect(moveSheet).toBeHidden()
-  await expect(crackersPane.getByText('Part of the Barley drinks group.')).toBeVisible()
+  await expect(crackersPane.getByText('Barley drinks', { exact: true })).toBeVisible()
   await crackersPane.getByRole('button', { name: 'Close' }).click()
   await expect(sesameCard.getByText('Rice crackers')).toHaveCount(0)
 

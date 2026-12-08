@@ -894,20 +894,43 @@
   font: inherit;
   font-weight: 650;
   cursor: pointer;
-  color: var(--stock-primary-color, var(--stock-full));
+  color: var(--bin-link, var(--stock-color-anchor));
+}
+
+.stock-math-edit,
+.stock-math-link {
+  /* A 44px touch target around a smaller visible chip. */
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  margin-block: -12px;
 }
 
 .stock-math-edit {
-  padding: 2px 8px;
-  border: 1.5px dashed currentColor;
-  border-radius: 6px;
+  padding: 0 8px;
   white-space: nowrap;
 }
 
+.stock-math-edit::after,
+.stock-math-link.stock-change::after {
+  content: '';
+  position: absolute;
+  inset: 10px 0;
+  border: 1.5px dashed currentColor;
+  border-radius: 6px;
+  pointer-events: none;
+}
+
 .stock-math-edit.is-plain {
-  border-color: transparent;
   color: var(--bin-ink);
   cursor: default;
+}
+
+.stock-math-edit.is-plain::after {
+  border-color: transparent;
 }
 
 .stock-math-link {
@@ -919,9 +942,7 @@
 .stock-math-link.stock-change {
   align-self: flex-start;
   text-decoration: none;
-  border: 1.5px dashed currentColor;
-  border-radius: 6px;
-  padding: 2px 8px;
+  padding: 0 8px;
 }
 
 .stock-math-edit:focus-visible,
