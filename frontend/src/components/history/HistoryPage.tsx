@@ -1,41 +1,30 @@
-import { useCallback, useContext, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useListView, useRememberedHostState } from '../inventory/listViewContext';
+import { Disclosure } from '../inventory/Disclosure';
 import { ProductLink } from '../inventory/ProductLink';
-import { PaneContext, usePaneSequence } from '../inventory/paneContext';
+import { usePaneSequence } from '../inventory/paneContext';
+import { Alert, Anchor, Button, Loader, Stack } from '@stockbot/ui/primitives';
+import { getGroupHistory, getItemHistory } from '../../api/client';
+import type { HistoryView } from '@stockbot/shared/types';
 import {
-  ActionIcon, Alert, Anchor, Button, Collapse, Group, Loader, Menu, MenuItem, Modal, NumberInput, Stack,
-} from '@stockbot/ui/primitives';
-import { getGroupHistory, getItemHistory, setMoveQuantity, undoMove } from '../../api/client';
-import { pairStockInMoveId, pairUndoCopy, pairUndoHideLine, quantityLocked } from '@stockbot/shared/contract';
-import type { HistoryMove, HistoryView } from '@stockbot/shared/types';
-import {
-  daysLeftLabel, deltaName, deltaText, formatMoveWhen, formatPaceNumber, moveTitle, onHandLabel, quantityPrompt, trendLabel, undoCopy,
+  daysLeftLabel, deltaName, deltaText, formatMoveWhen, formatPaceNumber, moveTitle, onHandLabel, trendLabel,
 } from './format';
-import { usePairHideLine } from './pairUndoPreview';
+import { useMoveCorrection } from './MoveCorrection';
 import '../groups/groups.css';
 import { inlineFailure } from '@stockbot/shared/contract';
 import './history.css';
 
-type Filter = 'recent' | 'in' | 'out';
+/** The item history read returns at most this many moves, newest first. */
+export const ITEM_HISTORY_LIMIT = 40;
 
-const grow = { flex: 1 };
+type Filter = 'recent' | 'in' | 'out';
 
 const filters: { id: Filter; label: string }[] = [
   { id: 'recent', label: 'Recent' },
   { id: 'in', label: 'Stocked in' },
   { id: 'out', label: 'Used' },
 ];
-
-function KebabIcon() {
-  return (
-    <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-      <circle cx="8" cy="3.1" r="1.35" fill="currentColor" />
-      <circle cx="8" cy="8" r="1.35" fill="currentColor" />
-      <circle cx="8" cy="12.9" r="1.35" fill="currentColor" />
-    </svg>
-  );
-}
 
 function Sparkline({ values }: { values: number[] }) {
   if (values.length < 2 || values.every((value) => value === 0)) return null;
@@ -53,6 +42,14 @@ function Sparkline({ values }: { values: number[] }) {
       <polyline points={points} />
     </svg>
   );
+}
+
+/** One plain line for the collapsed usage-pace summary in the item pane. */
+function paceSummary(view: HistoryView): string {
+  if (view.pace.known && view.pace.daysBetweenUses !== undefined) {
+    return `About ${formatPaceNumber(view.pace.daysBetweenUses)} days between uses`;
+  }
+  return 'Not known yet';
 }
 
 function PaceBlock({ view }: { view: HistoryView }) {
@@ -81,8 +78,12 @@ function PaceBlock({ view }: { view: HistoryView }) {
   );
 }
 
-export function HistoryPage({ inlineItemId, onChanged }: { inlineItemId?: string; onChanged?: () => void } = {}) {
-  const pane = useContext(PaneContext);
+export function HistoryPage({ inlineItemId, onChanged, revision = 0 }: {
+  inlineItemId?: string;
+  onChanged?: () => void;
+  /** Bump to reload, such as after Stock in or Stock out in the pane. */
+  revision?: number;
+} = {}) {
   const listView = useListView();
   const { itemId, groupId } = useParams();
   const subjectId = inlineItemId ?? itemId ?? groupId ?? '';
@@ -91,10 +92,6 @@ export function HistoryPage({ inlineItemId, onChanged }: { inlineItemId?: string
   const [filter, setFilter] = useRememberedHostState<Filter>(`group-history:${subjectId}:filter`, 'recent', grouped);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [editing, setEditing] = useState<HistoryMove | null>(null);
-  const [quantity, setQuantity] = useState('1');
-  const [undoing, setUndoing] = useState<HistoryMove | null>(null);
-  const [pending, setPending] = useState(false);
   const [visibleCount, setVisibleCount] = useState(5);
 
   const load = useCallback(async () => {
@@ -111,7 +108,7 @@ export function HistoryPage({ inlineItemId, onChanged }: { inlineItemId?: string
 
   useEffect(() => {
     void Promise.resolve().then(load);
-  }, [load]);
+  }, [load, revision]);
 
   useEffect(() => {
     if (inlineItemId !== undefined) return undefined;
@@ -125,56 +122,17 @@ export function HistoryPage({ inlineItemId, onChanged }: { inlineItemId?: string
   usePaneSequence(shown.map((move) => ({ itemId: move.itemId, name: move.productName })),
     orderedMoves.flatMap((move) => move.itemId ? [move.itemId] : []), !loading && view !== null, grouped);
   const now = new Date();
-  const inlinePane = inlineItemId !== undefined && pane !== null;
-  const editingVisible = editing !== null && (!inlinePane || pane.state?.overlay === 'history-edit');
-  const undoingVisible = undoing !== null && (!inlinePane || pane.state?.overlay === 'history-undo');
-  const closeEditing = () => { setEditing(null); if (inlinePane && pane.state?.overlay === 'history-edit') pane.close(); };
-  const closeUndoing = () => { setUndoing(null); if (inlinePane && pane.state?.overlay === 'history-undo') pane.close(); };
-
-  const saveQuantity = async () => {
-    if (!editing) return;
-    const next = Number(quantity);
-    if (!Number.isInteger(next) || next < 1) {
-      setError('Quantity has to be at least 1. Undo the move to remove it.');
-      return;
-    }
-    setPending(true);
-    setError('');
-    try {
-      await setMoveQuantity(editing.id, next);
-      closeEditing();
+  const inline = inlineItemId !== undefined;
+  const correction = useMoveCorrection({
+    moves: orderedMoves,
+    paneOverlay: inline,
+    onCorrected: async () => {
       await load();
       onChanged?.();
-    } catch (requestError) {
-      setError(inlineFailure(requestError, 'Unable to change that quantity.') ?? '');
-    } finally {
-      setPending(false);
-    }
-  };
-
-  const confirmUndo = async () => {
-    if (!undoing) return;
-    setPending(true);
-    setError('');
-    try {
-      await undoMove(undoing.id);
-      closeUndoing();
-      await load();
-      onChanged?.();
-    } catch (requestError) {
-      setError(inlineFailure(requestError, 'Unable to undo that move.') ?? '');
-    } finally {
-      setPending(false);
-    }
-  };
-
-  const pair = undoing !== null && quantityLocked(undoing, view?.moves ?? []);
-  const stockInMoveId = pair && undoing !== null ? pairStockInMoveId(undoing, view?.moves ?? []) : '';
-  const hideLine = usePairHideLine(stockInMoveId);
-  const pairCopy = pair && undoing !== null
-    ? pairUndoCopy(undoing.productName, hideLine ? true : undefined)
-    : null;
-  const undo = undoing !== null && !pair ? undoCopy(undoing.direction, undoing.quantity) : null;
+    },
+  });
+  const visible = inline ? shown.slice(0, visibleCount) : shown;
+  const atLimit = inline && orderedMoves.length >= ITEM_HISTORY_LIMIT && visible.length === shown.length;
 
   return (
     <Stack webHook="bin-page history-page" gap="md">
@@ -182,14 +140,14 @@ export function HistoryPage({ inlineItemId, onChanged }: { inlineItemId?: string
         {grouped ? 'Group' : 'Inventory'}
       </Anchor>}
       {loading && <Loader aria-label="Loading history" />}
-      {error !== '' && editing === null && undoing === null && <Alert color="red">{error}</Alert>}
+      {error !== '' && <Alert color="red">{error}</Alert>}
       {view && (
         <>
           {inlineItemId === undefined && <div className="history-heading">
             <h1 className="history-name">{view.name}</h1>
             {view.detail && <p className="history-detail">{view.detail}</p>}
           </div>}
-          <PaceBlock view={view} />
+          {!inline && <PaceBlock view={view} />}
           <div className="history-filters" role="group" aria-label="Which moves to show">
             {filters.map((item) => (
               <button
@@ -213,7 +171,7 @@ export function HistoryPage({ inlineItemId, onChanged }: { inlineItemId?: string
           )}
           {shown.length > 0 && (
             <ol className="history-trail">
-              {(inlineItemId === undefined ? shown : shown.slice(0, visibleCount)).map((move) => {
+              {visible.map((move) => {
                 const when = formatMoveWhen(new Date(move.at), now, move.source);
                 const title = moveTitle(move.direction, move.quantity);
                 return (
@@ -229,83 +187,29 @@ export function HistoryPage({ inlineItemId, onChanged }: { inlineItemId?: string
                     >
                       {deltaText(move.direction, move.quantity)}
                     </span>
-                    <Menu
-                        position="bottom-end"
-                        target={(props) => (
-                          <ActionIcon {...props} variant="subtle" size={44} webHook="history-menu" aria-label={`Actions for ${title}, ${when}`}>
-                            <KebabIcon />
-                          </ActionIcon>
-                        )}
-                      >
-                        {!quantityLocked(move, view.moves) && (
-                          <MenuItem onPress={() => { setQuantity(String(move.quantity)); setError(''); setEditing(move); if (inlinePane) pane.openChild('history-edit'); }}>
-                            Change quantity
-                          </MenuItem>
-                        )}
-                        <MenuItem onPress={() => { setError(''); setUndoing(move); if (inlinePane) pane.openChild('history-undo'); }}>
-                          {move.direction === 'in' ? 'Undo this stock in' : 'Undo this use'}
-                        </MenuItem>
-                                          </Menu>
+                    {correction.menu(move, `Actions for ${title}, ${when}`)}
                   </li>
                 );
               })}
             </ol>
           )}
-          {inlineItemId !== undefined && shown.length > visibleCount && (
+          {inline && shown.length > visibleCount && (
             <Button variant="default" onPress={() => setVisibleCount((count) => count + 5)}>Show more</Button>
+          )}
+          {atLimit && (
+            <p className="history-empty">
+              {`Showing the latest ${ITEM_HISTORY_LIMIT} movements. Older ones are on the `}
+              <Anchor to="/history">History page</Anchor>.
+            </p>
+          )}
+          {inline && (
+            <Disclosure title="Usage pace" summary={paceSummary(view)} className="history-pace-disclosure">
+              <PaceBlock view={view} />
+            </Disclosure>
           )}
         </>
       )}
-      <Modal
-        opened={editingVisible}
-        onClose={() => { if (!pending) closeEditing(); }}
-        title="Change quantity"
-      >
-        {editing && (
-          <Stack gap="sm">
-            <NumberInput
-              inputWebHook="history-quantity"
-              min={1}
-              max={999}
-              allowDecimal={false}
-              hideControls
-              clampBehavior="none"
-              label={quantityPrompt(editing.direction)}
-              value={quantity}
-              onChange={(value) => setQuantity(String(value))}
-            />
-            {error !== '' && <Alert color="red">{error}</Alert>}
-            <Button loading={pending} onPress={() => void saveQuantity()}>Save quantity</Button>
-          </Stack>
-        )}
-      </Modal>
-      <Modal
-        opened={undoingVisible}
-        onClose={() => { if (!pending) closeUndoing(); }}
-        title={pairCopy?.title ?? undo?.title ?? 'Undo this move?'}
-      >
-        {(pairCopy ?? undo) && (
-          <Stack gap="sm">
-            <p className="history-empty">{(pairCopy ?? undo)?.body}</p>
-            <Collapse
-              expanded={pairCopy !== null && pairCopy.hideLine !== ''}
-            >
-              {undoing !== null && pair && (
-                <p className="history-empty">{pairUndoHideLine(undoing.productName)}</p>
-              )}
-            </Collapse>
-            {error !== '' && <Alert color="red">{error}</Alert>}
-            <Group gap="sm" wrap="nowrap">
-              <Button variant="default" disabled={pending} style={grow} onPress={closeUndoing}>
-                {pairCopy?.cancel ?? 'Keep it'}
-              </Button>
-              <Button color="red" loading={pending} style={grow} onPress={() => void confirmUndo()}>
-                {(pairCopy ?? undo)?.confirm}
-              </Button>
-            </Group>
-          </Stack>
-        )}
-      </Modal>
+      {correction.dialogs}
     </Stack>
   );
 }

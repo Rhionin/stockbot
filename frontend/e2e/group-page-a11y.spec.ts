@@ -44,12 +44,12 @@ function contrast(foreground: string, background: string) {
   return (hi + 0.05) / (lo + 0.05)
 }
 
-async function expectListColors(page: Page, scheme: 'light' | 'dark') {
+async function expectListColors(page: Page) {
   const row = page.locator('.shelf-row').first()
   const sample = await row.evaluate((el) => {
     const name = el.querySelector('.shelf-name')
-    const meta = el.querySelector('.shelf-meta')
-    const meter = el.querySelector('.shelf-meter')
+    const meta = el.querySelector('.shelf-note')
+    const quantity = el.querySelector('.shelf-qty')
     const input = document.querySelector("[data-ui~='bin-page'] input")
     const walk = (start: Element | null) => {
       let node = start
@@ -66,7 +66,7 @@ async function expectListColors(page: Page, scheme: 'light' | 'dark') {
       color: name ? getComputedStyle(name).color : '',
       background,
       summary: meta ? getComputedStyle(meta).color : '',
-      well: meter ? getComputedStyle(meter).backgroundColor : '',
+      quantity: quantity ? getComputedStyle(quantity).color : '',
       placeholder: input ? getComputedStyle(input, '::placeholder').color : '',
       field: input ? getComputedStyle(input).backgroundColor : '',
       border: input ? getComputedStyle(input).borderTopColor : '',
@@ -74,15 +74,9 @@ async function expectListColors(page: Page, scheme: 'light' | 'dark') {
   })
   expect(contrast(sample.color, sample.background), JSON.stringify(sample)).toBeGreaterThanOrEqual(4.5)
   expect(contrast(sample.summary, sample.background), JSON.stringify(sample)).toBeGreaterThanOrEqual(4.5)
+  expect(contrast(sample.quantity, sample.background), JSON.stringify(sample)).toBeGreaterThanOrEqual(4.5)
   expect(contrast(sample.placeholder, sample.field), JSON.stringify(sample)).toBeGreaterThanOrEqual(4.5)
   expect(contrast(sample.border, sample.field), JSON.stringify(sample)).toBeGreaterThanOrEqual(3)
-  const well = channels(sample.well)
-  if (scheme === 'light') {
-    expect(well[0], JSON.stringify(sample)).toBeGreaterThan(220)
-  } else {
-    expect(well[0], JSON.stringify(sample)).toBeGreaterThan(30)
-    expect(well[0], JSON.stringify(sample)).toBeLessThan(70)
-  }
   await expectClean(page)
 }
 
@@ -183,13 +177,14 @@ test('group page meets axe in light and dark', async ({ page, request }) => {
   await expect(page.getByRole('heading', { name: 'Inventory' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Groups', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('textbox', { name: 'Search products or groups' })).toBeVisible()
+  await expect(page.locator('.shelf-list')).toHaveAttribute('aria-busy', 'false')
   await expectClean(page)
-  await expectListColors(page, 'light')
+  await expectListColors(page)
 
   await setScheme(page, 'dark')
   await expect(page.getByRole('heading', { name: 'Inventory' })).toBeVisible()
   await expectClean(page)
-  await expectListColors(page, 'dark')
+  await expectListColors(page)
 
   const bran = await createProduct(request, {
     name: 'Axe bran muffin', category: 'Baking', unitOfMeasure: 'box', netAmount: 16, netUnit: 'oz',

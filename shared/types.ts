@@ -158,6 +158,9 @@ export interface ItemInstance {
   createdAt: string;
 }
 
+/** A manual stock-in: the new unit plus the history move to undo it. */
+export type StockInResult = ItemInstance & { moveId?: string };
+
 export type ExpiryStatus = 'ok' | 'near_expiry' | 'expired';
 
 export type ItemInstanceWithStatus = ItemInstance & { expiryStatus: ExpiryStatus };

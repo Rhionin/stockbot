@@ -186,7 +186,7 @@ func TestAppFacingErrorCodes(t *testing.T) {
 
 	t.Run("reconnect_required", func(t *testing.T) {
 		rec := httptest.NewRecorder()
-		writeStatusError(nil, rec, http.StatusConflict, ReconnectRequired("Kroger"))
+		writeStatusError(httptest.NewRequest(http.MethodGet, "/", nil), rec, http.StatusConflict, ReconnectRequired("Kroger"))
 		const want = `{"error":"Couldn't connect to your Kroger account. Nothing was sent.","code":"reconnect_required","provider":"Kroger"}`
 		if rec.Body.String() != want {
 			t.Fatalf("body = %s", rec.Body.String())
@@ -350,11 +350,11 @@ func TestDefaultStatusCodeDoesNotReplaceAnExplicitCode(t *testing.T) {
 	}
 	for _, tc := range cases {
 		rec := httptest.NewRecorder()
-		writeStatusError(nil, rec, tc.status, &HTTPError{Code: tc.status, Message: "x"})
+		writeStatusError(httptest.NewRequest(http.MethodGet, "/", nil), rec, tc.status, &HTTPError{Code: tc.status, Message: "x"})
 		assertCodedJSON(t, http.StatusText(tc.status), rec, tc.code)
 	}
 	rec := httptest.NewRecorder()
-	writeStatusError(nil, rec, http.StatusBadRequest, ConfirmationMismatch("Type WIPE INVENTORY to confirm wiping the inventory."))
+	writeStatusError(httptest.NewRequest(http.MethodGet, "/", nil), rec, http.StatusBadRequest, ConfirmationMismatch("Type WIPE INVENTORY to confirm wiping the inventory."))
 	assertCodedJSON(t, "confirmation", rec, codeConfirmationMismatch)
 }
 
@@ -482,9 +482,9 @@ func inspectCodelessWriters(t *testing.T, fset *token.FileSet, files []*ast.File
 					return true
 				}
 				switch ident.Name {
-				case "writeError", "writeAuthError":
-					if len(node.Args) < 4 || !codeArg(node.Args[2]) {
-						if len(node.Args) >= 2 && statusWithoutDefault(node.Args[1]) {
+				case "writeError":
+					if len(node.Args) < 5 || !codeArg(node.Args[3]) {
+						if len(node.Args) >= 3 && statusWithoutDefault(node.Args[2]) {
 							t.Errorf("%s: %s uses a 4xx with no default code", fset.Position(node.Pos()), ident.Name)
 						} else {
 							t.Errorf("%s: %s needs a code argument", fset.Position(node.Pos()), ident.Name)

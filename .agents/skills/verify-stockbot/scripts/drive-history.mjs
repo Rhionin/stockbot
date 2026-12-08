@@ -63,11 +63,13 @@ try {
 
   await page.getByRole('link', { name: 'Inventory' }).click();
   const blackCard = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Black Beans', exact: true }) });
-  await blackCard.getByRole('button', { name: 'History' }).waitFor({ state: 'visible', timeout: 10_000 });
+  await blackCard.getByRole('link', { name: 'Details for Black Beans' }).waitFor({ state: 'visible', timeout: 10_000 });
   await captureProof(page, 'before-inventory-light', { scheme: 'light', surface: 'inventory' });
   await saveArtifact('before-inventory-light.png', 'before_inventory_light.png');
 
-  await blackCard.getByRole('button', { name: 'History' }).click();
+  // The pane opens in place: Recent activity, with the pace collapsed under Usage pace.
+  await blackCard.getByRole('link', { name: 'Details for Black Beans' }).click();
+  await page.getByRole('button', { name: /^Usage pace/ }).click();
   await page.getByText('days between uses').waitFor({ state: 'visible', timeout: 10_000 });
   await page.getByText('Steady compared with the previous 30 days').waitFor({ state: 'visible' });
   await page.getByText('Stocked in 10').waitFor({ state: 'visible' });
@@ -92,10 +94,11 @@ try {
   const darkPage = await dark.newPage();
   await darkPage.goto('/inventory');
   const darkCard = darkPage.getByRole('article').filter({ has: darkPage.getByRole('heading', { name: 'Black Beans', exact: true }) });
-  await darkCard.getByRole('button', { name: 'History' }).waitFor({ state: 'visible', timeout: 10_000 });
+  await darkCard.getByRole('link', { name: 'Details for Black Beans' }).waitFor({ state: 'visible', timeout: 10_000 });
   await captureProof(darkPage, 'before-inventory-dark', { scheme: 'dark', surface: 'inventory' });
   await saveArtifact('before-inventory-dark.png', 'before_inventory_dark.png');
-  await darkCard.getByRole('button', { name: 'History' }).click();
+  await darkCard.getByRole('link', { name: 'Details for Black Beans' }).click();
+  await darkPage.getByRole('button', { name: /^Usage pace/ }).click();
   await darkPage.getByText('days between uses').waitFor({ state: 'visible', timeout: 10_000 });
   await captureProof(darkPage, 'after-history-dark', { scheme: 'dark', surface: 'history' });
   await saveArtifact('after-history-dark.png', 'after_history_dark.png');
@@ -149,7 +152,9 @@ try {
   await page.getByLabel('New group').fill('Beans');
   await page.getByRole('button', { name: 'Group these' }).click();
   const groupCard = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Beans', exact: true }) });
-  await groupCard.getByRole('link', { name: 'History' }).click();
+  await groupCard.getByRole('button', { name: 'Expand Beans' }).click();
+  await groupCard.getByRole('link', { name: 'Open group settings ›' }).click();
+  await page.locator('[data-ui~="history-back"]', { hasText: 'History' }).click();
   await page.getByRole('heading', { name: 'Beans' }).waitFor({ state: 'visible', timeout: 10_000 });
   await page.getByText('Black Beans').first().waitFor({ state: 'visible' });
   await page.getByText('Kidney Beans').first().waitFor({ state: 'visible' });

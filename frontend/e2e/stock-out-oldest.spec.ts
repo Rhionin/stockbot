@@ -34,8 +34,9 @@ test('stock-out without a selection removes the earliest-expiring instance', asy
 
   const pastaRow = inventoryRow(page, productName)
   await expect(pastaRow.getByText('1 box', { exact: true })).toBeVisible()
-  await pastaRow.getByRole('button', { name: `Actions for ${productName}` }).click()
-  await page.getByRole('menuitem', { name: 'View details' }).click()
-  await expect(page.getByRole('listitem').getByText('Expires Dec 20, 2030', { exact: true })).toBeVisible()
+  await pastaRow.getByRole('link', { name: `Details for ${productName}` }).click()
+  const pane = page.getByRole('dialog', { name: productName })
+  await pane.getByRole('button', { name: /^Package details/ }).click()
+  await expect(pane.getByRole('listitem').getByText('Expires Dec 20, 2030', { exact: true })).toBeVisible()
   await expect(page.getByText('Expires Jan 10, 2030', { exact: true })).toHaveCount(0)
 })

@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/Rhionin/stockbot/internal/auth"
-	"github.com/Rhionin/stockbot/internal/clientmsg"
 	"github.com/Rhionin/stockbot/internal/export"
 	"github.com/google/uuid"
 )
@@ -39,7 +38,7 @@ func (s *stage1) serveCreateExport(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !s.beginExport(w, p.HouseholdID) {
+	if !s.beginExport(w, r, p.HouseholdID) {
 		return
 	}
 	defer s.endExport(p.HouseholdID)
@@ -142,11 +141,11 @@ func (s *stage1) ownerHousehold(w http.ResponseWriter, r *http.Request, househol
 		householdID = p.HouseholdID
 	}
 	if householdID == "" {
-		writeStage1(w, &auth.Error{Code: auth.CodeValidation, Message: auth.SentenceValidation, Field: householdHeader})
+		writeStage1(w, r, &auth.Error{Code: auth.CodeValidation, Message: auth.SentenceValidation, Field: householdHeader})
 		return auth.Principal{}, false
 	}
 	if err := s.svc.ExportAllowed(r.Context(), p.UserID, householdID); err != nil {
-		writeStage1(w, err)
+		writeStage1(w, r, err)
 		return auth.Principal{}, false
 	}
 	p.HouseholdID = householdID
@@ -158,21 +157,21 @@ func (s *stage1) buildExport(w http.ResponseWriter, r *http.Request, householdID
 	bundle, err := export.Build(r.Context(), s.db(), householdID, s.svc.Now())
 	if err != nil {
 		if errors.Is(err, export.ErrNotFound) {
-			writeStage1(w, &auth.Error{Code: auth.CodeNotFound, Message: auth.SentenceNotFound})
+			writeStage1(w, r, &auth.Error{Code: auth.CodeNotFound, Message: auth.SentenceNotFound})
 			return export.Bundle{}, false
 		}
-		writeStage1(w, err)
+		writeStage1(w, r, err)
 		return export.Bundle{}, false
 	}
 	return bundle, true
 }
 
-func (s *stage1) beginExport(w http.ResponseWriter, householdID string) bool {
+func (s *stage1) beginExport(w http.ResponseWriter, r *http.Request, householdID string) bool {
 	s.exports.mu.Lock()
 	defer s.exports.mu.Unlock()
 	s.sweepExportsLocked()
 	if s.exports.building[householdID] > 0 || s.exportCountLocked(householdID) >= maxHouseholdExports || s.exportCountLocked("") >= maxServerExports {
-		writeStage1(w, &auth.Error{Code: auth.CodeBusy, Message: clientmsg.Busy})
+		writeStage1(w, r, auth.AsError(auth.ErrBusy))
 		return false
 	}
 	if s.exports.building == nil {
@@ -219,7 +218,7 @@ func (s *stage1) auditExport(w http.ResponseWriter, r *http.Request, householdID
 		actor = p.UserID
 	}
 	if err := s.svc.RecordExport(r.Context(), "account", actor, householdID); err != nil {
-		writeStage1(w, err)
+		writeStage1(w, r, err)
 		return false
 	}
 	return true
@@ -232,11 +231,11 @@ func (s *stage1) exportForOwner(w http.ResponseWriter, r *http.Request) (*savedE
 	}
 	job, ok := s.lookupExport(r.PathValue("id"))
 	if !ok {
-		writeStage1(w, &auth.Error{Code: auth.CodeNotFound, Message: auth.SentenceNotFound})
+		writeStage1(w, r, &auth.Error{Code: auth.CodeNotFound, Message: auth.SentenceNotFound})
 		return nil, false
 	}
 	if err := s.svc.ExportAllowed(r.Context(), p.UserID, job.householdID); err != nil {
-		writeStage1(w, err)
+		writeStage1(w, r, err)
 		return nil, false
 	}
 	return job, true

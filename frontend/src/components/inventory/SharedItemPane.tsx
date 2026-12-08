@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ApiError, addItemCategory, clearItemTarget, listSuggestions, removeItemCategory, setItemTarget } from '../../api/client';
+import {
+  ApiError, addItemCategory, clearItemTarget, createGroup, listSuggestions, removeGroupMember, removeItemCategory, setItemTarget,
+} from '../../api/client';
 import type { GroupSuggestion, InventoryItem } from '@stockbot/shared/types';
 import { inlineFailure } from '@stockbot/shared/contract';
 import { AddToGroupSheet } from './AddToGroupSheet';
 import { ItemDetailSheet } from './ItemDetailSheet';
 import { loadItemDetail, type ItemDetailData } from './loadItemDetail';
 import { usePaneHost } from './paneContext';
-import { itemHand } from './shelf';
+import { TargetChain } from '../restock/TargetCard';
 import { TargetEditor } from '../restock/TargetEditor';
 
 /** One pane for every host, with Inventory's cached data available offline. */
@@ -15,11 +17,14 @@ export function SharedItemPane() {
   const { itemId, state, close, openChild, inventory } = usePaneHost();
   const navigate = useNavigate();
   const [revision, setRevision] = useState(0);
+  const [stockRevision, setStockRevision] = useState(0);
+  const [actionError, setActionError] = useState('');
   const [resultItemId, setResultItemId] = useState(itemId);
   const [result, setResult] = useState<{ id: string; data: ItemDetailData | null; error: string } | null>(null);
   if (resultItemId !== itemId) {
     setResultItemId(itemId);
     setResult(null);
+    setActionError('');
   }
   const [suggestions, setSuggestions] = useState<GroupSuggestion[]>([]);
   const refresh = () => {
@@ -51,27 +56,54 @@ export function SharedItemPane() {
   const restockItem = data?.restock ?? (inventory?.offline && itemId ? inventory.restock?.items.find((entry) => entry.itemId === itemId) : null) ?? null;
   const group = data?.group ?? (item ? cached?.group : null);
   const child = itemId ? state?.overlay ?? null : null;
+  const fail = (fallback: string) => (error: unknown) => setActionError(inlineFailure(error, fallback) ?? '');
+  const openCategory = (id: string) => { void navigate(`/inventory/categories/${id}`); };
+  const restockCategoryId = restockItem?.level === 'category'
+    ? (restockItem.categories.find((entry) => entry.name === restockItem.levelName) ?? restockItem.categories[0])?.id
+    : undefined;
   return <>
     <ItemDetailSheet
-      itemId={itemId} item={item} hand={item ? itemHand(item) : ''}
+      itemId={itemId} item={item} instances={data?.instances ?? null} barcodes={data?.product.barcodes ?? null}
       previewItem={!current ? cached : null}
-      loading={itemId !== null && !item && (!current || !!inventory?.loading)} loadError={current?.error || inventory?.error || ''}
+      loading={itemId !== null && !item && (!current || !!inventory?.loading)} loadError={actionError || current?.error || inventory?.error || ''}
       offlineWithData={!!inventory?.offline && !!item} knownAt={inventory?.knownAt ?? ''} groupName={group?.name ?? null} groupId={group?.id ?? null}
       restockItem={restockItem} section={state?.section ?? null} child={child}
       onClose={close} onEditTarget={() => openChild('target')}
-      onUseBroader={restockItem?.useAction && itemId ? () => { void clearItemTarget(itemId).then(refresh); } : undefined}
-      onOpenCategory={(id) => { void navigate(`/inventory/categories/${id}`); }}
+      onOpenCategory={openCategory}
       onAddCategory={restockItem && itemId ? () => {
         const next = (data?.categories ?? inventory?.restock?.categories ?? []).find((category) => !restockItem.categories.some((member) => member.id === category.id));
         if (next) void addItemCategory(itemId, next.id).then(refresh);
       } : undefined}
       onRemoveCategory={(id) => { if (itemId) void removeItemCategory(itemId, id).then(refresh); }}
-      onAddToGroup={() => openChild('group')} onHandChange={(delta) => { if (itemId) inventory?.onHandChange(itemId, delta); refresh(); }} onQuietSaved={refresh}
+      onAddToGroup={() => openChild('group')}
+      onRemoveFromGroup={group && item ? () => {
+        setActionError('');
+        void removeGroupMember(group.id, item.item.productId).then(refresh, fail('Unable to remove that product.'));
+      } : undefined}
+      onStartGroup={item ? () => {
+        setActionError('');
+        void createGroup(item.item.product.name, [item.item.productId])
+          .then((created) => { void navigate(`/groups/${created.id}`); }, fail('Unable to create the group.'));
+      } : undefined}
+      onHandChange={(delta) => {
+        if (itemId) inventory?.onHandChange(itemId, delta);
+        setStockRevision((value) => value + 1);
+        refresh();
+      }}
+      onQuietSaved={refresh}
+      historyRevision={stockRevision}
     />
     {item && child === 'group' && <AddToGroupSheet opened productId={item.item.productId} productName={item.item.product.name}
       fromGroupId={group?.id} groups={data?.groups ?? inventory?.groups ?? []} suggestions={data ? suggestions : inventory?.suggestions ?? []}
       onClose={close} onChanged={() => { close(); refresh(); }} />}
     <TargetEditor opened={child === 'target'} sessionId={itemId ?? ''} title={`Restock target for ${item?.item.product.name ?? ''}`}
-      initial={restockItem?.target} onClose={close} onSave={async (target) => { if (itemId) { await setItemTarget(itemId, target); refresh(); } }} />
+      initial={restockItem?.target} onClose={close} onSave={async (target) => { if (itemId) { await setItemTarget(itemId, target); refresh(); } }}
+      explain={restockItem ? (
+        <TargetChain
+          item={restockItem}
+          onUseBroader={restockItem.useAction && itemId ? () => { void clearItemTarget(itemId).then(() => { close(); refresh(); }); } : undefined}
+          onOpenCategory={restockCategoryId ? () => openCategory(restockCategoryId) : undefined}
+        />
+      ) : undefined} />
   </>;
 }

@@ -47,6 +47,19 @@ async function expectClean(page: Page, extra: string[] = []) {
   expect(results.violations, violationText(results.violations)).toEqual([])
 }
 
+async function openAddToGroup(page: Page, name: string) {
+  await page.getByRole('link', { name: `Details for ${name}` }).click()
+  const pane = page.getByRole('dialog', { name })
+  await pane.getByRole('button', { name: 'Edit', exact: true }).click()
+  await pane.getByRole('button', { name: 'Add to a group…' }).click()
+}
+
+async function closePane(page: Page, name: string) {
+  const pane = page.getByRole('dialog', { name })
+  await pane.getByRole('button', { name: 'Close' }).click()
+  await expect(pane).toBeHidden()
+}
+
 test('inventory shelf meets axe collapsed, expanded, and in the add sheet', async ({ page, request }) => {
   test.setTimeout(90_000)
   expect((await request.post('/api/onboarding/complete')).ok()).toBe(true)
@@ -80,19 +93,17 @@ test('inventory shelf meets axe collapsed, expanded, and in the add sheet', asyn
   await expect(powder.getByRole('link', { name: 'Open group settings ›' })).toBeVisible()
   await expectClean(page)
 
-  await powder.getByRole('button', { name: 'Actions for Shelf lemon powder' }).click()
-  await expect(page.getByRole('menuitem', { name: 'Move to another group' })).toBeVisible()
-  await expectClean(page, ['[role="menu"]'])
-  await page.keyboard.press('Escape')
+  // Rows and members carry no menu: grouping is changed from the item pane.
+  await expect(powder.getByRole('button', { name: /^Actions for/ })).toHaveCount(0)
 
-  await tea.getByRole('button', { name: 'Actions for Shelf loose tea' }).click()
-  await page.getByRole('menuitem', { name: 'Add to a group…' }).click()
+  await openAddToGroup(page, 'Shelf loose tea')
   const sheet = page.getByRole('dialog', { name: 'Add Shelf loose tea to…' })
   await expect(sheet.getByRole('button', { name: /Shelf drink powder/ })).toBeVisible()
   await expect(sheet.getByRole('button', { name: 'New group "Shelf loose tea"' })).toBeVisible()
   await expectClean(page, ['[role="dialog"]'])
   await sheet.getByRole('button', { name: 'Close' }).click()
   await expect(sheet).toBeHidden()
+  await closePane(page, 'Shelf loose tea')
 
   await expand.focus()
   await page.keyboard.press('Enter')
@@ -105,17 +116,16 @@ test('inventory shelf meets axe collapsed, expanded, and in the add sheet', asyn
   await powder.getByRole('button', { name: /^(Expand|Collapse) Shelf drink powder$/ }).click()
   await expect(powder.getByText('Shelf lemon powder')).toBeVisible()
   await expectClean(page)
-  await tea.getByRole('button', { name: 'Actions for Shelf loose tea' }).click()
-  await expect(page.getByRole('menuitem', { name: 'Add to a group…' })).toBeVisible()
-  await expectClean(page, ['[role="menu"]'])
-  await page.getByRole('menuitem', { name: 'Add to a group…' }).click()
+  await openAddToGroup(page, 'Shelf loose tea')
   await expect(page.getByRole('dialog', { name: 'Add Shelf loose tea to…' })).toBeVisible()
   await expectClean(page, ['[role="dialog"]'])
   await page.getByRole('dialog', { name: 'Add Shelf loose tea to…' }).getByRole('button', { name: 'Close' }).click()
+  await closePane(page, 'Shelf loose tea')
 
   await page.setViewportSize({ width: 1280, height: 800 })
   await expect(page.getByRole('heading', { name: 'Inventory' })).toBeVisible()
-  await expect(powder.getByText('18 oz on hand')).toBeVisible()
+  await expect(powder.getByText('18 oz', { exact: true })).toBeVisible()
+  await expect(powder.getByText('combined', { exact: true })).toBeVisible()
   await expectClean(page)
 })
 
