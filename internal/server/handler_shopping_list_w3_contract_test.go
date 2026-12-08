@@ -1711,8 +1711,21 @@ func testW3T19TripFaultRollback(t *testing.T, putAway bool) {
 		<-releasePlanner
 		return nil, errors.New("injected fault after trip_seq delete")
 	})
+	// The concurrent reads answer 500 through the faulted planner and report
+	// to Sentry. Waiting for them keeps that report out of the next test.
+	stopReads := make(chan struct{})
+	readsDone := make(chan struct{})
+	t.Cleanup(func() {
+		close(stopReads)
+		<-readsDone
+	})
 	go func() {
-		<-plannerEntered
+		defer close(readsDone)
+		select {
+		case <-plannerEntered:
+		case <-stopReads:
+			return
+		}
 		listDone := make(chan struct{})
 		sumDone := make(chan struct{})
 		go func() {
