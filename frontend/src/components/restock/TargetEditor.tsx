@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Button, Drawer, Group, Modal, NumberInput, SegmentedControl, Stack } from '@stockbot/ui/primitives';
 import type { RestockTarget } from '../../restock/types';
 import { ApiError } from '../../api/client';
@@ -86,12 +86,15 @@ export function TargetEditor({
   title,
   initial,
   sessionId,
+  explain,
   onClose,
   onSave,
 }: {
   opened: boolean;
   title: string;
   initial?: RestockTarget;
+  /** Where the current target comes from, shown above the form while editing. */
+  explain?: ReactNode;
   /** Product (or category) identity. Defaults to the title when the title is already unique. */
   sessionId?: string;
   onClose: () => void;
@@ -107,12 +110,15 @@ export function TargetEditor({
     return () => media.removeEventListener('change', update);
   }, []);
   const form = opened ? (
-    <TargetEditorForm
-      key={targetEditorSessionKey(opened, sessionId ?? title)}
-      initial={initial}
-      onClose={onClose}
-      onSave={onSave}
-    />
+    <>
+      {explain}
+      <TargetEditorForm
+        key={targetEditorSessionKey(opened, sessionId ?? title)}
+        initial={initial}
+        onClose={onClose}
+        onSave={onSave}
+      />
+    </>
   ) : null;
 
   if (phone) {

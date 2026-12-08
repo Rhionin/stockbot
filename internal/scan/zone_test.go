@@ -50,3 +50,34 @@ func TestStockOutTakesTheEarlierExpiryAcrossDST(t *testing.T) {
 		t.Fatalf("removed_at = %s", raw)
 	}
 }
+
+func TestStockInReturnsTheMoveThatRecordedIt(t *testing.T) {
+	queue, db, scope := newTestQueue(t)
+	if _, err := db.Exec(`INSERT INTO products (id, name) VALUES ('prod', 'Milk')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`
+		INSERT INTO items (id, user_id, product_id, household_id) VALUES ('item', ?, 'prod', ?)`,
+		scope.HouseholdID(), scope.HouseholdID()); err != nil {
+		t.Fatal(err)
+	}
+
+	created, err := queue.StockIn(context.Background(), scope, "item", time.Now().UTC(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if created.MoveID == "" {
+		t.Fatal("stock-in returned no move id")
+	}
+	var direction, linked string
+	if err := db.QueryRow(`
+		SELECT m.direction, i.stock_move_id FROM stock_moves m
+		JOIN item_instances i ON i.id = ? AND i.household_id = m.household_id
+		WHERE m.id = ? AND m.household_id = ?`,
+		created.ID, created.MoveID, scope.HouseholdID()).Scan(&direction, &linked); err != nil {
+		t.Fatalf("returned move %q not found: %v", created.MoveID, err)
+	}
+	if direction != "in" || linked != created.MoveID {
+		t.Fatalf("move direction=%q, instance linked to %q, want in and %q", direction, linked, created.MoveID)
+	}
+}

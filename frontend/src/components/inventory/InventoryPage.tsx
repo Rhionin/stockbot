@@ -4,15 +4,14 @@ import { eventText } from '../../api/eventPayload';
 import { trackEventSource } from '../../telemetry/client';
 import { Alert, Button, Drawer, Group, Stack, Text, TextInput, Title, UnstyledButton } from '@stockbot/ui/primitives';
 import {
-  clearItemTarget, createGroup, dontRestockItem, getInventoryList, getRestock, getSupplySettings,
-  listGroups, listProducts, listSuggestions, rescanSuggestions, setItemTarget, stage1AuthActive,
+  getInventoryList, getRestock, getSupplySettings,
+  listGroups, listProducts, listSuggestions, rescanSuggestions, stage1AuthActive,
 } from '../../api/client';
 import { inlineFailure, offlineBannerActive, subscribeOfflineBanner } from '@stockbot/shared/contract';
 import type { GroupSuggestion, InventoryItem, Product, ProductGroup } from '@stockbot/shared/types';
 import { HOUSEHOLD_SWITCH_EVENT } from '../household/liveHints';
 import { InboxPage } from '../groups/InboxPage';
 import { AddItemSheet } from './AddItemSheet';
-import { AddToGroupSheet } from './AddToGroupSheet';
 import { ADD_ITEM_BUTTON, addedItemToast } from './noBarcodeCopy';
 import { GroupRow } from './GroupRow';
 import { GroupSelectBar } from './GroupSelectBar';
@@ -30,11 +29,9 @@ import {
 import { OpeningBanner } from './OpeningBanner';
 import { mergeInventoryEvent } from './inventoryUtils';
 import {
-  asCatalog, asSuggestions, buildShelf, filterShelf, groupsForShelf, parseShelfFilter, type ShelfFilter, type ShelfMember,
+  asCatalog, asSuggestions, buildShelf, filterShelf, groupsForShelf, parseShelfFilter, type ShelfFilter,
 } from './shelf';
 import type { RestockItem, RestockSnapshot } from '../../restock/types';
-import { restockCopy } from '../../restock/copy';
-import { TargetEditor } from '../restock/TargetEditor';
 import { showUndo } from '../restock/undo';
 import '../restock/restock.css';
 import '../groups/groups.css';
@@ -57,7 +54,7 @@ export const InventoryPage = () => <PaneHost showPane><InventoryContent /></Pane
 const InventoryContent = () => {
   const navigate = useNavigate();
   const listView = useListView();
-  const { state: navState, openItem, openChild, registerInventory } = usePaneHost();
+  const { state: navState, openItem, registerInventory } = usePaneHost();
   const initialView = listView.peek();
   const pendingSnapshot = useRef<ListViewSnapshot | null>(initialView);
   const restorePending = useRef(initialView !== null);
@@ -75,7 +72,6 @@ const InventoryContent = () => {
   const [catalog, setCatalog] = useState<Product[]>([]);
   const [householdMonths, setHouseholdMonths] = useState<number | undefined>();
   const [restock, setRestock] = useState<RestockSnapshot | null>(null);
-  const [editorItem, setEditorItem] = useState<RestockItem | null>(null);
   const [searchQuery, setSearchQuery] = useState(initialView?.search ?? '');
   const [expandedGroupId, setExpandedGroupId] = useState<string | null>(initialView?.expandedGroupId ?? null);
   const [placeholderHeight, setPlaceholderHeight] = useState(initialView?.listHeight ?? 0);
@@ -85,7 +81,6 @@ const InventoryContent = () => {
   const [browserOffline, setBrowserOffline] = useState(() => typeof navigator !== 'undefined' && !navigator.onLine);
   const [selecting, setSelecting] = useState(false);
   const [checked, setChecked] = useState<string[]>([]);
-  const [sheet, setSheet] = useState<{ productId: string; name: string; fromGroupId?: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [offlineLoad, setOfflineLoad] = useState(false);
   const [scanning, setScanning] = useState(false);
@@ -342,11 +337,11 @@ const InventoryContent = () => {
     setParams(updated, { replace: true });
   };
 
-  const openSuggestion = (id: string) => {
+  const openReview = () => {
     const updated = new URLSearchParams(params);
     updated.delete('item');
-    updated.set('suggestion', id);
-    updated.delete('review');
+    updated.delete('suggestion');
+    updated.set('review', '1');
     setParams(updated, { replace: true });
   };
 
@@ -359,27 +354,6 @@ const InventoryContent = () => {
     if (productId) toggleChecked(productId, true);
   };
 
-
-  const startGroup = async (productId: string, name: string) => {
-    setError('');
-    try {
-      const created = await createGroup(name, [productId]);
-      void navigate(`/groups/${created.id}`);
-    } catch (requestError) {
-      setError(inlineFailure(requestError, 'Unable to create the group.') ?? '');
-    }
-  };
-
-  const stopItem = async (item: RestockItem) => {
-    const result = await dontRestockItem(item.itemId);
-    await loadInventory(true);
-    showUndo(result.title, result.detail, () => {
-      void (result.previous
-        ? setItemTarget(item.itemId, result.previous)
-        : clearItemTarget(item.itemId)
-      ).then(() => loadInventory(true));
-    });
-  };
 
   const childOverlay = itemParam !== null ? navState?.overlay ?? null : null;
   const lastItemRef = useRef<string | null>(initialView?.lastItemId ?? null);
@@ -570,6 +544,11 @@ const InventoryContent = () => {
             {chip.id === 'restock' && restock && restock.notRestocked > 0 ? ` ${restock.notRestocked}` : ''}
           </UnstyledButton>
         ))}
+        {suggestions.length > 0 && (
+          <UnstyledButton webHook="bin-chip" aria-pressed={reviewOpen} onPress={openReview}>
+            {`Review groups · ${suggestions.length}`}
+          </UnstyledButton>
+        )}
       </div>
       {filter === 'groups' && (
         <Button size="sm" variant="default" webHook="suggestion-rescan" loading={scanning} onPress={() => void rescan()}>
@@ -610,16 +589,10 @@ const InventoryContent = () => {
                   row={row}
                   expanded={expandedGroupId === row.id}
                   onToggle={() => setExpandedGroupId((current) => current === row.id ? null : row.id)}
-                  onMove={(member: ShelfMember) => setSheet({
-                    productId: member.productId,
-                    name: member.name,
-                    fromGroupId: row.id,
-                  })}
                   onOpenMember={(member) => {
-                    if (member.itemId) openItem(member.itemId, 'instances');
+                    if (member.itemId) openItem(member.itemId);
                   }}
                   highlightedItemId={itemParam ?? highlightId}
-                  onChanged={() => { void loadInventory(true); }}
                 />
               );
             }
@@ -628,27 +601,13 @@ const InventoryContent = () => {
               <ItemRow
                 key={row.id}
                 inventoryItem={inventoryItem}
-                hand={row.hand}
-                suggestion={row.suggestion}
-                onOpen={(section) => openItem(inventoryItem.item.id, section)}
-                onAdd={() => {
-                  if (itemParam) openChild('group');
-                  else setSheet({ productId: inventoryItem.item.productId, name: inventoryItem.item.product.name });
-                }}
-                onStartGroup={() => void startGroup(inventoryItem.item.productId, inventoryItem.item.product.name)}
-                onOpenSuggestion={row.suggestion ? () => openSuggestion(row.suggestion?.id ?? '') : undefined}
+                qualifier={row.qualifier}
+                onOpen={() => openItem(inventoryItem.item.id)}
+                notRestocked={restockByItem.get(inventoryItem.item.id)?.target.value === 0}
                 selecting={selecting}
                 checked={checked.includes(inventoryItem.item.productId)}
                 onChecked={(next) => toggleChecked(inventoryItem.item.productId, next)}
                 onLongPress={() => startSelecting(inventoryItem.item.productId)}
-                onViewHistory={() => navigate(`/inventory/${inventoryItem.item.id}/history`)}
-                quietLine={restockByItem.get(inventoryItem.item.id)?.quietLine}
-                onRestockTarget={restockByItem.get(inventoryItem.item.id) ? () => setEditorItem(restockByItem.get(inventoryItem.item.id) ?? null) : undefined}
-                onDontRestock={restockByItem.get(inventoryItem.item.id) ? () => { void stopItem(restockByItem.get(inventoryItem.item.id)!); } : undefined}
-                dontRestockHint={restockCopy.dontItemHint}
-                useBroaderLabel={restockByItem.get(inventoryItem.item.id)?.useAction}
-                useBroaderHint={restockByItem.get(inventoryItem.item.id)?.useHint}
-                onUseBroader={restockByItem.get(inventoryItem.item.id)?.useAction ? () => { void clearItemTarget(inventoryItem.item.id).then(() => loadInventory(true)); } : undefined}
                 highlighted={(itemParam ?? highlightId) === inventoryItem.item.id}
               />
             );
@@ -675,15 +634,6 @@ const InventoryContent = () => {
           void loadInventory(true);
         }}
       />
-      {sheet && (
-        <AddToGroupSheet opened productId={sheet.productId} productName={sheet.name}
-          fromGroupId={sheet.fromGroupId} groups={groups} suggestions={suggestions}
-          onClose={() => setSheet(null)} onChanged={() => { setSheet(null); void loadInventory(true); }} />
-      )}
-      <TargetEditor opened={editorItem !== null} sessionId={editorItem?.itemId ?? ''}
-        title={editorItem?.name ? `Restock target for ${editorItem.name}` : 'Restock target'}
-        initial={editorItem?.target} onClose={() => setEditorItem(null)}
-        onSave={async (target) => { if (editorItem) { await setItemTarget(editorItem.itemId, target); await loadInventory(true); } }} />
       <Drawer opened={reviewOpen} onClose={closeReview} position="right" size="md" title="Suggestions" webHook="bin-page">
         <InboxPage embedded focusId={suggestionId} />
       </Drawer>

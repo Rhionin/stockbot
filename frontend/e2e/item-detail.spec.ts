@@ -169,6 +169,7 @@ test.describe.serial('item detail sheet and list view', () => {
     await page.keyboard.press('Escape')
     await expect(editorDialog).toHaveCount(0)
 
+    await sheet.getByRole('button', { name: 'Edit', exact: true }).click()
     await sheet.getByRole('button', { name: 'Add to a group…' }).click()
     const groupDialog = page.locator('[data-ui~="inventory-child-overlay"][role="dialog"]')
     await assertDialogTargets(groupDialog)
@@ -231,7 +232,7 @@ test.describe.serial('item detail sheet and list view', () => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/inventory')
     const row = page.locator('.shelf-row').filter({ has: page.getByRole('heading', { name: 'Synth detail 02' }) })
-    await row.locator('.shelf-category').click()
+    await row.locator('.shelf-qty').click()
     await expect(page.getByRole('dialog', { name: 'Synth detail 02' })).toBeVisible()
     await page.goBack()
     await page.goto('/history')
@@ -304,20 +305,23 @@ test.describe.serial('item detail sheet and list view', () => {
       const photo = pane.locator('.shelf-photo img')
       await expect(photo).toHaveAttribute('src', image)
       await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
-      await expect(pane.locator('.shelf-category')).toHaveText('Pantry')
+      await expect(pane.locator('.item-detail-qualifier')).toContainText('Pantry')
       await expect(pane.locator('.item-detail-hand')).toHaveText('1 unit')
+      await expect(pane.getByRole('button', { name: 'Stock in' })).toBeDisabled()
       await expect(pane.getByRole('status').filter({ hasText: 'Loading item details…' })).toBeVisible()
-      await expect(pane.getByRole('button', { name: 'Add to a group…' })).toHaveCount(0)
-      const positions = await pane.locator('.shelf-photo, .shelf-category, .item-detail-hand, .item-detail-expiry, .item-detail-barcode, .item-detail-loading-slot').evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().top))
+      await expect(pane.getByRole('heading', { name: 'Recent activity' })).toHaveCount(0)
+      const stable = '.shelf-photo, .item-detail-qualifier, .item-detail-stock'
+      const positions = await pane.locator(stable).evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().top))
       release()
       if (removed) {
         await expect(pane.getByText('This product is no longer in your inventory.')).toBeVisible()
         await expect(pane.locator('.item-detail-hand')).toHaveCount(0)
       } else {
-        await expect(pane.locator('.item-detail-hand')).toHaveText('5 unit')
+        await expect(pane.locator('.item-detail-hand')).toHaveText('5 units')
+        await expect(pane.getByRole('button', { name: 'Stock in' })).toBeEnabled()
         await expect(pane.locator('img')).toHaveAttribute('src', image)
         await expect(pane.getByRole('status').filter({ hasText: 'Loading item details…' })).toHaveCount(0)
-        const loadedPositions = await pane.locator('.shelf-photo, .shelf-category, .item-detail-hand, .item-detail-expiry, .item-detail-barcode, .item-detail-loading-slot').evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().top))
+        const loadedPositions = await pane.locator(stable).evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().top))
         expect(loadedPositions).toEqual(positions)
         await expect(pane.getByText('Open Food Facts')).toHaveCount(0)
       }
@@ -369,7 +373,7 @@ test.describe.serial('item detail sheet and list view', () => {
     }
   })
 
-  test('real product photos stay thumbnail sized and appear once when a pane is open', async ({ page }) => {
+  test('real product photos stay thumbnail sized, and the row keeps its photo while a pane is open', async ({ page }) => {
     const portrait = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="320" height="640"%3E%3Crect width="320" height="640" fill="orange"/%3E%3C/svg%3E'
     const landscape = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="640" height="320"%3E%3Crect width="640" height="320" fill="teal"/%3E%3C/svg%3E'
     await page.route('**/api/inventory', async (route) => {
@@ -395,30 +399,33 @@ test.describe.serial('item detail sheet and list view', () => {
     const secondPhoto = second.locator('.shelf-photo img')
     await expect(firstPhoto).toBeVisible()
     await expect(secondPhoto).toBeVisible()
-    for (const photo of [firstPhoto, secondPhoto]) {
+    const expectThumbnail = async (photo: Locator) => {
+      await expect(photo).toBeVisible()
       const box = await photo.boundingBox()
       expect(box).not.toBeNull()
       expect(box!.width).toBeLessThanOrEqual(52)
       expect(box!.height).toBeLessThanOrEqual(52)
     }
+    for (const photo of [firstPhoto, secondPhoto]) await expectThumbnail(photo)
     await first.getByRole('link', { name: `Details for ${items[1].name}` }).click()
     const pane = page.getByRole('dialog', { name: items[1].name })
     await expect(pane.locator('.shelf-photo img')).toBeVisible()
-    await expect(firstPhoto).toBeHidden()
+    // The selected row keeps its layout: its photo stays, still thumbnail sized.
+    await expectThumbnail(firstPhoto)
     if (process.env.STOCKBOT_ARTIFACT_DIR) await page.screenshot({ path: `${artifactDir}/item-photo-layout-phone.png` })
     await pane.getByRole('button', { name: 'Close' }).click()
     await expect(firstPhoto).toBeVisible()
     await page.setViewportSize({ width: 1280, height: 800 })
     await first.getByRole('link', { name: `Details for ${items[1].name}` }).click()
     await expect(pane.locator('.shelf-photo img')).toBeVisible()
-    await expect(firstPhoto).toBeHidden()
+    await expectThumbnail(firstPhoto)
     await pane.getByRole('button', { name: 'Close' }).click()
     await expect(firstPhoto).toBeVisible()
     await page.setViewportSize({ width: 390, height: 844 })
     await setScheme(page, 'dark')
     await first.getByRole('link', { name: `Details for ${items[1].name}` }).click()
     await expect(pane.locator('.shelf-photo img')).toBeVisible()
-    await expect(firstPhoto).toBeHidden()
+    await expectThumbnail(firstPhoto)
     if (process.env.STOCKBOT_ARTIFACT_DIR) await page.screenshot({ path: `${artifactDir}/item-photo-layout-phone-dark.png` })
     await expect(pane.getByRole('status').filter({ hasText: 'Loading item details…' })).toHaveCount(0)
     await page.unrouteAll({ behavior: 'wait' })
@@ -470,6 +477,7 @@ test.describe.serial('item detail sheet and list view', () => {
     await page.goto(`/inventory?item=${items[7].itemId}`)
     const sheet = page.getByRole('dialog', { name: 'Synth detail 08' })
     await expect(sheet).toBeVisible()
+    await sheet.getByRole('button', { name: 'Edit', exact: true }).click()
     await sheet.getByRole('button', { name: 'Add to a group…' }).click()
     await expect(page.getByRole('dialog', { name: /Add Synth detail 08 to/ })).toBeVisible()
     await page.goBack()
@@ -502,7 +510,7 @@ test.describe.serial('item detail sheet and list view', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0)
   })
 
-  test('spec 19 and spec 20: leaving for history and returning keeps the row, search and filter', async ({ page }) => {
+  test('spec 19 and spec 20: opening and closing an item keeps the row, search and filter', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await page.goto('/inventory')
     await expect(page.getByRole('heading', { name: 'Synth detail 40' })).toBeVisible()
@@ -512,7 +520,7 @@ test.describe.serial('item detail sheet and list view', () => {
     const before = await scrollTop(page)
     expect(before).toBeGreaterThan(100)
     const row = page.getByRole('article').filter({ has: target })
-    await row.getByRole('button', { name: 'History' }).click()
+    await row.getByRole('link', { name: 'Details for Synth detail 25' }).click()
     const sheet = page.getByRole('dialog', { name: 'Synth detail 25' })
     await expect(sheet).toBeVisible()
     await sheet.getByRole('button', { name: 'Close' }).click()
@@ -528,12 +536,13 @@ test.describe.serial('item detail sheet and list view', () => {
     const target = page.getByRole('heading', { name: 'Synth detail 25' })
     await target.scrollIntoViewIfNeeded()
     const before = await scrollTop(page)
-    await page.getByRole('article').filter({ has: target }).getByRole('button', { name: 'History' }).click()
+    await page.getByRole('article').filter({ has: target }).getByRole('link', { name: 'Details for Synth detail 25' }).click()
+    await page.waitForURL(/item=/)
     await page.goBack()
     await expect(page.getByLabel('Search products or groups')).toHaveValue('detail')
     expect(Math.abs(await scrollTop(page) - before)).toBeLessThanOrEqual(1)
     await page.goForward()
-    await page.waitForURL(/history/)
+    await page.waitForURL(/item=/)
     await page.goBack()
     await expect(page.getByLabel('Search products or groups')).toHaveValue('detail')
     expect(Math.abs(await scrollTop(page) - before)).toBeLessThanOrEqual(1)
@@ -554,7 +563,9 @@ test.describe.serial('item detail sheet and list view', () => {
       if (route.request().method() === 'GET') await new Promise((resolve) => setTimeout(resolve, 500))
       await route.continue()
     })
-    await page.getByRole('article').filter({ has: target }).getByRole('button', { name: 'History' }).click()
+    const sections = page.getByRole('navigation', { name: 'Sections' })
+    await sections.getByRole('link', { name: 'History' }).click()
+    await sections.getByRole('link', { name: 'Inventory' }).click()
     const placeholder = page.locator('.shelf-placeholder')
     await expect(placeholder).toBeVisible()
     const during = await scrollTop(page)
@@ -582,30 +593,31 @@ test.describe.serial('item detail sheet and list view', () => {
     expect(await scrollTop(page)).toBe(0)
   })
 
-  test('spec 27: saving a target in the row menu leaves scroll in place', async ({ page }) => {
+  test('spec 27: saving a target from the item pane leaves scroll in place', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await page.goto('/inventory')
     const target = page.getByRole('heading', { name: 'Synth detail 25' })
     await target.scrollIntoViewIfNeeded()
     const before = await scrollTop(page)
     const row = page.getByRole('article').filter({ has: target })
-    await row.getByRole('button', { name: 'Actions for Synth detail 25' }).click()
-    await page.getByRole('menuitem', { name: 'Restock target…' }).click()
+    await expect(row.getByRole('button', { name: 'Actions for Synth detail 25' })).toHaveCount(0)
+    await row.getByRole('link', { name: 'Details for Synth detail 25' }).click()
+    await page.getByRole('dialog', { name: 'Synth detail 25' }).getByRole('button', { name: /Change|Set for this item/ }).click()
     const dialog = page.getByRole('dialog', { name: 'Restock target for Synth detail 25' })
     await dialog.getByRole('button', { name: 'Save' }).click()
     await expect(dialog).toHaveCount(0)
     expect(Math.abs(await scrollTop(page) - before)).toBeLessThanOrEqual(1)
   })
 
-  test('spec 28: history opens inline from the inventory action', async ({ page }) => {
+  test('spec 28: a #history link opens the pane at its recent activity', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await page.goto('/inventory')
-    await page.getByRole('button', { name: 'Select' }).click()
-    await expect(page.getByRole('button', { name: 'Done' })).toBeVisible()
-    await page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Synth detail 03' }) }).getByRole('button', { name: 'History' }).click()
+    await expect(page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Synth detail 03' }) }).getByRole('button', { name: 'History' })).toHaveCount(0)
+    await page.goto(`/inventory?item=${items[2].itemId}#history`)
     const sheet = page.getByRole('dialog', { name: 'Synth detail 03' })
-    await expect(sheet.getByRole('heading', { name: 'History', exact: true })).toBeVisible()
-    await expect(page).toHaveURL(/item=.*#history$/)
+    const heading = sheet.getByRole('heading', { name: 'Recent activity', exact: true })
+    await expect(heading).toBeVisible()
+    await expect(heading).toBeFocused()
   })
 
   test('spec 29: History is inline and Back returns to the list', async ({ page }) => {
@@ -613,7 +625,7 @@ test.describe.serial('item detail sheet and list view', () => {
     await page.goto('/inventory')
     await page.getByRole('link', { name: 'Details for Synth detail 04' }).click()
     const dialog = page.getByRole('dialog', { name: 'Synth detail 04' })
-    await expect(dialog.getByRole('heading', { name: 'History', exact: true })).toBeVisible()
+    await expect(dialog.getByRole('heading', { name: 'Recent activity', exact: true })).toBeVisible()
     await expect(page).toHaveURL(/item=/)
     await page.goBack()
     await expect(dialog).toHaveCount(0)
@@ -631,7 +643,7 @@ test.describe.serial('item detail sheet and list view', () => {
     expect(overflow).toBeLessThanOrEqual(1)
     const edit = dialog.getByRole('button', { name: 'Edit product' })
     const before = await edit.boundingBox()
-    await expect(dialog.getByText(/Barcode:/)).toBeVisible()
+    await expect(dialog.getByText('Barcode', { exact: true })).toBeVisible()
     const after = await edit.boundingBox()
     expect(before && after && Math.abs(before.y - after.y)).toBeLessThanOrEqual(1)
   })
@@ -657,6 +669,7 @@ test.describe.serial('item detail sheet and list view', () => {
     await expect(page.getByRole('link', { name: 'Details for Synth detail 08' })).toBeFocused()
 
     await page.getByRole('link', { name: 'Details for Synth detail 08' }).click()
+    await sheet.getByRole('button', { name: 'Edit', exact: true }).click()
     await sheet.getByRole('button', { name: 'Add to a group…' }).click()
     await expect(page.getByRole('dialog', { name: /Add Synth detail 08 to/ })).toBeVisible()
     await page.goBack()
@@ -681,8 +694,8 @@ test.describe.serial('item detail sheet and list view', () => {
     expect(cursor).not.toBe('pointer')
     await member.click()
     await expect(page.getByRole('dialog')).toHaveCount(0)
-    await member.getByRole('button', { name: 'Actions for Unstocked group member' }).click()
-    await expect(page.getByRole('menuitem', { name: 'Move to another group' })).toBeVisible()
+    await expect(member.getByRole('button')).toHaveCount(0)
+    await expect(member.getByRole('link')).toHaveCount(0)
   })
 
   test('spec 30 and spec 31: contrast, touch size and screenshots', async ({ page }) => {
@@ -800,7 +813,7 @@ test.describe.serial('item detail sheet and list view', () => {
     await held.scrollIntoViewIfNeeded()
     const heldScroll = await scrollTop(page)
     await page.route('**/api/inventory', delayList)
-    await page.getByRole('article').filter({ has: held }).getByRole('button', { name: 'History' }).click()
+    await page.getByRole('article').filter({ has: held }).getByRole('link', { name: 'Details for Synth detail 25' }).click()
     const heldSheet = page.getByRole('dialog', { name: 'Synth detail 25' })
     await expect(heldSheet).toBeVisible()
     await heldSheet.getByRole('button', { name: 'Close' }).click()
@@ -826,7 +839,9 @@ test.describe.serial('item detail sheet and list view', () => {
       }
       await route.continue().catch(() => {})
     })
-    await row.getByRole('button', { name: 'History' }).click()
+    const sections = page.getByRole('navigation', { name: 'Sections' })
+    await sections.getByRole('link', { name: 'History' }).click()
+    await sections.getByRole('link', { name: 'Inventory' }).click()
     const placeholder = page.locator('.shelf-placeholder')
     await expect(placeholder).toBeVisible()
     const animation = await placeholder.evaluate((element) => getComputedStyle(element).animationName)

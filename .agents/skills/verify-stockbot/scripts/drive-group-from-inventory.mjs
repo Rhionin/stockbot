@@ -50,48 +50,58 @@ try {
   if (!barleyGroup.ok()) throw new Error(await barleyGroup.text());
 
   await page.goto('/inventory');
-  const crackers = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Rice crackers' }) });
-  await crackers.waitFor({ state: 'visible', timeout: 15_000 });
-  const actions = crackers.getByRole('button', { name: 'Actions for Rice crackers' });
-  await actions.waitFor({ state: 'visible' });
-  await actions.scrollIntoViewIfNeeded();
+  const crackersRow = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Rice crackers' }) });
+  await crackersRow.waitFor({ state: 'visible', timeout: 15_000 });
+  // Rows have no menu: grouping lives in the item pane's Categories and group section.
+  const open = crackersRow.getByRole('link', { name: 'Details for Rice crackers' });
+  await open.waitFor({ state: 'visible' });
+  await open.scrollIntoViewIfNeeded();
   await shot(page, 'after-inventory-add-button-390');
 
   await page.setViewportSize(DESKTOP);
-  await crackers.getByRole('button', { name: 'Actions for Rice crackers' }).waitFor({ state: 'visible' });
+  await open.waitFor({ state: 'visible' });
   await shot(page, 'after-inventory-add-button-1280');
   await page.setViewportSize(PHONE);
 
-  await crackers.getByRole('button', { name: 'Actions for Rice crackers' }).click();
-  await page.getByRole('menuitem', { name: 'Add to a group…' }).click();
+  await open.click();
+  const pane = page.getByRole('dialog', { name: 'Rice crackers' });
+  await pane.getByRole('button', { name: 'Edit', exact: true }).click();
+  await pane.getByRole('button', { name: 'Add to a group…' }).click();
   const addDialog = page.getByRole('dialog', { name: 'Add Rice crackers to…' });
   await addDialog.getByRole('button', { name: /Sesame snacks/ }).waitFor({ state: 'visible' });
   await addDialog.getByRole('button', { name: /Barley drinks/ }).waitFor({ state: 'visible' });
   await shot(page, 'after-add-to-group-dialog-390');
   await addDialog.getByRole('button', { name: /Sesame snacks/ }).click();
   await addDialog.waitFor({ state: 'hidden' });
+  await pane.getByText('Part of the Sesame snacks group.').waitFor({ state: 'visible' });
+  await pane.getByRole('button', { name: 'Close' }).click();
   await page.getByRole('heading', { name: 'Rice crackers' }).waitFor({ state: 'detached' });
 
   const sesameCard = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Sesame snacks' }) });
   await sesameCard.getByRole('button', { name: 'Expand Sesame snacks' }).click();
-  const memberActions = sesameCard.getByRole('button', { name: 'Actions for Rice crackers' });
-  await memberActions.waitFor({ state: 'visible' });
-  await memberActions.scrollIntoViewIfNeeded();
+  const member = sesameCard.getByRole('link', { name: 'Details for Rice crackers' });
+  await member.waitFor({ state: 'visible' });
+  await member.scrollIntoViewIfNeeded();
   await shot(page, 'after-inventory-product-in-group-390');
 
-  await memberActions.click();
-  await page.getByRole('menuitem', { name: 'Move to another group' }).click();
+  await member.click();
+  await pane.getByRole('button', { name: 'Edit', exact: true }).click();
+  await pane.getByRole('button', { name: 'Move to another group…' }).click();
   const moveDialog = page.getByRole('dialog', { name: 'Move Rice crackers to…' });
   await moveDialog.getByText('Already in Sesame snacks.').waitFor({ state: 'visible' });
   await shot(page, 'after-move-to-group-dialog-390');
   await moveDialog.getByRole('button', { name: /Barley drinks/ }).click();
   await moveDialog.waitFor({ state: 'hidden' });
+  await pane.getByRole('button', { name: 'Close' }).click();
   await sesameCard.getByText('Rice crackers').waitFor({ state: 'detached' });
 
   const cakes = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Rice cakes' }) });
-  await cakes.getByRole('button', { name: 'Actions for Rice cakes' }).click();
+  await cakes.getByRole('link', { name: 'Details for Rice cakes' }).click();
+  const cakesPane = page.getByRole('dialog', { name: 'Rice cakes' });
+  await cakesPane.getByRole('button', { name: 'Edit', exact: true }).click();
   await shot(page, 'after-new-group-modal-390');
-  await page.getByRole('menuitem', { name: 'Start a group with this' }).click();
+  await cakesPane.getByRole('button', { name: 'Start a group with this' }).click();
+  await page.waitForURL(/\/groups\/[^/]+$/, { timeout: 10_000 });
   await page.getByRole('heading', { name: 'Rice cakes' }).waitFor({ state: 'visible', timeout: 10_000 });
   await page.getByRole('button', { name: 'Add a product' }).waitFor({ state: 'visible' });
   await shot(page, 'after-created-group-opens-390');

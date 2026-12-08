@@ -1704,8 +1704,22 @@ func testW3T19TripFaultRollback(t *testing.T, putAway bool) {
 		<-releasePlanner
 		return nil, errors.New("injected fault after trip_seq delete")
 	})
+	stopReads := make(chan struct{})
+	readsDone := make(chan struct{})
+	// The reads log through the default logger, which a later test may point at
+	// its own buffer, so the test must not end while they are still running.
+	t.Cleanup(func() {
+		close(stopReads)
+		release()
+		<-readsDone
+	})
 	go func() {
-		<-plannerEntered
+		defer close(readsDone)
+		select {
+		case <-plannerEntered:
+		case <-stopReads:
+			return
+		}
 		listDone := make(chan struct{})
 		sumDone := make(chan struct{})
 		go func() {
