@@ -362,6 +362,51 @@ describe('item detail sheet', () => {
     expect(screen.getByRole('status')).toHaveTextContent("You're offline. This is what we knew at 3:04 PM.");
   });
 
+  it('keeps the same stock controls from the cached preview to the loaded item', async () => {
+    const item = inventoryItem('bread', 'Sourdough');
+    installFetch([item]);
+    const props = {
+      itemId: 'bread',
+      instances: null,
+      barcodes: null,
+      historyRevision: 0,
+      loadError: '',
+      offlineWithData: false,
+      knownAt: '',
+      groupName: null,
+      groupId: null,
+      restockItem: null,
+      section: null,
+      child: null,
+      onClose: () => {},
+      onEditTarget: () => {},
+      onOpenCategory: () => {},
+      onRemoveCategory: () => {},
+      onAddToGroup: () => {},
+      onHandChange: () => {},
+      onQuietSaved: () => {},
+    };
+    const { rerender } = render(
+      <MemoryRouter>
+        <ItemDetailSheet {...props} item={null} previewItem={item} loading />
+      </MemoryRouter>,
+    );
+    const previewButton = screen.getByRole('button', { name: 'Stock in' });
+    expect(previewButton).toBeDisabled();
+    expect(screen.getByRole('status')).toHaveTextContent('Loading item details…');
+
+    rerender(
+      <MemoryRouter>
+        <ItemDetailSheet {...props} item={item} previewItem={null} loading={false} />
+      </MemoryRouter>,
+    );
+    const loadedButton = screen.getByRole('button', { name: 'Stock in' });
+    expect(loadedButton).toBe(previewButton);
+    expect(loadedButton).toBeEnabled();
+    expect(screen.queryByText('Loading item details…')).not.toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Recent activity' })).toBeInTheDocument();
+  });
+
   it('spec 13: nothing on hand disables Stock out', async () => {
     const empty = inventoryItem('bread', 'Sourdough');
     empty.instanceCount = 0;
