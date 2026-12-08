@@ -1,3 +1,5 @@
+import type { PaceReason } from '@stockbot/shared/types';
+
 export function formatPaceNumber(days: number): string {
   const rounded = Math.round(days * 10) / 10;
   return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
@@ -14,11 +16,52 @@ export function daysLeftLabel(days: number): string {
   return `about ${days} days left`;
 }
 
-export function trendLabel(trend: string | undefined): string {
-  if (trend === 'steady') return 'Steady compared with the previous 30 days';
-  if (trend === 'faster') return 'Faster than the previous 30 days';
-  if (trend === 'slower') return 'Slower than the previous 30 days';
-  return '';
+/** What the pace shows while it is still being learned. */
+export function learningLabel(pace: { usesSoFar?: number; usesNeeded?: number }): string {
+  const needed = pace.usesNeeded ?? 3;
+  const so = Math.min(pace.usesSoFar ?? 0, needed);
+  return `Learning your pace: ${so} of ${needed} uses`;
+}
+
+function units(count: number): string {
+  return count === 1 ? '1' : String(count);
+}
+
+/** One sentence on why this item or group is, or isn't, being bought. */
+export function reasonLine(reason: PaceReason | undefined): string {
+  if (reason === undefined) return '';
+  const months = reason.months === 1 ? '1 month' : `${reason.months ?? 3} months`;
+  switch (reason.kind) {
+    case 'rate':
+      if (reason.buy > 0) {
+        return reason.target !== undefined && reason.target > 0
+          ? `Buying ${units(reason.buy)}. ${units(reason.target)} covers ${months} at your pace and you have ${units(reason.onHand)}.`
+          : `Buying ${units(reason.buy)} to cover ${months} at your pace.`;
+      }
+      return reason.target !== undefined && reason.target > 0
+        ? `Not buying. You have ${units(reason.onHand)}, and ${units(reason.target)} covers ${months} at your pace.`
+        : `Not buying. You have enough for ${months} at your pace.`;
+    case 'replace':
+      return (reason.owed ?? 0) > 0
+        ? `Replacing ${units(reason.owed ?? 0)} you used until your pace is known.`
+        : 'Nothing to replace. Nothing has been used since it was restocked.';
+    case 'fixed':
+      return reason.buy > 0
+        ? `Keeping ${units(reason.target ?? 0)} on hand. Buying ${units(reason.buy)}.`
+        : `Keeping ${units(reason.target ?? 0)} on hand. You have ${units(reason.onHand)}.`;
+    case 'goal':
+      return reason.buy > 0 ? `Buying ${units(reason.buy)} toward the group goal.` : 'Not buying. The group goal is met.';
+    case 'manual':
+      return `You added ${units(reason.buy)} to the list yourself.`;
+    case 'in_group':
+      return 'Bought as part of its group.';
+    case 'dont_restock':
+      return "Set to don't restock.";
+    case 'opening':
+      return 'Restocking starts once you finish setting up your inventory.';
+    default:
+      return '';
+  }
 }
 
 export function moveTitle(direction: string, quantity: number): string {

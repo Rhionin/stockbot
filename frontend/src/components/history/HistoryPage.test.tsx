@@ -19,9 +19,11 @@ const view: HistoryView = {
     daysBetweenUses: 2.7,
     daysLeft: 11,
     daysLeftKnown: true,
-    trend: 'steady',
+    usesSoFar: 11,
+    usesNeeded: 3,
     sparkline: [0, 1, 0, 2, 1, 0, 1],
   },
+  reason: { kind: 'rate', buy: 2, target: 5, onHand: 4, months: 3 },
   moves: [
     {
       id: 'move-out',
@@ -162,7 +164,8 @@ describe('HistoryPage', () => {
     expect(screen.getByText('days between uses')).toBeInTheDocument();
     expect(screen.getByText('4 on hand')).toBeInTheDocument();
     expect(screen.getByText('about 11 days left')).toBeInTheDocument();
-    expect(screen.getByText('Steady compared with the previous 30 days')).toBeInTheDocument();
+    expect(screen.queryByText(/previous 30 days/)).not.toBeInTheDocument();
+    expect(screen.getByText('Buying 2. 5 covers 3 months at your pace and you have 4.')).toBeInTheDocument();
     expect(screen.getByText('Used 1')).toBeInTheDocument();
     expect(screen.getByText('Stocked in 6')).toBeInTheDocument();
     expect(screen.getByLabelText('1 used')).toBeInTheDocument();
@@ -465,16 +468,18 @@ describe('HistoryPage', () => {
     expect(await screen.findByText(sentence)).toBeInTheDocument();
   });
 
-  it('says when the pace is not known yet', async () => {
+  it('says how many uses it has seen while the pace is not known yet', async () => {
     getItemHistory.mockResolvedValue({
       ...view,
       onHand: 0,
-      pace: { known: false, daysLeftKnown: false, sparkline: [] },
+      pace: { known: false, daysLeftKnown: false, usesSoFar: 2, usesNeeded: 3, sparkline: [] },
+      reason: { kind: 'replace', buy: 1, onHand: 0, owed: 1, months: 3 },
       moves: [],
     });
     renderHistory();
 
-    expect(await screen.findByText('Pace not known yet')).toBeInTheDocument();
+    expect(await screen.findByText('Learning your pace: 2 of 3 uses')).toBeInTheDocument();
+    expect(screen.getByText('Replacing 1 you used until your pace is known.')).toBeInTheDocument();
     expect(screen.getByText('None on hand')).toBeInTheDocument();
     expect(screen.getByText(/No stock moves yet/)).toBeInTheDocument();
   });

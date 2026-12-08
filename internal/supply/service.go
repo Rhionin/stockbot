@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Rhionin/stockbot/internal/group"
+	"github.com/Rhionin/stockbot/internal/pace"
 	"github.com/Rhionin/stockbot/internal/restock"
 	"github.com/Rhionin/stockbot/internal/shopping"
 	"github.com/Rhionin/stockbot/internal/tenant"
@@ -128,6 +129,12 @@ type Withdrawal struct {
 	Qty Units
 }
 
+// StockIn is one restock: when it happened and how many units it put on the shelf.
+type StockIn struct {
+	At  time.Time
+	Qty Units
+}
+
 // Fact is one catalog product, already summed across its items.
 // StockIns and StockOuts contain only instants strictly after the start.
 // Opening scans are neither. The provider-ledger timestamp is not an input.
@@ -140,7 +147,7 @@ type Fact struct {
 	OnHand         Units
 	Override       Override
 	Manual         *Units
-	StockIns       []time.Time
+	StockIns       []StockIn
 	StockOuts      []Withdrawal
 	ItemID         string
 	NetBase        *float64
@@ -222,7 +229,7 @@ func (s *Service) GroupUsage(ctx context.Context, scope tenant.Scope, groupID st
 	}
 	defer tx.Rollback()
 
-	phase, _, err := readPhaseAndMonths(ctx, scope, tx)
+	phase, months, err := readPhaseAndMonths(ctx, scope, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -239,7 +246,10 @@ func (s *Service) GroupUsage(ctx context.Context, scope tenant.Scope, groupID st
 			members = append(members, fact)
 		}
 	}
-	return groupUsage(now, phase, members), nil
+	if len(members) == 0 {
+		return nil, nil
+	}
+	return groupUsage(now, phase, members, groupWindow(members[0], months)), nil
 }
 
 // Default kinds a goal-less group follows.
@@ -579,14 +589,15 @@ func planGroup(now time.Time, phase Phase, account Months, members []Fact) (Line
 			classifiedMembers = append(classifiedMembers, c)
 			continue
 		}
-		perDay, ok := derive(now, started, member.StockIns, member.StockOuts)
+		// A household that doesn't restock has window 0, so its par stays 0.
+		window := account
+		if w, hasWindow := member.Override.Window(); hasWindow {
+			window = w
+		}
+		perDay, ok := derive(now, started, window, member.StockOuts)
 		if ok {
-			window := account
-			if w, hasWindow := member.Override.Window(); hasWindow {
-				window = w
-			}
-			par := Units(roundHalfUp(perDay * float64(window.Days())))
-			perMonth := roundHalfUp(perDay * 30)
+			par := Units(pace.Par(perDay, int(window)))
+			perMonth := perDay * pace.MonthDays
 			c.hasPar = true
 			c.par = par
 			c.source = SourceRate
@@ -595,7 +606,7 @@ func planGroup(now time.Time, phase Phase, account Months, members []Fact) (Line
 			classifiedMembers = append(classifiedMembers, c)
 			continue
 		}
-		c.unreplaced = unreplacedQty(started, member)
+		c.unreplaced = unreplacedQty(member)
 		c.source = SourceReplace
 		classifiedMembers = append(classifiedMembers, c)
 	}
@@ -662,21 +673,64 @@ func replaceLine(members []classified) (Line, bool) {
 	}, true
 }
 
-// unreplaced counts withdrawals strictly after the later of the start instant
-// and the latest stock-in. Withdrawals before the first stock-in still count
-// when no stock-in has moved that boundary.
-func unreplacedQty(started time.Time, fact Fact) Units {
-	boundary := started
-	for _, in := range fact.StockIns {
-		if in.After(boundary) {
-			boundary = in
+// unreplacedQty is what the household used and has not bought back yet.
+// A restock covers the uses before it, one unit for one unit, and never the
+// uses after it, so a partial restock leaves the rest owed.
+func unreplacedQty(fact Fact) Units {
+	return owedUnits(fact.StockIns, fact.StockOuts)
+}
+
+// owedUnits walks restocks and uses in time order. A use at the same instant
+// as a restock counts first, so the restock covers it.
+func owedUnits(ins []StockIn, outs []Withdrawal) Units {
+	type step struct {
+		at  time.Time
+		qty Units
+		in  bool
+	}
+	steps := make([]step, 0, len(ins)+len(outs))
+	for _, in := range ins {
+		if in.Qty > 0 {
+			steps = append(steps, step{at: in.At, qty: in.Qty, in: true})
 		}
 	}
-	var sum Units
-	for _, out := range fact.StockOuts {
-		if out.At.After(boundary) && out.Qty > 0 {
-			sum += out.Qty
+	for _, out := range outs {
+		if out.Qty > 0 {
+			steps = append(steps, step{at: out.At, qty: out.Qty})
 		}
 	}
-	return sum
+	sort.SliceStable(steps, func(i, j int) bool {
+		if !steps[i].at.Equal(steps[j].at) {
+			return steps[i].at.Before(steps[j].at)
+		}
+		return !steps[i].in && steps[j].in
+	})
+	var owed Units
+	for _, s := range steps {
+		if !s.in {
+			owed += s.qty
+			continue
+		}
+		owed -= s.qty
+		if owed < 0 {
+			owed = 0
+		}
+	}
+	return owed
+}
+
+// itemWindow is the supply window an item's pace is measured over: its own
+// window, else the household's, else the default when the household doesn't restock.
+func itemWindow(fact Fact, account Months) Months {
+	if w, ok := fact.Override.Window(); ok {
+		return w
+	}
+	return orDefault(account)
+}
+
+func orDefault(m Months) Months {
+	if m < 1 {
+		return DefaultMonths
+	}
+	return m
 }

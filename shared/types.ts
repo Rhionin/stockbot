@@ -201,8 +201,25 @@ export interface HistoryPace {
   daysBetweenUses?: number;
   daysLeft?: number;
   daysLeftKnown: boolean;
-  trend?: 'steady' | 'faster' | 'slower' | '';
+  /** Uses seen since setup. A pace is known after `usesNeeded` of them. */
+  usesSoFar?: number;
+  usesNeeded?: number;
   sparkline: number[];
+}
+
+export type PaceReasonKind =
+  | 'none' | 'opening' | 'dont_restock' | 'manual' | 'in_group' | 'fixed' | 'goal' | 'rate' | 'replace';
+
+/** Why an item or group is, or is not, being bought. Matches supply.Reason. */
+export interface PaceReason {
+  kind: PaceReasonKind;
+  buy: number;
+  target?: number;
+  onHand: number;
+  months?: number;
+  owed?: number;
+  groupId?: string;
+  note?: string;
 }
 
 export interface HistoryMove {
@@ -222,6 +239,8 @@ interface HistoryViewBase {
   detail?: string;
   onHand: number;
   pace: HistoryPace;
+  /** Absent only from a server older than the unified pace. */
+  reason?: PaceReason;
   moves: HistoryMove[];
 }
 
