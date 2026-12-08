@@ -17,7 +17,15 @@ RUN npm ci
 COPY shared/ /src/shared/
 COPY ui/ /src/ui/
 COPY frontend/ ./
-RUN npm run build
+# Stamp the bundle with the build identity so the menu names the code the page
+# is running, not whatever server answers later.
+ARG COMMIT_HASH
+ARG COMMIT_TIME
+ARG COMMIT_SUBJECT_B64
+ARG VERSION
+RUN BUILD_COMMIT="${COMMIT_HASH}" BUILD_COMMIT_TIME="${COMMIT_TIME}" \
+    BUILD_SUBJECT_B64="${COMMIT_SUBJECT_B64}" BUILD_VERSION="${VERSION}" \
+    npm run build
 
 # Go build stage
 FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS build
