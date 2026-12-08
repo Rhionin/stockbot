@@ -2,7 +2,6 @@ package supply
 
 import (
 	"math"
-	"sort"
 	"time"
 
 	"github.com/Rhionin/stockbot/internal/group"
@@ -65,7 +64,7 @@ func planProductGroup(now time.Time, phase Phase, account Months, members []Fact
 	case head.GroupWindow > 0:
 		target.WindowMonths = head.GroupWindow
 	}
-	rate := groupRate(now, phase, members)
+	rate := groupRate(now, phase, members, groupWindow(head, account))
 	buy, explain := group.BuyCount(target, gm, picked.ProductID, rate)
 	if buy >= 1 {
 		note := picked.Because
@@ -86,11 +85,10 @@ func planProductGroup(now time.Time, phase Phase, account Months, members []Fact
 	if target.Items > 0 || target.HasQuantity || rate.OK {
 		return Line{}, nil, false
 	}
-	started, ok := phase.StartedAt()
-	if !ok {
+	if _, ok := phase.StartedAt(); !ok {
 		return Line{}, nil, false
 	}
-	qty := groupUnreplaced(started, members)
+	qty := groupUnreplaced(members)
 	if qty < 1 {
 		return Line{}, nil, false
 	}
@@ -103,31 +101,29 @@ func planProductGroup(now time.Time, phase Phase, account Months, members []Fact
 	}, nil, true
 }
 
-// groupUnreplaced counts what the group used since its shelf was last filled:
-// uses strictly after the later of the start and the latest stock-in of any
-// member. A don't-restock member's stock-in moves that boundary, because its
-// stock is on the shelf, but its own uses are not bought back.
-func groupUnreplaced(started time.Time, members []Fact) Units {
-	boundary := started
+// groupUnreplaced counts what the group used and has not bought back. Any
+// member's restock covers uses before it, because the shelf is shared. A
+// don't-restock member's restock covers uses too, since its stock is on the
+// shelf, but its own uses are not bought back.
+func groupUnreplaced(members []Fact) Units {
+	var ins []StockIn
+	var outs []Withdrawal
 	for _, member := range members {
-		for _, in := range member.StockIns {
-			if in.After(boundary) {
-				boundary = in
-			}
-		}
-	}
-	var sum Units
-	for _, member := range members {
+		ins = append(ins, member.StockIns...)
 		if member.NoRestock {
 			continue
 		}
-		for _, out := range member.StockOuts {
-			if out.At.After(boundary) && out.Qty > 0 {
-				sum += out.Qty
-			}
-		}
+		outs = append(outs, member.StockOuts...)
 	}
-	return sum
+	return owedUnits(ins, outs)
+}
+
+// groupWindow is the supply window a group's pace is measured over.
+func groupWindow(head Fact, account Months) Months {
+	if head.GroupWindow > 0 {
+		return Months(head.GroupWindow)
+	}
+	return orDefault(account)
 }
 
 func allMembersNoRestock(gm []group.Member) bool {
@@ -186,11 +182,11 @@ type Usage struct {
 
 // usageFromMembers converts a qualified amount rate into the ounces the
 // screen shows. Item-count rates are not an amount, so they stay nil.
-func usageFromMembers(now time.Time, phase Phase, members []Fact) *Usage {
+func usageFromMembers(now time.Time, phase Phase, members []Fact, window Months) *Usage {
 	if len(members) == 0 {
 		return nil
 	}
-	rate := groupRate(now, phase, members)
+	rate := groupRate(now, phase, members, window)
 	if !rate.OK || rate.ItemCount || rate.PerDay <= 0 {
 		return nil
 	}
@@ -203,32 +199,30 @@ func usageFromMembers(now time.Time, phase Phase, members []Fact) *Usage {
 
 // groupUsage is the group's pace for the group page: ounces when every
 // member is sized alike, otherwise items. Nil means no pace yet.
-func groupUsage(now time.Time, phase Phase, members []Fact) *Usage {
-	if usage := usageFromMembers(now, phase, members); usage != nil {
+func groupUsage(now time.Time, phase Phase, members []Fact, window Months) *Usage {
+	if usage := usageFromMembers(now, phase, members, window); usage != nil {
 		return usage
 	}
 	if len(members) == 0 {
 		return nil
 	}
-	rate := groupRate(now, phase, members)
+	rate := groupRate(now, phase, members, window)
 	if !rate.OK || !rate.ItemCount || rate.PerDay <= 0 {
 		return nil
 	}
 	return &Usage{PerMonth: math.Round(rate.PerDay*30*10) / 10, Unit: "items"}
 }
 
-func groupRate(now time.Time, phase Phase, members []Fact) group.UsageRate {
+func groupRate(now time.Time, phase Phase, members []Fact, window Months) group.UsageRate {
 	started, ok := phase.StartedAt()
 	if !ok {
 		return group.UsageRate{}
 	}
 	if !uniformSize(members) {
-		ins, outs := itemEvents(members)
-		perDay, ok := derive(now, started, ins, outs)
+		perDay, ok := derive(now, started, window, itemOuts(members))
 		return group.UsageRate{PerDay: perDay, OK: ok, ItemCount: true}
 	}
-	ins, outs := sizedEvents(members)
-	perDay, ok := DeriveAmount(now, started, ins, outs)
+	perDay, ok := DeriveAmount(now, started, window, sizedOuts(members))
 	return group.UsageRate{PerDay: perDay, OK: ok}
 }
 
@@ -255,23 +249,17 @@ func uniformSize(members []Fact) bool {
 	return true
 }
 
-func itemEvents(members []Fact) ([]time.Time, []Withdrawal) {
-	var ins []time.Time
+func itemOuts(members []Fact) []Withdrawal {
 	var outs []Withdrawal
 	for _, member := range members {
-		ins = append(ins, member.StockIns...)
 		outs = append(outs, member.StockOuts...)
 	}
-	sort.Slice(ins, func(i, j int) bool { return ins[i].Before(ins[j]) })
-	sort.Slice(outs, func(i, j int) bool { return outs[i].At.Before(outs[j].At) })
-	return ins, outs
+	return outs
 }
 
-func sizedEvents(members []Fact) ([]time.Time, []AmountWithdrawal) {
-	var ins []time.Time
+func sizedOuts(members []Fact) []AmountWithdrawal {
 	var outs []AmountWithdrawal
 	for _, member := range members {
-		ins = append(ins, member.StockIns...)
 		if member.NetBase == nil {
 			continue
 		}
@@ -279,7 +267,5 @@ func sizedEvents(members []Fact) ([]time.Time, []AmountWithdrawal) {
 			outs = append(outs, AmountWithdrawal{At: out.At, Qty: float64(out.Qty) * *member.NetBase})
 		}
 	}
-	sort.Slice(ins, func(i, j int) bool { return ins[i].Before(ins[j]) })
-	sort.Slice(outs, func(i, j int) bool { return outs[i].At.Before(outs[j].At) })
-	return ins, outs
+	return outs
 }

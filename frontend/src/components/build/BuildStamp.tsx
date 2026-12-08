@@ -7,12 +7,22 @@ import { formatBuildLabel } from '../../utils/buildLabel';
 
 // BuildStamp shows which build is running. It sits in the menu's Build section
 // so the id stays reachable without a bar on every page. The version, subject,
-// and timestamp make a freshly deployed change recognizable; the commit matches
-// the container tag.
+// and local-time timestamp with its age make a freshly deployed change
+// recognizable; the commit matches the container tag. The identity is the one
+// stamped into this bundle, so it cannot drift from the code on screen; only a
+// build without a stamp (dev) asks the server.
 export function BuildStamp() {
+  const pinned = __BUNDLE_BUILD__.commit !== '' ? __BUNDLE_BUILD__ : null;
   const [info, setInfo] = useState<BuildInfo | null>(null);
+  const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 60_000);
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    if (pinned !== null) return;
     let cancelled = false;
     getBuildInfo()
       .then((buildInfo) => {
@@ -24,10 +34,11 @@ export function BuildStamp() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [pinned]);
 
-  if (info === null) return null;
-  const label = formatBuildLabel(info);
+  const identity = pinned ?? info;
+  if (identity === null) return null;
+  const label = formatBuildLabel(identity, now);
   if (label === null) return null;
 
   return (

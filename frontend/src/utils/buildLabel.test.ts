@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
-import { formatBuildLabel, formatCommitTime } from './buildLabel';
+import { formatAge, formatBuildLabel, formatCommitTime } from './buildLabel';
 
 const ISO_TIME = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?(Z|[+-]\d{2}:\d{2})?$/;
 
@@ -18,18 +18,16 @@ const isoTimeArbitrary = fc.tuple(
   `${year}-${pad(month)}-${pad(day)}T${pad(hour)}:${pad(minute)}:${pad(second)}${zone}`,
 );
 
-const expectedTime = (iso: string): string => {
-  const match = ISO_TIME.exec(iso);
-  if (!match) throw new Error(`not an ISO time: ${iso}`);
-  const zone = match[3] === 'Z' || match[3] === '+00:00' ? 'UTC' : match[3];
-  return `${match[1]} ${match[2]} ${zone}`;
+const expectedUtc = (iso: string): string => {
+  const [date, time] = new Date(iso).toISOString().split('T');
+  return `${date} ${time?.slice(0, 5)} UTC`;
 };
 
 describe('formatCommitTime', () => {
   it('renders ISO 8601 timestamps as a short date and zone', () => {
     fc.assert(
       fc.property(isoTimeArbitrary, (iso) => {
-        expect(formatCommitTime(iso)).toBe(expectedTime(iso));
+        expect(formatCommitTime(iso, 'UTC')).toBe(expectedUtc(iso));
       }),
     );
   });
@@ -45,6 +43,33 @@ describe('formatCommitTime', () => {
     );
     expect(formatCommitTime('')).toBe('');
     expect(formatCommitTime('   ')).toBe('');
+  });
+});
+
+describe('formatCommitTime zones', () => {
+  it('converts to the requested zone', () => {
+    expect(formatCommitTime('2026-10-01T04:32:19Z', 'America/Los_Angeles')).toBe('2026-09-30 21:32 PDT');
+    expect(formatCommitTime('2026-10-01T04:32:19+02:00', 'UTC')).toBe('2026-10-01 02:32 UTC');
+  });
+});
+
+describe('formatAge', () => {
+  const from = new Date('2026-10-01T00:00:00Z');
+  const after = (ms: number) => new Date(from.getTime() + ms);
+  const m = 60_000;
+  const h = 60 * m;
+  const d = 24 * h;
+
+  it('shows the two largest units and drops a zero minor unit', () => {
+    expect(formatAge(from, after(30_000))).toBe('just now');
+    expect(formatAge(from, after(-5 * m))).toBe('just now');
+    expect(formatAge(from, after(8 * m))).toBe('8m');
+    expect(formatAge(from, after(5 * h + 12 * m))).toBe('5h 12m');
+    expect(formatAge(from, after(5 * h))).toBe('5h');
+    expect(formatAge(from, after(3 * d + 4 * h + 30 * m))).toBe('3d 4h');
+    expect(formatAge(from, after(2 * d))).toBe('2d');
+    expect(formatAge(from, after(45 * d))).toBe('1mo 15d');
+    expect(formatAge(from, after(400 * d))).toBe('1y 1mo');
   });
 });
 

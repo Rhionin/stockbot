@@ -51,29 +51,26 @@ func TestPaceKeepsTheUseAcrossDST(t *testing.T) {
 	later, earlier := dstPair(t)
 	now := earlier.Add(60 * 24 * time.Hour)
 	db := openHistory(t)
+	household := scopeOf(t, db).HouseholdID()
+	execHistory(t, db, `INSERT INTO household_settings (household_id, key, value) VALUES (?, 'onboarding_started_at', ?)`,
+		household, earlier.Add(-24*time.Hour).UTC().Format(time.RFC3339))
 	uses := []struct {
 		id string
 		at time.Time
 	}{
 		{"dst", later},
-		{"prior", time.Date(2026, 11, 15, 12, 0, 0, 0, time.UTC)},
 		{"recent-old", now.Add(-21 * 24 * time.Hour)},
 		{"recent-new", now.Add(-10 * 24 * time.Hour)},
 	}
 	for _, use := range uses {
-		if _, err := db.Exec(
-			`INSERT INTO consumption_events (id, item_id, consumed_at) VALUES (?, 'item', ?)`,
-			use.id, use.at,
-		); err != nil {
-			t.Fatal(err)
-		}
+		execHistory(t, db, `INSERT INTO consumption_events (id, item_id, consumed_at) VALUES (?, 'item', ?)`, use.id, use.at)
 	}
 	view, err := NewJournal(db).Product(context.Background(), scopeOf(t, db), "item", now)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !view.Pace.Known || view.Pace.Trend != "faster" {
-		t.Fatalf("pace known=%v trend=%q days=%v", view.Pace.Known, view.Pace.Trend, view.Pace.DaysBetweenUses)
+	if !view.Pace.Known || view.Pace.UsesSoFar != 3 {
+		t.Fatalf("pace known=%v uses=%d days=%v", view.Pace.Known, view.Pace.UsesSoFar, view.Pace.DaysBetweenUses)
 	}
 }
 

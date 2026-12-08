@@ -98,6 +98,7 @@
 
 .history-pace-label,
 .history-pace-note,
+.history-pace-reason,
 .history-support {
   margin: 0;
   color: var(--bin-muted);
