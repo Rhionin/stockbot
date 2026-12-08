@@ -142,7 +142,7 @@ async function installSyntheticInventory(page: Page) {
 async function openTargetEditor(page: Page, name: string) {
   const pane = page.getByRole('dialog', { name })
   if (!(await pane.isVisible())) await page.getByRole('link', { name: `Details for ${name}` }).click()
-  await pane.getByRole('button', { name: 'Change' }).click()
+  await pane.getByRole('button', { name: /^Change (supply length|target)/ }).click()
 }
 
 async function monthsInDialog(page: Page, title: string) {
