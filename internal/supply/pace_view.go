@@ -42,8 +42,15 @@ type Reason struct {
 // PaceView is the household's pace for one item or group, and the reason
 // behind its shopping line. PerDay counts units used per day.
 type PaceView struct {
-	Known      bool
-	PerDay     float64
+	Known  bool
+	PerDay float64
+	// Started is when household began tracking; earlier moves are starting stock.
+	Started time.Time
+	// WindowFrom, WindowDays and Counted say how PerDay was worked out: Counted
+	// units used over the WindowDays that start at WindowFrom.
+	WindowFrom time.Time
+	WindowDays float64
+	Counted    float64
 	UsesSoFar  int
 	UsesNeeded int
 	Reason     Reason
@@ -101,6 +108,7 @@ func paceFor(now time.Time, phase Phase, account Months, facts []Fact, itemID, g
 		view.Reason = reason
 		return view
 	}
+	view.Started = started
 
 	head := members[0]
 	solo := head
@@ -120,6 +128,9 @@ func paceFor(now time.Time, phase Phase, account Months, facts []Fact, itemID, g
 	result := pace.Compute(now, started, int(window), events)
 	view.Known = result.Known
 	view.PerDay = result.PerDay
+	view.WindowFrom = result.LookbackFrom
+	view.WindowDays = result.LookbackDays
+	view.Counted = result.Counted
 	view.UsesSoFar = result.Uses
 
 	lines, _ := plan(now, phase, account, facts)

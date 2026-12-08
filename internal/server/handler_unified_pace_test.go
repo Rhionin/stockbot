@@ -34,6 +34,8 @@ func TestUnifiedPace(t *testing.T) {
 					{path: "$.pace.daysBetweenUses", value: 20.7},
 					{path: "$.pace.usesSoFar", value: float64(3)},
 					{path: "$.pace.usesNeeded", value: float64(3)},
+					{path: "$.pace.windowDays", value: float64(62)},
+					{path: "$.pace.windowCount", value: float64(3)},
 					{path: "$.reason.kind", value: "rate"},
 					{path: "$.reason.target", value: float64(5)},
 					{path: "$.reason.onHand", value: float64(1)},

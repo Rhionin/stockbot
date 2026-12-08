@@ -532,9 +532,9 @@ describe('InventoryPage', () => {
     render(<MemoryRouter><InventoryPage /></MemoryRouter>);
     fireEvent.click(await screen.findByRole('link', { name: 'Details for Whole Milk' }));
     const sheet = await screen.findByRole('dialog', { name: 'Whole Milk' });
-    expect(within(sheet).getByText('Not in a group.')).toBeInTheDocument();
+    expect(within(sheet).getByText('No categories or group.')).toBeInTheDocument();
     expect(within(sheet).queryByRole('button', { name: 'Add to a group…' })).not.toBeInTheDocument();
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Edit' }));
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Edit categories and group' }));
     fireEvent.click(within(sheet).getByRole('button', { name: 'Add to a group…' }));
     const addDialog = await screen.findByRole('dialog', { name: 'Add Whole Milk to…' });
     fireEvent.click(within(addDialog).getByRole('button', { name: 'Breakfast' }));
@@ -594,7 +594,7 @@ describe('InventoryPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Expand Cut green beans' }));
     fireEvent.click(await screen.findByRole('link', { name: 'Details for Great Value Cut Green Beans' }));
     const sheet = await screen.findByRole('dialog', { name: 'Great Value Cut Green Beans' });
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Edit' }));
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Edit categories and group' }));
     fireEvent.click(within(sheet).getByRole('button', { name: 'Move to another group…' }));
     expect(await screen.findByText('Already in Cut green beans.')).toBeInTheDocument();
     const moveDialog = screen.getByText('Already in Cut green beans.').closest('[role="dialog"]') as HTMLElement;
@@ -723,7 +723,7 @@ describe('InventoryPage', () => {
 
     fireEvent.click(screen.getByRole('link', { name: 'Details for Synth item 27' }));
     const first = await screen.findByRole('dialog', { name: 'Synth item 27' });
-    fireEvent.click(await within(first).findByRole('button', { name: 'Change' }));
+    fireEvent.click(await within(first).findByRole('button', { name: /^Change/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Restock target for Synth item 27' });
     expect(within(dialog).getByLabelText('Months')).toHaveValue('7');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
@@ -734,7 +734,7 @@ describe('InventoryPage', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     fireEvent.click(screen.getByRole('link', { name: 'Details for Synth item 28' }));
     const sheet = await screen.findByRole('dialog', { name: 'Synth item 28' });
-    fireEvent.click(await within(sheet).findByRole('button', { name: 'Change' }));
+    fireEvent.click(await within(sheet).findByRole('button', { name: /^Change/ }));
     const next = await screen.findByRole('dialog', { name: 'Restock target for Synth item 28' });
     expect(within(next).getByLabelText('Months')).toHaveValue('2');
   });

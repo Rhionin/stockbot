@@ -737,3 +737,245 @@
     transition: none;
   }
 }
+
+.stock-chart {
+  --bin-ink: var(--stock-color-dark-9);
+  --bin-muted: var(--stock-color-gray-7);
+  border-radius: var(--stock-radius-sm);
+  color: var(--bin-ink);
+  outline-offset: 2px;
+}
+
+:where([data-color-scheme='dark']) .stock-chart {
+  --bin-ink: var(--stock-color-gray-0);
+  --bin-muted: var(--stock-color-gray-3);
+}
+
+.stock-chart svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.stock-chart text {
+  fill: var(--bin-muted);
+  font-family: inherit;
+  font-size: 11px;
+}
+
+.stock-chart-week {
+  stroke: var(--bin-muted);
+  opacity: 0.18;
+}
+
+.stock-chart-week[data-future] {
+  opacity: 0.09;
+}
+
+.stock-chart-axis,
+.stock-chart-tick {
+  stroke: var(--bin-muted);
+  opacity: 0.6;
+}
+
+.stock-chart-target {
+  stroke: var(--bin-ink);
+  stroke-width: 1.5;
+  opacity: 0.38;
+}
+
+.stock-chart text.stock-chart-target-label,
+.stock-chart text.stock-chart-out,
+.stock-chart text.stock-chart-today {
+  fill: var(--bin-ink);
+  font-weight: 600;
+}
+
+.stock-chart-area {
+  fill: var(--stock-full);
+  opacity: 0.16;
+}
+
+.stock-chart-line {
+  fill: none;
+  stroke: var(--stock-full);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+
+.stock-chart-tail {
+  fill: none;
+  stroke: var(--stock-full);
+  stroke-width: 2;
+  stroke-dasharray: 4 4;
+}
+
+.stock-chart-now {
+  stroke: var(--bin-ink);
+  opacity: 0.55;
+}
+
+.stock-chart-hit {
+  fill: transparent;
+  cursor: crosshair;
+}
+
+.stock-chart-scrub line {
+  stroke: var(--bin-ink);
+  stroke-width: 1.5;
+  opacity: 0.75;
+}
+
+.stock-chart-scrub circle {
+  fill: var(--stock-color-white);
+  stroke: var(--stock-full);
+  stroke-width: 3;
+}
+
+:where([data-color-scheme='dark']) .stock-chart-scrub circle {
+  fill: var(--stock-color-dark-7);
+}
+
+.stock-chart-scrub circle[data-projected] {
+  stroke-dasharray: 3 2;
+}
+
+.stock-chart-tip {
+  fill: var(--bin-ink);
+}
+
+.stock-chart .stock-chart-tip-title,
+.stock-chart .stock-chart-tip-detail {
+  fill: var(--stock-color-white);
+}
+
+:where([data-color-scheme='dark']) .stock-chart .stock-chart-tip-title,
+:where([data-color-scheme='dark']) .stock-chart .stock-chart-tip-detail {
+  fill: var(--stock-color-dark-9);
+}
+
+.stock-chart .stock-chart-tip-title {
+  font-weight: 650;
+  font-size: 12px;
+}
+
+.stock-chart .stock-chart-tip-detail {
+  font-size: 12px;
+}
+
+.stock-chart-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.stock-math-sum.is-fixed {
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--stock-spacing-sm);
+}
+
+.stock-math-lead {
+  color: var(--bin-ink);
+  font-weight: 650;
+}
+
+.stock-math-edit,
+.stock-math-link {
+  appearance: none;
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+  color: var(--stock-primary-color, var(--stock-full));
+}
+
+.stock-math-edit {
+  padding: 2px 8px;
+  border: 1.5px dashed currentColor;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+
+.stock-math-edit.is-plain {
+  border-color: transparent;
+  color: var(--bin-ink);
+  cursor: default;
+}
+
+.stock-math-link {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+
+.stock-math-link.stock-change {
+  align-self: flex-start;
+  text-decoration: none;
+  border: 1.5px dashed currentColor;
+  border-radius: 6px;
+  padding: 2px 8px;
+}
+
+.stock-math-edit:focus-visible,
+.stock-math-link:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.pace-explainer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--stock-spacing-xs);
+  padding: var(--stock-spacing-md);
+  background: var(--bin-well);
+  border-radius: var(--stock-radius-sm);
+}
+
+.pace-explainer-row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--stock-spacing-sm);
+  color: var(--bin-ink);
+  white-space: nowrap;
+}
+
+.pace-explainer-left {
+  color: var(--bin-muted);
+  font-size: var(--stock-font-size-sm);
+}
+
+.pace-explainer-rule {
+  margin: 0 0 var(--stock-spacing-xs);
+  color: var(--bin-muted);
+  font-size: var(--stock-font-size-sm);
+  line-height: 1.35;
+}
+
+.history-move.is-starting {
+  opacity: 0.6;
+}
+
+.history-counted {
+  margin-left: 0.4rem;
+  color: var(--stock-full);
+  font-size: var(--stock-font-size-xs);
+  font-weight: 650;
+}
+
+.history-counted::before {
+  content: '';
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: 0.35rem;
+  border-radius: 50%;
+  background: currentColor;
+}

@@ -204,6 +204,12 @@ export interface HistoryPace {
   /** Uses seen since setup. A pace is known after `usesNeeded` of them. */
   usesSoFar?: number;
   usesNeeded?: number;
+  /** When counting began; moves before it are starting stock and never count. */
+  trackingSince?: string;
+  /** How the pace was worked out: `windowCount` used over `windowDays` from `windowStart`. */
+  windowStart?: string;
+  windowDays?: number;
+  windowCount?: number;
   sparkline: number[];
 }
 

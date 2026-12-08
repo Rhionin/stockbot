@@ -282,7 +282,7 @@ describe('item detail sheet', () => {
     });
   });
 
-  it('spec 11: the sheet orders stock, recent activity, organization, product facts and packages', async () => {
+  it('spec 11: the sheet orders stock, restock, history, product facts and packages', async () => {
     installFetch([inventoryItem('bread', 'Sourdough', {
       id: 'group-1',
       name: 'Bakery',
@@ -294,13 +294,14 @@ describe('item detail sheet', () => {
     })], { restockMonths: 3 });
     renderInventory('/inventory?item=bread');
     const dialog = await screen.findByRole('dialog', { name: 'Sourdough' });
-    expect(await within(dialog).findByText(/Part of the Bakery group\./)).toBeInTheDocument();
+    expect(await within(dialog).findByText('Bakery')).toBeInTheDocument();
     expect(within(dialog).getByRole('link', { name: 'Open group settings ›' })).toHaveAttribute('href', '/groups/group-1');
     expect(await within(dialog).findByText('000111222333')).toBeInTheDocument();
     expect(within(dialog).getByText('Barcode')).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: 'Edit product' })).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Product details/ }));
+    expect(await within(dialog).findByRole('button', { name: 'Edit product' })).toBeInTheDocument();
     await within(dialog).findByRole('heading', { name: /^Package details/ });
-    const order = ['Recent activity', 'Restock', 'Categories and group', 'Product information', 'Package details'];
+    const order = ['Restock', 'History', 'Product details', 'Package details'];
     const headings = within(dialog).getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent);
     const positions = order.map((title) => headings.findIndex((text) => text.startsWith(title)));
     expect(positions.every((position) => position >= 0)).toBe(true);
@@ -404,7 +405,7 @@ describe('item detail sheet', () => {
     expect(loadedButton).toBe(previewButton);
     expect(loadedButton).toBeEnabled();
     expect(screen.queryByText('Loading item details…')).not.toBeInTheDocument();
-    expect(await screen.findByRole('heading', { name: 'Recent activity' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'History' })).toBeInTheDocument();
   });
 
   it('spec 13: nothing on hand disables Stock out', async () => {
