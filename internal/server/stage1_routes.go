@@ -48,8 +48,8 @@ func registerStage1(apiMux *http.ServeMux, cfg *config) {
 	apiMux.HandleFunc("DELETE /api/sessions/{id}", gate.serveRevokeSession)
 	apiMux.HandleFunc("POST /api/auth/reset", gate.serveReset)
 	apiMux.HandleFunc("POST /api/auth/session/household", gate.serveSwitchHousehold)
-	apiMux.HandleFunc("GET /api/auth/login", gate.serveStage3)
-	apiMux.HandleFunc("GET /api/auth/callback", gate.serveStage3)
+	apiMux.HandleFunc("GET /api/auth/login", gate.serveHostedOnly)
+	apiMux.HandleFunc("GET /api/auth/callback", gate.serveHostedOnly)
 	apiMux.HandleFunc("GET /api/households", gate.serveListHouseholds)
 	apiMux.HandleFunc("POST /api/households", gate.serveCreateHousehold)
 	apiMux.HandleFunc("GET /api/households/{id}", gate.serveGetHousehold)
@@ -94,9 +94,9 @@ func registerStage1(apiMux *http.ServeMux, cfg *config) {
 	apiMux.HandleFunc("PUT /api/households/{id}/kroger-app", gate.servePutKrogerApp)
 	apiMux.HandleFunc("DELETE /api/households/{id}/kroger-app", gate.serveDeleteKrogerApp)
 	apiMux.HandleFunc("POST /api/households/{id}/kroger-app/test", gate.serveTestKrogerApp)
-	apiMux.HandleFunc("POST /api/household/import/uploads", gate.serveStage3)
-	apiMux.HandleFunc("POST /api/import", gate.serveStage3)
-	apiMux.HandleFunc("GET /api/import/{id}", gate.serveStage3)
+	apiMux.HandleFunc("POST /api/household/import/uploads", gate.serveHostedOnly)
+	apiMux.HandleFunc("POST /api/import", gate.serveHostedOnly)
+	apiMux.HandleFunc("GET /api/import/{id}", gate.serveHostedOnly)
 }
 
 func (s *stage1) unavailable(w http.ResponseWriter, r *http.Request) bool {
@@ -182,7 +182,12 @@ func (s *stage1) publishSession(w http.ResponseWriter, r *http.Request, view aut
 	writeJSON(w, status, view)
 }
 
-func (s *stage1) serveStage3(w http.ResponseWriter, r *http.Request) {
+// serveHostedOnly answers routes that only the hosted service implements
+// (web PKCE sign-in and household import). They stay registered so these
+// contract paths return the not_found envelope on the Pi: without them,
+// GET /api/auth/login would match POST /api/auth/login's path and answer 405,
+// and the isolation tests that walk every contract route would lose them.
+func (s *stage1) serveHostedOnly(w http.ResponseWriter, r *http.Request) {
 	writeStage1(w, r, &auth.Error{Code: auth.CodeNotFound, Message: auth.SentenceNotFound})
 }
 
