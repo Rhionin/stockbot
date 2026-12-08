@@ -177,12 +177,13 @@ test.describe.serial('item detail sheet and list view', () => {
   })
   }
 
-  test('spec 26/z-index: Inventory nav tab resets list at 390 while sheet is open', async ({ page }) => {
+  test('spec 26/z-index: Inventory nav tab resets list at 390 after shrinking the sheet', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/inventory')
     await page.getByLabel('Search products or groups').fill('detail')
     await page.getByRole('link', { name: 'Details for Synth detail 03' }).click()
     await expect(page.getByRole('dialog', { name: 'Synth detail 03' })).toBeVisible()
+    await page.getByRole('button', { name: 'Shrink details' }).click()
     const tab = page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Inventory' })
     await expect(tab).toBeVisible()
     await tab.click()
@@ -239,6 +240,96 @@ test.describe.serial('item detail sheet and list view', () => {
     const move = page.locator('.ledger-move').filter({ hasText: 'Synth detail 02' }).first()
     await move.locator('.ledger-when').click()
     await expect(page.getByRole('dialog', { name: 'Synth detail 02' })).toBeVisible()
+  })
+
+  test('opens the item pane at the top of the mobile viewport each time', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/inventory')
+    const link = page.getByRole('link', { name: `Details for ${items[1].name}` })
+    await link.click()
+    const pane = page.getByRole('dialog', { name: items[1].name })
+    await expect(pane).toBeVisible()
+    const first = await pane.boundingBox()
+    expect(first!.y).toBe(0)
+    expect(first!.height).toBe(844)
+    await pane.getByRole('button', { name: 'Shrink details' }).click()
+    await expect(pane.getByRole('button', { name: 'Expand details' })).toBeVisible()
+    await pane.getByRole('button', { name: 'Close' }).click()
+    await link.click()
+    await expect(pane.getByRole('button', { name: 'Shrink details' })).toBeVisible()
+    const reopened = await pane.boundingBox()
+    expect(reopened!.y).toBe(0)
+    expect(reopened!.height).toBe(844)
+  })
+
+  test('shows inventory details immediately and replaces them with fresh detail data', async ({ page }) => {
+    const image = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="100" height="100"%3E%3Crect width="100" height="100" fill="orange"/%3E%3C/svg%3E'
+    await page.route('**/api/inventory', async (route) => {
+      const response = await route.fetch()
+      const list = await response.json() as { item: { id: string; product: { imageUrl?: string; externalSource?: string } } }[]
+      for (const entry of list) {
+        if (entry.item.id === items[1].itemId) {
+          entry.item.product.imageUrl = image
+          entry.item.product.externalSource = 'openfoodfacts'
+        }
+      }
+      await route.fulfill({ response, json: list })
+    })
+    await page.route(`**/api/products/${items[1].productId}`, async (route) => {
+      const response = await route.fetch()
+      const product = await response.json() as { imageUrl?: string; externalSource?: string }
+      product.imageUrl = image
+      product.externalSource = 'openfoodfacts'
+      await route.fulfill({ response, json: product })
+    })
+    let release: () => void = () => {}
+    let removed = false
+    let pending = new Promise<void>((resolve) => { release = resolve })
+    await page.route(`**/api/items/${items[1].itemId}/history`, async (route) => {
+      await pending
+      if (removed) {
+        await route.fulfill({ status: 404, json: { error: 'Not found' } })
+        return
+      }
+      const response = await route.fetch()
+      const history = await response.json() as { onHand: number }
+      history.onHand = 5
+      await route.fulfill({ response, json: history })
+    })
+    await page.goto('/inventory')
+    const row = page.locator('.shelf-row').filter({ has: page.getByRole('heading', { name: items[1].name }) })
+    await expect.poll(() => row.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
+    for (let i = 0; i < 2; i += 1) {
+      await row.getByRole('link', { name: `Details for ${items[1].name}` }).click()
+      const pane = page.getByRole('dialog')
+      await expect(pane).toHaveAccessibleName(items[1].name)
+      const photo = pane.locator('.shelf-photo img')
+      await expect(photo).toHaveAttribute('src', image)
+      await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
+      await expect(pane.locator('.item-detail-qualifier')).toContainText('Pantry')
+      await expect(pane.locator('.item-detail-hand')).toHaveText('1 unit')
+      await expect(pane.getByRole('button', { name: 'Stock in' })).toBeDisabled()
+      await expect(pane.getByRole('status').filter({ hasText: 'Loading item details…' })).toBeVisible()
+      await expect(pane.getByRole('heading', { name: 'Recent activity' })).toHaveCount(0)
+      const stable = '.shelf-photo, .item-detail-qualifier, .item-detail-stock'
+      const positions = await pane.locator(stable).evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().top))
+      release()
+      if (removed) {
+        await expect(pane.getByText('This product is no longer in your inventory.')).toBeVisible()
+        await expect(pane.locator('.item-detail-hand')).toHaveCount(0)
+      } else {
+        await expect(pane.locator('.item-detail-hand')).toHaveText('5 units')
+        await expect(pane.getByRole('button', { name: 'Stock in' })).toBeEnabled()
+        await expect(pane.locator('img')).toHaveAttribute('src', image)
+        await expect(pane.getByRole('status').filter({ hasText: 'Loading item details…' })).toHaveCount(0)
+        const loadedPositions = await pane.locator(stable).evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().top))
+        expect(loadedPositions).toEqual(positions)
+        await expect(pane.getByText('Open Food Facts')).toHaveCount(0)
+      }
+      await pane.getByRole('button', { name: 'Close' }).click()
+      removed = true
+      pending = new Promise<void>((resolve) => { release = resolve })
+    }
   })
 
   test('a decoded detail photo is visible even before its load event is handled', async ({ page }) => {
@@ -337,6 +428,8 @@ test.describe.serial('item detail sheet and list view', () => {
     await expect(pane.locator('.shelf-photo img')).toBeVisible()
     await expectThumbnail(firstPhoto)
     if (process.env.STOCKBOT_ARTIFACT_DIR) await page.screenshot({ path: `${artifactDir}/item-photo-layout-phone-dark.png` })
+    await expect(pane.getByRole('status').filter({ hasText: 'Loading item details…' })).toHaveCount(0)
+    await page.unrouteAll({ behavior: 'wait' })
   })
 
   test('the dimmed inventory remains interactive while a pane is open', async ({ page }) => {
@@ -352,15 +445,15 @@ test.describe.serial('item detail sheet and list view', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0)
   })
 
-  test('phone Previous and Next follow the frozen inventory order', async ({ page }) => {
+  test('phone item view returns to inventory for another item', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/inventory')
     await page.getByRole('link', { name: 'Details for Synth detail 03' }).click()
     await expect(page.getByRole('dialog', { name: 'Synth detail 03' })).toBeVisible()
-    await page.getByRole('button', { name: 'Next: Synth detail 04' }).click()
+    await expect(page.getByRole('navigation', { name: 'Item navigation' })).toHaveCount(0)
+    await page.getByRole('dialog', { name: 'Synth detail 03' }).getByRole('button', { name: 'Close' }).click()
+    await page.getByRole('link', { name: 'Details for Synth detail 04' }).click()
     await expect(page.getByRole('dialog', { name: 'Synth detail 04' })).toBeVisible()
-    await page.getByRole('button', { name: 'Previous: Synth detail 03' }).click()
-    await expect(page.getByRole('dialog', { name: 'Synth detail 03' })).toBeVisible()
     await page.goBack()
     await expect(page.getByRole('dialog')).toHaveCount(0)
   })
@@ -479,11 +572,11 @@ test.describe.serial('item detail sheet and list view', () => {
     const during = await scrollTop(page)
     expect(during).toBeGreaterThan(100)
     expect(Math.abs(during - before)).toBeLessThanOrEqual(1)
-    await expect(page.getByRole('status')).toContainText('Loading inventory')
+    await expect(page.locator('.shelf-sr[role="status"]')).toContainText('Loading inventory')
     await expect(placeholder).toHaveAttribute('aria-hidden', 'true')
     await expect(page.locator('.shelf-list')).toHaveAttribute('aria-busy', 'true')
     await expect(page.locator('.shelf-list').getByRole('heading', { name: 'Synth detail 25', exact: true })).toBeVisible()
-    await expect(page.getByRole('status')).not.toContainText('Loading inventory')
+    await expect(page.locator('.shelf-sr[role="status"]')).not.toContainText('Loading inventory')
     await expect(page.locator('.shelf-list')).toHaveAttribute('aria-busy', 'false')
     expect(Math.abs(await scrollTop(page) - before)).toBeLessThanOrEqual(1)
     await expect(page.getByRole('status').filter({ hasText: 'Loading inventory' })).toHaveCount(0)
@@ -654,8 +747,8 @@ test.describe.serial('item detail sheet and list view', () => {
     await setScheme(page, 'light')
     await expect(detail).toBeVisible()
     const phone = await detail.boundingBox()
-    expect(phone && phone.height).toBeGreaterThan(400)
-    expect(phone && phone.height).toBeLessThan(732)
+    expect(phone!.y).toBe(0)
+    expect(phone!.height).toBe(844)
     await assertTargets()
     await axeSheet()
     await shot('item-detail-390-light-ideal')

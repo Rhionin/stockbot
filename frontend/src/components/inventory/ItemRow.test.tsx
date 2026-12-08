@@ -58,6 +58,12 @@ describe('ItemRow', () => {
     expect(quantity()).toHaveTextContent('Out');
   });
 
+  it('omits the Open Food Facts source label', () => {
+    renderRow({ inventoryItem: withProduct({ externalSource: 'openfoodfacts' }) });
+
+    expect(screen.queryByText('Open Food Facts')).not.toBeInTheDocument();
+  });
+
   it('keeps package size on the note line, apart from the count', () => {
     renderRow({ inventoryItem: { ...withProduct({ unitOfMeasure: 'can', netAmount: 15, netUnit: 'oz' }), instanceCount: 2 } });
 

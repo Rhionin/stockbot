@@ -413,7 +413,6 @@ a[data-product-link]:not([aria-label^='Photo of ']) {
 }
 
 .item-pane-handle { display: none; }
-.item-pane-navigation { display: none; }
 
 .item-detail .item-pane-header {
   position: sticky;
@@ -719,11 +718,17 @@ a[data-product-link]:not([aria-label^='Photo of ']) {
   min-width: 0;
 }
 
-/* The sheet sits under the app header (z-index 100) so Inventory stays
-   clickable, and under modals (z-index 200). Header height is 112px below
-   sm and 56px from sm, matching AppShell. */
+.item-detail-loading-status {
+  display: flex;
+  align-items: center;
+  gap: var(--stock-spacing-xs);
+  color: var(--bin-ink);
+  font-size: var(--stock-font-size-sm);
+}
+
+/* On mobile, cover the app header while keeping child modals above the pane. */
 @media (max-width: 47.99em) {
-  .item-pane-layer { top: 112px; }
+  .item-pane-layer { top: 0; z-index: 110; }
   .item-detail {
     inset: auto 0 0;
     width: 100%;
@@ -748,29 +753,6 @@ a[data-product-link]:not([aria-label^='Photo of ']) {
     border-radius: 4px;
     background: var(--bin-line);
   }
-  .item-pane-navigation {
-    display: flex;
-    flex: 0 0 auto;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 8px 16px calc(8px + env(safe-area-inset-bottom));
-    border-top: 1px solid var(--bin-line);
-    background: var(--stock-color-body);
-  }
-  .item-pane-navigation button {
-    min-width: 44px;
-    min-height: 44px;
-    max-width: 38%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    border: 0;
-    background: transparent;
-    color: var(--bin-link);
-    cursor: pointer;
-  }
-
   .item-detail .item-pane-body {
     padding-left: 16px;
     padding-right: 16px;

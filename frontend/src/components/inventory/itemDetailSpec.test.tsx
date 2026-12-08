@@ -270,7 +270,7 @@ describe('item detail sheet', () => {
     installFetch([inventoryItem('bread', 'Sourdough')], { restockMonths: 3 });
     const router = renderInventoryRouter('/inventory?item=bread');
     const sheet = await screen.findByRole('dialog', { name: 'Sourdough' });
-    fireEvent.click(within(sheet).getByRole('button', { name: /Change|Set for this item/ }));
+    fireEvent.click(await within(sheet).findByRole('button', { name: /Change|Set for this item/ }));
     await screen.findByRole('dialog', { name: /Restock target/ });
     void router.navigate(-1);
     await waitFor(() => expect(screen.queryByRole('dialog', { name: /Restock target/ })).not.toBeInTheDocument());
@@ -294,7 +294,7 @@ describe('item detail sheet', () => {
     })], { restockMonths: 3 });
     renderInventory('/inventory?item=bread');
     const dialog = await screen.findByRole('dialog', { name: 'Sourdough' });
-    expect(within(dialog).getByText(/Part of the Bakery group\./)).toBeInTheDocument();
+    expect(await within(dialog).findByText(/Part of the Bakery group\./)).toBeInTheDocument();
     expect(within(dialog).getByRole('link', { name: 'Open group settings ›' })).toHaveAttribute('href', '/groups/group-1');
     expect(await within(dialog).findByText('000111222333')).toBeInTheDocument();
     expect(within(dialog).getByText('Barcode')).toBeInTheDocument();

@@ -1,9 +1,8 @@
-import { useContext, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router-dom';
-import { Alert, Button, Group, Text } from '@stockbot/ui/primitives';
+import { Alert, Button, Group, Loader, Text } from '@stockbot/ui/primitives';
 import type { InventoryItem, ItemInstanceWithStatus } from '@stockbot/shared/types';
-import { ProvenanceBadge } from '../product/ProvenanceBadge';
 import { ProductEditor } from '../product/ProductEditor';
 import { TargetCard } from '../restock/TargetCard';
 import type { RestockItem } from '../../restock/types';
@@ -13,7 +12,6 @@ import { ProductPhoto } from './ProductPhoto';
 import { StockActions } from './StockActions';
 import { visibleCategory } from './inventoryUtils';
 import { HistoryPage } from '../history/HistoryPage';
-import { PaneContext } from './paneContext';
 import { readSavedPosition, writeSavedPosition } from './listViewState';
 import { expiryNote, packageQualifier } from './shelf';
 import { computeExpiryStatus } from '../../utils/expiry';
@@ -31,6 +29,22 @@ function packagesSummary(instances: ItemInstanceWithStatus[]): string {
   return expiry === '' ? packages : `${packages} · ${expiry}`;
 }
 
+function DetailsLoading() {
+  return <div className="item-detail-loading-status" role="status"><Loader size="sm" /> <span>Loading item details…</span></div>;
+}
+
+/** Photo and qualifier, the same while the item loads and once it has, so nothing moves. */
+function ItemIdentity({ product }: { product: InventoryItem['item']['product'] }) {
+  const category = visibleCategory(product.category);
+  const qualifier = [packageQualifier(product), category ?? ''].filter((part) => part !== '').join(' · ');
+  return (
+    <div className="item-detail-identity">
+      <ProductPhoto src={product.imageUrl} name={product.name} detail showSkeleton />
+      <p className="item-detail-qualifier">{qualifier}</p>
+    </div>
+  );
+}
+
 export interface ItemDetailSheetProps {
   itemId: string | null;
   item: InventoryItem | null;
@@ -38,6 +52,8 @@ export interface ItemDetailSheetProps {
   instances: ItemInstanceWithStatus[] | null;
   /** Barcodes from the product read; null until known. */
   barcodes: string[] | null;
+  /** Inventory's cached row, shown while the item's details load. */
+  previewItem?: InventoryItem | null;
   loading: boolean;
   loadError: string;
   offlineWithData: boolean;
@@ -66,6 +82,7 @@ export function ItemDetailSheet({
   item,
   instances,
   barcodes,
+  previewItem,
   loading,
   loadError,
   offlineWithData,
@@ -88,8 +105,7 @@ export function ItemDetailSheet({
   historyRevision,
 }: ItemDetailSheetProps) {
   const location = useLocation();
-  const pane = useContext(PaneContext);
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(true);
   const [organizing, setOrganizing] = useState(section === 'categories');
   const [packagesOpen, setPackagesOpen] = useState(section === 'instances');
   const [sectionWas, setSectionWas] = useState(section);
@@ -114,6 +130,15 @@ export function ItemDetailSheet({
   const opened = itemId !== null;
   const missing = opened && !loading && loadError === '' && item === null;
   const loadedItemId = item?.item.id;
+
+  const [wasOpened, setWasOpened] = useState(opened);
+  if (wasOpened !== opened) {
+    setWasOpened(opened);
+    if (opened) {
+      setExpanded(true);
+      setPaneHeight(null);
+    }
+  }
 
   useEffect(() => {
     if (!opened || child !== null) return undefined;
@@ -190,15 +215,11 @@ export function ItemDetailSheet({
     };
   }, [itemId, loadedItemId, location.hash]);
 
-  const name = item?.item.product.name ?? '';
+  const displayedItem = item ?? previewItem;
+  const name = displayedItem?.item.product.name ?? '';
   const product = item?.item.product;
   const category = product ? visibleCategory(product.category) : null;
   const qualifier = product ? packageQualifier(product) : '';
-  const sequence = pane?.sequence ?? [];
-  const sequenceIndex = sequence.findIndex((entry) => entry.itemId === itemId);
-  const available = new Set(pane?.available ?? []);
-  const previous = sequence.slice(0, Math.max(0, sequenceIndex)).reverse().find((entry) => available.has(entry.itemId));
-  const next = sequence.slice(sequenceIndex + 1).find((entry) => available.has(entry.itemId));
 
   if (!opened) return null;
   return createPortal(
@@ -212,7 +233,7 @@ export function ItemDetailSheet({
             if (!drag.current || Math.abs(event.clientY - drag.current.start) < 4) return;
             drag.current.moved = true;
             setExpanded(false);
-            const available = Math.max(0, window.innerHeight - 112);
+            const available = window.innerHeight;
             setPaneHeight(Math.max(available * 0.5, Math.min(available, window.innerHeight - event.clientY)));
           }}
           onPointerCancel={() => { drag.current = null; }}
@@ -223,7 +244,7 @@ export function ItemDetailSheet({
             setExpanded((value) => !value);
           }}><span /></button>
         <div className="item-pane-header">
-          {item ? (
+          {displayedItem ? (
             <h2 id="item-detail-title" ref={titleRef} tabIndex={-1} className="item-detail-title">{name}</h2>
           ) : missing ? (
             <h2 id="item-detail-title" className="shelf-sr">Inventory</h2>
@@ -240,8 +261,23 @@ export function ItemDetailSheet({
           )}
           {!item && !missing && loadError !== '' && <Alert color="red">{loadError}</Alert>}
           {!item && !missing && loadError === '' && (
-            <div className="item-detail-loading">
-              <ProductPhoto name="" detail showSkeleton />
+            <div className="item-detail-body item-detail-loading">
+              {previewItem ? (
+                <>
+                  <ItemIdentity product={previewItem.item.product} />
+                  <StockActions
+                    itemId={previewItem.item.id}
+                    productName={name}
+                    onHand={previewItem.instanceCount}
+                    unit={previewItem.item.product.unitOfMeasure}
+                    onHandChange={onHandChange}
+                    disabled
+                  />
+                </>
+              ) : (
+                <ProductPhoto name="" detail showSkeleton />
+              )}
+              <DetailsLoading />
             </div>
           )}
           {item && product && (
@@ -251,12 +287,7 @@ export function ItemDetailSheet({
                   {`You're offline. This is what we knew at ${knownAt}.`}
                 </p>
               )}
-              <div className="item-detail-identity">
-                <ProductPhoto src={product.imageUrl} name={name} detail showSkeleton />
-                {(qualifier !== '' || category !== null) && (
-                  <p className="item-detail-qualifier">{[qualifier, category ?? ''].filter((part) => part !== '').join(' · ')}</p>
-                )}
-              </div>
+              <ItemIdentity product={product} />
               <StockActions
                 itemId={item.item.id}
                 productName={name}
@@ -335,9 +366,6 @@ export function ItemDetailSheet({
                 <dl className="item-detail-facts">
                   {category !== null && <div><dt>Category</dt><dd>{category}</dd></div>}
                   {qualifier !== '' && <div><dt>Size</dt><dd>{qualifier}</dd></div>}
-                  {product.externalSource && (
-                    <div><dt>Source</dt><dd><ProvenanceBadge quiet externalSource={product.externalSource} /></dd></div>
-                  )}
                   {barcodes !== null && barcodes.length > 0 && (
                     <div>
                       <dt>Barcode</dt>
@@ -363,11 +391,6 @@ export function ItemDetailSheet({
             </div>
           )}
         </div>
-        {sequenceIndex >= 0 && pane && <nav className="item-pane-navigation" aria-label="Item navigation">
-          <button type="button" disabled={!previous} onClick={() => { if (previous) pane.openItem(previous.itemId); }} aria-label={previous ? `Previous: ${previous.name}` : 'Previous'}>{previous?.name ?? 'Previous'}</button>
-          <span>{sequenceIndex + 1} of {sequence.length}</span>
-          <button type="button" disabled={!next} onClick={() => { if (next) pane.openItem(next.itemId); }} aria-label={next ? `Next: ${next.name}` : 'Next'}>{next?.name ?? 'Next'}</button>
-        </nav>}
       </section>
     </div>, document.body,
   );

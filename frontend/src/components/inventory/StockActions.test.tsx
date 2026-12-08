@@ -49,6 +49,20 @@ describe('StockActions', () => {
     expect(screen.getByText('None')).toBeInTheDocument();
   });
 
+  it('shows the count with both actions off while details load, and sends nothing when pressed', () => {
+    render(<StockActions itemId="item-1" productName="Milk" onHand={2} unit="carton" onHandChange={vi.fn()} disabled />);
+
+    expect(screen.getByText('2 cartons')).toBeInTheDocument();
+    const stockIn = screen.getByRole('button', { name: 'Stock in' });
+    const stockOut = screen.getByRole('button', { name: 'Stock out' });
+    expect(stockIn).toBeDisabled();
+    expect(stockOut).toBeDisabled();
+    fireEvent.click(stockIn);
+    fireEvent.click(stockOut);
+    expect(addItemInstance).not.toHaveBeenCalled();
+    expect(stockOutItem).not.toHaveBeenCalled();
+  });
+
   it('stocks in one unit without a date and undoes it through its own move', async () => {
     addItemInstance.mockResolvedValue({ id: 'inst-1', itemId: 'item-1', moveId: 'move-in-1' });
     const { onHandChange } = mount(2);

@@ -13,13 +13,15 @@ export interface StockActionsProps {
   unit: string;
   /** Moves the on-hand count by delta and refreshes what depends on it. */
   onHandChange: (delta: number) => void;
+  /** Shows the count with both actions off, while the item's details load. */
+  disabled?: boolean;
 }
 
 const failureText = (error: unknown, fallback: string) =>
   inlineFailure(error, fallback) ?? (error instanceof UnreachableError ? OFFLINE_SENTENCE : '');
 
 /** The pane's everyday actions, beside the count they change. No date is asked for. */
-export function StockActions({ itemId, productName, onHand, unit, onHandChange }: StockActionsProps) {
+export function StockActions({ itemId, productName, onHand, unit, onHandChange, disabled = false }: StockActionsProps) {
   const nothingOnHandId = useId();
   const [pending, setPending] = useState<'in' | 'out' | null>(null);
   const [error, setError] = useState('');
@@ -73,14 +75,14 @@ export function StockActions({ itemId, productName, onHand, unit, onHandChange }
           <strong className="item-detail-hand">{nothingOnHand ? 'None' : countPhrase(onHand, unit)}</strong>
         </p>
         <div className="item-detail-stock-actions">
-          <Button size="lg" loading={pending === 'in'} disabled={pending !== null} onPress={() => void stockIn()}>
+          <Button size="lg" loading={pending === 'in'} disabled={disabled || pending !== null} onPress={() => void stockIn()}>
             Stock in
           </Button>
           <Button
             size="lg"
             variant="default"
             loading={pending === 'out'}
-            disabled={nothingOnHand || pending !== null}
+            disabled={disabled || nothingOnHand || pending !== null}
             aria-describedby={nothingOnHand ? nothingOnHandId : undefined}
             onPress={() => void stockOut()}
           >

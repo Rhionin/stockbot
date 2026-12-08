@@ -63,8 +63,11 @@ Built to the hierarchy below:
 - Item pane: identity, Stock in / Stock out with Undo, Recent activity (Usage
   pace collapsed below it), a compact Restock summary whose inheritance chain
   shows while editing, Categories and group (an Edit mode holds the add, move,
-  remove and start-a-group actions), Product information with Edit product,
-  and collapsed Package details.
+  remove and start-a-group actions), Product information (category, size and
+  barcode; the product source is no longer shown anywhere) with Edit product,
+  and collapsed Package details. While the item loads, the pane shows the
+  cached photo, size and on-hand count with the stock actions off, so nothing
+  moves when the details arrive.
 - Household History: events first, with Usage trends collapsed below. Item and
   household history share one correction flow.
 
