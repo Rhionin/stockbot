@@ -345,6 +345,7 @@ fn run() -> Result<(), esp_idf_svc::sys::EspError> {
             }
         }
         controller.tick(now_ms);
+        controller.settle_screen_timer(clock.now_ms());
         #[cfg(any(feature = "sticks3_u173", feature = "sticks3_u173_uart"))]
         speaker.borrow_mut().tick();
         #[cfg(any(feature = "sticks3_u173", feature = "sticks3_u173_uart"))]

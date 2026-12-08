@@ -86,6 +86,20 @@ fn a_result_gives_way_to_the_ready_screen_after_ten_seconds() {
 }
 
 #[test]
+fn time_spent_waiting_for_the_server_does_not_shorten_the_result() {
+    paired_controller!(controller, client, wifi, true);
+    answer_next_scan(&client, true);
+    controller.on_barcode_line("041220576463", false, 20_000);
+    // The board loop's clock after a request that took three seconds.
+    controller.settle_screen_timer(23_000);
+    controller.settle_screen_timer(24_000);
+    controller.tick(32_999);
+    assert_eq!(controller.ui_screen(), UiScreen::S3ScanResult);
+    controller.tick(33_000);
+    assert_eq!(controller.ui_screen(), UiScreen::S2Idle);
+}
+
+#[test]
 fn a_newer_scan_gets_its_own_ten_seconds() {
     paired_controller!(controller, client, wifi, true);
     answer_next_scan(&client, true);

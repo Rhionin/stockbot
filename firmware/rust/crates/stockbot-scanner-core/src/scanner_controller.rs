@@ -94,6 +94,8 @@ pub struct ScannerController<'a, RS: RingStorage> {
     last_scan: ScanResultView,
     boot_ms: u64,
     transient_until_ms: u64,
+    /// Deadline and length of a result hold started since the last `settle_screen_timer`.
+    unsettled_hold: Option<(u64, u64)>,
     /// A scan was shown as saved for later and has not yet been reported as sent.
     offline_notice_pending: bool,
     last_heartbeat_ms: u64,
@@ -174,6 +176,7 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
             last_scan: ScanResultView::default(),
             boot_ms: 0,
             transient_until_ms: 0,
+            unsettled_hold: None,
             offline_notice_pending: false,
             last_heartbeat_ms: 0,
             storage_retry_after_ms: 0,
@@ -825,6 +828,22 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
         self.enter_paired(now_ms);
     }
 
+    fn hold_result(&mut self, duration_ms: u64, now_ms: u64) {
+        self.transient_until_ms = now_ms + duration_ms;
+        self.unsettled_hold = Some((self.transient_until_ms, duration_ms));
+    }
+
+    /// Restarts a new result's timer from `now_ms`. The board loop calls this with a fresh clock
+    /// reading after each pass, so time spent waiting for the server does not count against how
+    /// long the answer stays on screen.
+    pub fn settle_screen_timer(&mut self, now_ms: u64) {
+        if let Some((deadline, duration_ms)) = self.unsettled_hold.take() {
+            if self.transient_until_ms == deadline {
+                self.transient_until_ms = now_ms + duration_ms;
+            }
+        }
+    }
+
     fn render(&mut self, now_ms: u64) {
         let transient = now_ms < self.transient_until_ms
             && matches!(
@@ -990,7 +1009,7 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
             self.last_scan.direction = self.state.active_direction;
             self.ui_screen = UiScreen::S5OfflineBuffered;
             self.offline_notice_pending = true;
-            self.transient_until_ms = now_ms + SCAN_RESULT_MS;
+            self.hold_result(SCAN_RESULT_MS, now_ms);
             self.play(AudioCue::ScanBeepLowTick);
             self.render(now_ms);
             return true;
@@ -1001,7 +1020,7 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
             self.last_scan.direction = self.state.active_direction;
             self.ui_screen = UiScreen::S5OfflineBuffered;
             self.offline_notice_pending = true;
-            self.transient_until_ms = now_ms + SCAN_RESULT_MS;
+            self.hold_result(SCAN_RESULT_MS, now_ms);
             self.play(AudioCue::ScanBeepLowTick);
             self.render(now_ms);
             return true;
@@ -1017,7 +1036,7 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
                 self.last_scan.direction = self.state.active_direction;
                 self.ui_screen = UiScreen::S5OfflineBuffered;
                 self.offline_notice_pending = true;
-                self.transient_until_ms = now_ms + SCAN_RESULT_MS;
+                self.hold_result(SCAN_RESULT_MS, now_ms);
                 self.play(AudioCue::ScanBeepLowTick);
                 self.render(now_ms);
                 return true;
@@ -1044,7 +1063,7 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
                 self.last_scan.direction = self.state.active_direction;
                 self.ui_screen = UiScreen::S5OfflineBuffered;
                 self.offline_notice_pending = true;
-                self.transient_until_ms = now_ms + SCAN_RESULT_MS;
+                self.hold_result(SCAN_RESULT_MS, now_ms);
                 self.play(AudioCue::ScanBeepLowTick);
                 self.render(now_ms);
                 return true;
@@ -1066,7 +1085,7 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
                     self.last_scan.direction = self.state.active_direction;
                     self.ui_screen = UiScreen::S5OfflineBuffered;
                     self.offline_notice_pending = true;
-                    self.transient_until_ms = now_ms + SCAN_RESULT_MS;
+                    self.hold_result(SCAN_RESULT_MS, now_ms);
                     self.play(AudioCue::ScanBeepLowTick);
                     self.render(now_ms);
                     return true;
@@ -1110,7 +1129,7 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
                 self.feedback
                     .flash_led_for_scan(self.state.active_direction == Direction::StockIn);
             }
-            self.transient_until_ms = now_ms + SCAN_RESULT_MS;
+            self.hold_result(SCAN_RESULT_MS, now_ms);
             self.render(now_ms);
             return true;
         }
@@ -1412,7 +1431,7 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
         if announce_sent && acknowledged && self.ring.count() == 0 {
             self.offline_notice_pending = false;
             self.ui_screen = UiScreen::S8OfflineSent;
-            self.transient_until_ms = now_ms + TRANSIENT_SCAN_MS;
+            self.hold_result(TRANSIENT_SCAN_MS, now_ms);
             self.render(now_ms);
         }
     }
