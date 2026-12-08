@@ -242,3 +242,24 @@ func TestPaceViewReasons(t *testing.T) {
 		}
 	})
 }
+
+func TestRateNoteShowsSlowPacesHonestly(t *testing.T) {
+	if got := noteRate(0.4, 2, 3); got != "about 0.4 a month, so 2 for 3 months." {
+		t.Fatalf("slow note = %q", got)
+	}
+	if got := noteRate(1.45, 5, 3); got != "about 2 a month, so 5 for 3 months." {
+		t.Fatalf("note = %q", got)
+	}
+}
+
+// A household that doesn't restock has window 0: a known pace must not make a par.
+func TestNoRestockHouseholdGetsNoRateLine(t *testing.T) {
+	fact := Fact{
+		Product: "oats", ItemID: "oats", Name: "Oats", OnHand: 0,
+		StockOuts: withdrawals(10, 20, 30),
+	}
+	lines, _ := plan(at(40), Phase{started: setup}, 0, []Fact{fact})
+	if len(lines) != 0 {
+		t.Fatalf("lines = %#v, want none", lines)
+	}
+}

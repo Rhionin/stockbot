@@ -64,7 +64,8 @@ func PaceFor(ctx context.Context, scope tenant.Scope, tx *sql.Tx, now time.Time,
 	}
 	months, err := readMonths(ctx, scope, tx)
 	if err != nil {
-		return PaceView{}, err
+		// An unreadable supply length shouldn't stop History. Use the default.
+		months = DefaultMonths
 	}
 	facts, err := loadFacts(ctx, scope, tx, phase)
 	if err != nil {

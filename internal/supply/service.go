@@ -589,11 +589,15 @@ func planGroup(now time.Time, phase Phase, account Months, members []Fact) (Line
 			classifiedMembers = append(classifiedMembers, c)
 			continue
 		}
-		window := itemWindow(member, account)
+		// A household that doesn't restock has window 0, so its par stays 0.
+		window := account
+		if w, hasWindow := member.Override.Window(); hasWindow {
+			window = w
+		}
 		perDay, ok := derive(now, started, window, member.StockOuts)
 		if ok {
 			par := Units(pace.Par(perDay, int(window)))
-			perMonth := pace.CeilUnits(perDay * pace.MonthDays)
+			perMonth := perDay * pace.MonthDays
 			c.hasPar = true
 			c.par = par
 			c.source = SourceRate

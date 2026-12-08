@@ -159,7 +159,7 @@ func TestSupplyPolicy(t *testing.T) {
 				assertions: []assertion{
 					{path: "$[0].itemId", value: "item-steady"},
 					{path: "$[0].quantity", value: float64(1)},
-					{path: "$[0].note", value: "about 1 a month, so 2 for 3 months."},
+					{path: "$[0].note", value: "about 0.6 a month, so 2 for 3 months."},
 				},
 			},
 		},
@@ -448,7 +448,7 @@ func TestSupplyPolicy(t *testing.T) {
 				assertions: []assertion{
 					{path: "$[0].itemId", value: "item-months"},
 					{path: "$[0].quantity", value: float64(3)},
-					{path: "$[0].note", value: "about 1 a month, so 4 for 6 months."},
+					{path: "$[0].note", value: "about 0.7 a month, so 4 for 6 months."},
 				},
 			}),
 		},

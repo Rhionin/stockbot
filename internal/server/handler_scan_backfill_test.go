@@ -107,7 +107,7 @@ insertConsumptionEvent(t, env.DB, "ce-repl-new", "item-repl", now.Add(-8*24*time
 	if repl == nil || repl.Quantity != 1 || repl.Note != "replacing 1 you used" {
 		t.Fatalf("replenish before backfill = %+v", repl)
 	}
-	if rate == nil || rate.Quantity != 2 || rate.Note != "about 1 a month, so 2 for 3 months." {
+	if rate == nil || rate.Quantity != 2 || rate.Note != "about 0.6 a month, so 2 for 3 months." {
 		t.Fatalf("buy-frequency before backfill = %+v", rate)
 	}
 	rateIns := mustCount(t, env.DB, `SELECT COUNT(*) FROM stock_in_events WHERE product_id = 'prod-rate'`)
@@ -131,7 +131,7 @@ insertConsumptionEvent(t, env.DB, "ce-repl-new", "item-repl", now.Add(-8*24*time
 	if got := shopLineByItem(again, "item-repl"); got == nil || got.Quantity != 2 || got.Note != "replacing 2 you used" {
 		t.Fatalf("replenish after the in-window use = %+v, want replacing 2", got)
 	}
-	if got := shopLineByItem(again, "item-rate"); got == nil || got.Quantity != 3 || got.Note != "about 1 a month, so 3 for 3 months." {
+	if got := shopLineByItem(again, "item-rate"); got == nil || got.Quantity != 3 || got.Note != "about 0.8 a month, so 3 for 3 months." {
 	t.Fatalf("buy-frequency after backfill = %+v, want 3 for 3 months", got)
 	}
 	if n := mustCount(t, env.DB, `SELECT COUNT(*) FROM stock_in_events WHERE product_id = 'prod-rate'`); n != rateIns {

@@ -36,8 +36,13 @@ func derive(now, started time.Time, months Months, outs []Withdrawal) (perDay fl
 	return DeriveAmount(now, started, months, measured)
 }
 
-func noteRate(perMonth, par int, window Months) string {
-	return fmt.Sprintf("about %d a month, so %d for %d months.", perMonth, par, int(window))
+// noteRate says the pace in uses a month. A pace under one a month shows one
+// decimal, so a slow item doesn't read as one a month. Otherwise it rounds up.
+func noteRate(perMonth float64, par int, window Months) string {
+	if perMonth < 1 {
+		return fmt.Sprintf("about %.1f a month, so %d for %d months.", perMonth, par, int(window))
+	}
+	return fmt.Sprintf("about %d a month, so %d for %d months.", pace.CeilUnits(perMonth), par, int(window))
 }
 
 func noteReplace(q Units) string {
