@@ -580,16 +580,10 @@ a[data-pane-selected][aria-label^='Photo of '] {
   gap: var(--stock-spacing-xs);
 }
 
-.item-detail .mantine-Button-root,
-.item-detail .mantine-ActionIcon-root,
 .item-detail [role='button'] {
   min-height: 44px !important;
   min-width: 44px;
   height: auto !important;
-}
-
-.item-detail .mantine-ActionIcon-root {
-  min-width: 44px;
 }
 
 .item-detail-gone {
@@ -705,39 +699,6 @@ a[data-pane-selected][aria-label^='Photo of '] {
   .shelf-row {
     transition: background-color 150ms linear;
   }
-}
-
-/* Portaled child overlays (restock editor modal, add-to-group drawer) sit outside
-   .item-detail but share the same touch-target and small-screen header rules. */
-.inventory-child-overlay .mantine-Button-root,
-.inventory-child-overlay .mantine-UnstyledButton-root.shelf-sheet-choice {
-  min-height: 44px;
-}
-
-.inventory-child-overlay .mantine-Input-input,
-.inventory-child-overlay .mantine-NumberInput-input {
-  min-height: 44px;
-}
-
-.inventory-child-overlay .mantine-NumberInput-control {
-  min-width: 44px;
-  min-height: 44px;
-}
-
-.inventory-child-overlay .mantine-SegmentedControl-label {
-  min-height: 44px;
-  display: inline-flex;
-  align-items: center;
-}
-
-.inventory-child-overlay .mantine-Modal-close,
-.inventory-child-overlay .mantine-Drawer-close,
-.inventory-child-overlay .mantine-Drawer-header > button,
-.inventory-child-overlay .mantine-Modal-header > button {
-  width: 44px;
-  height: 44px;
-  min-width: 44px;
-  min-height: 44px;
 }
 
 @media (min-width: 48em) {
