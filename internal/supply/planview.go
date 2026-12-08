@@ -256,5 +256,5 @@ func takenOffReason(fact Fact, buy, onHand int) string {
 	return "nothing_to_replace"
 }
 
-func itemLineKey(itemID string) string { return "item:" + itemID }
+func itemLineKey(itemID string) string   { return "item:" + itemID }
 func groupLineKey(groupID string) string { return "group:" + groupID }

@@ -95,11 +95,11 @@ func TestBackfillLeavesPaceReplenishAndBuyFrequency(t *testing.T) {
 
 	seedShelfItem(env, "prod-repl", "Oats", "item-repl")
 	insertStockIn(t, env.DB, "prod-repl", now.Add(-15*24*time.Hour))
-insertConsumptionEvent(t, env.DB, "ce-repl-new", "item-repl", now.Add(-8*24*time.Hour))
+	insertConsumptionEvent(t, env.DB, "ce-repl-new", "item-repl", now.Add(-8*24*time.Hour))
 
 	beforePace := paceOf(t, handler, "item-repl")
 	if beforePace.Known || beforePace.UsesSoFar != 1 {
-	t.Fatalf("pace before backfill = %+v, want still learning after 1 use", beforePace)
+		t.Fatalf("pace before backfill = %+v, want still learning after 1 use", beforePace)
 	}
 	lines := fillShopping(t, handler)
 	repl := shopLineByItem(lines, "item-repl")
@@ -125,14 +125,14 @@ insertConsumptionEvent(t, env.DB, "ce-repl-new", "item-repl", now.Add(-8*24*time
 
 	afterPace := paceOf(t, handler, "item-repl")
 	if afterPace.Known || afterPace.UsesSoFar != 2 {
-	t.Fatalf("pace after the extra use = %+v, want still learning after 2 uses", afterPace)
+		t.Fatalf("pace after the extra use = %+v, want still learning after 2 uses", afterPace)
 	}
 	again := fillShopping(t, handler)
 	if got := shopLineByItem(again, "item-repl"); got == nil || got.Quantity != 2 || got.Note != "replacing 2 you used" {
 		t.Fatalf("replenish after the in-window use = %+v, want replacing 2", got)
 	}
 	if got := shopLineByItem(again, "item-rate"); got == nil || got.Quantity != 3 || got.Note != "about 0.8 a month, so 3 for 3 months." {
-	t.Fatalf("buy-frequency after backfill = %+v, want 3 for 3 months", got)
+		t.Fatalf("buy-frequency after backfill = %+v, want 3 for 3 months", got)
 	}
 	if n := mustCount(t, env.DB, `SELECT COUNT(*) FROM stock_in_events WHERE product_id = 'prod-rate'`); n != rateIns {
 		t.Fatalf("rate stock-ins = %d, want %d", n, rateIns)

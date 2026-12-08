@@ -184,8 +184,6 @@ func TestW3T24NeedsAttentionKeyPresent(t *testing.T) {
 	}})
 }
 
-
-
 // TestW3T31ScanCommitEnqueuesCoalescer — T31: commit does not run Plan before HTTP returns.
 func TestW3T31ScanCommitEnqueuesCoalescer(t *testing.T) {
 	planDuringCommit := false
@@ -202,7 +200,9 @@ func TestW3T31ScanCommitEnqueuesCoalescer(t *testing.T) {
 	}
 	body := exchangeJSON(t, handler, http.MethodPost, "/api/scans",
 		`{"barcode":"571310000031","direction":"stock_out","userId":"user-1"}`, http.StatusCreated)
-	var created struct{ ID string `json:"id"` }
+	var created struct {
+		ID string `json:"id"`
+	}
 	if err := json.Unmarshal(body, &created); err != nil {
 		t.Fatal(err)
 	}
@@ -280,9 +280,9 @@ func TestW3T20ListStaleOnDrainTimeout(t *testing.T) {
 	}
 	offFromList := w3NotOnListCount(listDoc.OffList)
 	var sum struct {
-		ShortNow   int  `json:"shortNow"`
-		NotOnList  int  `json:"notOnList"`
-		ListStale  bool `json:"listStale"`
+		ShortNow  int  `json:"shortNow"`
+		NotOnList int  `json:"notOnList"`
+		ListStale bool `json:"listStale"`
 	}
 	if err := json.Unmarshal(sumBody, &sum); err != nil {
 		t.Fatal(err)
@@ -297,7 +297,6 @@ func TestW3T20ListStaleOnDrainTimeout(t *testing.T) {
 		t.Fatalf("summary notOnList %d list offList %d", sum.NotOnList, offFromList)
 	}
 }
-
 
 // TestW3T9ParallelGETNoDeadlock — T9: parallel GETs complete.
 func TestW3T9ParallelGETNoDeadlock(t *testing.T) {

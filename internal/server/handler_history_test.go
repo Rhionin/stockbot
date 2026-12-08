@@ -164,7 +164,7 @@ func TestHistoryHandler(t *testing.T) {
 							{path: "$.onHand", value: float64(2)},
 							{path: "$.moves[0].quantity", value: float64(1)},
 							{path: "$.pace.daysBetweenUses", value: float64(15)},
-							},
+						},
 					},
 				)(env)
 			},

@@ -378,7 +378,7 @@ func assertFull031State(t *testing.T, conn *sql.DB) {
 	}
 	defer info.Close()
 	want := map[string]struct {
-		typ    string
+		typ     string
 		notnull int
 	}{
 		"actor_user_id": {typ: "TEXT"},

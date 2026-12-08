@@ -238,14 +238,19 @@ func resolveActorDisplayNames(ctx context.Context, db *sql.DB, actors map[string
 	q := `SELECT id, COALESCE(name, '') FROM users WHERE id IN (` + strings.Join(placeholders, ",") + `)`
 	rows, err := db.QueryContext(ctx, q, args...)
 	if err != nil {
+		slog.Warn("actor_display_names_unavailable", "err", err)
 		return
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var id, name string
 		if err := rows.Scan(&id, &name); err != nil {
+			slog.Warn("actor_display_names_unavailable", "err", err)
 			return
 		}
 		actors[id] = name
+	}
+	if err := rows.Err(); err != nil {
+		slog.Warn("actor_display_names_unavailable", "err", err)
 	}
 }

@@ -24,15 +24,15 @@ type ScopedChangeInput struct {
 
 // ScopedSaveParams configures one scoped plan write.
 type ScopedSaveParams struct {
-	Lines         []PlannedLine
-	Members       []ShelfMember
-	AffectedKeys  map[string]struct{}
-	Changes       []ScopedChangeInput
-	Cause         Cause
-	Actor         *string
-	N             *int
-	TripSeq       int
-	Now           time.Time
+	Lines        []PlannedLine
+	Members      []ShelfMember
+	AffectedKeys map[string]struct{}
+	Changes      []ScopedChangeInput
+	Cause        Cause
+	Actor        *string
+	N            *int
+	TripSeq      int
+	Now          time.Time
 }
 
 // DeleteUnplannedAutoCalls counts deleteUnplannedAuto invocations in tests.

@@ -207,4 +207,24 @@ CMD
   assert_threshold_unchanged "$script" "$before_h" go-test-fail
 fi
 
+if want_case i; then
+  # (i) check_gofmt fails on an unformatted file, naming it, and passes once formatted.
+  if ! command -v gofmt >/dev/null 2>&1; then
+    echo "skip (i): gofmt is not installed"
+  else
+    gofmt_fn=$(sed -n '/^check_gofmt() {$/,/^}$/p' "$SOURCE")
+    [ -n "$gofmt_fn" ] || fail "test-coverage.sh no longer defines check_gofmt"
+    eval "$gofmt_fn"
+    pkg="$tmp/gofmt-pkg"
+    mkdir -p "$pkg"
+    printf 'package m\n\nfunc  A() {}\n' >"$pkg/a.go"
+    if check_gofmt "$pkg" 2>"$tmp/gofmt-stderr"; then
+      fail "check_gofmt passed an unformatted file"
+    fi
+    grep -q "$pkg/a.go" "$tmp/gofmt-stderr" || fail "check_gofmt did not name the file: $(cat "$tmp/gofmt-stderr")"
+    gofmt -w "$pkg/a.go"
+    check_gofmt "$pkg" || fail "check_gofmt failed a formatted file"
+  fi
+fi
+
 echo "test-coverage_test ok"

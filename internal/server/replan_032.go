@@ -37,6 +37,10 @@ func ReplanAfterGroupGoals(ctx context.Context, db *sql.DB, now time.Time) error
 		}
 		ids = append(ids, id)
 	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return fmt.Errorf("could not read households to refresh: %w", err)
+	}
 	if err := rows.Close(); err != nil {
 		return fmt.Errorf("could not read households to refresh: %w", err)
 	}

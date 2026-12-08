@@ -10,17 +10,17 @@ import (
 
 // ShoppingListGroupMemberResponse is one product the shopper can buy for a group line.
 type ShoppingListGroupMemberResponse struct {
-	ItemID          string   `json:"itemId"`
-	ProductID       string   `json:"productId"`
-	Name            string   `json:"name"`
-	ImageURL        string   `json:"imageUrl,omitempty"`
-	Brand           string   `json:"brand,omitempty"`
-	NetAmount       *float64 `json:"netAmount,omitempty"`
-	NetUnit         string   `json:"netUnit,omitempty"`
-	PackCount       *int     `json:"packCount,omitempty"`
-	OnHand          int      `json:"onHand"`
-	LastStockedAt   *string  `json:"lastStockedAt,omitempty"`
-	Barcodes        []string `json:"barcodes,omitempty"`
+	ItemID        string   `json:"itemId"`
+	ProductID     string   `json:"productId"`
+	Name          string   `json:"name"`
+	ImageURL      string   `json:"imageUrl,omitempty"`
+	Brand         string   `json:"brand,omitempty"`
+	NetAmount     *float64 `json:"netAmount,omitempty"`
+	NetUnit       string   `json:"netUnit,omitempty"`
+	PackCount     *int     `json:"packCount,omitempty"`
+	OnHand        int      `json:"onHand"`
+	LastStockedAt *string  `json:"lastStockedAt,omitempty"`
+	Barcodes      []string `json:"barcodes,omitempty"`
 }
 
 // ShoppingListGroupResponse is the product group a line was planned for.
@@ -61,13 +61,13 @@ type ShoppingListEntryResponse struct {
 
 // ShoppingListPlanBasis is read-time planner numbers for one line.
 type ShoppingListPlanBasis struct {
-	OnHand         int              `json:"onHand"`
-	OnHandAmount   *float64         `json:"onHandAmount,omitempty"`
-	Unit           string           `json:"unit,omitempty"`
-	Target         ShoppingPlanTarget `json:"target"`
-	RatePerMonth   *float64         `json:"ratePerMonth,omitempty"`
-	Replacing      *int             `json:"replacing,omitempty"`
-	Short          int              `json:"short"`
+	OnHand       int                `json:"onHand"`
+	OnHandAmount *float64           `json:"onHandAmount,omitempty"`
+	Unit         string             `json:"unit,omitempty"`
+	Target       ShoppingPlanTarget `json:"target"`
+	RatePerMonth *float64           `json:"ratePerMonth,omitempty"`
+	Replacing    *int               `json:"replacing,omitempty"`
+	Short        int                `json:"short"`
 }
 
 type ShoppingPlanTarget struct {
@@ -83,13 +83,13 @@ type ListLineChangeResponse struct {
 	Effect           shopping.Effect `json:"effect"`
 	Reason           string          `json:"reason,omitempty"`
 	Cause            shopping.Cause  `json:"cause"`
-	FromQty          *int                    `json:"fromQty,omitempty"`
-	ToQty            *int                    `json:"toQty,omitempty"`
-	N                *int                    `json:"n,omitempty"`
-	ActorUserID      *string                 `json:"actorUserId"`
-	ActorDisplayName *string                 `json:"actorDisplayName"`
-	At               string                  `json:"at"`
-	TripSeq          int                     `json:"tripSeq"`
+	FromQty          *int            `json:"fromQty,omitempty"`
+	ToQty            *int            `json:"toQty,omitempty"`
+	N                *int            `json:"n,omitempty"`
+	ActorUserID      *string         `json:"actorUserId"`
+	ActorDisplayName *string         `json:"actorDisplayName"`
+	At               string          `json:"at"`
+	TripSeq          int             `json:"tripSeq"`
 }
 
 // NeedsAttentionResponse mirrors attention.NeedsAttention on the wire.
@@ -102,10 +102,10 @@ type NeedsAttentionResponse struct {
 }
 
 type NeedsAttentionFixResponse struct {
-	Code    string                      `json:"code"`
-	Allowed bool                        `json:"allowed"`
-	Who     *NeedsAttentionWho          `json:"who"`
-	Target  NeedsAttentionFixTarget     `json:"target"`
+	Code    string                  `json:"code"`
+	Allowed bool                    `json:"allowed"`
+	Who     *NeedsAttentionWho      `json:"who"`
+	Target  NeedsAttentionFixTarget `json:"target"`
 }
 
 type NeedsAttentionFixTarget struct {
@@ -123,21 +123,21 @@ type NeedsAttentionWho struct {
 // ShoppingListStatusEntryResponse is one status=1 items[] row (default GET unchanged).
 type ShoppingListStatusEntryResponse struct {
 	ShoppingListEntryResponse `json:",inline"`
-	Name                      string                   `json:"name"`
-	NeedsAttention            *NeedsAttentionResponse  `json:"needsAttention"`
+	Name                      string                  `json:"name"`
+	NeedsAttention            *NeedsAttentionResponse `json:"needsAttention"`
 }
 
 // ShoppingListStatusResponse is GET ?status=1.
 type ShoppingListStatusResponse struct {
-	Cursor            string                            `json:"cursor"`
-	ListStale         bool                              `json:"listStale"`
-	Items             []ShoppingListStatusEntryResponse `json:"items"`
-	OffList           []OffListRowResponse           `json:"offList"`
-	Stores            []ShoppingListStoreInfo        `json:"stores"`
-	AttentionGroups   []AttentionGroupResponse       `json:"attentionGroups"`
-	StoreDisabled     *StoreDisabledResponse         `json:"storeDisabled"`
-	LastTripEndedAt   *string                        `json:"lastTripEndedAt"`
-	LastTripEndedBy   *string                        `json:"lastTripEndedBy"`
+	Cursor          string                            `json:"cursor"`
+	ListStale       bool                              `json:"listStale"`
+	Items           []ShoppingListStatusEntryResponse `json:"items"`
+	OffList         []OffListRowResponse              `json:"offList"`
+	Stores          []ShoppingListStoreInfo           `json:"stores"`
+	AttentionGroups []AttentionGroupResponse          `json:"attentionGroups"`
+	StoreDisabled   *StoreDisabledResponse            `json:"storeDisabled"`
+	LastTripEndedAt *string                           `json:"lastTripEndedAt"`
+	LastTripEndedBy *string                           `json:"lastTripEndedBy"`
 }
 
 // ListEditResponse says who changed a list line this trip. Both actor
@@ -173,15 +173,15 @@ type OffListRowResponse struct {
 	NeedsAttention *NeedsAttentionResponse     `json:"needsAttention"`
 	ZeroForTrip    *OffListZeroForTripResponse `json:"zeroForTrip,omitempty"`
 	// Blockers and Goal explain a saved group amount goal that can't be counted.
-	Blockers []group.Blocker  `json:"blockers,omitempty"`
+	Blockers []group.Blocker   `json:"blockers,omitempty"`
 	Goal     *supply.GroupGoal `json:"goal,omitempty"`
 }
 
 type ShoppingListStoreInfo struct {
-	ID              string `json:"id"`
-	Name            string `json:"name"`
-	Kind            string `json:"kind"`
-	CanSendToCart   bool   `json:"canSendToCart"`
+	ID            string `json:"id"`
+	Name          string `json:"name"`
+	Kind          string `json:"kind"`
+	CanSendToCart bool   `json:"canSendToCart"`
 }
 
 type AttentionGroupResponse struct {
@@ -198,15 +198,15 @@ type StoreDisabledResponse struct {
 
 // ShoppingListSummaryW3Response is GET /api/shopping-list/summary.
 type ShoppingListSummaryW3Response struct {
-	ShortNow          int                      `json:"shortNow"`
-	NeedsAttention    int                      `json:"needsAttention"`
-	NotOnList         int                      `json:"notOnList"`
-	Cursor            string                   `json:"cursor"`
-	ListStale         bool                     `json:"listStale"`
-	AttentionGroups   []AttentionGroupResponse `json:"attentionGroups,omitempty"`
-	LastTripEndedAt   *string                  `json:"lastTripEndedAt,omitempty"`
-	LastTripEndedBy   *string                  `json:"lastTripEndedBy,omitempty"`
-	StoreDisabled     *StoreDisabledResponse   `json:"storeDisabled,omitempty"`
+	ShortNow        int                      `json:"shortNow"`
+	NeedsAttention  int                      `json:"needsAttention"`
+	NotOnList       int                      `json:"notOnList"`
+	Cursor          string                   `json:"cursor"`
+	ListStale       bool                     `json:"listStale"`
+	AttentionGroups []AttentionGroupResponse `json:"attentionGroups,omitempty"`
+	LastTripEndedAt *string                  `json:"lastTripEndedAt,omitempty"`
+	LastTripEndedBy *string                  `json:"lastTripEndedBy,omitempty"`
+	StoreDisabled   *StoreDisabledResponse   `json:"storeDisabled,omitempty"`
 }
 
 // ShoppingListBasis is the arithmetic behind one entry's computed quantity.

@@ -119,22 +119,6 @@ func (s *stage1) account(w http.ResponseWriter, r *http.Request) (auth.Principal
 	return p, true
 }
 
-func (s *stage1) people(w http.ResponseWriter, r *http.Request) (auth.Principal, bool) {
-	if s.unavailable(w, r) {
-		return auth.Principal{}, false
-	}
-	p, ok := auth.PrincipalFrom(r.Context())
-	if !ok || p.Kind != "account" {
-		writeStage1(w, r, unauthorizedSentinel())
-		return auth.Principal{}, false
-	}
-	if p.Kind == "account" && p.UserID == "" {
-		writeStage1(w, r, unauthorizedSentinel())
-		return auth.Principal{}, false
-	}
-	return p, true
-}
-
 func readStage1(w http.ResponseWriter, r *http.Request, dst any) bool {
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 	if err := json.NewDecoder(r.Body).Decode(dst); err != nil {
@@ -559,7 +543,7 @@ func (s *stage1) serveResetLink(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *stage1) serveSettings(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.people(w, r)
+	p, ok := s.account(w, r)
 	if !ok {
 		return
 	}

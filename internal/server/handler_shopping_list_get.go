@@ -25,12 +25,12 @@ type ShoppingListGetHandler struct {
 	Adjustments  interface {
 		GetAdjustment(ctx context.Context, scope tenant.Scope, entryID, providerID string) (*shopping.Adjustment, error)
 	}
-	Credentials  *appcred.Vault
-	DB           *sql.DB
-	ReadDB       *sql.DB
-	Supply       *supply.Service
-	Coalescer    *shopping.ListCoalescer
-	Shopping     *shopping.Store
+	Credentials *appcred.Vault
+	DB          *sql.DB
+	ReadDB      *sql.DB
+	Supply      *supply.Service
+	Coalescer   *shopping.ListCoalescer
+	Shopping    *shopping.Store
 }
 
 func (h *ShoppingListGetHandler) Handle(req Request[struct{}, struct{}]) (changeView, error) {

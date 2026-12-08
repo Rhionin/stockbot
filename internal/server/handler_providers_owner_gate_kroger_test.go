@@ -73,7 +73,7 @@ func setupKrogerConnectGateEnv(t *testing.T) *krogerConnectGateEnv {
 	}
 	member := &stage1Caller{t: t, h: handler}
 	member.call(http.MethodPost, "/api/invites/accept", map[string]any{
-		"code": created.Code,
+		"code":    created.Code,
 		"account": map[string]string{"name": "Mem", "email": "kmember-gate@test", "password": "correct horse"},
 	}, app.EntryPublic, nil)
 	mLogin := member.call(http.MethodPost, "/api/auth/login", map[string]string{
@@ -158,7 +158,7 @@ func TestKrogerAuthorizeMemberForbiddenBeforeStoreDisabled(t *testing.T) {
 	}
 	member := &stage1Caller{t: t, h: handler}
 	member.call(http.MethodPost, "/api/invites/accept", map[string]any{
-		"code": created.Code,
+		"code":    created.Code,
 		"account": map[string]string{"name": "Mem", "email": "mem-dis@test", "password": "correct horse"},
 	}, app.EntryPublic, nil)
 	mLogin := member.call(http.MethodPost, "/api/auth/login", map[string]string{
