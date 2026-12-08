@@ -11,6 +11,7 @@ import {
   daysLeftLabel, deltaName, deltaText, formatMoveWhen, formatPaceNumber, learningLabel, moveTitle, onHandLabel, reasonLine,
 } from './format';
 import { useMoveCorrection } from './MoveCorrection';
+import { StockBar } from './StockBar';
 import '../groups/groups.css';
 import { inlineFailure } from '@stockbot/shared/contract';
 import './history.css';
@@ -54,6 +55,7 @@ function paceSummary(view: HistoryView): string {
 
 function PaceBlock({ view }: { view: HistoryView }) {
   const reason = reasonLine(view.reason);
+  const showBar = (view.reason?.target ?? 0) > 0 && (view.reason?.kind === 'rate' || view.reason?.kind === 'fixed');
   return (
     <section className="history-pace" aria-live="polite">
       {view.pace.known && view.pace.daysBetweenUses !== undefined ? (
@@ -67,7 +69,9 @@ function PaceBlock({ view }: { view: HistoryView }) {
           <p className="history-pace-note">Three uses set the days between uses.</p>
         </div>
       )}
-      <p className="history-support">{onHandLabel(view.onHand)}</p>
+      {showBar
+        ? <StockBar onHand={view.onHand} target={view.reason?.target ?? 0} />
+        : <p className="history-support">{onHandLabel(view.onHand)}</p>}
       {view.pace.daysLeftKnown && view.onHand > 0 && (
         <p className="history-support">{daysLeftLabel(view.pace.daysLeft ?? 0)}</p>
       )}
