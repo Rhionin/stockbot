@@ -191,3 +191,50 @@ export function quantityPrompt(direction: string): string {
     ? 'How many units should this stock in be?'
     : 'How many units were actually used?';
 }
+
+/** "Oct 7": a date without the year, for the pace window. */
+export function shortDate(at: Date): string {
+  return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(at);
+}
+
+/**
+ * How a move figures in the pace. Uses inside the pace window are `counted`.
+ * Anything before counting began is `starting`: it never counts. Everything
+ * else, such as a restock or a use older than the window, is `plain`.
+ */
+export function moveCountState(
+  move: { direction: string; at: string },
+  pace: { known: boolean; trackingSince?: string; windowStart?: string },
+): 'counted' | 'starting' | 'plain' {
+  const at = Date.parse(move.at);
+  const since = pace.trackingSince === undefined ? Number.NaN : Date.parse(pace.trackingSince);
+  if (!Number.isNaN(since) && at <= since) return 'starting';
+  if (move.direction !== 'out' || Number.isNaN(since)) return 'plain';
+  if (!pace.known) return 'counted';
+  const from = pace.windowStart === undefined ? Number.NaN : Date.parse(pace.windowStart);
+  return Number.isNaN(from) || at >= from ? 'counted' : 'plain';
+}
+
+/** The sum behind the pace, and the rule in one line. */
+export function paceExplanation(
+  pace: { known: boolean; windowStart?: string; windowDays?: number; windowCount?: number; usesSoFar?: number; usesNeeded?: number },
+  months: number,
+): { left: string; right: string; rule: string } {
+  if (pace.known && pace.windowStart !== undefined && pace.windowCount !== undefined && pace.windowDays !== undefined) {
+    const count = formatPaceNumber(pace.windowCount);
+    return {
+      left: `${count} used since ${shortDate(new Date(pace.windowStart))}`,
+      right: `${formatPaceNumber(pace.windowDays)} days ÷ ${count}`,
+      rule: `Every use counts. Looks back ${months === 1 ? '1 month' : `${months} months`}.`,
+    };
+  }
+  if (pace.known) {
+    return { left: 'Pace known', right: `${pace.usesSoFar ?? 0} uses so far`, rule: `Every use counts. Looks back ${months === 1 ? '1 month' : `${months} months`}.` };
+  }
+  const needed = pace.usesNeeded ?? 3;
+  return {
+    left: 'Learning your pace',
+    right: `${Math.min(pace.usesSoFar ?? 0, needed)} of ${needed} uses`,
+    rule: `Every use counts. ${needed} uses set your pace.`,
+  };
+}

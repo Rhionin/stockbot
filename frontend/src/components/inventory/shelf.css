@@ -542,6 +542,25 @@ a[data-product-link]:not([aria-label^='Photo of ']) {
   min-height: 5.5rem;
 }
 
+.item-detail-organize-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--stock-spacing-xs);
+}
+
+.item-detail-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.item-detail-group {
+  margin: 0;
+  font-size: var(--stock-font-size-sm);
+  white-space: nowrap;
+}
+
 .item-detail-organize {
   display: flex;
   flex-direction: column;

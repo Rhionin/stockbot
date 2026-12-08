@@ -33,6 +33,8 @@ type Result struct {
 	PerDay       float64
 	LookbackFrom time.Time
 	LookbackDays float64
+	// Counted is the amount used inside the lookback: PerDay times LookbackDays.
+	Counted float64
 }
 
 // Compute is the household's pace.
@@ -88,6 +90,7 @@ func Compute(now, started time.Time, months int, events []Event) Result {
 	days := length.Hours() / 24
 	result.Known = true
 	result.PerDay = total / days
+	result.Counted = total
 	result.LookbackFrom = from
 	result.LookbackDays = days
 	return result

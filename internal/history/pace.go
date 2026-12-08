@@ -22,7 +22,14 @@ type Pace struct {
 	DaysLeftKnown   bool    `json:"daysLeftKnown"`
 	UsesSoFar       int     `json:"usesSoFar"`
 	UsesNeeded      int     `json:"usesNeeded"`
-	Sparkline       []int   `json:"sparkline"`
+	// TrackingSince is when counting began. Moves before it are starting stock.
+	TrackingSince string `json:"trackingSince,omitempty"`
+	// WindowStart, WindowDays and WindowCount show the sum behind
+	// DaysBetweenUses: WindowCount used over WindowDays from WindowStart.
+	WindowStart string  `json:"windowStart,omitempty"`
+	WindowDays  float64 `json:"windowDays,omitempty"`
+	WindowCount float64 `json:"windowCount,omitempty"`
+	Sparkline   []int   `json:"sparkline"`
 }
 
 // paceFromView turns the shared pace into what the History page shows.
@@ -32,6 +39,9 @@ func paceFromView(now time.Time, onHand int, shared supply.PaceView, uses []time
 		UsesNeeded: pace.MinUses,
 		Sparkline:  sparkline(now, uses),
 	}
+	if !shared.Started.IsZero() {
+		out.TrackingSince = shared.Started.UTC().Format(time.RFC3339)
+	}
 	if !shared.Known || shared.PerDay <= 0 {
 		return out
 	}
@@ -40,6 +50,9 @@ func paceFromView(now time.Time, onHand int, shared supply.PaceView, uses []time
 		return out
 	}
 	out.Known = true
+	out.WindowStart = shared.WindowFrom.UTC().Format(time.RFC3339)
+	out.WindowDays = roundTenth(shared.WindowDays)
+	out.WindowCount = shared.Counted
 	out.DaysBetweenUses = days
 	out.DaysLeftKnown = true
 	out.DaysLeft = int(math.Floor(float64(onHand) / shared.PerDay))

@@ -26,8 +26,17 @@ describe('StockBar', () => {
     expect(meter.querySelector('.stock-bar-fill')).toHaveStyle({ width: '0%' });
   });
 
-  it('draws nothing when there is no target to measure against', () => {
-    const { container } = render(<StockBar onHand={3} target={0} />);
-    expect(container).toBeEmptyDOMElement();
+  it('shows the count alone, full, when there is no target to measure against', () => {
+    render(<StockBar onHand={3} />);
+    const meter = screen.getByRole('meter');
+    expect(meter).toHaveAttribute('aria-valuetext', '3 on hand');
+    expect(meter).toHaveAttribute('data-stock', 'full');
+    expect(meter.querySelector('.stock-bar-fill')).toHaveStyle({ width: '100%' });
+  });
+
+  it('is empty and red with nothing on hand and no target', () => {
+    render(<StockBar onHand={0} />);
+    expect(screen.getByRole('meter')).toHaveAttribute('aria-valuetext', 'None on hand');
+    expect(screen.getByRole('meter')).toHaveAttribute('data-stock', 'out');
   });
 });
