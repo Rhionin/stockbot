@@ -38,7 +38,8 @@ use crate::text::{normalize_scan, trim_ascii};
 const HUB_VERSION: &str = "1.0.0-esp32";
 const HEARTBEAT_INTERVAL_MS: u64 = 60_000;
 const TRANSIENT_SCAN_MS: u64 = 4_000;
-const TRANSIENT_LONG_MS: u64 = 5_000;
+/// How long a scan's result stays up before the ready screen returns.
+const SCAN_RESULT_MS: u64 = 10_000;
 const DOCK_BANNER_MS: u64 = 2_000;
 const BUFFER_FULL_FEEDBACK_MIN_INTERVAL_MS: u64 = 1_500;
 const BUFFER_REFUSAL_TRANSIENT_MS: u64 = 4_000;
@@ -93,6 +94,8 @@ pub struct ScannerController<'a, RS: RingStorage> {
     last_scan: ScanResultView,
     boot_ms: u64,
     transient_until_ms: u64,
+    /// A scan was shown as saved for later and has not yet been reported as sent.
+    offline_notice_pending: bool,
     last_heartbeat_ms: u64,
     storage_retry_after_ms: u64,
     storage_recovery_failed: bool,
@@ -171,6 +174,7 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
             last_scan: ScanResultView::default(),
             boot_ms: 0,
             transient_until_ms: 0,
+            offline_notice_pending: false,
             last_heartbeat_ms: 0,
             storage_retry_after_ms: 0,
             storage_recovery_failed: false,
@@ -858,10 +862,7 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
             self.ui_screen = UiScreen::S0Unprovisioned;
         } else if self.state.operational == OperationalState::Pairing {
             self.ui_screen = UiScreen::S1Pairing;
-        } else if self.ui_screen != UiScreen::S5OfflineBuffered
-            && self.ui_screen != UiScreen::S3ScanResult
-            && self.ui_screen != UiScreen::S4UnknownBarcode
-        {
+        } else {
             self.ui_screen = UiScreen::S2Idle;
         }
 
@@ -988,7 +989,8 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
             self.last_scan.barcode = barcode.to_owned();
             self.last_scan.direction = self.state.active_direction;
             self.ui_screen = UiScreen::S5OfflineBuffered;
-            self.transient_until_ms = now_ms + TRANSIENT_LONG_MS;
+            self.offline_notice_pending = true;
+            self.transient_until_ms = now_ms + SCAN_RESULT_MS;
             self.play(AudioCue::ScanBeepLowTick);
             self.render(now_ms);
             return true;
@@ -998,7 +1000,8 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
             self.last_scan.barcode = barcode.to_owned();
             self.last_scan.direction = self.state.active_direction;
             self.ui_screen = UiScreen::S5OfflineBuffered;
-            self.transient_until_ms = now_ms + TRANSIENT_LONG_MS;
+            self.offline_notice_pending = true;
+            self.transient_until_ms = now_ms + SCAN_RESULT_MS;
             self.play(AudioCue::ScanBeepLowTick);
             self.render(now_ms);
             return true;
@@ -1013,7 +1016,8 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
                 self.last_scan.barcode = barcode.to_owned();
                 self.last_scan.direction = self.state.active_direction;
                 self.ui_screen = UiScreen::S5OfflineBuffered;
-                self.transient_until_ms = now_ms + TRANSIENT_LONG_MS;
+                self.offline_notice_pending = true;
+                self.transient_until_ms = now_ms + SCAN_RESULT_MS;
                 self.play(AudioCue::ScanBeepLowTick);
                 self.render(now_ms);
                 return true;
@@ -1039,7 +1043,8 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
                 self.last_scan.barcode = barcode.to_owned();
                 self.last_scan.direction = self.state.active_direction;
                 self.ui_screen = UiScreen::S5OfflineBuffered;
-                self.transient_until_ms = now_ms + TRANSIENT_LONG_MS;
+                self.offline_notice_pending = true;
+                self.transient_until_ms = now_ms + SCAN_RESULT_MS;
                 self.play(AudioCue::ScanBeepLowTick);
                 self.render(now_ms);
                 return true;
@@ -1060,7 +1065,8 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
                     self.last_scan.barcode = barcode.to_owned();
                     self.last_scan.direction = self.state.active_direction;
                     self.ui_screen = UiScreen::S5OfflineBuffered;
-                    self.transient_until_ms = now_ms + TRANSIENT_LONG_MS;
+                    self.offline_notice_pending = true;
+                    self.transient_until_ms = now_ms + SCAN_RESULT_MS;
                     self.play(AudioCue::ScanBeepLowTick);
                     self.render(now_ms);
                     return true;
@@ -1104,12 +1110,7 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
                 self.feedback
                     .flash_led_for_scan(self.state.active_direction == Direction::StockIn);
             }
-            self.transient_until_ms = now_ms
-                + if parsed.on_hand == 0 && self.state.active_direction == Direction::StockOut {
-                    TRANSIENT_LONG_MS
-                } else {
-                    TRANSIENT_SCAN_MS
-                };
+            self.transient_until_ms = now_ms + SCAN_RESULT_MS;
             self.render(now_ms);
             return true;
         }
@@ -1392,7 +1393,11 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
             return;
         }
         self.apply_retry_outcome(Op::Flush, Outcome::Ok, None, now_ms);
-        let was_offline_saved = self.ui_screen == UiScreen::S5OfflineBuffered;
+        let announce_sent = self.offline_notice_pending
+            && matches!(
+                self.ui_screen,
+                UiScreen::S2Idle | UiScreen::S5OfflineBuffered
+            );
         let mut acknowledged = false;
         for item in items {
             if scan_delivery_status_should_ack(&item.status) {
@@ -1404,7 +1409,8 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
                 }
             }
         }
-        if was_offline_saved && acknowledged && self.ring.count() == 0 {
+        if announce_sent && acknowledged && self.ring.count() == 0 {
+            self.offline_notice_pending = false;
             self.ui_screen = UiScreen::S8OfflineSent;
             self.transient_until_ms = now_ms + TRANSIENT_SCAN_MS;
             self.render(now_ms);
