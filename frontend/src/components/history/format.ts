@@ -27,34 +27,31 @@ function units(count: number): string {
   return count === 1 ? '1' : String(count);
 }
 
-/** One sentence on why this item or group is, or isn't, being bought. */
+/**
+ * One sentence on why this item or group is, or isn't, restocked, for when
+ * there is no target bar to show it. The household does the buying, so it says
+ * what goes on the list, never that the app is buying.
+ */
 export function reasonLine(reason: PaceReason | undefined): string {
   if (reason === undefined) return '';
   const months = reason.months === 1 ? '1 month' : `${reason.months ?? 3} months`;
   switch (reason.kind) {
     case 'rate':
-      if (reason.buy > 0) {
-        return reason.target !== undefined && reason.target > 0
-          ? `Buying ${units(reason.buy)}. ${units(reason.target)} covers ${months} at your pace and you have ${units(reason.onHand)}.`
-          : `Buying ${units(reason.buy)} to cover ${months} at your pace.`;
-      }
-      return reason.target !== undefined && reason.target > 0
-        ? `Not buying. You have ${units(reason.onHand)}, and ${units(reason.target)} covers ${months} at your pace.`
-        : `Not buying. You have enough for ${months} at your pace.`;
+      return reason.buy > 0
+        ? `${units(reason.buy)} more covers ${months} at your pace.`
+        : `Enough for ${months} at your pace.`;
     case 'replace':
       return (reason.owed ?? 0) > 0
-        ? `Replacing ${units(reason.owed ?? 0)} you used until your pace is known.`
-        : 'Nothing to replace. Nothing has been used since it was restocked.';
+        ? `Until your pace is known, what you use goes back on your list: ${units(reason.owed ?? 0)} so far.`
+        : 'Until your pace is known, what you use goes back on your list.';
     case 'fixed':
-      return reason.buy > 0
-        ? `Keeping ${units(reason.target ?? 0)} on hand. Buying ${units(reason.buy)}.`
-        : `Keeping ${units(reason.target ?? 0)} on hand. You have ${units(reason.onHand)}.`;
+      return `You keep ${units(reason.target ?? 0)} on hand.`;
     case 'goal':
-      return reason.buy > 0 ? `Buying ${units(reason.buy)} toward the group goal.` : 'Not buying. The group goal is met.';
+      return reason.buy > 0 ? `${units(reason.buy)} more meets the group goal.` : 'The group goal is met.';
     case 'manual':
       return `You added ${units(reason.buy)} to the list yourself.`;
     case 'in_group':
-      return 'Bought as part of its group.';
+      return 'Restocked with its group.';
     case 'dont_restock':
       return "Set to don't restock.";
     case 'opening':

@@ -106,6 +106,18 @@ describe('HistoryPage', () => {
     expect(screen.queryByRole('button', { name: 'Show more' })).not.toBeInTheDocument();
   });
 
+  it('leaves the stock standing to the item pane and hands it the read', async () => {
+    const onView = vi.fn();
+    render(<><MemoryRouter><HistoryPage inlineItemId="item-1" onView={onView} /></MemoryRouter></>);
+
+    await screen.findByText('Used 1');
+    await waitFor(() => expect(onView).toHaveBeenCalledWith(expect.objectContaining({ onHand: 4 })));
+    fireEvent.click(screen.getByText('Usage pace'));
+    expect(screen.getByText('days between uses')).toBeInTheDocument();
+    expect(screen.queryByRole('meter')).not.toBeInTheDocument();
+    expect(screen.queryByText('1 short')).not.toBeInTheDocument();
+  });
+
   it.each([
     { count: 40, shown: true },
     { count: 39, shown: false },
@@ -163,9 +175,10 @@ describe('HistoryPage', () => {
     expect(screen.getByText('2.7')).toBeInTheDocument();
     expect(screen.getByText('days between uses')).toBeInTheDocument();
     expect(screen.getByRole('meter', { name: 'Stock on hand' })).toHaveAttribute('aria-valuetext', '4 of 5 on hand');
-    expect(screen.getByText('about 11 days left')).toBeInTheDocument();
+    expect(screen.getByText(/about 11 days left/)).toBeInTheDocument();
     expect(screen.queryByText(/previous 30 days/)).not.toBeInTheDocument();
-    expect(screen.getByText('Buying 2. 5 covers 3 months at your pace and you have 4.')).toBeInTheDocument();
+    expect(screen.getByText('1 short')).toBeInTheDocument();
+    expect(screen.getByText('3 months at 1 every 2.7 days is 5 to keep.')).toBeInTheDocument();
     expect(screen.getByText('Used 1')).toBeInTheDocument();
     expect(screen.getByText('Stocked in 6')).toBeInTheDocument();
     expect(screen.getByLabelText('1 used')).toBeInTheDocument();
@@ -479,7 +492,7 @@ describe('HistoryPage', () => {
     renderHistory();
 
     expect(await screen.findByText('Learning your pace: 2 of 3 uses')).toBeInTheDocument();
-    expect(screen.getByText('Replacing 1 you used until your pace is known.')).toBeInTheDocument();
+    expect(screen.getByText('Until your pace is known, what you use goes back on your list: 1 so far.')).toBeInTheDocument();
     expect(screen.getByText('None on hand')).toBeInTheDocument();
     expect(screen.getByText(/No stock moves yet/)).toBeInTheDocument();
   });

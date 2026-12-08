@@ -215,6 +215,8 @@ export interface PaceReason {
   kind: PaceReasonKind;
   buy: number;
   target?: number;
+  /** What `months` lasts at the pace, before `target` rounds it up. */
+  need?: number;
   onHand: number;
   months?: number;
   owed?: number;

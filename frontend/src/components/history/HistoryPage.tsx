@@ -8,10 +8,10 @@ import { Alert, Anchor, Button, Loader, Stack } from '@stockbot/ui/primitives';
 import { getGroupHistory, getItemHistory } from '../../api/client';
 import type { HistoryView } from '@stockbot/shared/types';
 import {
-  daysLeftLabel, deltaName, deltaText, formatMoveWhen, formatPaceNumber, learningLabel, moveTitle, onHandLabel, reasonLine,
+  deltaName, deltaText, formatMoveWhen, formatPaceNumber, learningLabel, moveTitle,
 } from './format';
 import { useMoveCorrection } from './MoveCorrection';
-import { StockBar } from './StockBar';
+import { StockStanding } from './StockStanding';
 import '../groups/groups.css';
 import { inlineFailure } from '@stockbot/shared/contract';
 import './history.css';
@@ -53,9 +53,11 @@ function paceSummary(view: HistoryView): string {
   return learningLabel(view.pace);
 }
 
-function PaceBlock({ view }: { view: HistoryView }) {
-  const reason = reasonLine(view.reason);
-  const showBar = (view.reason?.target ?? 0) > 0 && (view.reason?.kind === 'rate' || view.reason?.kind === 'fixed');
+/**
+ * How fast the household uses it. Outside the item pane it also says where the
+ * shelf stands; in the pane that sits with the Restock target instead.
+ */
+function PaceBlock({ view, inline }: { view: HistoryView; inline: boolean }) {
   return (
     <section className="history-pace" aria-live="polite">
       {view.pace.known && view.pace.daysBetweenUses !== undefined ? (
@@ -69,20 +71,16 @@ function PaceBlock({ view }: { view: HistoryView }) {
           <p className="history-pace-note">Three uses set the days between uses.</p>
         </div>
       )}
-      {showBar
-        ? <StockBar onHand={view.onHand} target={view.reason?.target ?? 0} />
-        : <p className="history-support">{onHandLabel(view.onHand)}</p>}
-      {view.pace.daysLeftKnown && view.onHand > 0 && (
-        <p className="history-support">{daysLeftLabel(view.pace.daysLeft ?? 0)}</p>
-      )}
-      {reason !== '' && <p className="history-pace-reason">{reason}</p>}
       <Sparkline values={view.pace.sparkline ?? []} />
+      {!inline && <StockStanding view={view} showOnHand />}
     </section>
   );
 }
 
-export function HistoryPage({ inlineItemId, onChanged, revision = 0 }: {
+export function HistoryPage({ inlineItemId, onChanged, onView, revision = 0 }: {
   inlineItemId?: string;
+  /** Hears each read, so the item pane can show the stock standing with the target. */
+  onView?: (view: HistoryView) => void;
   onChanged?: () => void;
   /** Bump to reload, such as after Stock in or Stock out in the pane. */
   revision?: number;
@@ -108,6 +106,10 @@ export function HistoryPage({ inlineItemId, onChanged, revision = 0 }: {
       setLoading(false);
     }
   }, [grouped, subjectId]);
+
+  useEffect(() => {
+    if (view) onView?.(view);
+  }, [view, onView]);
 
   useEffect(() => {
     void Promise.resolve().then(load);
@@ -150,7 +152,7 @@ export function HistoryPage({ inlineItemId, onChanged, revision = 0 }: {
             <h1 className="history-name">{view.name}</h1>
             {view.detail && <p className="history-detail">{view.detail}</p>}
           </div>}
-          {!inline && <PaceBlock view={view} />}
+          {!inline && <PaceBlock view={view} inline={false} />}
           <div className="history-filters" role="group" aria-label="Which moves to show">
             {filters.map((item) => (
               <button
@@ -207,7 +209,7 @@ export function HistoryPage({ inlineItemId, onChanged, revision = 0 }: {
           )}
           {inline && (
             <Disclosure title="Usage pace" summary={paceSummary(view)} className="history-pace-disclosure">
-              <PaceBlock view={view} />
+              <PaceBlock view={view} inline />
             </Disclosure>
           )}
         </>
