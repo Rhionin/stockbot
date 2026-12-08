@@ -58,8 +58,8 @@ function monthTicks(start: number, now: number, end: number): MonthTick[] {
   const label = new Intl.DateTimeFormat(undefined, { month: 'short' });
   while (cursor.getTime() < end) {
     const at = cursor.getTime();
-    // Leave room for the "today" label beside the end of the pace window.
-    if (at - start > 3 * DAY && Math.abs(at - now) > 4 * DAY) ticks.push({ at, label: label.format(cursor) });
+    // Leave room for the start date label and the "today" label.
+    if (at - start > Math.max(3 * DAY, (end - start) * 0.14) && Math.abs(at - now) > 4 * DAY) ticks.push({ at, label: label.format(cursor) });
     cursor.setMonth(cursor.getMonth() + 1);
   }
   return ticks;

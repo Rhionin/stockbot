@@ -50,7 +50,7 @@ async function expectClean(page: Page, extra: string[] = []) {
 async function openAddToGroup(page: Page, name: string) {
   await page.getByRole('link', { name: `Details for ${name}` }).click()
   const pane = page.getByRole('dialog', { name })
-  await pane.getByRole('button', { name: 'Edit', exact: true }).click()
+  await pane.getByRole('button', { name: 'Edit categories and group', exact: true }).click()
   await pane.getByRole('button', { name: 'Add to a group…' }).click()
 }
 

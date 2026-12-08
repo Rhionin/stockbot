@@ -293,8 +293,9 @@ export function ItemDetailSheet({
                 </p>
               )}
               <ItemIdentity product={shown.item.product} />
-              {item && (
-                <section id="item-detail-categories" className="item-detail-organize-block" aria-label="Categories and group">
+              <section id="item-detail-categories" className="item-detail-organize-block" aria-label="Categories and group">
+                {item && (
+                  <>
                   <div className="item-detail-chips">
                     {(restockItem?.categories ?? []).map((entry) => (
                       <Button key={entry.id} variant="default" size="xs" onPress={() => onOpenCategory(entry.id)}>
@@ -304,7 +305,7 @@ export function ItemDetailSheet({
                     {(restockItem?.categories.length ?? 0) === 0 && !groupId && (
                       <span className="item-detail-note">No categories or group.</span>
                     )}
-                    <Button size="xs" variant="subtle" aria-expanded={organizing} aria-label="Edit categories and group"
+                    <Button size="xs" variant="subtle" aria-expanded={organizing} aria-label={organizing ? 'Done editing categories and group' : 'Edit categories and group'}
                       onPress={() => setOrganizing((value) => !value)}>
                       {organizing ? 'Done' : 'Edit'}
                     </Button>
@@ -341,8 +342,9 @@ export function ItemDetailSheet({
                       </Group>
                     </div>
                   )}
-                </section>
-              )}
+                  </>
+                )}
+              </section>
               <StockActions
                 itemId={shown.item.id}
                 productName={name}
