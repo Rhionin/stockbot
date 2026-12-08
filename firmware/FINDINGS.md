@@ -32,6 +32,7 @@ after an experiment.
 | F-008 | ESP-IDF's LittleFS reports an open file's size as last synced. Checking it before `sync_all` refused every offline scan. | `experiments/003-offline-save.md`, builds `3e5039961036` and `c58b8dc40ee2`, 2026-12-07 |
 | F-009 | At full Wi-Fi power the StickS3 browns out while its 5 V output feeds a decoding U173, mostly while joining Wi-Fi and at restart. Capping transmit power at 11 dBm stops it. | `experiments/004-brownout-supply.md`, `005-brownout-tx-power.md`, 2026-12-07 |
 | F-010 | Offline scans are saved, survive a restart and are delivered after reconnecting. Not yet tried: losing power rather than restarting. | `experiments/003-offline-save.md`, build `71ab637ff400`, 2026-12-07 |
+| F-011 | A real barcode read by the U173 reaches the server: the product name shows on the screen and the stock out appears in the review queue. | Owner at the bench; two scans, `scansAccepted:2`, `scansRefused:0`, build `71ab637ff400`, 2026-12-07 |
 
 ## Open hypotheses
 
