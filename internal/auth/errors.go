@@ -31,6 +31,7 @@ const (
 	CodeConfirm           = "confirmation_mismatch"
 	CodeConflict          = "conflict"
 	CodeTooLarge          = "payload_too_large"
+	CodeUnwritable        = "unwritable"
 
 	SentenceUnauthorized      = "Sign in to continue."
 	SentenceForbidden         = "Only a household admin can do that."

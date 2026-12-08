@@ -5,7 +5,6 @@ import (
 	"errors"
 	"net"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 
@@ -64,7 +63,7 @@ func (s *stage1) Middleware(next http.Handler) http.Handler {
 			return
 		}
 		if principal.FromCookie && !s.csrfOK(r) {
-			writeStage1(w, auth.AsError(unauthorizedSentinel()))
+			writeStage1(w, r, auth.AsError(unauthorizedSentinel()))
 			return
 		}
 		principal, ok = s.bindHousehold(w, r, principal)
@@ -96,7 +95,7 @@ func (s *stage1) upgradeRequired(w http.ResponseWriter, r *http.Request) bool {
 		return false
 	}
 	if s.site.ExpoUpgradeRequired(r.Header.Get(clientHeader)) {
-		writeStage1(w, &auth.Error{Code: auth.CodeUpgrade, Message: auth.SentenceUpgrade})
+		writeStage1(w, r, &auth.Error{Code: auth.CodeUpgrade, Message: auth.SentenceUpgrade})
 		return true
 	}
 	return false
@@ -126,24 +125,24 @@ func (s *stage1) resolve(w http.ResponseWriter, r *http.Request, entry app.Entry
 	token := bearerToken(r)
 	if strings.HasPrefix(token, "sbd_") {
 		if !strings.HasPrefix(r.URL.Path, "/api/device/") {
-			writeStage1(w, unauthorizedSentinel())
+			writeStage1(w, r, unauthorizedSentinel())
 			return auth.Principal{}, false
 		}
 		p, err := s.svc.AuthenticateDevice(r.Context(), token)
 		if err != nil {
-			writeStage1(w, err)
+			writeStage1(w, r, err)
 			return auth.Principal{}, false
 		}
 		return p, true
 	}
 	if strings.HasPrefix(token, "sbs_") {
 		if strings.HasPrefix(r.URL.Path, "/api/device/") {
-			writeStage1(w, unauthorizedSentinel())
+			writeStage1(w, r, unauthorizedSentinel())
 			return auth.Principal{}, false
 		}
 		p, _, err := s.svc.LookupSession(r.Context(), token)
 		if err != nil {
-			writeStage1(w, err)
+			writeStage1(w, r, err)
 			return auth.Principal{}, false
 		}
 		return p, true
@@ -151,7 +150,7 @@ func (s *stage1) resolve(w http.ResponseWriter, r *http.Request, entry app.Entry
 	if raw := sessionCookieValue(r, s.site); raw != "" {
 		p, _, err := s.svc.LookupSession(r.Context(), raw)
 		if err != nil {
-			writeStage1(w, err)
+			writeStage1(w, r, err)
 			return auth.Principal{}, false
 		}
 		p.FromCookie = true
@@ -160,7 +159,7 @@ func (s *stage1) resolve(w http.ResponseWriter, r *http.Request, entry app.Entry
 	if !requiresPrincipal(r) {
 		return auth.Principal{}, true
 	}
-	writeStage1(w, unauthorizedSentinel())
+	writeStage1(w, r, unauthorizedSentinel())
 	return auth.Principal{}, false
 }
 
@@ -191,7 +190,7 @@ func (s *stage1) bindHousehold(w http.ResponseWriter, r *http.Request, p auth.Pr
 	if p.Kind == "device" {
 		header := strings.TrimSpace(r.Header.Get(householdHeader))
 		if header != "" && canonicalID(header) != p.HouseholdID {
-			writeStage1(w, &auth.Error{Code: auth.CodeNotFound, Message: auth.SentenceNotFound})
+			writeStage1(w, r, &auth.Error{Code: auth.CodeNotFound, Message: auth.SentenceNotFound})
 			return p, false
 		}
 		return p, true
@@ -203,30 +202,30 @@ func (s *stage1) bindHousehold(w http.ResponseWriter, r *http.Request, p auth.Pr
 	if header := strings.TrimSpace(r.Header.Get(householdHeader)); header != "" {
 		selected = canonicalID(header)
 		if selected == "" {
-			writeStage1(w, &auth.Error{Code: auth.CodeNotFound, Message: auth.SentenceNotFound})
+			writeStage1(w, r, &auth.Error{Code: auth.CodeNotFound, Message: auth.SentenceNotFound})
 			return p, false
 		}
 	} else if p.HouseholdID != "" {
 		selected = p.HouseholdID
 	} else {
-		writeStage1(w, &auth.Error{Code: auth.CodeValidation, Message: auth.SentenceValidation, Field: householdHeader})
+		writeStage1(w, r, &auth.Error{Code: auth.CodeValidation, Message: auth.SentenceValidation, Field: householdHeader})
 		return p, false
 	}
 	role, deleted, ok, err := s.svc.Membership(r.Context(), p.UserID, selected)
 	if err != nil {
-		writeStage1(w, err)
+		writeStage1(w, r, err)
 		return p, false
 	}
 	if !ok {
-		writeStage1(w, &auth.Error{Code: auth.CodeNotFound, Message: auth.SentenceNotFound})
+		writeStage1(w, r, &auth.Error{Code: auth.CodeNotFound, Message: auth.SentenceNotFound})
 		return p, false
 	}
 	if pathID := pathHousehold(r.URL.Path); pathID != "" && canonicalID(pathID) != selected {
-		writeStage1(w, &auth.Error{Code: auth.CodeNotFound, Message: auth.SentenceNotFound})
+		writeStage1(w, r, &auth.Error{Code: auth.CodeNotFound, Message: auth.SentenceNotFound})
 		return p, false
 	}
 	if deleted != "" && !allowsDeleted(r) {
-		writeStage1(w, &auth.Error{Code: auth.CodeNotFound, Message: auth.SentenceNotFound})
+		writeStage1(w, r, &auth.Error{Code: auth.CodeNotFound, Message: auth.SentenceNotFound})
 		return p, false
 	}
 	p.HouseholdID = selected
@@ -390,57 +389,27 @@ func stage1ClientIP(r *http.Request) string {
 	return host
 }
 
-func writeStage1(w http.ResponseWriter, err error) {
+// writeStage1 writes an auth or household error through the shared writer,
+// so its status comes from statusForCode and a 5xx is logged with the route.
+func writeStage1(w http.ResponseWriter, r *http.Request, err error) {
 	var ae *auth.Error
-	if !errorsAs(err, &ae) {
-		writeStatusError(nil, w, http.StatusInternalServerError, err)
+	if !errors.As(err, &ae) {
+		writeStatusError(r, w, http.StatusInternalServerError, err)
 		return
 	}
-	status := stage1Status(ae.Code)
-	if ae.Code == auth.CodeRateLimited {
-		secs := int(ae.Retry.Seconds())
-		if secs < 1 {
-			secs = 1
-		}
-		w.Header().Set("Retry-After", strconv.Itoa(secs))
+	status := statusForCode(ae.Code)
+	retry := ae.Retry
+	if status == http.StatusTooManyRequests && retry < time.Second {
+		retry = time.Second
 	}
-	writeJSON(w, status, struct {
-		Error string `json:"error"`
-		Code  string `json:"code"`
-		Field string `json:"field,omitempty"`
-	}{Error: ae.Message, Code: ae.Code, Field: ae.Field})
-}
-
-func stage1Status(code string) int {
-	switch code {
-	case auth.CodeUnauthorized, auth.CodeDeviceRevoked:
-		return http.StatusUnauthorized
-	case auth.CodeForbiddenRole, auth.CodeForbiddenOwner, auth.CodeForbiddenOperator, auth.CodeInviteRequired:
-		return http.StatusForbidden
-	case auth.CodeNotFound, auth.CodeHouseholdNotFound:
-		return http.StatusNotFound
-	case auth.CodeValidation, auth.CodeConfirm, auth.CodeInvalidInput:
-		return http.StatusBadRequest
-	case auth.CodeRateLimited:
-		return http.StatusTooManyRequests
-	case auth.CodeBusy, auth.CodeNoSpace:
-		return http.StatusServiceUnavailable
-	case auth.CodeInviteExpired, auth.CodeResetExpired, auth.CodeAccountExists, auth.CodeLastOwner, auth.CodeConflict:
-		return http.StatusConflict
-	case auth.CodeUpgrade:
-		return http.StatusUpgradeRequired
-	case auth.CodeTooLarge:
-		return http.StatusRequestEntityTooLarge
-	default:
-		if code == "unwritable" {
-			return http.StatusNotFound
-		}
-		return http.StatusInternalServerError
-	}
-}
-
-func errorsAs(err error, target **auth.Error) bool {
-	return errors.As(err, target)
+	writeStatusError(r, w, status, &HTTPError{
+		Code:      status,
+		Message:   ae.Message,
+		ErrorCode: ae.Code,
+		Field:     ae.Field,
+		Retry:     retry,
+		Err:       err,
+	})
 }
 
 func (s *stage1) setCookie(w http.ResponseWriter, r *http.Request, token string) {
