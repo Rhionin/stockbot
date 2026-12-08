@@ -27,14 +27,16 @@ const (
 // Reason is why an item or group is, or is not, being bought. The client
 // writes the sentence.
 type Reason struct {
-	Kind    string `json:"kind"`
-	Buy     int    `json:"buy"`
-	Target  int    `json:"target,omitempty"`
-	OnHand  int    `json:"onHand"`
-	Months  int    `json:"months,omitempty"`
-	Owed    int    `json:"owed,omitempty"`
-	GroupID string `json:"groupId,omitempty"`
-	Note    string `json:"note,omitempty"`
+	Kind   string `json:"kind"`
+	Buy    int    `json:"buy"`
+	Target int    `json:"target,omitempty"`
+	// Need is what Months lasts at the pace, before Target rounds it up.
+	Need    float64 `json:"need,omitempty"`
+	OnHand  int     `json:"onHand"`
+	Months  int     `json:"months,omitempty"`
+	Owed    int     `json:"owed,omitempty"`
+	GroupID string  `json:"groupId,omitempty"`
+	Note    string  `json:"note,omitempty"`
 }
 
 // PaceView is the household's pace for one item or group, and the reason
@@ -161,6 +163,7 @@ func paceFor(now time.Time, phase Phase, account Months, facts []Fact, itemID, g
 		reason.Kind = ReasonRate
 		if groupID == "" {
 			reason.Target = pace.Par(result.PerDay, int(window))
+			reason.Need = result.PerDay * float64(window) * pace.MonthDays
 		}
 	default:
 		reason.Kind = ReasonReplace

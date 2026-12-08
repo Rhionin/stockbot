@@ -590,15 +590,92 @@
   }
 }
 
+/* The standing also sits outside the history page, with the Restock target. */
+.stock-standing {
+  --bin-ink: var(--stock-color-dark-9);
+  --bin-muted: var(--stock-color-gray-7);
+  display: flex;
+  flex-direction: column;
+  gap: var(--stock-spacing-xs);
+  color: var(--bin-ink);
+}
+
+:where([data-color-scheme='dark']) .stock-standing {
+  --bin-ink: var(--stock-color-gray-0);
+  --bin-muted: var(--stock-color-gray-3);
+}
+
+.stock-math {
+  margin: var(--stock-spacing-xs) 0;
+}
+
+.stock-math-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.stock-math-sum {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--stock-spacing-xs);
+}
+
+.stock-math-term {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+
+.stock-math-term:first-child {
+  align-items: flex-start;
+}
+
+.stock-math-term.is-target {
+  align-items: flex-end;
+}
+
+.stock-math-value {
+  color: var(--bin-ink);
+  font-size: 1.05rem;
+  line-height: 1.2;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.stock-math-term.is-target .stock-math-value {
+  font-size: 1.35rem;
+  line-height: 1;
+}
+
+.stock-math-caption {
+  color: var(--bin-muted);
+  font-size: var(--stock-font-size-xs, 0.75rem);
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.stock-math-op {
+  color: var(--bin-muted);
+  font-size: 1.05rem;
+  line-height: 1.2;
+}
+
 .stock-bar {
   position: relative;
   box-sizing: border-box;
   overflow: hidden;
   width: 100%;
-  height: 2.75rem;
+  height: 2.5rem;
   border: 2px solid var(--stock-full);
   border-radius: var(--stock-radius-sm);
-  background: var(--stock-color-white, #fff);
+  background: color-mix(in srgb, currentColor 4%, transparent);
 }
 
 .stock-bar[data-stock='low'] {
@@ -615,8 +692,12 @@
   bottom: 0;
   left: 0;
   background: var(--stock-full);
-  opacity: 0.35;
+  opacity: 0.4;
   transition: width 180ms ease;
+}
+
+:where([data-color-scheme='dark']) .stock-bar-fill {
+  opacity: 0.6;
 }
 
 .stock-bar[data-stock='low'] .stock-bar-fill {
@@ -633,10 +714,22 @@
   align-items: center;
   height: 100%;
   margin: 0;
-  padding: 0 var(--stock-spacing-md);
+  padding: 0 var(--stock-spacing-sm);
   color: var(--bin-ink);
   font-weight: 650;
   font-variant-numeric: tabular-nums;
+}
+
+.stock-standing-caption {
+  margin: 0;
+  color: var(--bin-muted);
+  font-size: var(--stock-font-size-sm);
+  line-height: 1.35;
+}
+
+.stock-short {
+  color: var(--bin-ink);
+  font-weight: 650;
 }
 
 @media (prefers-reduced-motion: reduce) {

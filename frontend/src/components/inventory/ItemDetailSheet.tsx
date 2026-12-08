@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router-dom';
 import { Alert, Button, Group, Loader, Text } from '@stockbot/ui/primitives';
-import type { InventoryItem, ItemInstanceWithStatus } from '@stockbot/shared/types';
+import type { HistoryView, InventoryItem, ItemInstanceWithStatus } from '@stockbot/shared/types';
 import { ProductEditor } from '../product/ProductEditor';
 import { TargetCard } from '../restock/TargetCard';
 import type { RestockItem } from '../../restock/types';
@@ -12,6 +12,7 @@ import { ProductPhoto } from './ProductPhoto';
 import { StockActions } from './StockActions';
 import { visibleCategory } from './inventoryUtils';
 import { HistoryPage } from '../history/HistoryPage';
+import { StockStanding } from '../history/StockStanding';
 import { readSavedPosition, writeSavedPosition } from './listViewState';
 import { expiryNote, packageQualifier } from './shelf';
 import { computeExpiryStatus } from '../../utils/expiry';
@@ -110,9 +111,11 @@ export function ItemDetailSheet({
   const [packagesOpen, setPackagesOpen] = useState(section === 'instances');
   const [sectionWas, setSectionWas] = useState(section);
   const [itemWas, setItemWas] = useState(itemId);
+  const [paceView, setPaceView] = useState<HistoryView | null>(null);
   if (itemId !== itemWas) {
     // Each opened item starts with its sections in their resting state.
     setItemWas(itemId);
+    setPaceView(null);
     setSectionWas(section);
     setOrganizing(section === 'categories');
     setPackagesOpen(section === 'instances');
@@ -289,16 +292,17 @@ export function ItemDetailSheet({
               {item && product && (<>
                 <section id="history" className="item-detail-section" aria-labelledby="item-detail-history-heading">
                   <h3 id="item-detail-history-heading" className="item-detail-heading" tabIndex={-1}>Recent activity</h3>
-                  <HistoryPage key={item.item.id} inlineItemId={item.item.id} revision={historyRevision} onChanged={onQuietSaved} />
+                  <HistoryPage key={item.item.id} inlineItemId={item.item.id} revision={historyRevision} onChanged={onQuietSaved} onView={setPaceView} />
                 </section>
-                {(loading || restockItem) && (
+                {(loading || restockItem || paceView) && (
                   <section className="item-detail-section item-detail-target-slot" aria-labelledby="item-detail-restock-heading">
                     <h3 id="item-detail-restock-heading" className="item-detail-heading">Restock</h3>
                     {restockItem ? (
                       <TargetCard item={restockItem} editButtonId="item-detail-target-opener" onEdit={onEditTarget} />
-                    ) : (
+                    ) : loading && (
                       <div className="item-detail-block-skeleton" aria-hidden="true" />
                     )}
+                    {paceView && <StockStanding view={paceView} showOnHand={false} />}
                   </section>
                 )}
                 <section id="item-detail-categories" className="item-detail-section" aria-labelledby="item-detail-organize-heading">
