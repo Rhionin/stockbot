@@ -59,8 +59,8 @@ func TestPlanGroupCountsItemsWhenSizesAreMissing(t *testing.T) {
 			Rule:      "same_as_ran_out",
 			OnHand:    1,
 			ItemID:    "item-small",
-			StockIns:  []time.Time{firstIn},
-			StockOuts: []Withdrawal{{At: started.Add(20 * 24 * time.Hour), Qty: 1}, {At: started.Add(50 * 24 * time.Hour), Qty: 1}},
+			StockIns:  []StockIn{{At: firstIn, Qty: 1}},
+			StockOuts: []Withdrawal{{At: started.Add(20 * 24 * time.Hour), Qty: 1}, {At: started.Add(35 * 24 * time.Hour), Qty: 1}, {At: started.Add(50 * 24 * time.Hour), Qty: 1}},
 		},
 		{
 			Product:  "large",
@@ -69,7 +69,7 @@ func TestPlanGroupCountsItemsWhenSizesAreMissing(t *testing.T) {
 			Rule:     "same_as_ran_out",
 			OnHand:   1,
 			ItemID:   "item-large",
-			StockIns: []time.Time{firstIn},
+			StockIns: []StockIn{{At: firstIn, Qty: 1}},
 		},
 	}
 	lines, _ := plan(now, Phase{started: started}, 3, facts)

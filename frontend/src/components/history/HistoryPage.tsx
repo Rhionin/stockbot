@@ -8,7 +8,7 @@ import { Alert, Anchor, Button, Loader, Stack } from '@stockbot/ui/primitives';
 import { getGroupHistory, getItemHistory } from '../../api/client';
 import type { HistoryView } from '@stockbot/shared/types';
 import {
-  daysLeftLabel, deltaName, deltaText, formatMoveWhen, formatPaceNumber, moveTitle, onHandLabel, trendLabel,
+  daysLeftLabel, deltaName, deltaText, formatMoveWhen, formatPaceNumber, learningLabel, moveTitle, onHandLabel, reasonLine,
 } from './format';
 import { useMoveCorrection } from './MoveCorrection';
 import '../groups/groups.css';
@@ -49,11 +49,11 @@ function paceSummary(view: HistoryView): string {
   if (view.pace.known && view.pace.daysBetweenUses !== undefined) {
     return `About ${formatPaceNumber(view.pace.daysBetweenUses)} days between uses`;
   }
-  return 'Not known yet';
+  return learningLabel(view.pace);
 }
 
 function PaceBlock({ view }: { view: HistoryView }) {
-  const trend = trendLabel(view.pace.trend);
+  const reason = reasonLine(view.reason);
   return (
     <section className="history-pace" aria-live="polite">
       {view.pace.known && view.pace.daysBetweenUses !== undefined ? (
@@ -63,16 +63,15 @@ function PaceBlock({ view }: { view: HistoryView }) {
         </div>
       ) : (
         <div>
-          <p className="history-pace-unknown">Pace not known yet</p>
-          <p className="history-pace-note">Two uses, at least a week apart, set the days between uses.</p>
+          <p className="history-pace-unknown">{learningLabel(view.pace)}</p>
+          <p className="history-pace-note">Three uses set the days between uses.</p>
         </div>
       )}
-      <p className="history-pace-note">Shopping uses a separate pace that needs more history. Until it has enough, it may replace what you use.</p>
       <p className="history-support">{onHandLabel(view.onHand)}</p>
       {view.pace.daysLeftKnown && view.onHand > 0 && (
         <p className="history-support">{daysLeftLabel(view.pace.daysLeft ?? 0)}</p>
       )}
-      {trend !== '' && <p className="history-pace-note">{trend}</p>}
+      {reason !== '' && <p className="history-pace-reason">{reason}</p>}
       <Sparkline values={view.pace.sparkline ?? []} />
     </section>
   );

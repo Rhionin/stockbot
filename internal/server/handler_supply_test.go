@@ -116,7 +116,7 @@ func TestSupplyPolicy(t *testing.T) {
 			},
 		},
 		{
-			name: "a holiday-sized outlier is refused",
+			name: "a burst of uses counts like any other uses",
 			setup: func(env testEnv) {
 				started := now.Add(-100 * 24 * time.Hour)
 				beginUsing(env.T, env.DB, started)
@@ -135,8 +135,8 @@ func TestSupplyPolicy(t *testing.T) {
 				path:           "/api/shopping-list/fill",
 				expectedStatus: http.StatusOK,
 				assertions: []assertion{
-					{path: "$[0].quantity", value: float64(6)},
-					{path: "$[0].note", value: "replacing 6 you used"},
+					{path: "$[0].quantity", value: float64(5)},
+					{path: "$[0].note", value: "about 2 a month, so 6 for 3 months."},
 				},
 			},
 		},
@@ -158,8 +158,8 @@ func TestSupplyPolicy(t *testing.T) {
 				expectedStatus: http.StatusOK,
 				assertions: []assertion{
 					{path: "$[0].itemId", value: "item-steady"},
-					{path: "$[0].quantity", value: float64(2)},
-					{path: "$[0].note", value: "about 1 a month, so 3 for 3 months."},
+					{path: "$[0].quantity", value: float64(1)},
+					{path: "$[0].note", value: "about 1 a month, so 2 for 3 months."},
 				},
 			},
 		},
@@ -447,8 +447,8 @@ func TestSupplyPolicy(t *testing.T) {
 				expectedStatus: http.StatusOK,
 				assertions: []assertion{
 					{path: "$[0].itemId", value: "item-months"},
-					{path: "$[0].quantity", value: float64(5)},
-					{path: "$[0].note", value: "about 1 a month, so 6 for 6 months."},
+					{path: "$[0].quantity", value: float64(3)},
+					{path: "$[0].note", value: "about 1 a month, so 4 for 6 months."},
 				},
 			}),
 		},

@@ -184,11 +184,11 @@ func linePlanViewFromFact(fact Fact, phase Phase, months Months, now time.Time) 
 		}
 	}
 	if !phase.isOpening() {
-		if u := usageFromMembers(now, phase, []Fact{fact}); u != nil {
+		if u := usageFromMembers(now, phase, []Fact{fact}, itemWindow(fact, months)); u != nil {
 			view.RatePerMonth = &u.PerMonth
 		}
 	}
-	rep := int(unreplacedQty(mustStarted(phase), fact))
+	rep := int(unreplacedQty(fact))
 	if rep > 0 {
 		view.Replacing = &rep
 	}
@@ -198,23 +198,15 @@ func linePlanViewFromFact(fact Fact, phase Phase, months Months, now time.Time) 
 // groupReplacing is the group's replace count for planBasis: what any member
 // used since the latest stock-in of any member.
 func groupReplacing(phase Phase, members []Fact) *int {
-	started, ok := phase.StartedAt()
-	if !ok || len(members) == 0 {
+	if _, ok := phase.StartedAt(); !ok || len(members) == 0 {
 		return nil
 	}
 	pooled := poolResolvedGroup(members)
-	n := int(groupUnreplaced(started, pooled))
+	n := int(groupUnreplaced(pooled))
 	if n <= 0 {
 		return nil
 	}
 	return &n
-}
-
-func mustStarted(phase Phase) time.Time {
-	if t, ok := phase.StartedAt(); ok {
-		return t
-	}
-	return time.Time{}
 }
 
 func planTargetFromFact(fact Fact, months Months) PlanTarget {

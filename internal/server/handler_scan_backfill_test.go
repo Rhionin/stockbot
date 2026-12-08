@@ -95,12 +95,11 @@ func TestBackfillLeavesPaceReplenishAndBuyFrequency(t *testing.T) {
 
 	seedShelfItem(env, "prod-repl", "Oats", "item-repl")
 	insertStockIn(t, env.DB, "prod-repl", now.Add(-15*24*time.Hour))
-	insertConsumptionEvent(t, env.DB, "ce-repl-old", "item-repl", now.Add(-20*24*time.Hour))
-	insertConsumptionEvent(t, env.DB, "ce-repl-new", "item-repl", now.Add(-8*24*time.Hour))
+insertConsumptionEvent(t, env.DB, "ce-repl-new", "item-repl", now.Add(-8*24*time.Hour))
 
 	beforePace := paceOf(t, handler, "item-repl")
-	if !beforePace.Known || beforePace.DaysBetweenUses != 10 {
-		t.Fatalf("pace before backfill = %+v, want known with 10 days between uses", beforePace)
+	if beforePace.Known || beforePace.UsesSoFar != 1 {
+	t.Fatalf("pace before backfill = %+v, want still learning after 1 use", beforePace)
 	}
 	lines := fillShopping(t, handler)
 	repl := shopLineByItem(lines, "item-repl")
@@ -108,7 +107,7 @@ func TestBackfillLeavesPaceReplenishAndBuyFrequency(t *testing.T) {
 	if repl == nil || repl.Quantity != 1 || repl.Note != "replacing 1 you used" {
 		t.Fatalf("replenish before backfill = %+v", repl)
 	}
-	if rate == nil || rate.Quantity != 3 || rate.Note != "about 1 a month, so 3 for 3 months." {
+	if rate == nil || rate.Quantity != 2 || rate.Note != "about 1 a month, so 2 for 3 months." {
 		t.Fatalf("buy-frequency before backfill = %+v", rate)
 	}
 	rateIns := mustCount(t, env.DB, `SELECT COUNT(*) FROM stock_in_events WHERE product_id = 'prod-rate'`)
@@ -125,15 +124,15 @@ func TestBackfillLeavesPaceReplenishAndBuyFrequency(t *testing.T) {
 	exchangeJSON(t, handler, http.MethodPost, "/api/scans/scan-repl/commit", `{"backfill":true}`, http.StatusOK)
 
 	afterPace := paceOf(t, handler, "item-repl")
-	if !afterPace.Known || afterPace.DaysBetweenUses != 6.7 {
-		t.Fatalf("pace after the in-window use = %+v, want known with 6.7 days between uses", afterPace)
+	if afterPace.Known || afterPace.UsesSoFar != 2 {
+	t.Fatalf("pace after the extra use = %+v, want still learning after 2 uses", afterPace)
 	}
 	again := fillShopping(t, handler)
 	if got := shopLineByItem(again, "item-repl"); got == nil || got.Quantity != 2 || got.Note != "replacing 2 you used" {
 		t.Fatalf("replenish after the in-window use = %+v, want replacing 2", got)
 	}
-	if got := shopLineByItem(again, "item-rate"); got == nil || got.Quantity != rate.Quantity || got.Note != rate.Note {
-		t.Fatalf("buy-frequency after backfill = %+v, want %+v", got, rate)
+	if got := shopLineByItem(again, "item-rate"); got == nil || got.Quantity != 3 || got.Note != "about 1 a month, so 3 for 3 months." {
+	t.Fatalf("buy-frequency after backfill = %+v, want 3 for 3 months", got)
 	}
 	if n := mustCount(t, env.DB, `SELECT COUNT(*) FROM stock_in_events WHERE product_id = 'prod-rate'`); n != rateIns {
 		t.Fatalf("rate stock-ins = %d, want %d", n, rateIns)
@@ -894,7 +893,7 @@ type paceSnapshot struct {
 	DaysBetweenUses float64 `json:"daysBetweenUses"`
 	DaysLeft        int     `json:"daysLeft"`
 	DaysLeftKnown   bool    `json:"daysLeftKnown"`
-	Trend           string  `json:"trend"`
+	UsesSoFar       int     `json:"usesSoFar"`
 }
 
 func paceOf(t *testing.T, handler http.Handler, itemID string) paceSnapshot {

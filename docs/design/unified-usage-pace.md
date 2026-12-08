@@ -1,6 +1,6 @@
 # Unified usage pace: implementation plan
 
-Status: agreed with CJ on 2026-12-08, not yet built.
+Status: agreed with CJ on 2026-12-08 and built. Where the build differs from the plan below, the notes at the end say how.
 
 ## Problem
 
@@ -136,3 +136,13 @@ It can ship as one PR. If review size matters, split it:
 2. The reason line on the item and group pages.
 
 CI's coverage script may raise its threshold; commit that change with the code.
+
+## As built
+
+- **Pace function:** `internal/pace` (`Compute`, `Par`, `CeilUnits`). `supply` and `history` both call it.
+- **Replace mode** walks restocks and uses in time order: a use adds what is owed, and a restock removes up to its quantity, never below zero. A restock covers the uses before it, not the ones after, so stocking up first doesn't hide a later use. A use at the same instant as a restock counts first. A group pools its members' restocks and its restockable members' uses.
+- **No migration.** A restock's quantity is read from the linked `stock_moves` row (`stock_in_events.stock_move_id`), falling back to 1. A corrected move quantity is therefore counted without extra work.
+- **One read for History and the reason line:** `supply.PaceFor` runs inside the History transaction, so History's pace and the shopping plan come from the same facts. A start stamp that can't be parsed reads as "still setting up" instead of failing the page.
+- **History `Pace`** has `usesSoFar` and `usesNeeded` and no trend. `days between uses` is `1 / pace` for units, and `daysLeft` is on hand ÷ pace, rounded down.
+- **Reason** is part of the History view for items and groups (`reason`), written by `frontend/src/components/history/format.ts`. The shopping list shows no reason rows.
+- **Shopping note** for a rate line reads "about N a month, so P for M months", with N rounded up.

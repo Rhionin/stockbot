@@ -109,7 +109,7 @@ func TestGroupReplaceFallbackCases(t *testing.T) {
 			{
 				Product: "prod-a", Group: "grp-g", Name: "Product A", Rule: "same_as_ran_out",
 				ItemID: "item-a", Resolved: householdMonths(), OnHand: 0,
-				StockIns: []time.Time{firstIn},
+				StockIns: []StockIn{{At: firstIn, Qty: 1}},
 				StockOuts: []Withdrawal{
 					{At: useAt(15), Qty: 1},
 					{At: useAt(40), Qty: 1},
@@ -119,7 +119,7 @@ func TestGroupReplaceFallbackCases(t *testing.T) {
 			{
 				Product: "prod-b", Group: "grp-g", Name: "Product B", Rule: "same_as_ran_out",
 				ItemID: "item-b", Resolved: householdMonths(), OnHand: 0,
-				StockIns: []time.Time{firstIn},
+				StockIns: []StockIn{{At: firstIn, Qty: 1}},
 				StockOuts: []Withdrawal{
 					{At: useAt(25), Qty: 1},
 					{At: useAt(45), Qty: 1},
@@ -151,7 +151,7 @@ func TestGroupReplaceFallbackCases(t *testing.T) {
 			{
 				Product: "prod-a", Group: "grp-g", Name: "Product A", Rule: "same_as_ran_out",
 				ItemID: "item-a", Resolved: householdMonths(), OnHand: 10,
-				StockIns: []time.Time{firstIn},
+				StockIns: []StockIn{{At: firstIn, Qty: 1}},
 				StockOuts: []Withdrawal{
 					{At: useAt(15), Qty: 1},
 					{At: useAt(40), Qty: 1},
@@ -161,7 +161,7 @@ func TestGroupReplaceFallbackCases(t *testing.T) {
 			{
 				Product: "prod-b", Group: "grp-g", Name: "Product B", Rule: "same_as_ran_out",
 				ItemID: "item-b", Resolved: householdMonths(), OnHand: 10,
-				StockIns: []time.Time{firstIn},
+				StockIns: []StockIn{{At: firstIn, Qty: 1}},
 				StockOuts: []Withdrawal{
 					{At: useAt(25), Qty: 1},
 					{At: useAt(45), Qty: 1},
@@ -286,7 +286,7 @@ func TestGroupReplaceFallbackCases(t *testing.T) {
 			{
 				Product: "prod-b", Group: "grp-g", Name: "Product B", Rule: "favor_variety",
 				ItemID: "item-b", Resolved: householdMonths(),
-				StockIns: []time.Time{stockInAt(15)},
+				StockIns: []StockIn{{At: stockInAt(15), Qty: 1}},
 			},
 		}
 		if lines := planGroupFacts(grpNow, grpPhase, facts); len(lines) != 0 {
@@ -313,7 +313,7 @@ func TestGroupReplaceFallbackCases(t *testing.T) {
 			baseMember("prod-a", "Product A", "grp-g", householdMonths(), Withdrawal{At: useAt(5), Qty: 1}),
 			baseMember("prod-b", "Product B", "grp-g", itemDontRestock()),
 		}
-		facts[1].StockIns = []time.Time{stockInAt(15)}
+		facts[1].StockIns = []StockIn{{At: stockInAt(15), Qty: 1}}
 		if lines := planGroupFacts(grpNow, grpPhase, facts); len(lines) != 0 {
 			t.Fatalf("a don't-restock member's stock-in still fills the shelf: %#v", lines)
 		}
@@ -324,13 +324,13 @@ func TestGroupReplaceFallbackCases(t *testing.T) {
 			{
 				Product: "prod-a", Group: "grp-g", Name: "Product A", Rule: "favor_variety",
 				ItemID: "item-a", Resolved: householdMonths(),
-				StockIns:  []time.Time{stockInAt(20)},
+				StockIns:  []StockIn{{At: stockInAt(20), Qty: 1}},
 				StockOuts: []Withdrawal{{At: useAt(10), Qty: 1}},
 			},
 			{
 				Product: "prod-b", Group: "grp-g", Name: "Product B", Rule: "favor_variety",
 				ItemID: "item-b", Resolved: householdMonths(),
-				StockIns:  []time.Time{stockInAt(12)},
+				StockIns:  []StockIn{{At: stockInAt(12), Qty: 1}},
 				StockOuts: []Withdrawal{{At: useAt(25), Qty: 1}},
 			},
 		}
