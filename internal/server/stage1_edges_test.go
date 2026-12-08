@@ -97,18 +97,18 @@ func TestStage1Edges(t *testing.T) {
 		t.Fatalf("session on device %d %s", sessionRec.Code, sessionRec.Body.String())
 	}
 
-	for _, code := range []string{auth.CodeBusy, auth.CodeNoSpace, auth.CodeTooLarge, "unwritable", "other"} {
-		if stage1Status(code) == 0 {
+	for _, code := range []string{auth.CodeBusy, auth.CodeNoSpace, auth.CodeTooLarge, auth.CodeUnwritable, "other"} {
+		if statusForCode(code) == 0 {
 			t.Fatalf("status %s", code)
 		}
 	}
 	plain := httptest.NewRecorder()
-	writeStage1(plain, errString("boom"))
+	writeStage1(plain, httptest.NewRequest(http.MethodGet, "/api/me", nil), errString("boom"))
 	if plain.Code != http.StatusInternalServerError {
 		t.Fatalf("plain %d", plain.Code)
 	}
 	limited := httptest.NewRecorder()
-	writeStage1(limited, &auth.Error{Code: auth.CodeRateLimited, Message: auth.SentenceRate, Retry: time.Millisecond})
+	writeStage1(limited, httptest.NewRequest(http.MethodPost, "/api/session", nil), &auth.Error{Code: auth.CodeRateLimited, Message: auth.SentenceRate, Retry: time.Millisecond})
 	if limited.Header().Get("Retry-After") != "1" {
 		t.Fatalf("retry %q", limited.Header().Get("Retry-After"))
 	}

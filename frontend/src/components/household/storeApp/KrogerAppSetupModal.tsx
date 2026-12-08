@@ -214,7 +214,7 @@ export function KrogerAppSetupModal({
   useEffect(() => {
     if (!opened) return;
     if (removedNotice) return;
-    // Mantine Modal's focus trap schedules setTimeout(0) on the first tabbable (close).
+    // The shared dialog frame focuses its first tabbable (close) when it opens.
     // Run one tick later so the status line or step heading wins in jsdom and real browsers.
     const timeout = window.setTimeout(() => {
       if (status !== '' && (step === 6 || step === 7)) {

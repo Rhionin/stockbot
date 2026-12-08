@@ -475,7 +475,7 @@ func fileErr(err error) *Error {
 	if errors.Is(err, syscall.ENOSPC) {
 		return noSpace(err)
 	}
-	return &Error{Code: "unwritable", Message: "The setup code could not be written.", Err: err}
+	return &Error{Code: CodeUnwritable, Message: "The setup code could not be written.", Err: err}
 }
 
 func displayBody(code, mode string, issued time.Time) []byte {

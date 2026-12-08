@@ -102,13 +102,13 @@ test.describe.serial('item detail sheet and list view', () => {
       await expect(dialog).toBeVisible()
       const boxes = await dialog.evaluate((root, { includeNumberSteppers }) => {
         const controls = root.querySelectorAll(
-          'button, input:not([type="hidden"]), [role="radio"], [data-ui~="modal-close"], [data-ui~="drawer-close"], .mantine-Modal-close, .mantine-Drawer-close',
+          'button, input:not([type="hidden"]), [role="radio"], [data-ui~="modal-close"], [data-ui~="drawer-close"]',
         )
         return [...controls]
           .filter((element) => {
             if (element.getAttribute('aria-hidden') === 'true') return false
             if (!includeNumberSteppers && element.tagName === 'BUTTON') {
-              const parent = element.closest('[data-ui~="number-input"], .mantine-NumberInput-root')
+              const parent = element.closest('[data-ui~="number-input"]')
               if (parent && !element.matches('[data-ui~="modal-close"], [data-ui~="drawer-close"]')) return false
             }
             return true
@@ -151,7 +151,6 @@ test.describe.serial('item detail sheet and list view', () => {
         const content =
           document.querySelector('[data-ui~="restock-target-editor"][data-ui~="modal"]')
           ?? document.querySelector('[data-ui~="restock-target-editor"][data-ui~="drawer"]')
-          ?? document.querySelector('.restock-target-editor .mantine-Modal-content')
         if (!(header instanceof HTMLElement) || !(content instanceof HTMLElement)) return false
         return content.getBoundingClientRect().top >= header.getBoundingClientRect().bottom - 1
       })
