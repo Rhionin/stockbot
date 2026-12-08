@@ -162,7 +162,7 @@ describe('HistoryPage', () => {
     expect(screen.getByText('15 oz cans')).toBeInTheDocument();
     expect(screen.getByText('2.7')).toBeInTheDocument();
     expect(screen.getByText('days between uses')).toBeInTheDocument();
-    expect(screen.getByText('4 on hand')).toBeInTheDocument();
+    expect(screen.getByRole('meter', { name: 'Stock on hand' })).toHaveAttribute('aria-valuetext', '4 of 5 on hand');
     expect(screen.getByText('about 11 days left')).toBeInTheDocument();
     expect(screen.queryByText(/previous 30 days/)).not.toBeInTheDocument();
     expect(screen.getByText('Buying 2. 5 covers 3 months at your pace and you have 4.')).toBeInTheDocument();
