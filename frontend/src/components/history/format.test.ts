@@ -125,7 +125,7 @@ describe('history wording', () => {
 
   describe('paceWhy', () => {
     const known = {
-      known: true, daysBetweenUses: 20.7, trackingSince: '2026-10-07T00:00:00Z', windowStart: '2026-10-07T00:00:00Z', windowDays: 62.1, windowCount: 3,
+      known: true, daysBetweenUses: 20.7, trackingSince: new Date(2026, 9, 7, 12).toISOString(), windowStart: new Date(2026, 9, 7, 12).toISOString(), windowDays: 62.1, windowCount: 3,
     };
 
     it('shows the sum behind a known rate, dated from when tracking began', () => {

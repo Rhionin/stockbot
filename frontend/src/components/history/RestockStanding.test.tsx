@@ -58,7 +58,7 @@ describe('RestockStanding', () => {
     const known = view({
       pace: {
         known: true, daysBetweenUses: 20.7, daysLeft: 9, daysLeftKnown: true, usesSoFar: 3, usesNeeded: 3,
-        trackingSince: '2026-10-07T00:00:00Z', windowStart: '2026-10-07T00:00:00Z', windowDays: 62.1, windowCount: 3, sparkline: [],
+        trackingSince: new Date(2026, 9, 7, 12).toISOString(), windowStart: new Date(2026, 9, 7, 12).toISOString(), windowDays: 62.1, windowCount: 3, sparkline: [],
       },
     });
     render(<RestockStanding view={known} source="household default" onEdit={vi.fn()} onPace={onPace} />);
