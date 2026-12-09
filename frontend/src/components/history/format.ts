@@ -215,26 +215,48 @@ export function moveCountState(
   return Number.isNaN(from) || at >= from ? 'counted' : 'plain';
 }
 
-/** The sum behind the pace, and the rule in one line. */
-export function paceExplanation(
-  pace: { known: boolean; windowStart?: string; windowDays?: number; windowCount?: number; usesSoFar?: number; usesNeeded?: number },
+function monthsWords(months: number): string {
+  return months === 1 ? '1 month' : `${months} months`;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * What the usage rate popover says: how the days between uses were worked out,
+ * or why they are not known yet. `sum` is the division behind the rate.
+ */
+export function paceWhy(
+  pace: {
+    known: boolean; daysBetweenUses?: number; trackingSince?: string; windowStart?: string; windowDays?: number;
+    windowCount?: number; usesSoFar?: number; usesNeeded?: number;
+  },
   months: number,
-): { left: string; right: string; rule: string } {
+): { title: string; lead: string; sum: { work: string; result: string } | null; rule: string } {
+  const rule = `Every use counts. Looks back up to ${monthsWords(months)}, so the rate settles as history grows.`;
+  const rate = pace.daysBetweenUses === undefined ? '' : formatPaceNumber(pace.daysBetweenUses);
   if (pace.known && pace.windowStart !== undefined && pace.windowCount !== undefined && pace.windowDays !== undefined) {
     const count = formatPaceNumber(pace.windowCount);
+    const days = formatPaceNumber(pace.windowDays);
+    const since = Date.parse(pace.trackingSince ?? '');
+    const began = !Number.isNaN(since) && Math.abs(Date.parse(pace.windowStart) - since) < DAY_MS;
+    const span = began
+      ? `the ${days} days since ${shortDate(new Date(pace.windowStart))}, when tracking began`
+      : `the last ${days} days`;
     return {
-      left: `${count} used since ${shortDate(new Date(pace.windowStart))}`,
-      right: `${formatPaceNumber(pace.windowDays)} days ÷ ${count}`,
-      rule: `Every use counts. Looks back ${months === 1 ? '1 month' : `${months} months`}.`,
+      title: `How ${rate} days was worked out`,
+      lead: `You used ${count} in ${span}.`,
+      sum: { work: `${days} days ÷ ${count}`, result: `= ${rate} days` },
+      rule,
     };
   }
   if (pace.known) {
-    return { left: 'Pace known', right: `${pace.usesSoFar ?? 0} uses so far`, rule: `Every use counts. Looks back ${months === 1 ? '1 month' : `${months} months`}.` };
+    return { title: 'How the usage rate was worked out', lead: `${pace.usesSoFar ?? 0} uses so far.`, sum: null, rule };
   }
   const needed = pace.usesNeeded ?? 3;
   return {
-    left: 'Learning your pace',
-    right: `${Math.min(pace.usesSoFar ?? 0, needed)} of ${needed} uses`,
-    rule: `Every use counts. ${needed} uses set your pace.`,
+    title: 'Why the usage rate is not known yet',
+    lead: `${Math.min(pace.usesSoFar ?? 0, needed)} of ${needed} uses so far.`,
+    sum: null,
+    rule: `Every use counts. ${needed} uses set your rate. Until then, what you use goes back on your list.`,
   };
 }

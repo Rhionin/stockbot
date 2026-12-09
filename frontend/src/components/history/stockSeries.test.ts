@@ -74,4 +74,33 @@ describe('buildSeries', () => {
     expect(series?.yMax).toBeGreaterThan(5);
     expect((series?.yMax ?? 0) % (series?.yStep ?? 1)).toBe(0);
   });
+
+  it('numbers the uses that count toward the rate, oldest first', () => {
+    const counted = view();
+    counted.pace = { ...counted.pace, trackingSince: '2026-10-07T00:00:00Z' };
+    const series = buildSeries(counted, NOW);
+    expect(series?.events.map((event) => event.count)).toEqual([undefined, 1, 2]);
+    expect(series?.windowFrom).toBe(Date.parse('2026-10-07T00:00:00Z'));
+  });
+
+  it('counts nothing before tracking began', () => {
+    const early = view({ moves: [move('a', 'out', 1, '2026-10-05T00:00:00Z'), ...view().moves.slice(1)] });
+    early.pace = { ...early.pace, trackingSince: '2026-10-07T00:00:00Z' };
+    const series = buildSeries(early, NOW);
+    expect(series?.events.filter((event) => event.count !== undefined)).toHaveLength(2);
+  });
+
+  it('only draws digits when every counted use was one unit', () => {
+    const counted = view();
+    counted.pace = { ...counted.pace, trackingSince: '2026-10-07T00:00:00Z' };
+    expect(buildSeries(counted, NOW)?.numbered).toBe(false);
+    counted.moves = counted.moves.map((entry) => ({ ...entry, quantity: entry.direction === 'out' ? 1 : entry.quantity }));
+    expect(buildSeries(counted, NOW)?.numbered).toBe(true);
+  });
+
+  it('draws no window while the pace is unknown', () => {
+    const learning = view();
+    learning.pace = { known: false, daysLeftKnown: false, usesSoFar: 1, usesNeeded: 3, sparkline: [] };
+    expect(buildSeries(learning, NOW)?.windowFrom).toBeNull();
+  });
 });
