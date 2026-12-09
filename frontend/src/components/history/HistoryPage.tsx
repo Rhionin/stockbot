@@ -66,8 +66,12 @@ function PaceBlock({ view }: { view: HistoryView }) {
   );
 }
 
-export function HistoryPage({ inlineItemId, onChanged, onView, revision = 0 }: {
+export function HistoryPage({ inlineItemId, unit, onChanged, onView, onFailed, revision = 0 }: {
   inlineItemId?: string;
+  /** The item's unit, named on the stock chart's axis. */
+  unit?: string;
+  /** Hears a failed read, so the pane can still offer the target without the history. */
+  onFailed?: () => void;
   /** Hears each read, so the item pane can show the stock standing with the target. */
   onView?: (view: HistoryView) => void;
   onChanged?: () => void;
@@ -90,10 +94,11 @@ export function HistoryPage({ inlineItemId, onChanged, onView, revision = 0 }: {
       setView(next);
     } catch (requestError) {
       setError(inlineFailure(requestError, 'Unable to load history.') ?? '');
+      onFailed?.();
     } finally {
       setLoading(false);
     }
-  }, [grouped, subjectId]);
+  }, [grouped, subjectId, onFailed]);
 
   useEffect(() => {
     if (view) onView?.(view);
@@ -140,7 +145,7 @@ export function HistoryPage({ inlineItemId, onChanged, onView, revision = 0 }: {
             {view.detail && <p className="history-detail">{view.detail}</p>}
           </div>}
           {!inline && <PaceBlock view={view} />}
-          {inline && <PaceExplainer view={view} now={now} />}
+          {inline && <PaceExplainer view={view} now={now} unit={unit} />}
           {!inline && <div className="history-filters" role="group" aria-label="Which moves to show">
             {filters.map((item) => (
               <button

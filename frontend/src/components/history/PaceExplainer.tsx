@@ -11,7 +11,7 @@ function targetWords(view: HistoryView): string {
 }
 
 /** How the pace was worked out, over the stock chart it comes from. */
-export function PaceExplainer({ view, now }: { view: HistoryView; now: Date }) {
+export function PaceExplainer({ view, now, unit }: { view: HistoryView; now: Date; unit?: string }) {
   const text = paceExplanation(view.pace, view.reason?.months ?? 3);
   const series = buildSeries(view, now);
   return (
@@ -21,7 +21,7 @@ export function PaceExplainer({ view, now }: { view: HistoryView; now: Date }) {
         <strong className="pace-explainer-right">{text.right}</strong>
       </div>
       <p className="pace-explainer-rule">{text.rule}</p>
-      {series !== null && <StockChart series={series} targetLabel={targetWords(view)} />}
+      {series !== null && <StockChart series={series} targetLabel={targetWords(view)} unit={unit} />}
     </div>
   );
 }

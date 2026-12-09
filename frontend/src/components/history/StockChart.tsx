@@ -15,7 +15,7 @@ const SNAP = 9;
 const dayFormat = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
 const shortFormat = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
 
-function jars(count: number): string {
+function amount(count: number): string {
   const rounded = Math.round(count * 10) / 10;
   return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
 }
@@ -23,13 +23,13 @@ function jars(count: number): string {
 function readout(series: StockSeries, at: number): { title: string; detail: string } {
   const { level, projected } = levelAt(series, at);
   if (projected) {
-    const left = jars(level);
+    const left = amount(level);
     return { title: `About ${shortFormat.format(at)}`, detail: level < 0.05 ? 'out · projected' : `~${left} left · projected` };
   }
   const happened = eventsOnDay(series, at)
     .map((event) => `${event.direction === 'in' ? 'Stocked in' : 'Used'} ${event.quantity}`)
     .join(', ');
-  return { title: dayFormat.format(at), detail: happened === '' ? `${jars(level)} on hand` : `${jars(level)} on hand · ${happened}` };
+  return { title: dayFormat.format(at), detail: happened === '' ? `${amount(level)} on hand` : `${amount(level)} on hand · ${happened}` };
 }
 
 /**
@@ -37,7 +37,7 @@ function readout(series: StockSeries, at: number): { title: string; detail: stri
  * a dashed forecast to the run-out day. A pointer, a finger or the arrow keys
  * read the count at any moment.
  */
-export function StockChart({ series, targetLabel }: { series: StockSeries; targetLabel: string }) {
+export function StockChart({ series, targetLabel, unit = '' }: { series: StockSeries; targetLabel: string; unit?: string }) {
   const [cursor, setCursor] = useState<number | null>(null);
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -117,7 +117,7 @@ export function StockChart({ series, targetLabel }: { series: StockSeries; targe
       onBlur={() => setCursor(null)}
     >
       <svg ref={svgRef} viewBox={`0 -8 ${WIDTH} ${HEIGHT + 8}`} role="img"
-        aria-label={`Stock on hand since ${shortFormat.format(series.start)}: ${jars(series.onHand)} now${series.target > 0 ? `, ${targetLabel}` : ''}.`}>
+        aria-label={`Stock on hand since ${shortFormat.format(series.start)}: ${amount(series.onHand)} now${series.target > 0 ? `, ${targetLabel}` : ''}.`}>
         {weeks.map((at) => (
           <line key={at} className="stock-chart-week" x1={x(at)} x2={x(at)} y1={TOP} y2={BOTTOM} data-future={at > series.now ? '' : undefined} />
         ))}
@@ -128,7 +128,7 @@ export function StockChart({ series, targetLabel }: { series: StockSeries; targe
             <text x={LEFT - 7} y={y(value) + 4} textAnchor="end">{value}</text>
           </g>
         ))}
-        <text x={LEFT - 7} y={TOP - 10} textAnchor="end">jars</text>
+        {unit !== '' && <text x={LEFT - 7} y={TOP - 10} textAnchor="end">{unit}</text>}
         {series.target > 0 && (
           <g>
             <line className="stock-chart-target" x1={LEFT} x2={WIDTH - RIGHT} y1={y(series.target)} y2={y(series.target)} />

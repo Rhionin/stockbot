@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { TargetCard } from '../restock/TargetCard';
 import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router-dom';
 import { Alert, Button, Group, Loader, Text } from '@stockbot/ui/primitives';
@@ -119,10 +120,17 @@ export function ItemDetailSheet({
   const [sectionWas, setSectionWas] = useState(section);
   const [itemWas, setItemWas] = useState(itemId);
   const [paceView, setPaceView] = useState<HistoryView | null>(null);
+  const [historyFailed, setHistoryFailed] = useState(false);
+  const onHistoryFailed = useCallback(() => setHistoryFailed(true), []);
+  const onHistoryView = useCallback((view: HistoryView) => {
+    setHistoryFailed(false);
+    setPaceView(view);
+  }, []);
   if (itemId !== itemWas) {
     // Each opened item starts with its sections in their resting state.
     setItemWas(itemId);
     setPaceView(null);
+    setHistoryFailed(false);
     setSectionWas(section);
     setOrganizing(section === 'categories');
     setPackagesOpen(section === 'instances');
@@ -366,6 +374,8 @@ export function ItemDetailSheet({
                         onPace={jumpToHistory}
                         editId="item-detail-target-opener"
                       />
+                    ) : historyFailed && restockItem ? (
+                      <TargetCard item={restockItem} onEdit={onEditTarget} editButtonId="item-detail-target-opener" />
                     ) : (
                       <div className="item-detail-block-skeleton" aria-hidden="true" />
                     )}
@@ -373,7 +383,8 @@ export function ItemDetailSheet({
                 )}
                 <section id="history" className="item-detail-section" aria-labelledby="item-detail-history-heading">
                   <h3 id="item-detail-history-heading" className="item-detail-heading" tabIndex={-1}>History</h3>
-                  <HistoryPage key={item.item.id} inlineItemId={item.item.id} revision={historyRevision} onChanged={onQuietSaved} onView={setPaceView} />
+                  <HistoryPage key={item.item.id} inlineItemId={item.item.id} revision={historyRevision} unit={product.unitOfMeasure}
+                    onChanged={onQuietSaved} onView={onHistoryView} onFailed={onHistoryFailed} />
                 </section>
                 <Disclosure title="Product details" summary="Barcode and edit" headingId="item-detail-product-heading" className="item-detail-section">
                   {barcodes !== null && barcodes.length > 0 && (

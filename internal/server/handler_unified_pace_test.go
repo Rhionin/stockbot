@@ -10,6 +10,7 @@ import (
 func TestUnifiedPace(t *testing.T) {
 	now := time.Now().UTC()
 	day := 24 * time.Hour
+	firstStarted := now.Add(-62 * day).UTC().Format(time.RFC3339)
 
 	tests := []handlerTestCase{
 		{
@@ -34,6 +35,8 @@ func TestUnifiedPace(t *testing.T) {
 					{path: "$.pace.daysBetweenUses", value: 20.7},
 					{path: "$.pace.usesSoFar", value: float64(3)},
 					{path: "$.pace.usesNeeded", value: float64(3)},
+					{path: "$.pace.trackingSince", value: firstStarted},
+					{path: "$.pace.windowStart", value: firstStarted},
 					{path: "$.pace.windowDays", value: float64(62)},
 					{path: "$.pace.windowCount", value: float64(3)},
 					{path: "$.reason.kind", value: "rate"},

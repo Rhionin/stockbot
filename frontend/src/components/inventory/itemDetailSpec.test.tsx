@@ -84,11 +84,16 @@ const productBody = (id: string, name: string) => ({
   barcodes: ['000111222333'],
 });
 
-function installFetch(items: InventoryItem[], options?: { restockMonths?: number; fail?: boolean }) {
+function installFetch(items: InventoryItem[], options?: { restockMonths?: number; fail?: boolean; historyFails?: boolean }) {
+  let historyReads = 0;
   const fetchMock = vi.fn((input: RequestInfo | URL) => {
     const url = String(input);
     if (options?.fail) return Promise.resolve(json({ error: 'Unable to load inventory.' }, 500));
     if (url === '/api/inventory') return Promise.resolve(json(items));
+    // The pane's own load reads history first; the History section's read is the one that fails.
+    if (options?.historyFails && /^\/api\/items\/[^/]+\/history$/.test(url) && (historyReads += 1) > 1) {
+      return Promise.resolve(json({ error: 'Unable to load history.' }, 500));
+    }
     if (/^\/api\/items\/[^/]+\/history$/.test(url)) {
       const id = url.split('/')[3] ?? 'item';
       return Promise.resolve(json({ kind: 'product', id, productId: `product-${id}`, shelved: false, name: 'Item', onHand: 0, pace: { known: false, daysLeftKnown: false, sparkline: [] }, moves: [] }));
@@ -308,6 +313,16 @@ describe('item detail sheet', () => {
     expect([...positions].sort((a, b) => a - b)).toEqual(positions);
     expect(within(dialog).queryByText('No expiration date')).not.toBeInTheDocument();
     expect(within(dialog).queryByLabelText(/Expires/)).not.toBeInTheDocument();
+  });
+
+  it('still offers the restock target when the history cannot load', async () => {
+    installFetch([inventoryItem('bread', 'Sourdough')], { restockMonths: 3, historyFails: true });
+    renderInventory('/inventory?item=bread');
+    const dialog = await screen.findByRole('dialog', { name: 'Sourdough' });
+    const opener = await within(dialog).findByRole('button', { name: 'Change' });
+    expect(opener).toHaveAttribute('id', 'item-detail-target-opener');
+    expect(within(dialog).getByText('3 months')).toBeInTheDocument();
+    expect(dialog.querySelector('.item-detail-block-skeleton')).toBeNull();
   });
 
   it('spec 12: a detail photo with no image says No photo', () => {
