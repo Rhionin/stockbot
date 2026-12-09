@@ -28,19 +28,21 @@ describe('history wording', () => {
     expect(learningLabel({})).toBe('Learning your pace: 0 of 3 uses');
   });
 
-  it('writes the reason an item is or is not being bought', () => {
+  it('writes why an item is or is not restocked without saying the app buys', () => {
     expect(reasonLine(undefined)).toBe('');
-    expect(reasonLine({ kind: 'rate', buy: 2, target: 5, onHand: 3, months: 3 }))
-      .toBe('Buying 2. 5 covers 3 months at your pace and you have 3.');
-    expect(reasonLine({ kind: 'rate', buy: 0, target: 5, onHand: 6, months: 3 }))
-      .toBe('Not buying. You have 6, and 5 covers 3 months at your pace.');
-    expect(reasonLine({ kind: 'rate', buy: 0, onHand: 6, months: 1 }))
-      .toBe('Not buying. You have enough for 1 month at your pace.');
-    expect(reasonLine({ kind: 'replace', buy: 1, onHand: 0, owed: 1 })).toBe('Replacing 1 you used until your pace is known.');
-    expect(reasonLine({ kind: 'replace', buy: 0, onHand: 2, owed: 0 })).toContain('Nothing to replace');
-    expect(reasonLine({ kind: 'fixed', buy: 0, target: 4, onHand: 4 })).toBe('Keeping 4 on hand. You have 4.');
+    expect(reasonLine({ kind: 'rate', buy: 2, onHand: 3, months: 3 })).toBe('2 more covers 3 months at your pace.');
+    expect(reasonLine({ kind: 'rate', buy: 0, onHand: 6, months: 1 })).toBe('Enough for 1 month at your pace.');
+    expect(reasonLine({ kind: 'replace', buy: 1, onHand: 0, owed: 1 }))
+      .toBe('Until your pace is known, what you use goes back on your list: 1 so far.');
+    expect(reasonLine({ kind: 'replace', buy: 0, onHand: 2, owed: 0 })).toBe('Until your pace is known, what you use goes back on your list.');
+    expect(reasonLine({ kind: 'fixed', buy: 0, target: 4, onHand: 4 })).toBe('You keep 4 on hand.');
+    expect(reasonLine({ kind: 'goal', buy: 2, onHand: 1 })).toBe('2 more meets the group goal.');
+    expect(reasonLine({ kind: 'in_group', buy: 0, onHand: 1 })).toBe('Restocked with its group.');
     expect(reasonLine({ kind: 'dont_restock', buy: 0, onHand: 1 })).toBe("Set to don't restock.");
     expect(reasonLine({ kind: 'none', buy: 0, onHand: 0 })).toBe('');
+    for (const kind of ['rate', 'replace', 'fixed', 'goal', 'manual', 'in_group'] as const) {
+      for (const buy of [0, 2]) expect(reasonLine({ kind, buy, target: 4, onHand: 1, owed: 1, months: 3 })).not.toMatch(/buying/i);
+    }
   });
 
   it('dates a move so a weekday is not ambiguous', () => {

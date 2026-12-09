@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useListView, useRememberedHostState } from '../inventory/listViewContext';
-import { Disclosure } from '../inventory/Disclosure';
 import { ProductLink } from '../inventory/ProductLink';
 import { usePaneSequence } from '../inventory/paneContext';
-import { Alert, Anchor, Button, Loader, Stack } from '@stockbot/ui/primitives';
+import { Alert, Anchor, Loader, Stack } from '@stockbot/ui/primitives';
 import { getGroupHistory, getItemHistory } from '../../api/client';
 import type { HistoryView } from '@stockbot/shared/types';
 import {
-  daysLeftLabel, deltaName, deltaText, formatMoveWhen, formatPaceNumber, learningLabel, moveTitle, onHandLabel, reasonLine,
+  deltaName, deltaText, formatMoveWhen, formatPaceNumber, learningLabel, moveCountState, moveTitle,
 } from './format';
 import { useMoveCorrection } from './MoveCorrection';
+import { PaceExplainer } from './PaceExplainer';
+import { StockStanding } from './StockStanding';
 import '../groups/groups.css';
 import { inlineFailure } from '@stockbot/shared/contract';
 import './history.css';
@@ -44,16 +45,8 @@ function Sparkline({ values }: { values: number[] }) {
   );
 }
 
-/** One plain line for the collapsed usage-pace summary in the item pane. */
-function paceSummary(view: HistoryView): string {
-  if (view.pace.known && view.pace.daysBetweenUses !== undefined) {
-    return `About ${formatPaceNumber(view.pace.daysBetweenUses)} days between uses`;
-  }
-  return learningLabel(view.pace);
-}
-
+/** How fast a group is used, and where it stands. Items show this in their pane. */
 function PaceBlock({ view }: { view: HistoryView }) {
-  const reason = reasonLine(view.reason);
   return (
     <section className="history-pace" aria-live="polite">
       {view.pace.known && view.pace.daysBetweenUses !== undefined ? (
@@ -67,18 +60,20 @@ function PaceBlock({ view }: { view: HistoryView }) {
           <p className="history-pace-note">Three uses set the days between uses.</p>
         </div>
       )}
-      <p className="history-support">{onHandLabel(view.onHand)}</p>
-      {view.pace.daysLeftKnown && view.onHand > 0 && (
-        <p className="history-support">{daysLeftLabel(view.pace.daysLeft ?? 0)}</p>
-      )}
-      {reason !== '' && <p className="history-pace-reason">{reason}</p>}
       <Sparkline values={view.pace.sparkline ?? []} />
+      <StockStanding view={view} />
     </section>
   );
 }
 
-export function HistoryPage({ inlineItemId, onChanged, revision = 0 }: {
+export function HistoryPage({ inlineItemId, unit, onChanged, onView, onFailed, revision = 0 }: {
   inlineItemId?: string;
+  /** The item's unit, named on the stock chart's axis. */
+  unit?: string;
+  /** Hears a failed read, so the pane can still offer the target without the history. */
+  onFailed?: () => void;
+  /** Hears each read, so the item pane can show the stock standing with the target. */
+  onView?: (view: HistoryView) => void;
   onChanged?: () => void;
   /** Bump to reload, such as after Stock in or Stock out in the pane. */
   revision?: number;
@@ -91,7 +86,6 @@ export function HistoryPage({ inlineItemId, onChanged, revision = 0 }: {
   const [filter, setFilter] = useRememberedHostState<Filter>(`group-history:${subjectId}:filter`, 'recent', grouped);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [visibleCount, setVisibleCount] = useState(5);
 
   const load = useCallback(async () => {
     setError('');
@@ -100,10 +94,15 @@ export function HistoryPage({ inlineItemId, onChanged, revision = 0 }: {
       setView(next);
     } catch (requestError) {
       setError(inlineFailure(requestError, 'Unable to load history.') ?? '');
+      onFailed?.();
     } finally {
       setLoading(false);
     }
-  }, [grouped, subjectId]);
+  }, [grouped, subjectId, onFailed]);
+
+  useEffect(() => {
+    if (view) onView?.(view);
+  }, [view, onView]);
 
   useEffect(() => {
     void Promise.resolve().then(load);
@@ -117,7 +116,7 @@ export function HistoryPage({ inlineItemId, onChanged, revision = 0 }: {
   }, [inlineItemId, load]);
 
   const orderedMoves = view?.moves ?? [];
-  const shown = orderedMoves.filter((move) => filter === 'recent' || move.direction === filter);
+  const shown = orderedMoves.filter((move) => inlineItemId !== undefined || filter === 'recent' || move.direction === filter);
   usePaneSequence(shown.map((move) => ({ itemId: move.itemId, name: move.productName })),
     orderedMoves.flatMap((move) => move.itemId ? [move.itemId] : []), !loading && view !== null, grouped);
   const now = new Date();
@@ -130,8 +129,7 @@ export function HistoryPage({ inlineItemId, onChanged, revision = 0 }: {
       onChanged?.();
     },
   });
-  const visible = inline ? shown.slice(0, visibleCount) : shown;
-  const atLimit = inline && orderedMoves.length >= ITEM_HISTORY_LIMIT && visible.length === shown.length;
+  const atLimit = inline && orderedMoves.length >= ITEM_HISTORY_LIMIT;
 
   return (
     <Stack webHook="bin-page history-page" gap="md">
@@ -147,19 +145,20 @@ export function HistoryPage({ inlineItemId, onChanged, revision = 0 }: {
             {view.detail && <p className="history-detail">{view.detail}</p>}
           </div>}
           {!inline && <PaceBlock view={view} />}
-          <div className="history-filters" role="group" aria-label="Which moves to show">
+          {inline && <PaceExplainer view={view} now={now} unit={unit} />}
+          {!inline && <div className="history-filters" role="group" aria-label="Which moves to show">
             {filters.map((item) => (
               <button
                 key={item.id}
                 type="button"
                 className="history-filter"
                 aria-pressed={filter === item.id}
-                onClick={() => { setFilter(item.id); setVisibleCount(5); }}
+                onClick={() => setFilter(item.id)}
               >
                 {item.label}
               </button>
             ))}
-          </div>
+          </div>}
           {view.moves.length === 0 && (
             <p className="history-empty">No stock moves yet. Stock this in or use some, and the pace shows up here.</p>
           )}
@@ -170,13 +169,19 @@ export function HistoryPage({ inlineItemId, onChanged, revision = 0 }: {
           )}
           {shown.length > 0 && (
             <ol className="history-trail">
-              {visible.map((move) => {
-                const when = formatMoveWhen(new Date(move.at), now, move.source);
+              {shown.map((move) => {
+                const state = moveCountState(move, view.pace);
+                const starting = state === 'starting';
+                const when = `${formatMoveWhen(new Date(move.at), now, move.source)}${starting ? ' · not counted' : ''}`;
                 const title = moveTitle(move.direction, move.quantity);
+                const heading = starting && move.direction === 'in' ? `${title} · starting stock` : title;
                 return (
-                  <li key={move.id} className="history-move">
+                  <li key={move.id} className={starting ? 'history-move is-starting' : 'history-move'}>
                     <div className="history-move-copy">
-                      <p className="history-move-title">{title}</p>
+                      <p className="history-move-title">
+                        {heading}
+                        {state === 'counted' && <span className="history-counted">counted</span>}
+                      </p>
                       <p className="history-move-when">{when}</p>
                       {view.kind === 'group' && <p className="history-move-product"><ProductLink itemId={move.itemId}>{move.productName}</ProductLink></p>}
                     </div>
@@ -192,19 +197,11 @@ export function HistoryPage({ inlineItemId, onChanged, revision = 0 }: {
               })}
             </ol>
           )}
-          {inline && shown.length > visibleCount && (
-            <Button variant="default" onPress={() => setVisibleCount((count) => count + 5)}>Show more</Button>
-          )}
           {atLimit && (
             <p className="history-empty">
               {`Showing the latest ${ITEM_HISTORY_LIMIT} movements. Older ones are on the `}
               <Anchor to="/history">History page</Anchor>.
             </p>
-          )}
-          {inline && (
-            <Disclosure title="Usage pace" summary={paceSummary(view)} className="history-pace-disclosure">
-              <PaceBlock view={view} />
-            </Disclosure>
           )}
         </>
       )}

@@ -104,7 +104,7 @@ test('don\'t restock removes the shopping row and keeps it off after reload', as
   await expect(row.getByRole('button', { name: `Actions for ${productName}` })).toHaveCount(0)
   await row.getByRole('link', { name: `Details for ${productName}` }).click()
   const pane = page.getByRole('dialog', { name: productName })
-  await pane.getByRole('button', { name: /^(Change|Set for this item)$/ }).click()
+  await pane.getByRole('button', { name: /^Change (supply length|target)/ }).click()
   const editor = page.getByRole('dialog', { name: `Restock target for ${productName}` })
   await expect(editor.getByText('0 means don\'t restock.')).toBeVisible()
   await editor.getByRole('button', { name: 'Cancel' }).click()

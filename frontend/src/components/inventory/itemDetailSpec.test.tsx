@@ -84,11 +84,16 @@ const productBody = (id: string, name: string) => ({
   barcodes: ['000111222333'],
 });
 
-function installFetch(items: InventoryItem[], options?: { restockMonths?: number; fail?: boolean }) {
+function installFetch(items: InventoryItem[], options?: { restockMonths?: number; fail?: boolean; historyFails?: boolean }) {
+  let historyReads = 0;
   const fetchMock = vi.fn((input: RequestInfo | URL) => {
     const url = String(input);
     if (options?.fail) return Promise.resolve(json({ error: 'Unable to load inventory.' }, 500));
     if (url === '/api/inventory') return Promise.resolve(json(items));
+    // The pane's own load reads history first; the History section's read is the one that fails.
+    if (options?.historyFails && /^\/api\/items\/[^/]+\/history$/.test(url) && (historyReads += 1) > 1) {
+      return Promise.resolve(json({ error: 'Unable to load history.' }, 500));
+    }
     if (/^\/api\/items\/[^/]+\/history$/.test(url)) {
       const id = url.split('/')[3] ?? 'item';
       return Promise.resolve(json({ kind: 'product', id, productId: `product-${id}`, shelved: false, name: 'Item', onHand: 0, pace: { known: false, daysLeftKnown: false, sparkline: [] }, moves: [] }));
@@ -282,7 +287,7 @@ describe('item detail sheet', () => {
     });
   });
 
-  it('spec 11: the sheet orders stock, recent activity, organization, product facts and packages', async () => {
+  it('spec 11: the sheet orders stock, restock, history, product facts and packages', async () => {
     installFetch([inventoryItem('bread', 'Sourdough', {
       id: 'group-1',
       name: 'Bakery',
@@ -294,19 +299,30 @@ describe('item detail sheet', () => {
     })], { restockMonths: 3 });
     renderInventory('/inventory?item=bread');
     const dialog = await screen.findByRole('dialog', { name: 'Sourdough' });
-    expect(await within(dialog).findByText(/Part of the Bakery group\./)).toBeInTheDocument();
+    expect(await within(dialog).findByText('Bakery')).toBeInTheDocument();
     expect(within(dialog).getByRole('link', { name: 'Open group settings ›' })).toHaveAttribute('href', '/groups/group-1');
     expect(await within(dialog).findByText('000111222333')).toBeInTheDocument();
     expect(within(dialog).getByText('Barcode')).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: 'Edit product' })).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Product details/ }));
+    expect(await within(dialog).findByRole('button', { name: 'Edit product' })).toBeInTheDocument();
     await within(dialog).findByRole('heading', { name: /^Package details/ });
-    const order = ['Recent activity', 'Restock', 'Categories and group', 'Product information', 'Package details'];
+    const order = ['Restock', 'History', 'Product details', 'Package details'];
     const headings = within(dialog).getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent);
     const positions = order.map((title) => headings.findIndex((text) => text.startsWith(title)));
     expect(positions.every((position) => position >= 0)).toBe(true);
     expect([...positions].sort((a, b) => a - b)).toEqual(positions);
     expect(within(dialog).queryByText('No expiration date')).not.toBeInTheDocument();
     expect(within(dialog).queryByLabelText(/Expires/)).not.toBeInTheDocument();
+  });
+
+  it('still offers the restock target when the history cannot load', async () => {
+    installFetch([inventoryItem('bread', 'Sourdough')], { restockMonths: 3, historyFails: true });
+    renderInventory('/inventory?item=bread');
+    const dialog = await screen.findByRole('dialog', { name: 'Sourdough' });
+    const opener = await within(dialog).findByRole('button', { name: 'Change' });
+    expect(opener).toHaveAttribute('id', 'item-detail-target-opener');
+    expect(within(dialog).getByText('3 months')).toBeInTheDocument();
+    expect(dialog.querySelector('.item-detail-block-skeleton')).toBeNull();
   });
 
   it('spec 12: a detail photo with no image says No photo', () => {
@@ -404,7 +420,7 @@ describe('item detail sheet', () => {
     expect(loadedButton).toBe(previewButton);
     expect(loadedButton).toBeEnabled();
     expect(screen.queryByText('Loading item details…')).not.toBeInTheDocument();
-    expect(await screen.findByRole('heading', { name: 'Recent activity' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'History' })).toBeInTheDocument();
   });
 
   it('spec 13: nothing on hand disables Stock out', async () => {

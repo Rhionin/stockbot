@@ -27,34 +27,31 @@ function units(count: number): string {
   return count === 1 ? '1' : String(count);
 }
 
-/** One sentence on why this item or group is, or isn't, being bought. */
+/**
+ * One sentence on why this item or group is, or isn't, restocked, for when
+ * there is no target bar to show it. The household does the buying, so it says
+ * what goes on the list, never that the app is buying.
+ */
 export function reasonLine(reason: PaceReason | undefined): string {
   if (reason === undefined) return '';
   const months = reason.months === 1 ? '1 month' : `${reason.months ?? 3} months`;
   switch (reason.kind) {
     case 'rate':
-      if (reason.buy > 0) {
-        return reason.target !== undefined && reason.target > 0
-          ? `Buying ${units(reason.buy)}. ${units(reason.target)} covers ${months} at your pace and you have ${units(reason.onHand)}.`
-          : `Buying ${units(reason.buy)} to cover ${months} at your pace.`;
-      }
-      return reason.target !== undefined && reason.target > 0
-        ? `Not buying. You have ${units(reason.onHand)}, and ${units(reason.target)} covers ${months} at your pace.`
-        : `Not buying. You have enough for ${months} at your pace.`;
+      return reason.buy > 0
+        ? `${units(reason.buy)} more covers ${months} at your pace.`
+        : `Enough for ${months} at your pace.`;
     case 'replace':
       return (reason.owed ?? 0) > 0
-        ? `Replacing ${units(reason.owed ?? 0)} you used until your pace is known.`
-        : 'Nothing to replace. Nothing has been used since it was restocked.';
+        ? `Until your pace is known, what you use goes back on your list: ${units(reason.owed ?? 0)} so far.`
+        : 'Until your pace is known, what you use goes back on your list.';
     case 'fixed':
-      return reason.buy > 0
-        ? `Keeping ${units(reason.target ?? 0)} on hand. Buying ${units(reason.buy)}.`
-        : `Keeping ${units(reason.target ?? 0)} on hand. You have ${units(reason.onHand)}.`;
+      return `You keep ${units(reason.target ?? 0)} on hand.`;
     case 'goal':
-      return reason.buy > 0 ? `Buying ${units(reason.buy)} toward the group goal.` : 'Not buying. The group goal is met.';
+      return reason.buy > 0 ? `${units(reason.buy)} more meets the group goal.` : 'The group goal is met.';
     case 'manual':
       return `You added ${units(reason.buy)} to the list yourself.`;
     case 'in_group':
-      return 'Bought as part of its group.';
+      return 'Restocked with its group.';
     case 'dont_restock':
       return "Set to don't restock.";
     case 'opening':
@@ -193,4 +190,51 @@ export function quantityPrompt(direction: string): string {
   return direction === 'in'
     ? 'How many units should this stock in be?'
     : 'How many units were actually used?';
+}
+
+/** "Oct 7": a date without the year, for the pace window. */
+export function shortDate(at: Date): string {
+  return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(at);
+}
+
+/**
+ * How a move figures in the pace. Uses inside the pace window are `counted`.
+ * Anything before counting began is `starting`: it never counts. Everything
+ * else, such as a restock or a use older than the window, is `plain`.
+ */
+export function moveCountState(
+  move: { direction: string; at: string },
+  pace: { known: boolean; trackingSince?: string; windowStart?: string },
+): 'counted' | 'starting' | 'plain' {
+  const at = Date.parse(move.at);
+  const since = pace.trackingSince === undefined ? Number.NaN : Date.parse(pace.trackingSince);
+  if (!Number.isNaN(since) && at <= since) return 'starting';
+  if (move.direction !== 'out' || Number.isNaN(since)) return 'plain';
+  if (!pace.known) return 'counted';
+  const from = pace.windowStart === undefined ? Number.NaN : Date.parse(pace.windowStart);
+  return Number.isNaN(from) || at >= from ? 'counted' : 'plain';
+}
+
+/** The sum behind the pace, and the rule in one line. */
+export function paceExplanation(
+  pace: { known: boolean; windowStart?: string; windowDays?: number; windowCount?: number; usesSoFar?: number; usesNeeded?: number },
+  months: number,
+): { left: string; right: string; rule: string } {
+  if (pace.known && pace.windowStart !== undefined && pace.windowCount !== undefined && pace.windowDays !== undefined) {
+    const count = formatPaceNumber(pace.windowCount);
+    return {
+      left: `${count} used since ${shortDate(new Date(pace.windowStart))}`,
+      right: `${formatPaceNumber(pace.windowDays)} days ÷ ${count}`,
+      rule: `Every use counts. Looks back ${months === 1 ? '1 month' : `${months} months`}.`,
+    };
+  }
+  if (pace.known) {
+    return { left: 'Pace known', right: `${pace.usesSoFar ?? 0} uses so far`, rule: `Every use counts. Looks back ${months === 1 ? '1 month' : `${months} months`}.` };
+  }
+  const needed = pace.usesNeeded ?? 3;
+  return {
+    left: 'Learning your pace',
+    right: `${Math.min(pace.usesSoFar ?? 0, needed)} of ${needed} uses`,
+    rule: `Every use counts. ${needed} uses set your pace.`,
+  };
 }

@@ -211,7 +211,7 @@ func TestPaceViewReasons(t *testing.T) {
 	t.Run("known pace and buying", func(t *testing.T) {
 		view := paceFor(at(62), phase, 3, []Fact{pb(3, 3)}, "pb", "")
 		r := view.Reason
-		if !view.Known || r.Kind != ReasonRate || r.Buy != 2 || r.Target != 5 || r.OnHand != 3 || r.Months != 3 {
+		if !view.Known || r.Kind != ReasonRate || r.Buy != 2 || r.Target != 5 || r.OnHand != 3 || r.Months != 3 || r.Need <= 4 || r.Need > 5 {
 			t.Fatalf("view = %+v", view)
 		}
 	})

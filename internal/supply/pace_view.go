@@ -27,21 +27,30 @@ const (
 // Reason is why an item or group is, or is not, being bought. The client
 // writes the sentence.
 type Reason struct {
-	Kind    string `json:"kind"`
-	Buy     int    `json:"buy"`
-	Target  int    `json:"target,omitempty"`
-	OnHand  int    `json:"onHand"`
-	Months  int    `json:"months,omitempty"`
-	Owed    int    `json:"owed,omitempty"`
-	GroupID string `json:"groupId,omitempty"`
-	Note    string `json:"note,omitempty"`
+	Kind   string `json:"kind"`
+	Buy    int    `json:"buy"`
+	Target int    `json:"target,omitempty"`
+	// Need is what Months lasts at the pace, before Target rounds it up.
+	Need    float64 `json:"need,omitempty"`
+	OnHand  int     `json:"onHand"`
+	Months  int     `json:"months,omitempty"`
+	Owed    int     `json:"owed,omitempty"`
+	GroupID string  `json:"groupId,omitempty"`
+	Note    string  `json:"note,omitempty"`
 }
 
 // PaceView is the household's pace for one item or group, and the reason
 // behind its shopping line. PerDay counts units used per day.
 type PaceView struct {
-	Known      bool
-	PerDay     float64
+	Known  bool
+	PerDay float64
+	// Started is when household began tracking; earlier moves are starting stock.
+	Started time.Time
+	// WindowFrom, WindowDays and Counted say how PerDay was worked out: Counted
+	// units used over the WindowDays that start at WindowFrom.
+	WindowFrom time.Time
+	WindowDays float64
+	Counted    float64
 	UsesSoFar  int
 	UsesNeeded int
 	Reason     Reason
@@ -99,6 +108,7 @@ func paceFor(now time.Time, phase Phase, account Months, facts []Fact, itemID, g
 		view.Reason = reason
 		return view
 	}
+	view.Started = started
 
 	head := members[0]
 	solo := head
@@ -118,6 +128,9 @@ func paceFor(now time.Time, phase Phase, account Months, facts []Fact, itemID, g
 	result := pace.Compute(now, started, int(window), events)
 	view.Known = result.Known
 	view.PerDay = result.PerDay
+	view.WindowFrom = result.LookbackFrom
+	view.WindowDays = result.LookbackDays
+	view.Counted = result.Counted
 	view.UsesSoFar = result.Uses
 
 	lines, _ := plan(now, phase, account, facts)
@@ -161,6 +174,7 @@ func paceFor(now time.Time, phase Phase, account Months, facts []Fact, itemID, g
 		reason.Kind = ReasonRate
 		if groupID == "" {
 			reason.Target = pace.Par(result.PerDay, int(window))
+			reason.Need = result.PerDay * float64(window) * pace.MonthDays
 		}
 	default:
 		reason.Kind = ReasonReplace
