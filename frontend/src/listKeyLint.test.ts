@@ -1,40 +1,78 @@
-import { Linter } from 'eslint';
-import tseslint from 'typescript-eslint';
+import { ESLint } from 'eslint';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-// Runs the real rule from eslint.typed.js, so dropping or weakening it fails here.
-async function listKeyRule(): Promise<Linter.RuleEntry> {
-  const path = '../eslint.typed.js';
-  const loaded = (await import(/* @vite-ignore */ path)) as { listKeyRule: Linter.RuleEntry };
-  return loaded.listKeyRule;
-}
+const frontendDir = path.resolve(import.meta.dirname, '..');
 
-async function lint(source: string): Promise<string[]> {
-  const linter = new Linter();
-  const messages = linter.verify(source, [{
-    files: ['**/*.tsx'],
-    languageOptions: { parser: tseslint.parser, parserOptions: { ecmaFeatures: { jsx: true } } },
-    rules: { 'no-restricted-syntax': await listKeyRule() },
-  }], 'list.tsx');
-  return messages.map((message) => message.message);
-}
+const treeRoots = {
+  frontend: frontendDir,
+  shared: path.join(frontendDir, '../shared'),
+  ui: path.join(frontendDir, '../ui'),
+} as const;
+
+/** Paths in each tree's tsconfig scope; only used as lint targets for inline snippets. */
+const realLintTargets: Record<keyof typeof treeRoots, string> = {
+  frontend: path.join(frontendDir, 'src/listKeyLint.fixture.tsx'),
+  shared: path.join(treeRoots.shared, 'listKeyLint.fixture.tsx'),
+  ui: path.join(treeRoots.ui, 'src/primitives/listKeyLint.fixture.tsx'),
+};
 
 const missing = 'A list item needs a stable key from its data, such as an id.';
 const position = 'Do not key a list item by its position: use an id from its data.';
 
-describe('list key lint rule', () => {
-  it('rejects a list item with no key', async () => {
-    expect(await lint('export const a = (rows: string[]) => <ul>{rows.map((r) => <li>{r}</li>)}</ul>')).toEqual([missing]);
-    expect(await lint('export const a = (rows: string[]) => <ul>{rows.map((r) => { return <li>{r}</li> })}</ul>')).toEqual([missing]);
+async function lintWithRealConfig(tree: keyof typeof treeRoots, source: string) {
+  const eslint = new ESLint({ cwd: treeRoots[tree] });
+  const [result] = await eslint.lintText(source, { filePath: realLintTargets[tree] });
+  return result?.messages ?? [];
+}
+
+function restrictedErrors(
+  messages: Awaited<ReturnType<typeof lintWithRealConfig>>,
+  message: string,
+) {
+  return messages.filter(
+    (entry) => entry.ruleId === 'no-restricted-syntax' && entry.severity === 2 && entry.message === message,
+  );
+}
+
+describe('list key lint via configured eslint', () => {
+  it('rejects a list item with no key in frontend/, shared/, and ui/', async () => {
+    const sources = [
+      'export const a = (rows: string[]) => <ul>{rows.map((r) => <li>{r}</li>)}</ul>',
+      'export const a = (rows: string[]) => <ul>{rows.map((r) => { return <li>{r}</li> })}</ul>',
+    ];
+    for (const tree of Object.keys(treeRoots) as Array<keyof typeof treeRoots>) {
+      for (const source of sources) {
+        const messages = await lintWithRealConfig(tree, source);
+        expect(restrictedErrors(messages, missing), tree).toHaveLength(1);
+      }
+    }
   });
 
-  it('rejects a key made from the position', async () => {
-    expect(await lint('export const a = (rows: string[]) => <ul>{rows.map((r, index) => <li key={index}>{r}</li>)}</ul>')).toEqual([position]);
-    expect(await lint('export const a = (rows: string[]) => <ul>{rows.map((r, i) => <li key={`${r}-${i}`}>{r}</li>)}</ul>')).toEqual([position]);
+  it('rejects a key made from the position in frontend/, shared/, and ui/', async () => {
+    const sources = [
+      'export const a = (rows: string[]) => <ul>{rows.map((r, index) => <li key={index}>{r}</li>)}</ul>',
+      'export const a = (rows: string[]) => <ul>{rows.map((r, i) => <li key={`${r}-${i}`}>{r}</li>)}</ul>',
+    ];
+    for (const tree of Object.keys(treeRoots) as Array<keyof typeof treeRoots>) {
+      for (const source of sources) {
+        const messages = await lintWithRealConfig(tree, source);
+        expect(restrictedErrors(messages, position), tree).toHaveLength(1);
+      }
+    }
   });
 
-  it('accepts a key from the item’s data', async () => {
-    expect(await lint('export const a = (rows: string[]) => <ul>{rows.map((r) => <li key={r}>{r}</li>)}</ul>')).toEqual([]);
-    expect(await lint('export const a = (rows: string[]) => <ul>{rows.map((r) => { return <li key={r}>{r}</li> })}</ul>')).toEqual([]);
+  it('accepts a key from the item’s data in frontend/, shared/, and ui/', async () => {
+    const sources = [
+      'export const a = (rows: string[]) => <ul>{rows.map((r) => <li key={r}>{r}</li>)}</ul>',
+      'export const a = (rows: string[]) => <ul>{rows.map((r) => { return <li key={r}>{r}</li> })}</ul>',
+    ];
+    for (const tree of Object.keys(treeRoots) as Array<keyof typeof treeRoots>) {
+      for (const source of sources) {
+        const messages = await lintWithRealConfig(tree, source);
+        expect(restrictedErrors(messages, missing), tree).toHaveLength(0);
+        expect(restrictedErrors(messages, position), tree).toHaveLength(0);
+      }
+    }
   });
 });
