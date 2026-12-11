@@ -20,9 +20,10 @@ const realLintTargets: Record<keyof typeof treeRoots, string> = {
 const missing = 'A list item needs a stable key from its data, such as an id.';
 const position = 'Do not key a list item by its position: use an id from its data.';
 
+// ESLint lintText is not safe to run concurrently from parallel Vitest cases.
+const eslint = new ESLint({ cwd: frontendDir });
+
 async function lintWithRealConfig(tree: keyof typeof treeRoots, source: string) {
-  // eslint.typed.js parser projects live under frontend/; file paths pick shared/ui configs.
-  const eslint = new ESLint({ cwd: frontendDir });
   const [result] = await eslint.lintText(source, { filePath: realLintTargets[tree] });
   return result?.messages ?? [];
 }
@@ -37,39 +38,30 @@ function restrictedErrors(
 }
 
 describe('list key lint via configured eslint', () => {
-  it('rejects a list item with no key in frontend/, shared/, and ui/', async () => {
-    const sources = [
+  it('enforces list-key selectors through the live no-restricted-syntax config in every tree', async () => {
+    const missingSources = [
       'export const a = (rows: string[]) => <ul>{rows.map((r) => <li>{r}</li>)}</ul>',
       'export const a = (rows: string[]) => <ul>{rows.map((r) => { return <li>{r}</li> })}</ul>',
     ];
-    for (const tree of Object.keys(treeRoots) as Array<keyof typeof treeRoots>) {
-      for (const source of sources) {
-        const messages = await lintWithRealConfig(tree, source);
-        expect(restrictedErrors(messages, missing), tree).toHaveLength(1);
-      }
-    }
-  });
-
-  it('rejects a key made from the position in frontend/, shared/, and ui/', async () => {
-    const sources = [
+    const positionSources = [
       'export const a = (rows: string[]) => <ul>{rows.map((r, index) => <li key={index}>{r}</li>)}</ul>',
       'export const a = (rows: string[]) => <ul>{rows.map((r, i) => <li key={`${r}-${i}`}>{r}</li>)}</ul>',
     ];
-    for (const tree of Object.keys(treeRoots) as Array<keyof typeof treeRoots>) {
-      for (const source of sources) {
-        const messages = await lintWithRealConfig(tree, source);
-        expect(restrictedErrors(messages, position), tree).toHaveLength(1);
-      }
-    }
-  });
-
-  it('accepts a key from the item’s data in frontend/, shared/, and ui/', async () => {
-    const sources = [
+    const goodSources = [
       'export const a = (rows: string[]) => <ul>{rows.map((r) => <li key={r}>{r}</li>)}</ul>',
       'export const a = (rows: string[]) => <ul>{rows.map((r) => { return <li key={r}>{r}</li> })}</ul>',
     ];
-    for (const tree of Object.keys(treeRoots) as Array<keyof typeof treeRoots>) {
-      for (const source of sources) {
+    const trees = Object.keys(treeRoots) as Array<keyof typeof treeRoots>;
+    for (const tree of trees) {
+      for (const source of missingSources) {
+        const messages = await lintWithRealConfig(tree, source);
+        expect(restrictedErrors(messages, missing), tree).toHaveLength(1);
+      }
+      for (const source of positionSources) {
+        const messages = await lintWithRealConfig(tree, source);
+        expect(restrictedErrors(messages, position), tree).toHaveLength(1);
+      }
+      for (const source of goodSources) {
         const messages = await lintWithRealConfig(tree, source);
         expect(restrictedErrors(messages, missing), tree).toHaveLength(0);
         expect(restrictedErrors(messages, position), tree).toHaveLength(0);
