@@ -110,26 +110,28 @@ export function Code128Mark({ value, quietZone = false }: { value: string; quiet
 }
 
 export function QrMark({ value, className }: { value: string; className?: string }) {
-  const [markup, setMarkup] = useState('');
+  const [dataUrl, setDataUrl] = useState<string | undefined>();
   useEffect(() => {
     let cancelled = false;
-    void QRCode.toString(value, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#134e4a', light: '#ffffff' } })
-      .then((svg) => {
-        if (!cancelled) setMarkup(svg);
+    void QRCode.toDataURL(value, { margin: 1, errorCorrectionLevel: 'M', color: { dark: '#134e4a', light: '#ffffff' } })
+      .then((url) => {
+        if (!cancelled) setDataUrl(url);
       })
       .catch(() => {
-        if (!cancelled) setMarkup('');
+        if (!cancelled) setDataUrl(undefined);
       });
     return () => {
       cancelled = true;
     };
   }, [value]);
+  if (dataUrl === undefined) {
+    return <div className={className ? `pairing-qr ${className}` : 'pairing-qr'} aria-hidden />;
+  }
   return (
-    <div
+    <img
       className={className ? `pairing-qr ${className}` : 'pairing-qr'}
-      role="img"
-      aria-label={`QR code ${value}`}
-      dangerouslySetInnerHTML={{ __html: markup }}
+      src={dataUrl}
+      alt={`QR code ${value}`}
     />
   );
 }

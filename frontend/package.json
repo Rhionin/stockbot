@@ -10,8 +10,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "typecheck": "tsc --version && tsc -b && tsc -p tsconfig.test.json --noEmit && tsc -p tsconfig.e2e.json --noEmit",
-    "lint": "eslint . ../shared ../ui/src/primitives ../ui/src/theme",
-    "lint:prune": "eslint . ../shared ../ui/src/primitives ../ui/src/theme --prune-suppressions",
+    "lint": "eslint . ../shared ../ui/src/primitives ../ui/src/theme --max-warnings 0",
+    "lint:prune": "eslint . ../shared ../ui/src/primitives ../ui/src/theme --max-warnings 0 --prune-suppressions",
     "preview": "vite preview",
     "test": "vitest",
     "e2e": "playwright test"

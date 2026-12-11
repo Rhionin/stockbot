@@ -37,6 +37,12 @@ Vite serves the live UI, usually at `http://127.0.0.1:5173`, and proxies `/api` 
 
 Playwright MCP is the `playwright` server in `.cursor/mcp.json`. The server command is `npx @playwright/mcp@latest`, matching the [Playwright MCP getting-started guide](https://playwright.dev/docs/next/getting-started-mcp). After both processes are up, point that browser at the Vite origin (the URL Vite printed, typically `http://127.0.0.1:5173`) and use its snapshot and screenshot tools to check layout. That origin proxies API calls, so the page is the running app. On a machine with no display, add `--headless` to the server args in `.cursor/mcp.json`.
 
+## React lint (hooks and `dangerouslySetInnerHTML`)
+
+`npm run lint` runs ESLint with `--max-warnings 0` over `frontend/`, `shared/`, and `ui/`. The shared policy in `eslint.typed.js` wires `eslint-plugin-react-hooks` (including `react-hooks/rules-of-hooks` and `react-hooks/exhaustive-deps` as **error**) into all three trees, and bans `dangerouslySetInnerHTML` through `no-restricted-syntax`. Fix violations in code; do not downgrade rules to `warn` or turn them off.
+
+An `eslint-disable` (line or block) is allowed only with a one-line reason on the same line or on the line above: what invariant you are preserving and why the rule does not apply. Unused disables fail lint (`reportUnusedDisableDirectives: error`). `src/reactLint.test.ts` locks rule severity and fixture behavior; dropping or weakening a rule should fail that test.
+
 ## TypeScript strictness
 
 `npm run typecheck` and `npm run lint` are both CI gates. They cover `frontend/src`, `frontend/e2e`, `shared/` and `ui/` (also `deploy/watch-worker`, which has its own `npm run typecheck`).
