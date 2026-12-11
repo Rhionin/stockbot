@@ -4,6 +4,8 @@ import { moveCountState } from './format';
 const DAY = 24 * 60 * 60 * 1000;
 
 export interface SeriesEvent {
+  /** The move's id: unique even when two moves land at the same instant. */
+  id: string;
   at: number;
   direction: 'in' | 'out';
   quantity: number;
@@ -100,7 +102,7 @@ export function buildSeries(view: HistoryView, now: Date): StockSeries | null {
       startLevel = level;
       continue;
     }
-    const event: SeriesEvent = { at, direction: move.direction, quantity: move.quantity, level };
+    const event: SeriesEvent = { id: move.id, at, direction: move.direction, quantity: move.quantity, level };
     if (moveCountState(move, view.pace) === 'counted') {
       counted += 1;
       event.count = counted;

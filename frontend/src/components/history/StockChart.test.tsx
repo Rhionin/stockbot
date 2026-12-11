@@ -134,4 +134,18 @@ describe('StockChart', () => {
       expect(group?.querySelectorAll('.stock-chart-use')).toHaveLength(0);
     });
   });
+
+  it('draws two uses recorded at the same instant', () => {
+    const base = view(3);
+    base.pace = { ...base.pace, trackingSince: '2026-10-07T00:00:00Z' };
+    base.moves = [
+      move('a', 'in', 6, '2026-10-08T12:00:00Z'),
+      move('b', 'out', 1, '2026-11-01T12:00:00Z'),
+      move('c', 'out', 1, '2026-11-01T12:00:00Z'),
+    ];
+    const series = buildSeries(base, NOW);
+    if (series === null) throw new Error('expected a series');
+    const { container } = render(<StockChart series={series} targetLabel="target 5" />);
+    expect(container.querySelectorAll('.stock-chart-use')).toHaveLength(2);
+  });
 });

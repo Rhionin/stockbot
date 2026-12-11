@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import { Anchor, Button, CloseButton, Group, Loader, Stack, Text, Title } from '@stockbot/ui/primitives';
 import type { ProviderInfo, ProvisionReport } from '@stockbot/shared/types';
+import { keyedByOccurrence } from '@stockbot/shared/indexed';
 import {
   PROVISION_CHECK_IN_CART,
   PROVISION_CHECK_NOT_IN_CART,
@@ -457,8 +458,8 @@ export const ProvisionResultPanel = ({
       {groups.N > 0 && groups.sentRows.length > 0 && (
         <Stack gap={4}>
           <Text size="sm" fw={600}>{provisionSectionHeadingSent(groups.N)}</Text>
-          {sentVisible.map((row, index) => (
-            <Text key={`${row.entryId}-${row.name}-${index}`} size="sm" webHook="provision-result-item">
+          {keyedByOccurrence(sentVisible, (row) => `${row.entryId}-${row.name}`).map(({ key, item: row }) => (
+            <Text key={key} size="sm" webHook="provision-result-item">
               {row.name}
             </Text>
           ))}
@@ -478,8 +479,8 @@ export const ProvisionResultPanel = ({
       {groups.M > 0 && (
         <Stack gap={4}>
           <Text size="sm" fw={600}>{provisionSectionHeadingCouldntSend(groups.M)}</Text>
-          {notAddedVisible.map((row, index) => (
-            <Text key={`${row.entryId}-${row.name}-${index}`} size="sm" webHook="provision-result-item">
+          {keyedByOccurrence(notAddedVisible, (row) => `${row.entryId}-${row.name}`).map(({ key, item: row }) => (
+            <Text key={key} size="sm" webHook="provision-result-item">
               {provisionItemReasonLine(row.name, storeLabel, row.reason, row, report.reconnectRequired === true)}
             </Text>
           ))}
