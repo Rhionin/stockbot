@@ -10,21 +10,22 @@ const treeRoots = {
   ui: path.join(frontendDir, '../ui'),
 } as const;
 
-/** Paths in each tree's tsconfig scope; only used as lint targets for inline snippets. */
+/** Paths in each tree's tsconfig scope (relative to frontend/); lint targets for inline snippets. */
 const realLintTargets: Record<keyof typeof treeRoots, string> = {
-  frontend: path.join(frontendDir, 'src/listKeyLint.fixture.tsx'),
-  shared: path.join(treeRoots.shared, 'listKeyLint.fixture.tsx'),
-  ui: path.join(treeRoots.ui, 'src/primitives/listKeyLint.fixture.tsx'),
+  frontend: 'src/listKeyLint.fixture.tsx',
+  shared: '../shared/listKeyLint.fixture.tsx',
+  ui: '../ui/src/primitives/listKeyLint.fixture.tsx',
 };
 
 const missing = 'A list item needs a stable key from its data, such as an id.';
 const position = 'Do not key a list item by its position: use an id from its data.';
 
-// ESLint lintText is not safe to run concurrently from parallel Vitest cases.
-const eslint = new ESLint({ cwd: frontendDir });
-
 async function lintWithRealConfig(tree: keyof typeof treeRoots, source: string) {
-  const [result] = await eslint.lintText(source, { filePath: realLintTargets[tree] });
+  const filePath = path.resolve(frontendDir, realLintTargets[tree]);
+  const eslint = new ESLint({ cwd: frontendDir });
+  const [result] = await eslint.lintText(source, { filePath });
+  const fatal = result?.messages.find((message) => message.fatal);
+  expect(fatal, `${tree} ${realLintTargets[tree]}`).toBeUndefined();
   return result?.messages ?? [];
 }
 
