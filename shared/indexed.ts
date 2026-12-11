@@ -28,10 +28,18 @@ export function nth<T>(items: readonly T[], index: number): T {
  */
 export function keyedByOccurrence<T>(items: readonly T[], keyOf: (item: T) => string): { key: string; item: T }[] {
   const seen = new Map<string, number>();
+  const used = new Set<string>();
   return items.map((item) => {
     const base = keyOf(item);
-    const count = (seen.get(base) ?? 0) + 1;
+    let count = seen.get(base) ?? 0;
+    let key: string;
+    // A suffixed key can match another item's own key text (`a#2`), so skip taken ones.
+    do {
+      count += 1;
+      key = count === 1 ? base : `${base}#${count}`;
+    } while (used.has(key));
     seen.set(base, count);
-    return { key: count === 1 ? base : `${base}#${count}`, item };
+    used.add(key);
+    return { key, item };
   });
 }

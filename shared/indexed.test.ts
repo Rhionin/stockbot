@@ -15,6 +15,11 @@ describe('keyedByOccurrence', () => {
     expect(new Set(keys).size).toBe(keys.length);
   });
 
+  it('skips a numbered key that another item already has as its own', () => {
+    const keys = keyedByOccurrence(['a#2', 'a', 'a'], (item) => item).map((entry) => entry.key);
+    expect(keys).toEqual(['a#2', 'a', 'a#3']);
+  });
+
   it('keys by what the caller picks from the item', () => {
     const rows = [{ id: 'x', n: 1 }, { id: 'x', n: 2 }];
     expect(keyedByOccurrence(rows, (row) => row.id).map((entry) => entry.key)).toEqual(['x', 'x#2']);
