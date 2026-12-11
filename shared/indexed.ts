@@ -20,3 +20,18 @@ export function nth<T>(items: readonly T[], index: number): T {
   }
   return item;
 }
+
+/**
+ * Pairs each item with a React key built from its own data. Items that give the
+ * same key text get a numbered suffix, so repeated rows stay distinct without
+ * keying by position: the first keeps `key`, the second becomes `key#2`.
+ */
+export function keyedByOccurrence<T>(items: readonly T[], keyOf: (item: T) => string): { key: string; item: T }[] {
+  const seen = new Map<string, number>();
+  return items.map((item) => {
+    const base = keyOf(item);
+    const count = (seen.get(base) ?? 0) + 1;
+    seen.set(base, count);
+    return { key: count === 1 ? base : `${base}#${count}`, item };
+  });
+}

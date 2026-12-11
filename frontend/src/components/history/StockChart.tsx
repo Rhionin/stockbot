@@ -144,7 +144,7 @@ export function StockChart({ series, targetLabel, unit = '' }: { series: StockSe
         <path className="stock-chart-area" d={area} />
         <path className="stock-chart-line" d={line} />
         {uses.map((event) => (
-          <g key={event.at} className="stock-chart-use" data-count={event.count}>
+          <g key={event.id} className="stock-chart-use" data-count={event.count}>
             <circle cx={x(event.at)} cy={y(event.level)} r={digits ? 6.5 : 3} />
             {digits && <text x={x(event.at)} y={y(event.level) + 3.2} textAnchor="middle">{event.count}</text>}
           </g>

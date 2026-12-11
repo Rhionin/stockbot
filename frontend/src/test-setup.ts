@@ -27,6 +27,21 @@ afterEach(() => {
   cleanup();
 });
 
+// React reports a list that repeats a key, or has none, only as a console
+// warning, and a repeated key can draw the wrong row. Turn these two into test
+// failures so the pull request that adds one cannot pass CI. Other console
+// noise (react-native-web's text-node notices, for one) stays a warning.
+const reactKeyProblem = /Encountered two children with the same key|Each child in a list should have a unique "key" prop/;
+const reportToConsole = console.error.bind(console);
+console.error = (...args: unknown[]) => {
+  const [format, ...rest] = args;
+  if (typeof format === 'string' && reactKeyProblem.test(format)) {
+    let next = 0;
+    throw new Error(format.replace(/%s/g, () => String(rest[next++])));
+  }
+  reportToConsole(...args);
+};
+
 // jsdom does not implement matchMedia, but shared components and layout
 // hooks call it. Stub it so they can render in tests.
 if (typeof window.matchMedia !== 'function') {

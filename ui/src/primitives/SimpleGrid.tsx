@@ -1,4 +1,4 @@
-import { Children, type ReactNode } from 'react';
+import { Children, isValidElement, type ReactNode } from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 import { useTheme, webHookProps, webStyle } from '../theme';
 import { htmlFlow } from './flow';
@@ -33,9 +33,10 @@ export function SimpleGrid({ children, cols = 1, spacing: gap = 'md', verticalSp
         style,
       ]}
     >
-      {items.map((item, index) => (
+      {items.map((item) => (
         <View
-          key={index}
+          // Children.toArray gives every element a key of its own; text children are keyed by their text.
+          key={isValidElement(item) ? item.key : String(item)}
           style={[
             htmlFlow,
             { flexBasis: `${100 / cols}%`, flexGrow: 1, maxWidth: `${100 / cols}%` },
