@@ -45,6 +45,7 @@ jobs:
   changes:
     name: Changed areas
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       go: ${{ steps.areas.outputs.go }}
       frontend: ${{ steps.areas.outputs.frontend }}
@@ -86,6 +87,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.go == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -105,6 +107,7 @@ jobs:
   go-build-linux:
     name: Go build on ubuntu-latest
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -127,6 +130,7 @@ jobs:
       github.event_name != 'pull_request' &&
       (inputs.go_cross_platform == true || inputs.go_cross_platform == 'true')
     runs-on: macos-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -146,6 +150,7 @@ jobs:
       github.event_name != 'pull_request' &&
       (inputs.go_cross_platform == true || inputs.go_cross_platform == 'true')
     runs-on: windows-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -163,6 +168,7 @@ jobs:
     name: Shell lint and contracts
     needs: changes
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     env:
       DEPLOY_TESTS: ${{ needs.changes.outputs.deploy_tests }}
     steps:
@@ -225,6 +231,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.deploy_tests == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -251,6 +258,7 @@ jobs:
     needs: [changes, shell, deploy-tests]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Lint passed and deploy tests passed or were not affected
         env:
@@ -270,6 +278,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: frontend
@@ -310,6 +319,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.e2e == 'true'
     runs-on: ubuntu-latest
+    # Two bounded setup steps (15 minutes each at worst) plus a 3-7 minute shard.
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -339,6 +350,8 @@ jobs:
 
       - name: Install Poppler (pdftoppm for print ruler e2e)
         run: bash ../scripts/ci-browser-setup.sh poppler
+        # Three bounded attempts plus dpkg recovery and backoff fit in this.
+        timeout-minutes: 15
 
       - name: Cache Playwright browsers
         id: playwright-cache
@@ -350,10 +363,12 @@ jobs:
       - name: Install Playwright browsers
         if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: bash ../scripts/ci-browser-setup.sh chromium
+        timeout-minutes: 15
 
       - name: Install Playwright browser system dependencies
         if: steps.playwright-cache.outputs.cache-hit == 'true'
         run: bash ../scripts/ci-browser-setup.sh chromium-deps
+        timeout-minutes: 15
 
       - name: Build server binary
         run: go build -o ../bin/stockbot-server ../cmd/server
@@ -392,6 +407,7 @@ jobs:
     needs: [changes, e2e-shard]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Every shard passed, or e2e was not affected
         env:
@@ -414,6 +430,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.go == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       TZ: America/Denver
     steps:
@@ -436,6 +453,7 @@ jobs:
       needs.changes.outputs.frontend == 'true' ||
       needs.changes.outputs.e2e == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     env:
       TZ: America/Denver
       FRONTEND_AREA: ${{ needs.changes.outputs.frontend }}
@@ -479,11 +497,13 @@ jobs:
         if: env.E2E_AREA == 'true' && steps.playwright-cache.outputs.cache-hit != 'true'
         working-directory: frontend
         run: bash ../scripts/ci-browser-setup.sh chromium
+        timeout-minutes: 15
 
       - name: Install Playwright browser system dependencies
         if: env.E2E_AREA == 'true' && steps.playwright-cache.outputs.cache-hit == 'true'
         working-directory: frontend
         run: bash ../scripts/ci-browser-setup.sh chromium-deps
+        timeout-minutes: 15
 
       - name: Build server binary
         if: env.E2E_AREA == 'true'
@@ -508,6 +528,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.watch_worker == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: deploy/watch-worker
@@ -535,6 +556,7 @@ jobs:
     name: Build and push container image
     needs: changes
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     # Pull requests verify the multi-arch Dockerfile without waiting for e2e.
     if: >-
       inputs.publish_image != 'skip' && github.event_name == 'pull_request' &&
@@ -615,6 +637,7 @@ jobs:
   docker-publish:
     name: Publish container image
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     needs: [go, frontend, shell, deploy-tests, e2e, denver, denver-go, watch-worker, firmware]
     # Release calls this workflow on master after tests pass. Pull requests use
     # the docker job above so the image build does not wait on e2e.
