@@ -1,5 +1,4 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { describe, expect, it, vi } from 'vitest';
 import { SettingsPage } from './SettingsPage';
 
@@ -39,7 +38,7 @@ describe('SettingsPage', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    render(<MantineProvider><SettingsPage /></MantineProvider>);
+    render(<SettingsPage />);
     expect(await screen.findAllByText('Household default')).not.toHaveLength(0);
     expect(screen.getByText('3 months')).toBeInTheDocument();
     expect(screen.queryByText(/How far ahead the shopping list looks/)).not.toBeInTheDocument();
@@ -74,7 +73,7 @@ describe('SettingsPage', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    render(<MantineProvider><SettingsPage /></MantineProvider>);
+    render(<SettingsPage />);
     await screen.findAllByText('Household default');
 
     fireEvent.click(screen.getByRole('button', { name: 'Wipe inventory' }));
@@ -115,7 +114,7 @@ describe('SettingsPage', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    render(<MantineProvider><SettingsPage /></MantineProvider>);
+    render(<SettingsPage />);
     await screen.findAllByText('Household default');
 
     fireEvent.click(screen.getByRole('button', { name: 'Wipe inventory' }));

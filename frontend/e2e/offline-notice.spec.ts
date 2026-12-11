@@ -38,7 +38,7 @@ for (const shot of shots) {
     await page.emulateMedia({ colorScheme: shot.scheme })
     await page.setViewportSize({ width: shot.width, height: shot.height })
     await page.goto('/')
-    await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-mantine-color-scheme'))).toBe(shot.scheme)
+    await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-color-scheme'))).toBe(shot.scheme)
     await resetToStockIn(page)
     const card = await scanBarcode(page, barcode)
 

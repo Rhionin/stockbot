@@ -1,8 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ToastHost, cleanToasts } from '@stockbot/ui/primitives';
 import { nth } from '@stockbot/shared/indexed';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
-import { notifications, Notifications } from '@mantine/notifications';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ScanEntryCard } from './ScanEntryCard';
@@ -42,20 +41,17 @@ describe('ScanEntryCard stock-out review', () => {
   it('keeps a pending stock-out row lean and hides the expiration control', () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(instances))));
     render(
-      <MantineProvider>
-        <ScanEntryCard
-          entry={entry}
-          itemId="item-1"
-          selected={false}
-          onSelectedChange={vi.fn()}
-          onChanged={vi.fn()}
-        />
-      </MantineProvider>,
+      <ScanEntryCard
+        entry={entry}
+        itemId="item-1"
+        selected={false}
+        onSelectedChange={vi.fn()}
+        onChanged={vi.fn()}
+      />,
     );
 
     const row = screen.getByRole('article', { name: 'Scan 123' });
     expect(row).toHaveClass('scan-entry-row');
-    expect(row).not.toHaveClass('mantine-Card-root');
     expect(within(row).getByText('Barcode: 123')).toBeInTheDocument();
     expect(within(row).getByRole('button', { name: 'Decrease unit count' })).toBeInTheDocument();
     expect(within(row).getByRole('button', { name: 'Increase unit count' })).toBeInTheDocument();
@@ -69,15 +65,13 @@ describe('ScanEntryCard stock-out review', () => {
   it('shows the amber nothing-on-hand card with backfill and a disabled checkbox', () => {
     vi.stubGlobal('fetch', vi.fn());
     render(
-      <MantineProvider>
-        <ScanEntryCard
-          entry={entry}
-          nothingOnHand
-          selected={false}
-          onSelectedChange={vi.fn()}
-          onChanged={vi.fn()}
-        />
-      </MantineProvider>,
+      <ScanEntryCard
+        entry={entry}
+        nothingOnHand
+        selected={false}
+        onSelectedChange={vi.fn()}
+        onChanged={vi.fn()}
+      />,
     );
 
     const card = screen.getByRole('article', { name: 'Scan 123, Nothing on hand to take out.' });
@@ -105,15 +99,13 @@ describe('ScanEntryCard stock-out review', () => {
   it('does not render the expiration control by default even when the scan has a date', () => {
     vi.stubGlobal('fetch', vi.fn());
     render(
-      <MantineProvider>
-        <ScanEntryCard
-          entry={{ ...entry, expiresAt: '2026-05-15T00:00:00Z' }}
-          itemId="item-1"
-          selected={false}
-          onSelectedChange={vi.fn()}
-          onChanged={vi.fn()}
-        />
-      </MantineProvider>,
+      <ScanEntryCard
+        entry={{ ...entry, expiresAt: '2026-05-15T00:00:00Z' }}
+        itemId="item-1"
+        selected={false}
+        onSelectedChange={vi.fn()}
+        onChanged={vi.fn()}
+      />,
     );
 
     expect(screen.queryByLabelText('Expiration date')).not.toBeInTheDocument();
@@ -130,15 +122,13 @@ describe('ScanEntryCard stock-out review', () => {
     vi.stubGlobal('fetch', fetchMock);
     const onChanged = vi.fn();
     render(
-      <MantineProvider>
-        <ScanEntryCard
-          entry={entry}
-          itemId="item-1"
-          selected={false}
-          onSelectedChange={vi.fn()}
-          onChanged={onChanged}
-        />
-      </MantineProvider>,
+      <ScanEntryCard
+        entry={entry}
+        itemId="item-1"
+        selected={false}
+        onSelectedChange={vi.fn()}
+        onChanged={onChanged}
+      />,
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'More', expanded: false }));
@@ -172,15 +162,13 @@ describe('ScanEntryCard approve scan rename', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     render(
-      <MantineProvider>
-        <ScanEntryCard
-          entry={{ ...entry, direction: 'stock_out' }}
-          itemId="item-1"
-          selected={false}
-          onSelectedChange={vi.fn()}
-          onChanged={vi.fn()}
-        />
-      </MantineProvider>,
+      <ScanEntryCard
+        entry={{ ...entry, direction: 'stock_out' }}
+        itemId="item-1"
+        selected={false}
+        onSelectedChange={vi.fn()}
+        onChanged={vi.fn()}
+      />,
     );
 
     const button = screen.getByRole('button', { name: 'Confirm' });
@@ -196,10 +184,10 @@ describe('ScanEntryCard approve scan rename', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    notifications.clean();
+    cleanToasts();
     render(
-      <MantineProvider>
-        <Notifications />
+      <>
+        <ToastHost />
         <ScanEntryCard
           entry={{ ...entry, direction: 'stock_out' }}
           itemId="item-1"
@@ -207,7 +195,7 @@ describe('ScanEntryCard approve scan rename', () => {
           onSelectedChange={vi.fn()}
           onChanged={vi.fn()}
         />
-      </MantineProvider>,
+      </>,
     );
 
     const button = screen.getByRole('button', { name: 'Confirm' });
@@ -216,10 +204,10 @@ describe('ScanEntryCard approve scan rename', () => {
     await waitFor(() => {
       const leaves = screen.getAllByText('Network error').filter((node) => node.childElementCount === 0);
       expect(leaves).toHaveLength(1);
-      expect(leaves[0]?.closest('.restock-toast')).not.toBeNull();
+      expect(leaves[0]?.closest("[data-ui~='restock-toast']")).not.toBeNull();
     });
     expect(within(screen.getByRole('article', { name: 'Scan 123' })).queryByRole('alert')).not.toBeInTheDocument();
-    notifications.clean();
+    cleanToasts();
   });
 
   it('keeps the sign-in sentence in the banner and off the card', async () => {
@@ -234,10 +222,10 @@ describe('ScanEntryCard approve scan rename', () => {
       }
       throw new Error(url);
     }));
-    notifications.clean();
+    cleanToasts();
     render(
-      <MantineProvider>
-        <Notifications />
+      <>
+        <ToastHost />
         <ServerNoticeBanner />
         <ScanEntryCard
           entry={{ ...entry, direction: 'stock_out' }}
@@ -246,13 +234,13 @@ describe('ScanEntryCard approve scan rename', () => {
           onSelectedChange={vi.fn()}
           onChanged={vi.fn()}
         />
-      </MantineProvider>,
+      </>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
     expect(await screen.findByTestId('server-notice-banner')).toHaveTextContent("Sign-in isn't set up yet.");
     expect(within(screen.getByRole('article', { name: 'Scan 123' })).queryByText("Sign-in isn't set up yet.")).not.toBeInTheDocument();
-    expect(document.querySelector('.restock-toast')).toBeNull();
-    notifications.clean();
+    expect(document.querySelector("[data-ui~='restock-toast']")).toBeNull();
+    cleanToasts();
   });
 
   it('shows fallback error message "Unable to confirm scan." when error is not an Error instance', async () => {
@@ -264,10 +252,10 @@ describe('ScanEntryCard approve scan rename', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    notifications.clean();
+    cleanToasts();
     render(
-      <MantineProvider>
-        <Notifications />
+      <>
+        <ToastHost />
         <ScanEntryCard
           entry={{ ...entry, direction: 'stock_out' }}
           itemId="item-1"
@@ -275,7 +263,7 @@ describe('ScanEntryCard approve scan rename', () => {
           onSelectedChange={vi.fn()}
           onChanged={vi.fn()}
         />
-      </MantineProvider>,
+      </>,
     );
 
     const button = screen.getByRole('button', { name: 'Confirm' });
@@ -284,10 +272,10 @@ describe('ScanEntryCard approve scan rename', () => {
     await waitFor(() => {
       const leaves = screen.getAllByText('Unable to confirm scan.').filter((node) => node.childElementCount === 0);
       expect(leaves).toHaveLength(1);
-      expect(leaves[0]?.closest('.restock-toast')).not.toBeNull();
+      expect(leaves[0]?.closest("[data-ui~='restock-toast']")).not.toBeNull();
     });
     expect(within(screen.getByRole('article', { name: 'Scan 123' })).queryByRole('alert')).not.toBeInTheDocument();
-    notifications.clean();
+    cleanToasts();
   });
 });
 
@@ -297,15 +285,13 @@ describe('ScanEntryCard remove control', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     render(
-      <MantineProvider>
-        <ScanEntryCard
-          entry={{ ...entry, status: 'pending', direction: 'stock_out' }}
-          itemId="item-1"
-          selected={false}
-          onSelectedChange={vi.fn()}
-          onChanged={vi.fn()}
-        />
-      </MantineProvider>,
+      <ScanEntryCard
+        entry={{ ...entry, status: 'pending', direction: 'stock_out' }}
+        itemId="item-1"
+        selected={false}
+        onSelectedChange={vi.fn()}
+        onChanged={vi.fn()}
+      />,
     );
 
     const button = screen.getByRole('button', { name: 'Remove' });
@@ -317,15 +303,13 @@ describe('ScanEntryCard remove control', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     render(
-      <MantineProvider>
-        <ScanEntryCard
-          entry={{ ...entry, status: 'flagged', direction: null }}
-          itemId="item-1"
-          selected={false}
-          onSelectedChange={vi.fn()}
-          onChanged={vi.fn()}
-        />
-      </MantineProvider>,
+      <ScanEntryCard
+        entry={{ ...entry, status: 'flagged', direction: null }}
+        itemId="item-1"
+        selected={false}
+        onSelectedChange={vi.fn()}
+        onChanged={vi.fn()}
+      />,
     );
 
     const button = screen.getByRole('button', { name: 'Remove' });
@@ -347,15 +331,13 @@ describe('ScanEntryCard remove control', () => {
     const onChanged = vi.fn();
 
     render(
-      <MantineProvider>
-        <ScanEntryCard
-          entry={{ ...entry, status: 'pending', direction: 'stock_out' }}
-          itemId="item-1"
-          selected={false}
-          onSelectedChange={vi.fn()}
-          onChanged={onChanged}
-        />
-      </MantineProvider>,
+      <ScanEntryCard
+        entry={{ ...entry, status: 'pending', direction: 'stock_out' }}
+        itemId="item-1"
+        selected={false}
+        onSelectedChange={vi.fn()}
+        onChanged={onChanged}
+      />,
     );
 
     const button = screen.getByRole('button', { name: 'Remove' });
@@ -374,15 +356,13 @@ describe('ScanEntryCard remove control', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     render(
-      <MantineProvider>
-        <ScanEntryCard
-          entry={{ ...entry, status: 'pending', direction: 'stock_out' }}
-          itemId="item-1"
-          selected={false}
-          onSelectedChange={vi.fn()}
-          onChanged={vi.fn()}
-        />
-      </MantineProvider>,
+      <ScanEntryCard
+        entry={{ ...entry, status: 'pending', direction: 'stock_out' }}
+        itemId="item-1"
+        selected={false}
+        onSelectedChange={vi.fn()}
+        onChanged={vi.fn()}
+      />,
     );
 
     const button = screen.getByRole('button', { name: 'Remove' });
@@ -408,15 +388,13 @@ describe('ScanEntryCard remove control', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     render(
-      <MantineProvider>
-        <ScanEntryCard
-          entry={{ ...entry, status: 'pending', direction: 'stock_out' }}
-          itemId="item-1"
-          selected={false}
-          onSelectedChange={vi.fn()}
-          onChanged={vi.fn()}
-        />
-      </MantineProvider>,
+      <ScanEntryCard
+        entry={{ ...entry, status: 'pending', direction: 'stock_out' }}
+        itemId="item-1"
+        selected={false}
+        onSelectedChange={vi.fn()}
+        onChanged={vi.fn()}
+      />,
     );
 
     const button = screen.getByRole('button', { name: 'Remove' });
@@ -436,15 +414,13 @@ describe('ScanEntryCard unit count controls', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     render(
-      <MantineProvider>
-        <ScanEntryCard
-          entry={{ ...entry, unitCount: 3 }}
-          itemId="item-1"
-          selected={false}
-          onSelectedChange={vi.fn()}
-          onChanged={vi.fn()}
-        />
-      </MantineProvider>,
+      <ScanEntryCard
+        entry={{ ...entry, unitCount: 3 }}
+        itemId="item-1"
+        selected={false}
+        onSelectedChange={vi.fn()}
+        onChanged={vi.fn()}
+      />,
     );
 
     expect(screen.getByLabelText('Unit count')).toBeInTheDocument();
@@ -455,15 +431,13 @@ describe('ScanEntryCard unit count controls', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     render(
-      <MantineProvider>
-        <ScanEntryCard
-          entry={{ ...entry, status: 'flagged' }}
-          itemId="item-1"
-          selected={false}
-          onSelectedChange={vi.fn()}
-          onChanged={vi.fn()}
-        />
-      </MantineProvider>,
+      <ScanEntryCard
+        entry={{ ...entry, status: 'flagged' }}
+        itemId="item-1"
+        selected={false}
+        onSelectedChange={vi.fn()}
+        onChanged={vi.fn()}
+      />,
     );
 
     expect(screen.queryByLabelText('Unit count')).not.toBeInTheDocument();
@@ -485,15 +459,13 @@ describe('ScanEntryCard direct numeric input', () => {
     const onChanged = vi.fn();
 
     render(
-      <MantineProvider>
-        <ScanEntryCard
-          entry={{ ...entry, unitCount: 3 }}
-          itemId="item-1"
-          selected={false}
-          onSelectedChange={vi.fn()}
-          onChanged={onChanged}
-        />
-      </MantineProvider>,
+      <ScanEntryCard
+        entry={{ ...entry, unitCount: 3 }}
+        itemId="item-1"
+        selected={false}
+        onSelectedChange={vi.fn()}
+        onChanged={onChanged}
+      />,
     );
 
     const input = screen.getByLabelText('Unit count') as HTMLInputElement;
@@ -511,15 +483,13 @@ describe('ScanEntryCard direct numeric input', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     render(
-      <MantineProvider>
-        <ScanEntryCard
-          entry={{ ...entry, unitCount: 3 }}
-          itemId="item-1"
-          selected={false}
-          onSelectedChange={vi.fn()}
-          onChanged={vi.fn()}
-        />
-      </MantineProvider>,
+      <ScanEntryCard
+        entry={{ ...entry, unitCount: 3 }}
+        itemId="item-1"
+        selected={false}
+        onSelectedChange={vi.fn()}
+        onChanged={vi.fn()}
+      />,
     );
 
     const input = screen.getByLabelText('Unit count') as HTMLInputElement;
@@ -538,15 +508,13 @@ describe('ScanEntryCard direct numeric input', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     render(
-      <MantineProvider>
-        <ScanEntryCard
-          entry={{ ...entry, unitCount: 3 }}
-          itemId="item-1"
-          selected={false}
-          onSelectedChange={vi.fn()}
-          onChanged={vi.fn()}
-        />
-      </MantineProvider>,
+      <ScanEntryCard
+        entry={{ ...entry, unitCount: 3 }}
+        itemId="item-1"
+        selected={false}
+        onSelectedChange={vi.fn()}
+        onChanged={vi.fn()}
+      />,
     );
 
     const input = screen.getByLabelText('Unit count') as HTMLInputElement;
@@ -573,15 +541,13 @@ describe('ScanEntryCard direct numeric input', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     render(
-      <MantineProvider>
-        <ScanEntryCard
-          entry={{ ...entry, unitCount: 3 }}
-          itemId="item-1"
-          selected={false}
-          onSelectedChange={vi.fn()}
-          onChanged={vi.fn()}
-        />
-      </MantineProvider>,
+      <ScanEntryCard
+        entry={{ ...entry, unitCount: 3 }}
+        itemId="item-1"
+        selected={false}
+        onSelectedChange={vi.fn()}
+        onChanged={vi.fn()}
+      />,
     );
 
     const input = screen.getByLabelText('Unit count') as HTMLInputElement;
@@ -611,15 +577,13 @@ describe('ScanEntryCard direct numeric input', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     render(
-      <MantineProvider>
-        <ScanEntryCard
-          entry={{ ...entry, unitCount: 3 }}
-          itemId="item-1"
-          selected={false}
-          onSelectedChange={vi.fn()}
-          onChanged={vi.fn()}
-        />
-      </MantineProvider>,
+      <ScanEntryCard
+        entry={{ ...entry, unitCount: 3 }}
+        itemId="item-1"
+        selected={false}
+        onSelectedChange={vi.fn()}
+        onChanged={vi.fn()}
+      />,
     );
 
     const input = screen.getByLabelText('Unit count') as HTMLInputElement;
@@ -647,15 +611,13 @@ describe('ScanEntryCard direct numeric input', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     render(
-      <MantineProvider>
-        <ScanEntryCard
-          entry={{ ...entry, unitCount: 3 }}
-          itemId="item-1"
-          selected={false}
-          onSelectedChange={vi.fn()}
-          onChanged={vi.fn()}
-        />
-      </MantineProvider>,
+      <ScanEntryCard
+        entry={{ ...entry, unitCount: 3 }}
+        itemId="item-1"
+        selected={false}
+        onSelectedChange={vi.fn()}
+        onChanged={vi.fn()}
+      />,
     );
 
     const input = screen.getByLabelText('Unit count') as HTMLInputElement;
@@ -694,15 +656,13 @@ describe('ScanEntryCard direct numeric input', () => {
     const onChanged = vi.fn();
 
     render(
-      <MantineProvider>
-        <ScanEntryCard
-          entry={{ ...entry, unitCount: 3 }}
-          itemId="item-1"
-          selected={false}
-          onSelectedChange={vi.fn()}
-          onChanged={onChanged}
-        />
-      </MantineProvider>,
+      <ScanEntryCard
+        entry={{ ...entry, unitCount: 3 }}
+        itemId="item-1"
+        selected={false}
+        onSelectedChange={vi.fn()}
+        onChanged={onChanged}
+      />,
     );
 
     const input = screen.getByLabelText('Unit count');
@@ -730,15 +690,13 @@ describe('ScanEntryCard change indicator', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     render(
-      <MantineProvider>
-        <ScanEntryCard
-          entry={entry}
-          itemId="item-1"
-          selected={false}
-          onSelectedChange={vi.fn()}
-          onChanged={vi.fn()}
-        />
-      </MantineProvider>,
+      <ScanEntryCard
+        entry={entry}
+        itemId="item-1"
+        selected={false}
+        onSelectedChange={vi.fn()}
+        onChanged={vi.fn()}
+      />,
     );
 
     const card = screen.getByRole('article', { name: 'Scan 123' });
@@ -750,15 +708,13 @@ describe('ScanEntryCard change indicator', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     render(
-      <MantineProvider>
-        <ScanEntryCard
-          entry={entry}
-          itemId="item-1"
-          selected={false}
-          onSelectedChange={vi.fn()}
-          onChanged={vi.fn()}
-        />
-      </MantineProvider>,
+      <ScanEntryCard
+        entry={entry}
+        itemId="item-1"
+        selected={false}
+        onSelectedChange={vi.fn()}
+        onChanged={vi.fn()}
+      />,
     );
 
     const card = screen.getByRole('article', { name: 'Scan 123' });
@@ -777,15 +733,13 @@ describe('ScanEntryCard change indicator', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     const { rerender } = render(
-      <MantineProvider>
-        <ScanEntryCard
-          entry={entry}
-          itemId="item-1"
-          selected={false}
-          onSelectedChange={vi.fn()}
-          onChanged={vi.fn()}
-        />
-      </MantineProvider>,
+      <ScanEntryCard
+        entry={entry}
+        itemId="item-1"
+        selected={false}
+        onSelectedChange={vi.fn()}
+        onChanged={vi.fn()}
+      />,
     );
 
     act(() => {
@@ -796,15 +750,13 @@ describe('ScanEntryCard change indicator', () => {
     expect(card).not.toHaveClass('scan-entry-card--changed-animated');
 
     rerender(
-      <MantineProvider>
-        <ScanEntryCard
-          entry={{ ...entry, unitCount: 5 }}
-          itemId="item-1"
-          selected={false}
-          onSelectedChange={vi.fn()}
-          onChanged={vi.fn()}
-        />
-      </MantineProvider>,
+      <ScanEntryCard
+        entry={{ ...entry, unitCount: 5 }}
+        itemId="item-1"
+        selected={false}
+        onSelectedChange={vi.fn()}
+        onChanged={vi.fn()}
+      />,
     );
 
     expect(card).toHaveClass('scan-entry-card--changed-animated');
@@ -829,15 +781,13 @@ describe('ScanEntryCard change indicator', () => {
     );
 
     render(
-      <MantineProvider>
-        <ScanEntryCard
-          entry={entry}
-          itemId="item-1"
-          selected={false}
-          onSelectedChange={vi.fn()}
-          onChanged={vi.fn()}
-        />
-      </MantineProvider>,
+      <ScanEntryCard
+        entry={entry}
+        itemId="item-1"
+        selected={false}
+        onSelectedChange={vi.fn()}
+        onChanged={vi.fn()}
+      />,
     );
 
     const card = screen.getByRole('article', { name: 'Scan 123' });
@@ -864,15 +814,13 @@ describe('ScanEntryCard change indicator', () => {
     );
 
     render(
-      <MantineProvider>
-        <ScanEntryCard
-          entry={entry}
-          itemId="item-1"
-          selected={false}
-          onSelectedChange={vi.fn()}
-          onChanged={vi.fn()}
-        />
-      </MantineProvider>,
+      <ScanEntryCard
+        entry={entry}
+        itemId="item-1"
+        selected={false}
+        onSelectedChange={vi.fn()}
+        onChanged={vi.fn()}
+      />,
     );
 
     const card = screen.getByRole('article', { name: 'Scan 123' });
@@ -893,15 +841,13 @@ describe('ScanEntryCard batch selection checkbox', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     render(
-      <MantineProvider>
-        <ScanEntryCard
-          entry={entry}
-          itemId="item-1"
-          selected={false}
-          onSelectedChange={vi.fn()}
-          onChanged={vi.fn()}
-        />
-      </MantineProvider>,
+      <ScanEntryCard
+        entry={entry}
+        itemId="item-1"
+        selected={false}
+        onSelectedChange={vi.fn()}
+        onChanged={vi.fn()}
+      />,
     );
 
     const checkbox = screen.getByRole('checkbox', { name: 'Select scan for batch approval' });
@@ -913,15 +859,13 @@ describe('ScanEntryCard batch selection checkbox', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     render(
-      <MantineProvider>
-        <ScanEntryCard
-          entry={entry}
-          itemId="item-1"
-          selected={false}
-          onSelectedChange={vi.fn()}
-          onChanged={vi.fn()}
-        />
-      </MantineProvider>,
+      <ScanEntryCard
+        entry={entry}
+        itemId="item-1"
+        selected={false}
+        onSelectedChange={vi.fn()}
+        onChanged={vi.fn()}
+      />,
     );
 
     screen.getByRole('checkbox', { name: 'Select scan for batch approval' });
@@ -935,15 +879,13 @@ describe('ScanEntryCard batch selection checkbox', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     render(
-      <MantineProvider>
-        <ScanEntryCard
-          entry={entry}
-          itemId="item-1"
-          selected={false}
-          onSelectedChange={vi.fn()}
-          onChanged={vi.fn()}
-        />
-      </MantineProvider>,
+      <ScanEntryCard
+        entry={entry}
+        itemId="item-1"
+        selected={false}
+        onSelectedChange={vi.fn()}
+        onChanged={vi.fn()}
+      />,
     );
 
     const checkbox = screen.getByRole('checkbox', { name: 'Select scan for batch approval' });
@@ -957,15 +899,13 @@ describe('ScanEntryCard batch selection checkbox', () => {
     const onSelectedChange = vi.fn();
 
     render(
-      <MantineProvider>
-        <ScanEntryCard
-          entry={entry}
-          itemId="item-1"
-          selected={false}
-          onSelectedChange={onSelectedChange}
-          onChanged={vi.fn()}
-        />
-      </MantineProvider>,
+      <ScanEntryCard
+        entry={entry}
+        itemId="item-1"
+        selected={false}
+        onSelectedChange={onSelectedChange}
+        onChanged={vi.fn()}
+      />,
     );
 
     const checkbox = screen.getByRole('checkbox', { name: 'Select scan for batch approval' });
@@ -982,15 +922,13 @@ describe('ScanEntryCard batch selection checkbox', () => {
     const onSelectedChange = vi.fn();
 
     render(
-      <MantineProvider>
-        <ScanEntryCard
-          entry={entry}
-          itemId="item-1"
-          selected={true}
-          onSelectedChange={onSelectedChange}
-          onChanged={vi.fn()}
-        />
-      </MantineProvider>,
+      <ScanEntryCard
+        entry={entry}
+        itemId="item-1"
+        selected={true}
+        onSelectedChange={onSelectedChange}
+        onChanged={vi.fn()}
+      />,
     );
 
     const checkbox = screen.getByRole('checkbox', { name: 'Select scan for batch approval' });
@@ -1006,15 +944,13 @@ describe('ScanEntryCard batch selection checkbox', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     render(
-      <MantineProvider>
-        <ScanEntryCard
-          entry={{ ...entry, status: 'flagged' }}
-          itemId="item-1"
-          selected={false}
-          onSelectedChange={vi.fn()}
-          onChanged={vi.fn()}
-        />
-      </MantineProvider>,
+      <ScanEntryCard
+        entry={{ ...entry, status: 'flagged' }}
+        itemId="item-1"
+        selected={false}
+        onSelectedChange={vi.fn()}
+        onChanged={vi.fn()}
+      />,
     );
 
     expect(screen.queryByRole('checkbox', { name: 'Select scan for batch approval' })).not.toBeInTheDocument();
@@ -1025,30 +961,26 @@ describe('ScanEntryCard batch selection checkbox', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     const { rerender } = render(
-      <MantineProvider>
-        <ScanEntryCard
-          entry={entry}
-          itemId="item-1"
-          selected={false}
-          onSelectedChange={vi.fn()}
-          onChanged={vi.fn()}
-        />
-      </MantineProvider>,
+      <ScanEntryCard
+        entry={entry}
+        itemId="item-1"
+        selected={false}
+        onSelectedChange={vi.fn()}
+        onChanged={vi.fn()}
+      />,
     );
 
     const checkbox = screen.getByRole('checkbox', { name: 'Select scan for batch approval' });
     expect(checkbox).not.toBeChecked();
 
     rerender(
-      <MantineProvider>
-        <ScanEntryCard
-          entry={entry}
-          itemId="item-1"
-          selected={true}
-          onSelectedChange={vi.fn()}
-          onChanged={vi.fn()}
-        />
-      </MantineProvider>,
+      <ScanEntryCard
+        entry={entry}
+        itemId="item-1"
+        selected={true}
+        onSelectedChange={vi.fn()}
+        onChanged={vi.fn()}
+      />,
     );
 
     expect(checkbox).toBeChecked();
@@ -1059,15 +991,13 @@ describe('ScanEntryCard expiration date input', () => {
   const stockIn: ScanEntry = { ...entry, direction: 'stock_in' };
 
   const renderStockInExpiry = (overrides: Partial<ScanEntry> = {}) => render(
-    <MantineProvider>
-      <ScanEntryCard
-        entry={{ ...stockIn, ...overrides }}
-        itemId="item-1"
-        selected={false}
-        onSelectedChange={vi.fn()}
-        onChanged={vi.fn()}
-      />
-    </MantineProvider>,
+    <ScanEntryCard
+      entry={{ ...stockIn, ...overrides }}
+      itemId="item-1"
+      selected={false}
+      onSelectedChange={vi.fn()}
+      onChanged={vi.fn()}
+    />,
   );
 
   const revealExpiry = () => {
@@ -1189,15 +1119,13 @@ describe('ScanEntryCard expiration date input', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     render(
-      <MantineProvider>
-        <ScanEntryCard
-          entry={{ ...entry, status: 'flagged' }}
-          itemId="item-1"
-          selected={false}
-          onSelectedChange={vi.fn()}
-          onChanged={vi.fn()}
-        />
-      </MantineProvider>,
+      <ScanEntryCard
+        entry={{ ...entry, status: 'flagged' }}
+        itemId="item-1"
+        selected={false}
+        onSelectedChange={vi.fn()}
+        onChanged={vi.fn()}
+      />,
     );
 
     expect(screen.queryByLabelText('Expiration date')).not.toBeInTheDocument();
@@ -1234,15 +1162,13 @@ describe('ScanEntryCard stock-in confirmation', () => {
   const stockIn: ScanEntry = { ...entry, direction: 'stock_in' };
 
   const renderStockIn = (overrides: Partial<ScanEntry> = {}) => render(
-    <MantineProvider>
-      <ScanEntryCard
-        entry={{ ...stockIn, ...overrides }}
-        itemId="item-1"
-        selected={false}
-        onSelectedChange={vi.fn()}
-        onChanged={vi.fn()}
-      />
-    </MantineProvider>,
+    <ScanEntryCard
+      entry={{ ...stockIn, ...overrides }}
+      itemId="item-1"
+      selected={false}
+      onSelectedChange={vi.fn()}
+      onChanged={vi.fn()}
+    />,
   );
 
   it('shows a thumb stepper and keeps the expiration field collapsed', () => {
@@ -1251,7 +1177,6 @@ describe('ScanEntryCard stock-in confirmation', () => {
 
     const row = screen.getByRole('article', { name: 'Scan 123' });
     expect(row).toHaveClass('scan-entry-row');
-    expect(row).not.toHaveClass('mantine-Card-root');
     expect(screen.getByRole('heading', { name: 'Milk' })).toBeInTheDocument();
     const barcode = screen.getByText('Barcode: 123');
     expect(barcode).toHaveAttribute('data-ui', expect.stringMatching(/\bcopyable-barcode\b/));
@@ -1422,25 +1347,21 @@ describe('ScanEntryCard stock-in confirmation', () => {
 });
 
 describe('ScanEntryCard provenance badge', () => {
-  it('displays provenance badge when product has externalSource', async () => {
+  it('does not show the Open Food Facts label', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
 
     render(
-      <MantineProvider>
-        <ScanEntryCard
-          entry={{ ...entry, product: { id: 'product-1', name: 'Milk', category: 'Dairy', unitOfMeasure: 'carton', externalSource: 'openfoodfacts' } }}
-          itemId="item-1"
-          selected={false}
-          onSelectedChange={vi.fn()}
-          onChanged={vi.fn()}
-        />
-      </MantineProvider>,
+      <ScanEntryCard
+        entry={{ ...entry, product: { id: 'product-1', name: 'Milk', category: 'Dairy', unitOfMeasure: 'carton', externalSource: 'openfoodfacts' } }}
+        itemId="item-1"
+        selected={false}
+        onSelectedChange={vi.fn()}
+        onChanged={vi.fn()}
+      />,
     );
 
-    const badge = screen.getByLabelText('Product data from Open Food Facts');
-    expect(badge).toBeInTheDocument();
-    expect(badge).toHaveTextContent('Open Food Facts');
+    expect(screen.queryByText('Open Food Facts')).not.toBeInTheDocument();
   });
 
   it('does not display badge when product has no externalSource', async () => {
@@ -1448,15 +1369,13 @@ describe('ScanEntryCard provenance badge', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     render(
-      <MantineProvider>
-        <ScanEntryCard
-          entry={entry}
-          itemId="item-1"
-          selected={false}
-          onSelectedChange={vi.fn()}
-          onChanged={vi.fn()}
-        />
-      </MantineProvider>,
+      <ScanEntryCard
+        entry={entry}
+        itemId="item-1"
+        selected={false}
+        onSelectedChange={vi.fn()}
+        onChanged={vi.fn()}
+      />,
     );
 
     const badge = screen.queryByLabelText(/Product data from/);
@@ -1468,15 +1387,13 @@ describe('ScanEntryCard provenance badge', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     render(
-      <MantineProvider>
-        <ScanEntryCard
-          entry={{ ...entry, product: undefined }}
-          itemId="item-1"
-          selected={false}
-          onSelectedChange={vi.fn()}
-          onChanged={vi.fn()}
-        />
-      </MantineProvider>,
+      <ScanEntryCard
+        entry={{ ...entry, product: undefined }}
+        itemId="item-1"
+        selected={false}
+        onSelectedChange={vi.fn()}
+        onChanged={vi.fn()}
+      />,
     );
 
     const badge = screen.queryByLabelText(/Product data from/);
@@ -1494,15 +1411,13 @@ describe('ScanEntryCard group hint', () => {
   it('hides the group buttons when the scan has no hint', () => {
     vi.stubGlobal('fetch', vi.fn());
     render(
-      <MantineProvider>
-        <ScanEntryCard
-          entry={entry}
-          itemId="item-1"
-          selected={false}
-          onSelectedChange={vi.fn()}
-          onChanged={vi.fn()}
-        />
-      </MantineProvider>,
+      <ScanEntryCard
+        entry={entry}
+        itemId="item-1"
+        selected={false}
+        onSelectedChange={vi.fn()}
+        onChanged={vi.fn()}
+      />,
     );
 
     expect(screen.queryByRole('button', { name: 'Add to group' })).not.toBeInTheDocument();
@@ -1523,14 +1438,12 @@ describe('ScanEntryCard group hint', () => {
     vi.stubGlobal('fetch', fetchMock);
     const onChanged = vi.fn();
     render(
-      <MantineProvider>
-        <ScanEntryCard
-          entry={hinted}
-          selected={false}
-          onSelectedChange={vi.fn()}
-          onChanged={onChanged}
-        />
-      </MantineProvider>,
+      <ScanEntryCard
+        entry={hinted}
+        selected={false}
+        onSelectedChange={vi.fn()}
+        onChanged={onChanged}
+      />,
     );
 
     expect(screen.getByRole('checkbox', { name: 'Select scan for batch approval' })).toBeInTheDocument();
@@ -1552,14 +1465,12 @@ describe('ScanEntryCard group hint', () => {
     vi.stubGlobal('fetch', fetchMock);
     const onChanged = vi.fn();
     render(
-      <MantineProvider>
-        <ScanEntryCard
-          entry={hinted}
-          selected={false}
-          onSelectedChange={vi.fn()}
-          onChanged={onChanged}
-        />
-      </MantineProvider>,
+      <ScanEntryCard
+        entry={hinted}
+        selected={false}
+        onSelectedChange={vi.fn()}
+        onChanged={onChanged}
+      />,
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
@@ -1576,14 +1487,12 @@ describe('ScanEntryCard group hint', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
     render(
-      <MantineProvider>
-        <ScanEntryCard
-          entry={{ ...entry, status: 'flagged', direction: null, product: undefined, productId: null }}
-          selected={false}
-          onSelectedChange={vi.fn()}
-          onChanged={vi.fn()}
-        />
-      </MantineProvider>,
+      <ScanEntryCard
+        entry={{ ...entry, status: 'flagged', direction: null, product: undefined, productId: null }}
+        selected={false}
+        onSelectedChange={vi.fn()}
+        onChanged={vi.fn()}
+      />,
     );
 
     expect(screen.getByRole('button', { name: 'What is it?' })).toBeInTheDocument();
@@ -1608,14 +1517,12 @@ const errorResponse = (body: unknown, status: number) =>
 describe('ScanEntryCard unmatched stock-out', () => {
   const renderStockOut = (onChanged = vi.fn()) => {
     render(
-      <MantineProvider>
-        <ScanEntryCard
-          entry={{ ...entry, product: { id: 'product-1', name: 'Lite Pear Slices In Pear Juice', category: 'Fruit', unitOfMeasure: 'can' } }}
-          selected={false}
-          onSelectedChange={vi.fn()}
-          onChanged={onChanged}
-        />
-      </MantineProvider>,
+      <ScanEntryCard
+        entry={{ ...entry, product: { id: 'product-1', name: 'Lite Pear Slices In Pear Juice', category: 'Fruit', unitOfMeasure: 'can' } }}
+        selected={false}
+        onSelectedChange={vi.fn()}
+        onChanged={onChanged}
+      />,
     );
   };
 
@@ -1744,15 +1651,13 @@ describe('ScanEntryCard gone link target', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
     render(
-      <MantineProvider>
-        <ScanEntryCard
-          entry={entry}
-          itemId="item-1"
-          selected={false}
-          onSelectedChange={vi.fn()}
-          onChanged={vi.fn()}
-        />
-      </MantineProvider>,
+      <ScanEntryCard
+        entry={entry}
+        itemId="item-1"
+        selected={false}
+        onSelectedChange={vi.fn()}
+        onChanged={vi.fn()}
+      />,
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'More', expanded: false }));

@@ -1,5 +1,4 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import type { GroupSuggestion } from '@stockbot/shared/types';
@@ -22,11 +21,9 @@ const card: GroupSuggestion = {
 const renderInbox = (handler: (url: string, init?: RequestInit) => Response | Promise<Response>) => {
   vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => Promise.resolve(handler(String(input), init))));
   return render(
-    <MantineProvider>
-      <MemoryRouter>
-        <InboxPage />
-      </MemoryRouter>
-    </MantineProvider>,
+    <MemoryRouter>
+      <InboxPage />
+    </MemoryRouter>,
   );
 };
 

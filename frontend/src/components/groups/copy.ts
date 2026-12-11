@@ -244,6 +244,7 @@ export const matchesSearch = (group: ProductGroup, query: string) => {
 // the group payload itself only carries a name and a count.
 export interface MemberPackage {
   productId: string;
+  itemId?: string;
   name: string;
   onHand: number;
   unitOfMeasure?: string;
@@ -257,11 +258,12 @@ export interface MemberPackage {
 }
 
 export function memberPackage(
-  member: GroupMember,
+  member: Omit<GroupMember, 'itemId'> & { itemId?: string | null },
   product?: { unitOfMeasure?: string; netAmount?: number; netUnit?: string; packCount?: number; barcodes?: string[] },
 ): MemberPackage {
   return {
     productId: member.productId,
+    itemId: member.itemId ?? undefined,
     name: member.name,
     onHand: member.onHand,
     unitOfMeasure: product?.unitOfMeasure,
@@ -297,6 +299,12 @@ const pluralize = (unit: string, count: number) => {
   if (/(s|x|z|ch|sh)$/i.test(unit)) return `${unit}es`;
   return `${unit}s`;
 };
+
+/** A count of packages in its own unit, without "on hand": "2 cans", "1 carton". */
+export function countPhrase(count: number, unit: string): string {
+  const noun = unit.trim();
+  return noun === '' ? String(count) : `${count} ${pluralize(noun, count)}`;
+}
 
 export function onHandPhrase(count: number, unit: string): string {
   if (count <= 0) return unit === '' ? 'Nothing on hand' : `No ${pluralize(unit, 2)} on hand`;
@@ -347,12 +355,12 @@ function measuredOunces(members: MemberPackage[], dimension: NetDimension): Meas
 }
 
 const binPalette = [
-  'var(--mantine-color-yellow-5)',
-  'var(--mantine-color-blue-3)',
-  'var(--mantine-color-red-4)',
-  'var(--mantine-color-teal-4)',
-  'var(--mantine-color-orange-4)',
-  'var(--mantine-color-grape-3)',
+  'var(--stock-color-yellow-5)',
+  'var(--stock-color-blue-3)',
+  'var(--stock-color-red-4)',
+  'var(--stock-color-teal-4)',
+  'var(--stock-color-orange-4)',
+  'var(--stock-color-grape-3)',
 ];
 
 export function binColor(members: { productId: string }[], productId: string): string {

@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { useListView } from '../inventory/listViewContext';
+import { ProductLink } from '../inventory/ProductLink';
+import { usePaneSequence } from '../inventory/paneContext';
 import {
   ActionIcon, Alert, Anchor, Button, Group, Loader, Menu, MenuDivider, MenuItem, MenuLabel, Modal, Stack, Text, TextInput, Tooltip,
   type MenuTargetProps,
@@ -68,7 +71,7 @@ function MemberRows({
     <article key={member.productId} className={member.noRestock ? 'bin-member is-aside' : 'bin-member'}>
       <span className="bin-swatch" style={{ background: binColor(palette, member.productId) }} aria-hidden="true" />
       <div className="bin-member-copy">
-        <p className="bin-member-name">{member.name}</p>
+        <p className="bin-member-name"><ProductLink itemId={member.itemId}>{member.name}</ProductLink></p>
         {member.noRestock && <span className="bin-restock-tag">⊘ no restock</span>}
         <Text size="sm" c="dimmed">{memberLine(member)}</Text>
         {(member.barcodes ?? []).length > 0 && (
@@ -111,6 +114,7 @@ function MemberRows({
 export const GroupDetailPage = () => {
   const { id = '' } = useParams();
   const navigate = useNavigate();
+  const listView = useListView();
   const [group, setGroup] = useState<ProductGroup | null>(null);
   const [others, setOthers] = useState<ProductGroup[]>([]);
   const [details, setDetails] = useState<Record<string, Partial<ProductDetail>>>({});
@@ -162,6 +166,12 @@ export const GroupDetailPage = () => {
 
   useEffect(() => {
     void Promise.resolve().then(load);
+  }, [load]);
+
+  useEffect(() => {
+    const refresh = () => { void load(); };
+    window.addEventListener('stockbot:item-changed', refresh);
+    return () => window.removeEventListener('stockbot:item-changed', refresh);
   }, [load]);
 
   const rename = async () => {
@@ -222,13 +232,15 @@ export const GroupDetailPage = () => {
       setGroup(next);
       showUndo({
         detail: groupGoalCopy.e8(group.name),
-        onUndo: async () => {
-          if (!previous || previous.kind === 'dont_restock') {
-            await setGroupTarget(group.id, { dontRestock: true });
-          } else if (previous.kind === 'items' || previous.kind === 'months' || previous.kind === 'amount') {
-            await setGroupTarget(group.id, { kind: previous.kind, value: previous.value });
-          }
-          await load();
+        onUndo: () => {
+          void (async () => {
+            if (!previous || previous.kind === 'dont_restock') {
+              await setGroupTarget(group.id, { dontRestock: true });
+            } else {
+              await setGroupTarget(group.id, { kind: previous.kind, value: previous.value });
+            }
+            await load();
+          })();
         },
       });
     } catch (requestError) {
@@ -263,11 +275,12 @@ export const GroupDetailPage = () => {
     }
   };
 
-  if (loading) return <Loader aria-label="Loading group" />;
-
   const members: MemberPackage[] = memberOrder((group?.members ?? []).map((member) => (
     memberPackage(member, details[member.productId])
   )));
+  usePaneSequence(members.map((member) => ({ itemId: member.itemId, name: member.name })),
+    members.flatMap((member) => member.itemId ? [member.itemId] : []), !loading);
+  if (loading) return <Loader aria-label="Loading group" />;
   const resolved = group ? resolveGroupGoal(group) : null;
   const seesawGroup = group ? groupForSeesaw(group) : null;
   const shown = seesawGroup ? seesawView(seesawGroup, members, householdMonths ?? resolved?.defaultMonths, null) : null;
@@ -292,7 +305,7 @@ export const GroupDetailPage = () => {
     <Stack gap="lg" webHook="bin-page">
       <Group justify="space-between">
         <Group gap="md">
-          <Anchor webHook="history-back" to="/inventory?filter=groups">Inventory</Anchor>
+          <Anchor webHook="history-back" to={listView.rememberedUrl('/inventory?filter=groups')}>Inventory</Anchor>
           {group && (
             <Anchor webHook="history-back" to={`/groups/${group.id}/history`}>History</Anchor>
           )}

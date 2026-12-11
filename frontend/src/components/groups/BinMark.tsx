@@ -13,7 +13,7 @@ const labelSizes = (root: number, scale: number) => {
 function themePadding(): number {
   const style = getComputedStyle(document.documentElement);
   const root = parseFloat(style.fontSize) || 16;
-  const scale = parseFloat(style.getPropertyValue('--mantine-scale')) || 1;
+  const scale = parseFloat(style.getPropertyValue('--stock-scale')) || 1;
   return 0.625 * root * scale;
 }
 
@@ -41,7 +41,7 @@ function OnHandLabel({ text, percent }: { text: string; percent: number }) {
     const measure = () => {
       const padding = themePadding();
       const root = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-      const scale = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--mantine-scale')) || 1;
+      const scale = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--stock-scale')) || 1;
       const fill = well.querySelector('.bin-fill');
       const fillWidth = fill instanceof HTMLElement ? fill.getBoundingClientRect().width : 0;
       let next = placeOnHandLabel({

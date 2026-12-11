@@ -1,6 +1,5 @@
 import type { ComponentProps } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import type { GroupSuggestion, ProductGroup } from '@stockbot/shared/types';
@@ -34,24 +33,22 @@ const Pathname = () => {
 const renderSheet = (props: Partial<ComponentProps<typeof AddToGroupSheet>> = {}) => {
   const onChanged = vi.fn();
   render(
-    <MantineProvider>
-      <MemoryRouter>
-        <Pathname />
-        <Routes>
-          <Route path="/groups/:id" element={<h1>Group</h1>} />
-        </Routes>
-        <AddToGroupSheet
-          opened
-          productId="oat"
-          productName="Oat milk"
-          groups={[group(), group({ id: 'soup', name: 'Soup' })]}
-          suggestions={[suggestion()]}
-          onClose={() => {}}
-          onChanged={onChanged}
-          {...props}
-        />
-      </MemoryRouter>
-    </MantineProvider>,
+    <MemoryRouter>
+      <Pathname />
+      <Routes>
+        <Route path="/groups/:id" element={<h1>Group</h1>} />
+      </Routes>
+      <AddToGroupSheet
+        opened
+        productId="oat"
+        productName="Oat milk"
+        groups={[group(), group({ id: 'soup', name: 'Soup' })]}
+        suggestions={[suggestion()]}
+        onClose={() => {}}
+        onChanged={onChanged}
+        {...props}
+      />
+    </MemoryRouter>,
   );
   return onChanged;
 };

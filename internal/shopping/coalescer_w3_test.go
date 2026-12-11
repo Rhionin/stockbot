@@ -13,6 +13,10 @@ import (
 	"github.com/Rhionin/stockbot/internal/tenant"
 )
 
+// coalescerDrainOnlyDebounce disables the debounce timer in tests that assert one
+// coalesced Plan; Drain must run the writer without a mid-burst timer fire.
+const coalescerDrainOnlyDebounce = time.Hour
+
 // TestW3T1CoalescerOnePlanPerBurst — T1: debounced burst runs Plan once.
 func TestW3T1CoalescerOnePlanPerBurst(t *testing.T) {
 	deps := newTestStore(t)
@@ -23,7 +27,7 @@ func TestW3T1CoalescerOnePlanPerBurst(t *testing.T) {
 		planCalls.Add(1)
 		return nil, nil, nil
 	}, deps.shopping)
-	coalescer.SetDebounce(5 * time.Millisecond)
+	coalescer.SetDebounce(coalescerDrainOnlyDebounce)
 
 	keys := make([]string, 12)
 	for i := range keys {
@@ -51,7 +55,7 @@ func TestW3T2CoalescerPutAwayBurst(t *testing.T) {
 	scope := scopeOf(t, deps.db)
 	ctx := context.Background()
 	coalescer := shopping.NewListCoalescer(deps.db, deps.db, emptyPlan(), deps.shopping)
-	coalescer.SetDebounce(5 * time.Millisecond)
+	coalescer.SetDebounce(coalescerDrainOnlyDebounce)
 	for i := 0; i < 30; i++ {
 		key := shopping.ItemLineKey("item-571-p" + string(rune('a'+i%26)))
 		_ = coalescer.Enqueue(ctx, scope, shopping.CausePutAway, []string{key}, shopping.BurstMeta{N: 1, Direction: "put_away"})

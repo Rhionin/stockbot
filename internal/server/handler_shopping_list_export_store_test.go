@@ -106,8 +106,8 @@ func TestShoppingListExportInPersonStoreRepro(t *testing.T) {
 				seedMixedStoreExportFixtures(env, &recorder)
 			},
 			httpExchange: httpExchange{
-				method: http.MethodPost,
-				path:   "/api/shopping-list/export",
+				method:         http.MethodPost,
+				path:           "/api/shopping-list/export",
 				body:           `{"provider":"` + exportStoreProvider + `","useItemIds":{"item-cart":"item-cart"}}`,
 				expectedStatus: http.StatusOK,
 			},
@@ -118,7 +118,7 @@ func TestShoppingListExportInPersonStoreRepro(t *testing.T) {
 			},
 		},
 		{
-			name: "scoped in-person itemIds returns cart 422 before store_disabled",
+			name:    "scoped in-person itemIds returns cart 422 before store_disabled",
 			options: []Option{WithProviderEnv(ProviderEnv{Disabled: true})},
 			setup: func(env testEnv) {
 				seedMixedStoreExportFixtures(env, &recorder)

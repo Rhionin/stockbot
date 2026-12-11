@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ToastHost } from '@stockbot/ui/primitives';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
-import { Notifications } from '@mantine/notifications';
 import { FindItemSheet } from './FindItemSheet';
 import type { ProductSearchHit } from '@stockbot/shared/types';
 
@@ -61,15 +60,15 @@ const renderSheet = (direction: 'stock_in' | 'stock_out' = 'stock_out') => {
   const onInventoryChanged = vi.fn();
   const onClose = vi.fn();
   render(
-    <MantineProvider>
-      <Notifications />
+    <>
+      <ToastHost />
       <FindItemSheet
         opened
         direction={direction}
         onClose={onClose}
         onInventoryChanged={onInventoryChanged}
       />
-    </MantineProvider>,
+    </>,
   );
   return { onInventoryChanged, onClose };
 };

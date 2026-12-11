@@ -1,5 +1,4 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import App from './App';
@@ -45,11 +44,9 @@ const scan = (id: string, barcode: string): ScanEntry => ({
 });
 
 const renderQueue = () => render(
-  <MantineProvider>
-    <MemoryRouter>
-      <ScanQueuePage />
-    </MemoryRouter>
-  </MantineProvider>,
+  <MemoryRouter>
+    <ScanQueuePage />
+  </MemoryRouter>,
 );
 
 describe('offline surfaces', () => {
@@ -62,9 +59,7 @@ describe('offline surfaces', () => {
       return Promise.reject(new TypeError('Failed to fetch'));
     }));
     render(
-      <MantineProvider>
-        <App />
-      </MantineProvider>,
+      <App />,
     );
     expect(await screen.findByRole('heading', { name: 'Scan queue' })).toBeInTheDocument();
     expect(await screen.findByText(OFFLINE_SENTENCE)).toBeVisible();
@@ -73,9 +68,7 @@ describe('offline surfaces', () => {
 
   it('shows updating in the banner until the next success', () => {
     render(
-      <MantineProvider>
-        <ServerNoticeBanner />
-      </MantineProvider>,
+      <ServerNoticeBanner />,
     );
     act(() => {
       applyHttpResponse(503, 'updating');
@@ -89,9 +82,7 @@ describe('offline surfaces', () => {
 
   it('lets no_space replace updating and offline replace the queue sentence', () => {
     render(
-      <MantineProvider>
-        <ServerNoticeBanner text={NO_SPACE_SENTENCE} />
-      </MantineProvider>,
+      <ServerNoticeBanner text={NO_SPACE_SENTENCE} />,
     );
     act(() => {
       applyHttpResponse(503, 'updating');
@@ -112,9 +103,7 @@ describe('offline surfaces', () => {
   it('replaces the auth sentence with the busy sentence', () => {
     raiseAuthNotConfiguredBanner();
     render(
-      <MantineProvider>
-        <ServerNoticeBanner text={BUSY_SENTENCE} />
-      </MantineProvider>,
+      <ServerNoticeBanner text={BUSY_SENTENCE} />,
     );
     expect(screen.getByText("Sign-in isn't set up yet.")).toBeVisible();
     act(() => {
@@ -139,9 +128,7 @@ describe('offline surfaces', () => {
     }));
 
     render(
-      <MantineProvider>
-        <App />
-      </MantineProvider>,
+      <App />,
     );
 
     expect(await screen.findByRole('heading', { name: 'Inventory' })).toBeInTheDocument();

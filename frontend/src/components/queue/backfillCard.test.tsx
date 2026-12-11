@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ToastHost, cleanToasts } from '@stockbot/ui/primitives';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
-import { notifications, Notifications } from '@mantine/notifications';
 import { clearOfflineBanner, OFFLINE_SENTENCE, SERVER_ERROR_FALLBACK } from '@stockbot/shared/contract';
 import { ServerNoticeBanner } from '../shell/ServerNoticeBanner';
 import { ScanEntryCard } from './ScanEntryCard';
@@ -505,12 +504,12 @@ const json = (body: unknown, status = 200) =>
 
 describe('backfill card', () => {
   beforeEach(() => {
-    notifications.clean();
+    cleanToasts();
     clearOfflineBanner();
   });
 
   afterEach(() => {
-    notifications.clean();
+    cleanToasts();
     clearOfflineBanner();
     vi.unstubAllGlobals();
   });
@@ -608,8 +607,8 @@ describe('backfill card', () => {
 
     const named = row.kind === 'backfill' || row.kind === 'none' || row.kind === 'batch' || row.name.includes('own product');
     render(
-      <MantineProvider>
-        <Notifications />
+      <>
+        <ToastHost />
         <ServerNoticeBanner />
         <ScanEntryCard
           entry={entry(named)}
@@ -619,7 +618,7 @@ describe('backfill card', () => {
           onSelectedChange={vi.fn()}
           onChanged={onChanged}
         />
-      </MantineProvider>,
+      </>,
     );
 
     let refreshBefore = 0;
@@ -627,7 +626,7 @@ describe('backfill card', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
       await screen.findByRole('button', { name: 'Add it and take it out' });
       if (row.kind === 'backfill') {
-        notifications.clean();
+        cleanToasts();
         refreshBefore = onChanged.mock.calls.length;
         fireEvent.click(screen.getByRole('button', { name: 'Add it and take it out' }));
       }
@@ -722,7 +721,7 @@ describe('backfill card', () => {
         const posted = calls.filter((call) => call.url.endsWith('/commit') && call.method === 'POST');
         expect(posted).toHaveLength(1);
         expect(posted[0]?.body).toEqual({});
-        expect(document.querySelector('.restock-toast')).toBeNull();
+        expect(document.querySelector("[data-ui~='restock-toast']")).toBeNull();
         expect(screen.getByRole('article', { name: `Scan ${barcode}` })).toHaveClass('scan-entry-card--nothing');
         expect(screen.queryByRole('button', { name: 'Confirm' })).not.toBeInTheDocument();
       }
@@ -806,11 +805,11 @@ describe('backfill card', () => {
     const newerChanged = vi.fn();
     const olderChanged = vi.fn();
     render(
-      <MantineProvider>
-        <Notifications />
+      <>
+        <ToastHost />
         <ScanEntryCard entry={newer} selected={false} itemId="item-sour" onSelectedChange={vi.fn()} onChanged={newerChanged} />
         <ScanEntryCard entry={older} selected={false} itemId="item-sour" onSelectedChange={vi.fn()} onChanged={olderChanged} />
-      </MantineProvider>,
+      </>,
     );
 
     const newerCard = screen.getByRole('article', { name: 'Scan 111' });
@@ -826,7 +825,7 @@ describe('backfill card', () => {
     const inventoryReads = () => calls.filter((call) => call.method === 'GET' && call.url.startsWith('/api/inventory')).length;
     const beforeInventory = inventoryReads();
     const beforeOlder = olderChanged.mock.calls.length;
-    const latest = screen.getAllByText('Added and taken out.').at(-1)?.closest('.restock-toast');
+    const latest = screen.getAllByText('Added and taken out.').at(-1)?.closest("[data-ui~='restock-toast']");
     if (!(latest instanceof HTMLElement)) throw new Error('missing undo toast');
     fireEvent.click(within(latest).getByRole('button', { name: 'Undo' }));
     await waitFor(() => {
@@ -879,10 +878,10 @@ describe('backfill card', () => {
     }));
 
     render(
-      <MantineProvider>
-        <Notifications />
+      <>
+        <ToastHost />
         <ScanEntryCard entry={entry(false)} selected={false} onSelectedChange={vi.fn()} onChanged={vi.fn()} />
-      </MantineProvider>,
+      </>,
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
@@ -891,7 +890,7 @@ describe('backfill card', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Add as a new item' }));
     expect(await screen.findByRole('button', { name: 'Add it and take it out' })).toBeInTheDocument();
-    expect(document.querySelector('.restock-toast')).toBeNull();
+    expect(document.querySelector("[data-ui~='restock-toast']")).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Add it and take it out' }));
     await waitFor(() => {
       const details = [...document.querySelectorAll('.restock-toast-detail')].map((node) => node.textContent);
@@ -929,15 +928,15 @@ describe('backfill card', () => {
     }));
 
     render(
-      <MantineProvider>
-        <Notifications />
+      <>
+        <ToastHost />
         <ScanEntryCard
           entry={entry(true)}
           selected={false}
           onSelectedChange={vi.fn()}
           onChanged={onChanged}
         />
-      </MantineProvider>,
+      </>,
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
@@ -987,15 +986,15 @@ describe('backfill card', () => {
     }));
 
     render(
-      <MantineProvider>
-        <Notifications />
+      <>
+        <ToastHost />
         <ScanEntryCard
           entry={entry(false)}
           selected={false}
           onSelectedChange={vi.fn()}
           onChanged={vi.fn()}
         />
-      </MantineProvider>,
+      </>,
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));

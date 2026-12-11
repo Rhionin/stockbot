@@ -1,20 +1,25 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { BuildStamp } from './BuildStamp';
+import { formatCommitTime } from '../../utils/buildLabel';
 
 const jsonResponse = (body: unknown) =>
   new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
 
+const local = formatCommitTime('2026-10-01T04:32:19Z');
+
 const renderStamp = () =>
   render(
-    <MantineProvider>
-      <BuildStamp />
-    </MantineProvider>,
+    <BuildStamp />,
   );
 
 describe('BuildStamp', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-04T08:32:19Z') });
+  });
+
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 
@@ -34,10 +39,10 @@ describe('BuildStamp', () => {
     renderStamp();
 
     const note = await screen.findByRole('note', {
-      name: `Show the running commit in a quiet footer, 2026-10-01 04:32 UTC, build ${commit}`,
+      name: `Show the running commit in a quiet footer, ${local}, 3d 4h ago, build ${commit}`,
     });
     expect(note).toHaveTextContent('Show the running commit in a quiet footer');
-    expect(note).toHaveTextContent(`2026-10-01 04:32 UTC · ${commit}`);
+    expect(note).toHaveTextContent(`${local} · 3d 4h ago · ${commit}`);
   });
 
   it('shows the version on its own line', async () => {
@@ -58,10 +63,10 @@ describe('BuildStamp', () => {
     renderStamp();
 
     const note = await screen.findByRole('note', {
-      name: `Show the running commit in a quiet footer, 2026-10-01 04:32 UTC, build ${commit}, version v20261008-0123456`,
+      name: `Show the running commit in a quiet footer, ${local}, 3d 4h ago, build ${commit}, version v20261008-0123456`,
     });
     expect(note).toHaveTextContent('v20261008-0123456');
-    expect(note).toHaveTextContent(`2026-10-01 04:32 UTC · ${commit}`);
+    expect(note).toHaveTextContent(`${local} · 3d 4h ago · ${commit}`);
   });
 
   it('shows dev for a local build', async () => {

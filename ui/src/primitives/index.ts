@@ -1,4 +1,4 @@
-// React Native components that reproduce the web app's Mantine look. The web
+// React Native components that reproduce the look the web app had under Mantine. The web
 // renders them through react-native-web; Android renders them natively.
 export { ActionIcon } from './ActionIcon';
 export type { ActionIconProps } from './ActionIcon';
@@ -73,3 +73,11 @@ export { Combobox, type ComboboxOption, type ComboboxProps } from './Combobox';
 export { Fieldset, type FieldsetProps } from './Fieldset';
 export { Burger, type BurgerProps } from './Burger';
 export { Indicator, type IndicatorProps } from './Indicator';
+export {
+  cleanToasts,
+  hideToast,
+  showToast,
+  ToastHost,
+  type ToastOptions,
+  type ToastPosition,
+} from './Toast';

@@ -166,7 +166,7 @@ export function DialogFrame({
               ) : null}
             </div>
           )}
-          <div id={bodyId} data-ui={bodyWebHook ? `${kind}-body ${bodyWebHook}` : `${kind}-body`} style={{ padding: 'var(--mantine-spacing-md)', paddingTop: title || withCloseButton ? 0 : 'var(--mantine-spacing-md)' }}>
+          <div id={bodyId} data-ui={bodyWebHook ? `${kind}-body ${bodyWebHook}` : `${kind}-body`} style={{ padding: 'var(--stock-spacing-md)', paddingTop: title || withCloseButton ? 0 : 'var(--stock-spacing-md)' }}>
             {children}
           </div>
         </section>
@@ -189,9 +189,9 @@ const panel = {
   maxWidth: '100%',
   overflowY: 'auto',
   pointerEvents: 'all',
-  background: 'var(--mantine-color-body)',
-  color: 'var(--mantine-color-text)',
-  boxShadow: 'var(--mantine-shadow-xl)',
+  background: 'var(--stock-color-body)',
+  color: 'var(--stock-color-text)',
+  boxShadow: 'var(--stock-shadow-xl)',
   outline: 'none',
 } as const;
 const header = {
@@ -201,10 +201,10 @@ const header = {
   display: 'flex',
   justifyContent: 'space-between',
   alignItems: 'center',
-  minHeight: 'calc(3.75rem * var(--mantine-scale))',
-  padding: 'var(--mantine-spacing-md)',
-  paddingInlineEnd: 'calc(var(--mantine-spacing-md) - calc(0.3125rem * var(--mantine-scale)))',
-  background: 'var(--mantine-color-body)',
+  minHeight: 'calc(3.75rem * var(--stock-scale))',
+  padding: 'var(--stock-spacing-md)',
+  paddingInlineEnd: 'calc(var(--stock-spacing-md) - calc(0.3125rem * var(--stock-scale)))',
+  background: 'var(--stock-color-body)',
   borderTopLeftRadius: 'inherit',
   borderTopRightRadius: 'inherit',
 } as const;
@@ -212,8 +212,8 @@ const titleStyle = {
   margin: 0,
   padding: 0,
   // No font family: like Mantine's, the title takes the app's heading font from the global h2 rule.
-  fontWeight: 'var(--mantine-font-weight-regular)',
-  fontSize: 'var(--mantine-font-size-md)',
+  fontWeight: 'var(--stock-font-weight-regular)',
+  fontSize: 'var(--stock-font-size-md)',
   lineHeight: 1,
   color: 'inherit',
 } as const;
@@ -223,15 +223,15 @@ const closeButton = {
   justifyContent: 'center',
   position: 'relative',
   marginInlineStart: 'auto',
-  width: 'calc(1.75rem * var(--mantine-scale))',
-  height: 'calc(1.75rem * var(--mantine-scale))',
-  minWidth: 'calc(1.75rem * var(--mantine-scale))',
-  minHeight: 'calc(1.75rem * var(--mantine-scale))',
+  width: 'calc(1.75rem * var(--stock-scale))',
+  height: 'calc(1.75rem * var(--stock-scale))',
+  minWidth: 'calc(1.75rem * var(--stock-scale))',
+  minHeight: 'calc(1.75rem * var(--stock-scale))',
   padding: 0,
   border: 0,
-  borderRadius: 'var(--mantine-radius-default)',
+  borderRadius: 'var(--stock-radius-default)',
   background: 'transparent',
-  color: 'var(--mantine-color-gray-light-color)',
+  color: 'var(--stock-color-gray-light-color)',
   cursor: 'pointer',
   font: 'inherit',
 } as const;

@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OFFLINE_SENTENCE, notifyApiSuccess } from '@stockbot/shared/contract';
@@ -56,12 +55,10 @@ const shoppingEntry = (): ShoppingListEntry => ({
 
 function shell(node: ReactNode, banner = true) {
   return render(
-    <MantineProvider>
-      <MemoryRouter>
-        {banner && <ServerNoticeBanner />}
-        {node}
-      </MemoryRouter>
-    </MantineProvider>,
+    <MemoryRouter>
+      {banner && <ServerNoticeBanner />}
+      {node}
+    </MemoryRouter>,
   );
 }
 
@@ -119,14 +116,12 @@ describe('offline sentence appears once on each page', () => {
       run: async () => {
         vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
         render(
-          <MantineProvider>
-            <MemoryRouter initialEntries={['/inventory/item-1/history']}>
-              <ServerNoticeBanner />
-              <Routes>
-                <Route path="/inventory/:itemId/history" element={<HistoryPage />} />
-              </Routes>
-            </MemoryRouter>
-          </MantineProvider>,
+          <MemoryRouter initialEntries={['/inventory/item-1/history']}>
+            <ServerNoticeBanner />
+            <Routes>
+              <Route path="/inventory/:itemId/history" element={<HistoryPage />} />
+            </Routes>
+          </MemoryRouter>,
         );
         expect(await screen.findByText(OFFLINE_SENTENCE)).toBeInTheDocument();
         expectOnce();

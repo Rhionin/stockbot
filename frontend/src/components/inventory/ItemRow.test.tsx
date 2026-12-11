@@ -1,19 +1,7 @@
-/// <reference types="node" />
-import type { ReactNode } from 'react';
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { describe, expect, it, vi } from 'vitest';
-import { ItemRow } from './ItemRow';
+import { ItemRow, type ItemRowProps } from './ItemRow';
 import type { InventoryItem } from '@stockbot/shared/types';
-
-const styleDir = dirname(fileURLToPath(import.meta.url));
-const menuCss = [
-  readFileSync(join(styleDir, '../restock/restock.css'), 'utf8'),
-  readFileSync(join(styleDir, '../groups/groups.css'), 'utf8'),
-].join('\n');
 
 const inventoryItem: InventoryItem = {
   item: {
@@ -35,23 +23,8 @@ const inventoryItem: InventoryItem = {
   needsAttention: false,
 };
 
-const renderRow = (
-  item: InventoryItem = inventoryItem,
-  props: { selected?: boolean; children?: ReactNode } = {},
-) => render(
-  <MantineProvider>
-    <ItemRow
-      inventoryItem={item}
-      hand={`${item.instanceCount} ${item.item.product.unitOfMeasure}`}
-      selected={props.selected ?? false}
-      controlsId="controls-item-1"
-      onSelect={vi.fn()}
-      onAdd={vi.fn()}
-      onStartGroup={vi.fn()}
-    >
-      {props.children}
-    </ItemRow>
-  </MantineProvider>,
+const renderRow = (props: Partial<ItemRowProps> = {}) => render(
+  <ItemRow inventoryItem={inventoryItem} onOpen={vi.fn()} {...props} />,
 );
 
 const withProduct = (product: Partial<InventoryItem['item']['product']>): InventoryItem => ({
@@ -62,113 +35,142 @@ const withProduct = (product: Partial<InventoryItem['item']['product']>): Invent
   },
 });
 
+const note = () => document.querySelector('.shelf-note');
+const quantity = () => document.querySelector('.shelf-qty');
+
 describe('ItemRow', () => {
   it('colors a stocked row full and an empty row out', () => {
     const { rerender } = renderRow();
     expect(document.querySelector('.shelf-row')).toHaveAttribute('data-stock', 'full');
 
-    rerender(
-      <MantineProvider>
-        <ItemRow
-          inventoryItem={{ ...inventoryItem, instanceCount: 0 }}
-          hand="0 carton"
-          selected={false}
-          controlsId="controls-item-1"
-          onSelect={vi.fn()}
-          onAdd={vi.fn()}
-          onStartGroup={vi.fn()}
-        />
-      </MantineProvider>,
-    );
+    rerender(<ItemRow inventoryItem={{ ...inventoryItem, instanceCount: 0 }} onOpen={vi.fn()} />);
     expect(document.querySelector('.shelf-row')).toHaveAttribute('data-stock', 'out');
   });
 
-  it('names the data source in quiet text instead of a control', () => {
-    renderRow(withProduct({ externalSource: 'openfoodfacts' }));
+  it('shows the on-hand count as packages in its own unit, and Out when empty', () => {
+    const { rerender } = renderRow();
+    expect(quantity()).toHaveTextContent('3 cartons');
 
-    const source = screen.getByLabelText('Product data from Open Food Facts');
-    expect(source).toHaveTextContent('Open Food Facts');
-    expect(source.closest('.mantine-Badge-root, a, button')).toBeNull();
-    expect(screen.queryByRole('link', { name: /Open Food Facts/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Open Food Facts/i })).not.toBeInTheDocument();
+    rerender(<ItemRow inventoryItem={{ ...inventoryItem, instanceCount: 1 }} onOpen={vi.fn()} />);
+    expect(quantity()).toHaveTextContent('1 carton');
+
+    rerender(<ItemRow inventoryItem={{ ...inventoryItem, instanceCount: 0 }} onOpen={vi.fn()} />);
+    expect(quantity()).toHaveTextContent('Out');
   });
 
-  it('omits the source line when the product has no external source', () => {
+  it('omits the Open Food Facts source label', () => {
+    renderRow({ inventoryItem: withProduct({ externalSource: 'openfoodfacts' }) });
+
+    expect(screen.queryByText('Open Food Facts')).not.toBeInTheDocument();
+  });
+
+  it('keeps package size on the note line, apart from the count', () => {
+    renderRow({ inventoryItem: { ...withProduct({ unitOfMeasure: 'can', netAmount: 15, netUnit: 'oz' }), instanceCount: 2 } });
+
+    expect(note()).toHaveTextContent('15 oz can');
+    expect(quantity()).toHaveTextContent('2 cans');
+  });
+
+  it('reserves an empty note line when there is nothing to qualify the name', () => {
     renderRow();
 
-    expect(screen.queryByLabelText(/Product data from/)).not.toBeInTheDocument();
+    expect(note()).toBeInTheDocument();
+    expect(note()).toHaveTextContent('');
   });
 
-  it('shows a real category and hides missing category text', () => {
-    const { rerender } = renderRow();
-    expect(screen.getByText('Dairy')).toBeInTheDocument();
+  it('shows Not restocked as a quiet exception, ahead of the package size', () => {
+    renderRow({ inventoryItem: withProduct({ netAmount: 15, netUnit: 'oz' }), notRestocked: true });
 
-    for (const category of ['', '   ', 'undefined', 'UNDEFINED', 'null', 'Null']) {
-      rerender(
-        <MantineProvider>
-          <ItemRow
-            inventoryItem={withProduct({ category })}
-            hand="3 carton"
-            selected={false}
-            controlsId="controls-item-1"
-            onSelect={vi.fn()}
-            onAdd={vi.fn()}
-            onStartGroup={vi.fn()}
-          />
-        </MantineProvider>,
-      );
-      const shown = category.trim();
-      if (shown !== '') expect(screen.queryByText(shown)).not.toBeInTheDocument();
-      expect(screen.queryByText('Dairy')).not.toBeInTheDocument();
-      expect(screen.getByRole('heading', { name: 'Milk' })).toBeInTheDocument();
-    }
+    expect(note()).toHaveTextContent('Not restocked');
+    expect(note()).not.toHaveClass('is-warn');
   });
 
-  it('keeps instances inside the product and uses a compact disclosure', () => {
-    renderRow(inventoryItem, {
-      selected: true,
-      children: <p>Stocked in Jan 1, 2026</p>,
-    });
+  it('puts recorded expiry warnings, in words, on the note line ahead of everything else', () => {
+    renderRow({ inventoryItem: { ...inventoryItem, nearExpiryCount: 2, expiredCount: 1 }, notRestocked: true });
 
-    const article = screen.getByRole('article');
-    expect(within(article).getByText('Stocked in Jan 1, 2026')).toBeInTheDocument();
-    fireEvent.click(within(article).getByRole('button', { name: 'Actions for Milk' }));
-    const disclosure = screen.getByRole('menuitem', { name: 'Hide instances' });
-    expect(disclosure).toBeInTheDocument();
+    expect(note()).toHaveTextContent('1 expired · 2 near expiry');
+    expect(note()).toHaveClass('is-warn');
   });
 
-  it('puts the don\'t-restock hint on its own line', () => {
-    render(
-      <MantineProvider>
-        <ItemRow
-          inventoryItem={inventoryItem}
-          hand="3 carton"
-          selected={false}
-          controlsId="controls-item-1"
-          onSelect={vi.fn()}
-          onAdd={vi.fn()}
-          onStartGroup={vi.fn()}
-          onDontRestock={vi.fn()}
-          dontRestockHint="Sets this item's target to 0"
-        />
-      </MantineProvider>,
-    );
+  it('leaves category, source, history, suggestion and the actions menu out of the row', () => {
+    renderRow({ inventoryItem: withProduct({ externalSource: 'openfoodfacts' }) });
 
-    const style = document.createElement('style');
-    style.textContent = menuCss;
-    document.head.appendChild(style);
+    expect(screen.queryByText('Dairy')).not.toBeInTheDocument();
+    expect(screen.queryByText('Open Food Facts')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'History' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /suggested group/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Actions for Milk' })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button')).toHaveLength(2);
+  });
+
+  it('keeps the full name in the link label and the heading when the name is long', () => {
+    const name = 'Crushed pineapple in unsweetened pineapple juice';
+    renderRow({ inventoryItem: withProduct({ name }) });
+
+    expect(screen.getByRole('button', { name: `Details for ${name}` })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name })).toHaveAttribute('title', name);
+  });
+
+  it('spec 01: names the row Details for the product and opens the pane', () => {
+    const onOpen = vi.fn();
+    renderRow({ onOpen });
+    const opener = screen.getByRole('button', { name: 'Details for Milk' });
+    expect(opener).toHaveAttribute('aria-haspopup', 'dialog');
+    fireEvent.click(opener);
+    expect(onOpen).toHaveBeenCalledWith();
+  });
+
+  it('opens the item when the non-interactive part of its row is tapped', () => {
+    const onOpen = vi.fn();
+    renderRow({ onOpen });
+    fireEvent.click(screen.getByRole('article'));
+    expect(onOpen).toHaveBeenCalledOnce();
+  });
+
+  it('spec 03: a checkbox click does not open the pane', () => {
+    const onOpen = vi.fn();
+    const onChecked = vi.fn();
+    renderRow({ onOpen, selecting: true, checked: false, onChecked });
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select Milk' }));
+    expect(onOpen).not.toHaveBeenCalled();
+    expect(onChecked).toHaveBeenCalledWith(true);
+  });
+
+  it('spec 04: a 500ms long-press starts select mode and the following click does not open the pane', () => {
+    vi.useFakeTimers();
     try {
-      fireEvent.click(screen.getByRole('button', { name: 'Actions for Milk' }));
-      const item = screen.getByRole('menuitem', { name: /Don't restock/ });
-      const label = item.querySelector('.bin-menu-label');
-      const hint = item.querySelector('.bin-menu-hint');
-      expect(label).toHaveTextContent("Don't restock");
-      expect(hint).toHaveTextContent("Sets this item's target to 0");
-      expect(hint).not.toHaveClass('restock-quiet');
-      expect(getComputedStyle(label as Element).display).toBe('block');
-      expect(getComputedStyle(hint as Element).display).toBe('block');
+      const onOpen = vi.fn();
+      const onLongPress = vi.fn();
+      renderRow({ onOpen, onLongPress });
+      const article = screen.getByRole('article');
+      fireEvent.pointerDown(article);
+      vi.advanceTimersByTime(499);
+      expect(onLongPress).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(onLongPress).toHaveBeenCalledTimes(1);
+      fireEvent.click(within(article).getByRole('button', { name: 'Details for Milk' }));
+      expect(onOpen).not.toHaveBeenCalled();
     } finally {
-      style.remove();
+      vi.useRealTimers();
     }
+  });
+
+  it('spec D2: Enter and Space on the open control open the pane', () => {
+    const onOpen = vi.fn();
+    renderRow({ onOpen });
+    const opener = screen.getByRole('button', { name: 'Details for Milk' });
+    fireEvent.keyDown(opener, { key: 'Enter' });
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(opener, { key: ' ' });
+    expect(onOpen).toHaveBeenCalledTimes(2);
+  });
+
+  it('spec 05: in select mode a body tap toggles the checkbox and does not open the pane', () => {
+    const onOpen = vi.fn();
+    const onChecked = vi.fn();
+    renderRow({ onOpen, selecting: true, checked: false, onChecked });
+    fireEvent.click(screen.getByRole('button', { name: 'Details for Milk' }));
+    expect(onOpen).not.toHaveBeenCalled();
+    expect(onChecked).toHaveBeenCalledWith(true);
   });
 });

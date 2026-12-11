@@ -21,7 +21,7 @@ export function Drawer({
   testID,
   portalTarget,
 }: DrawerProps) {
-  const length = `calc(${DRAWER_SIZE[size] / 16}rem * var(--mantine-scale))`;
+  const length = `calc(${DRAWER_SIZE[size] / 16}rem * var(--stock-scale))`;
   const bottom = position === 'bottom';
   const innerStyle: CSSProperties = bottom
     ? { flexDirection: 'column', justifyContent: 'flex-end', alignItems: 'stretch' }

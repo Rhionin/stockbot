@@ -132,7 +132,9 @@ func TestShoppingListGroupMemberFacts664NoProviderHTTPOrStoreChecksWrite(t *test
 				env.T.Fatalf("provider HTTP calls after GET = %d, want 0", counter.n)
 			}
 			handler := stagedCartHandler(env)
-			var rows []struct{ ID string `json:"id"` }
+			var rows []struct {
+				ID string `json:"id"`
+			}
 			body := exchangeJSON(env.T, handler, http.MethodGet, "/api/shopping-list", "", http.StatusOK)
 			if err := json.Unmarshal(body, &rows); err != nil || len(rows) != 1 {
 				env.T.Fatal(err)
@@ -307,7 +309,9 @@ func TestShoppingListGroupMemberFacts664PinExistingBehavior(t *testing.T) {
 					env.T.Fatalf("swap body = %s", body)
 				}
 				after := exchangeJSON(env.T, handler, http.MethodGet, "/api/shopping-list", "", http.StatusOK)
-				var again []struct{ ItemID string `json:"itemId"` }
+				var again []struct {
+					ItemID string `json:"itemId"`
+				}
 				if err := json.Unmarshal(after, &again); err != nil || len(again) != 1 || again[0].ItemID != beforeItem {
 					env.T.Fatalf("item unchanged: %#v", again)
 				}
@@ -340,9 +344,9 @@ func TestShoppingListGroupMemberFacts664PinExistingBehavior(t *testing.T) {
 }
 
 type storeCheckRow664 struct {
-	state                                         string
-	started, finished, lease                        sql.NullString
-	checked, found                                  int
+	state                    string
+	started, finished, lease sql.NullString
+	checked, found           int
 }
 
 func seed664ProductOnlyItem(env testEnv, productID, name, itemID string) {
@@ -521,7 +525,11 @@ func assertStoreChecksUnchanged(env testEnv, beforeCount int, before storeCheckR
 }
 
 func setup664OmittedEmptyMembers(env testEnv) {
-	ids := []struct{ prod, item, name string; pack any; net bool }{
+	ids := []struct {
+		prod, item, name string
+		pack             any
+		net              bool
+	}{
 		{"prod-664-sparse", "item-664-sparse", "664 Sparse Product", nil, false},
 		{"prod-664-pack-null", "item-664-pack-null", "664 Pack Null", nil, false},
 		{"prod-664-pack-zero", "item-664-pack-zero", "664 Pack Zero", 0, false},

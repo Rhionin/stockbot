@@ -1,72 +1,49 @@
-import { memo, useRef, type ReactNode } from 'react';
-import { Badge, Checkbox, Menu, MenuDivider, MenuItem } from '@stockbot/ui/primitives';
-import { RowMenuButton } from './RowMenuButton';
-import type { GroupSuggestion, InventoryItem } from '@stockbot/shared/types';
-import { ProvenanceBadge } from '../product/ProvenanceBadge';
-import { visibleCategory } from './inventoryUtils';
+import { memo, useRef } from 'react';
+import { Checkbox } from '@stockbot/ui/primitives';
+import type { InventoryItem } from '@stockbot/shared/types';
 import { ProductPhoto } from './ProductPhoto';
+import { ProductLink } from './ProductLink';
+import { ShelfNote, ShelfQuantity } from './ShelfLine';
+import { itemNote, packageQualifier, shelfQuantity } from './shelf';
 import { stockState } from '../../stockState';
 
 export interface ItemRowProps {
   inventoryItem: InventoryItem;
-  hand: string;
-  suggestion?: GroupSuggestion | null;
-  selected: boolean;
-  controlsId: string;
-  onSelect: () => void;
-  onAdd: () => void;
-  onStartGroup: () => void;
-  onOpenSuggestion?: () => void;
+  /** Package size and unit; defaults to what the inventory read carries. */
+  qualifier?: string;
+  onOpen: () => void;
+  notRestocked?: boolean;
   selecting?: boolean;
+  highlighted?: boolean;
   checked?: boolean;
   onChecked?: (checked: boolean) => void;
   onLongPress?: () => void;
-  onViewHistory?: () => void;
-  quietLine?: string;
-  onRestockTarget?: () => void;
-  onDontRestock?: () => void;
-  dontRestockHint?: string;
-  useBroaderLabel?: string;
-  useBroaderHint?: string;
-  onUseBroader?: () => void;
-  onCategories?: () => void;
-  children?: ReactNode;
 }
-
 
 export const ItemRow = memo(({
   inventoryItem,
-  hand,
-  suggestion = null,
-  selected,
-  controlsId,
-  onSelect,
-  onAdd,
-  onStartGroup,
-  onOpenSuggestion,
+  qualifier,
+  onOpen,
+  notRestocked = false,
   selecting = false,
+  highlighted = false,
   checked = false,
   onChecked,
   onLongPress,
-  onViewHistory,
-  quietLine,
-  onRestockTarget,
-  onDontRestock,
-  dontRestockHint,
-  useBroaderLabel,
-  useBroaderHint,
-  onUseBroader,
-  onCategories,
-  children,
 }: ItemRowProps) => {
-  const { item, nearExpiryCount, expiredCount } = inventoryItem;
-  const category = visibleCategory(item.product.category);
-  const stock = stockState(inventoryItem.instanceCount);
+  const { item, nearExpiryCount, expiredCount, instanceCount } = inventoryItem;
+  const product = item.product;
+  const stock = stockState(instanceCount);
+  const note = itemNote({ nearExpiryCount, expiredCount, notRestocked, qualifier: qualifier ?? packageQualifier(product) });
   const hold = useRef<number | null>(null);
+  const longPressFired = useRef(false);
 
   const startHold = () => {
     if (!onLongPress || selecting) return;
-    hold.current = window.setTimeout(() => onLongPress(), 500);
+    hold.current = window.setTimeout(() => {
+      longPressFired.current = true;
+      onLongPress();
+    }, 500);
   };
   const clearHold = () => {
     if (hold.current !== null) {
@@ -74,15 +51,42 @@ export const ItemRow = memo(({
       hold.current = null;
     }
   };
+  const cancelHold = () => {
+    clearHold();
+    longPressFired.current = false;
+  };
+  const openFromRow = () => {
+    if (longPressFired.current) {
+      longPressFired.current = false;
+      return;
+    }
+    if (selecting) {
+      onChecked?.(!checked);
+      return;
+    }
+    onOpen();
+  };
+  const interceptLink = (event: { preventDefault: () => void }) => {
+    if (longPressFired.current || selecting) {
+      event.preventDefault();
+      openFromRow();
+    }
+  };
 
   return (
     <article
-      className="shelf-row"
+      className={highlighted ? 'shelf-row is-return' : 'shelf-row'}
+      id={`shelf-row-${item.id}`}
       data-stock={stock}
       onPointerDown={startHold}
       onPointerUp={clearHold}
       onPointerLeave={clearHold}
-      onPointerCancel={clearHold}
+      onPointerCancel={cancelHold}
+      onClick={(event) => {
+        const target = event.target;
+        if (target instanceof Element && target.closest('a, button, input, [role="button"], [role="menuitem"]')) return;
+        openFromRow();
+      }}
     >
       <div className="shelf-head">
         {selecting && (
@@ -93,69 +97,24 @@ export const ItemRow = memo(({
             stopPointerDown
           />
         )}
-        <ProductPhoto src={item.product.imageUrl} name={item.product.name} />
+        <ProductLink itemId={item.id} label={`Photo of ${item.product.name}`} onActivate={openFromRow} onClick={interceptLink}>
+          <ProductPhoto src={product.imageUrl} name={item.product.name} />
+        </ProductLink>
         <div className="shelf-copy">
-          <h2 className="shelf-name">{item.product.name}</h2>
-          {category !== null && <p className="shelf-category">{category}</p>}
-          <div className="shelf-meta">
-            <span>{hand}</span>
-            {quietLine && (
-              <span className={quietLine.startsWith('Keep') ? 'restock-quiet is-own' : 'restock-quiet'}>{quietLine}</span>
-            )}
-            {onViewHistory && (
-              <button
-                type="button"
-                className="shelf-history"
-                onPointerDown={(event) => event.stopPropagation()}
-                onClick={onViewHistory}
-              >
-                History
-              </button>
-            )}
-            {nearExpiryCount > 0 && <Badge size="sm" color="yellow">{nearExpiryCount} near expiry</Badge>}
-            {expiredCount > 0 && <Badge size="sm" color="red">{expiredCount} expired</Badge>}
-          </div>
-          <ProvenanceBadge quiet externalSource={item.product.externalSource} />
-          {suggestion && (
-            <button type="button" className="shelf-suggestion" onClick={onOpenSuggestion}>
-              {`suggested group: ${suggestion.title}`}
-            </button>
-          )}
-        </div>
-        {!selecting && (
-          <Menu
-            position="bottom-end"
-            dropdownWebHook="bin-member-menu"
-            target={(props) => <RowMenuButton {...props} aria-label={`Actions for ${item.product.name}`} />}
+          <ProductLink
+            itemId={item.id}
+            id={`shelf-open-${item.id}`}
+            className="shelf-open"
+            label={`Details for ${item.product.name}`}
+            onActivate={openFromRow}
+            onClick={interceptLink}
           >
-            {onRestockTarget && <MenuItem onPress={onRestockTarget}>Restock target…</MenuItem>}
-            {onDontRestock && (
-              <MenuItem onPress={onDontRestock}>
-                <span className="bin-menu-label">Don't restock</span>
-                {dontRestockHint && <span className="bin-menu-hint">{dontRestockHint}</span>}
-              </MenuItem>
-            )}
-            {onUseBroader && useBroaderLabel && (
-              <MenuItem onPress={onUseBroader}>
-                <span className="bin-menu-label">{useBroaderLabel}</span>
-                {useBroaderHint && <span className="bin-menu-hint">{useBroaderHint}</span>}
-              </MenuItem>
-            )}
-            {(onRestockTarget || onDontRestock) && <MenuDivider />}
-            {onCategories && <MenuItem onPress={onCategories}>Categories…</MenuItem>}
-            <MenuItem onPress={onAdd}>Add to a group…</MenuItem>
-            <MenuItem onPress={onStartGroup}>Start a group with this</MenuItem>
-            <MenuItem aria-expanded={selected} aria-controls={controlsId} onPress={onSelect}>
-              {selected ? 'Hide instances' : 'View instances'}
-            </MenuItem>
-          </Menu>
-        )}
-      </div>
-      {selected && children != null && (
-        <div id={controlsId} className="shelf-details">
-          {children}
+            <h2 className="shelf-name" title={item.product.name}>{item.product.name}</h2>
+          </ProductLink>
+          <ShelfNote note={note} />
         </div>
-      )}
+        <ShelfQuantity value={shelfQuantity(instanceCount, product.unitOfMeasure)} />
+      </div>
     </article>
   );
 });

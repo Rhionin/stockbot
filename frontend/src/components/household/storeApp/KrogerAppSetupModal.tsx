@@ -189,22 +189,6 @@ export function KrogerAppSetupModal({
     /* eslint-enable react-hooks/set-state-in-effect */
   }, [opened, householdId, householdName, initialStep, replaceMode, app.configured, app.modality]);
 
-  useEffect(() => {
-    if (!opened) return undefined;
-    const frame = requestAnimationFrame(() => {
-      document.querySelector('.store-app-setup-modal .mantine-Modal-header')?.setAttribute('role', 'group');
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [opened]);
-
-  useEffect(() => {
-    if (!closeConfirm) return undefined;
-    const frame = requestAnimationFrame(() => {
-      document.querySelector('.store-app-close-confirm-modal .mantine-Modal-header')?.setAttribute('role', 'group');
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [closeConfirm]);
-
   const focusRemovedRecovery = useCallback(() => {
     requestAnimationFrame(() => removedStartAgainRef.current?.focus());
   }, []);
@@ -230,7 +214,7 @@ export function KrogerAppSetupModal({
   useEffect(() => {
     if (!opened) return;
     if (removedNotice) return;
-    // Mantine Modal's focus trap schedules setTimeout(0) on the first tabbable (close).
+    // The shared dialog frame focuses its first tabbable (close) when it opens.
     // Run one tick later so the status line or step heading wins in jsdom and real browsers.
     const timeout = window.setTimeout(() => {
       if (status !== '' && (step === 6 || step === 7)) {

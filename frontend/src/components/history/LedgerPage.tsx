@@ -1,37 +1,26 @@
-import { useCallback, useEffect, useState } from 'react';
-import {
-  ActionIcon, Alert, Button, Collapse, Group, Loader, Menu, MenuItem, Modal, NumberInput, Stack, TextInput, Title,
-} from '@stockbot/ui/primitives';
-import { getHouseholdHistory, setMoveQuantity, undoMove } from '../../api/client';
-import { inlineFailure, pairStockInMoveId, pairUndoCopy, pairUndoHideLine, quantityLocked } from '@stockbot/shared/contract';
-import type { LedgerMove } from '@stockbot/shared/types';
+import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { Alert, Loader, Stack, TextInput, Title } from '@stockbot/ui/primitives';
+import { getHouseholdHistory } from '../../api/client';
+import { inlineFailure } from '@stockbot/shared/contract';
+import type { HistoryLedger } from '@stockbot/shared/types';
+import { Disclosure } from '../inventory/Disclosure';
 import { ProductPhoto } from '../inventory/ProductPhoto';
+import { ProductLink } from '../inventory/ProductLink';
+import { PaneContext, usePaneSequence } from '../inventory/paneContext';
+import { useRememberedHostState } from '../inventory/listViewContext';
 import {
-  deltaName, deltaText, directionWord, formatMoveClock, groupMovesByDay, ledgerEmptyCopy, quantityPrompt, undoCopy,
+  deltaName, deltaText, directionWord, formatMoveClock, groupMovesByDay, ledgerEmptyCopy,
 } from './format';
+import { useMoveCorrection } from './MoveCorrection';
 import { PulseChart, type PulseInspect } from './PulseChart';
 import '../groups/groups.css';
 import '../inventory/shelf.css';
-import { usePairHideLine } from './pairUndoPreview';
 import './history.css';
 
 type Direction = 'all' | 'in' | 'out';
 
-// The Used response is only stock-outs, so the backfill stock-in that locks
-// the matching use is loaded with the same search and no direction.
-async function readLedger(direction: Direction, query: string) {
-  const trimmed = query.trim();
-  const q = trimmed === '' ? undefined : trimmed;
-  const next = await getHouseholdHistory({
-    direction: direction === 'all' ? undefined : direction,
-    q,
-  });
-  if (direction !== 'out') return { moves: next.moves, lockMoves: next.moves, setupAt: next.setupAt };
-  const wider = await getHouseholdHistory({ q });
-  return { moves: next.moves, lockMoves: wider.moves, setupAt: next.setupAt };
-}
-
-const grow = { flex: 1 };
+// SQLite's default LOWER folds ASCII characters only.
+const foldSearch = (value: string) => value.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
 
 const filters: { id: Direction; label: string }[] = [
   { id: 'all', label: 'All' },
@@ -39,40 +28,38 @@ const filters: { id: Direction; label: string }[] = [
   { id: 'out', label: 'Used' },
 ];
 
-function KebabIcon() {
-  return (
-    <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-      <circle cx="8" cy="3.1" r="1.35" fill="currentColor" />
-      <circle cx="8" cy="8" r="1.35" fill="currentColor" />
-      <circle cx="8" cy="12.9" r="1.35" fill="currentColor" />
-    </svg>
-  );
-}
-
 export function LedgerPage() {
-  const [moves, setMoves] = useState<LedgerMove[] | null>(null);
-  const [lockMoves, setLockMoves] = useState<LedgerMove[]>([]);
-  const [setupAt, setSetupAt] = useState<string | undefined>();
+  const paneHost = useContext(PaneContext);
+  const [ledger, setLedger] = useState<HistoryLedger | null>(null);
   const [inspectedKey, setInspectedKey] = useState<string | null>(null);
-  const [direction, setDirection] = useState<Direction>('all');
-  const [query, setQuery] = useState('');
+  const [direction, setDirection] = useRememberedHostState<Direction>('ledger:direction', 'all');
+  const [query, setQuery] = useRememberedHostState<string>('ledger:query', '');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [editing, setEditing] = useState<LedgerMove | null>(null);
-  const [quantity, setQuantity] = useState('1');
-  const [undoing, setUndoing] = useState<LedgerMove | null>(null);
-  const [pending, setPending] = useState(false);
+  const [paneRevision, setPaneRevision] = useState(0);
+  const lockMoves = useMemo(() => {
+    const search = foldSearch(query.trim());
+    return (ledger?.moves ?? []).filter((move) => search === ''
+      || foldSearch(move.productName).includes(search)
+      || foldSearch(move.groupName ?? '').includes(search));
+  }, [ledger, query]);
+  const moves = ledger === null ? null : lockMoves.filter((move) => direction === 'all' || move.direction === direction);
+  const setupAt = ledger?.setupAt;
+
+  useEffect(() => {
+    const refresh = () => setPaneRevision((revision) => revision + 1);
+    window.addEventListener('stockbot:item-changed', refresh);
+    return () => window.removeEventListener('stockbot:item-changed', refresh);
+  }, []);
 
   useEffect(() => {
     let active = true;
     void Promise.resolve().then(async () => {
       if (!active) return;
       try {
-        const next = await readLedger(direction, query);
+        const next = await getHouseholdHistory();
         if (!active) return;
-        setMoves(next.moves);
-        setLockMoves(next.lockMoves);
-        setSetupAt(next.setupAt);
+        setLedger(next);
         setError('');
       } catch (requestError) {
         if (!active) return;
@@ -84,63 +71,22 @@ export function LedgerPage() {
     return () => {
       active = false;
     };
-  }, [direction, query]);
-
-  const reload = async () => {
-    const next = await readLedger(direction, query);
-    setMoves(next.moves);
-    setLockMoves(next.lockMoves);
-    setSetupAt(next.setupAt);
-  };
+  }, [paneRevision]);
 
   const onInspect = useCallback((day: PulseInspect | null) => {
     setInspectedKey(day?.key ?? null);
   }, []);
 
-  const saveQuantity = async () => {
-    if (!editing) return;
-    const next = Number(quantity);
-    if (!Number.isInteger(next) || next < 1) {
-      setError('Quantity has to be at least 1. Undo the move to remove it.');
-      return;
-    }
-    setPending(true);
-    setError('');
-    try {
-      await setMoveQuantity(editing.id, next);
-      setEditing(null);
-      await reload();
-    } catch (requestError) {
-      setError(inlineFailure(requestError, 'Unable to change that quantity.') ?? '');
-    } finally {
-      setPending(false);
-    }
-  };
-
-  const confirmUndo = async () => {
-    if (!undoing) return;
-    setPending(true);
-    setError('');
-    try {
-      await undoMove(undoing.id);
-      setUndoing(null);
-      await reload();
-    } catch (requestError) {
-      setError(inlineFailure(requestError, 'Unable to undo that move.') ?? '');
-    } finally {
-      setPending(false);
-    }
-  };
+  // An open pane and Inventory refresh from the same event; this page reloads on it too.
+  const correction = useMoveCorrection({
+    moves: lockMoves,
+    onCorrected: () => { window.dispatchEvent(new Event('stockbot:item-changed')); },
+  });
 
   const now = new Date();
   const groups = groupMovesByDay(moves ?? [], now);
-  const pair = undoing !== null && quantityLocked(undoing, lockMoves);
-  const stockInMoveId = pair && undoing !== null ? pairStockInMoveId(undoing, lockMoves) : '';
-  const hideLine = usePairHideLine(stockInMoveId);
-  const pairCopy = pair && undoing !== null
-    ? pairUndoCopy(undoing.productName, hideLine ? true : undefined)
-    : null;
-  const undo = undoing !== null && !pair ? undoCopy(undoing.direction, undoing.quantity) : null;
+  usePaneSequence(groups.flatMap((day) => day.moves.map((move) => ({ itemId: move.itemId, name: move.productName }))),
+    (ledger?.moves ?? []).map((move) => move.itemId), !loading && moves !== null);
   const showEmpty = !loading && error === '' && moves !== null && groups.length === 0;
 
   return (
@@ -168,13 +114,10 @@ export function LedgerPage() {
           ))}
         </div>
       </div>
-      {error === '' && moves !== null && moves.length > 0 && (
-        <PulseChart moves={moves} now={now} setupAt={setupAt} onInspect={onInspect} />
-      )}
       {loading && moves === null && <Loader aria-label="Loading history" />}
-      {error !== '' && editing === null && undoing === null && <Alert color="red">{error}</Alert>}
+      {error !== '' && <Alert color="red">{error}</Alert>}
       {showEmpty && <p className="ledger-empty">{ledgerEmptyCopy(direction, query)}</p>}
-      {error === '' && groups.length > 0 && (
+      {groups.length > 0 && (
         <div className="ledger-days">
           {groups.map((day) => (
             <section
@@ -188,12 +131,16 @@ export function LedgerPage() {
                   const clock = formatMoveClock(new Date(move.at), move.source);
                   const word = directionWord(move.direction);
                   return (
-                    <li key={move.id} className="ledger-move">
+                    <li key={move.id} className="ledger-move" data-openable={move.itemId ? '' : undefined} onClick={(event) => {
+                      const target = event.target;
+                      if (target instanceof Element && target.closest('a, button, input, [role="button"], [role="menuitem"]')) return;
+                      if (move.itemId) paneHost?.openItem(move.itemId);
+                    }}>
                       <span className="ledger-photo">
-                        <ProductPhoto src={move.imageUrl} name={move.productName} decorative />
+                        <ProductLink itemId={move.itemId} label={`Photo of ${move.productName}`}><ProductPhoto src={move.imageUrl} name={move.productName} decorative /></ProductLink>
                       </span>
                       <div className="ledger-copy">
-                        <p className="ledger-name">{move.productName}</p>
+                        <p className="ledger-name"><ProductLink itemId={move.itemId}>{move.productName}</ProductLink></p>
                         <p className="ledger-when">{clock}</p>
                         {move.groupName && <p className="ledger-group">{move.groupName}</p>}
                       </div>
@@ -201,23 +148,7 @@ export function LedgerPage() {
                         <span className="ledger-figure">{deltaText(move.direction, move.quantity)}</span>
                         <span className="ledger-word">{word}</span>
                       </span>
-                      <Menu
-                        position="bottom-end"
-                        target={(props) => (
-                          <ActionIcon {...props} variant="subtle" size={44} webHook="history-menu" aria-label={`Actions for ${move.productName}, ${deltaName(move.direction, move.quantity)}, ${clock}`}>
-                            <KebabIcon />
-                          </ActionIcon>
-                        )}
-                      >
-                          {!quantityLocked(move, lockMoves) && (
-                            <MenuItem onPress={() => { setQuantity(String(move.quantity)); setError(''); setEditing(move); }}>
-                              Change quantity
-                            </MenuItem>
-                          )}
-                          <MenuItem onPress={() => { setError(''); setUndoing(move); }}>
-                            {move.direction === 'in' ? 'Undo this stock in' : 'Undo this use'}
-                          </MenuItem>
-                                              </Menu>
+                      {correction.menu(move, `Actions for ${move.productName}, ${deltaName(move.direction, move.quantity)}, ${clock}`)}
                     </li>
                   );
                 })}
@@ -226,56 +157,12 @@ export function LedgerPage() {
           ))}
         </div>
       )}
-      <Modal
-        opened={editing !== null}
-        onClose={() => { if (!pending) setEditing(null); }}
-        title="Change quantity"
-      >
-        {editing && (
-          <Stack gap="sm">
-            <NumberInput
-              inputWebHook="history-quantity"
-              min={1}
-              max={999}
-              allowDecimal={false}
-              hideControls
-              clampBehavior="none"
-              label={quantityPrompt(editing.direction)}
-              value={quantity}
-              onChange={(value) => setQuantity(String(value))}
-            />
-            {error !== '' && <Alert color="red">{error}</Alert>}
-            <Button loading={pending} onPress={() => void saveQuantity()}>Save quantity</Button>
-          </Stack>
-        )}
-      </Modal>
-      <Modal
-        opened={undoing !== null}
-        onClose={() => { if (!pending) setUndoing(null); }}
-        title={pairCopy?.title ?? undo?.title ?? 'Undo this move?'}
-      >
-        {(pairCopy ?? undo) && (
-          <Stack gap="sm">
-            <p className="ledger-empty">{(pairCopy ?? undo)?.body}</p>
-            <Collapse
-              expanded={pairCopy !== null && pairCopy.hideLine !== ''}
-            >
-              {undoing !== null && pair && (
-                <p className="ledger-empty">{pairUndoHideLine(undoing.productName)}</p>
-              )}
-            </Collapse>
-            {error !== '' && <Alert color="red">{error}</Alert>}
-            <Group gap="sm" wrap="nowrap">
-              <Button variant="default" disabled={pending} style={grow} onPress={() => setUndoing(null)}>
-                {pairCopy?.cancel ?? 'Keep it'}
-              </Button>
-              <Button color="red" loading={pending} style={grow} onPress={() => void confirmUndo()}>
-                {(pairCopy ?? undo)?.confirm}
-              </Button>
-            </Group>
-          </Stack>
-        )}
-      </Modal>
+      {moves !== null && moves.length > 0 && (
+        <Disclosure title="Usage trends" summary="Stocked in and used by day" className="ledger-trends">
+          <PulseChart moves={moves} now={now} setupAt={setupAt} onInspect={onInspect} />
+        </Disclosure>
+      )}
+      {correction.dialogs}
     </Stack>
   );
 }

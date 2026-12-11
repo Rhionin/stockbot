@@ -62,7 +62,7 @@ export function Checkbox({
   }, []);
   useDomAttributes(box, { 'aria-disabled': disabled ? 'true' : undefined });
   const boxSize = theme.rem(BOX[size]);
-  const accent = theme.color('--mantine-primary-color-filled');
+  const accent = theme.color('--stock-primary-color-filled');
 
   const boxElement = (
     <Pressable
@@ -83,16 +83,16 @@ export function Checkbox({
         {
           width: boxSize,
           height: boxSize,
-          borderRadius: theme.length('--mantine-radius-default'),
+          borderRadius: theme.length('--stock-radius-default'),
           borderWidth: theme.rem(1),
           borderStyle: 'solid',
           borderColor: disabled
-            ? theme.color('--mantine-color-disabled-border')
+            ? theme.color('--stock-color-disabled-border')
             : checked
               ? accent
               : theme.override('--ui-checkbox-bd', theme.color('--ui-input-bd')),
           backgroundColor: disabled
-            ? theme.color('--mantine-color-disabled')
+            ? theme.color('--stock-color-disabled')
             : checked
               ? accent
               : theme.color('--ui-input-bg'),
@@ -101,7 +101,7 @@ export function Checkbox({
       ]}
     >
       {checked ? (
-        <CheckIcon color={disabled ? theme.color('--mantine-color-disabled-color') : theme.color('--mantine-color-white')} />
+        <CheckIcon color={disabled ? theme.color('--stock-color-disabled-color') : theme.color('--stock-color-white')} />
       ) : null}
     </Pressable>
   );
@@ -127,15 +127,15 @@ export function Checkbox({
         style={[rowBase, webStyle({ cursor: disabled ? 'not-allowed' : 'pointer' })]}
       >
         {boxElement}
-        <View style={[labelBase, { paddingLeft: theme.length('--mantine-spacing-sm') }]}>
+        <View style={[labelBase, { paddingLeft: theme.length('--stock-spacing-sm') }]}>
           <NativeText
             id={labelId}
             style={[
               labelText,
               {
-                fontSize: theme.length(`--mantine-font-size-${size}`),
+                fontSize: theme.length(`--stock-font-size-${size}`),
                 lineHeight: theme.rem(LABEL_LINE[size]),
-                color: disabled ? theme.color('--mantine-color-disabled-color') : theme.inheritedColor,
+                color: disabled ? theme.color('--stock-color-disabled-color') : theme.inheritedColor,
               },
             ]}
           >

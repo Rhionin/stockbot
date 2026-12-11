@@ -28,7 +28,7 @@ type Member struct {
 	ProductID string   `json:"productId"`
 	Name      string   `json:"name"`
 	OnHand    int      `json:"onHand"`
-	ItemID    string   `json:"-"`
+	ItemID    *string  `json:"itemId"`
 	NetBase   *float64 `json:"-"`
 	Dimension string   `json:"-"`
 	// NoRestock keeps the product in the group and in the on-hand count,
@@ -345,7 +345,11 @@ func findDeal(m Member, deals []shopping.Deal) (shopping.Deal, bool) {
 		if d.ItemID == "" {
 			continue
 		}
-		if d.ItemID == m.ItemID || d.ItemID == m.ProductID {
+		memberItemID := ""
+		if m.ItemID != nil {
+			memberItemID = *m.ItemID
+		}
+		if d.ItemID == memberItemID || d.ItemID == m.ProductID {
 			return d, true
 		}
 	}

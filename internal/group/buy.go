@@ -4,6 +4,7 @@ import (
 	"math"
 	"strconv"
 
+	"github.com/Rhionin/stockbot/internal/pace"
 	"github.com/Rhionin/stockbot/internal/product"
 )
 
@@ -23,7 +24,7 @@ type BuyTarget struct {
 	HasQuantity  bool
 }
 
-// UsageRate is a consumption rate from supply.DeriveAmount.
+// UsageRate is a consumption rate from pace.Compute.
 // ItemCount is set when the rate counts items because sizes are missing or mixed.
 type UsageRate struct {
 	PerDay    float64
@@ -83,7 +84,7 @@ func buyQuantity(target BuyTarget, members []Member, chosenID string) (int, stri
 }
 
 func buyItemWindow(target BuyTarget, members []Member, rate UsageRate) int {
-	par := roundHalfUp(rate.PerDay * float64(target.WindowMonths*30))
+	par := pace.Par(rate.PerDay, target.WindowMonths)
 	on := 0
 	for _, m := range members {
 		on += m.OnHand

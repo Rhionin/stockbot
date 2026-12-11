@@ -4,20 +4,20 @@ Read with the root `AGENTS.md`.
 
 ## UI work
 
-The existing web app in `frontend/` is the product and design source of truth. It currently uses React, Vite, and Mantine; `frontend/src/main.tsx` wraps the app in `MantineProvider`. CJ clarified the migration direction on 2026-12-02: evolve this web app incrementally from Mantine to React Native-compatible components, then derive Android from the same migrated UI. Read [ADR-004](docs/design/adr-004-web-led-react-native-migration.md) and the [readiness plan](docs/design/android-readiness-plan.md) before any web/mobile migration work.
+The existing web app in `frontend/` is the product and design source of truth. It uses React, Vite, and the shared React Native primitives in `ui/`. Mantine is gone: `frontend/src/main.tsx` loads the theme stylesheet (`ui/src/theme/theme.css`, `--stock-*` variables, edited by hand with its native twin `nativeTheme.ts` and locked by `src/sharedUi/themeContract.test.ts`) and mounts the shared `ToastHost`. CJ clarified the migration direction on 2026-12-02: evolve this web app incrementally from Mantine to React Native-compatible components, then derive Android from the same migrated UI. Read [ADR-004](docs/design/adr-004-web-led-react-native-migration.md) and the [readiness plan](docs/design/android-readiness-plan.md) before any web/mobile migration work.
 
 The separate Expo prototype that lived in `mobile/` was rejected and removed on 2026-12-03. Do not recreate it, replace web routes with an Expo app, use that prototype's appearance as the target, or rebuild the product in a new mobile application. ADR-003's mobile-replaces-`frontend/` direction and the Q10 route swap are withdrawn.
 
-For ordinary work on unmigrated screens, keep Mantine and the established web theme/layout. For explicitly scoped migration work, replace rendering incrementally inside the working web app with React Native-compatible shared components, preserving its appearance, workflows, accessibility, and regression tests. Prove the migrated UI in the web app before consuming it from an Android shell. Do not bundle a redesign or a web build/router replacement into the component migration.
+Build new UI from the shared primitives and keep the established web theme/layout; do not add Mantine components. A migration of any remaining Mantine rendering replaces it with React Native-compatible shared components inside the working web app, preserving appearance, workflows, accessibility, and regression tests. Prove the migrated UI in the web app before consuming it from an Android shell. Do not bundle a redesign or a web build/router replacement into the component migration.
 
-The shared components live in `ui/src/primitives` and `ui/src/theme` (React Native rendered on the web through react-native-web; [ADR-005](../docs/design/adr-005-react-native-primitives-shared-ui.md) records the decision and when a framework could come back). Follow [shared-ui-migration.md](docs/design/shared-ui-migration.md) to migrate a component: what moves into component styles, what stays as a `data-ui` web hook, and the parity spec to run.
+The shared components live in `ui/src/primitives` and `ui/src/theme` (React Native rendered on the web through react-native-web; [ADR-005](../docs/design/adr-005-react-native-primitives-shared-ui.md) records the decision and when a framework could come back). Follow [shared-ui-migration.md](docs/design/shared-ui-migration.md) to migrate a component: what moves into component styles, what stays as a `data-ui` web hook.
 
 Also follow the `frontend-design` skill when the work is visual: new UI, or a reshape of an existing screen. The skill is the upstream Anthropic skill, unmodified, including `LICENSE.txt`:
 
-- `.cursor/skills/frontend-design/SKILL.md`
-- `.agents/skills/frontend-design/SKILL.md` (same files, installed with `npx skills add anthropics/skills --skill frontend-design`; `skills-lock.json` records the source)
+- `.agents/skills/frontend-design/SKILL.md` (installed with `npx skills add anthropics/skills --skill frontend-design`; `skills-lock.json` records the source)
+- `.cursor/skills/frontend-design` is a symlink to it, so edit or reinstall only the `.agents/` copy.
 
-Apply that skill through the existing web design and the conventions in this file. A migration is not permission to invent a new visual direction: preserve the web app's palette, type, layout, copy, and interaction details in the replacement components. Unmigrated screens stay on Mantine; migrated components follow ADR-004's parity gates.
+Apply that skill through the existing web design and the conventions in this file. A migration is not permission to invent a new visual direction: preserve the web app's palette, type, layout, copy, and interaction details in the replacement components. 
 
 ## Running the app for Playwright MCP
 
@@ -53,4 +53,4 @@ The frontend requires Node.js 26. `frontend/.nvmrc` pins `26`. Vitest crashes un
 
 Checks from `frontend/`: `npm ci` installs dependencies, then `npm test` (`vitest --run`), `npm run lint` and `npm run typecheck`.
 
-Vitest tests must not depend on the order they run in. `vi.stubGlobal` and `vi.stubEnv` are undone after each test, and `test-setup.ts` clears Mantine's toast store, but other state you set on `window` or `navigator` stays until you restore it. After adding a test that touches shared state, run `npx vitest --run --sequence.shuffle.files --sequence.shuffle.tests` a few times. The Cursor Cloud Agent image is `.cursor/Dockerfile`, referenced by `.cursor/environment.json`.
+Vitest tests must not depend on the order they run in. `vi.stubGlobal` and `vi.stubEnv` are undone after each test, and `test-setup.ts` clears the shared toast store, but other state you set on `window` or `navigator` stays until you restore it. After adding a test that touches shared state, run `npx vitest --run --sequence.shuffle.files --sequence.shuffle.tests` a few times. The Cursor Cloud Agent image is `.cursor/Dockerfile`, referenced by `.cursor/environment.json`.

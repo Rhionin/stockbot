@@ -1,15 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { CameraScanner, type CameraScannerProps } from './CameraScanner';
 import { RESCAN_COOLDOWN_MS } from './cameraAccess';
 import type { DecodedBarcode, FrameDecoder } from './frameDecoder';
 
 function renderScanner(props: CameraScannerProps) {
   return render(
-    <MantineProvider>
-      <CameraScanner {...props} />
-    </MantineProvider>,
+    <CameraScanner {...props} />,
   );
 }
 

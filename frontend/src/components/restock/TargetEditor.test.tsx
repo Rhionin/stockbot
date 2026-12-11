@@ -1,10 +1,9 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { describe, expect, it, vi } from 'vitest';
 import type { RestockTarget } from '../../restock/types';
 import { TargetEditor } from './TargetEditor';
 
-const wrap = (ui: React.ReactNode) => render(<MantineProvider env="test">{ui}</MantineProvider>);
+const wrap = (ui: React.ReactNode) => render(ui);
 
 const monthsValue = () => screen.getByLabelText('Months');
 
@@ -28,26 +27,22 @@ describe('TargetEditor', () => {
     expect(onClose).toHaveBeenCalled();
 
     rerender(
-      <MantineProvider env="test">
-        <TargetEditor
-          opened={false}
-          title="Restock target for Synth item 27"
-          initial={{ kind: 'months', value: 7 }}
-          onClose={onClose}
-          onSave={onSave}
-        />
-      </MantineProvider>,
+      <TargetEditor
+        opened={false}
+        title="Restock target for Synth item 27"
+        initial={{ kind: 'months', value: 7 }}
+        onClose={onClose}
+        onSave={onSave}
+      />,
     );
     rerender(
-      <MantineProvider env="test">
-        <TargetEditor
-          opened
-          title="Restock target for Synth item 28"
-          initial={{ kind: 'months', value: 2 }}
-          onClose={onClose}
-          onSave={onSave}
-        />
-      </MantineProvider>,
+      <TargetEditor
+        opened
+        title="Restock target for Synth item 28"
+        initial={{ kind: 'months', value: 2 }}
+        onClose={onClose}
+        onSave={onSave}
+      />,
     );
 
     expect(screen.getByRole('heading', { name: 'Restock target for Synth item 28' })).toBeInTheDocument();
@@ -67,14 +62,10 @@ describe('TargetEditor', () => {
     expect(onClose).toHaveBeenCalled();
 
     rerender(
-      <MantineProvider env="test">
-        <TargetEditor opened={false} title="Restock target for oats" initial={initial} onClose={onClose} onSave={onSave} />
-      </MantineProvider>,
+      <TargetEditor opened={false} title="Restock target for oats" initial={initial} onClose={onClose} onSave={onSave} />,
     );
     rerender(
-      <MantineProvider env="test">
-        <TargetEditor opened title="Restock target for oats" initial={initial} onClose={onClose} onSave={onSave} />
-      </MantineProvider>,
+      <TargetEditor opened title="Restock target for oats" initial={initial} onClose={onClose} onSave={onSave} />,
     );
     expect(monthsValue()).toHaveValue('4');
   });
@@ -92,16 +83,41 @@ describe('TargetEditor', () => {
     expect(monthsValue()).toHaveValue('6');
 
     rerender(
-      <MantineProvider env="test">
-        <TargetEditor opened={false} title="Restock target" initial={initial} onClose={onClose} onSave={failing} />
-      </MantineProvider>,
+      <TargetEditor opened={false} title="Restock target" initial={initial} onClose={onClose} onSave={failing} />,
     );
     rerender(
-      <MantineProvider env="test">
-        <TargetEditor opened title="Restock target" initial={initial} onClose={onClose} onSave={failing} />
-      </MantineProvider>,
+      <TargetEditor opened title="Restock target" initial={initial} onClose={onClose} onSave={failing} />,
     );
     expect(monthsValue()).toHaveValue('3');
+  });
+
+  it('spec 729: a typed value survives when initial changes for the same product', () => {
+    const initial = { kind: 'months' as const, value: 3 };
+    const { rerender } = wrap(
+      <TargetEditor
+        opened
+        sessionId="item-rice"
+        title="Restock target"
+        initial={initial}
+        onClose={() => {}}
+        onSave={async () => {}}
+      />,
+    );
+    fireEvent.change(monthsValue(), { target: { value: '8' } });
+    expect(monthsValue()).toHaveValue('8');
+    rerender(
+      <>
+        <TargetEditor
+          opened
+          sessionId="item-rice"
+          title="Restock target"
+          initial={{ kind: 'months', value: 1 }}
+          onClose={() => {}}
+          onSave={async () => {}}
+        />
+      </>,
+    );
+    expect(monthsValue()).toHaveValue('8');
   });
 
   it('starts from defaults when no initial target is provided', () => {

@@ -54,13 +54,13 @@ export function Card({
           overflow: 'hidden',
           flexDirection: 'column',
           padding: spacing(theme, padding),
-          borderRadius: radius ? theme.length(`--mantine-radius-${radius}`) : theme.length('--mantine-radius-default'),
-          backgroundColor: theme.color(surface === 'paper' ? '--mantine-color-body' : '--ui-card-bg'),
+          borderRadius: radius ? theme.length(`--stock-radius-${radius}`) : theme.length('--stock-radius-default'),
+          backgroundColor: theme.color(surface === 'paper' ? '--stock-color-body' : '--ui-card-bg'),
         },
         withBorder
           ? { borderWidth: theme.rem(1), borderStyle: 'solid', borderColor: theme.color('--ui-paper-border') }
           : null,
-        webStyle({ color: 'var(--mantine-color-text)', zIndex: 'auto', minWidth: 'auto', flexShrink: 1, WebkitTapHighlightColor: 'transparent' }),
+        webStyle({ color: 'var(--stock-color-text)', zIndex: 'auto', minWidth: 'auto', flexShrink: 1, WebkitTapHighlightColor: 'transparent' }),
         style,
       ]}
     >

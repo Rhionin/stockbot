@@ -1,5 +1,4 @@
 import { render, screen } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AUTH_NOT_CONFIGURED_SENTENCE, notifyApiSuccess, offlineBannerActive, OFFLINE_SENTENCE, raiseOfflineBanner } from '@stockbot/shared/contract';
 import { ServerNoticeBanner } from '../shell/ServerNoticeBanner';
@@ -10,10 +9,10 @@ const jsonResponse = (body: unknown, status = 200) =>
 
 const renderPage = () =>
   render(
-    <MantineProvider>
+    <>
       <ServerNoticeBanner />
       <DiagnosticsPage />
-    </MantineProvider>,
+    </>,
   );
 
 const latency = (maxMs: number, p50Ms: number, p95Ms: number) => ({

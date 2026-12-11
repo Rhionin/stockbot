@@ -1,0 +1,15 @@
+{
+  // Expo's Metro reads tsconfig.json `paths`, so the lookups the shared folders
+  // need for bare imports live here, where only `tsc` sees them.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "moduleSuffixes": [""],
+    "paths": {
+      "@stockbot/ui/*": ["../ui/src/*"],
+      "@stockbot/shared/*": ["../shared/*"],
+      "react": ["./node_modules/@types/react"],
+      "react/*": ["./node_modules/@types/react/*"],
+      "react-native": ["./node_modules/react-native/types_generated/index.d.ts"]
+    }
+  }
+}

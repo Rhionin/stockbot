@@ -1,27 +1,20 @@
 import { render, screen } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { describe, expect, it } from 'vitest';
 import { ProvenanceBadge } from './ProvenanceBadge';
 import type { ExternalSource } from '@stockbot/shared/types';
 
 describe('ProvenanceBadge', () => {
-  it('renders openfoodfacts with mapped name and accessible name', () => {
+  it('does not render the Open Food Facts label', () => {
     render(
-      <MantineProvider>
-        <ProvenanceBadge externalSource="openfoodfacts" />
-      </MantineProvider>,
+      <ProvenanceBadge externalSource="openfoodfacts" />,
     );
 
-    const badge = screen.getByLabelText('Product data from Open Food Facts');
-    expect(badge).toBeInTheDocument();
-    expect(badge).toHaveTextContent('Open Food Facts');
+    expect(screen.queryByText('Open Food Facts')).not.toBeInTheDocument();
   });
 
   it('renders openproductsfacts with mapped name and accessible name', () => {
     render(
-      <MantineProvider>
-        <ProvenanceBadge externalSource="openproductsfacts" />
-      </MantineProvider>,
+      <ProvenanceBadge externalSource="openproductsfacts" />,
     );
 
     const badge = screen.getByLabelText('Product data from Open Products Facts');
@@ -31,9 +24,7 @@ describe('ProvenanceBadge', () => {
 
   it('renders openbeautyfacts with mapped name and accessible name', () => {
     render(
-      <MantineProvider>
-        <ProvenanceBadge externalSource="openbeautyfacts" />
-      </MantineProvider>,
+      <ProvenanceBadge externalSource="openbeautyfacts" />,
     );
 
     const badge = screen.getByLabelText('Product data from Open Beauty Facts');
@@ -43,9 +34,7 @@ describe('ProvenanceBadge', () => {
 
   it('renders openpetfoodfacts with mapped name and accessible name', () => {
     render(
-      <MantineProvider>
-        <ProvenanceBadge externalSource="openpetfoodfacts" />
-      </MantineProvider>,
+      <ProvenanceBadge externalSource="openpetfoodfacts" />,
     );
 
     const badge = screen.getByLabelText('Product data from Open Pet Food Facts');
@@ -55,14 +44,11 @@ describe('ProvenanceBadge', () => {
 
   it('renders a quiet source label that is not a control', () => {
     render(
-      <MantineProvider>
-        <ProvenanceBadge externalSource="openfoodfacts" quiet />
-      </MantineProvider>,
+      <ProvenanceBadge externalSource="openproductsfacts" quiet />,
     );
 
-    const label = screen.getByLabelText('Product data from Open Food Facts');
-    expect(label).toHaveTextContent('Open Food Facts');
-    expect(label.closest('.mantine-Badge-root')).toBeNull();
+    const label = screen.getByLabelText('Product data from Open Products Facts');
+    expect(label).toHaveTextContent('Open Products Facts');
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });

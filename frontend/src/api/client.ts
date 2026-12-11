@@ -18,7 +18,6 @@ import type {
   BuildInfo,
   GroupGoalBlocker,
   InventoryItem,
-  ItemInstance,
   ItemInstanceWithStatus,
   InGroupErrorMembers,
   LookupResult,
@@ -27,6 +26,7 @@ import type {
   ProductSearchHit,
   ProductWriteInput,
   ProductWriteResult,
+  StockInResult,
   StockOutItemResult,
   ContributionSettings,
   ScanDirection,
@@ -491,7 +491,7 @@ export function listItemInstances(itemId: string): Promise<ItemInstanceWithStatu
   return apiFetch(`/api/inventory/${itemId}/instances`);
 }
 
-export function addItemInstance(itemId: string, expiresAt?: string): Promise<ItemInstance> {
+export function addItemInstance(itemId: string, expiresAt?: string): Promise<StockInResult> {
   return apiFetch(`/api/inventory/${itemId}/instances`, {
     method: 'POST',
     body: JSON.stringify(expiresAt ? { expiresAt } : {}),

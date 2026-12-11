@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BrowserRouter, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { AppShell, Group, Title } from '@mantine/core';
+import { BrowserRouter, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { Title } from '@stockbot/ui/primitives';
+import { useHouseholdSession } from './components/auth/householdSession';
 import { HouseholdGate } from './components/auth/HouseholdGate';
 import { InviteAcceptPage } from './components/auth/InviteAcceptPage';
 import { ResetPasswordPage } from './components/auth/ResetPasswordPage';
@@ -15,6 +16,10 @@ import './components/household/kitPrint.css';
 import { ScanAlertHost } from './components/queue/ScanAlertHost';
 import { ScanQueuePage } from './components/queue/ScanQueuePage';
 import { InventoryPage } from './components/inventory/InventoryPage';
+import { PaneHost } from './components/inventory/PaneHost';
+import { ItemRedirect } from './components/inventory/ItemRedirect';
+import { ListViewProvider } from './components/inventory/ListViewProvider';
+import { useListView } from './components/inventory/listViewContext';
 import { ShoppingListPage } from './components/shopping/ShoppingListPage';
 import { DiagnosticsPage } from './components/diagnostics/DiagnosticsPage';
 import { SettingsPage } from './components/settings/SettingsPage';
@@ -38,49 +43,72 @@ function RouteTelemetry() {
   return null;
 }
 
+function InventoryNavLink() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const listView = useListView();
+  const onInventory = location.pathname === '/inventory';
+  if (onInventory) {
+    return (
+      <a
+        href="/inventory"
+        className="app-nav-link active"
+        aria-current="page"
+        onClick={(event) => {
+          event.preventDefault();
+          listView.requestReset();
+          void navigate('/inventory', { replace: true });
+        }}
+      >
+        Inventory
+      </a>
+    );
+  }
+  return <NavLink to={listView.rememberedUrl('/inventory')} className="app-nav-link">Inventory</NavLink>;
+}
+
 function SignedInApp() {
   const { pathname } = useLocation();
+  const { auth } = useHouseholdSession();
   const [credentialsRevision, setCredentialsRevision] = useState(0);
   const notifyCredentialsChanged = useCallback(() => {
     setCredentialsRevision((current) => current + 1);
   }, []);
 
   return (
+    <ListViewProvider>
     <CredentialsRevisionContext.Provider value={credentialsRevision}>
       <RouteTelemetry />
       <ScanAlertHost />
-      <AppShell
-          className="app-shell"
-          header={{ height: { base: 112, sm: 56 } }}
-          padding={{ base: 'xs', sm: 'md' }}
-        >
-          <AppShell.Header>
+      <div className="app-shell" data-ui="app-shell">
+          <header className="app-shell-header" data-ui="app-shell-header">
             <div className="app-header">
               <div className="app-header-brand">
-                <Title order={3} size="h4" className="app-header-wordmark"><img className="app-header-mark" src="/mark.svg" alt="" width={28} height={28} />{"Stockbot"}</Title>
+                <Title order={3} size="h4" webHook="app-header-wordmark"><img className="app-header-mark" src="/mark.svg" alt="" width={28} height={28} />{"Stockbot"}</Title>
                 <HouseholdSwitcher />
               </div>
-              <Group component="nav" aria-label="Sections" gap={0} wrap="nowrap" className="app-nav">
+              <nav aria-label="Sections" className="app-nav">
                 <NavLink to="/" end className="app-nav-link">Scan Queue</NavLink>
-                <NavLink to="/inventory" className="app-nav-link">Inventory</NavLink>
+                <InventoryNavLink />
                 <NavLink to="/history" className="app-nav-link">History</NavLink>
                 <NavLink to="/shopping" className="app-nav-link">Shopping List</NavLink>
-              </Group>
+              </nav>
               <div className="app-header-menu">
                 <AppMenu onCredentialsChanged={notifyCredentialsChanged} />
               </div>
             </div>
-          </AppShell.Header>
-          <AppShell.Main>
+          </header>
+          <main className="app-shell-main" data-ui="app-shell-main">
             {pathname !== '/' && <ServerNoticeBanner shell />}
             <div className="page-frame">
               <Routes>
-                <Route path="/" element={<ScanQueuePage />} />
-                <Route path="/inventory" element={<InventoryPage />} />
-                <Route path="/inventory/categories/:id" element={<CategoryPage />} />
-                <Route path="/inventory/:itemId/history" element={<HistoryPage />} />
-                <Route path="/history" element={<LedgerPage />} />
-                <Route path="/shopping" element={<ShoppingListPage />} />
+                <Route path="/" element={<PaneHost showPane><ScanQueuePage /></PaneHost>} />
+                <Route path="/inventory" element={<InventoryPage key={auth?.activeHouseholdId ?? ''} />} />
+                <Route path="/inventory/categories/:id" element={<PaneHost showPane><CategoryPage /></PaneHost>} />
+                <Route path="/inventory/:itemId/history" element={<ItemRedirect history />} />
+                <Route path="/items/:itemId" element={<ItemRedirect />} />
+                <Route path="/history" element={<PaneHost showPane><LedgerPage /></PaneHost>} />
+                <Route path="/shopping" element={<PaneHost showPane><ShoppingListPage /></PaneHost>} />
                 <Route path="/diagnostics" element={<DiagnosticsPage />} />
                 <Route path="/household" element={<HouseholdPage />} />
                 <Route path="/households" element={<HouseholdsPage />} />
@@ -89,13 +117,14 @@ function SignedInApp() {
                 <Route path="/settings/categories" element={<SuggestionsPage />} />
                 <Route path="/groups" element={<Navigate to="/inventory?filter=groups" replace />} />
                 <Route path="/groups/suggestions" element={<Navigate to="/inventory?review=1" replace />} />
-                <Route path="/groups/:id" element={<GroupDetailPage />} />
-                <Route path="/groups/:groupId/history" element={<HistoryPage />} />
+                <Route path="/groups/:id" element={<PaneHost showPane><GroupDetailPage /></PaneHost>} />
+                <Route path="/groups/:groupId/history" element={<PaneHost showPane><HistoryPage /></PaneHost>} />
               </Routes>
             </div>
-          </AppShell.Main>
-        </AppShell>
+          </main>
+        </div>
     </CredentialsRevisionContext.Provider>
+    </ListViewProvider>
   );
 }
 

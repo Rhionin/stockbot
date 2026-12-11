@@ -12,11 +12,11 @@ async function expectContrast(page: Page, selector: string) {
 
 async function setScheme(page: Page, scheme: 'light' | 'dark') {
   await page.evaluate((value) => {
-    window.localStorage.setItem('mantine-color-scheme-value', value)
-    document.documentElement.setAttribute('data-mantine-color-scheme', value)
+    window.localStorage.setItem('stockbot-color-scheme', value)
+    document.documentElement.setAttribute('data-color-scheme', value)
   }, scheme)
   await page.reload()
-  await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-mantine-color-scheme'))).toBe(scheme)
+  await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-color-scheme'))).toBe(scheme)
 }
 
 async function applySchemes(page: Page, os: 'light' | 'dark', app: 'light' | 'dark') {
@@ -93,18 +93,24 @@ test('don\'t restock removes the shopping row and keeps it off after reload', as
 
   await page.getByRole('link', { name: 'Inventory' }).click()
   const row = inventoryRow(page, productName)
-  await expect(row.getByText('2 bag', { exact: true })).toBeVisible()
+  await expect(row.getByText('2 bags', { exact: true })).toBeVisible()
   const finishOpening = page.getByRole('button', { name: 'This scan is complete' })
   if (await finishOpening.isVisible()) {
     await finishOpening.click()
     await expect(page.getByRole('alert', { name: 'Opening inventory' })).toBeHidden()
   }
 
-  await row.getByRole('button', { name: `Actions for ${productName}` }).click()
-  const hint = page.locator('.bin-menu-hint', { hasText: 'Sets this item\'s target to 0' })
-  await expect(hint).toBeVisible()
-  await expect(page.getByRole('menuitem', { name: /Don't restock/ })).toBeVisible()
-  await page.keyboard.press('Escape')
+  // Rows carry no menu: Don't restock is a target of 0, set from the item pane.
+  await expect(row.getByRole('button', { name: `Actions for ${productName}` })).toHaveCount(0)
+  await row.getByRole('link', { name: `Details for ${productName}` }).click()
+  const pane = page.getByRole('dialog', { name: productName })
+  await pane.getByRole('button', { name: /^Change (supply length|target)/ }).click()
+  const editor = page.getByRole('dialog', { name: `Restock target for ${productName}` })
+  await expect(editor.getByText('0 means don\'t restock.')).toBeVisible()
+  await editor.getByRole('button', { name: 'Cancel' }).click()
+  await expect(editor).toBeHidden()
+  await pane.getByRole('button', { name: 'Close' }).click()
+  await expect(pane).toBeHidden()
 
   await page.getByRole('link', { name: 'Scan Queue' }).click()
   await setScannerMode(page, 'stock_out')
@@ -191,14 +197,14 @@ test('restock headings follow the app theme when the OS scheme differs', async (
     await expect(restockHeading).toBeVisible()
     await expect(categoriesHeading).toBeVisible()
     await expectContrast(page, '.restock-settings h2')
-    await expectToken(restockHeading, '--mantine-color-text')
-    await expectToken(categoriesHeading, '--mantine-color-text')
+    await expectToken(restockHeading, '--stock-color-text')
+    await expectToken(categoriesHeading, '--stock-color-text')
     const link = page.locator('.restock-row .name a').first()
     await expect(link).toBeVisible()
     await expectContrast(page, '.restock-row .name a')
     const colors = await link.evaluate((el) => {
-      const scheme = document.documentElement.getAttribute('data-mantine-color-scheme')
-      const token = scheme === 'dark' ? '--mantine-color-teal-4' : '--mantine-color-teal-8'
+      const scheme = document.documentElement.getAttribute('data-color-scheme')
+      const token = scheme === 'dark' ? '--stock-color-teal-4' : '--stock-color-teal-8'
       const probe = document.createElement('span')
       probe.style.color = `var(${token})`
       document.body.appendChild(probe)
@@ -224,18 +230,18 @@ test('restock headings follow the app theme when the OS scheme differs', async (
     })
     const dialogTitle = dialog.getByRole('heading', { name: 'Stop restocking Produce?' })
     await expectContrast(page, '[role="dialog"] h2')
-    await expectToken(dialogTitle, '--mantine-color-text')
+    await expectToken(dialogTitle, '--stock-color-text')
     const stoppedAt = dialog.locator("[data-ui~='restock-stop-after']", { hasText: '0' })
     await expect(stoppedAt).toBeVisible()
     await expectContrast(page, "[data-ui~='restock-stop-after']")
-    await expectToken(stoppedAt, '--mantine-color-text')
+    await expectToken(stoppedAt, '--stock-color-text')
     await page.keyboard.press('Escape')
 
     await page.goto('/shopping')
     const cartNote = page.getByText('This forgets what was already sent and clears checked-off lines.')
     await expect(cartNote).toBeVisible()
     await expectContrast(page, "[data-ui~='cart-reset-note']")
-    await expectToken(cartNote, '--mantine-color-dimmed')
+    await expectToken(cartNote, '--stock-color-dimmed')
     await page.getByRole('button', { name: /the list$/ }).click()
     await expect(page.getByRole('heading', { name: 'Add an item' })).toBeVisible()
     await expectContrast(page, 'form h2')

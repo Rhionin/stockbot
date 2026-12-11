@@ -35,10 +35,10 @@ export function TableRow({ children }: TableSectionProps) {
 function Cell({ children, colSpan = 1, bold }: TableCellProps & { bold: boolean }) {
   const theme = useTheme();
   const { horizontal, vertical } = useContext(TableSpacingContext);
-  const fontSize = theme.length('--mantine-font-size-sm');
+  const fontSize = theme.length('--stock-font-size-sm');
   const wrap = (node: ReactNode) =>
     typeof node === 'string' || typeof node === 'number' ? (
-      <NativeText style={{ fontSize, color: theme.color('--mantine-color-text'), fontWeight: bold ? '700' : '400' }}>{node}</NativeText>
+      <NativeText style={{ fontSize, color: theme.color('--stock-color-text'), fontWeight: bold ? '700' : '400' }}>{node}</NativeText>
     ) : (
       node
     );

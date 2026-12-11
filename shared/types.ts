@@ -158,6 +158,9 @@ export interface ItemInstance {
   createdAt: string;
 }
 
+/** A manual stock-in: the new unit plus the history move to undo it. */
+export type StockInResult = ItemInstance & { moveId?: string };
+
 export type ExpiryStatus = 'ok' | 'near_expiry' | 'expired';
 
 export type ItemInstanceWithStatus = ItemInstance & { expiryStatus: ExpiryStatus };
@@ -198,12 +201,38 @@ export interface HistoryPace {
   daysBetweenUses?: number;
   daysLeft?: number;
   daysLeftKnown: boolean;
-  trend?: 'steady' | 'faster' | 'slower' | '';
+  /** Uses seen since setup. A pace is known after `usesNeeded` of them. */
+  usesSoFar?: number;
+  usesNeeded?: number;
+  /** When counting began; moves before it are starting stock and never count. */
+  trackingSince?: string;
+  /** How the pace was worked out: `windowCount` used over `windowDays` from `windowStart`. */
+  windowStart?: string;
+  windowDays?: number;
+  windowCount?: number;
   sparkline: number[];
+}
+
+export type PaceReasonKind =
+  | 'none' | 'opening' | 'dont_restock' | 'manual' | 'in_group' | 'fixed' | 'goal' | 'rate' | 'replace';
+
+/** Why an item or group is, or is not, being bought. Matches supply.Reason. */
+export interface PaceReason {
+  kind: PaceReasonKind;
+  buy: number;
+  target?: number;
+  /** What `months` lasts at the pace, before `target` rounds it up. */
+  need?: number;
+  onHand: number;
+  months?: number;
+  owed?: number;
+  groupId?: string;
+  note?: string;
 }
 
 export interface HistoryMove {
   id: string;
+  itemId: string;
   direction: 'in' | 'out';
   quantity: number;
   at: string;
@@ -212,18 +241,25 @@ export interface HistoryMove {
   productName: string;
 }
 
-export interface HistoryView {
-  kind: 'product' | 'group';
+interface HistoryViewBase {
   id: string;
   name: string;
   detail?: string;
   onHand: number;
   pace: HistoryPace;
+  /** Absent only from a server older than the unified pace. */
+  reason?: PaceReason;
   moves: HistoryMove[];
 }
 
+export type HistoryView = HistoryViewBase & (
+  | { kind: 'product'; productId: string; shelved: boolean }
+  | { kind: 'group'; productId?: never; shelved?: never }
+);
+
 export interface LedgerMove {
   id: string;
+  itemId: string;
   direction: 'in' | 'out';
   quantity: number;
   at: string;
@@ -628,6 +664,7 @@ export type SuggestionKind = 'looks_alike' | 'from_scan' | 'from_old_plan';
 
 export interface GroupMember {
   productId: string;
+  itemId: string | null;
   name: string;
   onHand: number;
   noRestock?: boolean;

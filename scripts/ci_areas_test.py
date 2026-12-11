@@ -36,6 +36,9 @@ class CiAreasTest(unittest.TestCase):
         self.assertEqual(running("eslint.config.mjs"), UNLISTED)
         self.assertEqual(running("brand-new-dir/thing.txt"), UNLISTED)
 
+    def test_android_shell_runs_only_its_own_workflow(self) -> None:
+        self.assertEqual(running("android-shell/src/App.tsx", "android-shell/package.json"), set())
+
     def test_ci_changes_run_everything(self) -> None:
         self.assertEqual(running(".github/workflows/ci.yml"), ALL)
         self.assertEqual(running("scripts/ci_areas.py"), ALL)

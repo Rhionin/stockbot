@@ -1,6 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
-import { Notifications } from '@mantine/notifications';
+import { ToastHost } from '@stockbot/ui/primitives';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { InventoryItem, OffListRow, ShoppingListEntry } from '@stockbot/shared/types';
@@ -38,12 +37,12 @@ const jsonResponse = (body: unknown, status = 200) =>
   });
 
 const renderPage = () => render(
-  <MantineProvider>
-    <Notifications />
+  <>
+    <ToastHost />
     <MemoryRouter>
       <ShoppingListPage />
     </MemoryRouter>
-  </MantineProvider>,
+  </>,
 );
 
 beforeEach(() => {
@@ -294,7 +293,7 @@ describe('ShoppingListPage', () => {
 
     const table = await screen.findByRole('table', { name: 'Shopping plan entries' });
     expect(within(table).getByText('Cut green beans')).toBeInTheDocument();
-    expect(within(table).getByText('Great Value Cut Green Beans', { selector: 'p' })).toBeInTheDocument();
+    expect(within(table).getByText('Great Value Cut Green Beans', { selector: 'p > span' })).toBeInTheDocument();
     expect(within(table).getByText('Always my favorite')).toBeInTheDocument();
     expect(within(table).getByText('This is the one with the star.')).toBeInTheDocument();
     expect(screen.queryByLabelText('Preferred brand for cut green beans')).not.toBeInTheDocument();
@@ -1146,12 +1145,12 @@ describe('ShoppingListPage', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
     render(
-      <MantineProvider>
-        <Notifications />
+      <>
+        <ToastHost />
         <MemoryRouter initialEntries={['/shopping?kroger=not_allowed']}>
           <ShoppingListPage />
         </MemoryRouter>
-      </MantineProvider>,
+      </>,
     );
     expect(await screen.findByText(krogerAppCopy.askAdminConnectFallback)).toBeInTheDocument();
   });

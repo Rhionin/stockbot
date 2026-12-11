@@ -1,8 +1,8 @@
 import type { GroupSuggestion, InventoryGroup, InventoryItem, Product, ProductGroup, ProductSummary } from '@stockbot/shared/types';
 import {
-  memberLine, memberPackage, onHandOunces, onHandPhrase, rulePillLabel, suggestionReason, type MemberPackage,
+  countPhrase, formatAmount, formatMemberSize, memberPackage, onHandOunces, suggestionReason, type MemberPackage,
 } from '../groups/copy';
-import { seesawView, stockMeter } from '../groups/seesaw';
+import { seesawView } from '../groups/seesaw';
 import { goalLabelForWarning, inventoryGroupGoalWarning, type InventoryGoalWarning } from '../groups/groupedProductGoal';
 
 export type ShelfFilter = 'all' | 'low' | 'groups' | 'ungrouped' | 'categories' | 'restock';
@@ -14,10 +14,10 @@ export interface ShelfMember extends MemberPackage {
   expiredCount: number;
 }
 
-export interface ShelfMeter {
-  now: number;
-  max: number;
+/** The reserved second line of a shelf row: an exception, or a quiet identity qualifier. */
+export interface RowNote {
   text: string;
+  warn: boolean;
 }
 
 export interface ShelfGroupRow {
@@ -27,10 +27,11 @@ export interface ShelfGroupRow {
   members: ShelfMember[];
   photoSrc?: string;
   photoName: string;
-  status: string;
-  rulePill: string | null;
-  pinLabel: string;
-  meter: ShelfMeter;
+  /** Pooled stock in its real unit ("45 oz"), or a package count when sizes don't add up. */
+  quantity: string;
+  /** True when quantity is a combined measure rather than a count of packages. */
+  pooled: boolean;
+  note: RowNote;
   goalWarning: InventoryGoalWarning | null;
 }
 
@@ -38,8 +39,8 @@ export interface ShelfItemRow {
   kind: 'item';
   id: string;
   item: InventoryItem;
-  hand: string;
-  suggestion: GroupSuggestion | null;
+  /** Package size and unit ("15 oz can"); the inventory read has no size, so it comes from the catalog. */
+  qualifier: string;
 }
 
 export type ShelfRow = ShelfGroupRow | ShelfItemRow;
@@ -90,15 +91,36 @@ export function groupsForShelf(listed: unknown, items: InventoryItem[]): Product
   return [...byId.values()];
 }
 
-export function itemHand(item: InventoryItem): string {
-  const product = item.item.product;
-  if (product.netAmount !== undefined && product.netUnit) {
-    return memberLine(memberPackage(
-      { productId: product.id, name: product.name, onHand: item.instanceCount },
-      product,
-    ));
-  }
-  return `${item.instanceCount} ${product.unitOfMeasure}`;
+/** The right-hand count on a shelf row: "2 cans", or "Out" when nothing is on hand. */
+export function shelfQuantity(count: number, unit: string | undefined): string {
+  return count <= 0 ? 'Out' : countPhrase(count, unit ?? '');
+}
+
+/** Package size and unit that tell similar products apart: "15 oz can". */
+export function packageQualifier(product: Pick<MemberPackage, 'netAmount' | 'netUnit' | 'packCount' | 'unitOfMeasure'>): string {
+  const size = formatMemberSize(product);
+  if (size === '') return '';
+  return [size, (product.unitOfMeasure ?? '').trim()].filter((part) => part !== '').join(' ');
+}
+
+export function expiryNote(nearExpiryCount: number, expiredCount: number): string {
+  const parts: string[] = [];
+  if (expiredCount > 0) parts.push(`${expiredCount} expired`);
+  if (nearExpiryCount > 0) parts.push(`${nearExpiryCount} near expiry`);
+  return parts.join(' · ');
+}
+
+// Recorded-date warnings first, then the restock exception, then the identity qualifier.
+export function itemNote(input: {
+  nearExpiryCount: number;
+  expiredCount: number;
+  notRestocked: boolean;
+  qualifier: string;
+}): RowNote {
+  const expiry = expiryNote(input.nearExpiryCount, input.expiredCount);
+  if (expiry !== '') return { text: expiry, warn: true };
+  if (input.notRestocked) return { text: 'Not restocked', warn: false };
+  return { text: input.qualifier, warn: false };
 }
 
 export function buildShelf(input: ShelfInput): ShelfRow[] {
@@ -107,13 +129,8 @@ export function buildShelf(input: ShelfInput): ShelfRow[] {
   const rows: ShelfRow[] = input.groups.map((group) => groupRow(group, input, images));
   for (const item of input.items) {
     if (grouped.has(item.item.productId)) continue;
-    rows.push({
-      kind: 'item',
-      id: item.item.id,
-      item,
-      hand: itemHand(item),
-      suggestion: input.suggestions.find((card) => card.members.some((member) => member.productId === item.item.productId)) ?? null,
-    });
+    const product = mergedProduct(item.item.product, input.catalog.find((row) => row.id === item.item.productId)) ?? item.item.product;
+    rows.push({ kind: 'item', id: item.item.id, item, qualifier: packageQualifier(product) });
   }
   rows.sort((a, b) => rowName(a).localeCompare(rowName(b)));
   return rows;
@@ -193,10 +210,11 @@ function groupRow(group: ProductGroup, input: ShelfInput, images: Map<string, st
   });
   const photo = groupPhoto(group, members, images);
   const view = seesawView(group, members, input.householdMonths, null);
-  const pinned = view.amount.pinned ? view.amount : view.time;
   const ounces = onHandOunces(members, view.dimension);
   const goalLabel = group.target && group.target.kind === 'amount' ? goalLabelForWarning(group.target) : '';
   const goalWarning = goalLabel !== '' ? inventoryGroupGoalWarning(group, goalLabel) : null;
+  const count = members.reduce((sum, member) => sum + member.onHand, 0);
+  const pooled = ounces !== null && ounces > 0;
   return {
     kind: 'group',
     id: group.id,
@@ -204,12 +222,29 @@ function groupRow(group: ProductGroup, input: ShelfInput, images: Map<string, st
     members,
     photoSrc: photo.src,
     photoName: photo.name,
-    status: view.caption !== '' ? view.caption : countLine(members),
-    rulePill: rulePill(group, members),
-    pinLabel: pinned.label,
-    meter: stockMeter(view, ounces),
+    quantity: pooled ? `${formatAmount(ounces)} ${view.dimension === 'volume' ? 'fl oz' : 'oz'}` : shelfQuantity(count, sharedUnit(members)),
+    pooled,
+    note: groupNote(group),
     goalWarning,
   };
+}
+
+// One concise blocker when the group needs attention; the explanation lives in group details.
+function groupNote(group: ProductGroup): RowNote {
+  if (!group.ruleConfirmed) return { text: 'Pick a rule', warn: false };
+  const target = group.target;
+  const blockers = target?.blockers ?? [];
+  if (target && target.kind === 'amount' && blockers.length > 0) {
+    const [only] = blockers;
+    if (target.status === 'size_missing') {
+      return { text: blockers.length === 1 && only ? `${only.name} needs a size` : `${blockers.length} products need a size`, warn: false };
+    }
+    if (target.status === 'units_mismatch') {
+      return { text: blockers.length === 1 && only ? `${only.name} is sized differently` : `${blockers.length} products are sized differently`, warn: false };
+    }
+  }
+  const products = group.members.length;
+  return { text: `Pooled group · ${products} ${products === 1 ? 'product' : 'products'}`, warn: false };
 }
 
 function groupPhoto(
@@ -228,18 +263,10 @@ function groupPhoto(
   return { name: group.name };
 }
 
-function rulePill(group: ProductGroup, members: { productId: string; name: string }[]): string | null {
-  if (!group.ruleConfirmed) return 'Pick a rule';
-  if (group.rule === 'same_as_ran_out') return null;
-  return rulePillLabel(group, members);
-}
-
-function countLine(members: MemberPackage[]): string {
-  const count = members.reduce((sum, member) => sum + member.onHand, 0);
+function sharedUnit(members: MemberPackage[]): string {
   const units = members.map((member) => (member.unitOfMeasure ?? '').trim());
   const first = units[0] ?? '';
-  const unit = units.length > 0 && units.every((value) => value === first) ? first : '';
-  return onHandPhrase(count, unit);
+  return units.length > 0 && units.every((value) => value === first) ? first : '';
 }
 
 function mergedProduct(
@@ -307,6 +334,7 @@ function groupFromSummary(summary: InventoryGroup): ProductGroup {
     dimension: summary.dimension,
     members: summary.members.map((member) => ({
       productId: member.productId,
+      itemId: member.itemId ?? null,
       name: member.name,
       onHand: member.onHand,
     })),

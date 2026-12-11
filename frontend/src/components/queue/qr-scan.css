@@ -2,10 +2,10 @@
    stops short: the mark the scanner was supposed to read. */
 
 .qr-scan {
-  --qr-ink: var(--mantine-color-text);
-  --qr-quiet: var(--mantine-color-dimmed);
-  --qr-rail: var(--mantine-color-indigo-filled);
-  --qr-paper: var(--mantine-color-body);
+  --qr-ink: var(--stock-color-text);
+  --qr-quiet: var(--stock-color-dimmed);
+  --qr-rail: var(--stock-color-indigo-filled);
+  --qr-paper: var(--stock-color-body);
   box-sizing: border-box;
   width: 100%;
   max-width: 28rem;
@@ -15,8 +15,8 @@
   row-gap: 0.7rem;
   margin: 0;
   padding: 0.8rem 0.9rem 0.85rem 0.75rem;
-  border: 1px solid var(--mantine-color-default-border);
-  border-radius: var(--mantine-radius-sm);
+  border: 1px solid var(--stock-color-default-border);
+  border-radius: var(--stock-radius-sm);
   background: var(--qr-paper);
   color: var(--qr-ink);
 }
@@ -101,7 +101,7 @@
 .qr-scan-error {
   flex-basis: 100%;
   margin: 0.15rem 0 0;
-  color: var(--mantine-color-red-filled);
+  color: var(--stock-color-red-filled);
   font-size: 0.82rem;
   line-height: 1.4;
 }

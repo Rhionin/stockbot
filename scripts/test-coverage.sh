@@ -66,6 +66,17 @@ run_cover_func_to_file() {
     go tool cover -func="$profile" >"$out" 2>&1
 }
 
+# CI's Go jobs only build and vet, so formatting is enforced here.
+check_gofmt() {
+    local unformatted
+    unformatted=$(gofmt -l "$@") || return 1
+    if [ -n "$unformatted" ]; then
+        echo "ERROR: run gofmt -w on these files:" >&2
+        echo "$unformatted" >&2
+        return 1
+    fi
+}
+
 # Show only what needs attention: failing tests and packages. Passing-package
 # lines (each lists every -coverpkg package, ~2 KB), per-package coverage and
 # module downloads are dropped; the threshold check below prints the total.
@@ -79,6 +90,8 @@ elif [ -z "${STOCKBOT_COVERAGE_SKIP_GO_TEST:-}" ]; then
     # Third-party Go under frontend/node_modules (flatted ships a Go port) is not
     # stockbot code. Leaving it in ./... drops the baseline whenever node_modules exists.
     mapfile -t PKGS < <(go list ./... | grep -v '/node_modules/')
+    mapfile -t PKG_DIRS < <(go list -f '{{.Dir}}' "${PKGS[@]}")
+    check_gofmt "${PKG_DIRS[@]}" || exit 1
     COVERPKG=$(IFS=,; echo "${PKGS[*]}")
     # -race and -shuffle=on catch data races and order-dependent tests on the
     # pull request that adds them. A failing package prints "-test.shuffle <seed>";

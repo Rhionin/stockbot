@@ -7,6 +7,8 @@ This file holds the agent instructions every task needs, for every harness; `CLA
 
 Put new guidance in the narrowest of these files that covers it, not in harness-specific files.
 
+After resolving merge conflicts, diff each conflicted file against master and list in the PR body every master line you dropped, with the reason.
+
 ## Models
 
 Never use fast mode at any time, including urgent or verification work: no `-fast` model slugs, no `fast: "true"`, no Claude Code `/fast`. Cursor's per-role model routing (pstack) lives in `.cursor/rules/pstack-models.mdc`.

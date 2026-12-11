@@ -38,11 +38,11 @@ async function createProduct(
 
 async function setScheme(page: Page, scheme: 'light' | 'dark') {
   await page.evaluate((value) => {
-    window.localStorage.setItem('mantine-color-scheme-value', value)
-    document.documentElement.setAttribute('data-mantine-color-scheme', value)
+    window.localStorage.setItem('stockbot-color-scheme', value)
+    document.documentElement.setAttribute('data-color-scheme', value)
   }, scheme)
   await page.reload()
-  await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-mantine-color-scheme'))).toBe(scheme)
+  await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-color-scheme'))).toBe(scheme)
 }
 
 test.afterEach(async ({ request }) => {

@@ -23,5 +23,5 @@ export function loaderPixels(theme: Theme, size: SizeKey | number): number {
 export function loaderColor(theme: Theme, props: Pick<LoaderProps, 'color' | 'colorVar' | 'ink'>): string {
   if (props.ink) return props.ink;
   if (props.colorVar) return theme.color(props.colorVar);
-  return theme.color(props.color ? `--mantine-color-${props.color}-filled` : '--mantine-primary-color-filled');
+  return theme.color(props.color ? `--stock-color-${props.color}-filled` : '--stock-primary-color-filled');
 }

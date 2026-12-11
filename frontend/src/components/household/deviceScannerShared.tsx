@@ -1,7 +1,6 @@
 import { useCallback, useState } from 'react';
-import { Button, Group, Modal, Radio, RadioGroup, Stack, Text, TextInput } from '@stockbot/ui/primitives';
+import { Button, Group, Modal, Radio, RadioGroup, showToast, Stack, Text, TextInput } from '@stockbot/ui/primitives';
 import { deviceTouchTarget } from './touchTarget';
-import { notifications } from '@mantine/notifications';
 import {
   deviceKindLabel,
   disconnectHubConfirm,
@@ -269,7 +268,7 @@ export function DeviceScannerList({
               const name = displayName(disconnecting);
               void revokeDevice(disconnecting.id).then(() => {
                 setDisconnecting(null);
-                notifications.show({ message: disconnectedHubNotice(name), color: 'teal' });
+                showToast({ message: disconnectedHubNotice(name), color: 'teal' });
                 onReload();
               });
             }}

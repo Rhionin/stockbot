@@ -58,7 +58,7 @@ export function Tooltip({ label, children, multiline = false, maxWidth, withArro
           data-ui="tooltip"
           style={{
             ...bubbleStyle,
-            ...(multiline ? { whiteSpace: 'normal', maxWidth: maxWidth ? `calc(${maxWidth / 16}rem * var(--mantine-scale))` : undefined } : { whiteSpace: 'nowrap' }),
+            ...(multiline ? { whiteSpace: 'normal', maxWidth: maxWidth ? `calc(${maxWidth / 16}rem * var(--stock-scale))` : undefined } : { whiteSpace: 'nowrap' }),
             ...(shown ? place : { visibility: 'hidden', left: -9999, top: -9999 }),
           }}
         >
@@ -75,12 +75,12 @@ const bubbleStyle: CSSProperties = {
   position: 'fixed',
   zIndex: 300,
   pointerEvents: 'none',
-  padding: 'calc(0.3125rem * var(--mantine-scale)) var(--mantine-spacing-xs)',
-  borderRadius: 'var(--mantine-radius-default)',
+  padding: 'calc(0.3125rem * var(--stock-scale)) var(--stock-spacing-xs)',
+  borderRadius: 'var(--stock-radius-default)',
   background: 'var(--ui-tooltip-bg)',
   color: 'var(--ui-tooltip-color)',
-  fontSize: 'var(--mantine-font-size-sm)',
-  lineHeight: 'var(--mantine-line-height-sm)',
+  fontSize: 'var(--stock-font-size-sm)',
+  lineHeight: 'var(--stock-line-height-sm)',
 };
 const arrowStyle: CSSProperties = {
   position: 'absolute',

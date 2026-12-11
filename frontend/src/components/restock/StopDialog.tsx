@@ -29,7 +29,7 @@ export function StopDialog({
               {preview.stop.map((line) => (
                 <Group key={line.itemId} justify="space-between" wrap="nowrap" style={stopLine}>
                   <Text size="sm" fw={600}>{line.name}</Text>
-                  <Text size="sm" c="dimmed">{line.before} → <Text span fw={700} webHook="restock-stop-after" style={{ color: theme.color('--mantine-color-text') }}>{line.after}</Text></Text>
+                  <Text size="sm" c="dimmed">{line.before} → <Text span fw={700} webHook="restock-stop-after" style={{ color: theme.color('--stock-color-text') }}>{line.after}</Text></Text>
                 </Group>
               ))}
             </View>

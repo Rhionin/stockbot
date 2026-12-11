@@ -1,11 +1,10 @@
 import type { ReactElement } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { describe, expect, it, vi } from 'vitest';
 import { ZERO_FOR_TRIP_DONT_RESTOCK_ERROR, ZERO_FOR_TRIP_NUDGE_OFFLINE } from '@stockbot/shared/zeroForTripCopy';
 import { ZeroForTripNudge } from './ZeroForTripNudge';
 
-const renderNudge = (ui: ReactElement) => render(<MantineProvider>{ui}</MantineProvider>);
+const renderNudge = (ui: ReactElement) => render(ui);
 
 describe('ZeroForTripNudge', () => {
   it('calls Dont restock on tap', () => {
@@ -28,7 +27,7 @@ describe('ZeroForTripNudge', () => {
     expect(button).toBeDisabled();
     // The spinner takes the label's place inside a button with a fixed minimum width.
     expect(button.querySelector("[data-ui~='zero-for-trip-nudge-spinner']")).toBeTruthy();
-    expect(button.style.minWidth).toBe('calc(7.5rem * var(--mantine-scale))');
+    expect(button.style.minWidth).toBe('calc(7.5rem * var(--stock-scale))');
   });
 
   it('shows offline copy without the app name', () => {
@@ -48,9 +47,7 @@ describe('ZeroForTripNudge', () => {
     );
     expect(screen.getByRole('alert')).toHaveTextContent(ZERO_FOR_TRIP_DONT_RESTOCK_ERROR);
     rerender(
-      <MantineProvider>
-        <ZeroForTripNudge line={{ productName: 'Milk' }} onDontRestock={vi.fn()} />
-      </MantineProvider>,
+      <ZeroForTripNudge line={{ productName: 'Milk' }} onDontRestock={vi.fn()} />,
     );
     expect(screen.getByRole('button', { name: "Don't restock Milk" })).toBeEnabled();
   });

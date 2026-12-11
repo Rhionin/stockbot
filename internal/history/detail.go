@@ -7,17 +7,22 @@ import (
 	"strings"
 
 	"github.com/Rhionin/stockbot/internal/product"
+	"github.com/Rhionin/stockbot/internal/supply"
 )
 
 // View is the history screen for one product or one group.
 type View struct {
-	Kind   string `json:"kind"`
-	ID     string `json:"id"`
-	Name   string `json:"name"`
-	Detail string `json:"detail,omitempty"`
-	OnHand int    `json:"onHand"`
-	Pace   Pace   `json:"pace"`
-	Moves  []Move `json:"moves"`
+	Kind      string `json:"kind"`
+	ID        string `json:"id"`
+	ProductID string `json:"productId,omitempty"`
+	Name      string `json:"name"`
+	Detail    string `json:"detail,omitempty"`
+	OnHand    int    `json:"onHand"`
+	Shelved   *bool  `json:"shelved,omitempty"`
+	Pace      Pace   `json:"pace"`
+	// Reason is why this item or group is, or is not, being bought.
+	Reason supply.Reason `json:"reason"`
+	Moves  []Move        `json:"moves"`
 }
 
 // Move is one stock in or stock out on the trail.
@@ -29,6 +34,7 @@ type Move struct {
 	Source      string `json:"source"`
 	ProductID   string `json:"productId"`
 	ProductName string `json:"productName"`
+	ItemID      string `json:"itemId"`
 }
 
 // InputError is a quantity the household cannot save.

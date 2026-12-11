@@ -22,9 +22,9 @@ export function Table({ children, horizontalSpacing = 'xs', verticalSpacing = 7,
           width: '100%',
           borderCollapse: 'collapse',
           captionSide: 'bottom',
-          lineHeight: 'var(--mantine-line-height)',
-          fontSize: theme.length('--mantine-font-size-sm') as unknown as string,
-          color: 'var(--mantine-color-text)',
+          lineHeight: 'var(--stock-line-height)',
+          fontSize: theme.length('--stock-font-size-sm') as unknown as string,
+          color: 'var(--stock-color-text)',
         }}
       >
         {children}

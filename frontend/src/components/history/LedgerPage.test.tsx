@@ -1,5 +1,4 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nth } from '@stockbot/shared/indexed';
@@ -13,6 +12,7 @@ const yesterdayAt = new Date(2026, 9, 13, 18, 42, 0);
 const moves: LedgerMove[] = [
   {
     id: 'move-milk',
+    itemId: 'item-milk',
     direction: 'in',
     quantity: 2,
     at: todayAt.toISOString(),
@@ -23,6 +23,7 @@ const moves: LedgerMove[] = [
   },
   {
     id: 'move-oats',
+    itemId: 'item-oats',
     direction: 'in',
     quantity: 4,
     at: earlierAt.toISOString(),
@@ -32,6 +33,7 @@ const moves: LedgerMove[] = [
   },
   {
     id: 'move-peas',
+    itemId: 'item-peas',
     direction: 'out',
     quantity: 1,
     at: yesterdayAt.toISOString(),
@@ -70,11 +72,9 @@ const filtered = (filter?: { direction?: string; q?: string }): HistoryLedger =>
 };
 
 const renderLedger = () => render(
-  <MantineProvider env="test">
-    <MemoryRouter>
-      <LedgerPage />
-    </MemoryRouter>
-  </MantineProvider>,
+  <MemoryRouter>
+    <LedgerPage />
+  </MemoryRouter>,
 );
 
 describe('LedgerPage', () => {
@@ -115,7 +115,7 @@ describe('LedgerPage', () => {
     expect(yesterdayRow).toHaveTextContent('Legumes');
     expect(yesterdayRow).toHaveTextContent('Used');
     expect(yesterdayRow).toHaveTextContent('−1');
-    expect(getHouseholdHistory).toHaveBeenCalledWith({ direction: undefined, q: undefined });
+    expect(getHouseholdHistory).toHaveBeenCalledWith();
   });
 
   it('filters by direction and by a product or group name', async () => {
@@ -125,7 +125,7 @@ describe('LedgerPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Used' }));
     await waitFor(() => expect(screen.queryByText('Milk')).not.toBeInTheDocument());
     expect(screen.getByText('Chickpeas')).toBeInTheDocument();
-    expect(getHouseholdHistory).toHaveBeenCalledWith({ direction: 'out', q: undefined });
+    expect(getHouseholdHistory).toHaveBeenCalledTimes(1);
 
     fireEvent.click(screen.getByRole('button', { name: 'All' }));
     fireEvent.change(screen.getByRole('textbox', { name: 'Search products or groups' }), {
@@ -133,7 +133,7 @@ describe('LedgerPage', () => {
     });
     await waitFor(() => expect(screen.queryByText('Oats')).not.toBeInTheDocument());
     expect(screen.getByText('Chickpeas')).toBeInTheDocument();
-    expect(getHouseholdHistory).toHaveBeenCalledWith({ direction: undefined, q: 'legume' });
+    expect(getHouseholdHistory).toHaveBeenCalledTimes(1);
 
     fireEvent.change(screen.getByRole('textbox', { name: 'Search products or groups' }), {
       target: { value: 'oat' },
@@ -194,6 +194,10 @@ describe('LedgerPage', () => {
     });
     renderLedger();
 
+    const trends = await screen.findByRole('button', { name: /^Usage trends/ });
+    expect(trends).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('img', { name: /Last 30 days/ })).not.toBeInTheDocument();
+    fireEvent.click(trends);
     const chart = await screen.findByRole('img', { name: 'Last 30 days. 6 units stocked in. 1 unit used.' });
     expect(chart.querySelectorAll('.pulse-hump')).toHaveLength(2);
     expect(screen.getByRole('button', { name: '30 days' })).toHaveAttribute('aria-pressed', 'true');
@@ -234,6 +238,7 @@ describe('LedgerPage', () => {
     });
     renderLedger();
 
+    fireEvent.click(await screen.findByRole('button', { name: /^Usage trends/ }));
     expect(await screen.findByRole('img', { name: `Since ${since}. 6 units stocked in. 1 unit used.` })).toBeInTheDocument();
     expect(screen.getByText('The opening stock in is where this chart starts.')).toBeInTheDocument();
     expect(screen.getByText('6 stocked in')).toBeInTheDocument();
@@ -252,6 +257,7 @@ describe('LedgerPage', () => {
     Element.prototype.scrollIntoView = scroll;
     renderLedger();
 
+    fireEvent.click(await screen.findByRole('button', { name: /^Usage trends/ }));
     await screen.findByRole('img', { name: /Last 30 days/ });
     const hit = document.querySelector('.pulse-hit');
     if (!(hit instanceof HTMLElement)) throw new Error('chart hit target missing');
@@ -410,5 +416,14 @@ describe('LedgerPage', () => {
     expect(screen.queryByText(/No stock moves yet/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Loading history')).not.toBeInTheDocument();
     expect(previewUndo).not.toHaveBeenCalled();
+  });
+
+  it('keeps the loaded ledger visible when a refresh fails', async () => {
+    renderLedger();
+    await screen.findByText('Chickpeas');
+    getHouseholdHistory.mockRejectedValue(new Error('Unable to load history.'));
+    window.dispatchEvent(new Event('stockbot:item-changed'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Unable to load history.');
+    expect(screen.getByText('Chickpeas')).toBeInTheDocument();
   });
 });

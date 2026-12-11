@@ -1,5 +1,4 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AuthSession } from '@stockbot/shared/contract';
@@ -17,22 +16,20 @@ const renderMenu = (suggestions: { id: string }[] = []) => {
     return Promise.reject(new Error(`Unexpected request: ${url}`));
   }));
   return render(
-    <MantineProvider env="test">
-      <HouseholdSessionContext.Provider value={{
-        required: false,
-        logout: () => undefined,
-        auth: accountSession(),
-        replaceAuth: () => undefined,
-      }}>
-        <MemoryRouter initialEntries={['/shopping']}>
-          <Routes>
-            <Route path="/shopping" element={<AppMenu onCredentialsChanged={() => undefined} />} />
-            <Route path="/diagnostics" element={<h1>Diagnostics</h1>} />
-            <Route path="/inventory" element={<h1>Inventory</h1>} />
-          </Routes>
-        </MemoryRouter>
-      </HouseholdSessionContext.Provider>
-    </MantineProvider>,
+    <HouseholdSessionContext.Provider value={{
+      required: false,
+      logout: () => undefined,
+      auth: accountSession(),
+      replaceAuth: () => undefined,
+    }}>
+      <MemoryRouter initialEntries={['/shopping']}>
+        <Routes>
+          <Route path="/shopping" element={<AppMenu onCredentialsChanged={() => undefined} />} />
+          <Route path="/diagnostics" element={<h1>Diagnostics</h1>} />
+          <Route path="/inventory" element={<h1>Inventory</h1>} />
+        </Routes>
+      </MemoryRouter>
+    </HouseholdSessionContext.Provider>,
   );
 };
 

@@ -62,9 +62,9 @@ export function Alert({
       })}
       style={[
         {
-          paddingVertical: spacing(theme, py) ?? theme.length('--mantine-spacing-md'),
-          paddingHorizontal: spacing(theme, px) ?? theme.length('--mantine-spacing-md'),
-          borderRadius: theme.length('--mantine-radius-default'),
+          paddingVertical: spacing(theme, py) ?? theme.length('--stock-spacing-md'),
+          paddingHorizontal: spacing(theme, px) ?? theme.length('--stock-spacing-md'),
+          borderRadius: theme.length('--stock-radius-default'),
           overflow: 'hidden',
           backgroundColor: colors.background,
           borderWidth: theme.rem(1),
@@ -78,9 +78,9 @@ export function Alert({
     >
       <View style={{ flexDirection: 'row' }}>
         {icon ? (
-          <View style={[iconSlot, { width: theme.rem(20), height: theme.rem(20), marginRight: theme.length('--mantine-spacing-md'), marginTop: theme.rem(1) }]}>{icon}</View>
+          <View style={[iconSlot, { width: theme.rem(20), height: theme.rem(20), marginRight: theme.length('--stock-spacing-md'), marginTop: theme.rem(1) }]}>{icon}</View>
         ) : null}
-        <View style={{ flex: 1, flexDirection: 'column', gap: theme.length('--mantine-spacing-xs') }}>
+        <View style={{ flex: 1, flexDirection: 'column', gap: theme.length('--stock-spacing-xs') }}>
           {title ? (
             <View style={titleRow}>
               <NativeText
@@ -89,8 +89,8 @@ export function Alert({
                   titleLabel,
                   {
                     color: colors.color,
-                    fontSize: theme.length('--mantine-font-size-sm'),
-                    fontWeight: String(theme.number('--mantine-font-weight-bold')) as TextStyle['fontWeight'],
+                    fontSize: theme.length('--stock-font-size-sm'),
+                    fontWeight: String(theme.number('--stock-font-weight-bold')) as TextStyle['fontWeight'],
                   },
                 ]}
               >
@@ -107,13 +107,13 @@ export function Alert({
                   webStyle({
                     display: 'block',
                     textOverflow: 'ellipsis',
-                    fontSize: theme.length('--mantine-font-size-sm'),
+                    fontSize: theme.length('--stock-font-size-sm'),
                     color: messageColor,
                   }),
                 ]}
               >
                 {typeof children === 'string' ? (
-                  <NativeText style={[inheritedText, { color: messageColor, fontSize: theme.length('--mantine-font-size-sm') }]}>{children}</NativeText>
+                  <NativeText style={[inheritedText, { color: messageColor, fontSize: theme.length('--stock-font-size-sm') }]}>{children}</NativeText>
                 ) : children}
               </View>
             </InheritedColorProvider>

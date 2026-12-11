@@ -1,5 +1,4 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MantineProvider } from '@mantine/core';
 import { describe, expect, it, vi } from 'vitest';
 import type { ProductGroup } from '@stockbot/shared/types';
 import { GroupGoalEditor } from './GroupGoalEditor';
@@ -13,8 +12,8 @@ const juiceGroup: ProductGroup = {
   rule: 'same_as_ran_out',
   ruleConfirmed: true,
   members: [
-    { productId: 'apple', name: 'Apple juice 64 fl oz', onHand: 1, sizeKind: 'volume', size: { amount: 64, unit: 'fl oz' } },
-    { productId: 'grape', name: 'Grape juice 64 fl oz', onHand: 1, sizeKind: 'volume', size: { amount: 64, unit: 'fl oz' } },
+    { productId: 'apple', itemId: 'item-apple', name: 'Apple juice 64 fl oz', onHand: 1, sizeKind: 'volume', size: { amount: 64, unit: 'fl oz' } },
+    { productId: 'grape', itemId: 'item-grape', name: 'Grape juice 64 fl oz', onHand: 1, sizeKind: 'volume', size: { amount: 64, unit: 'fl oz' } },
   ],
   runningLow: false,
   target: null,
@@ -30,16 +29,14 @@ function mount(group: ProductGroup, onSaveRequest = vi.fn(async () => group)) {
   const onReload = vi.fn(async () => group);
   const onSaved = vi.fn();
   render(
-    <MantineProvider>
-      <GroupGoalEditor
-        group={group}
-        resolved={resolveGroupGoal(group)}
-        onCancel={() => {}}
-        onSaved={onSaved}
-        onSaveRequest={onSaveRequest}
-        onReload={onReload}
-      />
-    </MantineProvider>,
+    <GroupGoalEditor
+      group={group}
+      resolved={resolveGroupGoal(group)}
+      onCancel={() => {}}
+      onSaved={onSaved}
+      onSaveRequest={onSaveRequest}
+      onReload={onReload}
+    />,
   );
   return { onSaveRequest, onSaved, onReload };
 }
@@ -88,16 +85,14 @@ describe('GroupGoalEditor', () => {
     const onReload = vi.fn(async () => withBlockers);
     const onSaved = vi.fn();
     render(
-      <MantineProvider>
-        <GroupGoalEditor
-          group={juiceGroup}
-          resolved={resolveGroupGoal(juiceGroup)}
-          onCancel={() => {}}
-          onSaved={onSaved}
-          onSaveRequest={onSaveRequest}
-          onReload={onReload}
-        />
-      </MantineProvider>,
+      <GroupGoalEditor
+        group={juiceGroup}
+        resolved={resolveGroupGoal(juiceGroup)}
+        onCancel={() => {}}
+        onSaved={onSaved}
+        onSaveRequest={onSaveRequest}
+        onReload={onReload}
+      />,
     );
     fireEvent.click(screen.getByRole('radio', { name: /Total fluid ounces/ }));
     fireEvent.change(screen.getByRole('textbox', { name: /Fluid ounces/ }), { target: { value: '64' } });

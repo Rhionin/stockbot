@@ -29,10 +29,10 @@ describe('shared primitives on the web', () => {
     );
     // jsdom does not resolve custom properties, so read what the element asks for.
     const dim = screen.getByText('dim').style;
-    expect(dim.color).toBe('var(--mantine-color-dimmed)');
-    expect(dim.fontSize).toBe('var(--mantine-font-size-xs)');
-    expect(dim.lineHeight).toBe('var(--mantine-line-height-xs)');
-    expect(screen.getByText('bad').style.color).toBe('var(--mantine-color-red-text)');
+    expect(dim.color).toBe('var(--stock-color-dimmed)');
+    expect(dim.fontSize).toBe('var(--stock-font-size-xs)');
+    expect(dim.lineHeight).toBe('var(--stock-line-height-xs)');
+    expect(screen.getByText('bad').style.color).toBe('var(--stock-color-red-text)');
     expect(screen.getByText('plain').style.color).toBe('inherit');
   });
 
@@ -61,7 +61,7 @@ describe('shared primitives on the web', () => {
     render(<Button variant="light" onPress={() => {}}>Edit</Button>);
     const button = screen.getByRole('button', { name: 'Edit' });
     expect(button).toHaveAttribute('data-ui-variant', 'light');
-    expect(button.style.backgroundColor).toMatch(/^var\(--ui-button-bg, var\(--mantine-primary-color-light\)\)$/);
+    expect(button.style.backgroundColor).toMatch(/^var\(--ui-button-bg, var\(--stock-primary-color-light\)\)$/);
     expect(screen.getByText('Edit').style.color).toMatch(/^var\(--ui-button-color, /);
   });
 
@@ -84,7 +84,7 @@ describe('shared primitives on the web', () => {
     );
     const group = screen.getByTestId('group');
     expect(getComputedStyle(group).flexDirection).toBe('row');
-    expect(group.style.gap).toBe('var(--mantine-spacing-xs)');
+    expect(group.style.gap).toBe('var(--stock-spacing-xs)');
     expect(screen.getByText('Open Food Facts')).toBeInTheDocument();
     expect(screen.getByRole('progressbar', { name: 'Loading' })).toBeInTheDocument();
   });

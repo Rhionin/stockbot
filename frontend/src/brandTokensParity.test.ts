@@ -1,37 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { DEFAULT_THEME, mergeMantineTheme } from '@mantine/core';
 import { describe, expect, it } from 'vitest';
 import { stockColors } from './stockState';
-import { theme } from './theme';
 
 /** Pre-Step-2a web literals (master @003ba8b1). Hex compared case-insensitively. */
-const WEB_BASELINE_TEAL_SCALE = [
-  '#f0fdfa',
-  '#ccfbf1',
-  '#99f6e4',
-  '#5eead4',
-  '#2dd4bf',
-  '#14b8a6',
-  '#0d9488',
-  '#0f766e',
-  '#115e59',
-  '#134e4a',
-] as const;
-
-const WEB_BASELINE_AMBER_SCALE = [
-  '#fffbeb',
-  '#fef3c7',
-  '#fde68a',
-  '#fcd34d',
-  '#fbbf24',
-  '#f7b027',
-  '#f59e0b',
-  '#d97706',
-  '#b45309',
-  '#92400e',
-] as const;
-
 const WEB_BASELINE_STOCK = {
   full: '#0d9488',
   low: '#f59e0b',
@@ -50,14 +22,8 @@ function normHex(color: string): string {
   return color.startsWith('#') ? color.toLowerCase() : color;
 }
 
-function normScale(scale: readonly string[] | undefined): string[] {
-  return (scale ?? []).map(normHex);
-}
-
 const repoRoot = join(process.cwd(), '..');
 const indexCss = readFileSync(join(repoRoot, 'frontend/src/index.css'), 'utf8');
-
-const fullTheme = mergeMantineTheme(DEFAULT_THEME, theme);
 
 function cssVar(name: string): string | null {
   const match = new RegExp(`${name}:\\s*([^;]+);`).exec(indexCss);
@@ -65,11 +31,6 @@ function cssVar(name: string): string | null {
 }
 
 describe('web brand token parity', () => {
-  it('preserves pre-refactor Mantine teal and amber 10-shade scales', () => {
-    expect(normScale(fullTheme.colors?.teal)).toEqual([...WEB_BASELINE_TEAL_SCALE]);
-    expect(normScale(fullTheme.colors?.['amber'])).toEqual([...WEB_BASELINE_AMBER_SCALE]);
-  });
-
   it('preserves pre-refactor stock swatches wired through stockState', () => {
     expect({
       full: normHex(stockColors.full),

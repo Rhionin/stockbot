@@ -221,10 +221,10 @@ async function openThemed(page: Page, path: string, app: 'light' | 'dark', os: '
   await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
   await page.emulateMedia({ colorScheme: os })
   await page.addInitScript((value) => {
-    window.localStorage.setItem('mantine-color-scheme-value', value)
+    window.localStorage.setItem('stockbot-color-scheme', value)
   }, app)
   await page.goto(path)
-  await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-mantine-color-scheme'))).toBe(app)
+  await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-color-scheme'))).toBe(app)
   await expect.poll(() => page.evaluate(() => window.matchMedia('(prefers-color-scheme: dark)').matches)).toBe(os === 'dark')
 }
 
