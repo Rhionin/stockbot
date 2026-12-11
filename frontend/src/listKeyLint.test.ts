@@ -21,7 +21,8 @@ const missing = 'A list item needs a stable key from its data, such as an id.';
 const position = 'Do not key a list item by its position: use an id from its data.';
 
 async function lintWithRealConfig(tree: keyof typeof treeRoots, source: string) {
-  const eslint = new ESLint({ cwd: treeRoots[tree] });
+  // eslint.typed.js parser projects live under frontend/; file paths pick shared/ui configs.
+  const eslint = new ESLint({ cwd: frontendDir });
   const [result] = await eslint.lintText(source, { filePath: realLintTargets[tree] });
   return result?.messages ?? [];
 }
