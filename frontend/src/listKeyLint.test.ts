@@ -1,4 +1,5 @@
 import { ESLint } from 'eslint';
+import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -10,23 +11,31 @@ const treeRoots = {
   ui: path.join(frontendDir, '../ui'),
 } as const;
 
-/** Paths in each tree's tsconfig scope (relative to frontend/); lint targets for inline snippets. */
-const realLintTargets: Record<keyof typeof treeRoots, string> = {
-  frontend: 'src/listKeyLint.fixture.tsx',
-  shared: '../shared/listKeyLint.fixture.tsx',
-  ui: '../ui/src/primitives/listKeyLint.fixture.tsx',
+/** On-disk lint targets in each tree; picks up that tree's nearest eslint config. */
+const runtimeFixtures: Record<keyof typeof treeRoots, string> = {
+  frontend: path.join(frontendDir, 'src/listKeyLint.runtime.fixture.tsx'),
+  shared: path.join(treeRoots.shared, 'listKeyLint.runtime.fixture.tsx'),
+  ui: path.join(treeRoots.ui, 'src/primitives/listKeyLint.runtime.fixture.tsx'),
 };
+
+const emptyFixture = '/** Overwritten by listKeyLint.test.ts; restored to export {} after each lint. */\nexport {};\n';
 
 const missing = 'A list item needs a stable key from its data, such as an id.';
 const position = 'Do not key a list item by its position: use an id from its data.';
 
 async function lintWithRealConfig(tree: keyof typeof treeRoots, source: string) {
-  const filePath = path.resolve(frontendDir, realLintTargets[tree]);
-  const eslint = new ESLint({ cwd: frontendDir });
-  const [result] = await eslint.lintText(source, { filePath });
-  const fatal = result?.messages.find((message) => message.fatal);
-  expect(fatal, `${tree} ${realLintTargets[tree]}`).toBeUndefined();
-  return result?.messages ?? [];
+  const filePath = runtimeFixtures[tree];
+  const prior = readFileSync(filePath, 'utf8');
+  writeFileSync(filePath, source);
+  try {
+    const eslint = new ESLint({ cwd: frontendDir });
+    const [result] = await eslint.lintFiles([filePath]);
+    const fatal = result?.messages.find((message) => message.fatal);
+    expect(fatal, `${tree} ${filePath}`).toBeUndefined();
+    return result?.messages ?? [];
+  } finally {
+    writeFileSync(filePath, prior === source ? emptyFixture : prior);
+  }
 }
 
 function restrictedErrors(
