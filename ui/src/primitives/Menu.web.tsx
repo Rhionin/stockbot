@@ -30,7 +30,9 @@ const OFFSET = 8;
 export function Menu({ target, children, position = 'bottom-end', dropdownWebHook, portalTarget, defaultOpened = false, onOpenChange }: MenuProps) {
   const [opened, setOpened] = useState(defaultOpened);
   const notify = useRef(onOpenChange);
-  notify.current = onOpenChange;
+  useLayoutEffect(() => {
+    notify.current = onOpenChange;
+  });
   const firstRender = useRef(true);
   useEffect(() => {
     if (firstRender.current) {
@@ -52,12 +54,21 @@ export function Menu({ target, children, position = 'bottom-end', dropdownWebHoo
 
   const close = useCallback((returnFocus = true) => {
     setOpened(false);
+    setPlace({ visibility: 'hidden' });
     if (returnFocus) trigger.current?.focus();
   }, []);
 
+  const [triggerLabelId, setTriggerLabelId] = useState<string | undefined>();
   const setTrigger = useCallback((node: unknown) => {
-    trigger.current = (node as HTMLElement | null) ?? null;
-  }, []);
+    const element = (node as HTMLElement | null) ?? null;
+    trigger.current = element;
+    if (!element) {
+      setTriggerLabelId(undefined);
+      return;
+    }
+    if (!element.id) element.id = `${menuId}-target`;
+    setTriggerLabelId(element.id);
+  }, [menuId]);
 
   // ArrowDown or ArrowUp on the target opens the menu, like a native menu button.
   useEffect(() => {
@@ -98,10 +109,7 @@ export function Menu({ target, children, position = 'bottom-end', dropdownWebHoo
   }, [position]);
 
   useLayoutEffect(() => {
-    if (!opened) {
-      setPlace({ visibility: 'hidden' });
-      return undefined;
-    }
+    if (!opened) return undefined;
     reposition();
     window.addEventListener('resize', reposition);
     window.addEventListener('scroll', reposition, true);
@@ -163,6 +171,8 @@ export function Menu({ target, children, position = 'bottom-end', dropdownWebHoo
 
   return (
     <>
+      {/* Render-prop target must accept the trigger ref callback; the ref is not read here. */}
+      {/* eslint-disable-next-line react-hooks/refs -- Menu target API passes setTrigger without reading trigger.current */}
       {target(targetProps)}
       {opened
         ? createPortal(
@@ -170,7 +180,7 @@ export function Menu({ target, children, position = 'bottom-end', dropdownWebHoo
             ref={dropdown}
             id={menuId}
             role="menu"
-            aria-labelledby={trigger.current?.id}
+            aria-labelledby={triggerLabelId}
             data-ui={dropdownWebHook ? `menu-dropdown ${dropdownWebHook}` : 'menu-dropdown'}
             style={{ ...dropdownStyle, ...place }}
             onKeyDown={onMenuKeyDown}

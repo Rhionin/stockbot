@@ -402,7 +402,7 @@
   border: 1px solid #d5e4e1;
 }
 
-.pairing-qr svg {
+.pairing-qr img {
   width: min(220px, 70vw);
   height: auto;
 }

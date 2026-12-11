@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Animated, Easing } from 'react-native';
 import { useTheme, webHookProps } from '../theme';
 import { loaderColor, loaderPixels, type LoaderProps } from './loaderSize';
@@ -10,7 +10,7 @@ export function Loader({ size = 'md', color, colorVar, ink: inkProp, testID, web
   const theme = useTheme();
   const px = loaderPixels(theme, size);
   const ink = loaderColor(theme, { color, colorVar, ink: inkProp });
-  const turn = useRef(new Animated.Value(0)).current;
+  const turn = useMemo(() => new Animated.Value(0), []);
   useEffect(() => {
     const loop = Animated.loop(
       Animated.timing(turn, { toValue: 1, duration: 1200, easing: Easing.linear, useNativeDriver: true }),
