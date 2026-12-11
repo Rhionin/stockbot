@@ -1,7 +1,7 @@
 # Android push notifications through FCM: plan
 
-- Status: plan only, nothing built yet
-- Date: 2026-12-08
+- Status: Firebase setup (Part A) done by grokbot, except installing the server key on the Pi. Parts B–D not started.
+- Date: 2026-12-08, setup record added 2026-12-11
 - Asked for by: CJ
 - Builds on: [ADR-006](adr-006-android-webview-host.md) (the APK is a WebView host for the web app)
 
@@ -93,14 +93,17 @@ Once an APK built with the secret is installed and the switch is on, the server 
 
 ### A7. Setup record
 
-Write these non-secret values into this section on the branch so Part B and Part C can use them:
+grokbot reported these results on 2026-12-11; CJ passed them on. It didn't fill in the A0 table, so this record shows only what was reported.
 
-- Firebase project ID:
-- Project number (sender ID):
-- Android app ID (`1:…:android:…`):
-- Service account email:
-- Where `google-services.json` went (secret name, or handed to CJ):
-- Steps left for CJ, and why:
+- Firebase project ID: `stockbot-fcm`
+- Android app: registered with package `app.stockbot`
+- Project number (sender ID): not reported. It's in `google-services.json` (`project_info.project_number`), so the build doesn't need it separately.
+- Android app ID: not reported. Also in `google-services.json` (`client[].client_info.mobilesdk_app_id`).
+- Service account email: not reported. It's the `client_email` inside the key.
+- `google-services.json`: stored as the GitHub Actions secret `ANDROID_GOOGLE_SERVICES_JSON_B64`, as A4 asked. Part C's workflow step reads this name.
+- Server key: in CJ's 1Password. Not on the Pi yet.
+- Left for CJ: put the key in `${PANTRY_DIR}/.env` on the Pi as `FCM_SERVICE_ACCOUNT_B64`, then restart the server. The Network Engineer agent will ask CJ before it touches the Pi. Until then, FCM saves get the "not set up on this pantry" message, which is expected.
+- Migration number: `034` was still free on 2026-12-11. Master's last migration is `033_device_diagnostics.sql`, and no open PR or other branch adds `034` or higher. Check again just before Part B is committed, and take the next free number if `034` is gone.
 
 ---
 
@@ -108,7 +111,7 @@ Write these non-secret values into this section on the branch so Part B and Part
 
 ### Schema
 
-Migration `internal/app/migrations/034_push_subscription_kind.sql` adds:
+Migration `internal/app/migrations/034_push_subscription_kind.sql` adds the following. First check that `034` is still free; see the A7 setup record.
 
 - `kind TEXT NOT NULL DEFAULT 'webpush'` to `push_subscriptions`
 
