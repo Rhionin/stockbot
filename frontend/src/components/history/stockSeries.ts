@@ -1,4 +1,5 @@
 import type { HistoryView } from '@stockbot/shared/types';
+import { moveCountState } from './format';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -8,6 +9,8 @@ export interface SeriesEvent {
   quantity: number;
   /** The level on the shelf right after this event. */
   level: number;
+  /** Which counted use this is (1, 2, 3…) when it figures in the usage rate. */
+  count?: number;
 }
 
 export interface SeriesTail {
@@ -39,6 +42,10 @@ export interface StockSeries {
   perDay: number;
   onHand: number;
   months: MonthTick[];
+  /** Where the pace window opens, when the rate is known. */
+  windowFrom: number | null;
+  /** Every counted use was a single unit, so the count can be drawn as digits. */
+  numbered: boolean;
 }
 
 function niceAxis(top: number): { max: number; step: number } {
@@ -85,6 +92,7 @@ export function buildSeries(view: HistoryView, now: Date): StockSeries | null {
   let level = Math.max(view.onHand - moves.reduce((sum, move) => sum + signed(move), 0), 0);
   let startLevel = level;
   const events: SeriesEvent[] = [];
+  let counted = 0;
   for (const move of moves) {
     level = Math.max(level + signed(move), 0);
     const at = Date.parse(move.at);
@@ -92,7 +100,12 @@ export function buildSeries(view: HistoryView, now: Date): StockSeries | null {
       startLevel = level;
       continue;
     }
-    events.push({ at, direction: move.direction, quantity: move.quantity, level });
+    const event: SeriesEvent = { at, direction: move.direction, quantity: move.quantity, level };
+    if (moveCountState(move, view.pace) === 'counted') {
+      counted += 1;
+      event.count = counted;
+    }
+    events.push(event);
   }
 
   const perDay = view.pace.known && view.pace.daysBetweenUses ? 1 / view.pace.daysBetweenUses : 0;
@@ -111,6 +124,8 @@ export function buildSeries(view: HistoryView, now: Date): StockSeries | null {
   return {
     start, now: nowMs, end, startLevel, events, target, yMax: axis.max, yStep: axis.step, tail, perDay,
     onHand: view.onHand, months: monthTicks(start, nowMs, end),
+    windowFrom: Number.isNaN(windowStart) ? null : windowStart,
+    numbered: events.every((event) => event.count === undefined || event.quantity === 1),
   };
 }
 

@@ -134,16 +134,14 @@ describe('HistoryPage', () => {
     }
   });
 
-  it('explains how the pace was worked out before the inline trail', async () => {
+  it('opens the inline history with the stock chart and leaves the working to the rate', async () => {
     render(<><MemoryRouter><HistoryPage inlineItemId="item-1" /></MemoryRouter></>);
 
     const firstMove = await screen.findByText('Used 1');
-    const sum = screen.getByText(/23 used since/);
-    expect(sum).toBeInTheDocument();
-    expect(screen.getByText('62 days ÷ 23')).toBeInTheDocument();
-    expect(screen.getByText('Every use counts. Looks back 3 months.')).toBeInTheDocument();
-    expect(sum.compareDocumentPosition(firstMove) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByRole('group', { name: 'Stock on hand over time' })).toBeInTheDocument();
+    const chart = screen.getByRole('group', { name: 'Stock on hand over time' });
+    expect(chart.compareDocumentPosition(firstMove) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByText(/62 days ÷/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Every use counts/)).not.toBeInTheDocument();
   });
 
   it('marks the uses that counted and dims starting stock', async () => {

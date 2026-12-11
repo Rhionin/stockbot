@@ -96,4 +96,42 @@ describe('StockChart', () => {
     fireEvent.keyDown(group, { key: 'End' });
     expect(live()).toMatch(/~\d+(\.\d)? left · projected/);
   });
+
+  describe('pace window and counted uses', () => {
+    function counted(quantities: number[]) {
+      const base = view(3);
+      base.pace = { ...base.pace, trackingSince: '2026-10-07T00:00:00Z' };
+      base.moves = [
+        move('a', 'in', 6, '2026-10-08T12:00:00Z'),
+        ...quantities.map((quantity, index) => move(`u${index}`, 'out', quantity, `2026-11-${String(index * 10 + 2).padStart(2, '0')}T12:00:00Z`)),
+      ];
+      const series = buildSeries(base, NOW);
+      if (series === null) throw new Error('expected a series');
+      render(<StockChart series={series} targetLabel="target 5" />);
+      return screen.getByRole('group', { name: 'Stock on hand over time' });
+    }
+
+    it('tints the window and numbers each counted use', () => {
+      const group = counted([1, 1]);
+      expect(group.querySelectorAll('.stock-chart-window')).toHaveLength(1);
+      const marks = Array.from(group.querySelectorAll('.stock-chart-use'));
+      expect(marks.map((mark) => mark.textContent)).toEqual(['1', '2']);
+    });
+
+    it('marks counted uses without digits when one used more than a unit', () => {
+      const group = counted([2, 1]);
+      const marks = Array.from(group.querySelectorAll('.stock-chart-use'));
+      expect(marks).toHaveLength(2);
+      expect(marks.map((mark) => mark.textContent)).toEqual(['', '']);
+    });
+
+    it('marks no uses and tints no window while the rate is unknown and tracking is unset', () => {
+      const series = buildSeries({ ...view(3, false) }, NOW);
+      if (series === null) throw new Error('expected a series');
+      render(<StockChart series={series} targetLabel="target 5" />);
+      const group = screen.getAllByRole('group', { name: 'Stock on hand over time' }).at(-1);
+      expect(group?.querySelectorAll('.stock-chart-window')).toHaveLength(0);
+      expect(group?.querySelectorAll('.stock-chart-use')).toHaveLength(0);
+    });
+  });
 });

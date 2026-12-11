@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { nth } from '@stockbot/shared/indexed';
 import { eventsOnDay, levelAt, stops, type StockSeries } from './stockSeries';
 import './history.css';
 
@@ -105,6 +106,8 @@ export function StockChart({ series, targetLabel, unit = '' }: { series: StockSe
   const tipWidth = reading === null ? 0 : Math.max(reading.title.length, reading.detail.length * 0.92) * 6.4 + 20;
   const tipX = Math.min(Math.max(cx - tipWidth / 2, LEFT), WIDTH - RIGHT - tipWidth);
   const out = series.tail;
+  const uses = series.events.filter((event) => event.count !== undefined && event.direction === 'out');
+  const digits = series.numbered && uses.length > 0 && uses.every((event, index) => index === 0 || x(event.at) - x(nth(uses, index - 1).at) >= 15);
 
   return (
     <div
@@ -135,8 +138,17 @@ export function StockChart({ series, targetLabel, unit = '' }: { series: StockSe
             <text className="stock-chart-target-label" x={WIDTH - RIGHT} y={y(series.target) - 5} textAnchor="end">{targetLabel}</text>
           </g>
         )}
+        {series.windowFrom !== null && (
+          <rect className="stock-chart-window" x={x(series.windowFrom)} y={TOP} width={Math.max(x(series.now) - x(series.windowFrom), 0)} height={BOTTOM - TOP} />
+        )}
         <path className="stock-chart-area" d={area} />
         <path className="stock-chart-line" d={line} />
+        {uses.map((event) => (
+          <g key={event.at} className="stock-chart-use" data-count={event.count}>
+            <circle cx={x(event.at)} cy={y(event.level)} r={digits ? 6.5 : 3} />
+            {digits && <text x={x(event.at)} y={y(event.level) + 3.2} textAnchor="middle">{event.count}</text>}
+          </g>
+        ))}
         {out && (
           <g>
             <path className="stock-chart-tail" d={`M${x(series.now)} ${y(series.onHand)} L${x(out.at)} ${y(out.level)}`} />

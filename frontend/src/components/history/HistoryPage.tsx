@@ -10,7 +10,7 @@ import {
   deltaName, deltaText, formatMoveWhen, formatPaceNumber, learningLabel, moveCountState, moveTitle,
 } from './format';
 import { useMoveCorrection } from './MoveCorrection';
-import { PaceExplainer } from './PaceExplainer';
+import { StockHistoryChart } from './StockHistoryChart';
 import { StockStanding } from './StockStanding';
 import '../groups/groups.css';
 import { inlineFailure } from '@stockbot/shared/contract';
@@ -145,7 +145,7 @@ export function HistoryPage({ inlineItemId, unit, onChanged, onView, onFailed, r
             {view.detail && <p className="history-detail">{view.detail}</p>}
           </div>}
           {!inline && <PaceBlock view={view} />}
-          {inline && <PaceExplainer view={view} now={now} unit={unit} />}
+          {inline && <StockHistoryChart view={view} now={now} unit={unit} />}
           {!inline && <div className="history-filters" role="group" aria-label="Which moves to show">
             {filters.map((item) => (
               <button

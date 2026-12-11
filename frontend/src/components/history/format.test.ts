@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { nth } from '@stockbot/shared/indexed';
 import { quantityLocked } from '@stockbot/shared/contract';
 import {
+  paceWhy,
   dayHeading, daysLeftLabel, deltaName, deltaText, directionWord, formatMoveClock, formatMoveWhen, formatPaceNumber,
   groupMovesByDay, ledgerEmptyCopy, learningLabel, moveTitle, onHandLabel, quantityPrompt, reasonLine, undoCopy,
 } from './format';
@@ -120,5 +121,38 @@ describe('history wording', () => {
       confirm: 'Undo this use',
     });
     expect(undoCopy('in', 1).body).toBe('1 unit leaves the shelf. The pace is recalculated from the remaining history.');
+  });
+
+  describe('paceWhy', () => {
+    const known = {
+      known: true, daysBetweenUses: 20.7, trackingSince: new Date(2026, 9, 7, 12).toISOString(), windowStart: new Date(2026, 9, 7, 12).toISOString(), windowDays: 62.1, windowCount: 3,
+    };
+
+    it('shows the sum behind a known rate, dated from when tracking began', () => {
+      const why = paceWhy(known, 6);
+      expect(why.title).toBe('How 20.7 days was worked out');
+      expect(why.lead).toBe('You used 3 in the 62.1 days since Oct 7, when tracking began.');
+      expect(why.sum).toEqual({ work: '62.1 days ÷ 3', result: '= 20.7 days' });
+      expect(why.rule).toBe('Every use counts. Looks back up to 6 months, so the rate settles as history grows.');
+    });
+
+    it('says the last N days once the window is shorter than the history', () => {
+      const why = paceWhy({ ...known, trackingSince: '2026-01-01T00:00:00Z', windowDays: 90 }, 3);
+      expect(why.lead).toBe('You used 3 in the last 90 days.');
+    });
+
+    it('explains what is missing while learning', () => {
+      const why = paceWhy({ known: false, usesSoFar: 2, usesNeeded: 3 }, 3);
+      expect(why).toEqual({
+        title: 'Why the usage rate is not known yet',
+        lead: '2 of 3 uses so far.',
+        sum: null,
+        rule: 'Every use counts. 3 uses set your rate. Until then, what you use goes back on your list.',
+      });
+    });
+
+    it('falls back to the use count when the server sent no window', () => {
+      expect(paceWhy({ known: true, usesSoFar: 5 }, 1).lead).toBe('5 uses so far.');
+    });
   });
 });
