@@ -29,6 +29,11 @@ export function stuckGroupSuffix(k: number): string {
   return ` · ${k} still not fixed after your last shopping trip.`;
 }
 
+/** A heading's own closing period gives way to the suffix, which brings its own. */
+export function withStuckSuffix(text: string, k: number): string {
+  return text.replace(/\.$/, '') + stuckGroupSuffix(k);
+}
+
 // approved (UX flow)
 export const STUCK_ROW_LABEL = 'Still needs attention after your last shopping trip';
 

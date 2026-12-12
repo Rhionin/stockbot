@@ -226,7 +226,7 @@ describe('Needs attention section', () => {
       line('c', 'Tea', attention('no_barcode', noneFix, { detail: 'no_upc', stuck: true })),
     ]));
     expect(screen.getByText(
-      "2 items can't be sent until your Kroger account is connected. · 1 still not fixed after your last shopping trip.",
+      "2 items can't be sent until your Kroger account is connected · 1 still not fixed after your last shopping trip.",
     )).toBeInTheDocument();
     expect(screen.getByText(
       'No barcode saved for this item · 1 still not fixed after your last shopping trip.',
@@ -234,6 +234,41 @@ describe('Needs attention section', () => {
     expect(screen.getAllByText(STUCK_ROW_LABEL)).toHaveLength(2);
     const milk = screen.getByText('Milk').closest('li') as HTMLElement;
     expect(within(milk).queryByText(STUCK_ROW_LABEL)).not.toBeInTheDocument();
+  });
+
+  it('drops the closing period of a sentence before the stuck suffix', () => {
+    renderSection(statusOf([line('a', 'Oats', attention('probable_miss', noneFix, { stuck: true }))]));
+    expect(screen.getByText(
+      'This item needs a look before it can be sent · 1 still not fixed after your last shopping trip.',
+    )).toBeInTheDocument();
+  });
+
+  it('reads stuck label, item name, sentence, then actions in that order', () => {
+    const unsure = attention('send_unsure', {
+      code: 'resolve_unknown',
+      allowed: true,
+      who: null,
+      target: { ...noTarget, entryId: 'entry-7', providerId: 'kroger' },
+    }, { stuck: true });
+    renderSection(statusOf([line('a', 'Oats', unsure)]));
+    const before = (first: HTMLElement, second: HTMLElement) =>
+      Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const label = screen.getByText(STUCK_ROW_LABEL);
+    const name = screen.getByText('Oats');
+    const sentence = screen.getByText('Might not have reached your Kroger cart. Check your cart.');
+    const answer = screen.getByRole('button', { name: "It's in my cart: Oats" });
+    expect(before(label, name)).toBe(true);
+    expect(before(name, sentence)).toBe(true);
+    expect(before(sentence, answer)).toBe(true);
+  });
+
+  it('lists the item names before the connection sentence and its action', () => {
+    renderSection(statusOf([line('a', 'Oats', attention('not_connected', connectFix(true)))]));
+    const name = screen.getByText('Oats');
+    const heading = screen.getByText("1 item can't be sent until your Kroger account is connected.");
+    const button = screen.getByRole('button', { name: 'Connect your Kroger account' });
+    expect(Boolean(name.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+    expect(Boolean(heading.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
   });
 
   it('puts stuck problems ahead of the connection group', () => {

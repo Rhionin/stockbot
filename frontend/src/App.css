@@ -661,22 +661,23 @@ a.group-row {
   border-left-color: var(--stock-color-red-filled);
 }
 
-.needs-attention-block[data-layout='columns'] {
-  grid-template-columns: minmax(10rem, 1fr) minmax(12rem, 2fr) auto;
-  grid-template-areas: "names text fix";
-}
-
-.needs-attention-block[data-layout='stacked'] {
+/* DOM order is the reading order: stuck label, names, sentence, actions. */
+.needs-attention-block {
   grid-template-columns: 1fr;
-  grid-template-areas: "text" "fix" "names";
 }
 
-.needs-attention-block > [data-ui~='needs-attention-text'] {
-  grid-area: text;
+.needs-attention-label {
+  min-width: 0;
 }
 
-.needs-attention-block > [data-ui~='needs-attention-fix'] {
-  grid-area: fix;
+@media (min-width: 48em) {
+  .needs-attention-block[data-layout='columns'] {
+    grid-template-columns: minmax(10rem, 1fr) minmax(12rem, 2fr) auto;
+  }
+
+  .needs-attention-block[data-layout='columns'] > .needs-attention-label {
+    grid-column: 1 / -1;
+  }
 }
 
 .needs-attention-block:has([data-ui~='needs-attention-fix']:empty) > [data-ui~='needs-attention-fix'] {
@@ -684,7 +685,6 @@ a.group-row {
 }
 
 .needs-attention-names {
-  grid-area: names;
   margin: 0;
   padding-left: 1.1rem;
   min-width: 0;
@@ -702,11 +702,6 @@ a.group-row {
 }
 
 @media (max-width: 47.99em) {
-  .needs-attention-block[data-layout='columns'] {
-    grid-template-columns: 1fr;
-    grid-template-areas: "text" "fix" "names";
-  }
-
   .needs-attention [data-ui~='needs-attention-action'] {
     width: 100%;
   }

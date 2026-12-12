@@ -13,7 +13,7 @@ import {
   needsAttentionHeading,
   reconnectButtonLabel,
   storeDisabledNotice,
-  stuckGroupSuffix,
+  withStuckSuffix,
 } from '@stockbot/shared/listCopy';
 import {
   PROVISION_CHECK_IN_CART,
@@ -143,7 +143,9 @@ export const NeedsAttentionSection = ({ status, storeCtx, onChanged }: NeedsAtte
   };
 
   const renderBlock = (block: AttentionBlock) => {
-    const stuckSuffix = block.stuck > 0 ? stuckGroupSuffix(block.stuck) : '';
+    const headline = block.kind === 'connection' && block.connection !== null
+      ? connectionGroupHeading(block.rows.length, block.connection, storeCtx)
+      : block.sentence;
     const [only] = block.rows;
     const connectionError = errors[block.id];
     return (
@@ -153,23 +155,11 @@ export const NeedsAttentionSection = ({ status, storeCtx, onChanged }: NeedsAtte
         data-layout={block.kind === 'connection' ? 'stacked' : 'columns'}
         data-stuck={block.stuck > 0 ? 'true' : 'false'}
       >
-        <Stack gap="xs" webHook="needs-attention-text">
-          {block.kind === 'answer' && only?.attention.stuck === true && (
+        {block.kind === 'answer' && only?.attention.stuck === true && (
+          <div className="needs-attention-label">
             <Text size="sm" fw={600} c="red">{STUCK_ROW_LABEL}</Text>
-          )}
-          <Text fw={600} size="sm">
-            {block.kind === 'connection' && block.connection !== null
-              ? connectionGroupHeading(block.rows.length, block.connection, storeCtx) + stuckSuffix
-              : block.sentence + (block.kind === 'grouped' ? stuckSuffix : '')}
-          </Text>
-        </Stack>
-        <Stack gap="xs" webHook="needs-attention-fix">
-          {block.kind === 'connection' && renderConnectionAction(block)}
-          {block.kind === 'connection' && connectionError !== undefined && (
-            <Text size="sm" c="red" role="alert">{connectionError}</Text>
-          )}
-          {block.kind === 'answer' && only !== undefined && renderAnswer(only)}
-        </Stack>
+          </div>
+        )}
         <ul className="needs-attention-names">
           {block.rows.map((row) => (
             <li key={row.key}>
@@ -189,6 +179,18 @@ export const NeedsAttentionSection = ({ status, storeCtx, onChanged }: NeedsAtte
             </li>
           ))}
         </ul>
+        <Stack gap="xs" webHook="needs-attention-text">
+          <Text fw={600} size="sm">
+            {block.kind !== 'answer' && block.stuck > 0 ? withStuckSuffix(headline, block.stuck) : headline}
+          </Text>
+        </Stack>
+        <Stack gap="xs" webHook="needs-attention-fix">
+          {block.kind === 'connection' && renderConnectionAction(block)}
+          {block.kind === 'connection' && connectionError !== undefined && (
+            <Text size="sm" c="red" role="alert">{connectionError}</Text>
+          )}
+          {block.kind === 'answer' && only !== undefined && renderAnswer(only)}
+        </Stack>
       </div>
     );
   };
