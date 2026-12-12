@@ -48,6 +48,9 @@ services:
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
       VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+      # Scan alerts to the Android app through Firebase. Empty leaves them
+      # off. The key stays in /opt/pantry/.env and is not written into the image.
+      FCM_SERVICE_ACCOUNT_B64: ${FCM_SERVICE_ACCOUNT_B64:-}
       # Empty leaves error reporting and POST /api/sentry-tunnel off.
       # Values stay in /opt/pantry/.env. Do not put them in the image.
       # An empty public-key list does not check the envelope key.
