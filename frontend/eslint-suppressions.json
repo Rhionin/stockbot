@@ -369,9 +369,6 @@
   },
   "src/components/queue/ScanEntryCard.tsx": {
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 5
-    },
-    "@typescript-eslint/no-unnecessary-type-conversion": {
       "count": 3
     }
   },
