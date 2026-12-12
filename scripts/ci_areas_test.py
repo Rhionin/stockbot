@@ -39,6 +39,10 @@ class CiAreasTest(unittest.TestCase):
     def test_android_shell_runs_only_its_own_workflow(self) -> None:
         self.assertEqual(running("android-shell/src/App.tsx", "android-shell/package.json"), set())
 
+    def test_android_launcher_icons_are_read_by_the_go_brand_test(self) -> None:
+        self.assertEqual(running("android-shell/app.config.js"), {"go"})
+        self.assertEqual(running("android-shell/assets/icon.png"), {"go"})
+
     def test_ci_changes_run_everything(self) -> None:
         self.assertEqual(running(".github/workflows/ci.yml"), ALL)
         self.assertEqual(running("scripts/ci_areas.py"), ALL)
