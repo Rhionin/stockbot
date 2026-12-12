@@ -17,7 +17,7 @@ export function needsAttentionHeading(n: number): string {
 
 export type ConnectionKind = 'connect' | 'reconnect';
 
-// approved (quoted in the #689 Architect ruling); the singular is drafted, needs CJ approval
+// approved (quoted in the #689 Architect ruling); the singular is approved (CJ, 2026-12-12)
 export function connectionGroupHeading(n: number, kind: ConnectionKind, ctx: StoreNameContext): string {
   const subject = n === 1 ? "1 item can't" : `${n} items can't`;
   const state = kind === 'connect' ? 'connected' : 'reconnected';
@@ -83,13 +83,13 @@ export function noStoreMatchSentence(ctx: StoreNameContext): string {
 // drafted, needs CJ approval
 export const NOT_PLANNED_SENTENCE = "This group can't pick a product to buy.";
 
-// drafted, needs CJ approval (N1)
+// approved (CJ, 2026-12-12) (N1)
 export const UNNAMED_PRODUCT_NAME = 'A product with no name';
 
-// drafted, needs CJ approval
+// approved (CJ, 2026-12-12)
 export const UNKNOWN_REASON_SENTENCE = 'This item needs a look before it can be sent.';
 
-// drafted, needs CJ approval
+// approved (CJ, 2026-12-12)
 export function storeDisabledNotice(ctx: StoreNameContext): string {
   return `Sending to ${ctx.store} is turned off for now. Connect and Reconnect are hidden.`;
 }
