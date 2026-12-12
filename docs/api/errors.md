@@ -255,10 +255,10 @@ do not include `field`.
 | same | `:222` | `the provider declined the connection` |
 | same | `:230` | `invalid or expired authorization state` |
 | `DELETE /api/providers/{providerId}/connection` | `handler_providers.go:279` | `provider "<id>" does not require authentication` |
-| `POST /api/push/subscriptions` | `handler_push.go:51` | `Background scan alerts are not set up on this pantry yet.` |
-| same | `:62` | `Enter a push subscription from this browser.` |
-| same | `:68` | `This address no longer sends scan alerts. Open the current site and allow notifications again.` |
-| `DELETE /api/push/subscriptions` | `handler_push.go:82` | `Enter a push subscription from this browser.` |
+| `POST /api/push/subscriptions` | `handler_push.go:66` | `Background scan alerts are not set up on this pantry yet.` |
+| same | `:87` | `Enter a push subscription from this browser.` (or `Enter a push token from this device.` when `kind` is `fcm`) |
+| same | `:93` | `This address no longer sends scan alerts. Open the current site and allow notifications again.` |
+| `DELETE /api/push/subscriptions` | `handler_push.go:114` | `Enter a push subscription from this browser.` |
 | `POST /api/products/{id}/refresh` | `handler_refresh.go:33` | `product id is required` |
 | `PUT /api/restock/household`, `PUT /api/restock/items/{itemId}`, `PUT /api/restock/categories/{id}/target`, `POST /api/restock/categories/{id}/preview`, `POST /api/restock/groups/{id}/preview` | `handler_restock.go:42` | `Choose months of supply or a fixed amount.` |
 | same | `:45` | `Enter a target. 0 means don't restock.` |

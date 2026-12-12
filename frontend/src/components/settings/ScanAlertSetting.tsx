@@ -8,9 +8,14 @@ import {
   type PushSubscribeFailure,
   type PushSubscribeResult,
 } from '../queue/pushAlerts';
-import { scanAlertScopeCopy, scanAlertStatus, type AlertPermission, type ScanAlertPhase } from './scanAlertCopy';
+import { askShell, shellInfo, shellPushAvailable } from '../../native/shell';
+import { scanAlertScopeCopy, scanAlertScopeCopyApp, scanAlertStatus, type AlertPermission, type ScanAlertPhase } from './scanAlertCopy';
 
 const readPermission = (): AlertPermission => {
+  // The Android app answers permission questions itself, so the page starts
+  // from "not asked" and the mount effect reads the real answer.
+  const app = shellInfo();
+  if (app !== null) return app.push === 'fcm' ? 'default' : 'unsupported';
   if (typeof Notification === 'undefined') return 'unsupported';
   return Notification.permission;
 };
@@ -20,8 +25,9 @@ export function ScanAlertSetting() {
   const [preference, setPreference] = useState(scanAlertsPreferred);
   const [permission, setPermission] = useState(readPermission);
   const [failure, setFailure] = useState<PushSubscribeFailure | null>(null);
+  const inApp = shellInfo() !== null;
   const [phase, setPhase] = useState<ScanAlertPhase>(() => (
-    scanAlertsPreferred() && readPermission() === 'granted' ? 'checking' : 'idle'
+    scanAlertsPreferred() && (shellPushAvailable() || readPermission() === 'granted') ? 'checking' : 'idle'
   ));
   const request = useRef(0);
 
@@ -51,13 +57,26 @@ export function ScanAlertSetting() {
   }
 
   useEffect(() => {
-    if (!scanAlertsPreferred() || readPermission() !== 'granted') return undefined;
+    if (!scanAlertsPreferred()) return undefined;
     const id = ++request.current;
-    void ensurePushSubscription().then((result) => {
+    const check = async () => {
+      if (shellPushAvailable()) {
+        const reply = await askShell('push.status');
+        if (request.current !== id) return;
+        if (reply?.type !== 'push.permission' || reply.value !== 'granted') {
+          if (reply?.type === 'push.permission') setPermission(reply.value);
+          setPhase('idle');
+          return;
+        }
+      } else if (readPermission() !== 'granted') {
+        return;
+      }
+      const result = await ensurePushSubscription();
       if (request.current !== id) return;
       applyResult(result);
       setPhase('idle');
-    });
+    };
+    void check();
     return undefined;
   }, []);
 
@@ -66,6 +85,15 @@ export function ScanAlertSetting() {
     setFailure(null);
     setPhase('turning-on');
     setPreference(true);
+    if (shellPushAvailable()) {
+      // The app asks Android for permission itself when it fetches the token.
+      writeScanAlertPreference(true);
+      const result = await ensurePushSubscription();
+      if (request.current !== id) return;
+      applyResult(result);
+      setPhase('idle');
+      return;
+    }
     let nextPermission = readPermission();
     if (nextPermission === 'default') {
       try {
@@ -111,7 +139,7 @@ export function ScanAlertSetting() {
     else void turnOff();
   };
 
-  const status = scanAlertStatus(permission, preference, phase, failure);
+  const status = scanAlertStatus(permission, preference, phase, failure, inApp);
   const blocked = permission === 'unsupported' || permission === 'denied';
 
   return (
@@ -133,7 +161,7 @@ export function ScanAlertSetting() {
           <span className="scan-alert-switch-track" aria-hidden="true" />
         </span>
         <p id="scan-alert-scope" className="scan-alert-scope">
-          {scanAlertScopeCopy}
+          {inApp ? scanAlertScopeCopyApp : scanAlertScopeCopy}
         </p>
       </div>
       <p id="scan-alert-status" role="status" className={`scan-alert-status scan-alert-status--${status.tone}`}>

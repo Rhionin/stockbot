@@ -21,9 +21,14 @@ type PushHandler struct {
 
 type vapidKeyResponse struct {
 	PublicKey string `json:"publicKey"`
+	// FCM is true when this pantry can send to the Android app.
+	FCM bool `json:"fcm"`
 }
 
 type pushSubscriptionBody struct {
+	// Kind is "fcm" for the Android app, which sends Token. Empty is a browser.
+	Kind     string `json:"kind"`
+	Token    string `json:"token"`
 	Endpoint string `json:"endpoint"`
 	Keys     struct {
 		P256dh string `json:"p256dh"`
@@ -38,10 +43,14 @@ type pushEndpointResponse struct {
 }
 
 func (h *PushHandler) PublicKey(Request[struct{}, struct{}]) (vapidKeyResponse, error) {
-	if h == nil || !h.Keys.Configured() {
+	if h == nil {
 		return vapidKeyResponse{}, nil
 	}
-	return vapidKeyResponse{PublicKey: h.Keys.PublicKey}, nil
+	out := vapidKeyResponse{FCM: h.Keys.FCM != nil}
+	if h.Keys.Configured() {
+		out.PublicKey = h.Keys.PublicKey
+	}
+	return out, nil
 }
 
 func (h *PushHandler) Save(req Request[pushSubscriptionBody, struct{}]) (pushEndpointResponse, error) {
@@ -52,7 +61,8 @@ func (h *PushHandler) Save(req Request[pushSubscriptionBody, struct{}]) (pushEnd
 	if h == nil || h.Subscriptions == nil {
 		return pushEndpointResponse{}, InternalError(errPushUnavailable)
 	}
-	if !h.Keys.Configured() {
+	fcm := strings.TrimSpace(req.Body.Kind) == push.KindFCM
+	if (fcm && h.Keys.FCM == nil) || (!fcm && !h.Keys.Configured()) {
 		return pushEndpointResponse{}, BadRequest("Background scan alerts are not set up on this pantry yet.")
 	}
 	userID := strings.TrimSpace(req.Body.UserID)
@@ -62,12 +72,16 @@ func (h *PushHandler) Save(req Request[pushSubscriptionBody, struct{}]) (pushEnd
 		}
 	}
 	sub := push.Subscription{
+		Kind:     strings.TrimSpace(req.Body.Kind),
 		Endpoint: strings.TrimSpace(req.Body.Endpoint),
 		P256dh:   strings.TrimSpace(req.Body.Keys.P256dh),
 		Auth:     strings.TrimSpace(req.Body.Keys.Auth),
 		Origin:   push.OriginHost(req.RawRequest),
 		UserID:   userID,
 		DeviceID: strings.TrimSpace(req.Body.DeviceID),
+	}
+	if fcm {
+		sub.Endpoint = strings.TrimSpace(req.Body.Token)
 	}
 	if problem := sub.Problem(); problem != "" {
 		return pushEndpointResponse{}, BadRequest(problem)
@@ -93,6 +107,9 @@ func (h *PushHandler) Delete(req Request[pushSubscriptionBody, struct{}]) (NoCon
 		return NoContent{}, InternalError(errPushUnavailable)
 	}
 	endpoint := strings.TrimSpace(req.Body.Endpoint)
+	if endpoint == "" {
+		endpoint = strings.TrimSpace(req.Body.Token)
+	}
 	if endpoint == "" {
 		return NoContent{}, BadRequest("Enter a push subscription from this browser.")
 	}

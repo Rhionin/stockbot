@@ -1,4 +1,5 @@
-import { deletePushSubscription, getVapidPublicKey, savePushSubscription } from '../../api/client';
+import { deleteAppPushToken, deletePushSubscription, getVapidPublicKey, savePushSubscription } from '../../api/client';
+import { askShell, shellPushAvailable } from '../../native/shell';
 import { inlineFailure } from '@stockbot/shared/contract';
 import { report } from '../../telemetry/client';
 import type { ScanDirection } from '@stockbot/shared/types';
@@ -137,6 +138,7 @@ function stopped(reason: 'unavailable' | 'denied' | 'not-granted'): PushSubscrib
 // releasePushSubscription removes this browser's push endpoint from the
 // browser and from the server. A missing subscription is success.
 export async function releasePushSubscription(): Promise<PushSubscribeFailure | null> {
+  if (shellPushAvailable()) return releaseShellPush();
   if (!('serviceWorker' in navigator)) return null;
   let registration: ServiceWorkerRegistration | undefined;
   try {
@@ -170,6 +172,58 @@ export async function releasePushSubscription(): Promise<PushSubscribeFailure | 
   return null;
 }
 
+// The Android app has no service worker push. Its shell holds the Firebase
+// device token, and this page stores it the same way a browser stores its
+// endpoint, so the account and household rules are the same.
+async function releaseShellPush(): Promise<PushSubscribeFailure | null> {
+  const reply = await askShell('push.disable');
+  if (reply?.type !== 'push.token') return null;
+  try {
+    await deleteAppPushToken(reply.token);
+  } catch (error) {
+    reportPushFailure('save-failed', error);
+    return 'save-failed';
+  }
+  return null;
+}
+
+async function ensureShellPush(): Promise<PushSubscribeResult> {
+  let key: { publicKey: string; fcm?: boolean };
+  try {
+    key = await getVapidPublicKey();
+  } catch (error) {
+    return fail('empty-vapid', error);
+  }
+  if (key.fcm !== true) return fail('empty-vapid');
+  const reply = await askShell('push.enable');
+  if (reply === null) return fail('no-push');
+  if (reply.type === 'push.error') {
+    if (reply.reason === 'denied') {
+      writeScanAlertPreference(false);
+      return stopped('denied');
+    }
+    return fail(reply.reason === 'unavailable' ? 'no-push' : 'subscribe-rejected');
+  }
+  if (reply.type !== 'push.token') return fail('subscribe-rejected');
+  try {
+    await savePushSubscription({
+      kind: 'fcm',
+      token: reply.token,
+      userId: pushUserId,
+      deviceId: pushDeviceId(),
+    });
+  } catch (error) {
+    return fail('save-failed', error);
+  }
+  if (!scanAlertsPreferred()) {
+    setBackgroundAlerts(false);
+    await releasePushSubscription();
+    return stopped('not-granted');
+  }
+  setBackgroundAlerts(true);
+  return { ok: true };
+}
+
 export async function disableScanAlerts(): Promise<PushSubscribeFailure | null> {
   writeScanAlertPreference(false);
   setBackgroundAlerts(false);
@@ -181,6 +235,7 @@ export async function disableScanAlerts(): Promise<PushSubscribeFailure | null> 
 // scan alerts on and notification permission is already granted.
 export async function ensurePushSubscription(): Promise<PushSubscribeResult> {
   if (!scanAlertsPreferred()) return stopped('not-granted');
+  if (shellPushAvailable()) return ensureShellPush();
   if (typeof Notification === 'undefined') return stopped('unavailable');
   if (Notification.permission === 'denied') {
     void releasePushSubscription();

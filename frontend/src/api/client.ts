@@ -936,14 +936,22 @@ export async function logout(): Promise<void> {
   notifyApiSuccess();
 }
 
-export interface PushSubscriptionInput {
-  endpoint: string;
-  keys: { p256dh: string; auth: string };
-  userId?: string;
-  deviceId?: string;
-}
+export type PushSubscriptionInput =
+  | {
+    endpoint: string;
+    keys: { p256dh: string; auth: string };
+    userId?: string;
+    deviceId?: string;
+  }
+  | {
+    // The Android app's Firebase device token.
+    kind: 'fcm';
+    token: string;
+    userId?: string;
+    deviceId?: string;
+  };
 
-export function getVapidPublicKey(): Promise<{ publicKey: string }> {
+export function getVapidPublicKey(): Promise<{ publicKey: string; fcm?: boolean }> {
   return apiFetch('/api/push/vapid-public-key');
 }
 
@@ -958,6 +966,13 @@ export function deletePushSubscription(endpoint: string): Promise<void> {
   return apiFetch('/api/push/subscriptions', {
     method: 'DELETE',
     body: JSON.stringify({ endpoint }),
+  });
+}
+
+export function deleteAppPushToken(token: string): Promise<void> {
+  return apiFetch('/api/push/subscriptions', {
+    method: 'DELETE',
+    body: JSON.stringify({ token }),
   });
 }
 
