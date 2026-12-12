@@ -15,6 +15,8 @@ import (
 // stored before origins existed. UserID and DeviceID name the household
 // member and browser so a later subscribe can replace older endpoints.
 type Subscription struct {
+	// Kind is KindWebPush or KindFCM. Empty means a browser.
+	Kind     string
 	Endpoint string
 	P256dh   string
 	Auth     string
@@ -23,9 +25,29 @@ type Subscription struct {
 	DeviceID string
 }
 
+// How a subscription is reached. For KindFCM the Endpoint is the Firebase
+// device token and the keys stay empty.
+const (
+	KindWebPush = "webpush"
+	KindFCM     = "fcm"
+)
+
+// IsFCM reports whether this row is an Android app token.
+func (s Subscription) IsFCM() bool { return s.Kind == KindFCM }
+
 // Problem is a sentence for the person who sent the subscription, or empty
-// when the browser payload can be stored.
+// when the payload can be stored.
 func (s Subscription) Problem() string {
+	if s.Kind != "" && s.Kind != KindWebPush && s.Kind != KindFCM {
+		return "Enter a push subscription from this browser."
+	}
+	if s.IsFCM() {
+		if !validFCMToken(s.Endpoint) || strings.TrimSpace(s.P256dh) != "" || strings.TrimSpace(s.Auth) != "" ||
+			!optionalToken(s.UserID, 100) || !optionalToken(s.DeviceID, 100) {
+			return "Enter a push token from this device."
+		}
+		return ""
+	}
 	endpoint := strings.TrimSpace(s.Endpoint)
 	parsed, err := url.Parse(endpoint)
 	if err != nil || parsed.Scheme != "https" || parsed.Host == "" || parsed.User != nil {
@@ -38,6 +60,23 @@ func (s Subscription) Problem() string {
 		return "Enter a push subscription from this browser."
 	}
 	return ""
+}
+
+// validFCMToken accepts what Firebase issues: letters, digits and - _ : .
+// with no whitespace.
+func validFCMToken(value string) bool {
+	value = strings.TrimSpace(value)
+	if len(value) < 20 || len(value) > 4096 {
+		return false
+	}
+	for _, r := range value {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9', r == '-', r == '_', r == ':', r == '.':
+		default:
+			return false
+		}
+	}
+	return true
 }
 
 func pushKey(value string, max int) bool {
@@ -79,6 +118,9 @@ func (s *Subscriptions) Save(ctx context.Context, scope tenant.Scope, sub Subscr
 	sub.Origin = canonicalHost(sub.Origin)
 	sub.DeviceID = strings.TrimSpace(sub.DeviceID)
 	sub.UserID = strings.TrimSpace(sub.UserID)
+	if sub.Kind == "" {
+		sub.Kind = KindWebPush
+	}
 	// A household-password or LAN browser has no account. NULL keeps that
 	// distinct from a member, and a key refresh without a user does not
 	// wipe an account id already stored.
@@ -92,17 +134,18 @@ func (s *Subscriptions) Save(ctx context.Context, scope tenant.Scope, sub Subscr
 	}
 	defer func() { _ = tx.Rollback() }()
 	_, err = tx.ExecContext(ctx, `
-		INSERT INTO push_subscriptions (endpoint, household_id, p256dh, auth, origin, user_id, device_id)
-		VALUES (?, ?, ?, ?, ?, ?, ?)
+		INSERT INTO push_subscriptions (endpoint, household_id, p256dh, auth, origin, user_id, device_id, kind)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(household_id, endpoint) DO UPDATE SET
 			p256dh = excluded.p256dh,
 			auth = excluded.auth,
+			kind = excluded.kind,
 			origin = CASE WHEN excluded.origin != '' THEN excluded.origin ELSE push_subscriptions.origin END,
 			user_id = COALESCE(excluded.user_id, push_subscriptions.user_id),
 			device_id = CASE WHEN excluded.device_id != '' THEN excluded.device_id ELSE push_subscriptions.device_id END,
 			updated_at = CURRENT_TIMESTAMP
 		WHERE push_subscriptions.household_id = excluded.household_id`,
-		sub.Endpoint, scope.HouseholdID(), sub.P256dh, sub.Auth, sub.Origin, user, sub.DeviceID,
+		sub.Endpoint, scope.HouseholdID(), sub.P256dh, sub.Auth, sub.Origin, user, sub.DeviceID, sub.Kind,
 	)
 	if err != nil {
 		return fmt.Errorf("save push subscription: %w", err)
@@ -162,7 +205,7 @@ func (s *Subscriptions) List(ctx context.Context, scope tenant.Scope) ([]Subscri
 		return nil, err
 	}
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT endpoint, p256dh, auth, origin, user_id, device_id
+		SELECT endpoint, p256dh, auth, origin, user_id, device_id, kind
 		FROM push_subscriptions
 		WHERE household_id = ?
 		ORDER BY created_at, endpoint`, scope.HouseholdID())
@@ -174,7 +217,7 @@ func (s *Subscriptions) List(ctx context.Context, scope tenant.Scope) ([]Subscri
 	for rows.Next() {
 		var sub Subscription
 		var user sql.NullString
-		if err := rows.Scan(&sub.Endpoint, &sub.P256dh, &sub.Auth, &sub.Origin, &user, &sub.DeviceID); err != nil {
+		if err := rows.Scan(&sub.Endpoint, &sub.P256dh, &sub.Auth, &sub.Origin, &user, &sub.DeviceID, &sub.Kind); err != nil {
 			return nil, fmt.Errorf("list push subscriptions: %w", err)
 		}
 		if user.Valid {
@@ -202,7 +245,7 @@ func (s *Subscriptions) ListOperator(ctx context.Context) ([]OperatorSubscriptio
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT push_subscriptions.endpoint, push_subscriptions.p256dh, push_subscriptions.auth,
 		       push_subscriptions.origin, push_subscriptions.user_id, push_subscriptions.device_id,
-		       push_subscriptions.household_id
+		       push_subscriptions.household_id, push_subscriptions.kind
 		FROM push_subscriptions
 		JOIN users ON users.id = push_subscriptions.user_id
 		WHERE users.operator = 1 AND users.deleted_at IS NULL AND push_subscriptions.household_id != ''
@@ -214,7 +257,7 @@ func (s *Subscriptions) ListOperator(ctx context.Context) ([]OperatorSubscriptio
 	var out []OperatorSubscription
 	for rows.Next() {
 		var sub OperatorSubscription
-		if err := rows.Scan(&sub.Endpoint, &sub.P256dh, &sub.Auth, &sub.Origin, &sub.UserID, &sub.DeviceID, &sub.HouseholdID); err != nil {
+		if err := rows.Scan(&sub.Endpoint, &sub.P256dh, &sub.Auth, &sub.Origin, &sub.UserID, &sub.DeviceID, &sub.HouseholdID, &sub.Kind); err != nil {
 			return nil, fmt.Errorf("list operator push subscriptions: %w", err)
 		}
 		out = append(out, sub)

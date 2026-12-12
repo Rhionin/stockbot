@@ -4,8 +4,10 @@ import (
 	"context"
 	"database/sql"
 
+	"github.com/Rhionin/stockbot/internal/auth"
 	"github.com/Rhionin/stockbot/internal/cart"
 	"github.com/Rhionin/stockbot/internal/cart/appcred"
+	"github.com/Rhionin/stockbot/internal/cart/connection"
 	"github.com/Rhionin/stockbot/internal/shopping"
 	"github.com/Rhionin/stockbot/internal/supply"
 	"github.com/Rhionin/stockbot/internal/tenant"
@@ -26,6 +28,10 @@ type ShoppingListSummaryHandler struct {
 	Supply      *supply.Service
 	Coalescer   *shopping.ListCoalescer
 	Shopping    *shopping.Store
+
+	ConnectionDir *connection.Directory
+	ProviderEnv   ProviderEnv
+	Auth          *auth.Service
 }
 
 func (h *ShoppingListSummaryHandler) Handle(req Request[struct{}, struct{}]) (ShoppingListSummaryW3Response, error) {
@@ -37,6 +43,7 @@ func (h *ShoppingListSummaryHandler) Handle(req Request[struct{}, struct{}]) (Sh
 		Coalescer: h.Coalescer, Supply: h.Supply, SupplyRead: supply.Open(h.ReadDB),
 		Shopping: h.Shopping, Pantry: h.Pantry, Ledger: h.Ledger, Registry: h.Registry,
 		Adjustments: h.Adjustments, Credentials: h.Credentials, DB: h.DB, ReadDB: h.ReadDB,
+		ConnectionDir: h.ConnectionDir, ProviderEnv: h.ProviderEnv, Auth: h.Auth,
 	}
 	if h.Shopping == nil {
 		if s, ok := h.ShoppingList.(*shopping.Store); ok {

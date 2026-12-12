@@ -197,16 +197,41 @@ func (s *Sender) deliverAll(ctx context.Context, scope tenant.Scope, notice Noti
 		log.Printf("scan alerts: could not encode a notification")
 		return
 	}
+	skipped := 0
 	for _, sub := range send {
+		if !s.canReach(sub) {
+			skipped++
+			continue
+		}
 		status, _ := s.deliver(ctx, sub, payload)
-		// Host only. The path is a capability and the keys are secrets.
-		log.Printf("scan alerts: push to %s returned %d", endpointHost(sub.Endpoint), status)
+		// Host only. The path is a capability and the keys are secrets. A
+		// device token is a secret too, so the app is named by kind alone.
+		log.Printf("scan alerts: push to %s returned %d", s.target(sub), status)
 		if status == http.StatusNotFound || status == http.StatusGone {
 			if err := s.subs.Delete(ctx, scope, sub.Endpoint); err != nil {
 				log.Printf("scan alerts: could not remove an expired push subscription: %v", err)
 			}
 		}
 	}
+	if skipped > 0 {
+		log.Printf("scan alerts: skipped %d subscriptions whose delivery is not set up", skipped)
+	}
+}
+
+// canReach is false for a row whose kind this pantry has no sender for, such
+// as an app token when the Firebase key is not set.
+func (s *Sender) canReach(sub Subscription) bool {
+	if sub.IsFCM() {
+		return s.cfg.FCM != nil
+	}
+	return s.cfg.canSendWebPush()
+}
+
+func (s *Sender) target(sub Subscription) string {
+	if sub.IsFCM() {
+		return "fcm"
+	}
+	return endpointHost(sub.Endpoint)
 }
 
 // selectForSend keeps one subscription per endpoint. The later row wins so a
@@ -241,6 +266,9 @@ func selectForSend(subs []Subscription, cfg Config) (send, drop []Subscription) 
 }
 
 func (s *Sender) deliver(ctx context.Context, sub Subscription, payload []byte) (int, error) {
+	if sub.IsFCM() {
+		return s.cfg.FCM.send(ctx, sub.Endpoint, payload)
+	}
 	if s.cfg.Post != nil {
 		return s.cfg.Post(ctx, sub, payload)
 	}

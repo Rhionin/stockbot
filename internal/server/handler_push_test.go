@@ -111,6 +111,195 @@ func TestPushSubscriptionAPI(t *testing.T) {
 	})
 }
 
+const (
+	appToken  = "fcm-token-AAAAAAAAAAAAAAAA:APA91bExampleAAAAAAAAAAAAAAAA"
+	appToken2 = "fcm-token-BBBBBBBBBBBBBBBB:APA91bExampleBBBBBBBBBBBBBBBB"
+)
+
+func testFCM() *push.FCM {
+	return &push.FCM{
+		ProjectID: "stockbot-fcm",
+		BaseURL:   "http://127.0.0.1:1",
+		Token:     func(context.Context) (string, error) { return "unused", nil },
+	}
+}
+
+func assertStoredKinds(env testEnv, want map[string]string) {
+	env.T.Helper()
+	rows, err := env.DB.Query(`SELECT endpoint, kind FROM push_subscriptions`)
+	if err != nil {
+		env.T.Fatal(err)
+	}
+	defer rows.Close()
+	got := map[string]string{}
+	for rows.Next() {
+		var endpoint, kind string
+		if err := rows.Scan(&endpoint, &kind); err != nil {
+			env.T.Fatal(err)
+		}
+		got[endpoint] = kind
+	}
+	if err := rows.Err(); err != nil {
+		env.T.Fatal(err)
+	}
+	if len(got) != len(want) {
+		env.T.Fatalf("subscription kinds = %#v, want %#v", got, want)
+	}
+	for endpoint, kind := range want {
+		if got[endpoint] != kind {
+			env.T.Fatalf("subscription kinds = %#v, want %#v", got, want)
+		}
+	}
+}
+
+func TestPushAndroidAppSubscriptionAPI(t *testing.T) {
+	both := testPushConfig(t, nil)
+	both.FCM = testFCM()
+	browserOnly := testPushConfig(t, nil)
+	appOnly := push.Config{FCM: testFCM()}
+	appBody := `{"kind":"fcm","token":"` + appToken + `","deviceId":"app-1"}`
+	runHandlerTests(t, []handlerTestCase{
+		{
+			name:    "the key lookup says whether the app can be reached",
+			options: []Option{WithPush(both)},
+			httpExchange: httpExchange{
+				method:         "GET",
+				path:           "/api/push/vapid-public-key",
+				expectedStatus: http.StatusOK,
+				assertions:     []assertion{{path: "$.fcm", value: true}, {path: "$.publicKey", value: both.PublicKey}},
+			},
+		},
+		{
+			name:    "the key lookup says no when Firebase is not set up",
+			options: []Option{WithPush(browserOnly)},
+			httpExchange: httpExchange{
+				method:         "GET",
+				path:           "/api/push/vapid-public-key",
+				expectedStatus: http.StatusOK,
+				assertions:     []assertion{{path: "$.fcm", value: false}},
+			},
+		},
+		{
+			name:    "the app can report a token when only Firebase is set up",
+			options: []Option{WithPush(appOnly)},
+			httpExchange: httpExchange{
+				method:         "GET",
+				path:           "/api/push/vapid-public-key",
+				expectedStatus: http.StatusOK,
+				assertions:     []assertion{{path: "$.fcm", value: true}, {path: "$.publicKey", value: ""}},
+			},
+		},
+		{
+			name:    "an app token is stored with its kind",
+			options: []Option{WithPush(both)},
+			httpExchange: httpExchange{
+				method:         "POST",
+				path:           "/api/push/subscriptions",
+				body:           appBody,
+				expectedStatus: http.StatusOK,
+				assertions:     []assertion{{path: "$.endpoint", value: appToken}},
+			},
+			afterRequest: func(env testEnv) {
+				assertStoredKinds(env, map[string]string{appToken: "fcm"})
+			},
+		},
+		{
+			name:    "an app token is removed by token and the browser stays",
+			options: []Option{WithPush(both)},
+			setup: func(env testEnv) {
+				execPushRows(env,
+					`INSERT INTO push_subscriptions (endpoint, p256dh, auth, kind) VALUES ('https://push.example/browser', 'p', 'a', 'webpush')`,
+					`INSERT INTO push_subscriptions (endpoint, p256dh, auth, kind) VALUES ('`+appToken+`', '', '', 'fcm')`,
+				)
+			},
+			httpExchange: httpExchange{
+				method:         "DELETE",
+				path:           "/api/push/subscriptions",
+				body:           `{"token":"` + appToken + `"}`,
+				expectedStatus: http.StatusNoContent,
+			},
+			afterRequest: func(env testEnv) {
+				assertStoredKinds(env, map[string]string{"https://push.example/browser": "webpush"})
+			},
+		},
+		{
+			name:    "a new token from the same app replaces the old one and leaves browsers",
+			options: []Option{WithPush(both)},
+			setup: func(env testEnv) {
+				execPushRows(env,
+					`INSERT INTO push_subscriptions (endpoint, p256dh, auth, device_id, kind) VALUES ('https://push.example/browser', 'p', 'a', 'browser-1', 'webpush')`,
+					`INSERT INTO push_subscriptions (endpoint, p256dh, auth, device_id, kind) VALUES ('`+appToken+`', '', '', 'app-1', 'fcm')`,
+				)
+			},
+			httpExchange: httpExchange{
+				method:         "POST",
+				path:           "/api/push/subscriptions",
+				body:           `{"kind":"fcm","token":"` + appToken2 + `","deviceId":"app-1"}`,
+				expectedStatus: http.StatusOK,
+			},
+			afterRequest: func(env testEnv) {
+				assertStoredKinds(env, map[string]string{"https://push.example/browser": "webpush", appToken2: "fcm"})
+			},
+		},
+		{
+			name:    "an app token is refused, and not stored, when Firebase is not set up",
+			options: []Option{WithPush(browserOnly)},
+			httpExchange: httpExchange{
+				method:         "POST",
+				path:           "/api/push/subscriptions",
+				body:           appBody,
+				expectedStatus: http.StatusBadRequest,
+				assertions:     []assertion{{path: "$.error", value: "Background scan alerts are not set up on this pantry yet."}},
+			},
+			afterRequest: func(env testEnv) { assertStoredKinds(env, nil) },
+		},
+		{
+			name:    "a browser is refused when only Firebase is set up",
+			options: []Option{WithPush(appOnly)},
+			httpExchange: httpExchange{
+				method:         "POST",
+				path:           "/api/push/subscriptions",
+				body:           `{"endpoint":"https://push.example/device","keys":{"p256dh":"p256dh-key","auth":"auth-key"}}`,
+				expectedStatus: http.StatusBadRequest,
+				assertions:     []assertion{{path: "$.error", value: "Background scan alerts are not set up on this pantry yet."}},
+			},
+			afterRequest: func(env testEnv) { assertStoredKinds(env, nil) },
+		},
+		{
+			name:    "a malformed app token is refused with a plain sentence",
+			options: []Option{WithPush(both)},
+			httpExchange: httpExchange{
+				method:         "POST",
+				path:           "/api/push/subscriptions",
+				body:           `{"kind":"fcm","token":"has spaces in it and is not a token"}`,
+				expectedStatus: http.StatusBadRequest,
+				assertions:     []assertion{{path: "$.error", value: "Enter a push token from this device."}},
+			},
+			afterRequest: func(env testEnv) { assertStoredKinds(env, nil) },
+		},
+		{
+			name:    "an app subscription cannot carry browser keys",
+			options: []Option{WithPush(both)},
+			httpExchange: httpExchange{
+				method:         "POST",
+				path:           "/api/push/subscriptions",
+				body:           `{"kind":"fcm","token":"` + appToken + `","keys":{"p256dh":"p","auth":"a"}}`,
+				expectedStatus: http.StatusBadRequest,
+			},
+			afterRequest: func(env testEnv) { assertStoredKinds(env, nil) },
+		},
+	})
+}
+
+func execPushRows(env testEnv, statements ...string) {
+	env.T.Helper()
+	for _, statement := range statements {
+		if _, err := env.DB.Exec(statement); err != nil {
+			env.T.Fatal(err)
+		}
+	}
+}
+
 func TestPushSubscriptionFollowsThePublicHost(t *testing.T) {
 	cfg := testPushConfig(t, nil)
 	cfg.PublicHost = "stockbot.rhionin.com"
@@ -281,6 +470,84 @@ func TestPushUnrecognizedScan(t *testing.T) {
 	}
 	if got[0]["url"] != "/?scanAlert=stock_in" {
 		t.Fatalf("url = %q", got[0]["url"])
+	}
+}
+
+// TestPushUnrecognizedScanReachesTheAndroidApp follows the whole server side
+// of a phone alert: the app registers its device token, a scan the pantry
+// cannot place arrives, and Firebase is asked to show the alert on that phone
+// with the link that opens the right scan tab.
+func TestPushUnrecognizedScanReachesTheAndroidApp(t *testing.T) {
+	var mu sync.Mutex
+	var sent []map[string]any
+	firebase := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Message map[string]any `json:"message"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		mu.Lock()
+		sent = append(sent, body.Message)
+		mu.Unlock()
+		if r.URL.Path != "/v1/projects/stockbot-fcm/messages:send" || r.Header.Get("Authorization") != "Bearer test-access" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		_, _ = w.Write([]byte(`{"name":"projects/stockbot-fcm/messages/1"}`))
+	}))
+	t.Cleanup(firebase.Close)
+	cfg := push.Config{FCM: &push.FCM{
+		ProjectID: "stockbot-fcm",
+		BaseURL:   firebase.URL,
+		Token:     func(context.Context) (string, error) { return "test-access", nil },
+	}}
+	handler, _ := setupTestWithContributor(t, nil, WithPush(cfg))
+
+	register := httptest.NewRequest(http.MethodPost, "/api/push/subscriptions", strings.NewReader(
+		`{"kind":"fcm","token":"`+appToken+`","deviceId":"app-1"}`,
+	))
+	register.Header.Set("Content-Type", "application/json")
+	registered := httptest.NewRecorder()
+	handler.ServeHTTP(registered, register)
+	if registered.Code != http.StatusOK {
+		t.Fatalf("register the app = %d %s", registered.Code, registered.Body.String())
+	}
+
+	scan := httptest.NewRequest(http.MethodPost, "/api/scans", strings.NewReader(
+		`{"barcode":"910000000182","userId":"user-1","direction":"stock_in"}`,
+	))
+	scan.Header.Set("Content-Type", "application/json")
+	scanned := httptest.NewRecorder()
+	handler.ServeHTTP(scanned, scan)
+	if scanned.Code != http.StatusCreated {
+		t.Fatalf("scan = %d %s", scanned.Code, scanned.Body.String())
+	}
+
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		mu.Lock()
+		n := len(sent)
+		mu.Unlock()
+		if n > 0 {
+			break
+		}
+		time.Sleep(15 * time.Millisecond)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(sent) != 1 {
+		t.Fatalf("Firebase messages = %#v, want exactly one", sent)
+	}
+	msg := sent[0]
+	if msg["token"] != appToken {
+		t.Fatalf("token = %v, want the registered app", msg["token"])
+	}
+	note, _ := msg["notification"].(map[string]any)
+	if note["title"] != "Unrecognized product" || !strings.Contains(note["body"].(string), "910000000182") {
+		t.Fatalf("notification = %#v", note)
+	}
+	data, _ := msg["data"].(map[string]any)
+	if data["url"] != "/?scanAlert=stock_in" {
+		t.Fatalf("data = %#v, want the link to the stock-in scan tab", data)
 	}
 }
 

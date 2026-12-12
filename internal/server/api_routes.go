@@ -483,11 +483,17 @@ func registerShoppingRoutes(apiMux *http.ServeMux, d *apiDeps) {
 		ShoppingList: shoppingList, Pantry: pantry, Ledger: ledger, Registry: registry,
 		Adjustments: shoppingList, Credentials: credentialVault, DB: db, ReadDB: readDB,
 		Supply: supplySvc, Coalescer: coalescer, Shopping: shoppingList,
+		ConnectionDir: d.connDir, ProviderEnv: d.envFallback,
 	}
 	shoppingListSummaryHandler := &ShoppingListSummaryHandler{
 		ShoppingList: shoppingList, Pantry: pantry, Ledger: ledger, Registry: registry,
 		Adjustments: shoppingList, Credentials: credentialVault, DB: db, ReadDB: readDB,
 		Supply: supplySvc, Coalescer: coalescer, Shopping: shoppingList,
+		ConnectionDir: d.connDir, ProviderEnv: d.envFallback,
+	}
+	if d.cfg.stage1svc != nil {
+		shoppingListGetHandler.Auth = d.cfg.stage1svc
+		shoppingListSummaryHandler.Auth = d.cfg.stage1svc
 	}
 	shoppingListFillHandler := &ShoppingListFillHandler{
 		ShoppingList: shoppingList, Shopping: shoppingList, Coalescer: coalescer,
