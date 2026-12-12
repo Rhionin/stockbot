@@ -135,6 +135,10 @@
 # takes effect on the next timer or path run. Rollback does not install
 # those files. setup.sh, .env, secrets, and data are never touched.
 #
+# The bundle also carries bin/stockbot-pantry-update (cmd/pantry-update),
+# which this script is moving to function by function (#865). Each moved
+# function keeps a bash copy for hosts that have not received the binary yet.
+#
 # Service images come from `docker compose config`. python3 is not required.
 
 set -euo pipefail
@@ -2667,8 +2671,27 @@ deploy_status_path() {
   printf '%s\n' "$PANTRY_DIR/last-deploy-status"
 }
 
+# pantry_update_bin is the Go updater installed from the host bundle. Each
+# caller falls back to its bash copy when the binary is missing (first deploy
+# after it was added, or a fresh setup.sh) or fails (#865).
+pantry_update_bin() {
+  printf '%s\n' "$PANTRY_DIR/bin/stockbot-pantry-update"
+}
+
 # write_deploy_status RESULT REASON [IMAGE_REVISION]
 write_deploy_status() {
+  local result="$1" reason="$2" revision="${3:-}" bin
+  bin=$(pantry_update_bin)
+  if [[ -x "$bin" ]]; then
+    if "$bin" deploy-status "-dir=$PANTRY_DIR" "-result=$result" "-reason=$reason" "-revision=$revision"; then
+      return 0
+    fi
+    echo "pantry update: the Go updater could not record the deploy status; using the shell copy" >&2
+  fi
+  write_deploy_status_shell "$result" "$reason" "$revision"
+}
+
+write_deploy_status_shell() {
   local result="$1" reason="$2" revision="${3:-}" dest tmp ts
   dest=$(deploy_status_path)
   ts=$(date -u +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || true)
@@ -2682,6 +2705,7 @@ write_deploy_status() {
     printf 'reason=%s\n' "$reason"
     printf 'timestamp=%s\n' "$ts"
     printf 'image_revision=%s\n' "$revision"
+    printf 'writer=bash\n'
   } > "$tmp"
   mv "$tmp" "$dest"
 }
@@ -2698,7 +2722,13 @@ systemd/pantry-update.timer
 systemd/pantry-update.path
 systemd/pantry-backup.service
 systemd/pantry-backup.timer
+bin/stockbot-pantry-update
 EOF
+}
+
+# host_bundle_executable_dest is true for files the refresh marks executable.
+host_bundle_executable_dest() {
+  [[ "$1" == *.sh || "$1" == "$PANTRY_DIR/bin/"* ]]
 }
 
 # atomic_install_file SRC DEST sets execute bit when DEST ends in .sh.
@@ -2869,13 +2899,17 @@ install_host_bundle_tree_all_or_nothing() {
     if [[ -f "$dest" ]] && cmp -s "$src" "$dest"; then
       continue
     fi
+    if ! mkdir -p "$(dirname "$dest")"; then
+      host_bundle_cleanup_refresh_temps
+      return 1
+    fi
     tmp=$(mktemp "${dest}.refresh.XXXXXX") || return 1
     if ! cp "$src" "$tmp"; then
       rm -f "$tmp"
       host_bundle_cleanup_refresh_temps
       return 1
     fi
-    if [[ "$dest" == *.sh ]]; then
+    if host_bundle_executable_dest "$dest"; then
       if ! chmod +x "$tmp"; then
         rm -f "$tmp"
         host_bundle_cleanup_refresh_temps
