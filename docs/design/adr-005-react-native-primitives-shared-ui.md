@@ -1,6 +1,6 @@
 # ADR-005: The shared UI is React Native primitives and a Mantine-named theme
 
-- Status: Proposed, for CJ's review. It records what the code already does; the direction comes from CJ's 2026-12-02 and 2026-12-03 statements and the measurements below.
+- Status: Accepted by CJ on 2026-12-12, after the Tamagui and Unistyles spikes (see "Decision 2026-12-12" below). Don't reopen the styling-library question without new on-device evidence.
 - Date: 2026-12-03
 - Supersedes: [ADR-002](adr-002-tamagui-ui-library.md) (the Tamagui library choice and its amendment).
 - Builds on: [ADR-004](adr-004-web-led-react-native-migration.md), which still governs direction, sequencing, and acceptance.
@@ -12,6 +12,16 @@
 3. **Platform differences are file twins with identical props.** `Modal.web.tsx` and `Modal.tsx` take the same props. The web twin may use the DOM (portals, focus traps, `<a href>`); the native twin may not. Web-only CSS and test hooks go through `data-ui` attributes and `webStyle`, which do nothing on native.
 4. **Both twins are checked.** `frontend/tsconfig.app.json` type-checks the web twins and `frontend/tsconfig.native.json` the native ones, both under `npx tsc -b`. A parity spec renders each shared component beside the Mantine one it replaces and compares text, painted boxes, pixels, hover, and focus in both color schemes. See [shared-ui-migration.md](shared-ui-migration.md).
 5. **Mantine retires one component at a time.** Unmigrated screens stay on Mantine and the established web theme. A migration is not a redesign. Dropping a Mantine quirk is allowed when the screen still looks right, and the guide records each one.
+
+## Decision 2026-12-12: no styling library
+
+CJ chose to stay on these primitives, with no Tamagui and no Unistyles. Two draft spikes were measured and then closed without merging: a single-button comparison of both libraries, and a 200-row scan-queue screen built with Tamagui and installed on CJ's Android phone.
+
+- **Tamagui 3 fails on Android, which matters most once the app ships.** On the phone it had 32 slow frames out of 218 while scrolling (current primitives: 2 of 237), a 253 ms theme switch (76 ms) and a 127 ms list load (71 ms). On the web it added 57 KB gzip, more than twice the 25 KB budget. It did keep one set of components for both platforms, and it is pure JavaScript.
+- **Unistyles 3 is unproven and costly to adopt.** It was never run on a device. It needs native modules and a mandatory Babel plugin that fails silently when misconfigured (the page renders unstyled), and it added 50 KB gzip on the web for a single button.
+- **What would reopen it:** an Android styling need the primitives can't meet. The first step then is to run Unistyles on a phone with the same demo screen. Tamagui would also need its native compiler step, which the spike didn't use.
+
+One gap the spikes exposed stays on our list: the shared toast host positions itself with web-only styles, so on native it needs a frame to sit in.
 
 ## Why this, not Tamagui
 
