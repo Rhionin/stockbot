@@ -1,25 +1,23 @@
-package server
+package app
 
 import (
 	"context"
 	"database/sql"
 	"fmt"
-	"log"
+	"log/slog"
 	"time"
-
-	"github.com/Rhionin/stockbot/internal/inventory"
-	"github.com/Rhionin/stockbot/internal/shopping"
-	"github.com/Rhionin/stockbot/internal/supply"
-	"github.com/Rhionin/stockbot/internal/tenant"
 )
 
 const replan032Key = "list_replan_032"
+
+// HouseholdListPlanner refills one household's shopping list.
+type HouseholdListPlanner func(ctx context.Context, householdID string, now time.Time) error
 
 // ReplanAfterGroupGoals refills each household's list once after migration
 // 032, so a grouped product planned on its own before the move to one goal
 // per group leaves the list at the first start. A household whose refill
 // fails is tried again at the next start.
-func ReplanAfterGroupGoals(ctx context.Context, db *sql.DB, now time.Time) error {
+func ReplanAfterGroupGoals(ctx context.Context, db *sql.DB, now time.Time, plan HouseholdListPlanner) error {
 	rows, err := db.QueryContext(ctx, `
 		SELECT h.id FROM households h
 		WHERE h.deleted_at IS NULL
@@ -44,16 +42,9 @@ func ReplanAfterGroupGoals(ctx context.Context, db *sql.DB, now time.Time) error
 	if err := rows.Close(); err != nil {
 		return fmt.Errorf("could not read households to refresh: %w", err)
 	}
-	pantry := inventory.NewPantry(db)
-	list := shopping.NewStore(db)
-	plan := supply.Open(db)
 	for _, id := range ids {
-		scope, err := tenant.New(id)
-		if err != nil {
-			return err
-		}
-		if _, err := stageShoppingPlan(ctx, scope, pantry, list, plan, now); err != nil {
-			log.Printf("list refresh after group goals: household %s: %v", id, err)
+		if err := plan(ctx, id, now); err != nil {
+			slog.Warn("list refresh after group goals failed", "household", id, "error", err)
 			continue
 		}
 		if _, err := db.ExecContext(ctx, `

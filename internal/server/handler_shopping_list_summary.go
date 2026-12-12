@@ -34,10 +34,10 @@ type ShoppingListSummaryHandler struct {
 	Auth          *auth.Service
 }
 
-func (h *ShoppingListSummaryHandler) Handle(req Request[struct{}, struct{}]) (ShoppingListSummaryW3Response, error) {
+func (h *ShoppingListSummaryHandler) Handle(req Request[struct{}, struct{}]) (ShoppingListSummaryResponse, error) {
 	scope, err := requestScope(req.Context)
 	if err != nil {
-		return ShoppingListSummaryW3Response{}, InternalError(err)
+		return ShoppingListSummaryResponse{}, InternalError(err)
 	}
 	asm := listAssembler{
 		Coalescer: h.Coalescer, Supply: h.Supply, SupplyRead: supply.Open(h.ReadDB),
@@ -50,17 +50,17 @@ func (h *ShoppingListSummaryHandler) Handle(req Request[struct{}, struct{}]) (Sh
 			asm.Shopping = s
 		}
 	}
-	built, err := asm.assembleShoppingListW3(req, scope, true)
+	built, err := asm.assembleShoppingListReplan(req, scope, true)
 	if err != nil {
-		return ShoppingListSummaryW3Response{}, err
+		return ShoppingListSummaryResponse{}, err
 	}
-	short := countW3ShortNowStatus(built.StatusItems)
+	short := countReplanShortNowStatus(built.StatusItems)
 	attention := 0
 	for _, g := range built.AttentionGroups {
 		attention += g.Count
 	}
-	return ShoppingListSummaryW3Response{
-		ShortNow: short, NeedsAttention: attention, NotOnList: countW3NotOnList(built.OffList),
+	return ShoppingListSummaryResponse{
+		ShortNow: short, NeedsAttention: attention, NotOnList: countReplanNotOnList(built.OffList),
 		Cursor: built.Cursor, ListStale: built.ListStale, AttentionGroups: built.AttentionGroups,
 		LastTripEndedAt: built.LastTripEndedAt, LastTripEndedBy: built.LastTripEndedBy, StoreDisabled: built.StoreDisabled,
 	}, nil

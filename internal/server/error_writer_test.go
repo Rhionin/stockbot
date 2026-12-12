@@ -121,7 +121,7 @@ func TestAuthRouteErrorBodies(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			rec := httptest.NewRecorder()
-			writeStage1(rec, httptest.NewRequest(http.MethodPost, "/api/auth/login", nil), tc.err)
+			writeAccounts(rec, httptest.NewRequest(http.MethodPost, "/api/auth/login", nil), tc.err)
 			if rec.Code != tc.status || rec.Body.String() != tc.want {
 				t.Fatalf("got %d %s, want %d %s", rec.Code, rec.Body.String(), tc.status, tc.want)
 			}
@@ -129,7 +129,7 @@ func TestAuthRouteErrorBodies(t *testing.T) {
 	}
 
 	limited := httptest.NewRecorder()
-	writeStage1(limited, httptest.NewRequest(http.MethodPost, "/api/auth/login", nil), &auth.Error{Code: auth.CodeRateLimited, Message: auth.SentenceRate, Retry: 3 * time.Second})
+	writeAccounts(limited, httptest.NewRequest(http.MethodPost, "/api/auth/login", nil), &auth.Error{Code: auth.CodeRateLimited, Message: auth.SentenceRate, Retry: 3 * time.Second})
 	if limited.Code != http.StatusTooManyRequests || limited.Header().Get("Retry-After") != "3" {
 		t.Fatalf("rate limited %d retry %q", limited.Code, limited.Header().Get("Retry-After"))
 	}
@@ -147,7 +147,7 @@ func TestAuthRouteServerErrorLogsRoute(t *testing.T) {
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPost, "/api/households/h-1/members", nil)
 	req.Pattern = "POST /api/households/{id}/members"
-	writeStage1(rec, req, auth.AsError(errors.New("sql: no such table: members")))
+	writeAccounts(rec, req, auth.AsError(errors.New("sql: no such table: members")))
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("status = %d", rec.Code)
 	}
@@ -162,13 +162,13 @@ func TestAuthRouteClientHangUpWritesNothing(t *testing.T) {
 	cancel()
 	req := httptest.NewRequest(http.MethodGet, "/api/me", nil).WithContext(ctx)
 	rec := httptest.NewRecorder()
-	writeStage1(rec, req, auth.AsError(fmt.Errorf("loading session: %w", context.Canceled)))
+	writeAccounts(rec, req, auth.AsError(fmt.Errorf("loading session: %w", context.Canceled)))
 	if rec.Body.Len() != 0 {
 		t.Fatalf("hung-up request got a body: %s", rec.Body.String())
 	}
 
 	live := httptest.NewRecorder()
-	writeStage1(live, httptest.NewRequest(http.MethodGet, "/api/me", nil), auth.AsError(fmt.Errorf("loading session: %w", context.Canceled)))
+	writeAccounts(live, httptest.NewRequest(http.MethodGet, "/api/me", nil), auth.AsError(fmt.Errorf("loading session: %w", context.Canceled)))
 	if live.Code != http.StatusInternalServerError {
 		t.Fatalf("live request status = %d", live.Code)
 	}

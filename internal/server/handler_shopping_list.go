@@ -198,8 +198,8 @@ type StoreDisabledResponse struct {
 	ProviderID string `json:"providerId"`
 }
 
-// ShoppingListSummaryW3Response is GET /api/shopping-list/summary.
-type ShoppingListSummaryW3Response struct {
+// ShoppingListSummaryResponse is GET /api/shopping-list/summary.
+type ShoppingListSummaryResponse struct {
 	ShortNow        int                      `json:"shortNow"`
 	NeedsAttention  int                      `json:"needsAttention"`
 	NotOnList       int                      `json:"notOnList"`

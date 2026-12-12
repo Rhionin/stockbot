@@ -28,8 +28,8 @@ import (
 
 // --- T4 touched line (HTTP) ---
 
-// TestW3T4TouchedLinePreservesQuantity — T4: coalescer does not overwrite touched qty.
-func TestW3T4EditedLineFollowsThePlanQuantity(t *testing.T) {
+// TestReplanT4TouchedLinePreservesQuantity — T4: coalescer does not overwrite touched qty.
+func TestReplanT4EditedLineFollowsThePlanQuantity(t *testing.T) {
 	const itemID = "item-571-t4"
 	db := setupTestDB(t)
 	coalescer := shopping.NewListCoalescer(db, db, func(_ context.Context, _ tenant.Scope, _ time.Time) ([]shopping.PlannedLine, []shopping.ShelfMember, error) {
@@ -77,13 +77,13 @@ func TestW3T4EditedLineFollowsThePlanQuantity(t *testing.T) {
 	}
 }
 
-// TestW3T18FullFillListUpdatedHTTP — T18 full fill (not startup catch-up) writes list_updated.
-func TestW3T18FullFillListUpdatedHTTP(t *testing.T) {
-	TestW3FillWritesListUpdatedHTTP(t)
+// TestReplanT18FullFillListUpdatedHTTP — T18 full fill (not startup catch-up) writes list_updated.
+func TestReplanT18FullFillListUpdatedHTTP(t *testing.T) {
+	TestReplanFillWritesListUpdatedHTTP(t)
 }
 
-// TestW3FillWritesListUpdatedHTTP — full fill writes list_updated via HTTP.
-func TestW3FillWritesListUpdatedHTTP(t *testing.T) {
+// TestReplanFillWritesListUpdatedHTTP — full fill writes list_updated via HTTP.
+func TestReplanFillWritesListUpdatedHTTP(t *testing.T) {
 	handler, env := setupTestWithDB(t)
 	createItemViaStockIn(t, env.DB, env.ProductStore, "user-1", "prod-571-fill-http", "Fill HTTP", "item-571-fill-http")
 	beginUsing(t, env.DB, time.Now())
@@ -99,8 +99,8 @@ func TestW3FillWritesListUpdatedHTTP(t *testing.T) {
 	}
 }
 
-// TestW3T5LineChangeEnumsOnGET — T5: isolated write per effect/cause/reason; DB and GET lastChange match.
-func TestW3T5LineChangeEnumsOnGET(t *testing.T) {
+// TestReplanT5LineChangeEnumsOnGET — T5: isolated write per effect/cause/reason; DB and GET lastChange match.
+func TestReplanT5LineChangeEnumsOnGET(t *testing.T) {
 	cases := []struct {
 		name   string
 		effect shopping.Effect
@@ -110,15 +110,15 @@ func TestW3T5LineChangeEnumsOnGET(t *testing.T) {
 		to     *int
 		qty    int
 	}{
-		{name: "added_taken_out", effect: shopping.EffectAdded, cause: shopping.CauseTakenOut, from: intPtrW3(0), to: intPtrW3(2), qty: 2},
-		{name: "amount_up_taken_out", effect: shopping.EffectAmountUp, cause: shopping.CauseTakenOut, from: intPtrW3(1), to: intPtrW3(3), qty: 3},
-		{name: "amount_down_taken_out", effect: shopping.EffectAmountDown, cause: shopping.CauseTakenOut, from: intPtrW3(4), to: intPtrW3(2), qty: 2},
-		{name: "taken_off_target_zero_put_away", effect: shopping.EffectTakenOff, reason: shopping.TakenOffOnHandMeetsPar, cause: shopping.CausePutAway, from: intPtrW3(1), to: intPtrW3(0), qty: 0},
-		{name: "taken_off_nothing_to_replace_put_away", effect: shopping.EffectTakenOff, reason: shopping.TakenOffOnHandMeetsPar, cause: shopping.CausePutAway, from: intPtrW3(1), to: intPtrW3(0), qty: 0},
-		{name: "added_target_changed", effect: shopping.EffectAdded, cause: shopping.CauseTargetChanged, to: intPtrW3(1), qty: 1},
-		{name: "added_group_changed", effect: shopping.EffectAdded, cause: shopping.CauseGroupChanged, to: intPtrW3(2), qty: 2},
-		{name: "added_setup_finished", effect: shopping.EffectAdded, cause: shopping.CauseSetupFinished, to: intPtrW3(1), qty: 1},
-		{name: "added_restocked_here", effect: shopping.EffectAdded, cause: shopping.CauseRestockedHere, to: intPtrW3(1), qty: 1},
+		{name: "added_taken_out", effect: shopping.EffectAdded, cause: shopping.CauseTakenOut, from: intPtrReplan(0), to: intPtrReplan(2), qty: 2},
+		{name: "amount_up_taken_out", effect: shopping.EffectAmountUp, cause: shopping.CauseTakenOut, from: intPtrReplan(1), to: intPtrReplan(3), qty: 3},
+		{name: "amount_down_taken_out", effect: shopping.EffectAmountDown, cause: shopping.CauseTakenOut, from: intPtrReplan(4), to: intPtrReplan(2), qty: 2},
+		{name: "taken_off_target_zero_put_away", effect: shopping.EffectTakenOff, reason: shopping.TakenOffOnHandMeetsPar, cause: shopping.CausePutAway, from: intPtrReplan(1), to: intPtrReplan(0), qty: 0},
+		{name: "taken_off_nothing_to_replace_put_away", effect: shopping.EffectTakenOff, reason: shopping.TakenOffOnHandMeetsPar, cause: shopping.CausePutAway, from: intPtrReplan(1), to: intPtrReplan(0), qty: 0},
+		{name: "added_target_changed", effect: shopping.EffectAdded, cause: shopping.CauseTargetChanged, to: intPtrReplan(1), qty: 1},
+		{name: "added_group_changed", effect: shopping.EffectAdded, cause: shopping.CauseGroupChanged, to: intPtrReplan(2), qty: 2},
+		{name: "added_setup_finished", effect: shopping.EffectAdded, cause: shopping.CauseSetupFinished, to: intPtrReplan(1), qty: 1},
+		{name: "added_restocked_here", effect: shopping.EffectAdded, cause: shopping.CauseRestockedHere, to: intPtrReplan(1), qty: 1},
 	}
 	for _, tc := range cases {
 		tc := tc
@@ -234,10 +234,10 @@ func TestW3T5LineChangeEnumsOnGET(t *testing.T) {
 	}
 }
 
-func intPtrW3(n int) *int { return &n }
+func intPtrReplan(n int) *int { return &n }
 
-// TestW3T5PutAwayStockInToPar — T5 put_away: stock-in to par deletes open auto row; offList only.
-func TestW3T5PutAwayStockInToPar(t *testing.T) {
+// TestReplanT5PutAwayStockInToPar — T5 put_away: stock-in to par deletes open auto row; offList only.
+func TestReplanT5PutAwayStockInToPar(t *testing.T) {
 	handler, env := setupTestWithDB(t)
 	scope := primaryScope(t, env.DB)
 	const itemID = "item-t5-putaway-par"
@@ -345,8 +345,8 @@ func TestW3T5PutAwayStockInToPar(t *testing.T) {
 	}
 }
 
-// TestW3T7TripAdvanceClearsOldChanges — T7: ledger reset advances trip and writes new_trip boundary.
-func TestW3T7TripAdvanceClearsOldChanges(t *testing.T) {
+// TestReplanT7TripAdvanceClearsOldChanges — T7: ledger reset advances trip and writes new_trip boundary.
+func TestReplanT7TripAdvanceClearsOldChanges(t *testing.T) {
 	handler, env := setupTestWithDB(t)
 	scope := primaryScope(t, env.DB)
 	hid := scope.HouseholdID()
@@ -385,8 +385,8 @@ func TestW3T7TripAdvanceClearsOldChanges(t *testing.T) {
 	}
 }
 
-// TestW3NewTripBoundaryAfterHTTPRemove — Remove sets removed_at; ledger reset still writes new_trip and clears skip.
-func TestW3NewTripBoundaryAfterHTTPRemove(t *testing.T) {
+// TestReplanNewTripBoundaryAfterHTTPRemove — Remove sets removed_at; ledger reset still writes new_trip and clears skip.
+func TestReplanNewTripBoundaryAfterHTTPRemove(t *testing.T) {
 	handler, env := setupTestWithDB(t)
 	scope := primaryScope(t, env.DB)
 	hid := scope.HouseholdID()
@@ -432,8 +432,8 @@ func TestW3NewTripBoundaryAfterHTTPRemove(t *testing.T) {
 	}
 }
 
-// TestW3T7PutAwayTripAdvanceClearsOldChanges — T7 put_away: mass stock-in close advances trip in one txn.
-func TestW3T7PutAwayTripAdvanceClearsOldChanges(t *testing.T) {
+// TestReplanT7PutAwayTripAdvanceClearsOldChanges — T7 put_away: mass stock-in close advances trip in one txn.
+func TestReplanT7PutAwayTripAdvanceClearsOldChanges(t *testing.T) {
 	handler, env := setupTestWithDB(t)
 	scope := primaryScope(t, env.DB)
 	hid := scope.HouseholdID()
@@ -487,8 +487,8 @@ func TestW3T7PutAwayTripAdvanceClearsOldChanges(t *testing.T) {
 	_ = handler
 }
 
-// TestW3T10PlanBasisKinds — T10: planBasis.target.kind on GET for amount target.
-func TestW3T10PlanBasisKinds(t *testing.T) {
+// TestReplanT10PlanBasisKinds — T10: planBasis.target.kind on GET for amount target.
+func TestReplanT10PlanBasisKinds(t *testing.T) {
 	handler, env := setupTestWithDB(t)
 	createItemViaStockIn(t, env.DB, env.ProductStore, "user-1", "prod-571-t10", "T10", "item-571-t10")
 	beginUsing(t, env.DB, time.Now())
@@ -522,8 +522,8 @@ func TestW3T10PlanBasisKinds(t *testing.T) {
 	}
 }
 
-// TestW3T11PersonEditDoesNotRewriteLineChanges — T11: PATCH qty leaves list_line_changes byte-identical.
-func TestW3T11PersonEditDoesNotRewriteLineChanges(t *testing.T) {
+// TestReplanT11PersonEditDoesNotRewriteLineChanges — T11: PATCH qty leaves list_line_changes byte-identical.
+func TestReplanT11PersonEditDoesNotRewriteLineChanges(t *testing.T) {
 	handler, env := setupTestWithDB(t)
 	scope := primaryScope(t, env.DB)
 	createItemViaStockIn(t, env.DB, env.ProductStore, "user-1", "prod-571-t11", "T11", "item-571-marker")
@@ -549,8 +549,8 @@ func TestW3T11PersonEditDoesNotRewriteLineChanges(t *testing.T) {
 	}
 }
 
-// TestW3T12OffListIdAndReason — T12: offList id is line_key with lastChange.reason.
-func TestW3T12OffListIdAndReason(t *testing.T) {
+// TestReplanT12OffListIdAndReason — T12: offList id is line_key with lastChange.reason.
+func TestReplanT12OffListIdAndReason(t *testing.T) {
 	handler, env := setupTestWithDB(t)
 	scope := primaryScope(t, env.DB)
 	createItemViaStockIn(t, env.DB, env.ProductStore, "user-1", "prod-571-off", "Off List Product", "item-571-off")
@@ -581,8 +581,8 @@ func TestW3T12OffListIdAndReason(t *testing.T) {
 	t.Fatalf("missing offList row for item-571-off")
 }
 
-// TestW3OffListReasonPerKind — per-kind offListReason on status=1 GET.
-func TestW3OffListReasonPerKind(t *testing.T) {
+// TestReplanOffListReasonPerKind — per-kind offListReason on status=1 GET.
+func TestReplanOffListReasonPerKind(t *testing.T) {
 	t.Run("display_name_override", func(t *testing.T) {
 		handler, env := setupTestWithDB(t)
 		scope := primaryScope(t, env.DB)
@@ -1049,7 +1049,7 @@ func assertPurchasedAtSet(t *testing.T, row map[string]any) {
 	}
 }
 
-func countW3AttnFromListDoc(items, offList []map[string]any) int {
+func countReplanAttnFromListDoc(items, offList []map[string]any) int {
 	n := 0
 	for _, row := range items {
 		if na, ok := row["needsAttention"].(map[string]any); ok && na != nil {
@@ -1064,8 +1064,8 @@ func countW3AttnFromListDoc(items, offList []map[string]any) int {
 	return n
 }
 
-// TestW3T13SinceStatusFullEnvelope — T13: since+status=1 returns full envelope on change.
-func TestW3T13SinceStatusFullEnvelope(t *testing.T) {
+// TestReplanT13SinceStatusFullEnvelope — T13: since+status=1 returns full envelope on change.
+func TestReplanT13SinceStatusFullEnvelope(t *testing.T) {
 	handler, env := setupTestWithDB(t)
 	createItemViaStockIn(t, env.DB, env.ProductStore, "user-1", "prod-571-t13", "T13", "item-571-t13")
 	beginUsing(t, env.DB, time.Now())
@@ -1103,8 +1103,8 @@ func TestW3T13SinceStatusFullEnvelope(t *testing.T) {
 	}
 }
 
-// TestW3T14GETNoProviderHTTP — T14: list GET/summary do not call provider HTTP.
-func TestW3T14GETNoProviderHTTP(t *testing.T) {
+// TestReplanT14GETNoProviderHTTP — T14: list GET/summary do not call provider HTTP.
+func TestReplanT14GETNoProviderHTTP(t *testing.T) {
 	handler, env := setupTestWithDB(t)
 	script := carttest.NewScript().WithAddOutcomes(carttest.AddOutcome{
 		Result: cart.ProvisionResult{Disposition: cart.DispositionAccepted, Status: 200},
@@ -1143,8 +1143,8 @@ const (
 	w3QueryChunk    = 50
 )
 
-// TestW3T15StatusQueryBound — T15: SQL count sublinear in N.
-func TestW3T15StatusQueryBound(t *testing.T) {
+// TestReplanT15StatusQueryBound — T15: SQL count sublinear in N.
+func TestReplanT15StatusQueryBound(t *testing.T) {
 	db := openCountingDB(t)
 	handler, env := setupOnDB(t, db, nil)
 	beginUsing(t, env.DB, time.Now())
@@ -1175,8 +1175,8 @@ func TestW3T15StatusQueryBound(t *testing.T) {
 	}
 }
 
-// TestW3T16CrossHouseholdLineChanges — T16: foreign household data never appears.
-func TestW3T16CrossHouseholdLineChanges(t *testing.T) {
+// TestReplanT16CrossHouseholdLineChanges — T16: foreign household data never appears.
+func TestReplanT16CrossHouseholdLineChanges(t *testing.T) {
 	fx := newTwoHouseholds(t)
 	mustExecTest(t, fx.DB, `INSERT INTO list_line_changes (household_id, line_key, effect, cause, at, trip_seq)
 		VALUES (?, 'item:item-571-b-only', 'added', 'taken_out', '2026-01-01T00:00:00Z', 0)`, fx.Birch.ID)
@@ -1197,9 +1197,9 @@ func TestW3T16CrossHouseholdLineChanges(t *testing.T) {
 	if strings.Contains(raw, "item:item-571-b-only") || strings.Contains(raw, "B-ONLY-ACTOR") {
 		t.Fatalf("leak in body %s", raw)
 	}
-	handler, db, cookie := w3Stage1AuthedHandler(t)
+	handler, db, cookie := w3AccountsAuthedHandler(t)
 	foreign := cedarHousehold(t, db)
-	reqCross := stage1Request(http.MethodGet, "/api/shopping-list?status=1", cookie, nil, app.EntryPublic, "")
+	reqCross := accountsRequest(http.MethodGet, "/api/shopping-list?status=1", cookie, nil, app.EntryPublic, "")
 	reqCross.Header.Set("X-Household-Id", foreign)
 	rec2 := httptest.NewRecorder()
 	handler.ServeHTTP(rec2, reqCross)
@@ -1216,8 +1216,8 @@ func TestW3T16CrossHouseholdLineChanges(t *testing.T) {
 	}
 }
 
-// TestW3T17UsageLearnedDenver — T17: day 30 Denver fires usage_learned via coalescer tick.
-func TestW3T17UsageLearnedDenver(t *testing.T) {
+// TestReplanT17UsageLearnedDenver — T17: day 30 Denver fires usage_learned via coalescer tick.
+func TestReplanT17UsageLearnedDenver(t *testing.T) {
 	t.Setenv("TZ", "America/Denver")
 	db := setupTestDB(t)
 	coalescer := shopping.NewListCoalescer(db, db, func(context.Context, tenant.Scope, time.Time) ([]shopping.PlannedLine, []shopping.ShelfMember, error) {
@@ -1248,8 +1248,8 @@ func TestW3T17UsageLearnedDenver(t *testing.T) {
 	}
 }
 
-// TestW3T34PutAwayPreservesRowKinds — T34: purchased, touched, and group lines survive put_away to par.
-func TestW3T34PutAwayPreservesRowKinds(t *testing.T) {
+// TestReplanT34PutAwayPreservesRowKinds — T34: purchased, touched, and group lines survive put_away to par.
+func TestReplanT34PutAwayPreservesRowKinds(t *testing.T) {
 	t.Run("purchased", func(t *testing.T) {
 		handler, env := setupTestWithDB(t)
 		scope := primaryScope(t, env.DB)
@@ -1511,8 +1511,8 @@ func TestW3T34PutAwayPreservesRowKinds(t *testing.T) {
 	})
 }
 
-// TestW3T34PurchasedSiblingOpenRowChanges — purchased finished + fill open row; put_away writes taken_off.
-func TestW3T34PurchasedSiblingOpenRowChanges(t *testing.T) {
+// TestReplanT34PurchasedSiblingOpenRowChanges — purchased finished + fill open row; put_away writes taken_off.
+func TestReplanT34PurchasedSiblingOpenRowChanges(t *testing.T) {
 	handler, env := setupTestWithDB(t)
 	scope := primaryScope(t, env.DB)
 	const itemID = "item-t34-sibling"
@@ -1578,8 +1578,8 @@ func TestW3T34PurchasedSiblingOpenRowChanges(t *testing.T) {
 	}
 }
 
-// TestW3B4SummaryFourLineFixture — summary counts align with a four-line status=1 fixture.
-func TestW3B4SummaryFourLineFixture(t *testing.T) {
+// TestReplanB4SummaryFourLineFixture — summary counts align with a four-line status=1 fixture.
+func TestReplanB4SummaryFourLineFixture(t *testing.T) {
 	handler, env := setupTestWithDB(t)
 	registerProductionShapeKroger(env)
 	scope := primaryScope(t, env.DB)
@@ -1620,9 +1620,9 @@ func TestW3B4SummaryFourLineFixture(t *testing.T) {
 	if err := json.Unmarshal(listBody, &listDoc); err != nil {
 		t.Fatal(err)
 	}
-	shortFromList := countW3ShortNowFromMaps(listDoc.Items)
+	shortFromList := countReplanShortNowFromMaps(listDoc.Items)
 	offFromList := w3NotOnListCount(listDoc.OffList)
-	attnFromList := countW3AttnFromListDoc(listDoc.Items, listDoc.OffList)
+	attnFromList := countReplanAttnFromListDoc(listDoc.Items, listDoc.OffList)
 	var sum struct {
 		ShortNow       int `json:"shortNow"`
 		NeedsAttention int `json:"needsAttention"`
@@ -1642,7 +1642,7 @@ func TestW3B4SummaryFourLineFixture(t *testing.T) {
 	}
 }
 
-func countW3ShortNowFromMaps(items []map[string]any) int {
+func countReplanShortNowFromMaps(items []map[string]any) int {
 	n := 0
 	for _, item := range items {
 		q, _ := item["quantity"].(float64)
@@ -1657,17 +1657,17 @@ func countW3ShortNowFromMaps(items []map[string]any) int {
 	return n
 }
 
-// TestW3T19TripAdvanceFaultRollback — T19: ledger reset faults after stale delete; txn rolls back.
-func TestW3T19TripAdvanceFaultRollback(t *testing.T) {
-	testW3T19TripFaultRollback(t, false)
+// TestReplanT19TripAdvanceFaultRollback — T19: ledger reset faults after stale delete; txn rolls back.
+func TestReplanT19TripAdvanceFaultRollback(t *testing.T) {
+	testReplanT19TripFaultRollback(t, false)
 }
 
-// TestW3T19PutAwayTripAdvanceFaultRollback — T19 put_away: mass close faults like new_cart.
-func TestW3T19PutAwayTripAdvanceFaultRollback(t *testing.T) {
-	testW3T19TripFaultRollback(t, true)
+// TestReplanT19PutAwayTripAdvanceFaultRollback — T19 put_away: mass close faults like new_cart.
+func TestReplanT19PutAwayTripAdvanceFaultRollback(t *testing.T) {
+	testReplanT19TripFaultRollback(t, true)
 }
 
-func testW3T19TripFaultRollback(t *testing.T, putAway bool) {
+func testReplanT19TripFaultRollback(t *testing.T, putAway bool) {
 	t.Helper()
 	handler, env := setupTestWithDB(t)
 	registerOpenAndKroger(env)
@@ -1796,16 +1796,16 @@ func testW3T19TripFaultRollback(t *testing.T, putAway bool) {
 	}
 }
 
-// TestW3T22OffListIdMatchesLineKey — T22: offList id equals line_key.
-func TestW3T22OffListIdMatchesLineKey(t *testing.T) {
-	TestW3T12OffListIdAndReason(t)
+// TestReplanT22OffListIdMatchesLineKey — T22: offList id equals line_key.
+func TestReplanT22OffListIdMatchesLineKey(t *testing.T) {
+	TestReplanT12OffListIdAndReason(t)
 }
 
-// TestW3T23ExportListStale — T23: busy coalescer → 409 list_stale, no provider call.
-func TestW3T23ExportListStale(t *testing.T) {
+// TestReplanT23ExportListStale — T23: busy coalescer → 409 list_stale, no provider call.
+func TestReplanT23ExportListStale(t *testing.T) {
 	t.Run("stale", func(t *testing.T) {
 		db := setupTestDB(t)
-		coalescer := shopping.NewListCoalescer(db, db, emptyW3Plan(db), shopping.NewStore(db))
+		coalescer := shopping.NewListCoalescer(db, db, emptyReplanPlan(db), shopping.NewStore(db))
 		coalescer.DrainGate = func() { time.Sleep(3 * time.Second) }
 		coalescer.SetDebounce(time.Millisecond)
 		handler, env := setupOnDB(t, db, nil, WithListCoalescer(coalescer))
@@ -1852,7 +1852,7 @@ func TestW3T23ExportListStale(t *testing.T) {
 	})
 	t.Run("success", func(t *testing.T) {
 		db := setupTestDB(t)
-		coalescer := shopping.NewListCoalescer(db, db, emptyW3Plan(db), shopping.NewStore(db))
+		coalescer := shopping.NewListCoalescer(db, db, emptyReplanPlan(db), shopping.NewStore(db))
 		coalescer.SetDebounce(time.Millisecond)
 		handler, env := setupOnDB(t, db, nil, WithListCoalescer(coalescer))
 		script := carttest.NewScript().WithAddOutcomes(carttest.AddOutcome{
@@ -1891,8 +1891,8 @@ func TestW3T23ExportListStale(t *testing.T) {
 	})
 }
 
-// TestW3T26AttentionRowKeysResolve — T26: attentionGroups rowKeys resolve to items or offList.
-func TestW3T26AttentionRowKeysResolve(t *testing.T) {
+// TestReplanT26AttentionRowKeysResolve — T26: attentionGroups rowKeys resolve to items or offList.
+func TestReplanT26AttentionRowKeysResolve(t *testing.T) {
 	handler, env := setupTestWithDB(t)
 	registerProductionShapeKroger(env)
 	scope := primaryScope(t, env.DB)
@@ -1944,7 +1944,7 @@ func TestW3T26AttentionRowKeysResolve(t *testing.T) {
 			assertExactlyOneLineKeyPlacement(t, doc.Items, doc.OffList, k)
 		}
 	}
-	attnFromList := countW3AttnFromListDoc(doc.Items, doc.OffList)
+	attnFromList := countReplanAttnFromListDoc(doc.Items, doc.OffList)
 	if attnFromList != 2 {
 		t.Fatalf("attnFromList %d want 2", attnFromList)
 	}
@@ -1960,8 +1960,8 @@ func TestW3T26AttentionRowKeysResolve(t *testing.T) {
 	}
 }
 
-// TestW3T27AttentionStuckCount — T27: attentionGroups.stuck matches stuck rows.
-func TestW3T27AttentionStuckCount(t *testing.T) {
+// TestReplanT27AttentionStuckCount — T27: attentionGroups.stuck matches stuck rows.
+func TestReplanT27AttentionStuckCount(t *testing.T) {
 	handler, env := setupTestWithDB(t)
 	registerProductionShapeKroger(env)
 	scope := primaryScope(t, env.DB)
@@ -2016,8 +2016,8 @@ func TestW3T27AttentionStuckCount(t *testing.T) {
 	}
 }
 
-// TestW3T28BasisStableShape — T28: legacy basis bytes match master path; planBasis additive; W3 keys present.
-func TestW3T28BasisStableShape(t *testing.T) {
+// TestReplanT28BasisStableShape — T28: legacy basis bytes match master path; planBasis additive; list replan keys present.
+func TestReplanT28BasisStableShape(t *testing.T) {
 	handler, env := setupTestWithDB(t)
 	createItemViaStockIn(t, env.DB, env.ProductStore, "user-1", "prod-571-28b", "T28", "item-571-28b")
 	beginUsing(t, env.DB, time.Now())
@@ -2089,9 +2089,9 @@ func TestW3T28BasisStableShape(t *testing.T) {
 	t.Fatal("master row not found")
 }
 
-// TestW3T30AuthAndValidationErrors — T30: unauthenticated 401; foreign household 404.
-func TestW3T30AuthAndValidationErrors(t *testing.T) {
-	handler, db, cookie := w3Stage1AuthedHandler(t)
+// TestReplanT30AuthAndValidationErrors — T30: unauthenticated 401; foreign household 404.
+func TestReplanT30AuthAndValidationErrors(t *testing.T) {
+	handler, db, cookie := w3AccountsAuthedHandler(t)
 	foreign := cedarHousehold(t, db)
 	var count int
 	if err := db.QueryRow(`SELECT COUNT(*) FROM list_line_changes WHERE household_id = ?`, foreign).Scan(&count); err != nil {
@@ -2099,13 +2099,13 @@ func TestW3T30AuthAndValidationErrors(t *testing.T) {
 	}
 	const unauthorized = `{"error":"Sign in to continue.","code":"unauthorized"}`
 	for _, path := range []string{"/api/shopping-list", "/api/shopping-list/summary"} {
-		rec := stage1Do(handler, http.MethodGet, path, "", nil, app.EntryPublic, "")
+		rec := accountsDo(handler, http.MethodGet, path, "", nil, app.EntryPublic, "")
 		if rec.Code != http.StatusUnauthorized || rec.Body.String() != unauthorized {
 			t.Fatalf("%s unauth = %d %s", path, rec.Code, rec.Body.String())
 		}
 	}
 	const notFound = `{"error":"Stockbot couldn't find that. It may have been removed.","code":"not_found"}`
-	req := stage1Request(http.MethodGet, "/api/shopping-list", cookie, nil, app.EntryPublic, "")
+	req := accountsRequest(http.MethodGet, "/api/shopping-list", cookie, nil, app.EntryPublic, "")
 	req.Header.Set("X-Household-Id", foreign)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
@@ -2121,13 +2121,13 @@ func TestW3T30AuthAndValidationErrors(t *testing.T) {
 	}
 }
 
-func w3Stage1AuthedHandler(t *testing.T) (http.Handler, *sql.DB, string) {
+func w3AccountsAuthedHandler(t *testing.T) (http.Handler, *sql.DB, string) {
 	t.Helper()
 	db := setupTestDB(t)
 	setupDir := t.TempDir()
 	svc := auth.NewService(db, setupDir)
-	site := stage1Site(t)
-	handler, _ := setupOnDB(t, db, nil, WithStage1(svc, site))
+	site := accountsSite(t)
+	handler, _ := setupOnDB(t, db, nil, WithAccounts(svc, site))
 	if err := svc.Ensure(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -2135,22 +2135,22 @@ func w3Stage1AuthedHandler(t *testing.T) (http.Handler, *sql.DB, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	setup := stage1Do(handler, http.MethodPost, "/setup", "", map[string]string{
-		"setupCode": code, "name": "W3", "email": "w3-t30@test", "password": "correct horse",
+	setup := accountsDo(handler, http.MethodPost, "/setup", "", map[string]string{
+		"setupCode": code, "name": "list replan", "email": "w3-t30@test", "password": "correct horse",
 	}, app.EntryPublic, "")
 	if setup.Code != http.StatusOK {
 		t.Fatal(setup.Body.String())
 	}
-	login := stage1Do(handler, http.MethodPost, "/api/auth/login", "", map[string]string{
+	login := accountsDo(handler, http.MethodPost, "/api/auth/login", "", map[string]string{
 		"email": "w3-t30@test", "password": "correct horse",
 	}, app.EntryPublic, "")
 	return handler, db, cookieFrom(t, login, site.SessionCookie().Name)
 }
 
-// TestW3T31BatchScanCommitEnqueuesCoalescer — T31 batch variant.
-func TestW3T31BatchScanCommitEnqueuesCoalescer(t *testing.T) {
+// TestReplanT31BatchScanCommitEnqueuesCoalescer — T31 batch variant.
+func TestReplanT31BatchScanCommitEnqueuesCoalescer(t *testing.T) {
 	db := setupTestDB(t)
-	coalescer := shopping.NewListCoalescer(db, db, emptyW3Plan(db), shopping.NewStore(db))
+	coalescer := shopping.NewListCoalescer(db, db, emptyReplanPlan(db), shopping.NewStore(db))
 	coalescer.SetDebounce(time.Hour)
 	handler, env := setupOnDB(t, db, nil, WithListCoalescer(coalescer))
 	createItemViaStockIn(t, env.DB, env.ProductStore, "user-1", "prod-571-31b", "B", "item-571-31b")

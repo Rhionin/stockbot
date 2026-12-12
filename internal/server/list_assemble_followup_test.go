@@ -15,7 +15,7 @@ import (
 	"github.com/Rhionin/stockbot/internal/tenant"
 )
 
-func TestW3ZeroForTripLineDisplayNameHTTP(t *testing.T) {
+func TestReplanZeroForTripLineDisplayNameHTTP(t *testing.T) {
 	handler, env := setupTestWithDB(t)
 	registerProductionShapeKroger(env)
 	const itemID = "item-679-line-display"
@@ -36,7 +36,7 @@ func TestW3ZeroForTripLineDisplayNameHTTP(t *testing.T) {
 	assertOffListReasonHTTP(t, handler, lineKey, "zero_for_trip", "Hand Added")
 }
 
-func TestW3ApplyZeroForTripErrorNoPartialBodyHTTP(t *testing.T) {
+func TestReplanApplyZeroForTripErrorNoPartialBodyHTTP(t *testing.T) {
 	handler, env := setupTestWithDB(t)
 	registerProductionShapeKroger(env)
 	const itemID = "item-679-g2"
@@ -72,7 +72,7 @@ func TestW3ApplyZeroForTripErrorNoPartialBodyHTTP(t *testing.T) {
 	}
 }
 
-func TestW3ZeroForTripUnnamedOnListNotFlaggedHTTP(t *testing.T) {
+func TestReplanZeroForTripUnnamedOnListNotFlaggedHTTP(t *testing.T) {
 	handler, env := setupTestWithDB(t)
 	registerProductionShapeKroger(env)
 	scope := primaryScope(t, env.DB)
@@ -112,7 +112,7 @@ func TestW3ZeroForTripUnnamedOnListNotFlaggedHTTP(t *testing.T) {
 		if row["lineKey"] == lineKey {
 			onList = true
 			if na, ok := row["needsAttention"]; ok && na != nil {
-				t.Fatalf("unnamed active zero on list must not be flagged (W3 §5a Q14); needsAttention %#v", na)
+				t.Fatalf("unnamed active zero on list must not be flagged (list replan §5a Q14); needsAttention %#v", na)
 			}
 		}
 	}
@@ -143,7 +143,7 @@ func TestW3ZeroForTripUnnamedOnListNotFlaggedHTTP(t *testing.T) {
 	}
 }
 
-func TestW3SkippedActiveZeroOnListExemptFromAttentionHTTP(t *testing.T) {
+func TestReplanSkippedActiveZeroOnListExemptFromAttentionHTTP(t *testing.T) {
 	handler, env := setupTestWithDB(t)
 	registerProductionShapeKroger(env)
 	scope := primaryScope(t, env.DB)
@@ -205,7 +205,7 @@ func TestW3SkippedActiveZeroOnListExemptFromAttentionHTTP(t *testing.T) {
 	}
 }
 
-func TestW3ActiveZeroOffListExemptFromAttentionHTTP(t *testing.T) {
+func TestReplanActiveZeroOffListExemptFromAttentionHTTP(t *testing.T) {
 	handler, env := setupTestWithDB(t)
 	registerProductionShapeKroger(env)
 	scope := primaryScope(t, env.DB)
@@ -272,7 +272,7 @@ func TestW3ActiveZeroOffListExemptFromAttentionHTTP(t *testing.T) {
 	}
 }
 
-func TestW3NotOnListSkipsFlaggedRemovedHTTP(t *testing.T) {
+func TestReplanNotOnListSkipsFlaggedRemovedHTTP(t *testing.T) {
 	handler, env := setupTestWithDB(t)
 	scope := primaryScope(t, env.DB)
 	hid := scope.HouseholdID()
@@ -332,7 +332,7 @@ func TestW3NotOnListSkipsFlaggedRemovedHTTP(t *testing.T) {
 	}
 }
 
-func TestW3FlaggedTakenOffExcludedFromNotOnListHTTP(t *testing.T) {
+func TestReplanFlaggedTakenOffExcludedFromNotOnListHTTP(t *testing.T) {
 	handler, env := setupTestWithDB(t)
 	registerProductionShapeKroger(env)
 	scope := primaryScope(t, env.DB)

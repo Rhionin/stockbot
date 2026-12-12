@@ -14,12 +14,12 @@ import (
 	"github.com/Rhionin/stockbot/internal/events"
 )
 
-func TestStage1Edges(t *testing.T) {
+func TestAccountsEdges(t *testing.T) {
 	db := openMigratedDB(t, filepath.Join(t.TempDir(), "pantry.db"))
 	setupDir := t.TempDir()
 	svc := auth.NewService(db, setupDir)
-	site := stage1Site(t)
-	handler, _ := setupOnDB(t, db, nil, WithStage1(svc, site))
+	site := accountsSite(t)
+	handler, _ := setupOnDB(t, db, nil, WithAccounts(svc, site))
 	if err := svc.Ensure(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -27,7 +27,7 @@ func TestStage1Edges(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	setup := stage1Do(handler, http.MethodPost, "/setup", "", map[string]string{
+	setup := accountsDo(handler, http.MethodPost, "/setup", "", map[string]string{
 		"setupCode": code, "name": "Ada Lovelace", "email": "ada@pantry.test", "password": "correct horse",
 	}, app.EntryPublic, "")
 	if setup.Code != http.StatusOK {
@@ -35,13 +35,13 @@ func TestStage1Edges(t *testing.T) {
 	}
 
 	for _, path := range []string{"/health", "/terms", "/privacy", "/api/build", "/brand/logo.png", "/api/telemetry"} {
-		rec := stage1Do(handler, http.MethodGet, path, "", nil, app.EntryPublic, "")
+		rec := accountsDo(handler, http.MethodGet, path, "", nil, app.EntryPublic, "")
 		if rec.Code == 0 {
 			t.Fatalf("%s produced no status", path)
 		}
 	}
 
-	gate := &stage1{svc: svc, site: site}
+	gate := &accounts{svc: svc, site: site}
 	bare := httptest.NewRecorder()
 	gate.Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
@@ -49,7 +49,7 @@ func TestStage1Edges(t *testing.T) {
 	if bare.Code != http.StatusNoContent {
 		t.Fatalf("missing entry %d", bare.Code)
 	}
-	lanBearerReq := stage1Request(http.MethodGet, "/api/inventory", "", nil, app.EntryPublic, "")
+	lanBearerReq := accountsRequest(http.MethodGet, "/api/inventory", "", nil, app.EntryPublic, "")
 	lanBearerReq.Header.Set("Authorization", "Bearer sbs_not-a-session")
 	lanBearer := httptest.NewRecorder()
 	handler.ServeHTTP(lanBearer, lanBearerReq)
@@ -57,11 +57,11 @@ func TestStage1Edges(t *testing.T) {
 		t.Fatalf("lan bearer %d %s", lanBearer.Code, lanBearer.Body.String())
 	}
 
-	pair := stage1Do(handler, http.MethodPost, "/api/auth/login", "", map[string]string{
+	pair := accountsDo(handler, http.MethodPost, "/api/auth/login", "", map[string]string{
 		"email": "ada@pantry.test", "password": "correct horse",
 	}, app.EntryPublic, "")
 	ada := cookieFrom(t, pair, site.SessionCookie().Name)
-	created := stage1Do(handler, http.MethodPost, "/api/devices/pair", ada, map[string]any{}, app.EntryPublic, "")
+	created := accountsDo(handler, http.MethodPost, "/api/devices/pair", ada, map[string]any{}, app.EntryPublic, "")
 	if created.Code != http.StatusCreated {
 		t.Fatalf("pair %d %s", created.Code, created.Body.String())
 	}
@@ -69,7 +69,7 @@ func TestStage1Edges(t *testing.T) {
 	if err := json.Unmarshal(created.Body.Bytes(), &pairing); err != nil {
 		t.Fatal(err)
 	}
-	done := stage1Do(handler, http.MethodPost, "/api/devices/pair/complete", "", map[string]any{
+	done := accountsDo(handler, http.MethodPost, "/api/devices/pair/complete", "", map[string]any{
 		"code": pairing.Code, "label": "Counter",
 	}, app.EntryPublic, "")
 	if done.Code != http.StatusCreated {
@@ -81,7 +81,7 @@ func TestStage1Edges(t *testing.T) {
 	if err := json.Unmarshal(done.Body.Bytes(), &paired); err != nil || paired.Token == "" {
 		t.Fatalf("token %s %v", done.Body.String(), err)
 	}
-	mismatch := stage1Request(http.MethodPost, "/api/device/heartbeat", "", map[string]any{"version": "1.2.3"}, app.EntryPublic, "")
+	mismatch := accountsRequest(http.MethodPost, "/api/device/heartbeat", "", map[string]any{"version": "1.2.3"}, app.EntryPublic, "")
 	mismatch.Header.Set("Authorization", "Bearer "+paired.Token)
 	mismatch.Header.Set("X-Household-Id", "0190aaaa-aaaa-7000-8000-000000000099")
 	mismatchRec := httptest.NewRecorder()
@@ -89,7 +89,7 @@ func TestStage1Edges(t *testing.T) {
 	if mismatchRec.Code != http.StatusNotFound {
 		t.Fatalf("device household %d %s", mismatchRec.Code, mismatchRec.Body.String())
 	}
-	sessionOnDevice := stage1Request(http.MethodPost, "/api/device/heartbeat", "", nil, app.EntryPublic, "")
+	sessionOnDevice := accountsRequest(http.MethodPost, "/api/device/heartbeat", "", nil, app.EntryPublic, "")
 	sessionOnDevice.Header.Set("Authorization", "Bearer sbs_not-a-device")
 	sessionRec := httptest.NewRecorder()
 	handler.ServeHTTP(sessionRec, sessionOnDevice)
@@ -103,12 +103,12 @@ func TestStage1Edges(t *testing.T) {
 		}
 	}
 	plain := httptest.NewRecorder()
-	writeStage1(plain, httptest.NewRequest(http.MethodGet, "/api/me", nil), errString("boom"))
+	writeAccounts(plain, httptest.NewRequest(http.MethodGet, "/api/me", nil), errString("boom"))
 	if plain.Code != http.StatusInternalServerError {
 		t.Fatalf("plain %d", plain.Code)
 	}
 	limited := httptest.NewRecorder()
-	writeStage1(limited, httptest.NewRequest(http.MethodPost, "/api/session", nil), &auth.Error{Code: auth.CodeRateLimited, Message: auth.SentenceRate, Retry: time.Millisecond})
+	writeAccounts(limited, httptest.NewRequest(http.MethodPost, "/api/session", nil), &auth.Error{Code: auth.CodeRateLimited, Message: auth.SentenceRate, Retry: time.Millisecond})
 	if limited.Header().Get("Retry-After") != "1" {
 		t.Fatalf("retry %q", limited.Header().Get("Retry-After"))
 	}

@@ -117,7 +117,7 @@ func isRegisteredGetPath(path string) bool {
 	// Stage-1 routes are registered for GET, POST, PATCH, or DELETE. A GET
 	// against a path that only has another method is 405, and a registered
 	// GET is 200 or 401. Neither is an unmatched path.
-	if stage1RegisteredPath(path) {
+	if accountsRegisteredPath(path) {
 		return true
 	}
 	// Wildcard GET routes: /api/inventory/{itemId}/instances, /api/products/{id},
@@ -140,7 +140,7 @@ func isRegisteredGetPath(path string) bool {
 	return false
 }
 
-func TestStage1RoutesAreExcludedFromUnmatchedAPIPaths(t *testing.T) {
+func TestAccountsRoutesAreExcludedFromUnmatchedAPIPaths(t *testing.T) {
 	handler, _ := setupTestWithDB(t)
 	registered := []string{
 		"/api/config", "/api/me", "/api/households", "/api/invites", "/api/devices",
@@ -192,14 +192,14 @@ func TestStage1RoutesAreExcludedFromUnmatchedAPIPaths(t *testing.T) {
 	}
 }
 
-// stage1RegisteredPath matches every route registerStage1 puts on the mux,
+// accountsRegisteredPath matches every route registerAccounts puts on the mux,
 // including POST, PATCH, and DELETE patterns. ServeMux answers GET on those
 // with 405, which is a matched route.
-func stage1RegisteredPath(path string) bool {
-	return stage1RoutePattern.MatchString(path)
+func accountsRegisteredPath(path string) bool {
+	return accountsRoutePattern.MatchString(path)
 }
 
-var stage1RoutePattern = regexp.MustCompile(`^/api/(?:` +
+var accountsRoutePattern = regexp.MustCompile(`^/api/(?:` +
 	`config|me|households|invites|devices|` +
 	`auth/(?:session(?:/household)?|login|logout|reset|callback)|` +
 	`household/settings|` +

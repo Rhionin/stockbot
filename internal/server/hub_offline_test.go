@@ -22,8 +22,8 @@ func TestHubOfflineFlushReachesDeviceAPI(t *testing.T) {
 	db := openMigratedDB(t, filepath.Join(t.TempDir(), "pantry.db"))
 	setupDir := t.TempDir()
 	svc := auth.NewService(db, setupDir)
-	site := stage1Site(t)
-	handler, _ := setupOnDB(t, db, nil, WithStage1(svc, site))
+	site := accountsSite(t)
+	handler, _ := setupOnDB(t, db, nil, WithAccounts(svc, site))
 	var offline atomic.Bool
 	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if offline.Load() {
@@ -35,7 +35,7 @@ func TestHubOfflineFlushReachesDeviceAPI(t *testing.T) {
 	}))
 	defer proxy.Close()
 
-	c := &stage1Caller{t: t, h: handler}
+	c := &accountsCaller{t: t, h: handler}
 	if rec := c.call(http.MethodGet, "/setup", nil, app.EntryPublic, nil); rec.Code != http.StatusOK {
 		t.Fatalf("setup page %d", rec.Code)
 	}

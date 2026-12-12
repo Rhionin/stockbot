@@ -14,7 +14,7 @@ import (
 
 // TestNewHandlerWiresAuthIntoProviderCredentials verifies stage-1 auth is
 // connected to the provider credential routes (same wiring main uses via
-// NewHandler + WithStage1).
+// NewHandler + WithAccounts).
 func TestNewHandlerWiresAuthIntoProviderCredentials(t *testing.T) {
 	db := openMigratedDB(t, filepath.Join(t.TempDir(), "provider-auth.db"))
 	svc := auth.NewService(db, t.TempDir())
@@ -23,10 +23,10 @@ func TestNewHandlerWiresAuthIntoProviderCredentials(t *testing.T) {
 		t.Fatal(err)
 	}
 	handler, _ := setupOnDB(t, db, nil,
-		WithStage1(svc, stage1Site(t)),
+		WithAccounts(svc, accountsSite(t)),
 		WithCartRegistry(registry, cart.NewLedger(db)),
 	)
-	c := &stage1Caller{t: t, h: handler}
+	c := &accountsCaller{t: t, h: handler}
 	rec := c.anon(http.MethodPut, "/api/providers/kroger/credentials", map[string]string{
 		"clientId": "x", "clientSecret": "y", "redirectUri": "https://x.example/cb",
 	}, app.EntryPublic)

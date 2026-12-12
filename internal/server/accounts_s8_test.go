@@ -18,8 +18,8 @@ import (
 	"github.com/Rhionin/stockbot/internal/auth"
 )
 
-func TestStage1ExportRoutesAreOwnerOnlyAndSecretFree(t *testing.T) {
-	db, svc, handler, owner, house, userID := stage1Owner(t, "Nia North", "nia@pantry.test")
+func TestAccountsExportRoutesAreOwnerOnlyAndSecretFree(t *testing.T) {
+	db, svc, handler, owner, house, userID := accountsOwner(t, "Nia North", "nia@pantry.test")
 	when := time.Date(2026, 4, 2, 15, 4, 5, 0, time.UTC)
 	svc.SetClock(func() time.Time { return when })
 	if rec := owner.authed(http.MethodPatch, "/api/households/"+house, map[string]string{"name": "north-pantry-z9"}); rec.Code != http.StatusOK {
@@ -48,7 +48,7 @@ func TestStage1ExportRoutesAreOwnerOnlyAndSecretFree(t *testing.T) {
 	if accepted.Code != http.StatusOK {
 		t.Fatalf("accept %d %s", accepted.Code, accepted.Body.String())
 	}
-	member := &stage1Caller{t: t, h: handler, cookie: cookieFrom(t, accepted, stage1Site(t).SessionCookie().Name), house: house}
+	member := &accountsCaller{t: t, h: handler, cookie: cookieFrom(t, accepted, accountsSite(t).SessionCookie().Name), house: house}
 
 	if rec := member.authed(http.MethodPost, "/api/export", map[string]any{}); rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), `"code":"forbidden_role"`) {
 		t.Fatalf("member export %d %s", rec.Code, rec.Body.String())
@@ -125,8 +125,8 @@ func TestStage1ExportRoutesAreOwnerOnlyAndSecretFree(t *testing.T) {
 	}
 }
 
-func TestStage1SoftDeleteRestorePurgeAndDeviceRevoke(t *testing.T) {
-	db, svc, handler, owner, house, userID := stage1Owner(t, "Nia North", "nia@pantry.test")
+func TestAccountsSoftDeleteRestorePurgeAndDeviceRevoke(t *testing.T) {
+	db, svc, handler, owner, house, userID := accountsOwner(t, "Nia North", "nia@pantry.test")
 	if rec := owner.authed(http.MethodPatch, "/api/households/"+house, map[string]string{"name": "north-pantry-z9"}); rec.Code != http.StatusOK {
 		t.Fatalf("rename %d %s", rec.Code, rec.Body.String())
 	}
@@ -158,9 +158,9 @@ func TestStage1SoftDeleteRestorePurgeAndDeviceRevoke(t *testing.T) {
 	memberAccepted := owner.anon(http.MethodPost, "/api/invites/accept", map[string]any{
 		"code": created.Code, "account": map[string]string{"name": "Bea North", "email": "bea@pantry.test", "password": "correct horse"},
 	}, app.EntryPublic)
-	member := &stage1Caller{t: t, h: handler, cookie: cookieFrom(t, memberAccepted, stage1Site(t).SessionCookie().Name), house: house}
+	member := &accountsCaller{t: t, h: handler, cookie: cookieFrom(t, memberAccepted, accountsSite(t).SessionCookie().Name), house: house}
 
-	req := stage1Request(http.MethodGet, "/api/events", owner.cookie, nil, app.EntryPublic, "")
+	req := accountsRequest(http.MethodGet, "/api/events", owner.cookie, nil, app.EntryPublic, "")
 	req.Header.Set("X-Household-Id", house)
 	req.Header.Set("Origin", "https://pantry.test")
 	ctx, cancel := context.WithCancel(req.Context())
@@ -265,8 +265,8 @@ func TestStage1SoftDeleteRestorePurgeAndDeviceRevoke(t *testing.T) {
 	}
 }
 
-func TestStage1AccountDeleteBlocksTheLastOwner(t *testing.T) {
-	db, _, _, owner, house, userID := stage1Owner(t, "Nia North", "nia@pantry.test")
+func TestAccountsAccountDeleteBlocksTheLastOwner(t *testing.T) {
+	db, _, _, owner, house, userID := accountsOwner(t, "Nia North", "nia@pantry.test")
 	if rec := owner.authed(http.MethodDelete, "/api/me", map[string]string{"confirmation": "other@pantry.test"}); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), `"code":"confirmation_mismatch"`) {
 		t.Fatalf("mismatch %d %s", rec.Code, rec.Body.String())
 	}
@@ -354,8 +354,8 @@ func TestStage1AccountDeleteBlocksTheLastOwner(t *testing.T) {
 	}
 }
 
-func TestStage1ImportRoutesStayDeferred(t *testing.T) {
-	db, _, _, owner, _, _ := stage1Owner(t, "Nia North", "nia@pantry.test")
+func TestAccountsImportRoutesStayDeferred(t *testing.T) {
+	db, _, _, owner, _, _ := accountsOwner(t, "Nia North", "nia@pantry.test")
 	var before int
 	if err := db.QueryRow(`SELECT COUNT(*) FROM products`).Scan(&before); err != nil {
 		t.Fatal(err)
@@ -379,14 +379,14 @@ func TestStage1ImportRoutesStayDeferred(t *testing.T) {
 	}
 }
 
-func stage1Owner(t *testing.T, name, email string) (*sql.DB, *auth.Service, http.Handler, *stage1Caller, string, string) {
+func accountsOwner(t *testing.T, name, email string) (*sql.DB, *auth.Service, http.Handler, *accountsCaller, string, string) {
 	t.Helper()
 	db := openMigratedDB(t, filepath.Join(t.TempDir(), "pantry.db"))
 	setupDir := t.TempDir()
 	svc := auth.NewService(db, setupDir)
-	site := stage1Site(t)
-	handler, _ := setupOnDB(t, db, nil, WithStage1(svc, site))
-	owner := &stage1Caller{t: t, h: handler}
+	site := accountsSite(t)
+	handler, _ := setupOnDB(t, db, nil, WithAccounts(svc, site))
+	owner := &accountsCaller{t: t, h: handler}
 	if rec := owner.call(http.MethodGet, "/setup", nil, app.EntryPublic, nil); rec.Code != http.StatusOK {
 		t.Fatalf("setup page %d", rec.Code)
 	}
@@ -412,8 +412,8 @@ func stage1Owner(t *testing.T, name, email string) (*sql.DB, *auth.Service, http
 	return db, svc, handler, owner, owner.house, session.User.ID
 }
 
-func TestStage1ExportBusyWhenTheHouseholdSlotIsFull(t *testing.T) {
-	_, _, _, owner, _, _ := stage1Owner(t, "Nia North", "nia@pantry.test")
+func TestAccountsExportBusyWhenTheHouseholdSlotIsFull(t *testing.T) {
+	_, _, _, owner, _, _ := accountsOwner(t, "Nia North", "nia@pantry.test")
 	for i := 0; i < maxHouseholdExports; i++ {
 		rec := owner.authed(http.MethodPost, "/api/export", nil)
 		if rec.Code != http.StatusAccepted {

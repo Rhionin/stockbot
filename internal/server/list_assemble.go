@@ -56,7 +56,7 @@ type assembledList struct {
 	ListStale       bool
 }
 
-func (a *listAssembler) assembleShoppingListW3(req Request[struct{}, struct{}], scope tenant.Scope, statusMode bool) (assembledList, error) {
+func (a *listAssembler) assembleShoppingListReplan(req Request[struct{}, struct{}], scope tenant.Scope, statusMode bool) (assembledList, error) {
 	out := assembledList{}
 	household := scope.HouseholdID()
 	if a.Coalescer != nil {
@@ -119,7 +119,7 @@ func (a *listAssembler) assembleShoppingListW3(req Request[struct{}, struct{}], 
 	if err != nil {
 		return out, err
 	}
-	items, err := presentShoppingListW3(req, scope, provision, a.Ledger, a.Registry, a.Adjustments, lineCtx, a.Credentials, planViews, changes, touched, ledger, statusMode)
+	items, err := presentShoppingListReplan(req, scope, provision, a.Ledger, a.Registry, a.Adjustments, lineCtx, a.Credentials, planViews, changes, touched, ledger, statusMode)
 	if err != nil {
 		return out, err
 	}
@@ -229,7 +229,7 @@ func (a *listAssembler) assembleShoppingListW3(req Request[struct{}, struct{}], 
 	return out, nil
 }
 
-func presentShoppingListW3(req Request[struct{}, struct{}], scope tenant.Scope, provision shoppingProvision, ledgerStore *cart.Ledger, registry *cart.Registry, adjustments interface {
+func presentShoppingListReplan(req Request[struct{}, struct{}], scope tenant.Scope, provision shoppingProvision, ledgerStore *cart.Ledger, registry *cart.Registry, adjustments interface {
 	GetAdjustment(ctx context.Context, scope tenant.Scope, entryID, providerID string) (*shopping.Adjustment, error)
 }, lineCtx *store.LineStoreContext, credentials *appcred.Vault, planViews map[string]supply.LinePlanView, changes map[string]shopping.LineChange, touched map[string]listEdit, ledger map[string]cart.LedgerEntry, statusMode bool) ([]ShoppingListEntryResponse, error) {
 	base, err := presentShoppingList(req, scope, provision, ledgerStore, registry, adjustments, lineCtx, credentials)
@@ -641,7 +641,7 @@ func offListReason(key string, pv supply.LinePlanView, ch shopping.LineChange, n
 	return ""
 }
 
-func countW3ShortNowStatus(items []ShoppingListStatusEntryResponse) int {
+func countReplanShortNowStatus(items []ShoppingListStatusEntryResponse) int {
 	seen := map[string]struct{}{}
 	n := 0
 	for _, item := range items {
@@ -661,7 +661,7 @@ func countW3ShortNowStatus(items []ShoppingListStatusEntryResponse) int {
 	return n
 }
 
-func countW3NotOnList(off []OffListRowResponse) int {
+func countReplanNotOnList(off []OffListRowResponse) int {
 	n := 0
 	for _, row := range off {
 		if row.NeedsAttention != nil {

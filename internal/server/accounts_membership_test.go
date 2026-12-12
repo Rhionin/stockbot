@@ -16,13 +16,13 @@ import (
 	"github.com/Rhionin/stockbot/internal/events"
 )
 
-func TestStage1MembershipInvitesDevicesAndRecovery(t *testing.T) {
+func TestAccountsMembershipInvitesDevicesAndRecovery(t *testing.T) {
 	db := openMigratedDB(t, filepath.Join(t.TempDir(), "pantry.db"))
 	setupDir := t.TempDir()
 	svc := auth.NewService(db, setupDir)
-	site := stage1Site(t)
-	handler, _ := setupOnDB(t, db, nil, WithStage1(svc, site))
-	c := &stage1Caller{t: t, h: handler}
+	site := accountsSite(t)
+	handler, _ := setupOnDB(t, db, nil, WithAccounts(svc, site))
+	c := &accountsCaller{t: t, h: handler}
 
 	cfg := c.call(http.MethodGet, "/api/config", nil, app.EntryPublic, nil)
 	if cfg.Code != http.StatusOK || !strings.Contains(cfg.Body.String(), `"live":"sse"`) || !strings.Contains(cfg.Body.String(), `"entry":"public"`) {
@@ -33,10 +33,10 @@ func TestStage1MembershipInvitesDevicesAndRecovery(t *testing.T) {
 		t.Fatalf("signed out %d %s", signedOut.Code, signedOut.Body.String())
 	}
 	if rec := c.call(http.MethodGet, "/api/auth/login", nil, app.EntryPublic, nil); rec.Code != http.StatusNotFound {
-		t.Fatalf("stage3 login %d", rec.Code)
+		t.Fatalf("hosted login %d", rec.Code)
 	}
 	if rec := c.call(http.MethodGet, "/api/auth/callback", nil, app.EntryPublic, nil); rec.Code != http.StatusNotFound {
-		t.Fatalf("stage3 callback %d", rec.Code)
+		t.Fatalf("hosted callback %d", rec.Code)
 	}
 	oldClient := c.call(http.MethodGet, "/api/inventory", nil, app.EntryPublic, map[string]string{"X-Stockbot-Client": "expo/0.9.0"})
 	if oldClient.Code != http.StatusUpgradeRequired {
@@ -234,7 +234,7 @@ func TestStage1MembershipInvitesDevicesAndRecovery(t *testing.T) {
 	if resetDone.Code != http.StatusOK {
 		t.Fatalf("reset %d %s", resetDone.Code, resetDone.Body.String())
 	}
-	stale := stage1Do(handler, http.MethodGet, "/api/auth/session", bea, nil, app.EntryPublic, "")
+	stale := accountsDo(handler, http.MethodGet, "/api/auth/session", bea, nil, app.EntryPublic, "")
 	if stale.Code != http.StatusUnauthorized {
 		t.Fatalf("revoked session %d %s", stale.Code, stale.Body.String())
 	}
@@ -431,7 +431,7 @@ func TestStage1MembershipInvitesDevicesAndRecovery(t *testing.T) {
 		t.Fatalf("login %d %s", rec.Code, rec.Body.String())
 	}
 
-	foreign := stage1Request(http.MethodGet, "/api/household/settings", ada, nil, app.EntryPublic, "")
+	foreign := accountsRequest(http.MethodGet, "/api/household/settings", ada, nil, app.EntryPublic, "")
 	foreign.Header.Set("X-Household-Id", cabin.ID)
 	foreign.Header.Set("Origin", "https://pantry.test")
 	foreignRec := httptest.NewRecorder()
@@ -439,7 +439,7 @@ func TestStage1MembershipInvitesDevicesAndRecovery(t *testing.T) {
 	if foreignRec.Code != http.StatusOK {
 		t.Fatalf("header household %d %s", foreignRec.Code, foreignRec.Body.String())
 	}
-	badOrigin := stage1Request(http.MethodPost, "/api/auth/logout", ada, nil, app.EntryPublic, "")
+	badOrigin := accountsRequest(http.MethodPost, "/api/auth/logout", ada, nil, app.EntryPublic, "")
 	badOrigin.Header.Set("Origin", "https://evil.example")
 	badRec := httptest.NewRecorder()
 	handler.ServeHTTP(badRec, badOrigin)
@@ -449,7 +449,7 @@ func TestStage1MembershipInvitesDevicesAndRecovery(t *testing.T) {
 	if rec := c.authed(http.MethodPost, "/api/auth/logout", nil); rec.Code != http.StatusNoContent {
 		t.Fatalf("logout %d %s", rec.Code, rec.Body.String())
 	}
-	if rec := stage1Do(handler, http.MethodGet, "/api/auth/session", ada, nil, app.EntryPublic, ""); rec.Code != http.StatusUnauthorized {
+	if rec := accountsDo(handler, http.MethodGet, "/api/auth/session", ada, nil, app.EntryPublic, ""); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("logged out %d %s", rec.Code, rec.Body.String())
 	}
 
@@ -551,7 +551,7 @@ func TestStage1MembershipInvitesDevicesAndRecovery(t *testing.T) {
 	openAccountEvents(t, svc, beaSession.User.ID)
 }
 
-func stage1Site(t *testing.T) app.RuntimeConfig {
+func accountsSite(t *testing.T) app.RuntimeConfig {
 	t.Helper()
 	site, err := app.LoadRuntimeConfig(func(key string) string {
 		if key == "APP_BASE_URL" {
@@ -565,19 +565,19 @@ func stage1Site(t *testing.T) app.RuntimeConfig {
 	return site
 }
 
-type stage1Caller struct {
+type accountsCaller struct {
 	t      *testing.T
 	h      http.Handler
 	cookie string
 	house  string
 }
 
-func (c *stage1Caller) authed(method, path string, body any) *httptest.ResponseRecorder {
+func (c *accountsCaller) authed(method, path string, body any) *httptest.ResponseRecorder {
 	c.t.Helper()
 	return c.call(method, path, body, app.EntryPublic, nil)
 }
 
-func (c *stage1Caller) anon(method, path string, body any, entry app.Entry) *httptest.ResponseRecorder {
+func (c *accountsCaller) anon(method, path string, body any, entry app.Entry) *httptest.ResponseRecorder {
 	c.t.Helper()
 	saved := c.cookie
 	c.cookie = ""
@@ -585,9 +585,9 @@ func (c *stage1Caller) anon(method, path string, body any, entry app.Entry) *htt
 	return c.call(method, path, body, entry, nil)
 }
 
-func (c *stage1Caller) call(method, path string, body any, entry app.Entry, hdr map[string]string) *httptest.ResponseRecorder {
+func (c *accountsCaller) call(method, path string, body any, entry app.Entry, hdr map[string]string) *httptest.ResponseRecorder {
 	c.t.Helper()
-	req := stage1Request(method, path, c.cookie, body, entry, "")
+	req := accountsRequest(method, path, c.cookie, body, entry, "")
 	if c.house != "" && req.Header.Get("X-Household-Id") == "" && strings.Contains(path, "/api/") {
 		req.Header.Set("X-Household-Id", c.house)
 	}
@@ -605,9 +605,9 @@ func (c *stage1Caller) call(method, path string, body any, entry app.Entry, hdr 
 	return rec
 }
 
-func (c *stage1Caller) callRaw(method, path, body string, entry app.Entry, hdr map[string]string) *httptest.ResponseRecorder {
+func (c *accountsCaller) callRaw(method, path, body string, entry app.Entry, hdr map[string]string) *httptest.ResponseRecorder {
 	c.t.Helper()
-	req := stage1Request(method, path, "", nil, entry, "")
+	req := accountsRequest(method, path, "", nil, entry, "")
 	req.Body = io.NopCloser(strings.NewReader(body))
 	req.ContentLength = int64(len(body))
 	for k, v := range hdr {

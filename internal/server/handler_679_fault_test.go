@@ -14,12 +14,12 @@ import (
 	"github.com/Rhionin/stockbot/internal/trip"
 )
 
-// TestW3T679ZeroAdjustmentAdvanceFaultRollback — AC8 #12: SetFaultAfterAdvanceSeq on ledger reset rolls back lapsed-zero work.
-func TestW3T679ZeroAdjustmentAdvanceFaultRollback(t *testing.T) {
-	testW3T679ZeroAdjustmentAdvanceFaultRollback(t)
+// TestReplanT679ZeroAdjustmentAdvanceFaultRollback — AC8 #12: SetFaultAfterAdvanceSeq on ledger reset rolls back lapsed-zero work.
+func TestReplanT679ZeroAdjustmentAdvanceFaultRollback(t *testing.T) {
+	testReplanT679ZeroAdjustmentAdvanceFaultRollback(t)
 }
 
-func testW3T679ZeroAdjustmentAdvanceFaultRollback(t *testing.T) {
+func testReplanT679ZeroAdjustmentAdvanceFaultRollback(t *testing.T) {
 	t.Helper()
 	handler, env := setupTestWithDB(t)
 	registerOpenAndKroger(env)

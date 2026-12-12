@@ -83,7 +83,7 @@ func (h *ProvidersHandler) requireOwner(ctx context.Context) (tenant.Scope, auth
 		return tenant.Scope{}, auth.Principal{}, InternalError(err)
 	}
 	if h.Auth == nil {
-		// Nil Auth is test-harness only; production always wires WithStage1 (cmd/server/main.go:349-350).
+		// Nil Auth is test-harness only; production always wires WithAccounts (cmd/server/main.go:349-350).
 		return scope, auth.Principal{}, nil
 	}
 	return requireHouseholdOwner(ctx, h.Auth, scope.HouseholdID())

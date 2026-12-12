@@ -61,7 +61,7 @@ func TestKrogerAppMemberCannotWrite(t *testing.T) {
 	db := openMigratedDB(t, filepath.Join(t.TempDir(), "kroger-member.db"))
 	setupDir := t.TempDir()
 	svc := auth.NewService(db, setupDir)
-	site := stage1Site(t)
+	site := accountsSite(t)
 	registry := cart.NewRegistry()
 	adapter, err := kroger.New("env-client", "env-secret", site.AbsoluteURL("/api/providers/kroger/callback"), "PICKUP")
 	if err != nil {
@@ -72,14 +72,14 @@ func TestKrogerAppMemberCannotWrite(t *testing.T) {
 		t.Fatal(err)
 	}
 	handler, _ := setupOnDB(t, db, nil,
-		WithStage1(svc, site),
+		WithAccounts(svc, site),
 		WithCartRegistry(registry, cart.NewLedger(db)),
 		WithProviderEnv(ProviderEnv{
 			ClientID: "env-client", ClientSecret: "env-secret",
 			RedirectURI: site.AbsoluteURL("/api/providers/kroger/callback"), Modality: "PICKUP",
 		}),
 	)
-	owner := &stage1Caller{t: t, h: handler}
+	owner := &accountsCaller{t: t, h: handler}
 	if rec := owner.call(http.MethodGet, "/setup", nil, app.EntryPublic, nil); rec.Code != http.StatusOK {
 		t.Fatal(rec.Code)
 	}
@@ -104,7 +104,7 @@ func TestKrogerAppMemberCannotWrite(t *testing.T) {
 	if err := json.Unmarshal(invite.Body.Bytes(), &created); err != nil {
 		t.Fatal(err)
 	}
-	member := &stage1Caller{t: t, h: handler}
+	member := &accountsCaller{t: t, h: handler}
 	accept := member.call(http.MethodPost, "/api/invites/accept", map[string]any{
 		"code":    created.Code,
 		"account": map[string]string{"name": "Mem", "email": "mem@test", "password": "correct horse"},
@@ -211,7 +211,7 @@ func TestKrogerAppIsolationSurvivesHandlerReload(t *testing.T) {
 	setupDir := t.TempDir()
 	db := openMigratedDB(t, dbPath)
 	svc := auth.NewService(db, setupDir)
-	site := stage1Site(t)
+	site := accountsSite(t)
 	buildHandler := func() http.Handler {
 		registry := cart.NewRegistry()
 		adapter, err := kroger.New("env-client", "env-secret", site.AbsoluteURL("/api/providers/kroger/callback"), "PICKUP")
@@ -223,7 +223,7 @@ func TestKrogerAppIsolationSurvivesHandlerReload(t *testing.T) {
 			t.Fatal(err)
 		}
 		h, _ := setupOnDB(t, db, nil,
-			WithStage1(svc, site),
+			WithAccounts(svc, site),
 			WithCartRegistry(registry, cart.NewLedger(db)),
 			WithProviderEnv(ProviderEnv{
 				ClientID: "env-client", ClientSecret: "env-secret",
@@ -233,7 +233,7 @@ func TestKrogerAppIsolationSurvivesHandlerReload(t *testing.T) {
 		return h
 	}
 	handler := buildHandler()
-	caller := &stage1Caller{t: t, h: handler}
+	caller := &accountsCaller{t: t, h: handler}
 	if rec := caller.call(http.MethodGet, "/setup", nil, app.EntryPublic, nil); rec.Code != http.StatusOK {
 		t.Fatal(rec.Code)
 	}
@@ -272,7 +272,7 @@ func TestKrogerAppIsolationSurvivesHandlerReload(t *testing.T) {
 		birch, session.User.ID, when); err != nil {
 		t.Fatal(err)
 	}
-	caller2 := &stage1Caller{t: t, h: buildHandler()}
+	caller2 := &accountsCaller{t: t, h: buildHandler()}
 	caller2.cookie = caller.cookie
 	caller2.house = birch
 	if rec := caller2.authed(http.MethodPut, "/api/households/"+birch+"/kroger-app", map[string]string{
