@@ -23,6 +23,7 @@ const juiceGroup: ProductGroup = {
   defaultKind: 'months',
   defaultMonths: 3,
   version: 'v-juice',
+  usage: null,
 };
 
 function mount(group: ProductGroup, onSaveRequest = vi.fn(async () => group)) {
@@ -66,7 +67,7 @@ describe('GroupGoalEditor', () => {
     const withBlockers: ProductGroup = {
       ...juiceGroup,
       amountAvailable: false,
-      amountBlockers: [{ productId: 'lemon', name: 'Frozen lemonade', reason: 'size_missing' }],
+      amountBlockers: [{ productId: 'lemon', name: 'Frozen lemonade', reason: 'size_missing', sizeKind: null }],
     };
     const onSaveRequest = vi.fn(async () => {
       throw new ApiError(
@@ -79,7 +80,7 @@ describe('GroupGoalEditor', () => {
         undefined,
         '',
         '',
-        [{ productId: 'lemon', name: 'Frozen lemonade', reason: 'size_missing' }],
+        [{ productId: 'lemon', name: 'Frozen lemonade', reason: 'size_missing', sizeKind: null }],
       );
     });
     const onReload = vi.fn(async () => withBlockers);

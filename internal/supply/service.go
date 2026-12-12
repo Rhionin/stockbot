@@ -390,9 +390,9 @@ type PlanExcluded struct {
 
 // GroupGoal is a saved group amount goal in the unit people read.
 type GroupGoal struct {
-	Kind  string  `json:"kind"`
+	Kind  string  `json:"kind" tstype:"GroupGoalKind"`
 	Value float64 `json:"value"`
-	Unit  string  `json:"unit"`
+	Unit  string  `json:"unit" tstype:"GroupGoalUnit"`
 }
 
 func plan(now time.Time, phase Phase, account Months, facts []Fact) ([]Line, []PlanExcluded) {

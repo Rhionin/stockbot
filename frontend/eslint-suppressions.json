@@ -67,7 +67,7 @@
   },
   "../shared/types.ts": {
     "@typescript-eslint/no-redundant-type-constituents": {
-      "count": 6
+      "count": 4
     }
   },
   "../shared/zeroForTripCopy.ts": {
@@ -180,9 +180,6 @@
   "src/components/groups/copy.ts": {
     "@typescript-eslint/no-redundant-type-constituents": {
       "count": 3
-    },
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
     },
     "@typescript-eslint/no-unused-expressions": {
       "count": 1

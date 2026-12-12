@@ -72,7 +72,7 @@ const glacier = {
 
 describe('bin sentences', () => {
   it('fills an ounce bin and says what is in it', () => {
-    const group = { quantity: 48, dimension: 'mass' as const, rule: 'same_as_ran_out', ruleConfirmed: true, members: [] };
+    const group = { quantity: 48, dimension: 'mass' as const, rule: 'same_as_ran_out' as const, ruleConfirmed: true, members: [] };
     const view = binView(group, [lemon, glacier]);
     expect(view.corner).toBe('48 oz');
     expect(view.level).toBe('18.3 oz');

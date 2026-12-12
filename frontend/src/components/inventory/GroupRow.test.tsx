@@ -35,6 +35,7 @@ function groupRow(extra: Partial<ShelfGroupRow> = {}): ShelfGroupRow {
       defaultKind: 'months',
       defaultMonths: 3,
       version: 'v1',
+      usage: null,
     },
     members: [member(), member({ productId: 'product-chick', itemId: 'item-chick', name: 'Chickpeas', onHand: 0, noRestock: true })],
     photoName: 'Beans',

@@ -1,6 +1,7 @@
 // Request paths and body shapes shared by the web client and the Expo app.
 // The phone sends HTTP Basic auth instead of the browser session cookie, but
 // both call these same routes.
+import type { LastSendReason } from './generated/api';
 import type { InventoryItem, Item, PantryLinkSuggestion, ProductSummary, ProvisionFailedReason, ProvisionReport, ProvisionResultStatus, ProvisionSkipReason, ProvisionUnknownReason, ScanDirection, ScanStatus, ShoppingListEntry, ShoppingListExportResultEntry, TargetConflictMember } from './types';
 
 export interface HouseholdSession {
@@ -1820,10 +1821,7 @@ export type LastSendStoredFailReason = 'store_sign_in';
 /** Public failed-line reason the engine still emits on export (#485). */
 export type LastSendLineFailReason = 'provider_unavailable';
 export type LastSendFailReason = ProvisionFailedReason | LastSendStoredFailReason | LastSendLineFailReason;
-export type LastSendReason =
-  | ProvisionSkipReason
-  | LastSendFailReason
-  | ProvisionUnknownReason;
+export type { LastSendReason };
 
 type LastSendBase = {
   providerId: string;

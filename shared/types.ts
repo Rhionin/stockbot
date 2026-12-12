@@ -75,20 +75,23 @@ export interface StockOutItemResult {
 // not these names.
 import type {
   ExternalSource,
-  GroupRule,
+  LastSendReason,
   ItemInstance,
-  ListLineChange,
-  NeedsAttention,
   Product,
   ProductSummary,
   ScanDirection,
-  ShoppingListBasis,
   ShoppingListEntry,
-  ShoppingListPlanBasis,
 } from './generated/api';
 export type {
+  AttentionGroup,
   ExternalSource,
+  GroupGoalBlocker,
+  GroupGoalTarget,
+  GroupMember,
   GroupRule,
+  GroupSuggestion,
+  GroupUsage,
+  LastSendReason,
   InventoryGroup,
   InventoryGroupMember,
   InventoryItem,
@@ -100,8 +103,13 @@ export type {
   NeedsAttention,
   NeedsAttentionFix,
   NeedsAttentionFixTarget,
+  OffListGoal,
+  OffListRow,
+  OffListZeroForTrip,
   Product,
+  ProductGroup,
   ProductSummary,
+  ProvisionResultStatus,
   ReplenishmentMode,
   ScanDirection,
   ScanGroupHint,
@@ -112,6 +120,11 @@ export type {
   ShoppingListGroup,
   ShoppingListGroupMember,
   ShoppingListPlanBasis,
+  ShoppingListStatusEntry,
+  ShoppingListStatusResponse,
+  ShoppingListStore,
+  StoreDisabled,
+  SuggestionMember,
 } from './generated/api';
 
 // Reserved control-barcode strings the backend classifies against, exposed via
@@ -342,35 +355,6 @@ export type ListTakenOffReason =
   | 'target_zero'
   | 'nothing_to_replace';
 
-export interface OffListZeroForTrip {
-  entryId: string;
-  providerId: string;
-  actorUserId: string | null;
-  actorDisplayName: string | null;
-  setAt: string | null;
-}
-
-/** id is always line_key; zero_for_trip uses Skipped for this trip copy on the client. */
-export interface OffListRow {
-  id: string;
-  itemId?: string;
-  groupId?: string;
-  productId?: string;
-  name: string;
-  offListReason: string;
-  quantity?: number;
-  basis?: ShoppingListBasis;
-  planBasis?: ShoppingListPlanBasis;
-  sent: number;
-  storeId: string | null;
-  canSendToCart: boolean;
-  lastChange?: ListLineChange | null;
-  needsAttention: NeedsAttention | null;
-  zeroForTrip?: OffListZeroForTrip;
-  blockers?: GroupGoalBlocker[];
-  goal?: Pick<GroupGoalTarget, 'kind' | 'value' | 'unit'> | null;
-}
-
 export type NeedsAttentionReason = (typeof NEEDS_ATTENTION_REASONS)[number];
 
 export type NeedsAttentionFixCode =
@@ -385,34 +369,6 @@ export type NeedsAttentionFixCode =
   | 'restock_group'
   | 'none';
 
-/** Batched rows sharing one (reason, detail) on `GET ?status=1`. */
-export interface AttentionGroup {
-  reason: NeedsAttentionReason;
-  detail?: string;
-  count: number;
-  stuck: number;
-  rowKeys: string[];
-}
-
-/** `GET ?status=1` items[] row — W3 entry plus server `name` and `needsAttention`. */
-export interface ShoppingListStatusEntry extends Omit<ShoppingListEntryW3, 'needsAttention'> {
-  lineKey: string;
-  name: string;
-  needsAttention: NeedsAttention | null;
-}
-
-/** `GET ?status=1` response body. */
-export interface ShoppingListStatusResponse {
-  cursor: string;
-  listStale: boolean;
-  items: ShoppingListStatusEntry[];
-  offList: OffListRow[];
-  attentionGroups: AttentionGroup[];
-  lastTripEndedAt: string | null;
-  lastTripEndedBy: 'new_cart' | 'put_away' | null;
-  storeDisabled: { providerId: string } | null;
-}
-
 /** Canonical W3 list row (default GET `items[]`). */
 export type ShoppingListEntryW3 = ShoppingListEntry;
 
@@ -426,19 +382,19 @@ export interface ProvisionEntryResult {
   detail?: string;
 }
 
-export type ProvisionSkipReason = 'no_upc' | 'no_match' | 'unavailable';
-export type ProvisionFailReason = 'api_error' | 'batch_rejected' | 'invalid_line';
+// The subsets below are checked against the generated LastSendReason: a reason
+// the Go side drops fails to compile here.
+export type ProvisionSkipReason = Extract<LastSendReason, 'no_upc' | 'no_match' | 'unavailable'>;
+export type ProvisionFailReason = Extract<LastSendReason, 'api_error' | 'batch_rejected' | 'invalid_line'>;
 /** Reasons for `failed` lines that were never confirmed (halt after auth or indeterminate batch). */
-export type ProvisionHaltFailReason = 'reconnect_required' | 'request_incomplete';
+export type ProvisionHaltFailReason = Extract<LastSendReason, 'reconnect_required' | 'request_incomplete'>;
 export type ProvisionFailedReason = ProvisionFailReason | ProvisionHaltFailReason;
-export type ProvisionUnknownReason = 'no_per_item_result' | 'request_incomplete';
+export type ProvisionUnknownReason = Extract<LastSendReason, 'no_per_item_result' | 'request_incomplete'>;
 export type ProvisionResultReason =
   | ProvisionSkipReason
   | ProvisionFailReason
   | ProvisionUnknownReason;
 
-/** Per-line proof of cart add. Kroger bodyless 204 uses `sent` instead (see PM #481). */
-export type ProvisionResultStatus = 'added' | 'sent' | 'skipped' | 'failed' | 'unknown';
 
 type ShoppingListExportResultEntryBase = {
   entryId: string;
@@ -492,20 +448,6 @@ export interface BuildInfo {
 // Matches batchCommitResponse in internal/server/handler_scan_batch_commit.go.
 export type SuggestionKind = 'looks_alike' | 'from_scan' | 'from_old_plan';
 
-export interface GroupMember {
-  productId: string;
-  itemId: string | null;
-  name: string;
-  onHand: number;
-  noRestock?: boolean;
-  lastStockedAt?: string;
-  lastConsumedAt?: string;
-  /** #771: per-unit size kind from GET /api/groups (T1). */
-  sizeKind?: 'weight' | 'volume' | null;
-  /** #771: display size per unit (T1). */
-  size?: { amount: number; unit: 'oz' | 'fl oz' } | null;
-}
-
 export type GroupGoalKind = 'items' | 'months' | 'amount' | 'dont_restock';
 
 export type GroupGoalStatus = 'ok' | 'size_missing' | 'units_mismatch';
@@ -514,82 +456,11 @@ export type GroupDefaultKind = 'months' | 'amount' | 'dont_restock';
 
 export type GroupGoalBlockerReason = 'size_missing' | 'units_mismatch';
 
-export interface GroupGoalBlocker {
-  productId: string;
-  name: string;
-  reason: GroupGoalBlockerReason;
-  sizeKind?: 'weight' | 'volume' | null;
-}
-
 export type GroupGoalUnit = 'items' | 'months' | 'oz' | 'fl oz';
-
-/** Saved or active group goal on the read model (§8.1). */
-export interface GroupGoalTarget {
-  kind: GroupGoalKind;
-  value: number;
-  unit: GroupGoalUnit | null;
-  status: GroupGoalStatus;
-  blockers: GroupGoalBlocker[];
-}
 
 export interface InGroupErrorMembers {
   groupId: string;
   groupName: string;
-}
-
-export interface GroupUsage {
-  perMonth: number;
-  unit: 'oz' | 'fl oz' | 'items';
-}
-
-export interface ProductGroup {
-  id: string;
-  name: string;
-  rule: GroupRule | string;
-  ruleConfirmed: boolean;
-  pinnedProductId?: string;
-  members: GroupMember[];
-  runningLow: boolean;
-  /** null means household default (§8.1). */
-  target: GroupGoalTarget | null;
-  amountAvailable: boolean;
-  amountUnit: 'oz' | 'fl oz' | null;
-  amountBlockers: GroupGoalBlocker[];
-  defaultKind: GroupDefaultKind;
-  defaultMonths: number;
-  version: string;
-  usage?: GroupUsage | null;
-  /** Legacy until web fully migrates off §8.1 `target` (still present on T1 GET). */
-  windowMonths?: number | null;
-  quantity?: number | null;
-  dimension?: NetDimension;
-}
-
-export interface SuggestionMember {
-  productId: string;
-  name: string;
-  included: boolean;
-  caution: string;
-  imageUrl?: string;
-  brand?: string;
-  variety?: string;
-  category?: string;
-  unitOfMeasure?: string;
-  netAmount?: number;
-  netUnit?: string;
-  packCount?: number;
-  barcodes?: string[];
-}
-
-export interface GroupSuggestion {
-  id: string;
-  kind: SuggestionKind | string;
-  title: string;
-  proposedRule?: string;
-  pinnedProductId?: string;
-  existingGroupId?: string;
-  status: string;
-  members: SuggestionMember[];
 }
 
 /** `PUT /api/groups/{id}/target` body (§8.2). */

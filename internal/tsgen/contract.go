@@ -1,12 +1,14 @@
 package tsgen
 
 import (
+	"github.com/Rhionin/stockbot/internal/cart"
 	"github.com/Rhionin/stockbot/internal/group"
 	"github.com/Rhionin/stockbot/internal/inventory"
 	"github.com/Rhionin/stockbot/internal/product"
 	"github.com/Rhionin/stockbot/internal/scan"
 	"github.com/Rhionin/stockbot/internal/server"
 	"github.com/Rhionin/stockbot/internal/shopping"
+	"github.com/Rhionin/stockbot/internal/supply"
 )
 
 // ContractPath is the generated file, relative to the repository root.
@@ -27,7 +29,7 @@ func Contract() Config {
 		Header:    contractHeader,
 		Externals: []External{},
 		TypeImports: map[string][]string{
-			"../types": {"ListTakenOffReason", "NeedsAttentionFixCode", "NeedsAttentionReason", "NetDimension", "NetSizeOrigin"},
+			"../types": {"ListTakenOffReason", "NeedsAttentionFixCode", "NeedsAttentionReason", "NetDimension", "NetSizeOrigin", "GroupDefaultKind", "GroupGoalBlockerReason", "GroupGoalKind", "GroupGoalStatus", "GroupGoalUnit", "SuggestionKind"},
 		},
 		Enums: []Enum{
 			EnumOf("ScanDirection", scan.StockIn, scan.StockOut),
@@ -36,9 +38,14 @@ func Contract() Config {
 			EnumOf("ExternalSource", product.ExternalSourceOpenFoodFacts, product.ExternalSourceOpenProductsFacts, product.ExternalSourceOpenBeautyFacts, product.ExternalSourceOpenPetFoodFacts),
 			EnumOf("ListLineEffect", shopping.EffectAdded, shopping.EffectAmountUp, shopping.EffectAmountDown, shopping.EffectTakenOff),
 			EnumOf("ListLineCause", shopping.CauseTakenOut, shopping.CausePutAway, shopping.CauseTargetChanged, shopping.CauseGroupChanged, shopping.CauseNewTrip, shopping.CauseSetupFinished, shopping.CauseRestockedHere, shopping.CauseListUpdated, shopping.CauseUsageLearned),
+			EnumOf("ProvisionResultStatus", cart.AllPublicStatuses()...),
+			EnumOf("LastSendReason", cart.AllPublicReasons()...),
 			EnumOf("GroupRule", group.KindSameAsRanOut, group.KindFavorite, group.KindBestDeal, group.KindFavorVariety),
 		},
 		Decls: []Decl{
+			DeclOf[server.GroupView]("ProductGroup", ""),
+			DeclOf[group.Suggestion]("GroupSuggestion", ""),
+			DeclOf[group.SuggestionMember]("SuggestionMember", ""),
 			DeclOf[product.ProductSummary]("ProductSummary", ""),
 			DeclOf[product.Product]("Product", ""),
 			DeclOf[server.ShoppingListPlanBasis]("ShoppingListPlanBasis", ""),
@@ -57,6 +64,19 @@ func Contract() Config {
 			DeclOf[server.ShoppingListBasis]("ShoppingListBasis", ""),
 			DeclOf[server.ShoppingListGroupMemberResponse]("ShoppingListGroupMember", ""),
 			DeclOf[server.ShoppingListGroupResponse]("ShoppingListGroup", ""),
+			DeclOf[group.Blocker]("GroupGoalBlocker", ""),
+			DeclOf[group.MemberSize]("GroupMemberSize", ""),
+			DeclOf[group.Member]("GroupMember", ""),
+			DeclOf[group.Goal]("GroupGoalTarget", "Saved or active group goal on the read model."),
+			DeclOf[supply.Usage]("GroupUsage", ""),
+			DeclOf[supply.GroupGoal]("OffListGoal", "The saved group goal an off-list row explains."),
+			DeclOf[server.ShoppingListStoreInfo]("ShoppingListStore", ""),
+			DeclOf[server.OffListZeroForTripResponse]("OffListZeroForTrip", ""),
+			DeclOf[server.OffListRowResponse]("OffListRow", "id is always line_key; zero_for_trip uses Skipped for this trip copy on the client."),
+			DeclOf[server.AttentionGroupResponse]("AttentionGroup", "Batched rows sharing one (reason, detail) on GET ?status=1."),
+			DeclOf[server.StoreDisabledResponse]("StoreDisabled", ""),
+			DeclOf[server.ShoppingListStatusEntryResponse]("ShoppingListStatusEntry", "GET ?status=1 items[] row: the list entry plus the server's name and needsAttention."),
+			DeclOf[server.ShoppingListStatusResponse]("ShoppingListStatusResponse", "GET ?status=1 response body."),
 			DeclOf[server.ShoppingListEntryResponse]("ShoppingListEntry", "One items[] row of GET /api/shopping-list. Auto-derived rows have an empty id."),
 		},
 	}

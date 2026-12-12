@@ -52,7 +52,7 @@ describe('C5 inventory group row warning', () => {
     value: 24,
     unit: 'oz',
     status: 'size_missing',
-    blockers: [{ productId: 'p1', name: 'Frozen lemonade', reason: 'size_missing' }],
+    blockers: [{ productId: 'p1', name: 'Frozen lemonade', reason: 'size_missing', sizeKind: null }],
   };
 
   it('names one product without size', () => {

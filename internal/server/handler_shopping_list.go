@@ -139,7 +139,7 @@ type ShoppingListStatusResponse struct {
 	AttentionGroups []AttentionGroupResponse          `json:"attentionGroups"`
 	StoreDisabled   *StoreDisabledResponse            `json:"storeDisabled"`
 	LastTripEndedAt *string                           `json:"lastTripEndedAt"`
-	LastTripEndedBy *string                           `json:"lastTripEndedBy"`
+	LastTripEndedBy *string                           `json:"lastTripEndedBy" tstype:"'new_cart' | 'put_away' | null"`
 }
 
 // ListEditResponse says who changed a list line this trip. Both actor
@@ -187,7 +187,7 @@ type ShoppingListStoreInfo struct {
 }
 
 type AttentionGroupResponse struct {
-	Reason  string   `json:"reason"`
+	Reason  string   `json:"reason" tstype:"NeedsAttentionReason"`
 	Detail  string   `json:"detail,omitempty"`
 	Count   int      `json:"count"`
 	Stuck   int      `json:"stuck"`

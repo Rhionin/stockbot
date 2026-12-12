@@ -33,11 +33,11 @@ type Member struct {
 	Dimension string   `json:"-"`
 	// NoRestock keeps the product in the group and in the on-hand count,
 	// and out of every shopping rule.
-	NoRestock      bool      `json:"noRestock,omitempty"`
-	LastConsumedAt time.Time `json:"lastConsumedAt,omitempty"`
-	LastStockedAt  time.Time `json:"lastStockedAt,omitempty"`
+	NoRestock      bool      `json:"noRestock,omitzero"`
+	LastConsumedAt time.Time `json:"lastConsumedAt,omitzero"`
+	LastStockedAt  time.Time `json:"lastStockedAt,omitzero"`
 	// SizeKind and Size are display fields filled when a group is loaded.
-	SizeKind *string     `json:"sizeKind"`
+	SizeKind *string     `json:"sizeKind" tstype:"'weight' | 'volume' | null"`
 	Size     *MemberSize `json:"size"`
 }
 
