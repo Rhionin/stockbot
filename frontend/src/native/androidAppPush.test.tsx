@@ -172,6 +172,44 @@ describe('scan alerts in the Android app', () => {
     expect(scanAlertsPreferred()).toBe(false);
   });
 
+  it('is on by default and asks Android on first launch, with no choice saved', async () => {
+    const app = installApp();
+
+    expect(scanAlertsPreferred()).toBe(true);
+    const result = await ensurePushSubscription();
+
+    expect(result).toEqual({ ok: true });
+    expect(app.asked).toEqual(['push.enable']);
+    expect(app.posted).toHaveLength(1);
+    expect(backgroundAlertsEnabled()).toBe(true);
+  });
+
+  it('stays off after Android denies the first-launch prompt', async () => {
+    const app = installApp({ replies: { 'push.enable': { type: 'push.error', reason: 'denied' } } });
+
+    expect(await ensurePushSubscription()).toEqual({ ok: false, reason: 'denied' });
+    expect(scanAlertsPreferred()).toBe(false);
+    expect(await ensurePushSubscription()).toEqual({ ok: false, reason: 'not-granted' });
+    expect(app.asked).toEqual(['push.enable']);
+    expect(app.posted).toHaveLength(0);
+  });
+
+  it('stays off once the person turned the switch off', async () => {
+    const app = installApp();
+    await disableScanAlerts();
+    app.asked.length = 0;
+
+    expect(scanAlertsPreferred()).toBe(false);
+    expect(await ensurePushSubscription()).toEqual({ ok: false, reason: 'not-granted' });
+    expect(app.asked).toEqual([]);
+    expect(app.posted).toHaveLength(0);
+  });
+
+  it('is still off by default in a browser, which needs a click for permission', () => {
+    installApp({ push: 'none' });
+    expect(scanAlertsPreferred()).toBe(false);
+  });
+
   it('uses the browser path outside the app', async () => {
     const app = installApp();
     vi.unstubAllGlobals();
@@ -187,6 +225,7 @@ describe('scan alerts in the Android app', () => {
 describe('the Settings switch in the Android app', () => {
   it('turns on through the app and says the switch is for this phone', async () => {
     const app = installApp({ replies: { 'push.status': { type: 'push.permission', value: 'default' } } });
+    writeScanAlertPreference(false);
 
     render(<SettingsPage />);
     const toggle = await screen.findByRole('switch', { name: 'Scan alerts on this device' });
@@ -203,6 +242,7 @@ describe('the Settings switch in the Android app', () => {
 
   it('explains how to unblock notifications when Android says no', async () => {
     const app = installApp({ replies: { 'push.enable': { type: 'push.error', reason: 'denied' } } });
+    writeScanAlertPreference(false);
 
     render(<SettingsPage />);
     fireEvent.click(await screen.findByRole('switch', { name: 'Scan alerts on this device' }));

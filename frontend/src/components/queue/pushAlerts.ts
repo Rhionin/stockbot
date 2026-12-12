@@ -61,8 +61,12 @@ export function scanAlertsPreferred(): boolean {
     if (stored === 'on') return true;
     if (stored === 'off') return false;
   } catch {
-    return false;
+    return shellPushAvailable();
   }
+  // The Android app has no browser prompt to click, so alerts start on and
+  // the first launch asks Android for permission. Only the switch turns them
+  // off, or a denied prompt, and both are stored so this default stops.
+  if (shellPushAvailable()) return true;
   // The old notify button was the only way permission became granted.
   // Keep that device on, or a reload would drop alerts the person already allowed.
   if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
