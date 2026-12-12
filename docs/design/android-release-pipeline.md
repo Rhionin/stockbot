@@ -1,91 +1,86 @@
-# Android release pipeline plan
+# Stockbot Android release pipeline
 
-Status: plan, 2026-12-12. Decisions D1–D6 are CJ's; everything else is decided here.
+Stockbot uses the existing Rhionin Personal Play account and its **Internal
+testing** track. First upload is manual; later Android changes on master may
+publish automatically to that track. No public rollout or Play review login is in
+scope. The existing debug-signed APK remains available for sideloading.
 
-## Where we are
+## First internal upload
 
-- `.github/workflows/android-apk.yml` builds a debug-signed, arm64-only release APK on each change to `android-shell/`, `ui/` or `shared/`, and uploads it as a 30-day workflow artifact.
-- Push alerts (FCM) ship in the shell when `ANDROID_GOOGLE_SERVICES_JSON_B64` is set.
-- The shell loads `https://stockbot.rhionin.com` in a WebView. Web changes reach the phone without an app release; only shell, `ui/` and `shared/` changes need a new build.
-- `version` is fixed at `0.1.0` and there is no `versionCode`, so a second install cannot upgrade over the first through any store.
+1. Merge the icon change and this workflow. Run **Android Play internal** on
+   **master** using **Run workflow**. Dispatch only builds and verifies an
+   unsigned bundle. It cannot sign or publish it, and does not need Play API
+   credentials. It needs the existing matching Firebase client config.
+2. Download the unsigned AAB and compare its SHA-256 to the workflow summary.
+   Keep the upload key in CJ's private backup. Generate one on CJ's machine if
+   needed, then sign the bundle locally with the same key you will use for
+   later uploads. Avoid putting a password in the command line or chat:
 
-## Target pipeline
+   ~~~sh
+   keytool -genkeypair -keystore stockbot-upload.p12 -storetype PKCS12 \
+     -alias stockbot-upload -keyalg RSA -keysize 2048 -validity 10000
+   jarsigner -keystore stockbot-upload.p12 -signedjar stockbot.aab \
+     stockbot-unsigned.aab stockbot-upload
+   keytool -list -v -keystore stockbot-upload.p12 -alias stockbot-upload
+   ~~~
 
-```
-push to master (android-shell/, ui/, shared/ changed)
-  └─ android-release.yml
-       ├─ typecheck + shell tests
-       ├─ expo prebuild, gradle bundleRelease (AAB, all ABIs) + assembleRelease (APK)
-       ├─ sign with the upload key (GitHub secret)
-       ├─ versionCode = GitHub run number offset, versionName = release tag (vYYYYMMDD-sha)
-       └─ publish to the channel chosen in D1 (internal track by default)
-promotion to the wider audience: one manual workflow_dispatch (D4)
-```
+   On a machine with JDK 21, verify the signed file against the SHA-256
+   **certificate** fingerprint (not the bundle hash) printed by keytool:
 
-Fixed technical choices (not CJ's call):
+   ~~~sh
+   java android-shell/scripts/VerifyUploadSignature.java stockbot.aab "<certificate SHA-256>"
+   ~~~
 
-| Topic | Choice | Reason in one line |
+3. In Play Console, use **Internal testing** for the first upload. Use Play App
+   Signing with a Google-generated **app-signing key**; the local key is only
+   the **upload key**. Keep production untouched. The first Console upload
+   registers the package/signing setup for the API uploader.
+4. On an authorized Android device or emulator enrolled in the internal test,
+   confirm the Play build can install, sign in, register a push token, receive
+   a real scan while the app is closed normally, and open the pending scan.
+   The existing debug-signed app cannot upgrade in place to a differently
+   signed Play build with the same package. Use a clean device/test profile
+   where possible; removing the old app clears its local state. The bundle
+   checks verify that Firebase and the channel are packaged, not delivery.
+
+## Enable later automation
+
+Create a master-restricted GitHub environment **stockbot-play-internal** with
+these values. Set repo variable **ANDROID_INTERNAL_AUTO_UPLOAD=true** only
+after the manual internal release and phone check succeed; remove or set it
+to false to pause future automatic releases.
+
+| Environment value | Kind | Meaning |
 |---|---|---|
-| Build host | GitHub Actions, the existing gradle path | Already green; no new account or per-build cost. |
-| Store upload | `r0adkll/upload-google-play` with a service-account JSON secret | Smallest moving part; no Ruby/fastlane. |
-| Version code | `10000 + github.run_number` of the release workflow | Monotonic, no commit back to master. |
-| Version name | The `vYYYYMMDD-sha` tag `release.yml` already makes | Same string `GET /api/build` shows. |
-| Launcher icon | Adaptive icon from the Stockbot can mark | Required by Play; shell has none today. |
-| Secrets | GitHub Actions secrets only, never in git | Repo is public. |
-| Tests | A behavior test that the built app's manifest has the package, version code and icon; Play upload runs only on master | No manual checks. |
+| PLAY_UPLOAD_KEYSTORE_B64 | Secret | Base64 of the existing upload keystore, not a new key |
+| PLAY_UPLOAD_KEYSTORE_PASSWORD | Secret | Keystore password |
+| PLAY_UPLOAD_KEY_PASSWORD | Secret | Key password (same as the keystore password for PKCS12) |
+| PLAY_UPLOAD_KEY_ALIAS | Variable | Upload key alias (e.g. stockbot-upload) |
+| PLAY_UPLOAD_CERT_SHA256 | Variable | Registered upload certificate SHA-256, with or without colons |
+| PLAY_INTERNAL_SERVICE_ACCOUNT_JSON | Secret | Publishing credential with Stockbot-only testing-track permissions; no production release rights |
 
-## Decisions for CJ
+The build reads the existing **ANDROID_GOOGLE_SERVICES_JSON_B64** repository
+secret and refuses to ship without the Firebase client for **app.stockbot**
+in **stockbot-fcm**. Firebase sender credentials are not Play credentials.
+Do not put any credential or keystore in git. Keep the protected environment
+and use GitHub's secret UI or an already-authorized credential mechanism.
 
-**D1. Where installs come from**
+## Release gates
 
-| Option | Who can install | CJ setup | Time to first install | Cost |
-|---|---|---|---|---|
-| **Play internal testing** (rec.) | Up to 100 listed emails | Play account, app listing, testers list | ~1 day after account verification | $25 once |
-| Play closed → production | Anyone on Play | Above + D2 gate + store review | ≥14 days (personal account) | $25 once |
-| GitHub Releases APK | Anyone with the link, sideload | None | Same day | $0 |
-| Firebase App Distribution | Invited emails, tester app | Invite testers (grokbot can wire it) | Same day | $0 |
-
-**D2. Play developer account type** (only if D1 is Play)
-
-| Option | Gate before production | Paperwork |
-|---|---|---|
-| **Personal** (rec. unless a company exists) | Closed test, ≥12 testers opted in for 14 straight days | Government ID |
-| Organization | None | D-U-N-S number, org verification |
-
-**D3. Signing key custody**
-
-| Option | Lost-key recovery | Who holds what |
-|---|---|---|
-| **Play App Signing + upload key in GitHub secret** (rec.) | Google resets the upload key | Google: app key. GitHub + CJ's 1Password: upload key |
-| Self-managed key only | None: lost key = new app id | GitHub + CJ's 1Password |
-
-**D4. When a release goes out**
-
-| Option | Internal/test channel | Wider audience |
-|---|---|---|
-| **Auto to internal on master, manual promote** (rec.) | Every qualifying master push | One-click workflow_dispatch |
-| Fully automatic | Every qualifying master push | Every qualifying master push |
-| Tag-driven only | Only on a manual tag | Same tag |
-
-**D5. Play review login** (only if D1 reaches production; Play requires working credentials for any app behind a login)
-
-| Option | Effect on CJ's data |
-|---|---|
-| **Dedicated demo household on stockbot.rhionin.com** (rec.) | Isolated by household; reviewer sees sample data only |
-| CJ's real household | Reviewer sees real pantry |
-
-**D6. Who does the console work**
-
-| Step | Default owner |
-|---|---|
-| Create Play developer account, pay, verify identity | CJ (needs CJ's ID and card) |
-| Create the app `app.stockbot`, store listing, data-safety form | Claude drafts the text in-repo, CJ pastes |
-| Service account for Play API in GCP project `stockbot-fcm`, invite it in Play Console | grokbot (GCP side), CJ (Play invite) |
-| Generate the upload key, store it in GitHub secrets + 1Password | CJ (one `keytool` command; Claude writes the exact steps) |
-
-## Order of work
-
-1. Done in this change: rounded can logo, adaptive launcher icon from it.
-2. After D1–D4: `android-release.yml` (signing, versioning, AAB, upload) with its manifest test.
-3. After D2/D5: store listing text, data-safety answers, reviewer account.
-4. First internal release once FCM is confirmed working on a phone by the automated push path.
+- Workflow dispatch on master only builds; qualifying master pushes opt in
+  separately. PRs run helper tests without Firebase or publishing credentials.
+- The build generates all default React Native architectures, validates the
+  AAB with a checksum-pinned bundletool, and checks the package, version,
+  launcher, non-debug status, 64-bit ABIs and packaged Firebase settings.
+- The upload job runs on a separate runner without installing project
+  dependencies. It requires a successful repository **Release** run for the
+  *same* master push SHA. It serializes Play updates and skips the upload if
+  master has newer Android sources. Upload is hard-coded to **internal**;
+  neither the branch nor the track is an operator input.
+- Version code is **10000 + the Android workflow run number**; dispatch and
+  push use one counter. Version name contains the source short SHA; the run
+  summary records the full SHA and artifact digest. A rerun retains its
+  version code. If Play already accepted it, inspect the track and don't
+  retry that version; a new dispatch (manual) or a new qualifying master
+  push allocates a new code. Confirm Play has no higher historical version
+  code before the first rollout.
