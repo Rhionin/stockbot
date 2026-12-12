@@ -42,7 +42,7 @@ type GroupSummary struct {
 	OnHand          int               `json:"onHand"`
 	WindowMonths    *int              `json:"windowMonths,omitempty"`
 	Quantity        *float64          `json:"quantity,omitempty"`
-	Dimension       string            `json:"dimension,omitempty"`
+	Dimension       string            `json:"dimension,omitempty" tstype:"NetDimension"`
 	MemberCount     int               `json:"memberCount"`
 	Members         []GroupMemberView `json:"members"`
 }

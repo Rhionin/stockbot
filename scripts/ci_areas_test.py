@@ -54,6 +54,7 @@ class CiAreasTest(unittest.TestCase):
         for path in (
             "shared/contract.ts",
             "shared/types.ts",
+            "shared/generated/api.ts",
             "frontend/src/api/fixtures/pi-sync-snapshot.json",
             "frontend/public/sw.js",
         ):

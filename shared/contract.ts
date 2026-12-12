@@ -1,7 +1,7 @@
 // Request paths and body shapes shared by the web client and the Expo app.
 // The phone sends HTTP Basic auth instead of the browser session cookie, but
 // both call these same routes.
-import type { InventoryItem, Item, PantryLinkSuggestion, ProductSummary, ProvisionFailedReason, ProvisionReport, ProvisionResultStatus, ProvisionSkipReason, ProvisionUnknownReason, ScanDirection, ScanGroupHint, ScanStatus, ShoppingListEntry, ShoppingListExportResultEntry, TargetConflictMember } from './types';
+import type { InventoryItem, Item, PantryLinkSuggestion, ProductSummary, ProvisionFailedReason, ProvisionReport, ProvisionResultStatus, ProvisionSkipReason, ProvisionUnknownReason, ScanDirection, ScanStatus, ShoppingListEntry, ShoppingListExportResultEntry, TargetConflictMember } from './types';
 
 export interface HouseholdSession {
   required: boolean;
@@ -67,27 +67,11 @@ export function expoClientHeader(version: string): string {
 }
 export const SCANS_PATH = '/api/scans';
 
-// One row of GET /api/scans. onHand is the current shelf count for a linked
-// stock-out. A shelved item and a live item with nothing left are 0, and a
-// removed unit is not counted. The field is omitted when the product is
-// unresolved, this household has no item, or the scan is not a stock-out.
-// Absence is not an empty shelf. product and groupHint are omitted the same way.
-export interface ScanListEntry {
-  id: string;
-  userId: string;
-  barcode: string;
-  scannedAt: string;
-  direction: ScanDirection | null;
-  unitCount: number;
-  expiresAt: string | null;
-  status: ScanStatus;
-  productId: string | null;
-  product?: ProductSummary;
-  groupHint?: ScanGroupHint;
-  committedAt: string | null;
-  createdAt: string;
-  onHand?: number;
-}
+// One row of GET /api/scans, generated from scan.ScanEntry. onHand is the
+// current shelf count for a linked stock-out: a shelved item and a live item
+// with nothing left are 0, and a removed unit is not counted.
+import type { ScanListEntry } from './generated/api';
+export type { ScanListEntry };
 export const BATCH_COMMIT_PATH = '/api/scans/batch-commit';
 export const SCANNER_CONFIG_PATH = '/api/scanner/config';
 export const SCANNER_MODE_PATH = '/api/scanner/mode';

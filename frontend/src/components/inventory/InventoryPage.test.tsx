@@ -56,6 +56,7 @@ const inventoryItem = (
     product: { id: `product-${id}`, name, category, unitOfMeasure: 'unit' },
     targetQuantity: null,
     createdAt: '2026-01-01T00:00:00Z',
+    replenishmentMode: 'target',
   },
   instanceCount: needsAttention ? 2 : 1,
   nearExpiryCount: needsAttention ? 1 : 0,

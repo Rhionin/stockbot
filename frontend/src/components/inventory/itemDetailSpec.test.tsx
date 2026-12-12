@@ -37,6 +37,7 @@ const inventoryItem = (id: string, name: string, group?: InventoryItem['group'])
     product: { id: `product-${id}`, name, category: 'Pantry', unitOfMeasure: 'unit' },
     targetQuantity: null,
     createdAt: '2026-01-01T00:00:00Z',
+    replenishmentMode: 'target',
   },
   instanceCount: 1,
   nearExpiryCount: 0,

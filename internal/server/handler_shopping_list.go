@@ -16,7 +16,7 @@ type ShoppingListGroupMemberResponse struct {
 	ImageURL      string   `json:"imageUrl,omitempty"`
 	Brand         string   `json:"brand,omitempty"`
 	NetAmount     *float64 `json:"netAmount,omitempty"`
-	NetUnit       string   `json:"netUnit,omitempty"`
+	NetUnit       string   `json:"netUnit,omitempty" tstype:"'oz' | 'fl oz'"`
 	PackCount     *int     `json:"packCount,omitempty"`
 	OnHand        int      `json:"onHand"`
 	LastStockedAt *string  `json:"lastStockedAt,omitempty"`
@@ -27,20 +27,22 @@ type ShoppingListGroupMemberResponse struct {
 type ShoppingListGroupResponse struct {
 	ID            string                            `json:"id"`
 	Name          string                            `json:"name"`
-	Rule          string                            `json:"rule"`
+	Rule          string                            `json:"rule" tstype:"GroupRule"`
 	RuleConfirmed bool                              `json:"ruleConfirmed"`
 	Members       []ShoppingListGroupMemberResponse `json:"members"`
 }
 
 // ShoppingListEntryResponse is the API representation of a shopping list entry.
 type ShoppingListEntryResponse struct {
-	ID                string                     `json:"id"`
-	ItemID            string                     `json:"itemId"`
+	ID     string `json:"id"`
+	ItemID string `json:"itemId"`
+	// Quantity is what a send provisions: the adjustment when one is set,
+	// otherwise the computed quantity.
 	Quantity          int                        `json:"quantity"`
-	Source            string                     `json:"source"` // "auto" or "manual"
+	Source            string                     `json:"source" tstype:"'auto' | 'manual'"`
 	Note              string                     `json:"note"`
 	PurchasedAt       *string                    `json:"purchasedAt"` // ISO 8601 or null
-	ReplenishmentMode string                     `json:"replenishmentMode,omitempty"`
+	ReplenishmentMode string                     `json:"replenishmentMode,omitempty" tstype:"ReplenishmentMode"`
 	Provider          string                     `json:"provider,omitempty"`
 	ComputedQuantity  int                        `json:"computedQuantity,omitempty"`
 	Adjustment        *int                       `json:"adjustment,omitempty"`
@@ -211,7 +213,7 @@ type ShoppingListSummaryW3Response struct {
 
 // ShoppingListBasis is the arithmetic behind one entry's computed quantity.
 type ShoppingListBasis struct {
-	Mode           string `json:"mode"`
+	Mode           string `json:"mode" tstype:"ReplenishmentMode"`
 	TargetQuantity *int   `json:"targetQuantity,omitempty"`
 	InstanceCount  int    `json:"instanceCount"`
 	ConsumedUnits  int    `json:"consumedUnits"`

@@ -10,6 +10,7 @@ const row = (productId: string, name: string, instanceCount: number, grouped = f
     product: { id: productId, name, category: 'Drinks', unitOfMeasure: 'canister' },
     targetQuantity: null,
     createdAt: '2026-01-01T00:00:00Z',
+    replenishmentMode: 'target',
   },
   instanceCount,
   nearExpiryCount: 0,

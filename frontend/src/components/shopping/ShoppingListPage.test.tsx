@@ -7,6 +7,7 @@ import { getSession, resetStage1Client } from '../../api/client';
 import { HOUSEHOLD_SWITCH_EVENT } from '../household/liveHints';
 import { krogerAppCopy } from '@stockbot/shared/krogerAppCopy';
 import * as providerList from '@stockbot/shared/providerList';
+import { shoppingListEntry } from '../../testFixtures/wire';
 import { ShoppingListPage } from './ShoppingListPage';
 import { TRIP_BUY_SWAP_ERROR } from './tripBuyCopy';
 import '../../App.css';
@@ -19,6 +20,7 @@ const inventoryItem = (id: string, name: string, targetQuantity: number | null):
     product: { id: `product-${id}`, name, category: 'Pantry', unitOfMeasure: 'boxes' },
     targetQuantity,
     createdAt: '2026-01-01T00:00:00Z',
+    replenishmentMode: 'target',
   },
   instanceCount: 1,
   nearExpiryCount: 0,
@@ -72,8 +74,8 @@ afterEach(() => {
 describe('ShoppingListPage', () => {
   it('renders derived and manual entries with product details and marks a manual item purchased', async () => {
     const initialEntries: ShoppingListEntry[] = [
-      { id: '', itemId: 'rice', quantity: 2, source: 'auto', purchasedAt: null, note: 'replacing 2 you used' },
-      { id: 'manual-1', itemId: 'tea', quantity: 3, source: 'manual', purchasedAt: null },
+      shoppingListEntry({ id: '', itemId: 'rice', quantity: 2, source: 'auto', purchasedAt: null, note: 'replacing 2 you used' }),
+      shoppingListEntry({ id: 'manual-1', itemId: 'tea', quantity: 3, source: 'manual', purchasedAt: null }),
     ];
     let purchased = false;
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -131,7 +133,7 @@ describe('ShoppingListPage', () => {
       if (url === '/api/shopping-list/items') {
         expect(init?.method).toBe('POST');
         expect(init?.body).toBe(JSON.stringify({ itemId: 'pasta', quantity: 4 }));
-        const created = { id: 'manual-pasta', itemId: 'pasta', quantity: 4, source: 'manual', purchasedAt: null } satisfies ShoppingListEntry;
+        const created = shoppingListEntry({ id: 'manual-pasta', itemId: 'pasta', quantity: 4, source: 'manual', purchasedAt: null });
         entries = [created];
         return Promise.resolve(jsonResponse(created, 201));
       }
@@ -156,7 +158,7 @@ describe('ShoppingListPage', () => {
   });
 
   it('shows failed cart items in a notification and keeps them in the list', async () => {
-    const entry = { id: 'manual-1', itemId: 'tea', quantity: 2, source: 'manual', purchasedAt: null } satisfies ShoppingListEntry;
+    const entry = shoppingListEntry({ id: 'manual-1', itemId: 'tea', quantity: 2, source: 'manual', purchasedAt: null });
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (url === '/api/auth/session') {
@@ -207,7 +209,7 @@ describe('ShoppingListPage', () => {
   });
 
   it('notes a sale without a preferred brand or an always-buy choice', async () => {
-    const entry = { id: 'auto-gv', itemId: 'gv', quantity: 1, source: 'auto', purchasedAt: null } satisfies ShoppingListEntry;
+    const entry = shoppingListEntry({ id: 'auto-gv', itemId: 'gv', quantity: 1, source: 'auto', purchasedAt: null });
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       const method = init?.method ?? 'GET';
@@ -249,7 +251,7 @@ describe('ShoppingListPage', () => {
   });
 
   it('shows a group line with its rule and swap, and hides brand controls', async () => {
-    const entry: ShoppingListEntry = {
+    const entry = shoppingListEntry({
       id: 'line-1',
       itemId: 'gv',
       quantity: 2,
@@ -266,7 +268,7 @@ describe('ShoppingListPage', () => {
           { itemId: 'kr', productId: 'prod-kr', name: 'Kroger Cut Green Beans', onHand: 0 },
         ],
       },
-    };
+    });
     let listItemId = entry.itemId;
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
@@ -310,7 +312,7 @@ describe('ShoppingListPage', () => {
 
   it('shows trip-buy size differentiators and hides This trip on a one-member group', async () => {
     const entries: ShoppingListEntry[] = [
-      {
+      shoppingListEntry({
         id: 'line-collide',
         itemId: '664-a',
         quantity: 1,
@@ -342,8 +344,8 @@ describe('ShoppingListPage', () => {
             },
           ],
         },
-      },
-      {
+      }),
+      shoppingListEntry({
         id: 'line-single',
         itemId: 'only',
         quantity: 1,
@@ -356,7 +358,7 @@ describe('ShoppingListPage', () => {
           ruleConfirmed: true,
           members: [{ itemId: 'only', productId: 'p-only', name: 'Only Product', onHand: 1 }],
         },
-      },
+      }),
     ];
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
       const url = String(input);
@@ -375,7 +377,7 @@ describe('ShoppingListPage', () => {
   });
 
   it('shows distinct photos without a second line and inline error when swap fails', async () => {
-    const entry: ShoppingListEntry = {
+    const entry = shoppingListEntry({
       id: 'line-photos',
       itemId: 'photo-a',
       quantity: 1,
@@ -403,7 +405,7 @@ describe('ShoppingListPage', () => {
           },
         ],
       },
-    };
+    });
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       const method = init?.method ?? 'GET';
@@ -441,7 +443,7 @@ describe('ShoppingListPage', () => {
   });
 
   it('sets aria-busy during swap and clears inline error after a later success', async () => {
-    const entry: ShoppingListEntry = {
+    const entry = shoppingListEntry({
       id: 'line-busy',
       itemId: 'busy-a',
       quantity: 1,
@@ -457,7 +459,7 @@ describe('ShoppingListPage', () => {
           { itemId: 'busy-b', productId: 'p-bb', name: 'Busy Beta', onHand: 0 },
         ],
       },
-    };
+    });
     let attempt = 0;
     let lineItemId = entry.itemId;
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -500,7 +502,7 @@ describe('ShoppingListPage', () => {
   });
 
   it('clears a stale swap error before refresh when a later swap succeeds', async () => {
-    const entry: ShoppingListEntry = {
+    const entry = shoppingListEntry({
       id: 'line-stale-error',
       itemId: 'se-a',
       quantity: 1,
@@ -516,7 +518,7 @@ describe('ShoppingListPage', () => {
           { itemId: 'se-b', productId: 'p-seb', name: 'Stale Beta', onHand: 0 },
         ],
       },
-    };
+    });
     let attempt = 0;
     let refreshShouldFail = false;
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -550,7 +552,7 @@ describe('ShoppingListPage', () => {
   });
 
   it('keeps the new choice when swap succeeds but refresh fails', async () => {
-    const entry: ShoppingListEntry = {
+    const entry = shoppingListEntry({
       id: 'line-refresh-fail',
       itemId: 'rf-a',
       quantity: 1,
@@ -566,7 +568,7 @@ describe('ShoppingListPage', () => {
           { itemId: 'rf-b', productId: 'p-rfb', name: 'Refresh Beta', onHand: 0 },
         ],
       },
-    };
+    });
     let refreshShouldFail = false;
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
@@ -593,7 +595,7 @@ describe('ShoppingListPage', () => {
   });
 
   it('hides trip-buy picker on unsaved auto-derived grouped lines', async () => {
-    const entry: ShoppingListEntry = {
+    const entry = shoppingListEntry({
       id: '',
       itemId: 'auto-a',
       quantity: 1,
@@ -609,7 +611,7 @@ describe('ShoppingListPage', () => {
           { itemId: 'auto-b', productId: 'pb', name: 'Auto B', onHand: 0 },
         ],
       },
-    };
+    });
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
       const url = String(input);
       if (url === '/api/providers' || url === '/api/shopping-list' || url === '/api/inventory') {
@@ -625,7 +627,7 @@ describe('ShoppingListPage', () => {
 
   it('omits disabled Kroger from the provider row and Kroger send target', async () => {
     const disabledKroger = { id: 'kroger' as const, displayName: 'Kroger', status: 'disabled' as const };
-    const entry = { id: 'manual-1', itemId: 'tea', quantity: 2, source: 'manual', purchasedAt: null } satisfies ShoppingListEntry;
+    const entry = shoppingListEntry({ id: 'manual-1', itemId: 'tea', quantity: 2, source: 'manual', purchasedAt: null });
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (url === '/api/providers') return Promise.resolve(jsonResponse([disabledKroger]));
@@ -654,7 +656,7 @@ describe('ShoppingListPage', () => {
 
   it('remounts provision quantity input when server quantity changes after Update the list', async () => {
     let quantity = 2;
-    const entry = (): ShoppingListEntry => ({
+    const entry = (): ShoppingListEntry => shoppingListEntry({
       id: 'manual-1',
       itemId: 'tea',
       quantity,
@@ -763,7 +765,7 @@ describe('ShoppingListPage', () => {
   });
 
   it('shows group nudge copy and uses setGroupTarget for a grouped line', async () => {
-    const entry: ShoppingListEntry = {
+    const entry = shoppingListEntry({
       id: 'line-group-1',
       itemId: 'item-a',
       quantity: 2,
@@ -779,7 +781,7 @@ describe('ShoppingListPage', () => {
           { itemId: 'item-a', productId: 'p-a', name: 'Cracker A', onHand: 0 },
         ],
       },
-    };
+    });
     const restockBody = {
       household: { kind: 'months', value: 2 },
       householdLabel: '2 months',
@@ -952,7 +954,7 @@ describe('ShoppingListPage', () => {
   });
 
   it('does not list a zero inline row again under Not on the list', async () => {
-    const entry = {
+    const entry = shoppingListEntry({
       id: 'line-dedup',
       itemId: 'tea',
       quantity: 0,
@@ -960,7 +962,7 @@ describe('ShoppingListPage', () => {
       source: 'manual',
       purchasedAt: null,
       provider: 'kroger',
-    } satisfies ShoppingListEntry;
+    });
     const restockBody = {
       household: { kind: 'months', value: 2 },
       householdLabel: '2 months',
@@ -1022,7 +1024,7 @@ describe('ShoppingListPage', () => {
   });
 
   it('disables the nudge offline with the approved offline sentence', async () => {
-    const entry = { id: 'manual-1', itemId: 'tea', quantity: 2, source: 'manual', purchasedAt: null, provider: 'kroger' } satisfies ShoppingListEntry;
+    const entry = shoppingListEntry({ id: 'manual-1', itemId: 'tea', quantity: 2, source: 'manual', purchasedAt: null, provider: 'kroger' });
     const restockBody = {
       household: { kind: 'months', value: 2 },
       householdLabel: '2 months',
@@ -1187,7 +1189,7 @@ describe('ShoppingListPage', () => {
   });
 
   it('shows the skipped-trip nudge for a member when canConnect is false', async () => {
-    const entry = {
+    const entry = shoppingListEntry({
       id: 'line-member-skip',
       itemId: 'tea',
       quantity: 0,
@@ -1195,7 +1197,7 @@ describe('ShoppingListPage', () => {
       source: 'manual',
       purchasedAt: null,
       provider: 'kroger',
-    } satisfies ShoppingListEntry;
+    });
     const restockBody = {
       household: { kind: 'months', value: 2 },
       householdLabel: '2 months',
@@ -1399,8 +1401,8 @@ describe('ShoppingListPage', () => {
       },
     ]);
     const entries: ShoppingListEntry[] = [
-      { id: 'e-alpha', itemId: 'alpha', quantity: 1, source: 'manual', purchasedAt: null },
-      { id: 'e-beta', itemId: 'beta', quantity: 1, source: 'manual', purchasedAt: null },
+      shoppingListEntry({ id: 'e-alpha', itemId: 'alpha', quantity: 1, source: 'manual', purchasedAt: null }),
+      shoppingListEntry({ id: 'e-beta', itemId: 'beta', quantity: 1, source: 'manual', purchasedAt: null }),
     ];
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
