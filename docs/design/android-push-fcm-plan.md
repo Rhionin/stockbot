@@ -1,6 +1,6 @@
 # Android push notifications through FCM: plan
 
-- Status: Part A is done. grokbot did the Firebase setup, and the Network Engineer agent installed the server key on the Pi. Parts B–D are not started.
+- Status: Part A is done. grokbot did the Firebase setup, and the Network Engineer agent installed the server key on the Pi. Parts B–D are implemented on this branch and wait for review and a deploy. See [As built](#as-built) for where the code differs from the plan.
 - Date: 2026-12-08, setup record added 2026-12-11
 - Asked for by: CJ
 - Builds on: [ADR-006](adr-006-android-webview-host.md) (the APK is a WebView host for the web app)
@@ -309,3 +309,20 @@ The existing `PushSubscribeResult` reasons stay. Map the shell's replies onto th
 - Production signing and Play Store release (ADR-006 leaves these for later).
 - Moving browser Web Push onto FCM.
 - Retrying or queueing failed sends.
+
+---
+
+## As built
+
+Where the code differs from the plan above:
+
+- **Token format.** FCM tokens contain a colon, so the server accepts letters, digits and `- _ : .` (20–4096 characters). The plan's "no `:`" rule was wrong. A bad token gets "Enter a push token from this device."
+- **Test hooks.** Instead of `FCMEndpoint` and `FCMToken` fields on the config, `push.Config` holds `FCM *push.FCM` with `BaseURL` and `Token`. Tests point it at an `httptest` server.
+- **Dropping tokens.** Firebase answers `UNREGISTERED` and `NOT_FOUND` for a forgotten token. `INVALID_ARGUMENT` removes the row only when the error names `message.token`, so a malformed message never deletes a good device.
+- **Key check at startup.** `NewFCM` parses the private key when the server starts, so a damaged key turns Android alerts off with a log line instead of failing on the first scan.
+- **Startup log.** The server logs one of: `Android app push (FCM) is on`, `FCM_SERVICE_ACCOUNT_B64 is set but not usable`, or `is off until FCM_SERVICE_ACCOUNT_B64 is set`. This is the line the Network Engineer agent checks after the deploy.
+- **Rows without a sender.** A row whose kind the server can't send (an app token with no Firebase key, or a browser with no VAPID keys) is skipped and kept, with one log line per batch.
+- **Shell.** `expo-notifications` and `expo-constants` are pinned. `expo install` couldn't run here because `api.expo.dev` is blocked, so the versions were picked from npm. The first CI build is the check that they match SDK 58. `app.config.js` records whether `google-services.json` was present as `extra.pushEnabled`, and the shell reports `push: 'none'` when it wasn't.
+- **Page-to-shell requests** are ignored unless the WebView's own page URL is the Stockbot site. Notification links are opened only if they stay on that site.
+- **Not done.** The existing sign-out, retire and purge tests weren't extended with an app-token row. Those paths delete by household or user, not by kind, so they already cover these rows, but a test would lock that in. The shell has no test runner, so its small helpers (`android-shell/src/push.ts`) were checked by hand.
+- **Not run here.** Building the APK and receiving a real notification need the Firebase secret and a phone, so the end-to-end check above is still to do after the deploy.

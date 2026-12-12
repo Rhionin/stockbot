@@ -569,6 +569,7 @@ All configuration is handled through environment variables in `/opt/pantry/.env`
 | `PANTRY_SESSION_SECRET` | empty | Signs the login cookie. Setup and the update timer fill it in once when `PUBLIC_HOST` is set, and do not rotate it. Leave it alone so phones stay signed in |
 | `VAPID_PUBLIC_KEY` | generated | Public half of the Web Push identity for scan alerts while Stockbot is closed. `sudo ./setup.sh` fills it once. Not a secret |
 | `VAPID_PRIVATE_KEY` | generated | Private half of that identity. A secret. Setup fills it once and does not rotate a pair that is already set |
+| `FCM_SERVICE_ACCOUNT_B64` | empty | Base64 (`base64 -w0`) of the Firebase service account JSON key that sends scan alerts to the Android app. A secret. Setup does not generate it: it comes from the `stockbot-fcm` Firebase project, see [the plan](../docs/design/android-push-fcm-plan.md). Empty leaves Android app alerts off |
 | `VAPID_SUBJECT` | generated | Contact on each push, `mailto:` or `https://`. Setup uses `mailto:pantry@PUBLIC_HOST`, or `mailto:pantry@localhost` when the install is LAN-only |
 | `SENTRY_DSN` | empty | Error reporting. Empty keeps it off, including on the Pi, and the process makes no error-reporting calls. Set this in `/opt/pantry/.env` only. That file is mode `0600` and owned by root, so editing it needs `sudo` |
 | `SENTRY_ENVIRONMENT` | empty | Optional label sent with errors. Empty means `production` when `SENTRY_DSN` is set |

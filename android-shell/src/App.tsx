@@ -1,11 +1,25 @@
 import { useEffect, useRef, useState } from 'react'
 import { BackHandler, Linking, View } from 'react-native'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
+import * as Notifications from 'expo-notifications'
 import { WebView } from 'react-native-webview'
 import { Button, Stack, Text, Title } from '@stockbot/ui/primitives'
 import { useTheme } from '@stockbot/ui/theme'
+import { answer, appVersion, pushEnabled, setUpNotifications } from './notifications'
+import { alertTarget, bridgeScript, parseRequest, replyScript, responseUrl, trustedPage } from './push'
 
 const APP_URL = 'https://stockbot.rhionin.com'
+
+setUpNotifications()
+
+// A notification tapped while the app was closed is the page to open first.
+function launchUri(): string {
+  if (!pushEnabled) return APP_URL
+  const last = Notifications.getLastNotificationResponse()
+  if (last === null) return APP_URL
+  Notifications.clearLastNotificationResponse()
+  return alertTarget(responseUrl(last), APP_URL) ?? APP_URL
+}
 
 function Offline({ onRetry }: { onRetry: () => void }) {
   return (
@@ -27,6 +41,7 @@ function Screen() {
   const canGoBack = useRef(false)
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
+  const [uri] = useState(launchUri)
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -35,6 +50,22 @@ function Screen() {
       return true
     })
     return () => sub.remove()
+  }, [])
+
+  useEffect(() => {
+    if (!pushEnabled) return undefined
+    const tapped = Notifications.addNotificationResponseReceivedListener((response) => {
+      const target = alertTarget(responseUrl(response), APP_URL)
+      if (target !== null) web.current?.injectJavaScript(`window.location.assign(${JSON.stringify(target)}); true;`)
+    })
+    const rotated = Notifications.addPushTokenListener((token) => {
+      if (typeof token.data !== 'string') return
+      web.current?.injectJavaScript(replyScript({ type: 'push.token-changed', token: token.data }))
+    })
+    return () => {
+      tapped.remove()
+      rotated.remove()
+    }
   }, [])
 
   return (
@@ -50,7 +81,14 @@ function Screen() {
         <WebView
           key={attempt}
           ref={web}
-          source={{ uri: APP_URL }}
+          source={{ uri }}
+          injectedJavaScriptBeforeContentLoaded={bridgeScript(pushEnabled ? 'fcm' : 'none', appVersion)}
+          onMessage={(event) => {
+            if (!trustedPage(event.nativeEvent.url, APP_URL)) return
+            const request = parseRequest(event.nativeEvent.data)
+            if (request === null) return
+            void answer(request).then((reply) => web.current?.injectJavaScript(replyScript(reply)))
+          }}
           style={{ flex: 1 }}
           sharedCookiesEnabled
           domStorageEnabled
