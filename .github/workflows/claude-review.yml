@@ -136,6 +136,12 @@ jobs:
             actions: read
           # Builders label PRs as claude[bot]; let those events through.
           allowed_bots: "claude,claude[bot]"
+          # The builder's PRs come from this repo's own App, which the action
+          # cannot confirm has write access, so it denied every command that
+          # runs checkout code (wait-for-checks.sh, git, gh) and the reviewer
+          # ended without a verdict. Fork PRs never reach this job: it runs
+          # only for the foreman:review label, which only collaborators can add.
+          restrict_untrusted_prs: "false"
           claude_args: |
             --model opus
             --max-turns 80
