@@ -82,6 +82,7 @@ have scripts/publish-moving-tags.sh 'pantry-grocy-sync:latest' "tip guard moves 
 if grep -q 'publish_image: skip' .github/workflows/release.yml; then
   fail "Release still skips the image publish job"
 fi
+have .github/workflows/release.yml 'secrets: inherit' "Release hands repository secrets to the CI workflow it calls"
 have deploy/README.md 'deploy-master' "README documents the master publish queue"
 have deploy/README.md 'queue: max' "README documents the waiting queue"
 have deploy/README.md 'Re-run the master workflow' "README documents re-running the tip"
