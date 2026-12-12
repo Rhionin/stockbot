@@ -8,6 +8,7 @@
 | `agent-checks.sh` | Optional local run of the rust, go and frontend checks for the areas `ci_areas.py` picks from your diff against `origin/master`. `--list` prints the groups without running them. |
 | `wait-for-checks.sh <pr>` | Waits for a PR's checks quietly, then prints one summary and a `--log-failed | tail` command per failure. Use it instead of `gh pr checks --watch`. |
 | `test-coverage.sh` | CI's Go job: `go test -race -shuffle=on` with `-coverpkg` across the module, failing below `COVERAGE_THRESHOLD`. When coverage is more than 0.5 points above the threshold it raises the threshold in the script; commit that change. Prints only failing tests and the total. |
+| `render-brand-icons.mjs` | Regenerates every brand PNG (`internal/brand/logo.png`, the web icons in `frontend/public/`, the Android launcher icons in `android-shell/assets/`) from `mark.svg` and `favicon.svg` with Chromium. Run `node scripts/render-brand-icons.mjs` after editing either SVG; it needs `@playwright/test` from `frontend/` (or `NODE_PATH` pointing at a Playwright install). |
 | `check-stockbot-names.sh` | Fails on old product names outside the places that must stay `pantry`. |
 | `publish-moving-tags.sh` | Release only: moves the image's branch tags when the commit is still the tip. |
 | `firmware_rust_esp_ci.sh` | The ESP32-S3 build's detect, pin-loading and verification steps. |
