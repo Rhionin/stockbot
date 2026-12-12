@@ -42,7 +42,7 @@ test('stock-out without a selection removes the earliest-expiring instance', asy
 })
 
 test('stock-out lists every unit on hand to choose from', async ({ page, request }) => {
-  const pickerBarcode = '210000000004'
+  const pickerBarcode = '210000000005'
   const pickerName = 'E2E Unit Picker Rice'
   await createKnownProduct(request, {
     barcode: pickerBarcode,
