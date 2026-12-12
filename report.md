@@ -1,6 +1,6 @@
 # CI setup metrics
 
-Data through 2026-12-09T04:43:41Z (earliest 2026-11-02T16:06:50Z). 3465 setup-step invocations from the `ci.yml` workflow.
+Data through 2026-12-12T03:09:19Z (earliest 2026-11-02T16:06:50Z). 3638 setup-step invocations from the `ci.yml` workflow.
 
 This is observational evidence, not a savings estimate. Rates carry their counts; small samples are not extrapolated. Adoption, keep and revert decisions stay with a human reviewer.
 
@@ -9,7 +9,7 @@ This is observational evidence, not a savings estimate. Rates carry their counts
 - **Invocation**: one setup step that ran (skipped steps are not counted), keyed by run, run attempt, job and step. Earlier attempts of a re-run are separate invocations.
 - **Era** comes from the step's own log header: `wrapper` runs `scripts/ci-browser-setup.sh` (emits attempt records); `direct` is the original single command. It is not inferred from dates or branch names.
 - **Terminal DNS failure**: the step failed with DNS evidence in its output and no permanent-error text. `direct` rows are classified from the step output alone, using the wrapper's same DNS pattern; the baseline has no structured records, so recovery is not defined for it.
-- **Recovered**: first attempt had a DNS failure and a later attempt succeeded.
+- **Recovered**: first attempt had a DNS failure and a later attempt succeeded. A first attempt that hit the attempt deadline or a transient connection failure, then recovered, is counted on its own row so the DNS recovery rate keeps its denominator.
 - **Elapsed** is the step's start-to-finish time from the Actions API, so it includes the 15 s retry wait (the wrapper's per-attempt `duration_seconds` does not).
 - **Not classified** (cancelled, no final record, unknown) is shown separately and excluded from rates. A missing or expired log is `unknown`, never a success or zero failures.
 
@@ -21,12 +21,13 @@ This is observational evidence, not a savings estimate. Rates carry their counts
 
 | Metric | Value |
 | --- | --- |
-| Terminal DNS failures / observed invocations | 18/3456 (0.5%) |
+| Terminal DNS failures / observed invocations | 18/3629 (0.5%) |
 | Recovered / invocations with an initial DNS failure | n/a (no observations) |
-| Elapsed seconds, successful steps (includes retry wait): median | 9 s (n=3419) |
-| Elapsed seconds: p95 | 33 s |
-| Non-DNS timeouts (status 124, no DNS evidence): rollout guardrail | 18 |
-| Collection coverage (observed / all invocations) | 3456/3465 (99.7%) |
+| Elapsed seconds, successful steps (includes retry wait): median | 9 s (n=3590) |
+| Elapsed seconds: p95 | 32 s |
+| Recovered after a timed-out or transient-network attempt | 0 |
+| Non-DNS timeouts (attempt deadline hit, no DNS evidence, not recovered): rollout guardrail | 18 |
+| Collection coverage (observed / all invocations) | 3629/3638 (99.8%) |
 | Not classified: cancelled / no final record / unknown | 0 / 0 / 9 |
 
 ### Before: direct install (baseline), n=2084
@@ -37,25 +38,27 @@ This is observational evidence, not a savings estimate. Rates carry their counts
 | Recovered / invocations with an initial DNS failure | n/a (no retry in this era) |
 | Elapsed seconds, successful steps (includes retry wait): median | 8 s (n=2065) |
 | Elapsed seconds: p95 | 34 s |
-| Non-DNS timeouts (status 124, no DNS evidence): rollout guardrail | 0 |
+| Recovered after a timed-out or transient-network attempt | 0 |
+| Non-DNS timeouts (attempt deadline hit, no DNS evidence, not recovered): rollout guardrail | 0 |
 | Collection coverage (observed / all invocations) | 2084/2084 (100.0%) |
 | Not classified: cancelled / no final record / unknown | 0 / 0 / 0 |
 
 First observed: 2026-11-02T16:06:50Z ([run](https://github.com/Rhionin/stockbot/actions/runs/41478066894)). Events: pull_request=2078, workflow_dispatch=6.
 
-### After: bounded retry wrapper, n=1381
+### After: bounded retry wrapper, n=1554
 
 | Metric | Value |
 | --- | --- |
-| Terminal DNS failures / observed invocations | 0/1372 (0.0%) |
+| Terminal DNS failures / observed invocations | 0/1545 (0.0%) |
 | Recovered / invocations with an initial DNS failure | n/a (no observations) |
-| Elapsed seconds, successful steps (includes retry wait): median | 9 s (n=1354) |
-| Elapsed seconds: p95 | 32 s |
-| Non-DNS timeouts (status 124, no DNS evidence): rollout guardrail | 18 |
-| Collection coverage (observed / all invocations) | 1372/1381 (99.3%) |
+| Elapsed seconds, successful steps (includes retry wait): median | 9 s (n=1525) |
+| Elapsed seconds: p95 | 31 s |
+| Recovered after a timed-out or transient-network attempt | 0 |
+| Non-DNS timeouts (attempt deadline hit, no DNS evidence, not recovered): rollout guardrail | 18 |
+| Collection coverage (observed / all invocations) | 1545/1554 (99.4%) |
 | Not classified: cancelled / no final record / unknown | 0 / 0 / 9 |
 
-First observed: 2026-12-03T00:25:41Z ([run](https://github.com/Rhionin/stockbot/actions/runs/47003104383)). Events: pull_request=1372, workflow_dispatch=9.
+First observed: 2026-12-03T00:25:41Z ([run](https://github.com/Rhionin/stockbot/actions/runs/47003104383)). Events: pull_request=1545, workflow_dispatch=9.
 
 ## By mode and cache path
 
@@ -64,9 +67,9 @@ First observed: 2026-12-03T00:25:41Z ([run](https://github.com/Rhionin/stockbot/
 | direct | poppler | n/a | 710 | 9 | 0 | 8 | 701 |
 | direct | chromium | cold (cache miss) | 39 | 0 | 0 | 17 | 39 |
 | direct | chromium-deps | warm (cache hit) | 1335 | 9 | 0 | 8 | 1325 |
-| wrapper | poppler | n/a | 609 | 0 | 0 | 10 | 605 |
+| wrapper | poppler | n/a | 689 | 0 | 0 | 10 | 683 |
 | wrapper | chromium | cold (cache miss) | 62 | 0 | 0 | 15 | 61 |
-| wrapper | chromium-deps | warm (cache hit) | 710 | 0 | 0 | 8 | 688 |
+| wrapper | chromium-deps | warm (cache hit) | 803 | 0 | 0 | 8 | 781 |
 
 ## Outage episodes
 
@@ -78,10 +81,12 @@ Initial DNS failures starting within 60 minutes of each other are one episode: t
 
 ## Non-healthy invocations
 
-Most recent 46 of 46. Every row links to its source run and job.
+Most recent 48 of 48. Every row links to its source run and job.
 
 | Started | Outcome | Era | Mode | Event | Attempt | Source |
 | --- | --- | --- | --- | --- | ---: | --- |
+| 2026-12-11T23:34:29Z | failed_non_dns | wrapper | poppler | pull_request | 1 | [job](https://github.com/Rhionin/stockbot/actions/runs/48898858731/job/150384441094) |
+| 2026-12-11T21:06:10Z | failed_non_dns | wrapper | poppler | pull_request | 1 | [job](https://github.com/Rhionin/stockbot/actions/runs/48875547607/job/150303275526) |
 | 2026-12-08T20:20:41Z | unknown | wrapper | chromium-deps | pull_request | 1 | [job](https://github.com/Rhionin/stockbot/actions/runs/48152220567/job/147782152064) |
 | 2026-12-08T20:19:34Z | unknown | wrapper | chromium-deps | pull_request | 1 | [job](https://github.com/Rhionin/stockbot/actions/runs/48152220567/job/147782152248) |
 | 2026-12-08T20:19:23Z | unknown | wrapper | chromium-deps | pull_request | 1 | [job](https://github.com/Rhionin/stockbot/actions/runs/48152220567/job/147782152186) |
