@@ -2,7 +2,7 @@
 // The Go types named on each declaration are the source. Change those, then
 // run the generator; a Go test fails while this file is out of date.
 
-import type { GroupDefaultKind, GroupGoalBlockerReason, GroupGoalKind, GroupGoalStatus, GroupGoalUnit, ListTakenOffReason, NeedsAttentionFixCode, NeedsAttentionReason, NetDimension, NetSizeOrigin, SuggestionKind } from "../types";
+import type { GroupDefaultKind, GroupGoalBlockerReason, GroupGoalKind, GroupGoalStatus, GroupGoalUnit, ListTakenOffReason, NeedsAttentionFixCode, NetDimension, NetSizeOrigin, SuggestionKind } from "../types";
 
 /** Go: scan.ScanDirection */
 export type ScanDirection = 'stock_in' | 'stock_out';
@@ -27,6 +27,9 @@ export type ProvisionResultStatus = 'added' | 'sent' | 'skipped' | 'failed' | 'u
 
 /** Go: cart.PublicReason */
 export type LastSendReason = 'no_upc' | 'no_match' | 'unavailable' | 'api_error' | 'batch_rejected' | 'invalid_line' | 'provider_unavailable' | 'reconnect_required' | 'no_per_item_result' | 'request_incomplete' | 'store_sign_in';
+
+/** Go: attention.Reason */
+export type NeedsAttentionReason = 'not_connected' | 'reconnect_required' | 'no_barcode' | 'no_store_match' | 'send_unsure' | 'send_failed' | 'probable_miss' | 'not_planned';
 
 /** Go: group.Kind */
 export type GroupRule = 'same_as_ran_out' | 'favorite' | 'best_deal' | 'favor_variety';

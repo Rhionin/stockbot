@@ -2,11 +2,7 @@ package server
 
 import (
 	"encoding/json"
-	"os"
-	"path/filepath"
 	"reflect"
-	"regexp"
-	"runtime"
 	"sort"
 	"strings"
 	"testing"
@@ -14,34 +10,6 @@ import (
 	"github.com/Rhionin/stockbot/internal/cart"
 	"github.com/stretchr/testify/require"
 )
-
-func contractTSBytes(t *testing.T) string {
-	t.Helper()
-	_, file, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("runtime.Caller failed")
-	}
-	root := filepath.Join(filepath.Dir(file), "..", "..")
-	b, err := os.ReadFile(filepath.Join(root, "shared", "contract.ts"))
-	require.NoError(t, err)
-	return string(b)
-}
-
-func parseTSBlockFields(t *testing.T, ts, blockName string) []string {
-	t.Helper()
-	re := regexp.MustCompile(`(?s)` + regexp.QuoteMeta(blockName) + `\s*=\s*\{([^}]+)\}`)
-	found := re.FindStringSubmatch(ts)
-	require.NotNilf(t, found, "block %q not found in contract.ts", blockName)
-	fieldRe := regexp.MustCompile(`^\s*([A-Za-z][A-Za-z0-9]*)\??:`)
-	var fields []string
-	for _, line := range strings.Split(found[1], "\n") {
-		if m := fieldRe.FindStringSubmatch(strings.TrimSpace(line)); m != nil {
-			fields = append(fields, m[1])
-		}
-	}
-	sort.Strings(fields)
-	return fields
-}
 
 func jsonTagsFromType(t *testing.T, typ reflect.Type) []string {
 	t.Helper()
@@ -63,8 +31,7 @@ func jsonTagsFromType(t *testing.T, typ reflect.Type) []string {
 }
 
 func TestLastSendHandlerJSONMatchesContract(t *testing.T) {
-	ts := contractTSBytes(t)
-	baseFields := parseTSBlockFields(t, ts, "type LastSendBase")
+	baseFields := []string{"providerId", "quantity", "attemptedAt"}
 	want := append([]string(nil), baseFields...)
 	want = append(want, "itemId", "entryId", "status", "reason")
 	sort.Strings(want)

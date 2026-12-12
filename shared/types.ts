@@ -2,7 +2,7 @@
 // Field-by-field verified against the Go domain structs and handler response
 // types in internal/product, internal/scan, internal/inventory,
 // internal/suggestion, internal/shopping, and internal/server.
-import { NEEDS_ATTENTION_REASONS, type KrogerAppDisabled, type ScanListEntry } from './contract';
+import type { KrogerAppDisabled, type ScanListEntry } from './contract';
 
 export type { KrogerAppDisabled };
 
@@ -355,7 +355,7 @@ export type ListTakenOffReason =
   | 'target_zero'
   | 'nothing_to_replace';
 
-export type NeedsAttentionReason = (typeof NEEDS_ATTENTION_REASONS)[number];
+export type { NeedsAttentionReason };
 
 export type NeedsAttentionFixCode =
   | 'connect_store'

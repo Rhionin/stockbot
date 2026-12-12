@@ -1,6 +1,7 @@
 package tsgen
 
 import (
+	"github.com/Rhionin/stockbot/internal/attention"
 	"github.com/Rhionin/stockbot/internal/cart"
 	"github.com/Rhionin/stockbot/internal/group"
 	"github.com/Rhionin/stockbot/internal/inventory"
@@ -29,7 +30,7 @@ func Contract() Config {
 		Header:    contractHeader,
 		Externals: []External{},
 		TypeImports: map[string][]string{
-			"../types": {"ListTakenOffReason", "NeedsAttentionFixCode", "NeedsAttentionReason", "NetDimension", "NetSizeOrigin", "GroupDefaultKind", "GroupGoalBlockerReason", "GroupGoalKind", "GroupGoalStatus", "GroupGoalUnit", "SuggestionKind"},
+			"../types": {"ListTakenOffReason", "NeedsAttentionFixCode","NetDimension", "NetSizeOrigin", "GroupDefaultKind", "GroupGoalBlockerReason", "GroupGoalKind", "GroupGoalStatus", "GroupGoalUnit", "SuggestionKind"},
 		},
 		Enums: []Enum{
 			EnumOf("ScanDirection", scan.StockIn, scan.StockOut),
@@ -40,6 +41,7 @@ func Contract() Config {
 			EnumOf("ListLineCause", shopping.CauseTakenOut, shopping.CausePutAway, shopping.CauseTargetChanged, shopping.CauseGroupChanged, shopping.CauseNewTrip, shopping.CauseSetupFinished, shopping.CauseRestockedHere, shopping.CauseListUpdated, shopping.CauseUsageLearned),
 			EnumOf("ProvisionResultStatus", cart.AllPublicStatuses()...),
 			EnumOf("LastSendReason", cart.AllPublicReasons()...),
+			EnumOf("NeedsAttentionReason", attention.Reasons...),
 			EnumOf("GroupRule", group.KindSameAsRanOut, group.KindFavorite, group.KindBestDeal, group.KindFavorVariety),
 		},
 		Decls: []Decl{
