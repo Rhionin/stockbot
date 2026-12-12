@@ -82,8 +82,9 @@ function ToastItem({ toast }: { toast: ToastEntry }) {
   const [paused, setPaused] = useState(false);
   const autoClose = toast.autoClose === undefined ? DEFAULT_AUTO_CLOSE_MS : toast.autoClose;
   const onOpen = useRef(toast.onOpen);
-  onOpen.current = toast.onOpen;
-
+  useEffect(() => {
+    onOpen.current = toast.onOpen;
+  });
   useEffect(() => {
     onOpen.current?.();
   }, []);

@@ -5,14 +5,13 @@ import (
 	"errors"
 	"time"
 
-	"github.com/Rhionin/stockbot/internal/inventory"
 	"github.com/Rhionin/stockbot/internal/scan"
 	"github.com/Rhionin/stockbot/internal/tenant"
 )
 
 type InventoryInstanceCreateHandler struct {
 	Queue interface {
-		StockIn(ctx context.Context, scope tenant.Scope, itemID string, at time.Time, expiresAt *time.Time) (*inventory.ItemInstance, error)
+		StockIn(ctx context.Context, scope tenant.Scope, itemID string, at time.Time, expiresAt *time.Time) (*scan.StockedIn, error)
 	}
 }
 

@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { nth } from '@stockbot/shared/indexed';
 import { quantityLocked } from '@stockbot/shared/contract';
 import {
+  paceWhy,
   dayHeading, daysLeftLabel, deltaName, deltaText, directionWord, formatMoveClock, formatMoveWhen, formatPaceNumber,
-  groupMovesByDay, ledgerEmptyCopy, moveTitle, onHandLabel, quantityPrompt, trendLabel, undoCopy,
+  groupMovesByDay, ledgerEmptyCopy, learningLabel, moveTitle, onHandLabel, quantityPrompt, reasonLine, undoCopy,
 } from './format';
 
 describe('history wording', () => {
@@ -20,10 +21,29 @@ describe('history wording', () => {
     expect(onHandLabel(4)).toBe('4 on hand');
     expect(daysLeftLabel(1)).toBe('about 1 day left');
     expect(daysLeftLabel(11)).toBe('about 11 days left');
-    expect(trendLabel('steady')).toBe('Steady compared with the previous 30 days');
-    expect(trendLabel('faster')).toBe('Faster than the previous 30 days');
-    expect(trendLabel('slower')).toBe('Slower than the previous 30 days');
-    expect(trendLabel('')).toBe('');
+  });
+
+  it('says how many uses it has seen while learning', () => {
+    expect(learningLabel({ usesSoFar: 0, usesNeeded: 3 })).toBe('Learning your pace: 0 of 3 uses');
+    expect(learningLabel({ usesSoFar: 2, usesNeeded: 3 })).toBe('Learning your pace: 2 of 3 uses');
+    expect(learningLabel({})).toBe('Learning your pace: 0 of 3 uses');
+  });
+
+  it('writes why an item is or is not restocked without saying the app buys', () => {
+    expect(reasonLine(undefined)).toBe('');
+    expect(reasonLine({ kind: 'rate', buy: 2, onHand: 3, months: 3 })).toBe('2 more covers 3 months at your pace.');
+    expect(reasonLine({ kind: 'rate', buy: 0, onHand: 6, months: 1 })).toBe('Enough for 1 month at your pace.');
+    expect(reasonLine({ kind: 'replace', buy: 1, onHand: 0, owed: 1 }))
+      .toBe('Until your pace is known, what you use goes back on your list: 1 so far.');
+    expect(reasonLine({ kind: 'replace', buy: 0, onHand: 2, owed: 0 })).toBe('Until your pace is known, what you use goes back on your list.');
+    expect(reasonLine({ kind: 'fixed', buy: 0, target: 4, onHand: 4 })).toBe('You keep 4 on hand.');
+    expect(reasonLine({ kind: 'goal', buy: 2, onHand: 1 })).toBe('2 more meets the group goal.');
+    expect(reasonLine({ kind: 'in_group', buy: 0, onHand: 1 })).toBe('Restocked with its group.');
+    expect(reasonLine({ kind: 'dont_restock', buy: 0, onHand: 1 })).toBe("Set to don't restock.");
+    expect(reasonLine({ kind: 'none', buy: 0, onHand: 0 })).toBe('');
+    for (const kind of ['rate', 'replace', 'fixed', 'goal', 'manual', 'in_group'] as const) {
+      for (const buy of [0, 2]) expect(reasonLine({ kind, buy, target: 4, onHand: 1, owed: 1, months: 3 })).not.toMatch(/buying/i);
+    }
   });
 
   it('dates a move so a weekday is not ambiguous', () => {
@@ -101,5 +121,38 @@ describe('history wording', () => {
       confirm: 'Undo this use',
     });
     expect(undoCopy('in', 1).body).toBe('1 unit leaves the shelf. The pace is recalculated from the remaining history.');
+  });
+
+  describe('paceWhy', () => {
+    const known = {
+      known: true, daysBetweenUses: 20.7, trackingSince: new Date(2026, 9, 7, 12).toISOString(), windowStart: new Date(2026, 9, 7, 12).toISOString(), windowDays: 62.1, windowCount: 3,
+    };
+
+    it('shows the sum behind a known rate, dated from when tracking began', () => {
+      const why = paceWhy(known, 6);
+      expect(why.title).toBe('How 20.7 days was worked out');
+      expect(why.lead).toBe('You used 3 in the 62.1 days since Oct 7, when tracking began.');
+      expect(why.sum).toEqual({ work: '62.1 days ÷ 3', result: '= 20.7 days' });
+      expect(why.rule).toBe('Every use counts. Looks back up to 6 months, so the rate settles as history grows.');
+    });
+
+    it('says the last N days once the window is shorter than the history', () => {
+      const why = paceWhy({ ...known, trackingSince: '2026-01-01T00:00:00Z', windowDays: 90 }, 3);
+      expect(why.lead).toBe('You used 3 in the last 90 days.');
+    });
+
+    it('explains what is missing while learning', () => {
+      const why = paceWhy({ known: false, usesSoFar: 2, usesNeeded: 3 }, 3);
+      expect(why).toEqual({
+        title: 'Why the usage rate is not known yet',
+        lead: '2 of 3 uses so far.',
+        sum: null,
+        rule: 'Every use counts. 3 uses set your rate. Until then, what you use goes back on your list.',
+      });
+    });
+
+    it('falls back to the use count when the server sent no window', () => {
+      expect(paceWhy({ known: true, usesSoFar: 5 }, 1).lead).toBe('5 uses so far.');
+    });
   });
 });

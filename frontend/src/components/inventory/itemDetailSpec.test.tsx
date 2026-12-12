@@ -37,6 +37,7 @@ const inventoryItem = (id: string, name: string, group?: InventoryItem['group'])
     product: { id: `product-${id}`, name, category: 'Pantry', unitOfMeasure: 'unit' },
     targetQuantity: null,
     createdAt: '2026-01-01T00:00:00Z',
+    replenishmentMode: 'target',
   },
   instanceCount: 1,
   nearExpiryCount: 0,
@@ -84,11 +85,16 @@ const productBody = (id: string, name: string) => ({
   barcodes: ['000111222333'],
 });
 
-function installFetch(items: InventoryItem[], options?: { restockMonths?: number; fail?: boolean }) {
+function installFetch(items: InventoryItem[], options?: { restockMonths?: number; fail?: boolean; historyFails?: boolean }) {
+  let historyReads = 0;
   const fetchMock = vi.fn((input: RequestInfo | URL) => {
     const url = String(input);
     if (options?.fail) return Promise.resolve(json({ error: 'Unable to load inventory.' }, 500));
     if (url === '/api/inventory') return Promise.resolve(json(items));
+    // The pane's own load reads history first; the History section's read is the one that fails.
+    if (options?.historyFails && /^\/api\/items\/[^/]+\/history$/.test(url) && (historyReads += 1) > 1) {
+      return Promise.resolve(json({ error: 'Unable to load history.' }, 500));
+    }
     if (/^\/api\/items\/[^/]+\/history$/.test(url)) {
       const id = url.split('/')[3] ?? 'item';
       return Promise.resolve(json({ kind: 'product', id, productId: `product-${id}`, shelved: false, name: 'Item', onHand: 0, pace: { known: false, daysLeftKnown: false, sparkline: [] }, moves: [] }));
@@ -172,10 +178,9 @@ const groupRow = (withItem: boolean): ShelfGroupRow => ({
     itemId: withItem ? 'item-loose' : undefined,
   }],
   photoName: 'Beans',
-  status: '0 on hand',
-  rulePill: null,
-  pinLabel: '',
-  meter: { now: 0, max: 1, text: '0' },
+  quantity: 'Out',
+  pooled: false,
+  note: { text: 'Pooled group · 1 product', warn: false },
   goalWarning: null,
 });
 
@@ -240,7 +245,8 @@ describe('item detail sheet', () => {
     }));
     renderInventory('/inventory?item=wiped');
     const dialog = await screen.findByRole('dialog', { name: 'Wiped beans' });
-    expect(within(dialog).getByText('0 unit')).toBeInTheDocument();
+    expect(within(dialog).getByText('None')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Stock out' })).toBeDisabled();
     expect(within(dialog).queryByText('This product is no longer in your inventory.')).not.toBeInTheDocument();
     expect(dialog.querySelector('.item-detail-target-slot')).toBeNull();
     release(json([]));
@@ -282,7 +288,7 @@ describe('item detail sheet', () => {
     });
   });
 
-  it('spec 11: the sheet reuses the product facts, instances and edit product', async () => {
+  it('spec 11: the sheet orders stock, restock, history, product facts and packages', async () => {
     installFetch([inventoryItem('bread', 'Sourdough', {
       id: 'group-1',
       name: 'Bakery',
@@ -294,12 +300,30 @@ describe('item detail sheet', () => {
     })], { restockMonths: 3 });
     renderInventory('/inventory?item=bread');
     const dialog = await screen.findByRole('dialog', { name: 'Sourdough' });
-    expect(within(dialog).getByText('This product is part of the Bakery group.')).toBeInTheDocument();
+    expect(await within(dialog).findByText('Bakery')).toBeInTheDocument();
     expect(within(dialog).getByRole('link', { name: 'Open group settings ›' })).toHaveAttribute('href', '/groups/group-1');
-    expect(await within(dialog).findByText('Barcode: 000111222333')).toBeInTheDocument();
-    expect(within(dialog).getByRole('heading', { name: 'Sourdough instances' })).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: 'Edit product' })).toBeInTheDocument();
-    expect(within(dialog).getByRole('heading', { name: 'History' })).toBeInTheDocument();
+    expect(await within(dialog).findByText('000111222333')).toBeInTheDocument();
+    expect(within(dialog).getByText('Barcode')).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Product details/ }));
+    expect(await within(dialog).findByRole('button', { name: 'Edit product' })).toBeInTheDocument();
+    await within(dialog).findByRole('heading', { name: /^Package details/ });
+    const order = ['Restock', 'History', 'Product details', 'Package details'];
+    const headings = within(dialog).getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent);
+    const positions = order.map((title) => headings.findIndex((text) => text.startsWith(title)));
+    expect(positions.every((position) => position >= 0)).toBe(true);
+    expect([...positions].sort((a, b) => a - b)).toEqual(positions);
+    expect(within(dialog).queryByText('No expiration date')).not.toBeInTheDocument();
+    expect(within(dialog).queryByLabelText(/Expires/)).not.toBeInTheDocument();
+  });
+
+  it('still offers the restock target when the history cannot load', async () => {
+    installFetch([inventoryItem('bread', 'Sourdough')], { restockMonths: 3, historyFails: true });
+    renderInventory('/inventory?item=bread');
+    const dialog = await screen.findByRole('dialog', { name: 'Sourdough' });
+    const opener = await within(dialog).findByRole('button', { name: 'Change' });
+    expect(opener).toHaveAttribute('id', 'item-detail-target-opener');
+    expect(within(dialog).getByText('3 months')).toBeInTheDocument();
+    expect(dialog.querySelector('.item-detail-block-skeleton')).toBeNull();
   });
 
   it('spec 12: a detail photo with no image says No photo', () => {
@@ -317,7 +341,9 @@ describe('item detail sheet', () => {
     const props = {
       itemId: 'bread',
       item,
-      hand: '1 unit',
+      instances: null,
+      barcodes: null,
+      historyRevision: 0,
       loading: false,
       loadError: '',
       knownAt: '3:04 PM',
@@ -353,6 +379,51 @@ describe('item detail sheet', () => {
     expect(screen.getByRole('status')).toHaveTextContent("You're offline. This is what we knew at 3:04 PM.");
   });
 
+  it('keeps the same stock controls from the cached preview to the loaded item', async () => {
+    const item = inventoryItem('bread', 'Sourdough');
+    installFetch([item]);
+    const props = {
+      itemId: 'bread',
+      instances: null,
+      barcodes: null,
+      historyRevision: 0,
+      loadError: '',
+      offlineWithData: false,
+      knownAt: '',
+      groupName: null,
+      groupId: null,
+      restockItem: null,
+      section: null,
+      child: null,
+      onClose: () => {},
+      onEditTarget: () => {},
+      onOpenCategory: () => {},
+      onRemoveCategory: () => {},
+      onAddToGroup: () => {},
+      onHandChange: () => {},
+      onQuietSaved: () => {},
+    };
+    const { rerender } = render(
+      <MemoryRouter>
+        <ItemDetailSheet {...props} item={null} previewItem={item} loading />
+      </MemoryRouter>,
+    );
+    const previewButton = screen.getByRole('button', { name: 'Stock in' });
+    expect(previewButton).toBeDisabled();
+    expect(screen.getByRole('status')).toHaveTextContent('Loading item details…');
+
+    rerender(
+      <MemoryRouter>
+        <ItemDetailSheet {...props} item={item} previewItem={null} loading={false} />
+      </MemoryRouter>,
+    );
+    const loadedButton = screen.getByRole('button', { name: 'Stock in' });
+    expect(loadedButton).toBe(previewButton);
+    expect(loadedButton).toBeEnabled();
+    expect(screen.queryByText('Loading item details…')).not.toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'History' })).toBeInTheDocument();
+  });
+
   it('spec 13: nothing on hand disables Stock out', async () => {
     const empty = inventoryItem('bread', 'Sourdough');
     empty.instanceCount = 0;
@@ -367,7 +438,9 @@ describe('item detail sheet', () => {
     const item = inventoryItem('bread', 'Sourdough');
     const props = {
       itemId: 'bread',
-      hand: '1 unit',
+      instances: null,
+      barcodes: null,
+      historyRevision: 0,
       loading: false,
       loadError: '',
       offlineWithData: false,
@@ -407,9 +480,9 @@ describe('item detail sheet', () => {
 
   it('spec 18: the editor shows the opened product target', async () => {
     installFetch([inventoryItem('bread', 'Sourdough')], { restockMonths: 4 });
-    renderInventory();
-    fireEvent.click(await screen.findByRole('button', { name: 'Actions for Sourdough' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Restock target…' }));
+    renderInventory('/inventory?item=bread');
+    const sheet = await screen.findByRole('dialog', { name: 'Sourdough' });
+    fireEvent.click(await within(sheet).findByRole('button', { name: /Change|Set for this item/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Restock target for Sourdough' });
     expect(within(dialog).getByLabelText('Months')).toHaveValue('4');
   });
@@ -429,7 +502,7 @@ describe('item detail sheet', () => {
 });
 
 describe('group members without an item row', () => {
-  it('spec 07 and spec 32: a member with no itemId has no open control and its menu still opens', () => {
+  it('spec 07 and spec 32: a member with no itemId has no open control and no menu', () => {
     const onOpenMember = vi.fn();
     render(
       <>
@@ -438,22 +511,18 @@ describe('group members without an item row', () => {
             row={groupRow(false)}
             expanded
             onToggle={vi.fn()}
-            onMove={vi.fn()}
             onOpenMember={onOpenMember}
-            onChanged={vi.fn()}
           />
         </MemoryRouter>
       </>,
     );
     const member = document.querySelector('.shelf-member') as HTMLElement;
     expect(member.className).not.toContain('is-openable');
-    expect(within(member).queryByRole('button', { name: /Details for/ })).not.toBeInTheDocument();
+    expect(within(member).getByText('Loose beans')).toBeInTheDocument();
+    expect(within(member).queryByRole('button')).not.toBeInTheDocument();
     expect(within(member).queryByRole('link')).not.toBeInTheDocument();
     fireEvent.click(member);
     expect(onOpenMember).not.toHaveBeenCalled();
-    fireEvent.click(within(member).getByRole('button', { name: 'Actions for Loose beans' }));
-    expect(screen.getByRole('menuitem', { name: 'Move to another group' })).toBeInTheDocument();
-    expect(screen.queryByRole('menuitem', { name: 'View details' })).not.toBeInTheDocument();
   });
 
   it('spec 07: a member with an item row opens that item', async () => {

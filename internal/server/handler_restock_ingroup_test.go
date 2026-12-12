@@ -69,7 +69,7 @@ func TestRestockItemTargetInGroup(t *testing.T) {
 			},
 		},
 		{
-			name: "put months on grouped item",
+			name:  "put months on grouped item",
 			setup: func(env testEnv) { seedGrouped(env) },
 			httpExchange: httpExchange{
 				method:         http.MethodPut,
@@ -102,7 +102,7 @@ func TestRestockItemTargetInGroup(t *testing.T) {
 			},
 		},
 		{
-			name:  "delete item target allowed",
+			name: "delete item target allowed",
 			setup: func(env testEnv) {
 				_, itemID, _ := seedGrouped(env)
 				if _, err := env.DB.Exec(`INSERT INTO item_targets (household_id, item_id, kind, value) VALUES ((SELECT id FROM households WHERE is_primary = 1), ?, 'months', 0)`, itemID); err != nil {

@@ -14,8 +14,8 @@ The shared components live in `ui/src/primitives` and `ui/src/theme` (React Nati
 
 Also follow the `frontend-design` skill when the work is visual: new UI, or a reshape of an existing screen. The skill is the upstream Anthropic skill, unmodified, including `LICENSE.txt`:
 
-- `.cursor/skills/frontend-design/SKILL.md`
-- `.agents/skills/frontend-design/SKILL.md` (same files, installed with `npx skills add anthropics/skills --skill frontend-design`; `skills-lock.json` records the source)
+- `.agents/skills/frontend-design/SKILL.md` (installed with `npx skills add anthropics/skills --skill frontend-design`; `skills-lock.json` records the source)
+- `.cursor/skills/frontend-design` is a symlink to it, so edit or reinstall only the `.agents/` copy.
 
 Apply that skill through the existing web design and the conventions in this file. A migration is not permission to invent a new visual direction: preserve the web app's palette, type, layout, copy, and interaction details in the replacement components. 
 
@@ -36,6 +36,12 @@ npm run dev
 Vite serves the live UI, usually at `http://127.0.0.1:5173`, and proxies `/api` and `/brand` to the Go server (`frontend/vite.config.ts`, override with `VITE_API_PROXY_TARGET`). Open that Vite URL for layout checks. During development the Go address serves the placeholder assets document; the live UI is the Vite origin.
 
 Playwright MCP is the `playwright` server in `.cursor/mcp.json`. The server command is `npx @playwright/mcp@latest`, matching the [Playwright MCP getting-started guide](https://playwright.dev/docs/next/getting-started-mcp). After both processes are up, point that browser at the Vite origin (the URL Vite printed, typically `http://127.0.0.1:5173`) and use its snapshot and screenshot tools to check layout. That origin proxies API calls, so the page is the running app. On a machine with no display, add `--headless` to the server args in `.cursor/mcp.json`.
+
+## React lint (hooks and `dangerouslySetInnerHTML`)
+
+`npm run lint` runs ESLint with `--max-warnings 0` over `frontend/`, `shared/`, and `ui/`. The shared policy in `eslint.typed.js` wires `eslint-plugin-react-hooks` (including `react-hooks/rules-of-hooks` and `react-hooks/exhaustive-deps` as **error**) into all three trees, and bans `dangerouslySetInnerHTML` through `no-restricted-syntax`. Fix violations in code; do not downgrade rules to `warn` or turn them off.
+
+An `eslint-disable` (line or block) is allowed only with a one-line reason on the same line or on the line above: what invariant you are preserving and why the rule does not apply. Unused disables fail lint (`reportUnusedDisableDirectives: error`). `src/reactLint.test.ts` locks rule severity and fixture behavior; dropping or weakening a rule should fail that test.
 
 ## TypeScript strictness
 

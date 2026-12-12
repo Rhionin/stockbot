@@ -138,8 +138,8 @@ func (h *ListProvidersHandler) Handle(req Request[struct{}, struct{}]) ([]Provid
 			continue
 		}
 		info := ProviderInfo{
-			ID:          string(id),
-			DisplayName: provider.DisplayName(),
+			ID:           string(id),
+			DisplayName:  provider.DisplayName(),
 			Capabilities: &capsView,
 		}
 		state, err := providerConnectionState(req.Context, scope, h.ConnectionDir, string(id), caps.Auth)

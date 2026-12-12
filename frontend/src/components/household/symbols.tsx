@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
+import { useResource } from '../../utils/useResource';
 import { PAIRING_ON_SCREEN_TOO_SMALL_HINT } from './kitCopy456';
 import {
   PAIRING_CODE128_QUIET_MODULES,
@@ -110,26 +111,20 @@ export function Code128Mark({ value, quietZone = false }: { value: string; quiet
 }
 
 export function QrMark({ value, className }: { value: string; className?: string }) {
-  const [markup, setMarkup] = useState('');
-  useEffect(() => {
-    let cancelled = false;
-    void QRCode.toString(value, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#134e4a', light: '#ffffff' } })
-      .then((svg) => {
-        if (!cancelled) setMarkup(svg);
-      })
-      .catch(() => {
-        if (!cancelled) setMarkup('');
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [value]);
+  const render = useCallback(
+    () => QRCode.toDataURL(value, { margin: 1, errorCorrectionLevel: 'M', color: { dark: '#134e4a', light: '#ffffff' } }),
+    [value],
+  );
+  const qr = useResource(render);
+  const dataUrl = qr.error === undefined ? qr.data : undefined;
+  if (dataUrl === undefined) {
+    return <div className={className ? `pairing-qr ${className}` : 'pairing-qr'} aria-hidden />;
+  }
   return (
-    <div
+    <img
       className={className ? `pairing-qr ${className}` : 'pairing-qr'}
-      role="img"
-      aria-label={`QR code ${value}`}
-      dangerouslySetInnerHTML={{ __html: markup }}
+      src={dataUrl}
+      alt={`QR code ${value}`}
     />
   );
 }

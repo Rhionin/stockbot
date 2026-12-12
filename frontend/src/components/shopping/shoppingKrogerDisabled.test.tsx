@@ -2,7 +2,8 @@ import { render, screen, within } from '@testing-library/react';
 import { ToastHost } from '@stockbot/ui/primitives';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { InventoryItem, ShoppingListEntry } from '@stockbot/shared/types';
+import type { InventoryItem } from '@stockbot/shared/types';
+import { shoppingListEntry } from '../../testFixtures/wire';
 import { ShoppingListPage } from './ShoppingListPage';
 
 const inventoryItem = (id: string, name: string): InventoryItem => ({
@@ -13,6 +14,7 @@ const inventoryItem = (id: string, name: string): InventoryItem => ({
     product: { id: `product-${id}`, name, category: 'Pantry', unitOfMeasure: 'boxes' },
     targetQuantity: null,
     createdAt: '2026-01-01T00:00:00Z',
+    replenishmentMode: 'target',
   },
   instanceCount: 1,
   nearExpiryCount: 0,
@@ -46,13 +48,13 @@ beforeEach(() => {
 
 describe('shopping list with Kroger disabled on providers', () => {
   it('shows the list but hides connect, setup copy, and send controls', async () => {
-    const entry: ShoppingListEntry = {
+    const entry = shoppingListEntry({
       id: 'manual-1',
       itemId: 'tea',
       quantity: 1,
       source: 'manual',
       purchasedAt: null,
-    };
+    });
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (url === '/api/providers') {

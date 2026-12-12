@@ -3,93 +3,60 @@ package history
 import (
 	"math"
 	"time"
+
+	"github.com/Rhionin/stockbot/internal/pace"
+	"github.com/Rhionin/stockbot/internal/supply"
 )
 
-const (
-	paceWindow = 30 * 24 * time.Hour
-	// Two uses inside a few days are a coincidence, not a pace.
-	minUses = 2
-	minSpan = 7 * 24 * time.Hour
-	// A pace within 15% of the previous 30 days is steady.
-	trendBand = 0.15
-)
+// sparkDays is how many days the use chart covers.
+const sparkDays = 30
 
-// Pace is the household's recent rate for one product or one group.
-// DaysBetweenUses is the last 30 days (or the time since the first use in
-// that window, when that is shorter) divided by how many units were used.
-// That is the "about 1 every N days" figure.
+// Pace is the household's rate for one product or one group. It comes from
+// the same calculation the shopping plan uses, so the two never disagree.
+// DaysBetweenUses is how long one unit lasts, "about 1 every N days".
+// While the pace is unknown, UsesSoFar of UsesNeeded uses have been seen.
 type Pace struct {
 	Known           bool    `json:"known"`
 	DaysBetweenUses float64 `json:"daysBetweenUses,omitempty"`
 	DaysLeft        int     `json:"daysLeft,omitempty"`
 	DaysLeftKnown   bool    `json:"daysLeftKnown"`
-	Trend           string  `json:"trend,omitempty"`
-	Sparkline       []int   `json:"sparkline"`
+	UsesSoFar       int     `json:"usesSoFar"`
+	UsesNeeded      int     `json:"usesNeeded"`
+	// TrackingSince is when counting began. Moves before it are starting stock.
+	TrackingSince string `json:"trackingSince,omitempty"`
+	// WindowStart, WindowDays and WindowCount show the sum behind
+	// DaysBetweenUses: WindowCount used over WindowDays from WindowStart.
+	WindowStart string  `json:"windowStart,omitempty"`
+	WindowDays  float64 `json:"windowDays,omitempty"`
+	WindowCount float64 `json:"windowCount,omitempty"`
+	Sparkline   []int   `json:"sparkline"`
 }
 
-// PaceFromUses builds the pace from one timestamp per unit used.
-func PaceFromUses(now time.Time, onHand int, uses []time.Time) Pace {
-	now = now.UTC()
-	recentStart := now.Add(-paceWindow)
-	priorStart := now.Add(-2 * paceWindow)
-
-	var recent, prior []time.Time
-	for _, used := range uses {
-		at := used.UTC()
-		if !at.After(now) && !at.Before(recentStart) {
-			recent = append(recent, at)
-			continue
-		}
-		if at.Before(recentStart) && !at.Before(priorStart) {
-			prior = append(prior, at)
-		}
+// paceFromView turns the shared pace into what the History page shows.
+func paceFromView(now time.Time, onHand int, shared supply.PaceView, uses []time.Time) Pace {
+	out := Pace{
+		UsesSoFar:  shared.UsesSoFar,
+		UsesNeeded: pace.MinUses,
+		Sparkline:  sparkline(now, uses),
 	}
-
-	pace := Pace{Sparkline: sparkline(now, recent)}
-	if len(recent) < minUses {
-		return pace
+	if !shared.Started.IsZero() {
+		out.TrackingSince = shared.Started.UTC().Format(time.RFC3339)
 	}
-	oldest := recent[0]
-	for _, at := range recent[1:] {
-		if at.Before(oldest) {
-			oldest = at
-		}
+	if !shared.Known || shared.PerDay <= 0 {
+		return out
 	}
-	span := now.Sub(oldest)
-	if span < minSpan {
-		return pace
+	days := roundTenth(1 / shared.PerDay)
+	if days <= 0 {
+		return out
 	}
-	days := span.Hours() / 24
-	pace.Known = true
-	pace.DaysBetweenUses = roundTenth(days / float64(len(recent)))
-	if pace.DaysBetweenUses <= 0 {
-		pace.Known = false
-		pace.DaysBetweenUses = 0
-		return pace
-	}
-	pace.DaysLeftKnown = true
-	pace.DaysLeft = int(math.Round(float64(onHand) * pace.DaysBetweenUses))
-	pace.Trend = compareTrend(float64(len(recent))/days, prior)
-	return pace
-}
-
-func compareTrend(recentPerDay float64, prior []time.Time) string {
-	if len(prior) < minUses || recentPerDay <= 0 {
-		return ""
-	}
-	priorPerDay := float64(len(prior)) / (paceWindow.Hours() / 24)
-	if priorPerDay <= 0 {
-		return ""
-	}
-	ratio := recentPerDay / priorPerDay
-	switch {
-	case ratio > 1+trendBand:
-		return "faster"
-	case ratio < 1-trendBand:
-		return "slower"
-	default:
-		return "steady"
-	}
+	out.Known = true
+	out.WindowStart = shared.WindowFrom.UTC().Format(time.RFC3339)
+	out.WindowDays = roundTenth(shared.WindowDays)
+	out.WindowCount = shared.Counted
+	out.DaysBetweenUses = days
+	out.DaysLeftKnown = true
+	out.DaysLeft = int(math.Floor(float64(onHand) / shared.PerDay))
+	return out
 }
 
 func sparkline(now time.Time, recent []time.Time) []int {
@@ -97,8 +64,8 @@ func sparkline(now time.Time, recent []time.Time) []int {
 		return []int{}
 	}
 	end := now.UTC().Truncate(24 * time.Hour)
-	start := end.AddDate(0, 0, -29)
-	buckets := make([]int, 30)
+	start := end.AddDate(0, 0, -(sparkDays - 1))
+	buckets := make([]int, sparkDays)
 	for _, at := range recent {
 		idx := int(at.UTC().Truncate(24*time.Hour).Sub(start).Hours() / 24)
 		if idx >= 0 && idx < len(buckets) {

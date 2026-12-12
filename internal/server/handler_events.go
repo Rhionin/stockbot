@@ -51,7 +51,7 @@ func (h *EventsHandler) Handle(w http.ResponseWriter, r *http.Request) {
 	flusher, ok := w.(http.Flusher)
 	if !ok {
 		log.Printf("events: streaming unsupported")
-		writeError(w, http.StatusInternalServerError, codeInternal, clientmsg.Generic)
+		writeError(w, r, http.StatusInternalServerError, codeInternal, clientmsg.Generic)
 		return
 	}
 

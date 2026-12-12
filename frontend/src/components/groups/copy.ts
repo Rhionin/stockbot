@@ -300,6 +300,12 @@ const pluralize = (unit: string, count: number) => {
   return `${unit}s`;
 };
 
+/** A count of packages in its own unit, without "on hand": "2 cans", "1 carton". */
+export function countPhrase(count: number, unit: string): string {
+  const noun = unit.trim();
+  return noun === '' ? String(count) : `${count} ${pluralize(noun, count)}`;
+}
+
 export function onHandPhrase(count: number, unit: string): string {
   if (count <= 0) return unit === '' ? 'Nothing on hand' : `No ${pluralize(unit, 2)} on hand`;
   if (unit === '') return count === 1 ? '1 on hand' : `${count} on hand`;

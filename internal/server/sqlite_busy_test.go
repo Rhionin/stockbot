@@ -542,7 +542,7 @@ func TestNoSpaceLogsTheOperatorLine(t *testing.T) {
 	slogBuf.Reset()
 	logBuf.Reset()
 	rec = httptest.NewRecorder()
-	writeHTTPError(rec, http.StatusServiceUnavailable, InternalError(errors.New("disk is full")))
+	writeStatusError(httptest.NewRequest(http.MethodGet, "/", nil), rec, http.StatusServiceUnavailable, InternalError(errors.New("disk is full")))
 	line = noSpaceLogLine(t, slogBuf.String())
 	if strings.Contains(line, "household_id=") || strings.Contains(line, "sqlite_code=") || strings.Contains(strings.ToLower(line), "disk is full") {
 		t.Fatalf("line = %s", line)

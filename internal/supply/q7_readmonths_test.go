@@ -36,10 +36,10 @@ func TestReadMonthsQ7(t *testing.T) {
 	ctx := context.Background()
 
 	cases := []struct {
-		name      string
-		kind      string
-		value     string
-		wantKind  string
+		name       string
+		kind       string
+		value      string
+		wantKind   string
 		wantMonths Months
 	}{
 		{name: "no setting", wantKind: DefaultKindMonths, wantMonths: DefaultMonths},

@@ -183,7 +183,8 @@ func TestShoppingListUsesGroups(t *testing.T) {
 				beginUsing(env.T, env.DB, started)
 				insertStockIn(env.T, env.DB, "prod-a", started.Add(24*time.Hour))
 				insertConsumptionEvent(env.T, env.DB, "out-1", "item-a", started.Add(20*24*time.Hour))
-				insertConsumptionEvent(env.T, env.DB, "out-2", "item-a", started.Add(50*24*time.Hour))
+				insertConsumptionEvent(env.T, env.DB, "out-2", "item-a", started.Add(35*24*time.Hour))
+				insertConsumptionEvent(env.T, env.DB, "out-3", "item-a", started.Add(50*24*time.Hour))
 			},
 			httpExchange: httpExchange{
 				method:         "POST",
@@ -208,7 +209,8 @@ func TestShoppingListUsesGroups(t *testing.T) {
 				beginUsing(env.T, env.DB, started)
 				insertStockIn(env.T, env.DB, "prod-a", started.Add(24*time.Hour))
 				insertConsumptionEvent(env.T, env.DB, "out-1", "item-a", started.Add(20*24*time.Hour))
-				insertConsumptionEvent(env.T, env.DB, "out-2", "item-a", started.Add(50*24*time.Hour))
+				insertConsumptionEvent(env.T, env.DB, "out-2", "item-a", started.Add(35*24*time.Hour))
+				insertConsumptionEvent(env.T, env.DB, "out-3", "item-a", started.Add(50*24*time.Hour))
 			},
 			httpExchange: httpExchange{
 				method:         "POST",

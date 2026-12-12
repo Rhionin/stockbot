@@ -24,17 +24,17 @@ var ErrItemNotFound = errors.New("shopping list item not found")
 
 // GroupChoice is one member a shopper can buy for a group line this trip.
 type GroupChoice struct {
-	ItemID         string
-	ProductID      string
-	Name           string
-	ImageURL       string
-	Brand          string
-	NetAmount      *float64
-	NetUnit        string
-	PackCount      *int
-	OnHand         int
-	LastStockedAt  *time.Time
-	Barcodes       []string
+	ItemID        string
+	ProductID     string
+	Name          string
+	ImageURL      string
+	Brand         string
+	NetAmount     *float64
+	NetUnit       string
+	PackCount     *int
+	OnHand        int
+	LastStockedAt *time.Time
+	Barcodes      []string
 }
 
 // ShoppingListItem represents a single entry on a user's shopping list.
@@ -468,13 +468,13 @@ func nullStringPtr(n sql.NullString) *string {
 
 // Adjustment holds a shopping list entry adjustment for a provider.
 type Adjustment struct {
-	EntryID       string
-	ProviderID    string
-	Quantity      int // 0-999
-	CreatedAt     time.Time
-	ActorUserID   *string
-	SetAt         *time.Time
-	ExpiresTrip   *int
+	EntryID     string
+	ProviderID  string
+	Quantity    int // 0-999
+	CreatedAt   time.Time
+	ActorUserID *string
+	SetAt       *time.Time
+	ExpiresTrip *int
 }
 
 // SetAdjustment sets the adjustment quantity for one entry and provider.

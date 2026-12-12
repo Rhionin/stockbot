@@ -644,6 +644,6 @@ func startPushListener(d *apiDeps) {
 		return
 	}
 	if primary, err := auth.PrimaryScope(context.Background(), d.db); err == nil {
-		push.Listen(context.Background(), primary, d.broadcaster, push.NewSender(d.pushSubscriptions, d.cfg.push), d.scanQueue)
+		push.Listen(d.cfg.streamShutdown.listenContext(), primary, d.broadcaster, push.NewSender(d.pushSubscriptions, d.cfg.push), d.scanQueue)
 	}
 }

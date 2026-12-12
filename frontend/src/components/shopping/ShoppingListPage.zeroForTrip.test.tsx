@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import type { InventoryItem, ShoppingListEntry } from '@stockbot/shared/types';
+import { shoppingListEntry } from '../../testFixtures/wire';
 import { ShoppingListPage } from './ShoppingListPage';
 
 const inventoryItem = (id: string, name: string): InventoryItem => ({
@@ -13,6 +14,7 @@ const inventoryItem = (id: string, name: string): InventoryItem => ({
     product: { id: `product-${id}`, name, category: 'Pantry', unitOfMeasure: 'boxes' },
     targetQuantity: 2,
     createdAt: '2026-01-01T00:00:00Z',
+    replenishmentMode: 'target',
   },
   instanceCount: 1,
   nearExpiryCount: 0,
@@ -59,7 +61,7 @@ describe('ShoppingListPage zero-for-trip inline confirm', () => {
           dispatchEvent: () => false,
         }) as unknown as MediaQueryList,
     );
-    const entry = (): ShoppingListEntry => ({
+    const entry = (): ShoppingListEntry => shoppingListEntry({
       id: 'line-1',
       itemId: 'tea',
       quantity: 2,

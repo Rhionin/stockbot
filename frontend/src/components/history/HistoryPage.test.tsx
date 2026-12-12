@@ -19,9 +19,15 @@ const view: HistoryView = {
     daysBetweenUses: 2.7,
     daysLeft: 11,
     daysLeftKnown: true,
-    trend: 'steady',
+    usesSoFar: 11,
+    usesNeeded: 3,
+    trackingSince: '2026-08-01T00:00:00Z',
+    windowStart: '2026-08-10T00:00:00Z',
+    windowDays: 62,
+    windowCount: 23,
     sparkline: [0, 1, 0, 2, 1, 0, 1],
   },
+  reason: { kind: 'rate', buy: 2, target: 5, onHand: 4, months: 3 },
   moves: [
     {
       id: 'move-out',
@@ -85,7 +91,7 @@ describe('HistoryPage', () => {
     getGroupHistory.mockResolvedValue({ ...view, kind: 'group', name: 'Beans' });
   });
 
-  it('reveals inline history five moves at a time after filtering', async () => {
+  it('lists every inline move at once, with no filters and no show more', async () => {
     const moves = Array.from({ length: 12 }, (_, index) => ({
       ...view.moves[0]!, id: `move-${index}`, quantity: index + 1,
       direction: index < 7 ? 'out' as const : 'in' as const,
@@ -94,14 +100,64 @@ describe('HistoryPage', () => {
     render(<><MemoryRouter><HistoryPage inlineItemId="item-1" /></MemoryRouter></>);
 
     await screen.findByText('Used 1');
-    expect(screen.getAllByRole('listitem')).toHaveLength(5);
-    fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
-    expect(screen.getAllByRole('listitem')).toHaveLength(10);
-    fireEvent.click(screen.getByRole('button', { name: 'Used' }));
-    expect(screen.getAllByRole('listitem')).toHaveLength(5);
-    fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
-    expect(screen.getAllByRole('listitem')).toHaveLength(7);
+    expect(screen.getAllByRole('listitem')).toHaveLength(12);
     expect(screen.queryByRole('button', { name: 'Show more' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Which moves to show' })).not.toBeInTheDocument();
+  });
+
+  it('leaves the stock standing to the item pane and hands it the read', async () => {
+    const onView = vi.fn();
+    render(<><MemoryRouter><HistoryPage inlineItemId="item-1" onView={onView} /></MemoryRouter></>);
+
+    await screen.findByText('Used 1');
+    await waitFor(() => expect(onView).toHaveBeenCalledWith(expect.objectContaining({ onHand: 4 })));
+    expect(screen.queryByRole('meter')).not.toBeInTheDocument();
+    expect(screen.queryByText('1 short')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    { count: 40, shown: true },
+    { count: 39, shown: false },
+  ])('says older moves are on the History page only when $count moves came back: $shown', async ({ count, shown }) => {
+    const moves = Array.from({ length: count }, (_, index) => ({ ...view.moves[0]!, id: `move-${index}`, quantity: index + 1 }));
+    getItemHistory.mockResolvedValue({ ...view, moves });
+    render(<><MemoryRouter><HistoryPage inlineItemId="item-1" /></MemoryRouter></>);
+
+    await screen.findByText('Used 1');
+    const note = /Showing the latest 40 movements/;
+    expect(screen.getAllByRole('listitem')).toHaveLength(count);
+    if (shown) {
+      expect(screen.getByText(note)).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'History page' })).toHaveAttribute('href', '/history');
+    } else {
+      expect(screen.queryByText(note)).not.toBeInTheDocument();
+    }
+  });
+
+  it('opens the inline history with the stock chart and leaves the working to the rate', async () => {
+    render(<><MemoryRouter><HistoryPage inlineItemId="item-1" /></MemoryRouter></>);
+
+    const firstMove = await screen.findByText('Used 1');
+    const chart = screen.getByRole('group', { name: 'Stock on hand over time' });
+    expect(chart.compareDocumentPosition(firstMove) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByText(/62 days ÷/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Every use counts/)).not.toBeInTheDocument();
+  });
+
+  it('marks the uses that counted and dims starting stock', async () => {
+    getItemHistory.mockResolvedValue({
+      ...view,
+      moves: [
+        { ...view.moves[0]!, id: 'use-new', direction: 'out' as const, quantity: 1, at: '2026-10-10T12:14:00Z' },
+        { ...view.moves[0]!, id: 'use-old', direction: 'out' as const, quantity: 1, at: '2026-08-05T12:14:00Z' },
+        { ...view.moves[0]!, id: 'start', direction: 'in' as const, quantity: 3, at: '2026-08-01T00:00:00Z' },
+      ],
+    });
+    render(<><MemoryRouter><HistoryPage inlineItemId="item-1" /></MemoryRouter></>);
+
+    await screen.findByText('Stocked in 3 · starting stock');
+    expect(screen.getAllByText('counted')).toHaveLength(1);
+    expect(screen.getByText(/not counted/)).toBeInTheDocument();
   });
 
   it('uses Back to dismiss an inline correction before the pane', async () => {
@@ -126,8 +182,9 @@ describe('HistoryPage', () => {
     expect(screen.getByText('2.7')).toBeInTheDocument();
     expect(screen.getByText('days between uses')).toBeInTheDocument();
     expect(screen.getByText('4 on hand')).toBeInTheDocument();
-    expect(screen.getByText('about 11 days left')).toBeInTheDocument();
-    expect(screen.getByText('Steady compared with the previous 30 days')).toBeInTheDocument();
+    expect(screen.getByText(/about 11 days left/)).toBeInTheDocument();
+    expect(screen.queryByText(/previous 30 days/)).not.toBeInTheDocument();
+    expect(screen.getByText('2 more covers 3 months at your pace.')).toBeInTheDocument();
     expect(screen.getByText('Used 1')).toBeInTheDocument();
     expect(screen.getByText('Stocked in 6')).toBeInTheDocument();
     expect(screen.getByLabelText('1 used')).toBeInTheDocument();
@@ -430,16 +487,18 @@ describe('HistoryPage', () => {
     expect(await screen.findByText(sentence)).toBeInTheDocument();
   });
 
-  it('says when the pace is not known yet', async () => {
+  it('says how many uses it has seen while the pace is not known yet', async () => {
     getItemHistory.mockResolvedValue({
       ...view,
       onHand: 0,
-      pace: { known: false, daysLeftKnown: false, sparkline: [] },
+      pace: { known: false, daysLeftKnown: false, usesSoFar: 2, usesNeeded: 3, sparkline: [] },
+      reason: { kind: 'replace', buy: 1, onHand: 0, owed: 1, months: 3 },
       moves: [],
     });
     renderHistory();
 
-    expect(await screen.findByText('Pace not known yet')).toBeInTheDocument();
+    expect(await screen.findByText('Learning your pace: 2 of 3 uses')).toBeInTheDocument();
+    expect(screen.getByText('Until your pace is known, what you use goes back on your list: 1 so far.')).toBeInTheDocument();
     expect(screen.getByText('None on hand')).toBeInTheDocument();
     expect(screen.getByText(/No stock moves yet/)).toBeInTheDocument();
   });

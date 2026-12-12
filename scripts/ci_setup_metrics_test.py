@@ -27,9 +27,12 @@ def iso(base="2026-12-03T00:00:00Z", plus_seconds=0):
     return stamp.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def record(attempt, status, seconds, dns, mode="chromium-deps"):
-    return (f"ci_browser_setup mode={mode} attempt={attempt} status={status} "
+def record(attempt, status, seconds, dns, mode="chromium-deps", timed_out=None, transient=False):
+    line = (f"ci_browser_setup mode={mode} attempt={attempt} status={status} "
             f"duration_seconds={seconds} dns_failure={'true' if dns else 'false'}")
+    if timed_out is None:
+        return line
+    return line + f" timed_out={'true' if timed_out else 'false'} transient_failure={'true' if transient else 'false'}"
 
 
 def section(mode, era, lines):
@@ -143,10 +146,31 @@ class ClassifyTests(unittest.TestCase):
             "interrupt status": (dict(records=[record(1, 143, 3, False)], conclusion="failure"), m.CANCELLED),
             "cancelled step": (dict(conclusion="cancelled"), m.CANCELLED),
             "success without record": (dict(), m.UNKNOWN),
+            "timeout recovered": (dict(records=[record(1, 124, 180, False, timed_out=True),
+                                                record(2, 0, 9, False, timed_out=False)]), m.RECOVERED_TIMEOUT),
+            "killed at deadline recovered": (dict(records=[record(1, 137, 190, False, timed_out=True),
+                                                           record(2, 0, 9, False, timed_out=False)]),
+                                             m.RECOVERED_TIMEOUT),
+            "transient recovered": (dict(records=[record(1, 100, 9, False, timed_out=False, transient=True),
+                                                  record(2, 0, 9, False, timed_out=False)]), m.RECOVERED_TIMEOUT),
+            "dns recovery keeps its kind": (dict(records=[record(1, 124, 180, True, timed_out=True),
+                                                          record(2, 0, 9, False, timed_out=False)],
+                                                 extra=[DNS_LINE]), m.RECOVERED),
+            "killed at deadline three times": (dict(records=[record(a, 137, 190, False, timed_out=True)
+                                                             for a in (1, 2, 3)], conclusion="failure"),
+                                               m.TIMEOUT_NO_DNS),
+            "fast kill is cancellation": (dict(records=[record(1, 137, 3, False, timed_out=False)],
+                                               conclusion="failure"), m.CANCELLED),
         }
         for name, (kwargs, expected) in cases.items():
             with self.subTest(name):
                 self.assertEqual(kind(**kwargs), expected)
+
+    def test_timeout_recoveries_stay_out_of_the_dns_recovery_rate(self):
+        rows = [invoke(records=[record(1, 124, 180, False, timed_out=True), record(2, 0, 9, False, timed_out=False)])]
+        s = m.summarize(rows)
+        self.assertEqual((s["recovered"], s["recovered_timeout"], s["initial_dns_wrapper"]), (0, 1, 0))
+        self.assertIn("| Recovered after a timed-out or transient-network attempt | 1 |", m.render_report(rows))
 
     def test_direct_era_uses_the_same_dns_definition(self):
         self.assertEqual(kind(era="direct"), m.HEALTHY)
@@ -179,7 +203,15 @@ class ClassifyTests(unittest.TestCase):
     def test_regexes_match_the_wrapper_script(self):
         script = (ROOT / "scripts/ci-browser-setup.sh").read_text()
         patterns = re.findall(r"grep -Eqi '([^']+)'", script)
-        self.assertEqual(sorted(patterns), sorted([m.DNS_RE.pattern, m.PERMANENT_RE.pattern]))
+        self.assertEqual(sorted(patterns),
+                         sorted([m.DNS_RE.pattern, m.PERMANENT_RE.pattern, m.TRANSIENT_RE.pattern]))
+        printf = re.search(r"printf '(ci_browser_setup [^']*)\\n'", script)
+        self.assertIsNotNone(printf, "record line not found in the script")
+        values = iter(["chromium-deps", "1", "124", "190", "false", "true", "false"])
+        line = re.sub("%s", lambda _: next(values), printf.group(1))
+        match = m.RECORD.match(line)
+        self.assertIsNotNone(match, line)
+        self.assertEqual(match.groups()[5:], ("true", "false"))
 
 
 class CollectTests(unittest.TestCase):

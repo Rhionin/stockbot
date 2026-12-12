@@ -1,14 +1,14 @@
 # Group from inventory
 
 Inventory is one list of groups and ungrouped products. An ungrouped product
-can join an existing group, or start a new one, from its menu. A product that
+can join an existing group, or start a new one, from its item pane. A product that
 is already in a group is a row inside that group and can move to another
 group. Creating a group opens that group so it can be filled in immediately.
 
 ## Sub-features
 
-- `inventory-add-to-group` on an ungrouped product, the menu's Add to a group…
-  opens a sheet of existing groups. Choosing one adds the product.
+- `inventory-add-to-group` on an ungrouped product, the pane's Add to a group…
+  (under Categories and group, Edit) opens a sheet of existing groups. Choosing one adds the product.
 - `inventory-move-group` a product shown inside its group can move to another
   group. The sheet says which group it is already in and omits that group.
 - `create-group-opens` Start a group with this, or New group on the add sheet,
@@ -16,9 +16,10 @@ group. Creating a group opens that group so it can be filled in immediately.
 
 ## How to get to it (user POV)
 
-- Inventory (`/inventory`). Ungrouped products have a menu with Add to a group…
-  and Start a group with this. Groups expand in place; each member has Move to
-  another group.
+- Inventory (`/inventory`). Open a product to get its pane; under
+  `Categories and group`, `Edit` shows Add to a group… and Start a group with
+  this, or Move to another group… and Remove from group for a grouped product.
+  Groups expand in place, and a member opens its own pane.
 - The header has no Product groups page. `/groups` opens Inventory with the
   Groups filter.
 
@@ -31,16 +32,19 @@ Preconditions:
   is in no group. Seed them with `createKnownProduct`, commit stock-in scans,
   then `POST /api/groups`.
 
-- **Add to a group.** On Inventory, open `Actions for Rice crackers` and choose
-  `Add to a group…`. The sheet is titled `Add Rice crackers to…` and lists the
-  existing groups. Choose one. The product leaves its own row and shows inside
-  that group.
-- **Move.** Expand that group, open `Actions for Rice crackers`, and choose
-  `Move to another group`. The sheet says `Already in` the current group and
-  omits that group. Choose the other group.
-- **Create and open.** On an ungrouped product, choose `Start a group with
-  this`. The address is `/groups/:id` and the heading is the product name, with
-  `Add a product` available.
+Rows have no menu. Each action is in the item pane's `Categories and group`
+section, behind its `Edit` button.
+
+- **Add to a group.** On Inventory, open `Details for Rice crackers`, choose
+  `Edit`, then `Add to a group…`. The sheet is titled `Add Rice crackers to…`
+  and lists the existing groups. Choose one. The pane says `Part of the …
+  group.`; after Close the product shows inside that group, not on its own row.
+- **Move.** Expand that group, open `Details for Rice crackers`, choose `Edit`,
+  then `Move to another group…`. The sheet says `Already in` the current group
+  and omits that group. Choose the other group.
+- **Create and open.** On an ungrouped product's pane, choose `Edit`, then
+  `Start a group with this`. The address is `/groups/:id` and the heading is
+  the product name, with `Add a product` available.
 
 ## Gotchas
 
