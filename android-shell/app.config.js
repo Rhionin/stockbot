@@ -14,6 +14,8 @@ module.exports = {
     version: '0.1.0',
     orientation: 'portrait',
     userInterfaceStyle: 'automatic',
+    // Regenerate the icons with scripts/render-brand-icons.mjs.
+    icon: './assets/icon.png',
     plugins: [
       [
         'expo-notifications',
@@ -28,6 +30,11 @@ module.exports = {
     ],
     android: {
       package: 'app.stockbot',
+      adaptiveIcon: {
+        foregroundImage: './assets/adaptive-icon-foreground.png',
+        monochromeImage: './assets/adaptive-icon-monochrome.png',
+        backgroundColor: '#0D9488',
+      },
       permissions: ['CAMERA'],
       ...(pushEnabled ? { googleServicesFile } : {}),
     },
