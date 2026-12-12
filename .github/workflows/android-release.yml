@@ -1,0 +1,225 @@
+# Dispatch encrypts a verified unsigned AAB to CJ's public key for the first Play upload.
+name: Android Play internal
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - android-shell/**
+      - ui/**
+      - shared/**
+      - frontend/.nvmrc
+      - .github/workflows/android-release.yml
+  pull_request:
+    paths:
+      - android-shell/**
+      - ui/**
+      - shared/**
+      - frontend/.nvmrc
+      - .github/workflows/android-release.yml
+  workflow_dispatch:
+    inputs:
+      aab_recipient:
+        description: Public age recipient for the unsigned AAB (not the private key)
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s android-shell/scripts -p 'test_play_release.py'
+      - name: Verify signer behavior using disposable test keys
+        run: bash android-shell/scripts/test-upload-signer.sh
+      - name: Verify encrypted artifact transport using disposable test keys
+        run: bash android-shell/scripts/test-play-artifact.sh
+
+  build:
+    # Never build with Firebase inputs from a PR or a non-master dispatch.
+    if: github.ref == 'refs/heads/master' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && vars.ANDROID_INTERNAL_AUTO_UPLOAD == 'true'))
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    outputs:
+      version_code: ${{ steps.version.outputs.code }}
+      version_name: ${{ steps.version.outputs.name }}
+      payload_sha256: ${{ steps.provenance.outputs.sha256 }}
+    defaults:
+      run:
+        working-directory: android-shell
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: frontend/.nvmrc
+      - name: Require an encrypted transport recipient
+        id: transport
+        env:
+          MANUAL_RECIPIENT: ${{ inputs.aab_recipient }}
+          AUTOMATIC_RECIPIENT: ${{ vars.ANDROID_INTERNAL_AAB_RECIPIENT }}
+        run: |
+          recipient="$AUTOMATIC_RECIPIENT"
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            recipient="$MANUAL_RECIPIENT"
+          fi
+          if [[ ! "$recipient" =~ ^age1[0-9a-z]+$ ]]; then
+            echo "::error::Provide a native age public recipient for the encrypted bundle."
+            exit 1
+          fi
+          echo "recipient=$recipient" >> "$GITHUB_OUTPUT"
+          bash scripts/play-artifact.sh install
+      - name: Assign this run's version
+        id: version
+        run: python3 scripts/play_release.py version >> "$GITHUB_OUTPUT"
+      - run: npm ci
+      - run: npm run typecheck
+      - name: Require the matching Firebase Android client
+        env:
+          ANDROID_FIREBASE_CONFIG: ${{ secrets.ANDROID_GOOGLE_SERVICES_JSON_B64 }}
+        run: python3 scripts/play_release.py firebase google-services.json
+      - name: Generate an unsigned Android App Bundle
+        env:
+          STOCKBOT_ANDROID_VERSION_CODE: ${{ steps.version.outputs.code }}
+          STOCKBOT_ANDROID_VERSION_NAME: ${{ steps.version.outputs.name }}
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          npx --no-install expo prebuild --platform android --no-install
+          python3 scripts/play_release.py unsigned-gradle android/app/build.gradle
+          (cd android && ./gradlew :app:bundleRelease --no-daemon --console=plain)
+          cp android/app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/stockbot-unsigned.aab"
+      - name: Validate the built bundle and manifest
+        env:
+          VERSION_CODE: ${{ steps.version.outputs.code }}
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+        run: |
+          export PATH="$JAVA_HOME_21_X64/bin:$PATH"
+          tool="$RUNNER_TEMP/bundletool.jar"
+          curl --fail --location --silent --show-error \
+            -o "$tool" https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar
+          printf '%s  %s\n' a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29 "$tool" | sha256sum -c
+          python3 scripts/play_release.py verify "$RUNNER_TEMP/stockbot-unsigned.aab" "$tool" "$VERSION_CODE" "$VERSION_NAME"
+          printf 'Source: %s; version: %s (%s)\n' "$GITHUB_SHA" "$VERSION_NAME" "$VERSION_CODE" >> "$GITHUB_STEP_SUMMARY"
+      - name: Encrypt and attest the bundle for artifact transport
+        id: provenance
+        env:
+          AAB_RECIPIENT: ${{ steps.transport.outputs.recipient }}
+        run: |
+          aab="$RUNNER_TEMP/stockbot-unsigned.aab"
+          sha256="$(sha256sum "$aab" | cut -d' ' -f1)"
+          echo "sha256=$sha256" >> "$GITHUB_OUTPUT"
+          echo "Decrypted bundle SHA-256: $sha256" >> "$GITHUB_STEP_SUMMARY"
+          bash scripts/play-artifact.sh encrypt "$AAB_RECIPIENT" "$aab"
+          rm -f -- "$aab" android/app/build/outputs/bundle/release/app-release.aab
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: stockbot-encrypted-${{ steps.version.outputs.code }}
+          path: ${{ runner.temp }}/stockbot-unsigned.aab.age
+          if-no-files-found: error
+          retention-days: 7
+
+  internal:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master' && vars.ANDROID_INTERNAL_AUTO_UPLOAD == 'true'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    environment: stockbot-play-internal
+    permissions:
+      contents: read
+      actions: read
+    concurrency:
+      group: stockbot-play-internal
+      # Keep late arrivals from evicting a newer completed build already waiting.
+      queue: max
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Skip superseded snapshots before waiting on CI
+        id: before_ci
+        run: |
+          git fetch --no-tags origin +refs/heads/master:refs/remotes/origin/master
+          python3 android-shell/scripts/play_release.py freshness "$GITHUB_SHA" refs/remotes/origin/master >> "$GITHUB_OUTPUT"
+      - name: Require this exact master commit to pass Release
+        if: steps.before_ci.outputs.current == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for attempt in {1..60}; do
+            status="$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/release.yml/runs" \
+              -f branch=master -f event=push -f head_sha="$GITHUB_SHA" \
+              --jq '.workflow_runs[0] | if .status == "completed" then .conclusion else "pending" end')"
+            case "$status" in
+              success) exit 0 ;;
+              pending) sleep 20 ;;
+              *) echo "::error::The matching master Release did not succeed ($status)."; exit 1 ;;
+            esac
+          done
+          echo "::error::The matching master Release has not completed successfully."
+          exit 1
+      - name: Install verified artifact decryption tool
+        if: steps.before_ci.outputs.current == 'true'
+        run: bash android-shell/scripts/play-artifact.sh install
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        if: steps.before_ci.outputs.current == 'true'
+        with:
+          name: stockbot-encrypted-${{ needs.build.outputs.version_code }}
+          path: ${{ runner.temp }}/stockbot-release
+      - name: Decrypt, sign, and verify on an isolated runner
+        if: steps.before_ci.outputs.current == 'true'
+        env:
+          PLAY_AAB_AGE_IDENTITY: ${{ secrets.PLAY_AAB_AGE_IDENTITY }}
+          EXPECTED_PAYLOAD_SHA256: ${{ needs.build.outputs.payload_sha256 }}
+          PLAY_UPLOAD_KEYSTORE_B64: ${{ secrets.PLAY_UPLOAD_KEYSTORE_B64 }}
+          PLAY_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.PLAY_UPLOAD_KEYSTORE_PASSWORD }}
+          PLAY_UPLOAD_KEY_PASSWORD: ${{ secrets.PLAY_UPLOAD_KEY_PASSWORD }}
+          PLAY_UPLOAD_KEY_ALIAS: ${{ vars.PLAY_UPLOAD_KEY_ALIAS }}
+          PLAY_UPLOAD_CERT_SHA256: ${{ vars.PLAY_UPLOAD_CERT_SHA256 }}
+        run: |
+          export PATH="$JAVA_HOME_21_X64/bin:$PATH"
+          umask 077
+          tmp="$RUNNER_TEMP/stockbot-release"
+          key="$(mktemp)"
+          identity="$(mktemp)"
+          trap 'rm -f -- "$key" "$identity" "$tmp/stockbot-unsigned.aab"' EXIT
+          : "${PLAY_AAB_AGE_IDENTITY:?Set the automated transport identity in the protected environment}"
+          printf '%s\n' "$PLAY_AAB_AGE_IDENTITY" > "$identity"
+          bash android-shell/scripts/play-artifact.sh decrypt "$identity" \
+            "$tmp/stockbot-unsigned.aab.age" "$tmp/stockbot-unsigned.aab"
+          printf '%s  %s\n' "$EXPECTED_PAYLOAD_SHA256" "$tmp/stockbot-unsigned.aab" | sha256sum -c
+          rm -f -- "$identity"
+          unset PLAY_AAB_AGE_IDENTITY
+          printf '%s' "$PLAY_UPLOAD_KEYSTORE_B64" | base64 -d > "$key"
+          : "${PLAY_UPLOAD_KEY_ALIAS:?Set the upload key alias for this environment}"
+          : "${PLAY_UPLOAD_CERT_SHA256:?Set the registered upload certificate fingerprint}"
+          jarsigner -keystore "$key" -storepass:env PLAY_UPLOAD_KEYSTORE_PASSWORD \
+            -keypass:env PLAY_UPLOAD_KEY_PASSWORD -signedjar "$tmp/stockbot.aab" \
+            "$tmp/stockbot-unsigned.aab" "$PLAY_UPLOAD_KEY_ALIAS"
+          java android-shell/scripts/VerifyUploadSignature.java "$tmp/stockbot.aab" "$PLAY_UPLOAD_CERT_SHA256"
+      - name: Skip superseded Android sources before upload
+        id: freshness
+        if: steps.before_ci.outputs.current == 'true'
+        run: |
+          git fetch --no-tags origin +refs/heads/master:refs/remotes/origin/master
+          python3 android-shell/scripts/play_release.py freshness "$GITHUB_SHA" refs/remotes/origin/master >> "$GITHUB_OUTPUT"
+      - name: Publish to invite-only Internal testing
+        if: steps.freshness.outputs.current == 'true' && vars.ANDROID_INTERNAL_AUTO_UPLOAD == 'true'
+        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_INTERNAL_SERVICE_ACCOUNT_JSON }}
+          packageName: app.stockbot
+          releaseFiles: ${{ runner.temp }}/stockbot-release/stockbot.aab
+          tracks: internal
+          status: completed
+      - name: Remove plaintext bundle from the isolated runner
+        if: always()
+        run: rm -f -- "$RUNNER_TEMP/stockbot-release/stockbot.aab"
