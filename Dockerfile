@@ -59,7 +59,12 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
     CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
     go build -trimpath \
     -ldflags="-s -w -X github.com/Rhionin/stockbot/internal/buildinfo.Commit=${COMMIT_HASH} -X github.com/Rhionin/stockbot/internal/buildinfo.CommittedAt=${COMMIT_TIME} -X github.com/Rhionin/stockbot/internal/buildinfo.BuiltAt=${BUILD_TIME} -X github.com/Rhionin/stockbot/internal/buildinfo.Version=${VERSION} -X github.com/Rhionin/stockbot/internal/buildinfo.subjectStamp=${COMMIT_SUBJECT_B64}" \
-    -o /out/stockbot-backup ./cmd/backup
+    -o /out/stockbot-backup ./cmd/backup && \
+    mkdir -p /out/host-bundle/bin && \
+    CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
+    go build -trimpath \
+    -ldflags="-s -w -X github.com/Rhionin/stockbot/internal/buildinfo.Commit=${COMMIT_HASH} -X github.com/Rhionin/stockbot/internal/buildinfo.CommittedAt=${COMMIT_TIME} -X github.com/Rhionin/stockbot/internal/buildinfo.BuiltAt=${BUILD_TIME} -X github.com/Rhionin/stockbot/internal/buildinfo.Version=${VERSION} -X github.com/Rhionin/stockbot/internal/buildinfo.subjectStamp=${COMMIT_SUBJECT_B64}" \
+    -o /out/host-bundle/bin/stockbot-pantry-update ./cmd/pantry-update
 
 # Runtime stage
 FROM gcr.io/distroless/static-debian12:nonroot
