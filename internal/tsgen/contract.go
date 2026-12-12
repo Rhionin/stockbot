@@ -30,7 +30,7 @@ func Contract() Config {
 		Header:    contractHeader,
 		Externals: []External{},
 		TypeImports: map[string][]string{
-			"../types": {"ListTakenOffReason", "NeedsAttentionFixCode","NetDimension", "NetSizeOrigin", "GroupDefaultKind", "GroupGoalBlockerReason", "GroupGoalKind", "GroupGoalStatus", "GroupGoalUnit", "SuggestionKind"},
+			"../types": {"ListTakenOffReason", "NeedsAttentionFixCode", "NetDimension", "NetSizeOrigin", "GroupDefaultKind", "GroupGoalBlockerReason", "GroupGoalKind", "GroupGoalStatus", "GroupGoalUnit", "SuggestionKind"},
 		},
 		Enums: []Enum{
 			EnumOf("ScanDirection", scan.StockIn, scan.StockOut),
