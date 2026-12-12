@@ -2,7 +2,7 @@
 // The Go types named on each declaration are the source. Change those, then
 // run the generator; a Go test fails while this file is out of date.
 
-import type { ListLineChange, NeedsAttention, NetDimension, ProductSummary, ShoppingLineEdited, ShoppingListPlanBasis } from "../types";
+import type { ListTakenOffReason, NeedsAttentionFixCode, NeedsAttentionReason, NetDimension, NetSizeOrigin } from "../types";
 
 /** Go: scan.ScanDirection */
 export type ScanDirection = 'stock_in' | 'stock_out';
@@ -13,8 +13,110 @@ export type ScanStatus = 'pending' | 'flagged' | 'committed' | 'cancelled' | 'qr
 /** Go: inventory.ReplenishmentMode */
 export type ReplenishmentMode = 'target' | 'replenish';
 
+/** Go: product.ExternalSource */
+export type ExternalSource = 'openfoodfacts' | 'openproductsfacts' | 'openbeautyfacts' | 'openpetfoodfacts';
+
+/** Go: shopping.Effect */
+export type ListLineEffect = 'added' | 'amount_up' | 'amount_down' | 'taken_off';
+
+/** Go: shopping.Cause */
+export type ListLineCause = 'taken_out' | 'put_away' | 'target_changed' | 'group_changed' | 'new_trip' | 'setup_finished' | 'restocked_here' | 'list_updated' | 'usage_learned';
+
 /** Go: group.Kind */
 export type GroupRule = 'same_as_ran_out' | 'favorite' | 'best_deal' | 'favor_variety';
+
+/** Go: product.ProductSummary */
+export interface ProductSummary {
+  id: string;
+  name: string;
+  category: string;
+  unitOfMeasure: string;
+  imageUrl?: string;
+  externalSource?: ExternalSource;
+  netBaseValue?: number;
+  netDimension?: NetDimension;
+  packCount?: number;
+  categoriesTags?: string[];
+  foodGroupsTags?: string[];
+}
+
+/** Go: product.Product */
+export interface Product {
+  id: string;
+  name: string;
+  category: string;
+  unitOfMeasure: string;
+  imageUrl?: string;
+  createdAt: string;
+  source?: 'user' | 'external';
+  externalSource?: ExternalSource;
+  refreshedAt?: string;
+  nameOverridden?: boolean;
+  netBaseValue?: number;
+  netDimension?: NetDimension;
+  netSizeOrigin?: NetSizeOrigin;
+  netAmount?: number;
+  netUnit?: 'oz' | 'fl oz';
+  packCount?: number;
+}
+
+/** Go: server.ShoppingListPlanBasis */
+export interface ShoppingListPlanBasis {
+  onHand: number;
+  onHandAmount?: number;
+  unit?: 'g' | 'ml';
+  target: { kind: 'amount'; value: number } | { kind: 'months'; value: number; par: number } | { kind: 'group_amount'; goal: number; unit: 'g' | 'ml' } | { kind: 'none' };
+  ratePerMonth?: number;
+  replacing?: number;
+  short: number;
+}
+
+/** Go: server.ListLineChangeResponse */
+export interface ListLineChange {
+  effect: ListLineEffect;
+  reason?: ListTakenOffReason;
+  cause: ListLineCause;
+  fromQty?: number;
+  toQty?: number;
+  n?: number;
+  actorUserId: string | null;
+  actorDisplayName: string | null;
+  at: string;
+  tripSeq: number;
+}
+
+/** Go: server.ListEditResponse */
+export interface ShoppingLineEdited {
+  actorUserId: string | null;
+  actorDisplayName: string | null;
+  at: string | null;
+}
+
+/** Go: server.NeedsAttentionFixTarget */
+export interface NeedsAttentionFixTarget {
+  entryId: string | null;
+  itemId: string | null;
+  groupId: string | null;
+  productId: string | null;
+  providerId: string | null;
+}
+
+/** Go: server.NeedsAttentionFixResponse */
+export interface NeedsAttentionFix {
+  code: NeedsAttentionFixCode;
+  allowed: boolean;
+  who: { role: 'owner' } | null;
+  target: NeedsAttentionFixTarget;
+}
+
+/** Wire needsAttention on status=1 rows. Go: server.NeedsAttentionResponse */
+export interface NeedsAttention {
+  reason: NeedsAttentionReason;
+  detail?: string;
+  others: NeedsAttentionReason[];
+  fix: NeedsAttentionFix;
+  stuck: boolean;
+}
 
 /** The scan row's offer to add its product to a group. Go: scan.GroupHint */
 export interface ScanGroupHint {

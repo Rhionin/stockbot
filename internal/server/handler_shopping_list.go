@@ -65,8 +65,8 @@ type ShoppingListEntryResponse struct {
 type ShoppingListPlanBasis struct {
 	OnHand       int                `json:"onHand"`
 	OnHandAmount *float64           `json:"onHandAmount,omitempty"`
-	Unit         string             `json:"unit,omitempty"`
-	Target       ShoppingPlanTarget `json:"target"`
+	Unit         string             `json:"unit,omitempty" tstype:"'g' | 'ml'"`
+	Target       ShoppingPlanTarget `json:"target" tstype:"{ kind: 'amount'; value: number } | { kind: 'months'; value: number; par: number } | { kind: 'group_amount'; goal: number; unit: 'g' | 'ml' } | { kind: 'none' }"`
 	RatePerMonth *float64           `json:"ratePerMonth,omitempty"`
 	Replacing    *int               `json:"replacing,omitempty"`
 	Short        int                `json:"short"`
@@ -83,7 +83,7 @@ type ShoppingPlanTarget struct {
 // ListLineChangeResponse is the wire shape for lastChange.
 type ListLineChangeResponse struct {
 	Effect           shopping.Effect `json:"effect"`
-	Reason           string          `json:"reason,omitempty"`
+	Reason           string          `json:"reason,omitempty" tstype:"ListTakenOffReason"`
 	Cause            shopping.Cause  `json:"cause"`
 	FromQty          *int            `json:"fromQty,omitempty"`
 	ToQty            *int            `json:"toQty,omitempty"`
@@ -96,17 +96,17 @@ type ListLineChangeResponse struct {
 
 // NeedsAttentionResponse mirrors attention.NeedsAttention on the wire.
 type NeedsAttentionResponse struct {
-	Reason string                    `json:"reason"`
+	Reason string                    `json:"reason" tstype:"NeedsAttentionReason"`
 	Detail string                    `json:"detail,omitempty"`
-	Others []string                  `json:"others"`
+	Others []string                  `json:"others" tstype:"NeedsAttentionReason[]"`
 	Fix    NeedsAttentionFixResponse `json:"fix"`
 	Stuck  bool                      `json:"stuck"`
 }
 
 type NeedsAttentionFixResponse struct {
-	Code    string                  `json:"code"`
+	Code    string                  `json:"code" tstype:"NeedsAttentionFixCode"`
 	Allowed bool                    `json:"allowed"`
-	Who     *NeedsAttentionWho      `json:"who"`
+	Who     *NeedsAttentionWho      `json:"who" tstype:"{ role: 'owner' } | null"`
 	Target  NeedsAttentionFixTarget `json:"target"`
 }
 

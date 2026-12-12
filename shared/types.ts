@@ -6,36 +6,8 @@ import { NEEDS_ATTENTION_REASONS, type KrogerAppDisabled, type ScanListEntry } f
 
 export type { KrogerAppDisabled };
 
-export type ExternalSource = 'openfoodfacts' | 'openproductsfacts' | 'openbeautyfacts' | 'openpetfoodfacts';
-
 export type NetDimension = 'mass' | 'volume';
 export type NetSizeOrigin = 'off' | 'manual' | 'backfill';
-
-export interface ProductSummary {
-  id: string;
-  name: string;
-  category: string;
-  unitOfMeasure: string;
-  // Thumbnail sourced from Open Food Facts. Omitted from the JSON response
-  // (via omitempty) when no image is available.
-  imageUrl?: string;
-  // Optional field indicating the external database source for this product.
-  externalSource?: ExternalSource;
-  // Grams or milliliters for one unit. Omitted when the size is unknown.
-  netBaseValue?: number;
-  netDimension?: NetDimension;
-  netSizeOrigin?: NetSizeOrigin;
-  // Ounces or fluid ounces, rounded for the editor.
-  netAmount?: number;
-  netUnit?: 'oz' | 'fl oz';
-  // How many individual units one scan of this barcode adds. Omitted until remembered.
-  packCount?: number;
-}
-
-export interface Product extends ProductSummary {
-  createdAt: string; // ISO 8601
-  source?: 'user' | 'external';
-}
 
 export interface ContributionSettings {
   enabled: boolean;
@@ -101,22 +73,45 @@ export interface StockOutItemResult {
 
 // Generated from the Go structs by `go run ./cmd/tsgen`. Change the Go type,
 // not these names.
-import type { GroupRule, ItemInstance, ScanDirection, ShoppingListBasis, ShoppingListEntry } from './generated/api';
+import type {
+  ExternalSource,
+  GroupRule,
+  ItemInstance,
+  ListLineChange,
+  NeedsAttention,
+  Product,
+  ProductSummary,
+  ScanDirection,
+  ShoppingListBasis,
+  ShoppingListEntry,
+  ShoppingListPlanBasis,
+} from './generated/api';
 export type {
+  ExternalSource,
   GroupRule,
   InventoryGroup,
   InventoryGroupMember,
   InventoryItem,
   Item,
   ItemInstance,
+  ListLineCause,
+  ListLineChange,
+  ListLineEffect,
+  NeedsAttention,
+  NeedsAttentionFix,
+  NeedsAttentionFixTarget,
+  Product,
+  ProductSummary,
   ReplenishmentMode,
   ScanDirection,
   ScanGroupHint,
   ScanStatus,
+  ShoppingLineEdited,
   ShoppingListBasis,
   ShoppingListEntry,
   ShoppingListGroup,
   ShoppingListGroupMember,
+  ShoppingListPlanBasis,
 } from './generated/api';
 
 // Reserved control-barcode strings the backend classifies against, exposed via
@@ -342,50 +337,10 @@ export interface SupplyOverride {
   clear?: boolean;
 }
 
-export type ListLineEffect = 'added' | 'amount_up' | 'amount_down' | 'taken_off';
-
-export type ListLineCause =
-  | 'taken_out'
-  | 'put_away'
-  | 'target_changed'
-  | 'group_changed'
-  | 'new_trip'
-  | 'setup_finished'
-  | 'restocked_here'
-  | 'list_updated'
-  | 'usage_learned';
-
 export type ListTakenOffReason =
   | 'on_hand_meets_par'
   | 'target_zero'
   | 'nothing_to_replace';
-
-export interface ListLineChange {
-  effect: ListLineEffect;
-  reason?: ListTakenOffReason;
-  cause: ListLineCause;
-  fromQty?: number;
-  toQty?: number;
-  n?: number;
-  actorUserId?: string | null;
-  actorDisplayName?: string | null;
-  at: string;
-  tripSeq: number;
-}
-
-export interface ShoppingListPlanBasis {
-  onHand: number;
-  onHandAmount?: number;
-  unit?: 'g' | 'ml';
-  target:
-    | { kind: 'amount'; value: number }
-    | { kind: 'months'; value: number; par: number }
-    | { kind: 'group_amount'; goal: number; unit: 'g' | 'ml' }
-    | { kind: 'none' };
-  ratePerMonth?: number;
-  replacing?: number;
-  short: number;
-}
 
 export interface OffListZeroForTrip {
   entryId: string;
@@ -429,30 +384,6 @@ export type NeedsAttentionFixCode =
   | 'restock_item'
   | 'restock_group'
   | 'none';
-
-export interface NeedsAttentionFixTarget {
-  entryId: string | null;
-  itemId: string | null;
-  groupId: string | null;
-  productId: string | null;
-  providerId: string | null;
-}
-
-export interface NeedsAttentionFix {
-  code: NeedsAttentionFixCode;
-  allowed: boolean;
-  who: { role: 'owner' } | null;
-  target: NeedsAttentionFixTarget;
-}
-
-/** Wire `needsAttention` on status=1 rows (spec §3.2). */
-export interface NeedsAttention {
-  reason: NeedsAttentionReason;
-  detail?: string;
-  others: NeedsAttentionReason[];
-  fix: NeedsAttentionFix;
-  stuck: boolean;
-}
 
 /** Batched rows sharing one (reason, detail) on `GET ?status=1`. */
 export interface AttentionGroup {
@@ -609,12 +540,6 @@ export interface InGroupErrorMembers {
 export interface GroupUsage {
   perMonth: number;
   unit: 'oz' | 'fl oz' | 'items';
-}
-
-export interface ShoppingLineEdited {
-  actorUserId: string | null;
-  actorDisplayName: string | null;
-  at: string | null;
 }
 
 export interface ProductGroup {
