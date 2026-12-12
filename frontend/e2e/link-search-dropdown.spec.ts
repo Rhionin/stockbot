@@ -112,3 +112,29 @@ test('link search shows at least five rows at 390px when the field is at the bot
   expect(optionBox).not.toBeNull()
   expect(visibleHeight).toBeGreaterThanOrEqual(optionBox!.height * 5 - 2)
 })
+
+test('typing part of a stocked item name in link search lists that item', async ({ page, request }) => {
+  const stocked = { barcode: '390000000021', name: 'Quinoa Flakes' }
+  const unknown = { barcode: '390000000098', name: 'Unstocked Teff' }
+  for (const item of [stocked, unknown]) {
+    await createKnownProduct(request, {
+      barcode: item.barcode,
+      name: item.name,
+      category: 'Dry goods',
+      unitOfMeasure: 'box',
+    })
+  }
+  await stockIn(request, stocked.barcode)
+  await createScan(request, unknown.barcode, 'stock_out')
+
+  await page.goto('/')
+  await resetToStockIn(page)
+  await setScannerMode(page, 'stock_out')
+
+  const card = page.getByRole('article', { name: `Scan ${unknown.barcode}`, exact: true })
+  await card.getByRole('button', { name: 'Confirm', exact: true }).click()
+  const search = card.getByLabel('Search products')
+  await search.fill('Quinoa')
+  await expect(card.getByRole('option', { name: /Quinoa Flakes/ })).toBeVisible()
+  await expect(card.getByRole('option', { name: /Unstocked Teff/ })).toHaveCount(0)
+})
