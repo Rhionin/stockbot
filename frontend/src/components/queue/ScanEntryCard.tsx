@@ -1,4 +1,5 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useResource } from '../../utils/useResource';
 import { ProductLink } from '../inventory/ProductLink';
 import { Alert, Avatar, Badge, Button, Card, Combobox, Drawer, Group, NumberInput, Stack, Text, TextInput, Title } from '@stockbot/ui/primitives';
 import { Checkbox, type NumberInputValue, type TextInputHandle } from '@stockbot/ui/primitives';
@@ -58,6 +59,8 @@ const multipackName = /\d+\s*x\s*\d/i;
 
 const LINK_OFFER_HEADING = 'Which item is this?';
 
+const NO_ITEMS: InventoryItem[] = [];
+
 const LinkProductSearch = ({
   busy,
   reloadKey,
@@ -73,7 +76,6 @@ const LinkProductSearch = ({
 }) => {
   const searchId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
-  const [items, setItems] = useState<InventoryItem[]>([]);
   const [query, setQuery] = useState('');
 
   // The queue and the card both clip. Measure the open side of the queue and
@@ -103,19 +105,9 @@ const LinkProductSearch = ({
     root.style.setProperty('--scan-link-search-max-height', `${room}px`);
   });
 
-  useEffect(() => {
-    let active = true;
-    void getInventoryList(undefined, userId)
-      .then((loaded) => {
-        if (active) setItems(loaded);
-      })
-      .catch(() => {
-        if (active) setItems([]);
-      });
-    return () => {
-      active = false;
-    };
-  }, [reloadKey, userId]);
+  const loadItems = useCallback(() => getInventoryList(undefined, userId), [userId]);
+  const inventory = useResource(loadItems, reloadKey);
+  const items = inventory.error === undefined ? inventory.data ?? NO_ITEMS : NO_ITEMS;
 
   const matches = useMemo(
     () => filterInventoryForScanLinkSearch(items, query, excludeProductId),

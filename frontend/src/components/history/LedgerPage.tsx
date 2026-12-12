@@ -1,4 +1,5 @@
 import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { useResource } from '../../utils/useResource';
 import { Alert, Loader, Stack, TextInput, Title } from '@stockbot/ui/primitives';
 import { getHouseholdHistory } from '../../api/client';
 import { inlineFailure } from '@stockbot/shared/contract';
@@ -30,13 +31,14 @@ const filters: { id: Direction; label: string }[] = [
 
 export function LedgerPage() {
   const paneHost = useContext(PaneContext);
-  const [ledger, setLedger] = useState<HistoryLedger | null>(null);
   const [inspectedKey, setInspectedKey] = useState<string | null>(null);
   const [direction, setDirection] = useRememberedHostState<Direction>('ledger:direction', 'all');
   const [query, setQuery] = useRememberedHostState<string>('ledger:query', '');
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [paneRevision, setPaneRevision] = useState(0);
+  const history = useResource(getHouseholdHistory);
+  const ledger: HistoryLedger | null = history.data ?? null;
+  const loading = history.loading && history.data === undefined && history.error === undefined;
+  const error = history.error === undefined ? '' : inlineFailure(history.error, 'Unable to load history.') ?? '';
+  const { reload } = history;
   const lockMoves = useMemo(() => {
     const search = foldSearch(query.trim());
     return (ledger?.moves ?? []).filter((move) => search === ''
@@ -47,31 +49,9 @@ export function LedgerPage() {
   const setupAt = ledger?.setupAt;
 
   useEffect(() => {
-    const refresh = () => setPaneRevision((revision) => revision + 1);
-    window.addEventListener('stockbot:item-changed', refresh);
-    return () => window.removeEventListener('stockbot:item-changed', refresh);
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    void Promise.resolve().then(async () => {
-      if (!active) return;
-      try {
-        const next = await getHouseholdHistory();
-        if (!active) return;
-        setLedger(next);
-        setError('');
-      } catch (requestError) {
-        if (!active) return;
-        setError(inlineFailure(requestError, 'Unable to load history.') ?? '');
-      } finally {
-        if (active) setLoading(false);
-      }
-    });
-    return () => {
-      active = false;
-    };
-  }, [paneRevision]);
+    window.addEventListener('stockbot:item-changed', reload);
+    return () => window.removeEventListener('stockbot:item-changed', reload);
+  }, [reload]);
 
   const onInspect = useCallback((day: PulseInspect | null) => {
     setInspectedKey(day?.key ?? null);

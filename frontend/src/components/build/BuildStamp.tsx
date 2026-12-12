@@ -4,6 +4,7 @@ import { webStyle } from '@stockbot/ui/theme';
 import { getBuildInfo } from '../../api/client';
 import type { BuildInfo } from '@stockbot/shared/types';
 import { formatBuildLabel } from '../../utils/buildLabel';
+import { useResource } from '../../utils/useResource';
 
 // BuildStamp shows which build is running. It sits in the menu's Build section
 // so the id stays reachable without a bar on every page. The version, subject,
@@ -13,7 +14,9 @@ import { formatBuildLabel } from '../../utils/buildLabel';
 // build without a stamp (dev) asks the server.
 export function BuildStamp() {
   const pinned = __BUNDLE_BUILD__.commit !== '' ? __BUNDLE_BUILD__ : null;
-  const [info, setInfo] = useState<BuildInfo | null>(null);
+  // A missing build identity should not interrupt the rest of the app, so a
+  // failed read just leaves the stamp hidden.
+  const { data: info } = useResource(pinned === null ? getBuildInfo : null);
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
@@ -21,22 +24,7 @@ export function BuildStamp() {
     return () => clearInterval(timer);
   }, []);
 
-  useEffect(() => {
-    if (pinned !== null) return;
-    let cancelled = false;
-    getBuildInfo()
-      .then((buildInfo) => {
-        if (!cancelled) setInfo(buildInfo);
-      })
-      .catch(() => {
-        // A missing build identity should not interrupt the rest of the app.
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [pinned]);
-
-  const identity = pinned ?? info;
+  const identity: BuildInfo | null = pinned ?? info ?? null;
   if (identity === null) return null;
   const label = formatBuildLabel(identity, now);
   if (label === null) return null;
