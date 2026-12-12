@@ -47,7 +47,7 @@ export function SharedItemPane() {
   const data = current?.data ?? null;
   const cached = inventory?.items.find((entry) => entry.item.id === itemId) ?? null;
   const item: InventoryItem | null = data && itemId ? {
-    item: { id: itemId, productId: data.product.id, product: data.product, userId: '', targetQuantity: null, createdAt: data.product.createdAt },
+    item: { id: itemId, productId: data.product.id, product: data.product, userId: '', targetQuantity: null, createdAt: data.product.createdAt, replenishmentMode: 'target' },
     instanceCount: data.history.onHand,
     nearExpiryCount: data.instances.filter((instance) => instance.expiryStatus === 'near_expiry').length,
     expiredCount: data.instances.filter((instance) => instance.expiryStatus === 'expired').length,

@@ -99,9 +99,25 @@ export interface StockOutItemResult {
   };
 }
 
-export type ScanDirection = 'stock_in' | 'stock_out';
-
-export type ScanStatus = 'pending' | 'flagged' | 'committed' | 'cancelled' | 'qr';
+// Generated from the Go structs by `go run ./cmd/tsgen`. Change the Go type,
+// not these names.
+import type { GroupRule, ItemInstance, ScanDirection, ShoppingListBasis, ShoppingListEntry } from './generated/api';
+export type {
+  GroupRule,
+  InventoryGroup,
+  InventoryGroupMember,
+  InventoryItem,
+  Item,
+  ItemInstance,
+  ReplenishmentMode,
+  ScanDirection,
+  ScanGroupHint,
+  ScanStatus,
+  ShoppingListBasis,
+  ShoppingListEntry,
+  ShoppingListGroup,
+  ShoppingListGroupMember,
+} from './generated/api';
 
 // Reserved control-barcode strings the backend classifies against, exposed via
 // GET /api/scanner/config so the browser recognizes the exact same values.
@@ -131,32 +147,8 @@ export interface ProcessingFailure {
   message: string;
 }
 
-export interface ScanGroupHint {
-  groupId?: string;
-  name: string;
-}
-
 // A scan list row is the contract shape, including optional onHand.
 export type ScanEntry = ScanListEntry;
-
-export interface Item {
-  id: string;
-  userId: string;
-  productId: string;
-  product: ProductSummary;
-  targetQuantity: number | null;
-  createdAt: string;
-}
-
-export interface ItemInstance {
-  id: string;
-  itemId: string;
-  stockInAt: string; // ISO 8601
-  expiresAt: string | null;
-  removedAt: string | null;
-  removalReason: string | null;
-  createdAt: string;
-}
 
 /** A manual stock-in: the new unit plus the history move to undo it. */
 export type StockInResult = ItemInstance & { moveId?: string };
@@ -164,37 +156,6 @@ export type StockInResult = ItemInstance & { moveId?: string };
 export type ExpiryStatus = 'ok' | 'near_expiry' | 'expired';
 
 export type ItemInstanceWithStatus = ItemInstance & { expiryStatus: ExpiryStatus };
-
-export interface InventoryGroupMember {
-  productId: string;
-  name: string;
-  onHand: number;
-  itemId?: string;
-  barcodes?: string[];
-}
-
-export interface InventoryGroup {
-  id: string;
-  name: string;
-  rule: string;
-  ruleConfirmed: boolean;
-  pinnedProductId?: string;
-  onHand: number;
-  windowMonths?: number;
-  quantity?: number;
-  dimension?: NetDimension;
-  memberCount: number;
-  members: InventoryGroupMember[];
-}
-
-export interface InventoryItem {
-  item: Item;
-  instanceCount: number;
-  nearExpiryCount: number;
-  expiredCount: number;
-  needsAttention: boolean;
-  group?: InventoryGroup;
-}
 
 export interface HistoryPace {
   known: boolean;
@@ -291,8 +252,6 @@ export interface TargetQuantitySuggestion {
   dataInsufficient: boolean;
 }
 
-export type ReplenishmentMode = 'target' | 'replenish';
-
 export type ConnectionState = 'not_required' | 'connected' | 'reauth_required' | 'disconnected';
 
 export interface ProviderCapabilities {
@@ -381,55 +340,6 @@ export interface SupplyOverride {
   windowMonths?: number;
   quantity?: number;
   clear?: boolean;
-}
-
-export interface ShoppingListBasis {
-  mode: ReplenishmentMode;
-  targetQuantity?: number;
-  instanceCount: number;
-  consumedUnits: number;
-  requested: number;
-}
-
-// Matches ShoppingListEntryResponse in internal/server/handler_shopping_list.go.
-// Auto-derived entries have an empty string id (no backing shopping_list_items row).
-// quantity is the provision quantity: an adjustment when one is set, otherwise
-// the computed quantity.
-export interface ShoppingListGroupMember {
-  itemId: string;
-  productId: string;
-  name: string;
-  imageUrl?: string;
-  brand?: string;
-  netAmount?: number;
-  netUnit?: 'oz' | 'fl oz';
-  packCount?: number;
-  onHand: number;
-  lastStockedAt?: string;
-  barcodes?: string[];
-}
-
-export interface ShoppingListGroup {
-  id: string;
-  name: string;
-  rule: GroupRule;
-  ruleConfirmed: boolean;
-  members: ShoppingListGroupMember[];
-}
-
-export interface ShoppingListEntry {
-  id: string;
-  itemId: string;
-  quantity: number;
-  source: 'auto' | 'manual';
-  note?: string;
-  purchasedAt: string | null;
-  replenishmentMode?: ReplenishmentMode;
-  provider?: string;
-  computedQuantity?: number;
-  adjustment?: number;
-  basis?: ShoppingListBasis;
-  group?: ShoppingListGroup;
 }
 
 export type ListLineEffect = 'added' | 'amount_up' | 'amount_down' | 'taken_off';
@@ -554,7 +464,7 @@ export interface AttentionGroup {
 }
 
 /** `GET ?status=1` items[] row — W3 entry plus server `name` and `needsAttention`. */
-export interface ShoppingListStatusEntry extends ShoppingListEntryW3 {
+export interface ShoppingListStatusEntry extends Omit<ShoppingListEntryW3, 'needsAttention'> {
   lineKey: string;
   name: string;
   needsAttention: NeedsAttention | null;
@@ -573,16 +483,7 @@ export interface ShoppingListStatusResponse {
 }
 
 /** Canonical W3 list row (default GET `items[]`). */
-export interface ShoppingListEntryW3 extends ShoppingListEntry {
-  planBasis?: ShoppingListPlanBasis;
-  sent: number;
-  storeId: string | null;
-  canSendToCart: boolean;
-  touched?: boolean;
-  edited?: ShoppingLineEdited | null;
-  lastChange?: ListLineChange | null;
-  lineKey?: string;
-}
+export type ShoppingListEntryW3 = ShoppingListEntry;
 
 export interface ProvisionEntryResult {
   entryId: string;
@@ -658,8 +559,6 @@ export interface BuildInfo {
 }
 
 // Matches batchCommitResponse in internal/server/handler_scan_batch_commit.go.
-export type GroupRule = 'same_as_ran_out' | 'favorite' | 'best_deal' | 'favor_variety';
-
 export type SuggestionKind = 'looks_alike' | 'from_scan' | 'from_old_plan';
 
 export interface GroupMember {

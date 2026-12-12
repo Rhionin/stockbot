@@ -35,10 +35,11 @@ func (m ReplenishmentMode) Valid() bool {
 // Item represents a user's specific instance of interest in a product,
 // with an optional target quantity and replenishment mode.
 type Item struct {
-	ID                string                  `json:"id"`
-	UserID            string                  `json:"userId"`
-	ProductID         string                  `json:"productId"`
-	Product           *product.ProductSummary `json:"product"` // populated by join queries
+	ID        string `json:"id"`
+	UserID    string `json:"userId"`
+	ProductID string `json:"productId"`
+	// Product is populated by join queries, and every item response joins it.
+	Product           *product.ProductSummary `json:"product" tstype:"ProductSummary"`
 	TargetQuantity    *int                    `json:"targetQuantity"`
 	CreatedAt         time.Time               `json:"createdAt"`
 	ReplenishmentMode ReplenishmentMode       `json:"replenishmentMode"`

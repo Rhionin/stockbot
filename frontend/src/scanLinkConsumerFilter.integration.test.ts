@@ -11,6 +11,7 @@ function item(productId: string, name: string, category: string): InventoryItem 
       product: { id: productId, name, category, unitOfMeasure: 'unit' },
       targetQuantity: null,
       createdAt: '2026-01-01T00:00:00Z',
+      replenishmentMode: 'target',
     },
     instanceCount: 1,
     nearExpiryCount: 0,
