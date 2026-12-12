@@ -1,7 +1,11 @@
 name: Claude Code Review
+run-name: Claude review #${{ github.event.pull_request.number || inputs.pr }}
 
 # Two kinds of review, both separate from the session that wrote the code:
-# - review: a comment-only review on PRs outside the foreman loop.
+# - review: a comment-only review on PRs outside the foreman loop (those not
+#   opened by claude[bot] and without foreman:* labels). It runs when a PR is
+#   opened, reopened or marked ready, not on every push. To review again after
+#   new commits, remove the claude:re-review label and add it again.
 # - foreman-review: the foreman loop's reviewer. Runs when a PR gets the
 #   foreman:review label (or by hand via "Run workflow"), reviews it against
 #   its issue and AGENTS.md, then squash-merges it or hands it back with
@@ -10,7 +14,7 @@ name: Claude Code Review
 # CLAUDE_CODE_OAUTH_TOKEN (from `claude setup-token`) or ANTHROPIC_API_KEY.
 on:
   pull_request:
-    types: [opened, synchronize, ready_for_review, reopened, labeled]
+    types: [opened, ready_for_review, reopened, labeled]
   workflow_dispatch:
     inputs:
       pr:
@@ -21,15 +25,18 @@ on:
 jobs:
   review:
     name: Claude review
-    # Foreman PRs (claude/ branches or foreman:* labels) get foreman-review
-    # instead. Dependabot bumps are left to CI: a lockfile diff costs a full
-    # review's tokens and rarely gets a finding.
+    # Foreman PRs (opened by claude[bot], or carrying foreman:* labels) get
+    # foreman-review instead; cloud sessions push claude/* branches as the
+    # owner, so the branch name says nothing. Dependabot bumps are left to CI:
+    # a lockfile diff costs a full review's tokens and rarely gets a finding.
+    # Other labels do nothing; only claude:re-review asks for another review.
     if: >-
       github.event_name == 'pull_request' &&
-      github.event.action != 'labeled' &&
+      (github.event.action != 'labeled' ||
+       github.event.label.name == 'claude:re-review') &&
       github.event.pull_request.draft == false &&
       github.event.pull_request.user.login != 'dependabot[bot]' &&
-      !startsWith(github.event.pull_request.head.ref, 'claude/') &&
+      github.event.pull_request.user.login != 'claude[bot]' &&
       !contains(join(github.event.pull_request.labels.*.name, ','), 'foreman:')
     concurrency:
       group: claude-review-${{ github.event.pull_request.number }}
@@ -122,9 +129,41 @@ jobs:
           # read-only GITHUB_TOKEN would shadow it and block pushes.
           persist-credentials: false
 
+      # The reviewer doesn't rerun the suites (CI is the test signal), so it
+      # only needs the toolchains for areas the PR touches, to try a doubt.
+      - name: Pick toolchains from changed files
+        id: areas
+        if: steps.creds.outputs.ok == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          files="$(gh api "repos/${{ github.repository }}/pulls/${PR_NUMBER}/files?per_page=100" --paginate --jq '.[].filename')"
+          rust=false node=false go=false
+          while IFS= read -r f; do
+            case "${f}" in
+              firmware/*) rust=true ;;
+            esac
+            case "${f}" in
+              frontend/*|ui/*|shared/*) node=true ;;
+            esac
+            case "${f}" in
+              *.go|go.mod|go.sum|internal/*|cmd/*|shared/*) go=true ;;
+            esac
+          done <<< "${files}"
+          {
+            echo "rust=${rust}"
+            echo "node=${node}"
+            echo "go=${go}"
+          } >> "${GITHUB_OUTPUT}"
+
       - name: Set up toolchains
         if: steps.creds.outputs.ok == 'true'
         uses: ./.github/actions/claude-agent-setup
+        with:
+          go: ${{ steps.areas.outputs.go }}
+          node: ${{ steps.areas.outputs.node }}
+          rust: ${{ steps.areas.outputs.rust }}
 
       - name: Review and merge
         if: steps.creds.outputs.ok == 'true'

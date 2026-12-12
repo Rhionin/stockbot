@@ -1,4 +1,5 @@
 name: Claude Builder
+run-name: Builder #${{ github.event.issue.number || github.event.pull_request.number || inputs.number }} ${{ inputs.mode || (github.event_name == 'issues' && 'build') || 'fix' }}
 
 # The foreman loop's builder. Two entry points:
 # - An issue gets the foreman:building label → build it and open a PR.
@@ -6,7 +7,9 @@ name: Claude Builder
 #   the review findings on the same branch.
 # Either way the builder finishes by labelling the PR foreman:review, which
 # starts the reviewer in claude-review.yml. "Run workflow" starts one by hand.
-# The hourly foreman decides what to build and keeps at most 3 builders going.
+# A session or the owner starts builds by labelling; the janitor
+# (foreman-janitor.yml) re-dispatches hand-offs whose label event didn't start
+# a job. Build mode uses Sonnet unless the issue has the foreman:opus label.
 # Needs the Claude GitHub App installed on this repo and one repo secret:
 # CLAUDE_CODE_OAUTH_TOKEN (from `claude setup-token`) or ANTHROPIC_API_KEY.
 on:
@@ -25,6 +28,11 @@ on:
         required: true
         type: choice
         options: [build, fix]
+      opus:
+        description: Build with Opus instead of Sonnet (build mode only)
+        required: false
+        default: false
+        type: boolean
 
 jobs:
   build:
@@ -42,7 +50,7 @@ jobs:
       group: claude-build-${{ github.event.issue.number || github.event.pull_request.number || inputs.number }}
       cancel-in-progress: false
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 120
     # Claude commits, pushes, opens PRs and labels with the Claude GitHub App
     # token, so its pushes start CI and its labels start the reviewer.
     # GITHUB_TOKEN stays read-only.
@@ -55,6 +63,9 @@ jobs:
     env:
       NUMBER: ${{ github.event.issue.number || github.event.pull_request.number || inputs.number }}
       MODE: ${{ inputs.mode || (github.event_name == 'issues' && 'build') || 'fix' }}
+      # Opus is the exception: only issues labelled foreman:opus (or a manual
+      # run with the opus box ticked) get it; fixing stays on Sonnet.
+      MODEL: ${{ ((inputs.mode || (github.event_name == 'issues' && 'build') || 'fix') == 'build' && (inputs.opus == true || contains(github.event.issue.labels.*.name, 'foreman:opus'))) && 'opus' || 'sonnet' }}
     steps:
       - name: Check for Claude credentials
         id: creds
@@ -94,7 +105,7 @@ jobs:
           # The reviewer labels PRs foreman:changes as claude[bot]; let those events through.
           allowed_bots: "claude,claude[bot]"
           claude_args: |
-            --model ${{ env.MODE == 'build' && 'opus' || 'sonnet' }}
+            --model ${{ env.MODEL }}
             --max-turns ${{ env.MODE == 'build' && '200' || '120' }}
             --allowedTools "Bash,Read,Edit,Write,Glob,Grep,TodoWrite"
           prompt: |
