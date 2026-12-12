@@ -8,20 +8,17 @@ The Frontend e2e and America/Denver CI jobs run in a prebuilt image, so a runner
 
 Go and Node still come from `actions/setup-go` and `actions/setup-node`, which download from GitHub's own release storage, not apt.
 
-## Switching the jobs to the image (one-time)
+## Current state
 
-The jobs cannot reference a digest before the image exists, so the switch takes two steps:
+`e2e-shard` and `denver` in `ci.yml` run in `ghcr.io/rhionin/stockbot-e2e@sha256:<digest>` and install nothing at run time. `scripts/validate_e2e_image.py` keeps that pin honest. The GHCR package must stay readable by this repository's workflows, and pull requests from forks, and possibly Dependabot, may not be able to pull it. Confirm that on the first Dependabot Playwright bump.
 
-1. Merge the image and its workflow. Run **E2E runner image** from the Actions tab (or let the push trigger run it) and copy the digest it prints.
-2. In `ci.yml`, give `e2e-shard` and `denver` `container: { image: ghcr.io/rhionin/stockbot-e2e@sha256:<digest>, credentials: { username: ${{ github.actor }}, password: ${{ secrets.GITHUB_TOKEN }} } }`, and delete their Poppler, Playwright cache and Playwright install steps. Update `WorkflowContractTests.test_retry_is_limited_to_browser_setup_steps` in `scripts/ci_browser_setup_test.py` to match. `validate_e2e_image.py` then enforces the pin.
-
-Check that the package can be read by the jobs: the GHCR package must allow this repository's workflows access (package settings, Manage Actions access), and pull requests from forks, and possibly Dependabot, may not be able to pull it. Confirm that on the first Dependabot Playwright bump before relying on it.
+`scripts/ci-browser-setup.sh` is no longer called by `ci.yml`. It stays, with its tests, as the bounded-retry fallback if a job has to install packages at run time again.
 
 ## Bumping Playwright
 
 Dependabot bumps `@playwright/test` in `frontend/package-lock.json`. `validate_e2e_image.py` fails until the image catches up, which is the point: a stale image would run the new tests against an old browser build.
 
 1. In the Dependabot branch, change the Dockerfile's `FROM` to the new `v<version>-noble` tag and its digest (`docker buildx imagetools inspect mcr.microsoft.com/playwright:v<version>-noble`).
-2. Merge that Dockerfile change, let **E2E runner image** publish, and copy the new digest into `ci.yml` in a follow-up commit. Until then the lockfile and image disagree, so land the Dockerfile and `ci.yml` bump together only after the image exists.
+2. Merge that Dockerfile change, let **E2E runner image** publish, and copy the new digest it prints into `ci.yml` in a follow-up PR. Until that lands, `ci.yml` keeps running the old image, and the contract fails only while the lockfile and the Dockerfile disagree.
 
 Until the image has run cleanly for a while, keep `scripts/ci-browser-setup.sh` as the fallback for jobs that have not moved.

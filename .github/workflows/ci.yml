@@ -321,8 +321,16 @@ jobs:
     needs: changes
     if: needs.changes.outputs.e2e == 'true'
     runs-on: ubuntu-latest
-    # Two bounded setup steps (15 minutes each at worst) plus a 3-7 minute shard.
-    timeout-minutes: 45
+    # A 3-7 minute shard; nothing is installed at run time.
+    timeout-minutes: 20
+    # Chromium, its system libraries and Poppler come from this image, so the
+    # job downloads no OS packages. Bump procedure: docs/ci-e2e-image.md.
+    container:
+      image: ghcr.io/rhionin/stockbot-e2e@sha256:e6788f050117d17e7a3da4bba085130ec55b08e122e8b4f7b3c2e8f19c987cf0
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+      options: --ipc=host
     strategy:
       fail-fast: false
       matrix:
@@ -349,28 +357,6 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
-
-      - name: Install Poppler (pdftoppm for print ruler e2e)
-        run: bash ../scripts/ci-browser-setup.sh poppler
-        # Three bounded attempts plus dpkg recovery and backoff fit in this.
-        timeout-minutes: 15
-
-      - name: Cache Playwright browsers
-        id: playwright-cache
-        uses: actions/cache@v6
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}
-
-      - name: Install Playwright browsers
-        if: steps.playwright-cache.outputs.cache-hit != 'true'
-        run: bash ../scripts/ci-browser-setup.sh chromium
-        timeout-minutes: 15
-
-      - name: Install Playwright browser system dependencies
-        if: steps.playwright-cache.outputs.cache-hit == 'true'
-        run: bash ../scripts/ci-browser-setup.sh chromium-deps
-        timeout-minutes: 15
 
       - name: Build server binary
         run: go build -o ../bin/stockbot-server ../cmd/server
@@ -455,7 +441,15 @@ jobs:
       needs.changes.outputs.frontend == 'true' ||
       needs.changes.outputs.e2e == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 25
+    # Chromium, its system libraries and Poppler come from this image, so the
+    # job downloads no OS packages. Bump procedure: docs/ci-e2e-image.md.
+    container:
+      image: ghcr.io/rhionin/stockbot-e2e@sha256:e6788f050117d17e7a3da4bba085130ec55b08e122e8b4f7b3c2e8f19c987cf0
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+      options: --ipc=host
     env:
       TZ: America/Denver
       FRONTEND_AREA: ${{ needs.changes.outputs.frontend }}
@@ -486,26 +480,6 @@ jobs:
         if: env.FRONTEND_AREA == 'true'
         working-directory: frontend
         run: npx vitest --run --reporter=dot
-
-      - name: Cache Playwright browsers
-        if: env.E2E_AREA == 'true'
-        id: playwright-cache
-        uses: actions/cache@v6
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}
-
-      - name: Install Playwright browsers
-        if: env.E2E_AREA == 'true' && steps.playwright-cache.outputs.cache-hit != 'true'
-        working-directory: frontend
-        run: bash ../scripts/ci-browser-setup.sh chromium
-        timeout-minutes: 15
-
-      - name: Install Playwright browser system dependencies
-        if: env.E2E_AREA == 'true' && steps.playwright-cache.outputs.cache-hit == 'true'
-        working-directory: frontend
-        run: bash ../scripts/ci-browser-setup.sh chromium-deps
-        timeout-minutes: 15
 
       - name: Build server binary
         if: env.E2E_AREA == 'true'
