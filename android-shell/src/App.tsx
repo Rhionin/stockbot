@@ -6,7 +6,7 @@ import { WebView } from 'react-native-webview'
 import { Button, Stack, Text, Title } from '@stockbot/ui/primitives'
 import { useTheme } from '@stockbot/ui/theme'
 import { answer, appVersion, pushEnabled, setUpNotifications } from './notifications'
-import { alertTarget, bridgeScript, parseRequest, replyScript, responseUrl, trustedPage } from './push'
+import { alertTarget, bridgeScript, parseRequest, replyScript, responseUrl, trustedPage } from '@stockbot/shared/androidBridge'
 
 const APP_URL = 'https://stockbot.rhionin.com'
 

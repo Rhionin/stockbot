@@ -473,6 +473,84 @@ func TestPushUnrecognizedScan(t *testing.T) {
 	}
 }
 
+// TestPushUnrecognizedScanReachesTheAndroidApp follows the whole server side
+// of a phone alert: the app registers its device token, a scan the pantry
+// cannot place arrives, and Firebase is asked to show the alert on that phone
+// with the link that opens the right scan tab.
+func TestPushUnrecognizedScanReachesTheAndroidApp(t *testing.T) {
+	var mu sync.Mutex
+	var sent []map[string]any
+	firebase := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Message map[string]any `json:"message"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		mu.Lock()
+		sent = append(sent, body.Message)
+		mu.Unlock()
+		if r.URL.Path != "/v1/projects/stockbot-fcm/messages:send" || r.Header.Get("Authorization") != "Bearer test-access" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		_, _ = w.Write([]byte(`{"name":"projects/stockbot-fcm/messages/1"}`))
+	}))
+	t.Cleanup(firebase.Close)
+	cfg := push.Config{FCM: &push.FCM{
+		ProjectID: "stockbot-fcm",
+		BaseURL:   firebase.URL,
+		Token:     func(context.Context) (string, error) { return "test-access", nil },
+	}}
+	handler, _ := setupTestWithContributor(t, nil, WithPush(cfg))
+
+	register := httptest.NewRequest(http.MethodPost, "/api/push/subscriptions", strings.NewReader(
+		`{"kind":"fcm","token":"`+appToken+`","deviceId":"app-1"}`,
+	))
+	register.Header.Set("Content-Type", "application/json")
+	registered := httptest.NewRecorder()
+	handler.ServeHTTP(registered, register)
+	if registered.Code != http.StatusOK {
+		t.Fatalf("register the app = %d %s", registered.Code, registered.Body.String())
+	}
+
+	scan := httptest.NewRequest(http.MethodPost, "/api/scans", strings.NewReader(
+		`{"barcode":"910000000182","userId":"user-1","direction":"stock_in"}`,
+	))
+	scan.Header.Set("Content-Type", "application/json")
+	scanned := httptest.NewRecorder()
+	handler.ServeHTTP(scanned, scan)
+	if scanned.Code != http.StatusCreated {
+		t.Fatalf("scan = %d %s", scanned.Code, scanned.Body.String())
+	}
+
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		mu.Lock()
+		n := len(sent)
+		mu.Unlock()
+		if n > 0 {
+			break
+		}
+		time.Sleep(15 * time.Millisecond)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(sent) != 1 {
+		t.Fatalf("Firebase messages = %#v, want exactly one", sent)
+	}
+	msg := sent[0]
+	if msg["token"] != appToken {
+		t.Fatalf("token = %v, want the registered app", msg["token"])
+	}
+	note, _ := msg["notification"].(map[string]any)
+	if note["title"] != "Unrecognized product" || !strings.Contains(note["body"].(string), "910000000182") {
+		t.Fatalf("notification = %#v", note)
+	}
+	data, _ := msg["data"].(map[string]any)
+	if data["url"] != "/?scanAlert=stock_in" {
+		t.Fatalf("data = %#v, want the link to the stock-in scan tab", data)
+	}
+}
+
 func TestPushListenerStopsWithTheServer(t *testing.T) {
 	cfg := testPushConfig(t, func(context.Context, push.Subscription, []byte) (int, error) {
 		return http.StatusCreated, nil

@@ -2,6 +2,7 @@
 // what a WebView cannot do itself: notification permission, the Firebase
 // device token, and showing a notification while the app is closed.
 // Outside the app none of this exists and every function here says so.
+import { parseReply, SHELL_EVENT, type PushReply, type PushRequest } from '@stockbot/shared/androidBridge';
 
 export type ShellPushSupport = 'fcm' | 'none';
 
@@ -10,17 +11,10 @@ export interface ShellInfo {
   push: ShellPushSupport;
 }
 
-export type ShellPermission = 'granted' | 'denied' | 'default';
-export type ShellPushError = 'denied' | 'unavailable' | 'failed';
+export type { PushPermission as ShellPermission, PushReply as ShellReply } from '@stockbot/shared/androidBridge';
+export type ShellRequest = PushRequest;
+export { SHELL_EVENT };
 
-export type ShellReply =
-  | { type: 'push.token'; token: string }
-  | { type: 'push.error'; reason: ShellPushError }
-  | { type: 'push.permission'; value: ShellPermission };
-
-export type ShellRequest = 'push.enable' | 'push.disable' | 'push.status';
-
-export const SHELL_EVENT = 'stockbot-shell';
 const REPLY_TIMEOUT_MS = 10_000;
 
 interface ShellWindow {
@@ -48,43 +42,19 @@ export function shellPushAvailable(): boolean {
   return shellInfo()?.push === 'fcm';
 }
 
-export function parseShellReply(detail: unknown): ShellReply | null {
-  if (!isRecord(detail)) return null;
-  switch (detail['type']) {
-    case 'push.token':
-      return typeof detail['token'] === 'string' && detail['token'] !== ''
-        ? { type: 'push.token', token: detail['token'] }
-        : null;
-    case 'push.error': {
-      const reason = detail['reason'];
-      return reason === 'denied' || reason === 'unavailable' || reason === 'failed'
-        ? { type: 'push.error', reason }
-        : null;
-    }
-    case 'push.permission': {
-      const value = detail['value'];
-      return value === 'granted' || value === 'denied' || value === 'default'
-        ? { type: 'push.permission', value }
-        : null;
-    }
-    default:
-      return null;
-  }
-}
-
 // askShell sends one request and resolves with the app's reply. It resolves
 // with null when there is no app, or when it does not answer in time.
-export function askShell(request: ShellRequest, timeoutMs = REPLY_TIMEOUT_MS): Promise<ShellReply | null> {
+export function askShell(request: ShellRequest, timeoutMs = REPLY_TIMEOUT_MS): Promise<PushReply | null> {
   const post = shellWindow().ReactNativeWebView?.postMessage;
   if (shellInfo() === null || post === undefined) return Promise.resolve(null);
   return new Promise((resolve) => {
-    const done = (reply: ShellReply | null) => {
+    const done = (reply: PushReply | null) => {
       window.clearTimeout(timer);
       window.removeEventListener(SHELL_EVENT, onReply);
       resolve(reply);
     };
     const onReply = (event: Event) => {
-      const reply = parseShellReply((event as CustomEvent<unknown>).detail);
+      const reply = parseReply((event as CustomEvent<unknown>).detail);
       if (reply !== null) done(reply);
     };
     const timer = window.setTimeout(() => done(null), timeoutMs);

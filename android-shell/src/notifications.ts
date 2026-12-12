@@ -1,6 +1,6 @@
 import Constants from 'expo-constants'
 import * as Notifications from 'expo-notifications'
-import { CHANNEL_ID, type PushReply, type PushRequest } from './push'
+import { CHANNEL_ID, type PushReply, type PushRequest } from '@stockbot/shared/androidBridge'
 
 // app.config.js sets this when google-services.json was present at build
 // time. Without it Firebase is not part of the app and cannot hand out a token.

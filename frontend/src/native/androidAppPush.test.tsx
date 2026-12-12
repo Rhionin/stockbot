@@ -9,7 +9,7 @@ import {
   setBackgroundAlerts,
   writeScanAlertPreference,
 } from '../components/queue/pushAlerts';
-import { askShell, onShellTokenChanged, parseShellReply, shellInfo, shellPushAvailable, SHELL_EVENT } from './shell';
+import { askShell, onShellTokenChanged, shellInfo, shellPushAvailable, SHELL_EVENT } from './shell';
 
 vi.mock('../telemetry/client', () => ({
   report: vi.fn(),
@@ -97,16 +97,6 @@ describe('the Android app bridge', () => {
     installApp({ push: 'none' });
     expect(shellInfo()).toEqual({ platform: 'android', push: 'none' });
     expect(shellPushAvailable()).toBe(false);
-  });
-
-  it('only accepts well-formed replies', () => {
-    expect(parseShellReply({ type: 'push.token', token: TOKEN })).toEqual({ type: 'push.token', token: TOKEN });
-    expect(parseShellReply({ type: 'push.token', token: '' })).toBeNull();
-    expect(parseShellReply({ type: 'push.error', reason: 'denied' })).toEqual({ type: 'push.error', reason: 'denied' });
-    expect(parseShellReply({ type: 'push.error', reason: 'something else' })).toBeNull();
-    expect(parseShellReply({ type: 'push.permission', value: 'maybe' })).toBeNull();
-    expect(parseShellReply('push.token')).toBeNull();
-    expect(parseShellReply(null)).toBeNull();
   });
 
   it('gives up when the app does not answer', async () => {
