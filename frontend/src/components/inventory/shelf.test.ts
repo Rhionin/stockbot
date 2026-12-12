@@ -20,6 +20,7 @@ const item = (id: string, name: string, extra: Partial<InventoryItem> = {}): Inv
     product: product(id, name),
     targetQuantity: null,
     createdAt: '2026-01-01T00:00:00Z',
+    replenishmentMode: 'target',
   },
   instanceCount: 1,
   nearExpiryCount: 0,

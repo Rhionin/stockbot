@@ -55,7 +55,7 @@ import {
 } from '../../api/client';
 import type { ProviderListEntry } from '@stockbot/shared/providerList';
 import { krogerDisabledOnProviderList, providerListEntries } from '@stockbot/shared/providerList';
-import type { InGroupErrorMembers, InventoryItem, ProductGroup, ShoppingListEntry, ShoppingListEntryW3, ShoppingListStatusResponse } from '@stockbot/shared/types';
+import type { InGroupErrorMembers, InventoryItem, ProductGroup, ShoppingListEntry, ShoppingListStatusResponse } from '@stockbot/shared/types';
 import { restockItemIsGrouped } from '../groups/groupedProductGoal';
 import { groupTargetForUndo } from '../groups/groupGoalModel';
 import { groupGoalCopy } from '../groups/groupGoalCopy';
@@ -619,9 +619,9 @@ export const ShoppingListPage = () => {
                       <Stack gap={2}>
                         <Group gap="xs" align="center">
                           <Text fw={600}>{entry.group ? title : <ProductLink itemId={entry.itemId}>{title}</ProductLink>}</Text>
-                          {(entry as ShoppingListEntryW3).touched && (entry as ShoppingListEntryW3).edited && (
+                          {entry.touched && entry.edited && (
                             <ShoppingListEditedTag
-                              edited={(entry as ShoppingListEntryW3).edited!}
+                              edited={entry.edited}
                               session={currentAuthSession()}
                             />
                           )}
@@ -632,7 +632,7 @@ export const ShoppingListPage = () => {
                             {entry.group.ruleConfirmed ? ruleLabel(entry.group.rule) : 'Pick a rule'}
                           </Badge>
                         )}
-                        {entry.note !== undefined && entry.note !== '' && (
+                        {entry.note !== '' && (
                           <Text size="sm" c="dimmed">{entry.note}</Text>
                         )}
                         {entry.group && entry.group.members.length > 1 && entry.id !== '' && (
@@ -649,7 +649,7 @@ export const ShoppingListPage = () => {
                     <TableCell dataLabel="Quantity">
                       <Stack gap={4}>
                         <Text>{entry.quantity} {unit}</Text>
-                        {entry.adjustment !== undefined && entry.computedQuantity !== undefined && (
+                        {entry.adjustment !== undefined && (
                           <Text size="sm" c="dimmed">Computed {entry.computedQuantity} {unit}</Text>
                         )}
                         {entry.id !== '' && targetProvider !== null && (

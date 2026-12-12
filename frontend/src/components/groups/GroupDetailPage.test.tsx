@@ -47,6 +47,7 @@ const inventoryRow = (id: string, name: string, count: number): InventoryItem =>
     product: { id, name, category: 'Drinks', unitOfMeasure: 'canister' },
     targetQuantity: null,
     createdAt: '2026-01-01T00:00:00Z',
+    replenishmentMode: 'target',
   },
   instanceCount: count,
   nearExpiryCount: 0,
