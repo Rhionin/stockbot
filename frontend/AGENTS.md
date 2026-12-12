@@ -10,7 +10,7 @@ The separate Expo prototype that lived in `mobile/` was rejected and removed on 
 
 Build new UI from the shared primitives and keep the established web theme/layout; do not add Mantine components. A migration of any remaining Mantine rendering replaces it with React Native-compatible shared components inside the working web app, preserving appearance, workflows, accessibility, and regression tests. Prove the migrated UI in the web app before consuming it from an Android shell. Do not bundle a redesign or a web build/router replacement into the component migration.
 
-The shared components live in `ui/src/primitives` and `ui/src/theme` (React Native rendered on the web through react-native-web; [ADR-005](../docs/design/adr-005-react-native-primitives-shared-ui.md) records the decision and when a framework could come back). Follow [shared-ui-migration.md](docs/design/shared-ui-migration.md) to migrate a component: what moves into component styles, what stays as a `data-ui` web hook.
+The shared components live in `ui/src/primitives` and `ui/src/theme` (React Native rendered on the web through react-native-web; [ADR-005](../docs/design/adr-005-react-native-primitives-shared-ui.md) records the decision; on 2026-12-12 CJ ruled out Tamagui and Unistyles after on-device spikes, so don't add a styling library). Follow [shared-ui-migration.md](docs/design/shared-ui-migration.md) to migrate a component: what moves into component styles, what stays as a `data-ui` web hook.
 
 Also follow the `frontend-design` skill when the work is visual: new UI, or a reshape of an existing screen. The skill is the upstream Anthropic skill, unmodified, including `LICENSE.txt`:
 
