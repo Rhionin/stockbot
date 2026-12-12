@@ -382,8 +382,20 @@ export interface ProvisionEntryResult {
   detail?: string;
 }
 
-// The subsets below are checked against the generated LastSendReason: a reason
-// the Go side drops fails to compile here.
+// Subsets of the generated LastSendReason. Extract<> alone narrows silently when
+// Go drops a reason, so this tuple fails to compile if a listed literal is no
+// longer a LastSendReason.
+export const provisionReasonLiterals = [
+  'no_upc',
+  'no_match',
+  'unavailable',
+  'api_error',
+  'batch_rejected',
+  'invalid_line',
+  'reconnect_required',
+  'request_incomplete',
+  'no_per_item_result',
+] as const satisfies readonly LastSendReason[];
 export type ProvisionSkipReason = Extract<LastSendReason, 'no_upc' | 'no_match' | 'unavailable'>;
 export type ProvisionFailReason = Extract<LastSendReason, 'api_error' | 'batch_rejected' | 'invalid_line'>;
 /** Reasons for `failed` lines that were never confirmed (halt after auth or indeterminate batch). */
