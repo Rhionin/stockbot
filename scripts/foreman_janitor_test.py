@@ -3,6 +3,8 @@
 
 import datetime as dt
 import io
+import os
+import re
 from contextlib import redirect_stdout
 import unittest
 
@@ -205,6 +207,25 @@ class JanitorTest(unittest.TestCase):
         self.assertTrue(j.run_belongs({"name": "Old title"}, 5, "Old title"))
         self.assertFalse(j.run_belongs({"display_title": "Builder #55 build"}, 5, "x"))
         self.assertFalse(j.run_belongs({"display_title": ""}, 5, ""))
+
+
+class RunNameContractTest(unittest.TestCase):
+    """The workflows' run-name lines must render to names the janitor matches."""
+
+    def rendered_run_name(self, workflow):
+        path = os.path.join(os.path.dirname(__file__), "..", ".github", "workflows", workflow)
+        with open(path, encoding="utf-8") as f:
+            line = next(l for l in f if l.startswith("run-name:"))
+        value = line[len("run-name:"):].strip()
+        # Unquoted, YAML reads " #" as the start of a comment and drops the number.
+        self.assertTrue(value.startswith('"') and value.endswith('"'), f"{workflow}: quote run-name")
+        return re.sub(r"\$\{\{[^}]*\}\}", "42", value[1:-1])
+
+    def test_builder_and_review_run_names_match_their_item(self):
+        for workflow in ("claude-build.yml", "claude-review.yml"):
+            name = self.rendered_run_name(workflow)
+            self.assertTrue(j.run_belongs({"display_title": name}, 42, "Some issue"), name)
+            self.assertFalse(j.run_belongs({"display_title": name}, 4, "Some issue"), name)
 
 
 if __name__ == "__main__":

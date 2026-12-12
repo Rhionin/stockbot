@@ -1,5 +1,5 @@
 name: Claude Builder
-run-name: Builder #${{ github.event.issue.number || github.event.pull_request.number || inputs.number }} ${{ inputs.mode || (github.event_name == 'issues' && 'build') || 'fix' }}
+run-name: "Builder #${{ github.event.issue.number || github.event.pull_request.number || inputs.number }} ${{ inputs.mode || (github.event_name == 'issues' && 'build') || 'fix' }}"
 
 # The foreman loop's builder. Two entry points:
 # - An issue gets the foreman:building label → build it and open a PR.

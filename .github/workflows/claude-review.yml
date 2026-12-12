@@ -1,5 +1,5 @@
 name: Claude Code Review
-run-name: Claude review #${{ github.event.pull_request.number || inputs.pr }}
+run-name: "Claude review #${{ github.event.pull_request.number || inputs.pr }}"
 
 # Two kinds of review, both separate from the session that wrote the code:
 # - review: a comment-only review on PRs outside the foreman loop (those not
