@@ -7,43 +7,35 @@ scope. The existing debug-signed APK remains available for sideloading.
 
 ## First internal upload
 
-1. Merge the icon change and this workflow. On CJ's machine, generate a
-   native [age](https://github.com/FiloSottile/age#installation) recipient if
-   needed: `age-keygen -o stockbot-manual-aab.agekey`. Retain that private file;
-   supply only its **public** `age1...` recipient when dispatching **Android
-   Play internal** on **master**. Dispatch validates the Firebase-enabled AAB
-   and uploads only ciphertext. It cannot sign or publish and does not need
-   Play API credentials.
-2. Download the encrypted artifact and decrypt the `.aab.age` locally:
-
-   ~~~sh
-   age --decrypt --identity stockbot-manual-aab.agekey \
-     --output stockbot-unsigned.aab stockbot-unsigned.aab.age
-   ~~~
-
-   Compare the decrypted bundle's SHA-256 to the workflow summary. Keep the
-   upload key in CJ's private backup and sign locally with the same key you
-   will use for later uploads. Keep passwords out of command lines and chat:
+1. Before dispatching, configure the protected signing environment below.
+   Create the upload key on any trusted machine with a JDK, back it up
+   privately, and put a copy in GitHub's environment secrets. Never put the
+   key or passwords in git or chat.
 
    ~~~sh
    keytool -genkeypair -keystore stockbot-upload.p12 -storetype PKCS12 \
      -alias stockbot-upload -keyalg RSA -keysize 2048 -validity 10000
-   jarsigner -keystore stockbot-upload.p12 -signedjar stockbot.aab \
-     stockbot-unsigned.aab stockbot-upload
    keytool -list -v -keystore stockbot-upload.p12 -alias stockbot-upload
    ~~~
 
-   On a machine with JDK 21, verify the signed file against the SHA-256
-   **certificate** fingerprint (not the bundle hash) printed by keytool:
+2. Generate a separate, owner-held native
+   [age](https://github.com/FiloSottile/age#installation) recipient with
+   `age-keygen -o stockbot-manual-aab.agekey`. Keep the private file. Dispatch
+   **Android Play internal** on **master** with only its **public** `age1...`
+   recipient. GitHub builds, signs, verifies, and encrypts the signed bundle.
+   This dispatch can't publish and needs no Play API credentials.
+3. Download `stockbot-signed-encrypted-<version>` and decrypt its contents:
 
    ~~~sh
-   java android-shell/scripts/VerifyUploadSignature.java stockbot.aab "<certificate SHA-256>"
+   age --decrypt --identity stockbot-manual-aab.agekey \
+     --output stockbot.aab stockbot.aab.age
    ~~~
 
-3. In Play Console, use **Internal testing** for the first upload. Use Play App
-   Signing with a Google-generated **app-signing key**; the local key is only
-   the **upload key**. Keep production untouched. The first Console upload
-   registers the package/signing setup for the API uploader.
+   Compare the SHA-256 of `stockbot.aab` to **Signed bundle SHA-256** in the
+   workflow summary. Upload it in Play Console under **Internal testing**.
+   Use Play App Signing with a Google-generated **app-signing key**; the CI
+   key is only the **upload key**. Keep production untouched. The first
+   Console upload registers the package and upload certificate.
 4. On an authorized Android device or emulator enrolled in the internal test,
    confirm the Play build can install, sign in, register a push token, receive
    a real scan while the app is closed normally, and open the pending scan.
@@ -52,24 +44,27 @@ scope. The existing debug-signed APK remains available for sideloading.
    where possible; removing the old app clears its local state. The bundle
    checks verify that Firebase and the channel are packaged, not delivery.
 
-## Enable later automation
+## Configure protected signing
 
-Create a second, automation-only age recipient. Store its **public** recipient
-in repo variable **ANDROID_INTERNAL_AAB_RECIPIENT**. Keep the corresponding
-private identity separate from the manual key and in the master-restricted
-GitHub environment **stockbot-play-internal**, along with the values below.
-Set repo variable **ANDROID_INTERNAL_AUTO_UPLOAD=true** only after the manual
-internal release and phone check succeed; remove it or set it to false to
-pause future automatic releases.
+Create a distinct, CI-only age recipient. Set its **public** recipient in repo
+variable **ANDROID_INTERNAL_AAB_RECIPIENT**. Set its private identity in GitHub's
+**stockbot-play-internal** environment, along with the signing values below.
+Restrict this environment's deployment branches to **master** before adding
+any secrets. Store the keystore and transport identity in a private backup.
+
+For the first bundle, leave the publishing credential and automation flag
+unset. After the first internal release and phone check succeed, configure the
+testing-only publishing credential and set **ANDROID_INTERNAL_AUTO_UPLOAD=true**.
+Remove the flag or set it to false to pause automatic releases.
 
 | Environment value | Kind | Meaning |
 |---|---|---|
 | PLAY_AAB_AGE_IDENTITY | Secret | Private age identity for the automation-only recipient |
-| PLAY_UPLOAD_KEYSTORE_B64 | Secret | Base64 of the existing upload keystore, not a new key |
+| PLAY_UPLOAD_KEYSTORE_B64 | Secret | Base64 of the backed-up upload keystore |
 | PLAY_UPLOAD_KEYSTORE_PASSWORD | Secret | Keystore password |
 | PLAY_UPLOAD_KEY_PASSWORD | Secret | Key password (same as the keystore password for PKCS12) |
 | PLAY_UPLOAD_KEY_ALIAS | Variable | Upload key alias (e.g. stockbot-upload) |
-| PLAY_UPLOAD_CERT_SHA256 | Variable | Registered upload certificate SHA-256, with or without colons |
+| PLAY_UPLOAD_CERT_SHA256 | Variable | Upload certificate SHA-256 from keytool, with or without colons |
 | PLAY_INTERNAL_SERVICE_ACCOUNT_JSON | Secret | Publishing credential with Stockbot-only testing-track permissions; no production release rights |
 
 The build reads the existing **ANDROID_GOOGLE_SERVICES_JSON_B64** repository
@@ -80,7 +75,7 @@ and use GitHub's secret UI or an already-authorized credential mechanism.
 
 ## Release gates
 
-- Workflow dispatch on master only builds; qualifying master pushes opt in
+- Workflow dispatch on master builds and signs without publishing; qualifying master pushes opt in
   separately. PRs run helper tests without Firebase or publishing credentials.
 - The build generates all default React Native architectures, validates the
   AAB with a checksum-pinned bundletool, and checks the package, version,
@@ -88,6 +83,8 @@ and use GitHub's secret UI or an already-authorized credential mechanism.
 - Both paths upload ciphertext only. The isolated signer decrypts it with
   the protected automation identity, verifies the build digest, and removes
   plaintext after use. Its runner does not install project dependencies.
+  Manual dispatch re-encrypts the verified signed output to the operator's
+  recipient, never exposes the plaintext in an artifact, and doesn't use the Play API.
 - Automatic upload requires a successful repository **Release** run for the
   *same* master push SHA. GitHub queues up to 100 jobs without replacing a
   newer pending build when an older build arrives late. The signer checks

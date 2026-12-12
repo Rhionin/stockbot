@@ -25,6 +25,27 @@ if "${check[@]}" "$work/signed.jar" "$(fingerprint other)"; then
   echo 'Wrong signer unexpectedly verified.' >&2
   exit 1
 fi
+# Exercise the same two encrypted transfers as the manual workflow with
+# different recipients and a real signature.
+export RUNNER_TEMP="$work/runner"
+mkdir -p "$RUNNER_TEMP"
+transport=android-shell/scripts/play-artifact.sh
+bash "$transport" install
+keygen="$RUNNER_TEMP/stockbot-age/age-keygen"
+"$keygen" -o "$work/build.agekey"
+"$keygen" -o "$work/owner.agekey"
+bash "$transport" encrypt "$("$keygen" -y "$work/build.agekey")" "$work/unsigned.jar"
+bash "$transport" decrypt "$work/build.agekey" "$work/unsigned.jar.age" "$work/input.jar"
+cmp "$work/unsigned.jar" "$work/input.jar"
+jarsigner -keystore "$work/test.p12" -storepass test-only -signedjar "$work/manual.jar" "$work/input.jar" upload
+bash "$transport" encrypt "$("$keygen" -y "$work/owner.agekey")" "$work/manual.jar"
+if bash "$transport" decrypt "$work/build.agekey" "$work/manual.jar.age" "$work/wrong.jar"; then
+  echo 'Build transport key unexpectedly decrypted the manual deliverable.' >&2
+  exit 1
+fi
+bash "$transport" decrypt "$work/owner.agekey" "$work/manual.jar.age" "$work/delivered.jar"
+cmp "$work/manual.jar" "$work/delivered.jar"
+"${check[@]}" "$work/delivered.jar" "$(fingerprint upload)"
 printf 'unsigned addition' > "$work/extra"
 jar --update --file "$work/signed.jar" -C "$work" extra
 if "${check[@]}" "$work/signed.jar" "$(fingerprint upload)"; then

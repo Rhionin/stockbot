@@ -1,4 +1,4 @@
-# Dispatch encrypts a verified unsigned AAB to CJ's public key for the first Play upload.
+# Manual dispatch delivers an encrypted, CI-signed AAB but never uploads to Play.
 name: Android Play internal
 
 on:
@@ -20,7 +20,7 @@ on:
   workflow_dispatch:
     inputs:
       aab_recipient:
-        description: Public age recipient for the unsigned AAB (not the private key)
+        description: Public age recipient for the signed AAB (not the private key)
         type: string
         required: true
 
@@ -65,17 +65,17 @@ jobs:
         id: transport
         env:
           MANUAL_RECIPIENT: ${{ inputs.aab_recipient }}
-          AUTOMATIC_RECIPIENT: ${{ vars.ANDROID_INTERNAL_AAB_RECIPIENT }}
+          BUILD_RECIPIENT: ${{ vars.ANDROID_INTERNAL_AAB_RECIPIENT }}
         run: |
-          recipient="$AUTOMATIC_RECIPIENT"
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
-            recipient="$MANUAL_RECIPIENT"
-          fi
-          if [[ ! "$recipient" =~ ^age1[0-9a-z]+$ ]]; then
-            echo "::error::Provide a native age public recipient for the encrypted bundle."
+          if [[ ! "$BUILD_RECIPIENT" =~ ^age1[0-9a-z]+$ ]]; then
+            echo "::error::Configure ANDROID_INTERNAL_AAB_RECIPIENT for the protected signer."
             exit 1
           fi
-          echo "recipient=$recipient" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && ! "$MANUAL_RECIPIENT" =~ ^age1[0-9a-z]+$ ]]; then
+            echo "::error::Provide a native age public recipient for the signed bundle."
+            exit 1
+          fi
+          echo "recipient=$BUILD_RECIPIENT" >> "$GITHUB_OUTPUT"
           bash scripts/play-artifact.sh install
       - name: Assign this run's version
         id: version
@@ -128,7 +128,8 @@ jobs:
           retention-days: 7
 
   internal:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master' && vars.ANDROID_INTERNAL_AUTO_UPLOAD == 'true'
+    name: Sign Android bundle
+    if: github.ref == 'refs/heads/master' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && vars.ANDROID_INTERNAL_AUTO_UPLOAD == 'true'))
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 50
@@ -137,7 +138,7 @@ jobs:
       contents: read
       actions: read
     concurrency:
-      group: stockbot-play-internal
+      group: stockbot-play-internal-${{ github.event_name }}
       # Keep late arrivals from evicting a newer completed build already waiting.
       queue: max
     steps:
@@ -145,6 +146,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Skip superseded snapshots before waiting on CI
+        if: github.event_name == 'push'
         id: before_ci
         run: |
           git fetch --no-tags origin +refs/heads/master:refs/remotes/origin/master
@@ -167,15 +169,15 @@ jobs:
           echo "::error::The matching master Release has not completed successfully."
           exit 1
       - name: Install verified artifact decryption tool
-        if: steps.before_ci.outputs.current == 'true'
+        if: github.event_name == 'workflow_dispatch' || steps.before_ci.outputs.current == 'true'
         run: bash android-shell/scripts/play-artifact.sh install
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        if: steps.before_ci.outputs.current == 'true'
+        if: github.event_name == 'workflow_dispatch' || steps.before_ci.outputs.current == 'true'
         with:
           name: stockbot-encrypted-${{ needs.build.outputs.version_code }}
           path: ${{ runner.temp }}/stockbot-release
       - name: Decrypt, sign, and verify on an isolated runner
-        if: steps.before_ci.outputs.current == 'true'
+        if: github.event_name == 'workflow_dispatch' || steps.before_ci.outputs.current == 'true'
         env:
           PLAY_AAB_AGE_IDENTITY: ${{ secrets.PLAY_AAB_AGE_IDENTITY }}
           EXPECTED_PAYLOAD_SHA256: ${{ needs.build.outputs.payload_sha256 }}
@@ -205,6 +207,23 @@ jobs:
             -keypass:env PLAY_UPLOAD_KEY_PASSWORD -signedjar "$tmp/stockbot.aab" \
             "$tmp/stockbot-unsigned.aab" "$PLAY_UPLOAD_KEY_ALIAS"
           java android-shell/scripts/VerifyUploadSignature.java "$tmp/stockbot.aab" "$PLAY_UPLOAD_CERT_SHA256"
+      - name: Encrypt signed bundle for manual delivery
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          MANUAL_RECIPIENT: ${{ inputs.aab_recipient }}
+        run: |
+          aab="$RUNNER_TEMP/stockbot-release/stockbot.aab"
+          sha256="$(sha256sum "$aab" | cut -d' ' -f1)"
+          echo "Signed bundle SHA-256: $sha256" >> "$GITHUB_STEP_SUMMARY"
+          bash android-shell/scripts/play-artifact.sh encrypt "$MANUAL_RECIPIENT" "$aab"
+          rm -f -- "$aab"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: stockbot-signed-encrypted-${{ needs.build.outputs.version_code }}
+          path: ${{ runner.temp }}/stockbot-release/stockbot.aab.age
+          if-no-files-found: error
+          retention-days: 7
       - name: Skip superseded Android sources before upload
         id: freshness
         if: steps.before_ci.outputs.current == 'true'
@@ -212,7 +231,7 @@ jobs:
           git fetch --no-tags origin +refs/heads/master:refs/remotes/origin/master
           python3 android-shell/scripts/play_release.py freshness "$GITHUB_SHA" refs/remotes/origin/master >> "$GITHUB_OUTPUT"
       - name: Publish to invite-only Internal testing
-        if: steps.freshness.outputs.current == 'true' && vars.ANDROID_INTERNAL_AUTO_UPLOAD == 'true'
+        if: github.event_name == 'push' && steps.freshness.outputs.current == 'true' && vars.ANDROID_INTERNAL_AUTO_UPLOAD == 'true'
         uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_INTERNAL_SERVICE_ACCOUNT_JSON }}
