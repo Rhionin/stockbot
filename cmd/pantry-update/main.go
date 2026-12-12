@@ -11,5 +11,5 @@ import (
 )
 
 func main() {
-	os.Exit(update.CLI(os.Args[1:], os.Stdout, os.Stderr, time.Now))
+	os.Exit(update.CLI(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, time.Now))
 }

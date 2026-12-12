@@ -1345,8 +1345,23 @@ trigger_digest() {
 # this update will actually run (profiles included). `docker compose config`
 # is YAML; python3 is not required.
 compose_service_images() {
-  local config svc image
+  local config bin out
   config=$("${compose[@]}" config) || return 1
+  bin=$(pantry_update_bin)
+  if [[ -x "$bin" ]]; then
+    # Captured first so a failing run never prints a partial list before the
+    # shell copy prints the whole one.
+    if out=$(printf '%s\n' "$config" | "$bin" compose-images); then
+      [[ -n "$out" ]] && printf '%s\n' "$out"
+      return 0
+    fi
+    echo "pantry update: the Go updater could not list compose images; using the shell copy" >&2
+  fi
+  compose_service_images_shell "$config"
+}
+
+compose_service_images_shell() {
+  local config="$1" svc image
   while IFS=$'\t' read -r svc image; do
     [[ -z "$svc" ]] && continue
     image=${image#\"}
@@ -1542,6 +1557,21 @@ image_revision() {
 # digest_was_rejected SERVICE DIGEST is true when that pair was recorded.
 # A legacy line with only the digest still matches.
 digest_was_rejected() {
+  local svc="$1" digest="$2" bin rc=0
+  [[ -n "$digest" ]] || return 1
+  bin=$(pantry_update_bin)
+  if [[ -x "$bin" ]]; then
+    "$bin" rejected-check "-dir=$PANTRY_DIR" "-service=$svc" "-digest=$digest" || rc=$?
+    case "$rc" in
+      0) return 0 ;;
+      3) return 1 ;;
+    esac
+    echo "pantry update: the Go updater could not read the rejected digests; using the shell copy" >&2
+  fi
+  digest_was_rejected_shell "$svc" "$digest"
+}
+
+digest_was_rejected_shell() {
   local svc="$1" digest="$2" file="$PANTRY_DIR/.update-rejected-digest" line got_svc got_digest
   [[ -n "$digest" && -f "$file" ]] || return 1
   while IFS= read -r line || [[ -n "$line" ]]; do
@@ -1558,11 +1588,23 @@ digest_was_rejected() {
 }
 
 remember_rejected_digest() {
-  local svc="$1" digest="$2" file="$PANTRY_DIR/.update-rejected-digest"
+  local svc="$1" digest="$2" bin
   if [[ -z "$svc" || -z "$digest" ]]; then
     return 0
   fi
-  if digest_was_rejected "$svc" "$digest"; then
+  bin=$(pantry_update_bin)
+  if [[ -x "$bin" ]]; then
+    if "$bin" rejected-add "-dir=$PANTRY_DIR" "-service=$svc" "-digest=$digest"; then
+      return 0
+    fi
+    echo "pantry update: the Go updater could not record the rejected digest; using the shell copy" >&2
+  fi
+  remember_rejected_digest_shell "$svc" "$digest"
+}
+
+remember_rejected_digest_shell() {
+  local svc="$1" digest="$2" file="$PANTRY_DIR/.update-rejected-digest"
+  if digest_was_rejected_shell "$svc" "$digest"; then
     return 0
   fi
   if [[ ! -f "$file" ]]; then
@@ -1646,12 +1688,24 @@ record_changed_rejections() {
 # so deleting a line in .update-rejected-digest warns again the next time
 # that digest is skipped.
 prune_skip_warnings() {
+  local bin
+  [[ -f "$PANTRY_DIR/.update-skip-warned" ]] || return 0
+  bin=$(pantry_update_bin)
+  if [[ -x "$bin" ]]; then
+    if "$bin" skip-prune "-dir=$PANTRY_DIR"; then
+      return 0
+    fi
+    echo "pantry update: the Go updater could not prune skip warnings; using the shell copy" >&2
+  fi
+  prune_skip_warnings_shell
+}
+
+prune_skip_warnings_shell() {
   local mark="$PANTRY_DIR/.update-skip-warned" tmp svc digest
-  [[ -f "$mark" ]] || return 0
   tmp=$(mktemp) || return 0
   while IFS=$'\t' read -r svc digest || [[ -n "${svc:-}" ]]; do
     [[ -z "${svc:-}" || -z "${digest:-}" ]] && continue
-    if digest_was_rejected "$svc" "$digest"; then
+    if digest_was_rejected_shell "$svc" "$digest"; then
       printf '%s\t%s\n' "$svc" "$digest"
     fi
   done < "$mark" > "$tmp"
@@ -1661,6 +1715,18 @@ prune_skip_warnings() {
 # note_skipped_digest warns the first time a digest is skipped. Later
 # minutes keep the one-line skip. <4> is a syslog warning for journald.
 note_skipped_digest() {
+  local svc="$1" digest="$2" bin
+  bin=$(pantry_update_bin)
+  if [[ -x "$bin" ]]; then
+    if "$bin" skip-note "-dir=$PANTRY_DIR" "-service=$svc" "-digest=$digest"; then
+      return 0
+    fi
+    echo "pantry update: the Go updater could not note the skipped digest; using the shell copy" >&2
+  fi
+  note_skipped_digest_shell "$svc" "$digest"
+}
+
+note_skipped_digest_shell() {
   local svc="$1" digest="$2" mark="$PANTRY_DIR/.update-skip-warned" line
   if [[ -f "$mark" ]]; then
     while IFS= read -r line; do
