@@ -217,6 +217,7 @@ jobs:
           python3 scripts/check_workflow_path_filters.py
           python3 scripts/check_workflow_path_filters_test.py
           python3 scripts/ci_areas_test.py
+          python3 scripts/foreman_janitor_test.py
           python3 scripts/validate_e2e_image.py
           python3 scripts/validate_e2e_image_test.py
 

@@ -1,0 +1,56 @@
+# The foreman loop
+
+Labels move work between agents running in GitHub Actions. No agent polls; each label event starts the next job.
+
+## Roles
+
+| Role | Workflow | Does |
+| --- | --- | --- |
+| Builder | `claude-build.yml` (mode build) | Builds a `foreman:building` issue, opens a PR, waits for CI, labels the PR `foreman:review`. |
+| Reviewer | `claude-review.yml` (`foreman-review`) | Reviews a `foreman:review` PR against its issue and `AGENTS.md`. Squash-merges it or labels it `foreman:changes`. |
+| Fixer | `claude-build.yml` (mode fix) | Fixes the reviewer's findings on the same branch, then labels the PR `foreman:review` again. |
+| Janitor | `foreman-janitor.yml` | Hourly, no Claude tokens: re-dispatches hand-offs whose label event didn't start a job. |
+
+Only the reviewer merges, or a session the owner authorized after a positive review.
+
+## Labels
+
+| Label | On | Meaning |
+| --- | --- | --- |
+| `foreman:building` | issue (or PR being fixed) | A builder is working on it or should be. |
+| `foreman:review` | PR | CI is green; the reviewer should look. The label must be newly added to start a job. |
+| `foreman:changes` | PR | The reviewer asked for changes; a fixer should start. After 3 change requests the reviewer uses `foreman:blocked`. |
+| `foreman:blocked` | issue or PR | Needs a person. Every agent and the janitor leave it alone. |
+| `foreman:opus` | issue | Build with Opus instead of Sonnet. |
+| `claude:re-review` | PR | Run the comment-only generic review again. Remove and re-add it to repeat. |
+
+## Models
+
+- Builder: Sonnet; Opus when the issue has `foreman:opus` (or "Run workflow" with `opus` ticked).
+- Fixer: Sonnet.
+- Reviewer: Opus.
+- Generic review (`review` job): comment-only, for PRs outside the loop (not opened by `claude[bot]`, no `foreman:` labels). It runs when a PR is opened, reopened or marked ready, and on `claude:re-review`, not on every push.
+
+## Handing work to the loop
+
+- Issue: comment a `**[foreman]**` build note (which part to build, which other builders are active, which shared files to keep edits small in), then label it `foreman:building`. Keep at most 3 builders active.
+- PR: once CI is green, label it `foreman:review`.
+
+## The janitor
+
+Each hour it looks at open items labelled `foreman:review`, `foreman:changes` or `foreman:building` and dispatches the matching workflow when:
+
+- the label is older than 20 minutes, and
+- no run for that item is active, and
+- no run started after the label (for a stalled builder: none in the last 3 hours).
+
+It never lets active builders exceed 3 (reviewers don't count), skips drafts and `foreman:blocked` items, and comments `**[janitor]**` on each dispatch. After two dispatches in 24 hours it swaps the label for `foreman:blocked` and leaves a comment for a person.
+
+Pause it by setting the repo variable `FOREMAN_JANITOR` to `off`. "Run workflow" with `dry_run` logs decisions without acting.
+
+## Security rules
+
+- The reviewer won't merge PRs touching `.github/workflows/`, secrets or deploy credentials; those need a person.
+- Builders can't edit workflows.
+- `GITHUB_TOKEN` stays read-only in Claude jobs; Claude acts through the Claude GitHub App token.
+- The janitor never checks out PR code and never runs Claude.
