@@ -25,7 +25,7 @@ const provider = (overrides: Partial<ProviderInfo>): ProviderInfo => ({
 type PanelProps = {
   canConnect?: boolean;
   connectNoticeCtx?: { store: string; storePossessive: string };
-  hideAdminNotice?: boolean;
+  connectionShownInSection?: boolean;
 };
 
 const renderPanel = (
@@ -79,9 +79,18 @@ describe('ProviderPanel', () => {
     renderPanel([provider({ connectionState: 'disconnected' })], () => undefined, {
       canConnect: false,
       connectNoticeCtx: ctx,
-      hideAdminNotice: true,
+      connectionShownInSection: true,
     });
     expect(screen.queryByText(krogerAppAskAdminConnect(ctx))).not.toBeInTheDocument();
+  });
+
+  it('keeps the state badge but hides Connect and Reconnect while the Needs attention section shows the problem', () => {
+    const { rerender } = renderPanel([provider({ connectionState: 'disconnected' })], () => undefined, { connectionShownInSection: true });
+    expect(screen.getByText('Disconnected')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Connect' })).not.toBeInTheDocument();
+    rerender(<ProviderPanel providers={[provider({ connectionState: 'reauth_required' })]} onChanged={() => undefined} connectionShownInSection />);
+    expect(screen.getByText('Reconnect required')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reconnect' })).not.toBeInTheDocument();
   });
 
   it('explains an expired connection and offers Reconnect', () => {

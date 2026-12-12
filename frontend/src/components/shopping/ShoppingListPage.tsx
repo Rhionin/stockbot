@@ -511,7 +511,7 @@ export const ShoppingListPage = () => {
         onChanged={() => void loadShoppingList()}
         canConnect={storeCanConnect}
         connectNoticeCtx={connectNoticeCtx}
-        hideAdminNotice={attentionNamesConnection}
+        connectionShownInSection={attentionNamesConnection}
       />
       <NeedsAttentionSection
         status={listStatus}

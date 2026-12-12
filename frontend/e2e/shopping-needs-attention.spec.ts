@@ -126,6 +126,8 @@ test('owner sees one heading, the item names and a Connect button', async ({ pag
   const section = page.getByRole('region', { name: 'Needs attention (2)' })
   await expect(section.getByRole('listitem')).toHaveText(['Milk', 'Oats'])
   await expect(section.getByRole('button', { name: 'Connect your Kroger account' })).toBeVisible()
+  // The store panel's own Connect stays out of the way while the section shows the problem.
+  await expect(page.getByRole('button', { name: /connect/i })).toHaveCount(1)
 })
 
 test('owner sees Reconnect when the login expired', async ({ page }) => {
@@ -133,6 +135,7 @@ test('owner sees Reconnect when the login expired', async ({ page }) => {
   await page.goto('/shopping')
   await expect(page.getByText("2 items can't be sent until your Kroger account is reconnected.")).toBeVisible()
   await expect(page.getByRole('region', { name: 'Needs attention (2)' }).getByRole('button', { name: 'Reconnect Kroger' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /connect/i })).toHaveCount(1)
 })
 
 test('member is told to ask a household admin, once, with no Connect button in the section', async ({ page }) => {
@@ -176,5 +179,9 @@ test('at 390px the section stacks with 44px actions and no horizontal scroll', a
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   expect(overflow).toBeLessThanOrEqual(0)
   const sectionBox = await page.getByRole('region', { name: 'Needs attention (2)' }).boundingBox()
+  const sentenceBox = await page.getByText("2 items can't be sent until your Kroger account is connected.").boundingBox()
+  const nameBox = await page.getByRole('region', { name: 'Needs attention (2)' }).getByRole('listitem').first().boundingBox()
+  expect(nameBox?.y ?? 0).toBeLessThan(sentenceBox?.y ?? 0)
+  expect(sentenceBox?.y ?? 0).toBeLessThan(box?.y ?? 0)
   expect((sectionBox?.x ?? 0) + (sectionBox?.width ?? 0)).toBeLessThanOrEqual(390)
 })

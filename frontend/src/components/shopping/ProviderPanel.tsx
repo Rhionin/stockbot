@@ -16,8 +16,8 @@ export interface ProviderPanelProps {
   onChanged: () => void;
   canConnect?: boolean;
   connectNoticeCtx?: StoreNameContext;
-  /** The Needs attention section already says who to ask, so the panel stays quiet. */
-  hideAdminNotice?: boolean;
+  /** The Needs attention section already shows the connection problem and its fix, so the panel keeps only its badge. */
+  connectionShownInSection?: boolean;
 }
 
 const stateLabel: Record<ProviderInfo['connectionState'], string> = {
@@ -32,7 +32,7 @@ export const ProviderPanel = ({
   onChanged,
   canConnect = true,
   connectNoticeCtx,
-  hideAdminNotice = false,
+  connectionShownInSection = false,
 }: ProviderPanelProps) => {
   const [pending, setPending] = useState('');
   const [error, setError] = useState('');
@@ -77,7 +77,7 @@ export const ProviderPanel = ({
           pending={pending}
           canConnect={canConnect}
           connectNoticeCtx={noticeCtx}
-          hideAdminNotice={hideAdminNotice}
+          connectionShownInSection={connectionShownInSection}
           onConnect={() => void connect(provider)}
           onResetLedger={() => void resetLedger(provider)}
         />
@@ -92,14 +92,14 @@ const ProviderRow = ({
   pending,
   canConnect,
   connectNoticeCtx,
-  hideAdminNotice,
+  connectionShownInSection,
   onConnect,
   onResetLedger,
 }: {
   provider: ProviderInfo;
   pending: string;
   canConnect: boolean;
-  hideAdminNotice: boolean;
+  connectionShownInSection: boolean;
   connectNoticeCtx: StoreNameContext;
   onConnect: () => void;
   onResetLedger: () => void;
@@ -107,7 +107,7 @@ const ProviderRow = ({
   const busy = pending === provider.id || pending === `${provider.id}-ledger`;
   const showConnect = provider.credentialsConfigured && provider.connectionState === 'disconnected';
   const showReconnect = provider.credentialsConfigured && provider.connectionState === 'reauth_required';
-  const adminConnectNotice = !hideAdminNotice && !canConnect && (showConnect || showReconnect)
+  const adminConnectNotice = !connectionShownInSection && !canConnect && (showConnect || showReconnect)
     ? (showReconnect ? askAdminReconnect(connectNoticeCtx) : krogerAppAskAdminConnect(connectNoticeCtx))
     : '';
 
@@ -122,12 +122,12 @@ const ProviderRow = ({
           )}
         </Group>
         <Group gap="xs">
-          {canConnect && showConnect && (
+          {!connectionShownInSection && canConnect && showConnect && (
             <Button size="xs" loading={busy} onPress={onConnect}>
               Connect
             </Button>
           )}
-          {canConnect && showReconnect && (
+          {!connectionShownInSection && canConnect && showReconnect && (
             <Button size="xs" loading={busy} onPress={onConnect}>
               Reconnect
             </Button>
