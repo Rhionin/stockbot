@@ -1,6 +1,6 @@
 # Android push notifications through FCM: plan
 
-- Status: Firebase setup (Part A) done by grokbot, except installing the server key on the Pi. Parts B–D not started.
+- Status: Part A is done. grokbot did the Firebase setup, and the Network Engineer agent installed the server key on the Pi. Parts B–D are not started.
 - Date: 2026-12-08, setup record added 2026-12-11
 - Asked for by: CJ
 - Builds on: [ADR-006](adr-006-android-webview-host.md) (the APK is a WebView host for the web app)
@@ -99,10 +99,10 @@ grokbot reported these results on 2026-12-11; CJ passed them on. It didn't fill 
 - Android app: registered with package `app.stockbot`
 - Project number (sender ID): not reported. It's in `google-services.json` (`project_info.project_number`), so the build doesn't need it separately.
 - Android app ID: not reported. Also in `google-services.json` (`client[].client_info.mobilesdk_app_id`).
-- Service account email: not reported. It's the `client_email` inside the key.
+- Service account email: `stockbot-push@stockbot-fcm.iam.gserviceaccount.com`. The Network Engineer agent read it from the key on 2026-12-11.
 - `google-services.json`: stored as the GitHub Actions secret `ANDROID_GOOGLE_SERVICES_JSON_B64`, as A4 asked. Part C's workflow step reads this name.
-- Server key: in CJ's 1Password. Not on the Pi yet.
-- Left for CJ: put the key in `${PANTRY_DIR}/.env` on the Pi as `FCM_SERVICE_ACCOUNT_B64`, then restart the server. The Network Engineer agent will ask CJ before it touches the Pi. Until then, FCM saves get the "not set up on this pantry" message, which is expected.
+- Server key: in CJ's 1Password, and **installed on the Pi** on 2026-12-11 (with CJ's approval) as `FCM_SERVICE_ACCOUNT_B64` in `/opt/pantry/.env`. There's one line for it, the file is still `root:root 600`, and the key decodes to project `stockbot-fcm`. The old `.env` is backed up at `/opt/pantry/.env.bak-fcm`; delete that once push works. No containers were restarted.
+- What the implementation PR has to do for the key to take effect: add `FCM_SERVICE_ACCOUNT_B64: ${FCM_SERVICE_ACCOUNT_B64:-}` to the server service in `deploy/docker-compose.yml`, and add `FCM_SERVICE_ACCOUNT_B64=` to `deploy/.env.example`. The Pi's setup script adds a key only when it's missing, so it won't overwrite the installed value. After the deploy, the Network Engineer agent checks the startup log for the line saying FCM is configured. To roll back, delete the line from `.env` and recreate the server container.
 - Migration number: `034` was still free on 2026-12-11. Master's last migration is `033_device_diagnostics.sql`, and no open PR or other branch adds `034` or higher. Check again just before Part B is committed, and take the next free number if `034` is gone.
 
 ---
@@ -292,7 +292,7 @@ The existing `PushSubscribeResult` reasons stay. Map the shell's replies onto th
 2. **Parts B, C and D in one PR** (CJ prefers batched PRs for this migration). It's safe to merge before Part A finishes:
    - With no FCM key on the server, FCM saves get the "not set up" message.
    - With no `google-services.json` in CI, the APK builds with `push: 'none'`.
-3. **CJ installs the key** on the Pi, the server restarts, and CJ sideloads the new APK from the `stockbot-apk` artifact.
+3. **Deploy and install.** The key has been on the Pi since 2026-12-11. The PR's normal deploy recreates the container with the new compose passthrough, and the server picks the key up then. CJ then sideloads the new APK from the `stockbot-apk` artifact.
 
 ## End-to-end check (on the phone)
 
