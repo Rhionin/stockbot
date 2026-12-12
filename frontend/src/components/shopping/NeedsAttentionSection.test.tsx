@@ -262,13 +262,17 @@ describe('Needs attention section', () => {
     expect(before(sentence, answer)).toBe(true);
   });
 
-  it('lists the item names before the connection sentence and its action', () => {
-    renderSection(statusOf([line('a', 'Oats', attention('not_connected', connectFix(true)))]));
-    const name = screen.getByText('Oats');
+  it('leads a connection block with its heading and action, then lists the item names', () => {
+    const follows = (first: HTMLElement, second: HTMLElement) =>
+      Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const { unmount } = renderSection(statusOf([line('a', 'Oats', attention('not_connected', connectFix(true)))]));
     const heading = screen.getByText("1 item can't be sent until your Kroger account is connected.");
-    const button = screen.getByRole('button', { name: 'Connect your Kroger account' });
-    expect(Boolean(name.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
-    expect(Boolean(heading.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+    expect(follows(heading, screen.getByRole('button', { name: 'Connect your Kroger account' }))).toBe(true);
+    expect(follows(screen.getByRole('button', { name: 'Connect your Kroger account' }), screen.getByText('Oats'))).toBe(true);
+    unmount();
+    renderSection(statusOf([line('a', 'Oats', attention('not_connected', connectFix(false)))]));
+    expect(follows(screen.getByText("1 item can't be sent until your Kroger account is connected."), screen.getByText(krogerAppAskAdminConnect(ctx)))).toBe(true);
+    expect(follows(screen.getByText(krogerAppAskAdminConnect(ctx)), screen.getByText('Oats'))).toBe(true);
   });
 
   it('puts stuck problems ahead of the connection group', () => {

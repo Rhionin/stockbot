@@ -148,6 +148,45 @@ export const NeedsAttentionSection = ({ status, storeCtx, onChanged }: NeedsAtte
       : block.sentence;
     const [only] = block.rows;
     const connectionError = errors[block.id];
+    // A shared connection fix leads with its heading and action; a row's name leads its own sentence.
+    const connection = block.kind === 'connection';
+    const names = (
+      <ul className="needs-attention-names">
+        {block.rows.map((row) => (
+          <li key={row.key}>
+            <span className="needs-attention-name">{displayName(row)}</span>
+            {block.kind !== 'answer' && row.attention.stuck && (
+              <Text size="xs" fw={600} c="red">{STUCK_ROW_LABEL}</Text>
+            )}
+            {row.attention.reason === 'not_planned' && row.attention.fix.target.groupId !== null && (
+              <Anchor
+                size="sm"
+                to={`/groups/${row.attention.fix.target.groupId}`}
+                aria-label={`${groupGoalCopy.openGroupSettings} ${displayName(row)}`}
+              >
+                {groupGoalCopy.openGroupSettings}
+              </Anchor>
+            )}
+          </li>
+        ))}
+      </ul>
+    );
+    const text = (
+      <Stack gap="xs" webHook="needs-attention-text">
+        <Text fw={600} size="sm">
+          {block.kind !== 'answer' && block.stuck > 0 ? withStuckSuffix(headline, block.stuck) : headline}
+        </Text>
+      </Stack>
+    );
+    const fix = (
+      <Stack gap="xs" webHook="needs-attention-fix">
+        {block.kind === 'connection' && renderConnectionAction(block)}
+        {block.kind === 'connection' && connectionError !== undefined && (
+          <Text size="sm" c="red" role="alert">{connectionError}</Text>
+        )}
+        {block.kind === 'answer' && only !== undefined && renderAnswer(only)}
+      </Stack>
+    );
     return (
       <div
         key={block.id}
@@ -160,37 +199,7 @@ export const NeedsAttentionSection = ({ status, storeCtx, onChanged }: NeedsAtte
             <Text size="sm" fw={600} c="red">{STUCK_ROW_LABEL}</Text>
           </div>
         )}
-        <ul className="needs-attention-names">
-          {block.rows.map((row) => (
-            <li key={row.key}>
-              <span className="needs-attention-name">{displayName(row)}</span>
-              {block.kind !== 'answer' && row.attention.stuck && (
-                <Text size="xs" fw={600} c="red">{STUCK_ROW_LABEL}</Text>
-              )}
-              {row.attention.reason === 'not_planned' && row.attention.fix.target.groupId !== null && (
-                <Anchor
-                  size="sm"
-                  to={`/groups/${row.attention.fix.target.groupId}`}
-                  aria-label={`${groupGoalCopy.openGroupSettings} ${displayName(row)}`}
-                >
-                  {groupGoalCopy.openGroupSettings}
-                </Anchor>
-              )}
-            </li>
-          ))}
-        </ul>
-        <Stack gap="xs" webHook="needs-attention-text">
-          <Text fw={600} size="sm">
-            {block.kind !== 'answer' && block.stuck > 0 ? withStuckSuffix(headline, block.stuck) : headline}
-          </Text>
-        </Stack>
-        <Stack gap="xs" webHook="needs-attention-fix">
-          {block.kind === 'connection' && renderConnectionAction(block)}
-          {block.kind === 'connection' && connectionError !== undefined && (
-            <Text size="sm" c="red" role="alert">{connectionError}</Text>
-          )}
-          {block.kind === 'answer' && only !== undefined && renderAnswer(only)}
-        </Stack>
+        {connection ? <>{text}{fix}{names}</> : <>{names}{text}{fix}</>}
       </div>
     );
   };

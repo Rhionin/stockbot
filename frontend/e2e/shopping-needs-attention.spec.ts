@@ -181,7 +181,7 @@ test('at 390px the section stacks with 44px actions and no horizontal scroll', a
   const sectionBox = await page.getByRole('region', { name: 'Needs attention (2)' }).boundingBox()
   const sentenceBox = await page.getByText("2 items can't be sent until your Kroger account is connected.").boundingBox()
   const nameBox = await page.getByRole('region', { name: 'Needs attention (2)' }).getByRole('listitem').first().boundingBox()
-  expect(nameBox?.y ?? 0).toBeLessThan(sentenceBox?.y ?? 0)
   expect(sentenceBox?.y ?? 0).toBeLessThan(box?.y ?? 0)
+  expect(box?.y ?? 0).toBeLessThan(nameBox?.y ?? 0)
   expect((sectionBox?.x ?? 0) + (sectionBox?.width ?? 0)).toBeLessThanOrEqual(390)
 })
