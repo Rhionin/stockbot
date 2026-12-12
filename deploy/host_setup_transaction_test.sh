@@ -141,6 +141,14 @@ done
 
 HOST_SETUP_ALLOWED_CHANGED=(
   cmd/server/public_compose_test.go
+  # The Go updater ships in the host bundle and is built by the Dockerfile (#865).
+  Dockerfile
+  deploy/build-host-bundle.sh
+  cmd/pantry-update/main.go
+  internal/update/cli.go
+  internal/update/cli_test.go
+  internal/update/status.go
+  internal/update/wrapper_contract_test.go
   deploy/systemd/pantry-update.sh
   deploy/systemd/pantry-backup.sh
   deploy/backup/pantry-backup_test.sh
