@@ -48,9 +48,9 @@ try {
     const art = sized(job.svg, job.inner ?? job.px)
     const filter = job.mono ? 'filter:url(#white);' : ''
     await page.setContent(
-      `<body style="margin:0;background:${job.background ?? 'transparent'};width:${job.px}px;height:${job.px}px;display:flex;align-items:center;justify-content:center">${whiteSilhouette}<div style="${filter}line-height:0">${art}</div></body>`,
+      `<body style="margin:0;background:transparent;width:${job.px}px;height:${job.px}px;display:flex;align-items:center;justify-content:center">${whiteSilhouette}<div style="${filter}line-height:0">${art}</div></body>`,
     )
-    writeFileSync(join(root, job.out), await page.screenshot({ omitBackground: !job.background }))
+    writeFileSync(join(root, job.out), await page.screenshot({ omitBackground: true }))
     await page.close()
     console.log(`${job.out} ${job.px}x${job.px}`)
   }
