@@ -18,7 +18,7 @@ SIGNATURE = re.compile(r"^META-INF/(?:[^/]+\.(?:SF|RSA|DSA|EC)|SIG-[^/]+)$", re.
 
 def firebase_config(encoded):
     try:
-        data = base64.b64decode(encoded, validate=True)
+        data = base64.b64decode(encoded.replace("\r", "").replace("\n", ""), validate=True)
         cfg = json.loads(data)
         project = cfg["project_info"]
         clients = [
@@ -114,6 +114,16 @@ def verify_zip(bundle, signed=False):
             raise ValueError("Bundle is missing Firebase app resources.")
 
 
+def current_android_snapshot(candidate, tip):
+    result = subprocess.run([
+        "git", "diff", "--quiet", "--no-ext-diff", candidate, tip, "--",
+        "android-shell", "ui", "shared", "frontend/.nvmrc", ".github/workflows/android-release.yml",
+    ], check=False)
+    if result.returncode not in (0, 1):
+        raise ValueError("Could not compare the candidate with current master.")
+    return result.returncode == 0
+
+
 def verify_bundle(bundle, bundletool, code, version):
     verify_zip(bundle)
     args = ["java", "-jar", bundletool]
@@ -135,6 +145,9 @@ def main():
     verify.add_argument("code")
     verify.add_argument("version")
     sub.add_parser("version")
+    freshness = sub.add_parser("freshness")
+    freshness.add_argument("candidate")
+    freshness.add_argument("tip")
     opts = parser.parse_args()
     try:
         if opts.command == "firebase":
@@ -144,6 +157,8 @@ def main():
         elif opts.command == "version":
             code, name = version_for(os.getenv("GITHUB_RUN_NUMBER", ""), os.getenv("GITHUB_SHA", ""))
             print(f"code={code}\nname={name}")
+        elif opts.command == "freshness":
+            print(f"current={str(current_android_snapshot(opts.candidate, opts.tip)).lower()}")
         else:
             verify_bundle(opts.bundle, opts.bundletool, opts.code, opts.version)
     except (ValueError, OSError, KeyError, ET.ParseError, zipfile.BadZipFile, subprocess.CalledProcessError) as e:

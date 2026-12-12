@@ -1,6 +1,12 @@
 import base64
 import io
 import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import textwrap
 import unittest
 import zipfile
 
@@ -39,6 +45,7 @@ class PlayReleaseTests(unittest.TestCase):
         }
         encoded = lambda: base64.b64encode(json.dumps(cfg).encode()).decode()
         self.assertEqual(json.loads(firebase_config(encoded())), cfg)
+        self.assertEqual(json.loads(firebase_config("\r\n".join(textwrap.wrap(encoded(), 76)))), cfg)
         cfg["client"][0]["client_info"]["android_client_info"]["package_name"] = "app.other"
         with self.assertRaises(ValueError):
             firebase_config(encoded())
@@ -92,3 +99,36 @@ class PlayReleaseTests(unittest.TestCase):
         self.assertEqual(version_for("2", sha), ("10002", "0.1.0+abcdef0"))
         with self.assertRaises(ValueError):
             version_for("2", "master")
+
+    def test_current_source_is_eligible_when_builds_finish_out_of_order(self):
+        script = Path(__file__).with_name("play_release.py").resolve()
+        with tempfile.TemporaryDirectory() as tmp:
+            cwd = Path(tmp)
+            env = dict(os.environ, GIT_AUTHOR_NAME="Release Test", GIT_AUTHOR_EMAIL="test@example.invalid",
+                       GIT_COMMITTER_NAME="Release Test", GIT_COMMITTER_EMAIL="test@example.invalid")
+            def git(*args):
+                return subprocess.check_output(("git", *args), cwd=cwd, env=env, text=True).strip()
+
+            git("init", "-q")
+            android = cwd / "android-shell"
+            android.mkdir()
+            revisions = []
+            for source in ("released A", "slow B", "fast C"):
+                android.joinpath("app.txt").write_text(source)
+                git("add", ".")
+                git("commit", "-qm", source)
+                revisions.append(git("rev-parse", "HEAD"))
+            # A web-only commit after C must not keep the current Android build out.
+            cwd.joinpath("web.txt").write_text("unrelated")
+            git("add", ".")
+            git("commit", "-qm", "web-only change")
+            tip = git("rev-parse", "HEAD")
+            arrival_order = [revisions[0], revisions[2], revisions[1]]
+            eligible = []
+            for candidate in arrival_order:
+                output = subprocess.check_output(
+                    [sys.executable, script, "freshness", candidate, tip], cwd=cwd, text=True,
+                ).strip()
+                if output == "current=true":
+                    eligible.append(candidate)
+            self.assertEqual(eligible, [revisions[2]])
