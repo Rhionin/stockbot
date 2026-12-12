@@ -106,7 +106,7 @@ type Store struct {
 	runStoreColumn bool
 }
 
-// SetTripBoundary wires trip-advance list_line_changes from read-time plan (W3).
+// SetTripBoundary wires trip-advance list_line_changes from read-time plan (list replan).
 func (s *Store) SetTripBoundary(fn TripBoundaryFn) {
 	if s != nil {
 		s.tripBoundary = fn

@@ -58,17 +58,17 @@ func TestKrogerAppDisabledDeleteAndTestReject(t *testing.T) {
 	setupDir := t.TempDir()
 	db := openMigratedDB(t, filepath.Join(t.TempDir(), "kroger-disabled-del.db"))
 	svc := auth.NewService(db, setupDir)
-	site := stage1Site(t)
+	site := accountsSite(t)
 	registry := cart.NewRegistry()
 	if err := registry.Register(kroger.NewUnconfigured()); err != nil {
 		t.Fatal(err)
 	}
 	handler, _ := setupOnDB(t, db, nil,
-		WithStage1(svc, site),
+		WithAccounts(svc, site),
 		WithCartRegistry(registry, cart.NewLedger(db)),
 		WithProviderEnv(ProviderEnv{Disabled: true}),
 	)
-	caller := &stage1Caller{t: t, h: handler}
+	caller := &accountsCaller{t: t, h: handler}
 	if rec := caller.call(http.MethodGet, "/setup", nil, app.EntryPublic, nil); rec.Code != http.StatusOK {
 		t.Fatal(rec.Code)
 	}

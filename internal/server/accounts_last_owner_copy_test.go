@@ -30,14 +30,14 @@ func assertLastOwnerHTTP(t *testing.T, rec *httptest.ResponseRecorder, wantSente
 }
 
 func TestLastOwnerDemoteHouseholdAdminHTTP(t *testing.T) {
-	_, _, _, owner, house, userID := stage1Owner(t, "Demote Copy", "demote@pantry.test")
+	_, _, _, owner, house, userID := accountsOwner(t, "Demote Copy", "demote@pantry.test")
 	const want = "You're the only household admin. Make another member a household admin first."
 	rec := owner.authed(http.MethodPatch, "/api/households/"+house+"/members/"+userID, map[string]string{"role": "member"})
 	assertLastOwnerHTTP(t, rec, want)
 }
 
 func TestLastOwnerLeaveHouseholdAdminHTTP(t *testing.T) {
-	_, _, _, owner, house, userID := stage1Owner(t, "Leave Copy", "leave@pantry.test")
+	_, _, _, owner, house, userID := accountsOwner(t, "Leave Copy", "leave@pantry.test")
 	const want = "You're the only household admin, so you can't leave yet. Make another member a household admin first, or delete the household."
 	rec := owner.authed(http.MethodDelete, "/api/households/"+house+"/members/"+userID, nil)
 	assertLastOwnerHTTP(t, rec, want)
@@ -70,7 +70,7 @@ func TestLastOwnerLeaveHouseholdAdminHTTP(t *testing.T) {
 }
 
 func TestLastOwnerAccountDeleteHouseholdAdminHTTP(t *testing.T) {
-	_, _, _, owner, _, _ := stage1Owner(t, "Delete Copy", "delete@pantry.test")
+	_, _, _, owner, _, _ := accountsOwner(t, "Delete Copy", "delete@pantry.test")
 	const want = "You're the only household admin of Primary. Make another member a household admin or delete the household first."
 	rec := owner.authed(http.MethodDelete, "/api/me", map[string]string{"confirmation": "delete@pantry.test"})
 	assertLastOwnerHTTP(t, rec, want)

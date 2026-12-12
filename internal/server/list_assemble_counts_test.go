@@ -6,7 +6,7 @@ import (
 	"github.com/Rhionin/stockbot/internal/shopping"
 )
 
-func TestCountW3ShortNowStatusDistinctLineKeys(t *testing.T) {
+func TestCountReplanShortNowStatusDistinctLineKeys(t *testing.T) {
 	adj := 1
 	items := []ShoppingListStatusEntryResponse{{
 		ShoppingListEntryResponse: ShoppingListEntryResponse{
@@ -19,7 +19,7 @@ func TestCountW3ShortNowStatusDistinctLineKeys(t *testing.T) {
 		},
 		Name: "B",
 	}}
-	if n := countW3ShortNowStatus(items); n != 1 {
+	if n := countReplanShortNowStatus(items); n != 1 {
 		t.Fatalf("shortNow %d want 1", n)
 	}
 }

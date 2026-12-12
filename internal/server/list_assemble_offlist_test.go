@@ -68,7 +68,7 @@ func TestBatchOffListProductNamesHookFault(t *testing.T) {
 	}
 }
 
-func TestW3OffListNameLookupErrorHTTP(t *testing.T) {
+func TestReplanOffListNameLookupErrorHTTP(t *testing.T) {
 	handler, env := setupTestWithDB(t)
 	scope := primaryScope(t, env.DB)
 	hid := scope.HouseholdID()
@@ -95,7 +95,7 @@ func TestW3OffListNameLookupErrorHTTP(t *testing.T) {
 	}
 }
 
-func TestW3OffListProductNameLookupErrorHTTP(t *testing.T) {
+func TestReplanOffListProductNameLookupErrorHTTP(t *testing.T) {
 	handler, env := setupTestWithDB(t)
 	scope := primaryScope(t, env.DB)
 	hid := scope.HouseholdID()
@@ -126,8 +126,8 @@ func TestW3OffListProductNameLookupErrorHTTP(t *testing.T) {
 	}
 }
 
-// TestW3OffListProductNameLookupFailsFirstCallOnlyHTTP — N3e: a second lookup after buildOffList would mask first-call faults.
-func TestW3OffListProductNameLookupFailsFirstCallOnlyHTTP(t *testing.T) {
+// TestReplanOffListProductNameLookupFailsFirstCallOnlyHTTP — N3e: a second lookup after buildOffList would mask first-call faults.
+func TestReplanOffListProductNameLookupFailsFirstCallOnlyHTTP(t *testing.T) {
 	handler, env := setupTestWithDB(t)
 	registerProductionShapeKroger(env)
 	scope := primaryScope(t, env.DB)
@@ -172,8 +172,8 @@ func TestW3OffListProductNameLookupFailsFirstCallOnlyHTTP(t *testing.T) {
 	}
 }
 
-// TestW3OffListGroupNameLookupFailsFirstCallOnlyHTTP — N3c: a second lookup after buildOffList would mask first-call faults.
-func TestW3OffListGroupNameLookupFailsFirstCallOnlyHTTP(t *testing.T) {
+// TestReplanOffListGroupNameLookupFailsFirstCallOnlyHTTP — N3c: a second lookup after buildOffList would mask first-call faults.
+func TestReplanOffListGroupNameLookupFailsFirstCallOnlyHTTP(t *testing.T) {
 	handler, env := setupTestWithDB(t)
 	registerProductionShapeKroger(env)
 	scope := primaryScope(t, env.DB)

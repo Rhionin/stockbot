@@ -343,15 +343,15 @@ func reviewStack(t *testing.T) (http.Handler, *auth.Service, *sql.DB) {
 	db := openMigratedDB(t, filepath.Join(t.TempDir(), "pantry.db"))
 	setupDir := t.TempDir()
 	svc := auth.NewService(db, setupDir)
-	handler, _ := setupOnDB(t, db, nil, WithStage1(svc, stage1Site(t)))
-	if rec := stage1Do(handler, http.MethodGet, "/setup", "", nil, app.EntryPublic, ""); rec.Code != http.StatusOK {
+	handler, _ := setupOnDB(t, db, nil, WithAccounts(svc, accountsSite(t)))
+	if rec := accountsDo(handler, http.MethodGet, "/setup", "", nil, app.EntryPublic, ""); rec.Code != http.StatusOK {
 		t.Fatalf("setup page %d", rec.Code)
 	}
 	code, err := auth.ReadSetupCode(setupDir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rec := stage1Do(handler, http.MethodPost, "/setup", "", map[string]string{
+	if rec := accountsDo(handler, http.MethodPost, "/setup", "", map[string]string{
 		"setupCode": code, "name": "Owner Alpha", "email": "alpha@example.test", "password": "correct horse",
 	}, app.EntryPublic, ""); rec.Code != http.StatusOK {
 		t.Fatalf("setup %d %s", rec.Code, rec.Body.String())
@@ -374,7 +374,7 @@ func reviewLogin(t *testing.T, handler http.Handler, email, password string) str
 
 func reviewCall(t *testing.T, handler http.Handler, method, path, token string, body any) *httptest.ResponseRecorder {
 	t.Helper()
-	req := stage1Request(method, path, "", body, app.EntryPublic, "192.0.2.40:443")
+	req := accountsRequest(method, path, "", body, app.EntryPublic, "192.0.2.40:443")
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
@@ -386,7 +386,7 @@ func reviewCall(t *testing.T, handler http.Handler, method, path, token string, 
 
 func reviewOpenEvents(t *testing.T, handler http.Handler, token string) (*streamRecorder, <-chan struct{}) {
 	t.Helper()
-	req := stage1Request(http.MethodGet, "/api/events", "", nil, app.EntryPublic, "192.0.2.40:443")
+	req := accountsRequest(http.MethodGet, "/api/events", "", nil, app.EntryPublic, "192.0.2.40:443")
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("X-Stockbot-Client", "expo/1.2.3")
 	rec := newStreamRecorder()

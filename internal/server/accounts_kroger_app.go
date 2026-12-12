@@ -2,7 +2,7 @@ package server
 
 import "net/http"
 
-func (s *stage1) serveGetKrogerApp(w http.ResponseWriter, r *http.Request) {
+func (s *accounts) serveGetKrogerApp(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.account(w, r); !ok {
 		return
 	}
@@ -13,7 +13,7 @@ func (s *stage1) serveGetKrogerApp(w http.ResponseWriter, r *http.Request) {
 	HandleJSON(s.krogerApp.Get).ServeHTTP(w, r)
 }
 
-func (s *stage1) servePutKrogerApp(w http.ResponseWriter, r *http.Request) {
+func (s *accounts) servePutKrogerApp(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.account(w, r); !ok {
 		return
 	}
@@ -24,7 +24,7 @@ func (s *stage1) servePutKrogerApp(w http.ResponseWriter, r *http.Request) {
 	HandleJSON(s.krogerApp.Put).ServeHTTP(w, r)
 }
 
-func (s *stage1) serveDeleteKrogerApp(w http.ResponseWriter, r *http.Request) {
+func (s *accounts) serveDeleteKrogerApp(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.account(w, r); !ok {
 		return
 	}
@@ -35,7 +35,7 @@ func (s *stage1) serveDeleteKrogerApp(w http.ResponseWriter, r *http.Request) {
 	HandleJSON(s.krogerApp.Delete).ServeHTTP(w, r)
 }
 
-func (s *stage1) serveTestKrogerApp(w http.ResponseWriter, r *http.Request) {
+func (s *accounts) serveTestKrogerApp(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.account(w, r); !ok {
 		return
 	}

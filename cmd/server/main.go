@@ -238,7 +238,7 @@ func start(stop <-chan struct{}) error {
 	if err := group.NewGroups(sqlDB).Seed(context.Background(), primary); err != nil {
 		return fmt.Errorf("seed group suggestions: %w", err)
 	}
-	if err := server.ReplanAfterGroupGoals(context.Background(), sqlDB, time.Now()); err != nil {
+	if err := app.ReplanAfterGroupGoals(context.Background(), sqlDB, time.Now(), server.HouseholdListPlanner(sqlDB)); err != nil {
 		return fmt.Errorf("refresh lists after group goals: %w", err)
 	}
 
@@ -349,7 +349,7 @@ func start(stop <-chan struct{}) error {
 	if listenerOK {
 		opts = append(opts, server.WithScannerStatus(listener.Status))
 	}
-	opts = append(opts, server.WithReadDB(readDB), server.WithStage1(directory, site))
+	opts = append(opts, server.WithReadDB(readDB), server.WithAccounts(directory, site))
 	handler, scanQueue := server.NewHandler(catalog, lookupService, refresher, sqlDB, opts...)
 	directory.SetBarcodeLookup(func(ctx context.Context, householdID, scanID, barcode string) {
 		scope, err := tenant.New(householdID)

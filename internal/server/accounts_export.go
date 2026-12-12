@@ -33,7 +33,7 @@ type exportJobs struct {
 	building map[string]int
 }
 
-func (s *stage1) serveCreateExport(w http.ResponseWriter, r *http.Request) {
+func (s *accounts) serveCreateExport(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.ownerHousehold(w, r, "")
 	if !ok {
 		return
@@ -53,7 +53,7 @@ func (s *stage1) serveCreateExport(w http.ResponseWriter, r *http.Request) {
 	}{JobID: job.id, Status: "ready"})
 }
 
-func (s *stage1) serveExportStatus(w http.ResponseWriter, r *http.Request) {
+func (s *accounts) serveExportStatus(w http.ResponseWriter, r *http.Request) {
 	job, ok := s.exportForOwner(w, r)
 	if !ok {
 		return
@@ -73,7 +73,7 @@ func (s *stage1) serveExportStatus(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (s *stage1) serveExportZip(w http.ResponseWriter, r *http.Request) {
+func (s *accounts) serveExportZip(w http.ResponseWriter, r *http.Request) {
 	job, ok := s.exportForOwner(w, r)
 	if !ok {
 		return
@@ -84,7 +84,7 @@ func (s *stage1) serveExportZip(w http.ResponseWriter, r *http.Request) {
 	writeAttachment(w, "application/zip", "stockbot-export.zip", job.bundle.Zip)
 }
 
-func (s *stage1) serveExportJSON(w http.ResponseWriter, r *http.Request) {
+func (s *accounts) serveExportJSON(w http.ResponseWriter, r *http.Request) {
 	job, ok := s.exportForOwner(w, r)
 	if !ok {
 		return
@@ -95,7 +95,7 @@ func (s *stage1) serveExportJSON(w http.ResponseWriter, r *http.Request) {
 	writeAttachment(w, "application/json", "stockbot-export.json", job.bundle.JSON)
 }
 
-func (s *stage1) serveExportItems(w http.ResponseWriter, r *http.Request) {
+func (s *accounts) serveExportItems(w http.ResponseWriter, r *http.Request) {
 	job, ok := s.exportForOwner(w, r)
 	if !ok {
 		return
@@ -106,7 +106,7 @@ func (s *stage1) serveExportItems(w http.ResponseWriter, r *http.Request) {
 	writeAttachment(w, "text/csv; charset=utf-8", "items.csv", job.bundle.ItemsCSV)
 }
 
-func (s *stage1) serveExportShopping(w http.ResponseWriter, r *http.Request) {
+func (s *accounts) serveExportShopping(w http.ResponseWriter, r *http.Request) {
 	job, ok := s.exportForOwner(w, r)
 	if !ok {
 		return
@@ -117,7 +117,7 @@ func (s *stage1) serveExportShopping(w http.ResponseWriter, r *http.Request) {
 	writeAttachment(w, "text/csv; charset=utf-8", "shopping-list.csv", job.bundle.ShoppingCSV)
 }
 
-func (s *stage1) serveHouseholdExport(w http.ResponseWriter, r *http.Request) {
+func (s *accounts) serveHouseholdExport(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.ownerHousehold(w, r, r.PathValue("id"))
 	if !ok {
 		return
@@ -132,7 +132,7 @@ func (s *stage1) serveHouseholdExport(w http.ResponseWriter, r *http.Request) {
 	writeAttachment(w, "application/zip", "stockbot-export.zip", bundle.Zip)
 }
 
-func (s *stage1) ownerHousehold(w http.ResponseWriter, r *http.Request, householdID string) (auth.Principal, bool) {
+func (s *accounts) ownerHousehold(w http.ResponseWriter, r *http.Request, householdID string) (auth.Principal, bool) {
 	p, ok := s.account(w, r)
 	if !ok {
 		return auth.Principal{}, false
@@ -141,11 +141,11 @@ func (s *stage1) ownerHousehold(w http.ResponseWriter, r *http.Request, househol
 		householdID = p.HouseholdID
 	}
 	if householdID == "" {
-		writeStage1(w, r, &auth.Error{Code: auth.CodeValidation, Message: auth.SentenceValidation, Field: householdHeader})
+		writeAccounts(w, r, &auth.Error{Code: auth.CodeValidation, Message: auth.SentenceValidation, Field: householdHeader})
 		return auth.Principal{}, false
 	}
 	if err := s.svc.ExportAllowed(r.Context(), p.UserID, householdID); err != nil {
-		writeStage1(w, r, err)
+		writeAccounts(w, r, err)
 		return auth.Principal{}, false
 	}
 	p.HouseholdID = householdID
@@ -153,25 +153,25 @@ func (s *stage1) ownerHousehold(w http.ResponseWriter, r *http.Request, househol
 	return p, true
 }
 
-func (s *stage1) buildExport(w http.ResponseWriter, r *http.Request, householdID string) (export.Bundle, bool) {
+func (s *accounts) buildExport(w http.ResponseWriter, r *http.Request, householdID string) (export.Bundle, bool) {
 	bundle, err := export.Build(r.Context(), s.db(), householdID, s.svc.Now())
 	if err != nil {
 		if errors.Is(err, export.ErrNotFound) {
-			writeStage1(w, r, &auth.Error{Code: auth.CodeNotFound, Message: auth.SentenceNotFound})
+			writeAccounts(w, r, &auth.Error{Code: auth.CodeNotFound, Message: auth.SentenceNotFound})
 			return export.Bundle{}, false
 		}
-		writeStage1(w, r, err)
+		writeAccounts(w, r, err)
 		return export.Bundle{}, false
 	}
 	return bundle, true
 }
 
-func (s *stage1) beginExport(w http.ResponseWriter, r *http.Request, householdID string) bool {
+func (s *accounts) beginExport(w http.ResponseWriter, r *http.Request, householdID string) bool {
 	s.exports.mu.Lock()
 	defer s.exports.mu.Unlock()
 	s.sweepExportsLocked()
 	if s.exports.building[householdID] > 0 || s.exportCountLocked(householdID) >= maxHouseholdExports || s.exportCountLocked("") >= maxServerExports {
-		writeStage1(w, r, auth.AsError(auth.ErrBusy))
+		writeAccounts(w, r, auth.AsError(auth.ErrBusy))
 		return false
 	}
 	if s.exports.building == nil {
@@ -181,7 +181,7 @@ func (s *stage1) beginExport(w http.ResponseWriter, r *http.Request, householdID
 	return true
 }
 
-func (s *stage1) endExport(householdID string) {
+func (s *accounts) endExport(householdID string) {
 	s.exports.mu.Lock()
 	defer s.exports.mu.Unlock()
 	if s.exports.building[householdID] > 0 {
@@ -189,7 +189,7 @@ func (s *stage1) endExport(householdID string) {
 	}
 }
 
-func (s *stage1) exportCountLocked(householdID string) int {
+func (s *accounts) exportCountLocked(householdID string) int {
 	n := 0
 	for _, saved := range s.exports.jobs {
 		if householdID == "" || saved.householdID == householdID {
@@ -199,7 +199,7 @@ func (s *stage1) exportCountLocked(householdID string) int {
 	return n
 }
 
-func (s *stage1) sweepExportsLocked() {
+func (s *accounts) sweepExportsLocked() {
 	if s.exports.jobs == nil || s.svc == nil {
 		return
 	}
@@ -211,37 +211,37 @@ func (s *stage1) sweepExportsLocked() {
 	}
 }
 
-func (s *stage1) auditExport(w http.ResponseWriter, r *http.Request, householdID string) bool {
+func (s *accounts) auditExport(w http.ResponseWriter, r *http.Request, householdID string) bool {
 	p, ok := auth.PrincipalFrom(r.Context())
 	actor := ""
 	if ok {
 		actor = p.UserID
 	}
 	if err := s.svc.RecordExport(r.Context(), "account", actor, householdID); err != nil {
-		writeStage1(w, r, err)
+		writeAccounts(w, r, err)
 		return false
 	}
 	return true
 }
 
-func (s *stage1) exportForOwner(w http.ResponseWriter, r *http.Request) (*savedExport, bool) {
+func (s *accounts) exportForOwner(w http.ResponseWriter, r *http.Request) (*savedExport, bool) {
 	p, ok := s.account(w, r)
 	if !ok {
 		return nil, false
 	}
 	job, ok := s.lookupExport(r.PathValue("id"))
 	if !ok {
-		writeStage1(w, r, &auth.Error{Code: auth.CodeNotFound, Message: auth.SentenceNotFound})
+		writeAccounts(w, r, &auth.Error{Code: auth.CodeNotFound, Message: auth.SentenceNotFound})
 		return nil, false
 	}
 	if err := s.svc.ExportAllowed(r.Context(), p.UserID, job.householdID); err != nil {
-		writeStage1(w, r, err)
+		writeAccounts(w, r, err)
 		return nil, false
 	}
 	return job, true
 }
 
-func (s *stage1) saveExport(householdID string, bundle export.Bundle) *savedExport {
+func (s *accounts) saveExport(householdID string, bundle export.Bundle) *savedExport {
 	job := &savedExport{
 		id: uuid.NewString(), householdID: householdID, bundle: bundle,
 		expires: s.svc.Now().Add(exportTTL),
@@ -256,7 +256,7 @@ func (s *stage1) saveExport(householdID string, bundle export.Bundle) *savedExpo
 	return job
 }
 
-func (s *stage1) lookupExport(id string) (*savedExport, bool) {
+func (s *accounts) lookupExport(id string) (*savedExport, bool) {
 	s.exports.mu.Lock()
 	defer s.exports.mu.Unlock()
 	job := s.exports.jobs[id]

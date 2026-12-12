@@ -23,8 +23,8 @@ const providerConnectGateID = "oauth-shop"
 
 type providerConnectGateEnv struct {
 	t            *testing.T
-	owner        *stage1Caller
-	member       *stage1Caller
+	owner        *accountsCaller
+	member       *accountsCaller
 	db           *sql.DB
 	house        string
 	foreignHouse string
@@ -35,7 +35,7 @@ func setupProviderConnectGateEnv(t *testing.T) *providerConnectGateEnv {
 	setupDir := t.TempDir()
 	db := openMigratedDB(t, filepath.Join(t.TempDir(), "provider-owner-gate.db"))
 	svc := auth.NewService(db, setupDir)
-	site := stage1Site(t)
+	site := accountsSite(t)
 	registry := cart.NewRegistry()
 	if err := registry.Register(
 		oauthAppCredProvider{testAppCredProvider: testAppCredProvider{id: providerConnectGateID}},
@@ -44,10 +44,10 @@ func setupProviderConnectGateEnv(t *testing.T) *providerConnectGateEnv {
 		t.Fatal(err)
 	}
 	handler, _ := setupOnDB(t, db, nil,
-		WithStage1(svc, site),
+		WithAccounts(svc, site),
 		WithCartRegistry(registry, cart.NewLedger(db)),
 	)
-	owner := &stage1Caller{t: t, h: handler}
+	owner := &accountsCaller{t: t, h: handler}
 	if rec := owner.call(http.MethodGet, "/setup", nil, app.EntryPublic, nil); rec.Code != http.StatusOK {
 		t.Fatalf("setup page %d", rec.Code)
 	}
@@ -88,7 +88,7 @@ func setupProviderConnectGateEnv(t *testing.T) *providerConnectGateEnv {
 	if err := json.Unmarshal(invite.Body.Bytes(), &created); err != nil {
 		t.Fatal(err)
 	}
-	member := &stage1Caller{t: t, h: handler}
+	member := &accountsCaller{t: t, h: handler}
 	accept := member.call(http.MethodPost, "/api/invites/accept", map[string]any{
 		"code": created.Code,
 		"account": map[string]string{

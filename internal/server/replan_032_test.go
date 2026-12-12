@@ -76,7 +76,7 @@ func TestMigration032ListReplan(t *testing.T) {
 	}
 
 	now := time.Now()
-	if err := ReplanAfterGroupGoals(context.Background(), db, now); err != nil {
+	if err := app.ReplanAfterGroupGoals(context.Background(), db, now, HouseholdListPlanner(db)); err != nil {
 		t.Fatal(err)
 	}
 	var solo int
@@ -89,7 +89,7 @@ func TestMigration032ListReplan(t *testing.T) {
 	}
 	digest := listRowDigest(t, db, hid)
 
-	if err := ReplanAfterGroupGoals(context.Background(), db, now); err != nil {
+	if err := app.ReplanAfterGroupGoals(context.Background(), db, now, HouseholdListPlanner(db)); err != nil {
 		t.Fatal(err)
 	}
 	var keyAfter string
@@ -112,7 +112,7 @@ func TestReplanAfterGroupGoalsDropsSoloLinesOnce(t *testing.T) {
 	beginUsing(t, env.DB, time.Now().Add(-time.Hour))
 	mustExecTest(t, env.DB, `INSERT INTO shopping_list_items (id, household_id, user_id, item_id, quantity, source, created_at) VALUES ('line-solo', ?, ?, 'item-r-a', 4, 'auto', datetime('now'))`, hid, hid)
 
-	if err := ReplanAfterGroupGoals(context.Background(), env.DB, time.Now()); err != nil {
+	if err := app.ReplanAfterGroupGoals(context.Background(), env.DB, time.Now(), HouseholdListPlanner(env.DB)); err != nil {
 		t.Fatal(err)
 	}
 	var solo int
@@ -128,7 +128,7 @@ func TestReplanAfterGroupGoalsDropsSoloLinesOnce(t *testing.T) {
 	}
 
 	mustExecTest(t, env.DB, `INSERT INTO shopping_list_items (id, household_id, user_id, item_id, quantity, source, created_at) VALUES ('line-later', ?, ?, 'item-r-b', 4, 'auto', datetime('now'))`, hid, hid)
-	if err := ReplanAfterGroupGoals(context.Background(), env.DB, time.Now()); err != nil {
+	if err := app.ReplanAfterGroupGoals(context.Background(), env.DB, time.Now(), HouseholdListPlanner(env.DB)); err != nil {
 		t.Fatal(err)
 	}
 	var later int

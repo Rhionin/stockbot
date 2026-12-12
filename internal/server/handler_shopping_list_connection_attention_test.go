@@ -57,7 +57,7 @@ func (e *connAttentionEnv) setConnection(state connection.ConnectionState) {
 	seedProviderLinkForGate(e.t, e.db, e.house, connAttentionProvider, state, krogerHouseholdAppKey(e.t, e.db, e.house))
 }
 
-func (e *connAttentionEnv) get(caller *stage1Caller, path string) map[string]any {
+func (e *connAttentionEnv) get(caller *accountsCaller, path string) map[string]any {
 	e.t.Helper()
 	rec := caller.authed(http.MethodGet, path, nil)
 	return decodeConnAttention(e.t, rec)
@@ -280,7 +280,7 @@ func TestStatusAttentionConnectionRole(t *testing.T) {
 	key := e.addLine("item-role", 2)
 	for _, tc := range []struct {
 		name   string
-		caller *stage1Caller
+		caller *accountsCaller
 		owner  bool
 	}{
 		{"owner", e.owner, true},

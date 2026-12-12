@@ -150,7 +150,7 @@ func TestScanCreateDerivesUserIDFromPrincipal(t *testing.T) {
 	}
 }
 
-func TestStage1ScanRequiresASession(t *testing.T) {
+func TestAccountsScanRequiresASession(t *testing.T) {
 	db := openMigratedDB(t, filepath.Join(t.TempDir(), "pantry.db"))
 	svc := auth.NewService(db, t.TempDir())
 	site, err := app.LoadRuntimeConfig(func(key string) string {
@@ -162,19 +162,19 @@ func TestStage1ScanRequiresASession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	handler, _ := setupOnDB(t, db, nil, WithStage1(svc, site))
+	handler, _ := setupOnDB(t, db, nil, WithAccounts(svc, site))
 
-	created := stage1Do(handler, http.MethodPost, "/api/scans", "", map[string]string{
+	created := accountsDo(handler, http.MethodPost, "/api/scans", "", map[string]string{
 		"barcode": "121212121212", "direction": "stock_out",
 	}, app.EntryPublic, "")
 	if created.Code != http.StatusUnauthorized {
 		t.Fatalf("create = %d %s", created.Code, created.Body.String())
 	}
-	listed := stage1Do(handler, http.MethodGet, "/api/scans", "", nil, app.EntryPublic, "")
+	listed := accountsDo(handler, http.MethodGet, "/api/scans", "", nil, app.EntryPublic, "")
 	if listed.Code != http.StatusUnauthorized {
 		t.Fatalf("list = %d %s", listed.Code, listed.Body.String())
 	}
-	history := stage1Do(handler, http.MethodGet, "/api/scans/history", "", nil, app.EntryPublic, "")
+	history := accountsDo(handler, http.MethodGet, "/api/scans/history", "", nil, app.EntryPublic, "")
 	if history.Code != http.StatusUnauthorized {
 		t.Fatalf("history = %d %s", history.Code, history.Body.String())
 	}

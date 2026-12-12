@@ -54,7 +54,7 @@ func TestUnauthenticatedInventoryRequiresASession(t *testing.T) {
 	catalog := product.NewCatalog(sqlDB)
 	handler, _ := server.NewHandler(catalog, nil, nil, sqlDB,
 		server.WithReadDB(readDB),
-		server.WithStage1(directory, site),
+		server.WithAccounts(directory, site),
 	)
 	set, err := openListeners(specs, handler, nil)
 	if err != nil {

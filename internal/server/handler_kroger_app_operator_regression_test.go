@@ -22,7 +22,7 @@ func TestKrogerAppOperatorHouseholdRegression(t *testing.T) {
 	db := openMigratedDB(t, filepath.Join(t.TempDir(), "kroger-app-regression.db"))
 	setupDir := t.TempDir()
 	svc := auth.NewService(db, setupDir)
-	site := stage1Site(t)
+	site := accountsSite(t)
 	registry := cart.NewRegistry()
 	adapter, err := kroger.New("env-client", "env-secret", site.AbsoluteURL("/api/providers/kroger/callback"), "PICKUP")
 	if err != nil {
@@ -33,14 +33,14 @@ func TestKrogerAppOperatorHouseholdRegression(t *testing.T) {
 		t.Fatal(err)
 	}
 	handler, _ := setupOnDB(t, db, nil,
-		WithStage1(svc, site),
+		WithAccounts(svc, site),
 		WithCartRegistry(registry, cart.NewLedger(db)),
 		WithProviderEnv(ProviderEnv{
 			ClientID: "env-client", ClientSecret: "env-secret",
 			RedirectURI: site.AbsoluteURL("/api/providers/kroger/callback"), Modality: "PICKUP",
 		}),
 	)
-	operator := &stage1Caller{t: t, h: handler}
+	operator := &accountsCaller{t: t, h: handler}
 	if rec := operator.call(http.MethodGet, "/setup", nil, app.EntryPublic, nil); rec.Code != http.StatusOK {
 		t.Fatalf("setup page %d", rec.Code)
 	}
@@ -100,7 +100,7 @@ func TestKrogerAppOperatorHouseholdRegression(t *testing.T) {
 	if err := json.Unmarshal(join.Body.Bytes(), &joinInvite); err != nil {
 		t.Fatal(err)
 	}
-	member := &stage1Caller{t: t, h: handler}
+	member := &accountsCaller{t: t, h: handler}
 	accept := member.call(http.MethodPost, "/api/invites/accept", map[string]any{
 		"code": joinInvite.Code,
 		"account": map[string]string{
@@ -156,7 +156,7 @@ func TestKrogerAppOperatorHouseholdRegression(t *testing.T) {
 	}
 
 	evilPut := map[string]string{"clientId": "evil-cid", "clientSecret": "evil-sec", "modality": "PICKUP"}
-	assertDeniedUnchanged := func(t *testing.T, label string, c *stage1Caller, house string, method string, body any, wantCode int) {
+	assertDeniedUnchanged := func(t *testing.T, label string, c *accountsCaller, house string, method string, body any, wantCode int) {
 		t.Helper()
 		path := "/api/households/" + house + "/kroger-app"
 		var rec *httptest.ResponseRecorder
@@ -184,7 +184,7 @@ func TestKrogerAppOperatorHouseholdRegression(t *testing.T) {
 	member.house = primaryHouse
 	assertDeniedUnchanged(t, "member-primary", member, primaryHouse, http.MethodPut, evilPut, http.StatusForbidden)
 
-	anonCaller := &stage1Caller{t: t, h: handler}
+	anonCaller := &accountsCaller{t: t, h: handler}
 	assertDeniedUnchanged(t, "anon-put", anonCaller, primaryHouse, http.MethodPut, evilPut, http.StatusUnauthorized)
 
 	if _, err := db.Exec(`UPDATE memberships SET role = 'owner' WHERE household_id = ? AND user_id = ?`, primaryHouse, beaID); err != nil {

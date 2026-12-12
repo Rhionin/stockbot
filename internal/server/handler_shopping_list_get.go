@@ -60,7 +60,7 @@ func (h *ShoppingListGetHandler) Handle(req Request[struct{}, struct{}]) (change
 			asm.Shopping = s
 		}
 	}
-	built, err := asm.assembleShoppingListW3(req, scope, statusMode)
+	built, err := asm.assembleShoppingListReplan(req, scope, statusMode)
 	if err != nil {
 		return changeView{}, err
 	}

@@ -15,7 +15,7 @@ import (
 
 // TestStartAppliesMigration032AndReplansList exercises the real start(stop)
 // path: a pantry file still on schema 031 gets migration 032 on boot and the
-// one-time ReplanAfterGroupGoals pass removes a stale solo auto line.
+// one-time app.ReplanAfterGroupGoals pass removes a stale solo auto line.
 func TestStartAppliesMigration032AndReplansList(t *testing.T) {
 	quietSite(t)
 	lan := freeAddr(t)
