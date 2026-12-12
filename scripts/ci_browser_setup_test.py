@@ -403,36 +403,19 @@ class PrivilegedDeadlineTests(unittest.TestCase):
 
 
 class WorkflowContractTests(unittest.TestCase):
-    def test_retry_is_limited_to_browser_setup_steps(self):
+    def test_browser_jobs_run_in_the_image_and_install_nothing(self):
+        # The image holds the browsers and Poppler. A run-time install would
+        # bring back the live mirror download that failed the #859 release.
         jobs = load_workflow(ROOT / ".github/workflows/ci.yml")["jobs"]
-        wrapped = {}
-        for job_id, job in jobs.items():
-            for step in job.get("steps", []):
-                if "ci-browser-setup.sh" in step.get("run", ""):
-                    wrapped[(job_id, step["name"])] = step
-        expected = {
-            ("e2e-shard", "Install Poppler (pdftoppm for print ruler e2e)"): "poppler",
-            ("e2e-shard", "Install Playwright browsers"): "chromium",
-            ("e2e-shard", "Install Playwright browser system dependencies"): "chromium-deps",
-            ("denver", "Install Playwright browsers"): "chromium",
-            ("denver", "Install Playwright browser system dependencies"): "chromium-deps",
-        }
+        for job_id in ("e2e-shard", "denver"):
+            with self.subTest(job=job_id):
+                job = jobs[job_id]
+                self.assertRegex(job["container"]["image"], r"^ghcr\.io/rhionin/stockbot-e2e@sha256:[0-9a-f]{64}$")
+                for step in job["steps"]:
+                    self.assertNotIn("ci-browser-setup.sh", step.get("run", ""), step["name"])
+                    self.assertNotIn("playwright install", step.get("run", ""), step["name"])
         contract = next(s for s in jobs["shell"]["steps"] if s.get("name") == "Browser setup recovery contract")
         self.assertIn("python3 scripts/ci_browser_setup_test.py", contract["run"])
-        self.assertEqual(set(wrapped), set(expected))
-        for key, mode in expected.items():
-            step = wrapped[key]
-            self.assertEqual(step["run"], f"bash ../scripts/ci-browser-setup.sh {mode}")
-            # Three bounded attempts, dpkg recovery and backoff fit in this.
-            self.assertEqual(step["timeout-minutes"], 15, key)
-            if key[0] == "denver":
-                self.assertEqual(step["working-directory"], "frontend")
-            # Denver runs each step only when its area changed.
-            gate = "env.E2E_AREA == 'true' && " if key[0] == "denver" else ""
-            if mode == "chromium":
-                self.assertEqual(step["if"], gate + "steps.playwright-cache.outputs.cache-hit != 'true'")
-            if mode == "chromium-deps":
-                self.assertEqual(step["if"], gate + "steps.playwright-cache.outputs.cache-hit == 'true'")
         self.assertEqual(jobs["e2e-shard"]["defaults"]["run"]["working-directory"], "frontend")
 
     def test_every_job_has_a_deadline(self):
