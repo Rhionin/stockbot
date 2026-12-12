@@ -74,7 +74,7 @@ func TestStage1AuthFlow(t *testing.T) {
 		t.Fatalf("session = %d %s", authed.Code, authed.Body.String())
 	}
 	noOrigin := stage1Do(handler, http.MethodPost, "/api/auth/logout", rawCookie, nil, app.EntryPublic, "omit-origin")
-	if noOrigin.Code != http.StatusUnauthorized || !strings.Contains(noOrigin.Body.String(), auth.SentenceUnauthorized) {
+	if noOrigin.Code != http.StatusForbidden || !strings.Contains(noOrigin.Body.String(), `"code":"request_origin_rejected"`) {
 		t.Fatalf("csrf = %d %s", noOrigin.Code, noOrigin.Body.String())
 	}
 	foreignReq := stage1Request(http.MethodGet, "/api/household/settings", rawCookie, nil, app.EntryPublic, "")

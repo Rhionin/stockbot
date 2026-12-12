@@ -698,9 +698,9 @@ Operator only. Creates a `start_household` invite whose stored role is `owner`. 
 | X-Household-Id | Omit |
 | Request | Empty body. `email`, if sent, is ignored in stage 1. |
 | Response | `201` `InviteCreated` |
-| Errors | `unauthorized`, `not_found`, `busy` |
+| Errors | `unauthorized`, `request_origin_rejected`, `not_found`, `busy` |
 
-A signed-in caller who is not the operator gets `not_found`. Stage 3 may also email the link through SES. The accept path is `POST /api/invites/accept`.
+For a cookie-authenticated browser, the browser sends `Origin` and the server checks it against `APP_BASE_URL`. There is no client-generated CSRF header. A signed-in caller who is not the operator gets `not_found`. Stage 3 may also email the link through SES. The accept path is `POST /api/invites/accept`.
 
 ### GET /api/operator/households
 
@@ -2238,6 +2238,7 @@ The TypeScript union `HostedErrorCode` matches this table. PM approved the sente
 | `busy` | 503 | Stockbot is busy right now. Try again in a moment. | Existing sentence. PR #320, not merged. Hosted also uses it when OCC retries are exhausted. A batch commit keeps HTTP 200 and puts this code on `failedCodes` (lands with #330). On the Pi, also an argon2id semaphore wait over 2 seconds, and a writer wait over 2 seconds. Login, reset, and invite accept return it for that semaphore. |
 | `no_space` | 503 | Stockbot is out of storage space, so this wasn't saved. | Existing sentence. PR #320, not merged. A batch commit keeps HTTP 200 and puts this code on `failedCodes` (lands with #330). |
 | `unauthorized` | 401 | Sign in to continue. | Approved by PM. |
+| `request_origin_rejected` | 403 | Stockbot couldn't verify this request. Reopen Stockbot from its usual address and try again. | Authenticated cookie request failed the configured origin check. The session remains valid. |
 | `forbidden_role` | 403 | Only a household admin can do that. | Approved by PM. |
 | `forbidden_owner` | 403 | Only a household admin can do that. | `PATCH /api/households/{id}` when the caller is a member but not an owner. |
 | `forbidden_operator` | 403 | Only an admin can do this. | Operator-only routes such as `GET /api/operator/households`. |

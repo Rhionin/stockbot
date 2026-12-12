@@ -63,7 +63,7 @@ func (s *stage1) Middleware(next http.Handler) http.Handler {
 			return
 		}
 		if principal.FromCookie && !s.csrfOK(r) {
-			writeStage1(w, r, auth.AsError(unauthorizedSentinel()))
+			writeStage1(w, r, &auth.Error{Code: auth.CodeOriginRejected, Message: auth.SentenceOriginRejected})
 			return
 		}
 		principal, ok = s.bindHousehold(w, r, principal)
