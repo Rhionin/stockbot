@@ -1,11 +1,9 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useResource } from '../../utils/useResource';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { ProductLink } from '../inventory/ProductLink';
-import { Alert, Avatar, Badge, Button, Card, Combobox, Drawer, Group, NumberInput, Stack, Text, TextInput, Title } from '@stockbot/ui/primitives';
-import { Checkbox, type NumberInputValue, type TextInputHandle } from '@stockbot/ui/primitives';
-import { addGroupMembers, ApiError, commitBackfill, commitScanEntry, createProduct, createProductOverride, getInventoryList, listLinkSuggestions, lookupProduct, noteGroupFromScan, undoMove, updateProduct, updateScanEntry } from '../../api/client';
+import { Alert, Avatar, Badge, Button, Card, Drawer, Group, Stack, Text, TextInput, Title } from '@stockbot/ui/primitives';
+import { Checkbox } from '@stockbot/ui/primitives';
+import { ApiError, commitBackfill, commitScanEntry, createProduct, createProductOverride, listLinkSuggestions, undoMove, updateProduct, updateScanEntry } from '../../api/client';
 import {
-  ADD_AS_A_NEW_ITEM,
   ADD_IT_AND_TAKE_IT_OUT,
   ADDED_AND_TAKEN_OUT,
   backfillFailureKind,
@@ -17,126 +15,27 @@ import {
   commitConflictBehavior,
   formatPartialRemoval,
   inlineFailure,
-  isStorageFailureCode,
   LINK_EXISTING_SCAN_FAILURE,
-  NO_CLOSE_MATCH,
   nothingOnHandBody,
   NOTHING_ON_HAND_TITLE,
   readOnHand,
   SERVER_ERROR_FALLBACK,
-  ServerNoticeError,
-  UnreachableError,
   type CommitScanResponse,
   type ScanListEntry,
 } from '@stockbot/shared/contract';
 import { dismissUndo, showUndo } from '../restock/undo';
 import { clearOfflineNotice } from './offlineNotice';
-import type { InventoryItem, PantryLinkSuggestion, ProductSummary } from '@stockbot/shared/types';
-import { filterInventoryForScanLinkSearch } from './scanLinkInventoryFilter';
-import { stockState } from '../../stockState';
 import { FlaggedEntryResolver } from './FlaggedEntryResolver';
 import { StockOutInstanceSelector } from './StockOutInstanceSelector';
 import { ProvenanceBadge } from '../product/ProvenanceBadge';
-import { expiryDateToISOString, formatExpiryDate, isValidUnitCount } from './queueUtils';
-
-// A zero timestamp clears expires_at. JSON null leaves the stored date unchanged.
-const CLEARED_EXPIRY_ISO = '0001-01-01T00:00:00.000Z';
-
-// A burst of plus or minus taps updates the number immediately and saves the
-// latest count once the taps pause.
-const UNIT_COUNT_SAVE_DELAY_MS = 200;
-
-function heldByBanner(error: unknown): boolean {
-  return error instanceof UnreachableError || error instanceof ServerNoticeError;
-}
-
-function storageFailure(error: unknown): { code: string; message: string } | null {
-  if (!(error instanceof ApiError) || !isStorageFailureCode(error.code)) return null;
-  return { code: error.code, message: error.message };
-}
-
-const multipackName = /\d+\s*x\s*\d/i;
-
-const LINK_OFFER_HEADING = 'Which item is this?';
-
-const NO_ITEMS: InventoryItem[] = [];
-
-const LinkProductSearch = ({
-  busy,
-  reloadKey,
-  excludeProductId,
-  userId,
-  onPick,
-}: {
-  busy: boolean;
-  reloadKey: number;
-  excludeProductId: string;
-  userId?: string;
-  onPick: (productId: string, name: string) => void;
-}) => {
-  const searchId = useId();
-  const rootRef = useRef<HTMLDivElement>(null);
-  const [query, setQuery] = useState('');
-
-  // The queue and the card both clip. Measure the open side of the queue and
-  // pin the list there; floating-ui's first pass can lock it into the gap.
-  useLayoutEffect(() => {
-    const root = rootRef.current;
-    if (!root) return;
-    const rect = root.getBoundingClientRect();
-    let clipTop = 0;
-    let clipBottom = window.innerHeight;
-    let node = root.parentElement;
-    while (node) {
-      const overflowY = getComputedStyle(node).overflowY;
-      if (overflowY === 'auto' || overflowY === 'scroll') {
-        const bounds = node.getBoundingClientRect();
-        clipTop = bounds.top;
-        clipBottom = bounds.bottom;
-        break;
-      }
-      node = node.parentElement;
-    }
-    const below = clipBottom - rect.bottom;
-    const above = rect.top - clipTop;
-    const up = above > below;
-    const room = Math.max(0, Math.floor((up ? above : below) - 8));
-    root.dataset['openUp'] = up ? 'true' : 'false';
-    root.style.setProperty('--scan-link-search-max-height', `${room}px`);
-  });
-
-  const loadItems = useCallback(() => getInventoryList(undefined, userId), [userId]);
-  const inventory = useResource(loadItems, reloadKey);
-  const items = inventory.error === undefined ? inventory.data ?? NO_ITEMS : NO_ITEMS;
-
-  const matches = useMemo(
-    () => filterInventoryForScanLinkSearch(items, query, excludeProductId),
-    [excludeProductId, items, query],
-  );
-
-  return (
-    <div className="scan-link-search" ref={rootRef}>
-      <Combobox
-        id={searchId}
-        size="xs"
-        label="Search products"
-        placeholder="Type a product name or category"
-        value={query}
-        onChangeText={setQuery}
-        disabled={busy}
-        options={matches.map((row) => ({ value: row.item.productId, label: row.item.product.name }))}
-        emptyMessage="No matching products."
-        onOptionSubmit={(productId) => {
-          const name = matches.find((row) => row.item.productId === productId)?.item.product.name ?? '';
-          onPick(productId, name);
-        }}
-      />
-    </div>
-  );
-};
-
-const expiryDatePart = (expiresAt: string | null): string =>
-  expiresAt === null ? '' : expiresAt.substring(0, 10);
+import { heldByBanner, storageFailure } from './scanEntryErrors';
+import { useUnitCountEditor } from './useUnitCountEditor';
+import { useExpiryEditor } from './useExpiryEditor';
+import { useGroupHint, usePackCount } from './useScanHintActions';
+import { useLinkOffer, useNewItemName } from './useLinkOffer';
+import { ScanUnitStepper } from './ScanUnitStepper';
+import { ScanExpirySlot } from './ScanExpirySlot';
+import { ScanLinkOffer } from './ScanLinkOffer';
 
 export interface ScanEntryCardProps {
   entry: ScanListEntry;
@@ -156,6 +55,9 @@ export interface ScanEntryCardProps {
   onStocked?: (productId: string) => void;
   userId?: string;
 }
+
+const prefersReducedMotion = () =>
+  typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export const ScanEntryCard = ({
   entry,
@@ -180,79 +82,26 @@ export const ScanEntryCard = ({
   const [instanceId, setInstanceId] = useState('');
   const [localInstanceReload, setLocalInstanceReload] = useState(0);
   const [approving, setApproving] = useState(false);
-  const [localOffer, setLocalOffer] = useState<{
-    code: string;
-    offer: PantryLinkSuggestion[] | null;
-    hideEmpty: boolean;
-  } | null>(null);
   const [removeError, setRemoveError] = useState('');
   const [removing, setRemoving] = useState(false);
-  const [unitCountDraft, setUnitCountDraft] = useState(entry.unitCount);
-  const [unitCountError, setUnitCountError] = useState('');
-  const unitCountRef = useRef(entry.unitCount);
-  const confirmedCountRef = useRef(entry.unitCount);
-  const saveTimer = useRef(0);
-  const saveGeneration = useRef(0);
-  // Undefined when the stepper is already saved, so Confirm can start in this turn.
-  const startUnitCountSave = (): Promise<void> | undefined => {
-    window.clearTimeout(saveTimer.current);
-    saveTimer.current = 0;
-    const draft = unitCountRef.current;
-    if (!isValidUnitCount(draft) || draft === confirmedCountRef.current) return undefined;
-    return persistUnitCount(draft);
-  };
-  const [expiryDraft, setExpiryDraft] = useState(expiryDatePart(entry.expiresAt));
-  const [expiryCommitted, setExpiryCommitted] = useState(expiryDatePart(entry.expiresAt));
-  const [expiryEditorOpen, setExpiryEditorOpen] = useState(false);
-  const [expiryError, setExpiryError] = useState('');
-  const expiryInputRef = useRef<TextInputHandle>(null);
-  const unitCountInputRef = useRef<TextInputHandle>(null);
   const [instancePickerOpen, setInstancePickerOpen] = useState(false);
   const [showChangeIndicator, setShowChangeIndicator] = useState(true);
-  const [hintBusy, setHintBusy] = useState(false);
-  const [hintError, setHintError] = useState('');
   const [whatOpen, setWhatOpen] = useState(false);
-  const [packDraft, setPackDraft] = useState('');
-  const [packError, setPackError] = useState('');
-  const [packBusy, setPackBusy] = useState(false);
-  const [householdReload, setHouseholdReload] = useState(0);
-  const [excludedProductId, setExcludedProductId] = useState('');
   const [offerBackfill, setOfferBackfill] = useState(false);
   const [addedName, setAddedName] = useState('');
-  const [newItemName, setNewItemName] = useState('');
-  const nameEdited = useRef(false);
-  const lookedUp = useRef<ProductSummary | null>(entry.product);
   const sentenceToastId = useRef('');
 
-  const prefersReducedMotion = () =>
-    typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-  // A refresh can echo a count the user has already moved past. Applying that
-  // echo snaps the stepper backward and shifts the control under their finger.
-  useEffect(() => {
-    if (unitCountRef.current !== confirmedCountRef.current && entry.unitCount !== unitCountRef.current) {
-      return;
-    }
-    // Deliberate prop->draft sync: reset the controlled draft when the server value changes.
-    setUnitCountDraft(entry.unitCount);
-    unitCountRef.current = entry.unitCount;
-    confirmedCountRef.current = entry.unitCount;
-  }, [entry.unitCount]);
-
-  useEffect(() => () => window.clearTimeout(saveTimer.current), []);
-
-  useEffect(() => {
-    // Deliberate prop->draft sync: reset the controlled draft when the server value changes.
-    const next = expiryDatePart(entry.expiresAt);
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setExpiryDraft(next);
-    setExpiryCommitted(next);
-  }, [entry.expiresAt]);
-
-  useEffect(() => {
-    if (!expiryEditorOpen) return;
-    expiryInputRef.current?.focus();
-  }, [expiryEditorOpen]);
+  const isStockIn = entry.direction === 'stock_in';
+  const isStockOut = entry.direction === 'stock_out';
+  const unitCount = useUnitCountEditor(entry.id, entry.unitCount, onChanged);
+  const expiry = useExpiryEditor(entry.id, entry.expiresAt, isStockIn, onChanged);
+  const groupHint = useGroupHint(entry, onChanged);
+  const pack = usePackCount(entry, onChanged);
+  const link = useLinkOffer(commitCode);
+  const linkOffer = link.offer;
+  const rememberOffer = link.remember;
+  const defining = linkOffer !== null && isStockOut;
+  const newItem = useNewItemName(defining, entry.barcode, entry.product);
 
   // Show change indicator on mount and when unitCount changes
   useEffect(() => {
@@ -263,8 +112,6 @@ export const ScanEntryCard = ({
     return () => clearTimeout(timer);
   }, [entry.unitCount]);
 
-  const isStockIn = entry.direction === 'stock_in';
-  const isStockOut = entry.direction === 'stock_out';
   // Pending confirmation is a list row. Flagged review stays a card.
   const flatRow = entry.status === 'pending';
   const [sawNothing, setSawNothing] = useState(nothingOnHand);
@@ -274,7 +121,7 @@ export const ScanEntryCard = ({
     setOfferBackfill(false);
   }
   const blocked = nothingOnHand || offerBackfill;
-  const draftUnits = typeof unitCountDraft === 'number' ? unitCountDraft : Number(unitCountDraft);
+  const draftUnits = unitCount.draft;
   const offerUnits = Number.isInteger(draftUnits) && draftUnits >= 1 ? draftUnits : entry.unitCount;
   useLayoutEffect(() => {
     if (!cueNothingOnHand) return;
@@ -297,14 +144,7 @@ export const ScanEntryCard = ({
   ].filter(Boolean).join(' ');
   const productName = entry.product?.name ?? (addedName !== '' ? addedName : 'Unknown product');
   const hint = entry.groupHint;
-  const rememberedPack = entry.product?.packCount;
-  const askPackCount = isStockIn
-    && entry.status === 'pending'
-    && entry.productId !== null
-    && entry.product !== undefined
-    && entry.product !== null
-    && rememberedPack == null
-    && multipackName.test(entry.product.name);
+  const rememberedPack = pack.remembered;
   const scannedAtLabel = new Date(entry.scannedAt).toLocaleString(undefined, {
     month: 'short',
     day: 'numeric',
@@ -322,52 +162,10 @@ export const ScanEntryCard = ({
     sentenceToastId.current = showUndo({ detail: message, color: 'red' });
   };
 
-  const rememberOffer = (offer: PantryLinkSuggestion[] | null, hideEmpty: boolean) => {
-    setLocalOffer({ code: commitCode, offer, hideEmpty });
-  };
-
-  // A batch code with no local answer yet opens search. A later confirm on
-  // this card replaces that with the response, keyed to the same code.
-  const batchBehavior = commitCode === '' ? null : commitConflictBehavior(commitCode);
-  const matchingOffer = localOffer !== null && localOffer.code === commitCode ? localOffer : null;
-  const batchOpensSearch = matchingOffer === null
-    && batchBehavior !== null
-    && (batchBehavior.refreshSuggestions || batchBehavior.hideEmptyMatch);
-  const linkOffer = matchingOffer !== null ? matchingOffer.offer : (batchOpensSearch ? [] : null);
-  const hideEmptyMatch = matchingOffer !== null ? matchingOffer.hideEmpty : batchOpensSearch;
-
-  // The gone target is already in the suggestion list. Drop it locally and
-  // reload the household list. The ranked list is a separate read.
   const dropGoneTarget = (productId: string) => {
-    const current = matchingOffer?.offer ?? [];
-    rememberOffer(current.filter((suggestion) => suggestion.productId !== productId), false);
-    setExcludedProductId(productId);
-    setHouseholdReload((reload) => reload + 1);
+    link.dropGoneTarget(productId);
     setInstancePickerOpen(false);
   };
-
-  const defining = linkOffer !== null && isStockOut;
-  useEffect(() => {
-    if (!defining || nameEdited.current) return;
-    if (entry.product?.name) {
-      // The scan already carries the lookup name. Keep anything the person typed.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setNewItemName(entry.product.name);
-      return;
-    }
-    let active = true;
-    void lookupProduct(entry.barcode)
-      .then((result) => {
-        if (!active || nameEdited.current) return;
-        lookedUp.current = result.product;
-        const name = result.product?.name.trim() ?? '';
-        if (name !== '') setNewItemName(name);
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, [defining, entry.barcode, entry.product?.name]);
 
   const showBackfillCard = (itemName = '') => {
     if (itemName !== '') setAddedName(itemName);
@@ -435,7 +233,7 @@ export const ScanEntryCard = ({
     setApproving(true);
     onConfirmStart?.();
     try {
-      const pendingSave = startUnitCountSave();
+      const pendingSave = unitCount.startSave();
       if (pendingSave !== undefined) await pendingSave;
       const committed = await commitScanEntry(entry.id, instanceId === '' ? undefined : instanceId);
       onConfirmSuccess?.();
@@ -472,13 +270,13 @@ export const ScanEntryCard = ({
   };
 
   const addAsNewItem = async () => {
-    const name = newItemName.trim();
+    const name = newItem.name.trim();
     if (name === '') return;
     const linkingExisting = entry.productId !== null;
     setApproving(true);
     let createdId = '';
     try {
-      const summary = entry.product ?? lookedUp.current;
+      const summary = entry.product ?? newItem.lookedUp.current;
       if (entry.productId !== null) {
         const catalogName = summary?.name.trim() ?? '';
         if (name !== catalogName && summary !== undefined && summary !== null) {
@@ -568,7 +366,7 @@ export const ScanEntryCard = ({
   const handleBackfill = async () => {
     setApproving(true);
     try {
-      const pendingSave = startUnitCountSave();
+      const pendingSave = unitCount.startSave();
       if (pendingSave !== undefined) await pendingSave;
       if (itemId === undefined && entry.productId !== null) {
         const linked = await updateScanEntry(entry.id, { productId: entry.productId, status: 'pending' });
@@ -625,189 +423,6 @@ export const ScanEntryCard = ({
     }
   };
 
-  const clearSaveTimer = () => {
-    window.clearTimeout(saveTimer.current);
-    saveTimer.current = 0;
-  };
-
-  async function persistUnitCount(draft: number) {
-    clearSaveTimer();
-    if (!isValidUnitCount(draft)) {
-      unitCountRef.current = confirmedCountRef.current;
-      setUnitCountDraft(confirmedCountRef.current);
-      return;
-    }
-    if (draft === confirmedCountRef.current) return;
-    const generation = ++saveGeneration.current;
-    try {
-      await updateScanEntry(entry.id, { unitCount: draft });
-      if (generation !== saveGeneration.current) return;
-      // A newer tap landed while this save was in flight. Keep that number
-      // and send it next. confirmedCountRef stays on the last count the queue
-      // has actually shown, so an older refresh cannot snap the stepper back.
-      if (unitCountRef.current !== draft) {
-        void persistUnitCount(unitCountRef.current);
-        return;
-      }
-      setUnitCountError('');
-      clearOfflineNotice();
-      onChanged();
-    } catch (requestError) {
-      if (generation !== saveGeneration.current || unitCountRef.current !== draft) return;
-      if (heldByBanner(requestError)) {
-        unitCountRef.current = confirmedCountRef.current;
-        setUnitCountDraft(confirmedCountRef.current);
-        return;
-      }
-      setUnitCountError('Unable to update unit count.');
-      unitCountRef.current = confirmedCountRef.current;
-      setUnitCountDraft(confirmedCountRef.current);
-    }
-  }
-
-  const schedulePersist = () => {
-    clearSaveTimer();
-    saveTimer.current = window.setTimeout(() => {
-      saveTimer.current = 0;
-      void persistUnitCount(unitCountRef.current);
-    }, UNIT_COUNT_SAVE_DELAY_MS);
-  };
-
-  const handleUnitCountBlur = () => {
-    clearSaveTimer();
-    void persistUnitCount(Number(unitCountRef.current));
-  };
-
-  const adjustUnitCount = (delta: number) => {
-    const base = isValidUnitCount(unitCountRef.current) ? unitCountRef.current : confirmedCountRef.current;
-    const next = base + delta;
-    if (!isValidUnitCount(next)) return;
-    unitCountRef.current = next;
-    setUnitCountDraft(next);
-    setUnitCountError('');
-    schedulePersist();
-  };
-
-  const handleUnitCountKeyDown = (key: string) => {
-    if (key === 'Enter') unitCountInputRef.current?.blur();
-  };
-
-  const handleUnitCountChange = (value: NumberInputValue) => {
-    const next = value === '' ? confirmedCountRef.current : Number(value);
-    unitCountRef.current = next;
-    setUnitCountDraft(next);
-    if (value === '') return;
-    setUnitCountError('');
-    // Typing a count schedules the same save as +/−, including a value the
-    // field accepts without blurring.
-    if (isValidUnitCount(next)) schedulePersist();
-  };
-
-  const handleExpiryBlur = async () => {
-    if (expiryDraft !== expiryCommitted) {
-      try {
-        const expiresAt = expiryDraft === '' ? CLEARED_EXPIRY_ISO : expiryDateToISOString(expiryDraft);
-        await updateScanEntry(entry.id, { expiresAt });
-        setExpiryCommitted(expiryDraft);
-        setExpiryError('');
-        clearOfflineNotice();
-        onChanged();
-      } catch (requestError) {
-        if (heldByBanner(requestError)) {
-          setExpiryDraft(expiryCommitted);
-          return;
-        }
-        setExpiryError('Unable to update expiration date.');
-        setExpiryDraft(expiryCommitted);
-        return;
-      }
-    }
-    if (entry.direction === 'stock_in') {
-      setExpiryEditorOpen(false);
-    }
-  };
-
-  const openExpiryEditor = () => {
-    setExpiryError('');
-    setExpiryEditorOpen(true);
-  };
-
-  const closeExpiryEditor = () => {
-    setExpiryDraft(expiryCommitted);
-    setExpiryError('');
-    setExpiryEditorOpen(false);
-  };
-
-  const clearExpiry = async () => {
-    setExpiryError('');
-    try {
-      await updateScanEntry(entry.id, { expiresAt: CLEARED_EXPIRY_ISO });
-      setExpiryDraft('');
-      setExpiryCommitted('');
-      setExpiryEditorOpen(false);
-      clearOfflineNotice();
-      onChanged();
-    } catch (requestError) {
-      if (heldByBanner(requestError)) return;
-      setExpiryError('Unable to update expiration date.');
-    }
-  };
-
-  const addToGroup = async () => {
-    if (hint?.groupId === undefined || entry.productId === null) return;
-    setHintBusy(true);
-    setHintError('');
-    try {
-      await addGroupMembers(hint.groupId, [entry.productId]);
-      clearOfflineNotice();
-      onChanged();
-    } catch (requestError) {
-      setHintError(inlineFailure(requestError, 'Unable to add this to the group.') ?? '');
-    } finally {
-      setHintBusy(false);
-    }
-  };
-
-  const notNow = async () => {
-    if (entry.productId === null) return;
-    setHintBusy(true);
-    setHintError('');
-    try {
-      await noteGroupFromScan(entry.productId);
-      clearOfflineNotice();
-      onChanged();
-    } catch (requestError) {
-      setHintError(inlineFailure(requestError, 'Unable to save that for later.') ?? '');
-    } finally {
-      setHintBusy(false);
-    }
-  };
-
-  const rememberPack = async () => {
-    if (entry.productId === null || entry.product === undefined || entry.product === null) return;
-    const count = Number(packDraft);
-    if (!Number.isInteger(count) || count < 1) {
-      setPackError('Enter how many units are in the pack.');
-      return;
-    }
-    setPackBusy(true);
-    setPackError('');
-    try {
-      await updateProduct(entry.productId, {
-        name: entry.product.name,
-        category: entry.product.category,
-        unitOfMeasure: entry.product.unitOfMeasure,
-        packCount: count,
-      });
-      clearOfflineNotice();
-      onChanged();
-    } catch (requestError) {
-      setPackError(inlineFailure(requestError, 'Unable to remember the pack.') ?? '');
-    } finally {
-      setPackBusy(false);
-    }
-  };
-
   const queueItem = (
     <>
       <div className="scan-entry-layout">
@@ -845,12 +460,12 @@ export const ScanEntryCard = ({
               <Text size="xs">Looks like {hint.name}</Text>
               <Group gap={4} wrap="wrap">
                 {hint.groupId !== undefined && entry.productId !== null && (
-                  <Button size="compact-xs" loading={hintBusy} onPress={() => void addToGroup()}>
+                  <Button size="compact-xs" loading={groupHint.busy} onPress={() => void groupHint.addToGroup()}>
                     Add to group
                   </Button>
                 )}
                 {entry.productId !== null && (
-                  <Button size="compact-xs" variant="default" loading={hintBusy} onPress={() => void notNow()}>
+                  <Button size="compact-xs" variant="default" loading={groupHint.busy} onPress={() => void groupHint.notNow()}>
                     Not now
                   </Button>
                 )}
@@ -860,16 +475,16 @@ export const ScanEntryCard = ({
           {rememberedPack !== undefined && rememberedPack > 1 && (
             <Text size="xs" c="dimmed">Each barcode adds {rememberedPack} units</Text>
           )}
-          {askPackCount && (
+          {pack.ask && (
             <Group webHook="scan-entry-hint" gap={4} wrap="wrap" align="flex-end">
               <TextInput
                 size="xs"
                 label="How many units are in this pack?"
-                value={packDraft}
-                onChangeText={setPackDraft}
+                value={pack.draft}
+                onChangeText={pack.setDraft}
                 inputMode="numeric"
               />
-              <Button size="compact-xs" loading={packBusy} onPress={() => void rememberPack()}>
+              <Button size="compact-xs" loading={pack.busy} onPress={() => void pack.remember()}>
                 Remember
               </Button>
             </Group>
@@ -898,41 +513,7 @@ export const ScanEntryCard = ({
           wrap="wrap"
           justify="flex-start"
         >
-          <div className="scan-entry-stepper">
-            <button
-              type="button"
-              className="scan-entry-stepper-btn"
-              aria-label="Decrease unit count"
-              disabled={!isValidUnitCount(Number(unitCountDraft)) || Number(unitCountDraft) <= 1}
-              onClick={() => adjustUnitCount(-1)}
-            >
-              <span aria-hidden="true">−</span>
-            </button>
-            <NumberInput
-              ref={unitCountInputRef}
-              webHook="scan-entry-stepper-value"
-              inputWebHook="scan-entry-stepper-input"
-              hideControls
-              clampBehavior="none"
-              min={1}
-              step={1}
-              allowDecimal={false}
-              inputMode="numeric"
-              value={unitCountDraft}
-              onChange={handleUnitCountChange}
-              onBlur={handleUnitCountBlur}
-              onKeyDown={handleUnitCountKeyDown}
-              aria-label="Unit count"
-            />
-            <button
-              type="button"
-              className="scan-entry-stepper-btn"
-              aria-label="Increase unit count"
-              onClick={() => adjustUnitCount(1)}
-            >
-              <span aria-hidden="true">+</span>
-            </button>
-          </div>
+          <ScanUnitStepper editor={unitCount} inputRef={unitCount.inputRef} />
           {entry.direction !== null && (
             blocked ? (
               <div className="scan-entry-blocked-row">
@@ -974,51 +555,7 @@ export const ScanEntryCard = ({
               </Group>
             )
           )}
-          {isStockIn && (
-            <div className="scan-entry-expiry-slot">
-              {expiryEditorOpen ? (
-                <div className="scan-entry-expiry-editor">
-                  <TextInput
-                    ref={expiryInputRef}
-                    webHook="scan-entry-expiry"
-                    size="xs"
-                    type="date"
-                    placeholder="mm/dd/yyyy"
-                    value={expiryDraft}
-                    onChangeText={(text) => {
-                      setExpiryDraft(text);
-                      setExpiryError('');
-                    }}
-                    onBlur={handleExpiryBlur}
-                    aria-label="Expiration date"
-                  />
-                  <button
-                    type="button"
-                    className="scan-entry-expiry-action"
-                    aria-label="Cancel expiration"
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={closeExpiryEditor}
-                  >
-                    Cancel
-                  </button>
-                </div>
-              ) : expiryCommitted !== '' ? (
-                <div className="scan-entry-expiry-summary">
-                  <span>Expires {formatExpiryDate(`${expiryCommitted}T00:00:00.000Z`)}</span>
-                  <button type="button" className="scan-entry-expiry-action" aria-label="Change expiration" onClick={openExpiryEditor}>
-                    Change
-                  </button>
-                  <button type="button" className="scan-entry-expiry-action" aria-label="Clear expiration" onClick={() => void clearExpiry()}>
-                    Clear
-                  </button>
-                </div>
-              ) : (
-                <button type="button" className="scan-entry-add-expiry" onClick={openExpiryEditor}>
-                  Add expiration
-                </button>
-              )}
-            </div>
-          )}
+          {isStockIn && <ScanExpirySlot editor={expiry} inputRef={expiry.inputRef} />}
           {isStockOut && linkOffer === null && !blocked && (
             <button
               type="button"
@@ -1032,16 +569,16 @@ export const ScanEntryCard = ({
         </Group>
       )}
 
-      {(unitCountError !== '' || expiryError !== '') && (
+      {(unitCount.error !== '' || expiry.error !== '') && (
         <Stack gap={4} mt={4}>
-          {unitCountError !== '' && (
+          {unitCount.error !== '' && (
             <Alert color="red" py={4}>
-              {unitCountError}
+              {unitCount.error}
             </Alert>
           )}
-          {expiryError !== '' && (
+          {expiry.error !== '' && (
             <Alert color="red" py={4}>
-              {expiryError}
+              {expiry.error}
             </Alert>
           )}
         </Stack>
@@ -1100,73 +637,29 @@ export const ScanEntryCard = ({
       </Drawer>
 
       {linkOffer !== null && (
-        <div className="scan-link-offer" role="region" aria-labelledby={`link-offer-${entry.id}`}>
-          <p id={`link-offer-${entry.id}`} className="scan-link-offer-title">{LINK_OFFER_HEADING}</p>
-          {linkOffer.length === 0 && !hideEmptyMatch ? (
-            <p className="scan-link-offer-copy">{NO_CLOSE_MATCH}</p>
-          ) : linkOffer.length === 0 ? null : (
-            <ul className="scan-link-offer-list">
-              {linkOffer.map((suggestion) => (
-                <li key={suggestion.itemId} className="scan-link-offer-row">
-                  <span className="scan-link-offer-name">{suggestion.name}</span>
-                  <span className={`stock-note stock-note--${stockState(suggestion.onHand)}`}>
-                    {suggestion.onHand} in stock
-                  </span>
-                  <Button
-                    size="compact-xs"
-                    loading={approving}
-                    aria-label={`Link ${suggestion.name}`}
-                    onPress={() => void linkSuggestion(suggestion.productId, suggestion.name)}
-                  >
-                    Link
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          )}
-          <LinkProductSearch
-            busy={approving}
-            reloadKey={householdReload}
-            excludeProductId={excludedProductId}
-            userId={userId}
-            onPick={(productId, name) => void linkSuggestion(productId, name)}
-          />
-          {isStockOut && (
-            <div className="scan-link-new">
-              <TextInput
-                size="xs"
-                label="Product name"
-                value={newItemName}
-                disabled={approving}
-                onChangeText={(text) => {
-                  nameEdited.current = true;
-                  setNewItemName(text);
-                }}
-              />
-              <Button
-                size="compact-xs"
-                disabled={newItemName.trim() === ''}
-                loading={approving}
-                onPress={() => void addAsNewItem()}
-              >
-                {ADD_AS_A_NEW_ITEM}
-              </Button>
-            </div>
-          )}
-          <div className="scan-link-offer-actions">
-            <Button size="compact-xs" variant="default" onPress={() => rememberOffer(null, false)}>
-              Dismiss
-            </Button>
-          </div>
-        </div>
+        <ScanLinkOffer
+          entryId={entry.id}
+          suggestions={linkOffer}
+          hideEmptyMatch={link.hideEmptyMatch}
+          busy={approving}
+          householdReload={link.householdReload}
+          excludedProductId={link.excludedProductId}
+          userId={userId}
+          canAddNew={isStockOut}
+          newItemName={newItem.name}
+          onNewItemNameChange={newItem.type}
+          onLink={(productId, name) => void linkSuggestion(productId, name)}
+          onAddNew={() => void addAsNewItem()}
+          onDismiss={() => rememberOffer(null, false)}
+        />
       )}
 
       {commitNotice !== '' && commitCode !== CODE_NONE_ON_HAND && (
         <Alert color="red" py={4} mt={4}>{commitNotice}</Alert>
       )}
       {removeError !== '' && <Alert color="red" py={4} mt={4}>{removeError}</Alert>}
-      {hintError !== '' && <Alert color="red" py={4} mt={4}>{hintError}</Alert>}
-      {packError !== '' && <Alert color="red" py={4} mt={4}>{packError}</Alert>}
+      {groupHint.error !== '' && <Alert color="red" py={4} mt={4}>{groupHint.error}</Alert>}
+      {pack.error !== '' && <Alert color="red" py={4} mt={4}>{pack.error}</Alert>}
     </>
   );
 
