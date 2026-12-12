@@ -11,10 +11,10 @@ import (
 	"github.com/Rhionin/stockbot/internal/auth"
 )
 
-// TestStage1UnknownDeviceDeleteReturnsNotFound (#449): an unknown device id in the
+// TestAccountsUnknownDeviceDeleteReturnsNotFound (#449): an unknown device id in the
 // active household is not_found, not forbidden or unauthorized.
-func TestStage1UnknownDeviceDeleteReturnsNotFound(t *testing.T) {
-	_, _, _, owner, _, _ := stage1Owner(t, "Rowan Owner", "rowan-owner@pantry.test")
+func TestAccountsUnknownDeviceDeleteReturnsNotFound(t *testing.T) {
+	_, _, _, owner, _, _ := accountsOwner(t, "Rowan Owner", "rowan-owner@pantry.test")
 	const unknownDevice = "01909999-9999-7000-8000-000000000099"
 	del := owner.authed(http.MethodDelete, "/api/devices/"+unknownDevice, nil)
 	if del.Code != http.StatusNotFound || !strings.Contains(del.Body.String(), `"code":"not_found"`) {
@@ -29,11 +29,11 @@ func TestStage1UnknownDeviceDeleteReturnsNotFound(t *testing.T) {
 	}
 }
 
-// TestStage1MemberDeleteSameHouseholdForbiddenLeavesHubUnrevoked (#449, #386):
+// TestAccountsMemberDeleteSameHouseholdForbiddenLeavesHubUnrevoked (#449, #386):
 // a member's DELETE on an owner-paired hub in the same household is
 // forbidden_role and leaves the hub token, queue path, and revoke state intact.
-func TestStage1MemberDeleteSameHouseholdForbiddenLeavesHubUnrevoked(t *testing.T) {
-	db, _, handler, owner, house, _ := stage1Owner(t, "Elm Owner", "elm-owner@pantry.test")
+func TestAccountsMemberDeleteSameHouseholdForbiddenLeavesHubUnrevoked(t *testing.T) {
+	db, _, handler, owner, house, _ := accountsOwner(t, "Elm Owner", "elm-owner@pantry.test")
 
 	pair := owner.authed(http.MethodPost, "/api/devices/pair", map[string]any{})
 	if pair.Code != http.StatusCreated {
@@ -72,7 +72,7 @@ func TestStage1MemberDeleteSameHouseholdForbiddenLeavesHubUnrevoked(t *testing.T
 	if accepted.Code != http.StatusOK {
 		t.Fatalf("accept member %d %s", accepted.Code, accepted.Body.String())
 	}
-	member := &stage1Caller{t: t, h: handler, cookie: cookieFrom(t, accepted, stage1Site(t).SessionCookie().Name), house: house}
+	member := &accountsCaller{t: t, h: handler, cookie: cookieFrom(t, accepted, accountsSite(t).SessionCookie().Name), house: house}
 
 	del := member.authed(http.MethodDelete, "/api/devices/"+hub.DeviceID, nil)
 	if del.Code != http.StatusForbidden || !strings.Contains(del.Body.String(), `"code":"forbidden_role"`) {

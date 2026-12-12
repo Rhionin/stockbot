@@ -76,12 +76,12 @@ func init() {
 		isolationCases[route.pattern] = isolationCase{
 			kind:   route.kind,
 			reason: "stage-1 membership is checked before any household data is returned",
-			check:  stage1HidesHouseholds(route.pattern),
+			check:  accountsHidesHouseholds(route.pattern),
 		}
 	}
 }
 
-func stage1HidesHouseholds(pattern string) func(*testing.T, *twoHouseholds) {
+func accountsHidesHouseholds(pattern string) func(*testing.T, *twoHouseholds) {
 	return func(t *testing.T, fx *twoHouseholds) {
 		t.Helper()
 		req, err := requestForPattern(pattern)

@@ -714,13 +714,13 @@ func TestUnmatchedAndUnauthorizedTransactionNames(t *testing.T) {
 
 	db := setupTestDB(t)
 	svc := auth.NewService(db, t.TempDir())
-	site := stage1Site(t)
+	site := accountsSite(t)
 	authed := http.NewServeMux()
 	authed.HandleFunc("POST /api/items/{id}", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	})
-	locked := withSentry((&stage1{svc: svc, site: site}).Middleware(authed))
-	denied := stage1Request(http.MethodPost, "/api/items/item-9", "", nil, app.EntryPublic, "")
+	locked := withSentry((&accounts{svc: svc, site: site}).Middleware(authed))
+	denied := accountsRequest(http.MethodPost, "/api/items/item-9", "", nil, app.EntryPublic, "")
 	deniedRec := httptest.NewRecorder()
 	locked.ServeHTTP(deniedRec, denied)
 	if deniedRec.Code != http.StatusUnauthorized {

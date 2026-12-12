@@ -49,9 +49,9 @@ type config struct {
 	push                       push.Config
 	sentryTunnel               SentryTunnelConfig
 	streamShutdown             *StreamShutdown
-	stage1svc                  *auth.Service
+	accountsSvc                *auth.Service
 	site                       app.RuntimeConfig
-	gate                       *stage1
+	gate                       *accounts
 	krogerAppAfterSaveTestHook func() error
 }
 
@@ -123,7 +123,7 @@ func WithScannerMode(mode *scannerMode) Option {
 	}
 }
 
-// WithListCoalescer injects the W3 list coalescer for tests.
+// WithListCoalescer injects the list coalescer for tests.
 func WithListCoalescer(c *shopping.ListCoalescer) Option {
 	return func(cfg *config) {
 		cfg.listCoalescer = c
