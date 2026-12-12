@@ -58,6 +58,10 @@ func TestConnectionReasonsNeedBlock(t *testing.T) {
 			in := connectionInput(key, "", true)
 			apply(&in)
 			perLine, groups := Evaluate(in)
+			assertEmittableAttention(t, perLine, groups)
+			if name == "plain" && (perLine[key] != nil || len(groups) != 0) {
+				t.Fatalf("no block and no facts must be quiet: %#v %#v", perLine[key], groups)
+			}
 			if na := perLine[key]; na != nil {
 				if na.Reason == ReasonNotConnected || na.Reason == ReasonReconnectRequired {
 					t.Fatalf("connection reason without block: %#v", na)

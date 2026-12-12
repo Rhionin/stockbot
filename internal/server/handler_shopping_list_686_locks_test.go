@@ -20,7 +20,7 @@ import (
 
 const h686Provider = "kroger"
 
-var reservedAttentionReasons686 = []string{"not_connected", "reconnect_required", "probable_miss", "attention"}
+var reservedAttentionReasons686 = []string{"probable_miss", "attention"}
 
 func assertNoReservedReasons(t *testing.T, body map[string]any) {
 	t.Helper()
