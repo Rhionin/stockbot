@@ -9,7 +9,21 @@ var (
 	faultOnSupplySettingsSuccess func() error
 	faultOnSupplyPlanViewSuccess func() error
 	faultAfterBatchOffListNames  func() error
+	faultAfterConnectionRead     func() error
 )
+
+// SetFaultAfterConnectionReadForTest injects a fault after the household's provider connection is read in status mode.
+func SetFaultAfterConnectionReadForTest(fn func() error) (restore func()) {
+	listFaultMu.Lock()
+	prev := faultAfterConnectionRead
+	faultAfterConnectionRead = fn
+	listFaultMu.Unlock()
+	return func() {
+		listFaultMu.Lock()
+		faultAfterConnectionRead = prev
+		listFaultMu.Unlock()
+	}
+}
 
 // SetFaultAfterHouseholdTripMetaForTest injects a fault after trip_seq is read.
 func SetFaultAfterHouseholdTripMetaForTest(fn func() error) (restore func()) {

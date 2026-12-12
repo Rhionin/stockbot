@@ -6,6 +6,16 @@ type StatusTone = 'quiet' | 'off' | 'on' | 'problem';
 
 export const scanAlertScopeCopy = 'This browser only. Another browser, or another device, has its own switch.';
 
+export const scanAlertScopeCopyApp = 'This phone only. Another device has its own switch.';
+
+const appFailureCopy: Record<PushSubscribeFailure, string> = {
+  'no-push': "This phone couldn't set up alerts. Try again.",
+  'register-failed': "This phone couldn't set up alerts. Try again.",
+  'empty-vapid': "This Stockbot isn't set up to send alerts to the app yet.",
+  'subscribe-rejected': "This phone couldn't set up alerts. Try again.",
+  'save-failed': 'Stockbot could not save this phone. Try again.',
+};
+
 const failureCopy: Record<PushSubscribeFailure, string> = {
   'no-push': 'This browser has no push service. Alerts arrive only while this tab is open.',
   'register-failed': 'The browser could not register the service worker. Alerts arrive only while this tab is open.',
@@ -19,12 +29,23 @@ export function scanAlertStatus(
   preference: boolean,
   phase: ScanAlertPhase,
   failure: PushSubscribeFailure | null,
+  inApp = false,
 ): { text: string; tone: StatusTone; retry: boolean } {
   if (permission === 'unsupported') {
-    return { text: 'This browser cannot show notifications.', tone: 'quiet', retry: false };
+    return {
+      text: inApp ? "This build of the app can't receive alerts." : 'This browser cannot show notifications.',
+      tone: 'quiet',
+      retry: false,
+    };
   }
   if (permission === 'denied') {
-    return { text: 'Blocked in browser settings', tone: 'problem', retry: false };
+    return {
+      text: inApp
+        ? 'Android blocked notifications for Stockbot. Turn them on in Settings > Apps > Stockbot > Notifications.'
+        : 'Blocked in browser settings',
+      tone: 'problem',
+      retry: false,
+    };
   }
   if (phase === 'checking') {
     return { text: 'Checking this device', tone: 'quiet', retry: false };
@@ -46,7 +67,7 @@ export function scanAlertStatus(
     return { text: 'Off', tone: 'off', retry: false };
   }
   if (failure !== null) {
-    return { text: failureCopy[failure], tone: 'problem', retry: true };
+    return { text: (inApp ? appFailureCopy : failureCopy)[failure], tone: 'problem', retry: true };
   }
   return { text: 'On: alerts arrive even when Stockbot is closed', tone: 'on', retry: false };
 }

@@ -419,6 +419,14 @@ func loadPushConfig() push.Config {
 	default:
 		log.Println("scan alerts: web push is off until VAPID keys are set")
 	}
+	switch {
+	case cfg.FCM != nil:
+		log.Println("scan alerts: Android app push (FCM) is on")
+	case strings.TrimSpace(os.Getenv("FCM_SERVICE_ACCOUNT_B64")) != "":
+		log.Println("scan alerts: FCM_SERVICE_ACCOUNT_B64 is set but not usable; Android app alerts are off")
+	default:
+		log.Println("scan alerts: Android app push (FCM) is off until FCM_SERVICE_ACCOUNT_B64 is set")
+	}
 	return cfg
 }
 
