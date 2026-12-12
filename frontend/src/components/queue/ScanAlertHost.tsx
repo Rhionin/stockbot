@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { ProcessingFailure, ScanEntry } from '@stockbot/shared/types';
+import { onShellTokenChanged } from '../../native/shell';
 import { openScanAlert, showScanAlert } from './browserScanAlert';
 import { directionFromAlertURL, ensurePushSubscription, releasePushSubscription, scanAlertsPreferred, setBackgroundAlerts } from './pushAlerts';
 import { ScanAttention, type AttentionNotice } from './scanAttention';
@@ -39,6 +40,12 @@ export function ScanAlertHost() {
     }
     void ensurePushSubscription();
   }, []);
+
+  // Firebase can replace the app's device token. Store the new one while
+  // this device still has alerts on.
+  useEffect(() => onShellTokenChanged(() => {
+    if (scanAlertsPreferred()) void ensurePushSubscription();
+  }), []);
 
   useEffect(() => {
     const open = (notice: AttentionNotice) => {

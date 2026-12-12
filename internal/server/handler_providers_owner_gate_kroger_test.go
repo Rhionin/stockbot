@@ -21,9 +21,10 @@ import (
 type krogerConnectGateEnv struct {
 	*providerConnectGateEnv
 	httpSpy *krogerHTTPCallCounter
+	env     testEnv
 }
 
-func setupKrogerConnectGateEnv(t *testing.T) *krogerConnectGateEnv {
+func setupKrogerConnectGateEnv(t *testing.T, extra ...Option) *krogerConnectGateEnv {
 	t.Helper()
 	setupDir := t.TempDir()
 	db := openMigratedDB(t, filepath.Join(t.TempDir(), "kroger-owner-gate.db"))
@@ -39,10 +40,10 @@ func setupKrogerConnectGateEnv(t *testing.T) *krogerConnectGateEnv {
 	if err := registry.Register(adapter, cart.WithCredentialsConfigured(true)); err != nil {
 		t.Fatal(err)
 	}
-	handler, _ := setupOnDB(t, db, nil,
+	handler, tenv := setupOnDB(t, db, nil, append([]Option{
 		WithStage1(svc, site),
 		WithCartRegistry(registry, cart.NewLedger(db)),
-	)
+	}, extra...)...)
 	owner := &stage1Caller{t: t, h: handler}
 	if rec := owner.call(http.MethodGet, "/setup", nil, app.EntryPublic, nil); rec.Code != http.StatusOK {
 		t.Fatalf("setup page %d", rec.Code)
@@ -85,7 +86,7 @@ func setupKrogerConnectGateEnv(t *testing.T) *krogerConnectGateEnv {
 	base := &providerConnectGateEnv{
 		t: t, owner: owner, member: member, db: db, house: house, foreignHouse: cedarHousehold(t, db),
 	}
-	return &krogerConnectGateEnv{providerConnectGateEnv: base, httpSpy: spy}
+	return &krogerConnectGateEnv{providerConnectGateEnv: base, httpSpy: spy, env: tenv}
 }
 
 func (e *krogerConnectGateEnv) krogerAuthorizePath() string {

@@ -70,3 +70,7 @@ Thumbs.db
 
 # Python bytecode from scripts/*.py
 __pycache__/
+
+# Firebase config for the Android app. CI writes it from a secret.
+android-shell/google-services.json
+android-shell/android/

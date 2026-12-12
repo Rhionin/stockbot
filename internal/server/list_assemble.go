@@ -8,8 +8,10 @@ import (
 	"time"
 
 	"github.com/Rhionin/stockbot/internal/attention"
+	"github.com/Rhionin/stockbot/internal/auth"
 	"github.com/Rhionin/stockbot/internal/cart"
 	"github.com/Rhionin/stockbot/internal/cart/appcred"
+	"github.com/Rhionin/stockbot/internal/cart/connection"
 	"github.com/Rhionin/stockbot/internal/changes"
 	"github.com/Rhionin/stockbot/internal/inventory"
 	"github.com/Rhionin/stockbot/internal/product"
@@ -35,6 +37,10 @@ type listAssembler struct {
 	Credentials *appcred.Vault
 	DB          *sql.DB
 	ReadDB      *sql.DB
+
+	ConnectionDir *connection.Directory
+	ProviderEnv   ProviderEnv
+	Auth          *auth.Service
 }
 
 type assembledList struct {
@@ -166,11 +172,33 @@ func (a *listAssembler) assembleShoppingListW3(req Request[struct{}, struct{}], 
 			activeZero = map[string]struct{}{}
 		}
 		entryByKey := planViewEntryIDs(planViews, provision.Rows)
+		switchOn := providerID == "kroger" && a.ProviderEnv.Disabled
+		if switchOn {
+			out.StoreDisabled = &StoreDisabledResponse{ProviderID: providerID}
+		}
+		gate := providerGate(req.Context, scope, a.Registry, a.Credentials)
+		connBlock := ""
+		if providerID != "" && !switchOn && gate.Configured != nil && gate.Configured(providerID) {
+			connBlock, err = a.connectionBlock(req.Context, scope, providerID)
+			if err != nil {
+				return out, err
+			}
+		}
+		viewerIsOwner := false
+		var sendable map[string]struct{}
+		if connBlock != "" {
+			viewerIsOwner, err = viewerIsHouseholdOwner(req.Context, a.Auth, household)
+			if err != nil {
+				return out, InternalError(err)
+			}
+			sendable = sendableLineKeys(lineCtx, provision, planViews, unpurchasedStaged, providerID, gate)
+		}
 		perLine, groups := attention.Evaluate(attention.EvaluateInput{
 			TripSeq: tripSeq, Marks: marks, SendByLine: sendByLine,
 			Skipped: skips, Opening: opening, ActiveZero: activeZero,
 			PlanViews: planViews, UnpurchasedStaged: unpurchasedStaged, ProviderID: providerID,
 			PlanViewEntryByKey: entryByKey,
+			ConnectionBlock:    connBlock, Sendable: sendable, ViewerIsOwner: viewerIsOwner,
 		})
 		productNames, err := batchOffListProductNames(req.Context, a.DB, scope, planViews)
 		if err != nil {
@@ -817,4 +845,65 @@ func listStoreInfos(lineCtx *store.LineStoreContext) []ShoppingListStoreInfo {
 		return []ShoppingListStoreInfo{}
 	}
 	return []ShoppingListStoreInfo{}
+}
+
+// connectionBlock reads the household's connection for providerID once and maps it
+// with cart.ConnectionBlock; providers that are not registered never block.
+func (a *listAssembler) connectionBlock(ctx context.Context, scope tenant.Scope, providerID string) (string, error) {
+	if a.Registry == nil || a.ConnectionDir == nil {
+		return "", nil
+	}
+	provider, ok := a.Registry.Get(cart.ProviderID(providerID))
+	if !ok {
+		return "", nil
+	}
+	conn, err := a.ConnectionDir.Read(ctx, scope, providerID)
+	if err == nil && faultAfterConnectionRead != nil {
+		err = faultAfterConnectionRead()
+	}
+	if err != nil {
+		return "", InternalError(err)
+	}
+	return cart.ConnectionBlock(provider.Capabilities().Auth, conn), nil
+}
+
+// sendableLineKeys returns the line keys whose line may be sent to providerID's
+// cart, resolved from the unpurchased staged row when there is one and from the
+// plan view's product otherwise.
+func sendableLineKeys(lineCtx *store.LineStoreContext, provision shoppingProvision, planViews map[string]supply.LinePlanView, unpurchasedStaged map[string]int, providerID string, gate store.ProviderGate) map[string]struct{} {
+	products := productIDByItemID(provision.Items)
+	stagedByKey := map[string]shopping.ShoppingListItem{}
+	for _, row := range provision.Rows {
+		if row.PurchasedAt != nil || row.Quantity < 1 {
+			continue
+		}
+		key := shopping.ItemLineKey(row.ItemID)
+		if row.GroupID != "" {
+			key = shopping.GroupLineKey(row.GroupID)
+		}
+		if _, ok := stagedByKey[key]; !ok {
+			stagedByKey[key] = row
+		}
+	}
+	keys := map[string]struct{}{}
+	for key := range planViews {
+		keys[key] = struct{}{}
+	}
+	for key := range unpurchasedStaged {
+		keys[key] = struct{}{}
+	}
+	out := map[string]struct{}{}
+	for key := range keys {
+		var runStoreID *string
+		productID := planViews[key].ProductID
+		if row, ok := stagedByKey[key]; ok {
+			runStoreID = row.RunStoreID
+			productID = products[row.ItemID]
+		}
+		storeID := lineCtx.LineStore(runStoreID, productID)
+		if store.CanSendToCart(lineCtx, storeID, providerID, gate) {
+			out[key] = struct{}{}
+		}
+	}
+	return out
 }
