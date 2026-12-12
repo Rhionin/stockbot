@@ -237,8 +237,8 @@
       "at_ms": 11000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -246,14 +246,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 12000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -261,14 +261,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 13000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -276,14 +276,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 14000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -291,14 +291,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 15000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -306,14 +306,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 16000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -321,14 +321,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 17000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [
         {
@@ -343,14 +343,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 18000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -358,14 +358,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 19000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -373,14 +373,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 20000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -388,14 +388,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 21000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -403,14 +403,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 22000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -418,14 +418,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 23000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -433,14 +433,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 24000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -448,14 +448,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 25000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -463,14 +463,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 26000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -478,14 +478,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 27000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -493,14 +493,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 28000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -508,14 +508,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 29000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -523,14 +523,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 30000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -538,14 +538,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 31000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -553,14 +553,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 32000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -568,14 +568,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 33000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [
         {
@@ -590,14 +590,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 34000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -605,14 +605,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 35000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -620,14 +620,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 36000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -635,14 +635,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 37000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -650,14 +650,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 38000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -665,14 +665,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 39000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -680,14 +680,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 40000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -695,14 +695,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 41000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -710,14 +710,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 42000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -725,14 +725,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 43000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -740,14 +740,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 44000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -755,14 +755,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 45000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -770,14 +770,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 46000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -785,14 +785,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 47000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -800,14 +800,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 48000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -815,14 +815,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 49000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -830,14 +830,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 50000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -845,14 +845,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 51000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -860,14 +860,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 52000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -875,14 +875,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 53000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -890,14 +890,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 54000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -905,14 +905,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 55000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -920,14 +920,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 56000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -935,14 +935,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 57000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -950,14 +950,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 58000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -965,14 +965,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 59000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -980,14 +980,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 60000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [
         {
@@ -1002,14 +1002,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 61000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1017,14 +1017,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 62000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1032,14 +1032,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 63000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [
         {
@@ -1054,14 +1054,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 64000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1069,14 +1069,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 65000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1084,14 +1084,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 66000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1099,14 +1099,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 67000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1114,14 +1114,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 68000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1129,14 +1129,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 69000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1144,14 +1144,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 70000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1159,14 +1159,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 71000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1174,14 +1174,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 72000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1189,14 +1189,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 73000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1204,14 +1204,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 74000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1219,14 +1219,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 75000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1234,14 +1234,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 76000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1249,14 +1249,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 77000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1264,14 +1264,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 78000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1279,14 +1279,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 79000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1294,14 +1294,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 80000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1309,14 +1309,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 81000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1324,14 +1324,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 82000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1339,14 +1339,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 83000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1354,14 +1354,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 84000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1369,14 +1369,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 85000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1384,14 +1384,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 86000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1399,14 +1399,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 87000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1414,14 +1414,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 88000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1429,14 +1429,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 89000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1444,14 +1444,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 90000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1459,14 +1459,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 91000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1474,14 +1474,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 92000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1489,14 +1489,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 93000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [
         {
@@ -1511,14 +1511,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 94000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1526,14 +1526,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 95000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1541,14 +1541,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 96000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1556,14 +1556,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 97000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1571,14 +1571,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 98000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1586,14 +1586,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 99000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1601,14 +1601,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 100000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1616,14 +1616,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 101000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1631,14 +1631,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 102000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1646,14 +1646,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 103000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1661,14 +1661,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 104000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1676,14 +1676,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 105000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1691,14 +1691,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 106000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1706,14 +1706,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 107000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1721,14 +1721,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 108000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1736,14 +1736,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 109000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1751,14 +1751,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 110000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1766,14 +1766,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 111000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1781,14 +1781,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 112000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1796,14 +1796,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 113000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1811,14 +1811,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 114000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1826,14 +1826,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 115000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1841,14 +1841,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 116000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1856,14 +1856,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 117000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1871,14 +1871,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 118000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1886,14 +1886,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 119000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1901,14 +1901,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 120000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1916,14 +1916,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 121000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1931,14 +1931,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 122000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1946,14 +1946,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 123000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [
         {
@@ -1968,14 +1968,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 124000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1983,14 +1983,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 125000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -1998,14 +1998,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 126000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2013,14 +2013,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 127000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2028,14 +2028,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 128000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2043,14 +2043,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 129000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2058,14 +2058,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 130000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2073,14 +2073,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 131000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2088,14 +2088,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 132000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2103,14 +2103,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 133000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2118,14 +2118,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 134000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2133,14 +2133,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 135000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2148,14 +2148,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 136000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2163,14 +2163,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 137000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2178,14 +2178,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 138000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2193,14 +2193,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 139000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2208,14 +2208,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 140000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2223,14 +2223,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 141000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2238,14 +2238,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 142000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2253,14 +2253,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 143000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2268,14 +2268,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 144000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2283,14 +2283,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 145000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2298,14 +2298,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 146000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2313,14 +2313,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 147000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2328,14 +2328,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 148000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2343,14 +2343,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 149000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2358,14 +2358,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 150000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2373,14 +2373,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 151000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2388,14 +2388,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 152000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2403,14 +2403,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 153000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [
         {
@@ -2425,14 +2425,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 154000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2440,14 +2440,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 155000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2455,14 +2455,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 156000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2470,14 +2470,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 157000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2485,14 +2485,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 158000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2500,14 +2500,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 159000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2515,14 +2515,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 160000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2530,14 +2530,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 161000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2545,14 +2545,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 162000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2560,14 +2560,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 163000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2575,14 +2575,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 164000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2590,14 +2590,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 165000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2605,14 +2605,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 166000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2620,14 +2620,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 167000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2635,14 +2635,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 168000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2650,14 +2650,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 169000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2665,14 +2665,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 170000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2680,14 +2680,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 171000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2695,14 +2695,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 172000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2710,14 +2710,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 173000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2725,14 +2725,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 174000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2740,14 +2740,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 175000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2755,14 +2755,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 176000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2770,14 +2770,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 177000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2785,14 +2785,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 178000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2800,14 +2800,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 179000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2815,14 +2815,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 180000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2830,14 +2830,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 181000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2845,14 +2845,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 182000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2860,14 +2860,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 183000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [
         {
@@ -2882,14 +2882,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 184000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2897,14 +2897,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 185000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2912,14 +2912,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 186000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2927,14 +2927,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 187000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2942,14 +2942,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 188000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2957,14 +2957,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 189000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2972,14 +2972,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 190000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -2987,14 +2987,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 191000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3002,14 +3002,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 192000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3017,14 +3017,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 193000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3032,14 +3032,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 194000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3047,14 +3047,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 195000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3062,14 +3062,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 196000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3077,14 +3077,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 197000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3092,14 +3092,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 198000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3107,14 +3107,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 199000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3122,14 +3122,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 200000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3137,14 +3137,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 201000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3152,14 +3152,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 202000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3167,14 +3167,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 203000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3182,14 +3182,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 204000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3197,14 +3197,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 205000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3212,14 +3212,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 206000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3227,14 +3227,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 207000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3242,14 +3242,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 208000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3257,14 +3257,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 209000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3272,14 +3272,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 210000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3287,14 +3287,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 211000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3302,14 +3302,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 212000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3317,14 +3317,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 213000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [
         {
@@ -3339,14 +3339,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 214000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3354,14 +3354,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 215000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3369,14 +3369,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 216000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3384,14 +3384,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 217000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3399,14 +3399,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 218000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3414,14 +3414,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 219000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3429,14 +3429,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 220000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3444,14 +3444,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 221000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3459,14 +3459,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 222000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3474,14 +3474,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 223000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3489,14 +3489,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 224000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3504,14 +3504,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 225000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3519,14 +3519,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 226000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3534,14 +3534,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 227000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3549,14 +3549,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 228000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3564,14 +3564,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 229000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3579,14 +3579,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 230000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3594,14 +3594,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 231000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3609,14 +3609,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 232000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3624,14 +3624,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 233000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3639,14 +3639,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 234000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3654,14 +3654,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 235000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3669,14 +3669,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 236000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3684,14 +3684,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 237000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3699,14 +3699,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 238000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3714,14 +3714,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 239000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3729,14 +3729,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 240000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3744,14 +3744,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 241000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3759,14 +3759,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 242000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3774,14 +3774,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 243000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [
         {
@@ -3796,14 +3796,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 244000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3811,14 +3811,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 245000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3826,14 +3826,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 246000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3841,14 +3841,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 247000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3856,14 +3856,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 248000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3871,14 +3871,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 249000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3886,14 +3886,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 250000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3901,14 +3901,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 251000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3916,14 +3916,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 252000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3931,14 +3931,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 253000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3946,14 +3946,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 254000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3961,14 +3961,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 255000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3976,14 +3976,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 256000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -3991,14 +3991,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 257000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4006,14 +4006,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 258000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4021,14 +4021,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 259000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4036,14 +4036,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 260000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4051,14 +4051,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 261000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4066,14 +4066,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 262000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4081,14 +4081,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 263000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4096,14 +4096,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 264000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4111,14 +4111,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 265000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4126,14 +4126,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 266000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4141,14 +4141,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 267000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4156,14 +4156,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 268000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4171,14 +4171,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 269000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4186,14 +4186,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 270000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4201,14 +4201,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 271000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4216,14 +4216,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 272000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4231,14 +4231,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 273000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [
         {
@@ -4253,14 +4253,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 274000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4268,14 +4268,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 275000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4283,14 +4283,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 276000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4298,14 +4298,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 277000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4313,14 +4313,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 278000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4328,14 +4328,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 279000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4343,14 +4343,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 280000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4358,14 +4358,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 281000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4373,14 +4373,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 282000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4388,14 +4388,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 283000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4403,14 +4403,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 284000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4418,14 +4418,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 285000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4433,14 +4433,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 286000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4448,14 +4448,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 287000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4463,14 +4463,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 288000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4478,14 +4478,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 289000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4493,14 +4493,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 290000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4508,14 +4508,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 291000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4523,14 +4523,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 292000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4538,14 +4538,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 293000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4553,14 +4553,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 294000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4568,14 +4568,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 295000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4583,14 +4583,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 296000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4598,14 +4598,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 297000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4613,14 +4613,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 298000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4628,14 +4628,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 299000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4643,14 +4643,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 300000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4658,14 +4658,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 301000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4673,14 +4673,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 302000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4688,14 +4688,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 303000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [
         {
@@ -4710,14 +4710,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 304000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4725,14 +4725,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 305000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4740,14 +4740,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 306000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4755,14 +4755,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 307000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4770,14 +4770,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 308000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4785,14 +4785,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 309000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4800,14 +4800,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 310000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4815,14 +4815,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 311000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4830,14 +4830,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 312000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4845,14 +4845,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 313000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4860,14 +4860,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 314000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4875,14 +4875,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 315000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4890,14 +4890,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 316000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4905,14 +4905,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 317000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4920,14 +4920,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 318000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4935,14 +4935,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 319000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4950,14 +4950,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 320000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4965,14 +4965,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 321000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4980,14 +4980,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 322000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -4995,14 +4995,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 323000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5010,14 +5010,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 324000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5025,14 +5025,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 325000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5040,14 +5040,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 326000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5055,14 +5055,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 327000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5070,14 +5070,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 328000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5085,14 +5085,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 329000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5100,14 +5100,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 330000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5115,14 +5115,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 331000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5130,14 +5130,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 332000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5145,14 +5145,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 333000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [
         {
@@ -5167,14 +5167,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 334000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5182,14 +5182,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 335000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5197,14 +5197,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 336000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5212,14 +5212,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 337000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5227,14 +5227,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 338000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5242,14 +5242,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 339000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5257,14 +5257,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 340000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5272,14 +5272,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 341000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5287,14 +5287,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 342000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5302,14 +5302,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 343000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5317,14 +5317,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 344000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5332,14 +5332,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 345000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5347,14 +5347,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 346000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5362,14 +5362,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 347000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5377,14 +5377,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 348000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5392,14 +5392,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 349000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5407,14 +5407,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 350000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5422,14 +5422,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 351000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5437,14 +5437,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 352000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5452,14 +5452,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 353000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5467,14 +5467,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 354000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5482,14 +5482,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 355000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5497,14 +5497,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 356000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5512,14 +5512,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 357000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5527,14 +5527,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 358000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5542,14 +5542,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 359000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5557,14 +5557,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 360000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [
         {
@@ -5579,14 +5579,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 361000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5594,14 +5594,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 362000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5609,14 +5609,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 363000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [
         {
@@ -5631,14 +5631,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 364000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5646,14 +5646,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 365000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5661,14 +5661,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 366000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5676,14 +5676,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 367000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5691,14 +5691,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 368000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5706,14 +5706,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 369000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5721,14 +5721,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 370000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5736,14 +5736,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 371000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5751,14 +5751,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 372000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5766,14 +5766,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 373000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5781,14 +5781,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 374000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5796,14 +5796,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 375000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5811,14 +5811,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 376000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5826,14 +5826,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 377000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5841,14 +5841,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 378000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5856,14 +5856,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 379000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5871,14 +5871,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 380000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5886,14 +5886,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 381000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5901,14 +5901,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 382000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5916,14 +5916,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 383000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5931,14 +5931,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 384000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5946,14 +5946,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 385000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5961,14 +5961,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 386000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5976,14 +5976,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 387000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -5991,14 +5991,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 388000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -6006,14 +6006,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 389000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -6021,14 +6021,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 390000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -6036,14 +6036,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 391000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -6051,14 +6051,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 392000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -6066,14 +6066,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 393000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [
         {
@@ -6088,14 +6088,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 394000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -6103,14 +6103,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 395000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -6118,14 +6118,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 396000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -6133,14 +6133,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 397000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -6148,14 +6148,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 398000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -6163,14 +6163,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 399000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -6178,14 +6178,14 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     },
     {
       "at_ms": 400000,
       "band1": "STOCK OUT",
       "band1_right": "",
-      "band2_line1": "Saved offline",
-      "band2_line2": "4012",
+      "band2_line1": "Ready to scan",
+      "band2_line2": "",
       "band3": "1 waiting to send",
       "http_requests": [],
       "operational_state": "Paired",
@@ -6193,7 +6193,7 @@
         "4012"
       ],
       "ring_count": 1,
-      "ui_screen": "S5_OfflineBuffered"
+      "ui_screen": "S2_Idle"
     }
   ]
 }

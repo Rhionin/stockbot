@@ -5,10 +5,12 @@ use crate::barcode::{
     DuplicateCooldownState, OperationalState,
 };
 use crate::button_hold_tracker::{ButtonHoldTracker, ModeButtonHoldPhase, ModeButtonReleaseAction};
-use crate::diagnostics::{DiagnosticCode, DiagnosticJournal, FaultSignals, JOURNAL_KEY};
+use crate::diagnostics::{
+    DiagnosticCode, DiagnosticEvent, DiagnosticJournal, FaultSignals, JOURNAL_KEY,
+};
 use crate::display_model::{
-    apply_display_band_colors, build_display_model, AudioCue, DisplayModelInput, ScanResultView,
-    ScanStatusKind, UiScreen,
+    apply_display_band_colors, build_display_model, AudioCue, DisplayBands, DisplayModelInput,
+    ScanResultView, ScanStatusKind, UiScreen,
 };
 use crate::motion::MotionGuard;
 use crate::nvs_config::NvsConfig;
@@ -28,12 +30,16 @@ use crate::scanner_ports::{
 };
 use crate::scanner_state::{ButtonHoldGesture, CommitMode, ModeChime, ScannerState};
 use crate::setup_network::ap_suffix_from_mac_address;
+use crate::telemetry::{
+    mask_long_digit_runs, BootLog, BootRecord, BuildInfo, Counters, StorageState, BOOT_LOG_KEY,
+};
 use crate::text::{normalize_scan, trim_ascii};
 
 const HUB_VERSION: &str = "1.0.0-esp32";
 const HEARTBEAT_INTERVAL_MS: u64 = 60_000;
 const TRANSIENT_SCAN_MS: u64 = 4_000;
-const TRANSIENT_LONG_MS: u64 = 5_000;
+/// How long a scan's result stays up before the ready screen returns.
+const SCAN_RESULT_MS: u64 = 10_000;
 const DOCK_BANNER_MS: u64 = 2_000;
 const BUFFER_FULL_FEEDBACK_MIN_INTERVAL_MS: u64 = 1_500;
 const BUFFER_REFUSAL_TRANSIENT_MS: u64 = 4_000;
@@ -88,8 +94,13 @@ pub struct ScannerController<'a, RS: RingStorage> {
     last_scan: ScanResultView,
     boot_ms: u64,
     transient_until_ms: u64,
+    /// Deadline and length of a result hold started since the last `settle_screen_timer`.
+    unsettled_hold: Option<(u64, u64)>,
+    /// A scan was shown as saved for later and has not yet been reported as sent.
+    offline_notice_pending: bool,
     last_heartbeat_ms: u64,
     storage_retry_after_ms: u64,
+    storage_recovery_failed: bool,
     last_vbus: bool,
     /// Last continuous-mode value sent to the reader (it boots in manual trigger mode).
     continuous_applied: bool,
@@ -119,6 +130,20 @@ pub struct ScannerController<'a, RS: RingStorage> {
     diagnostics: DiagnosticJournal,
     fault_signals: FaultSignals,
     reset_reason: DiagnosticCode,
+    boot_log: BootLog,
+    build_info: BuildInfo,
+    storage_state: StorageState,
+    min_free_heap: u32,
+    /// Receives each telemetry line as JSON; the firmware prints it as `TLM {json}`.
+    trace: Option<&'a mut dyn FnMut(&str)>,
+    traced_screen: String,
+    traced_waiting: Option<usize>,
+    station_was_up: bool,
+    station_seen_up: bool,
+    /// Set when the server refuses a heartbeat that carries diagnostics, so an older server
+    /// still gets heartbeats.
+    diagnostics_refused: bool,
+    last_tick_ms: u64,
 }
 
 impl<'a, RS: RingStorage> ScannerController<'a, RS> {
@@ -151,8 +176,11 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
             last_scan: ScanResultView::default(),
             boot_ms: 0,
             transient_until_ms: 0,
+            unsettled_hold: None,
+            offline_notice_pending: false,
             last_heartbeat_ms: 0,
             storage_retry_after_ms: 0,
+            storage_recovery_failed: false,
             last_vbus: false,
             continuous_applied: false,
             wifi_online: false,
@@ -179,7 +207,144 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
             diagnostics: DiagnosticJournal::default(),
             fault_signals: FaultSignals::default(),
             reset_reason: DiagnosticCode::ResetUnknown,
+            boot_log: BootLog::default(),
+            build_info: BuildInfo::default(),
+            storage_state: StorageState::Unknown,
+            min_free_heap: 0,
+            trace: None,
+            traced_screen: String::new(),
+            traced_waiting: None,
+            station_was_up: false,
+            station_seen_up: false,
+            diagnostics_refused: false,
+            last_tick_ms: 0,
         }
+    }
+
+    pub fn set_build_info(&mut self, build: BuildInfo) {
+        self.build_info = build;
+    }
+
+    /// How storage opened this boot; call before [`ScannerController::begin`].
+    pub fn set_storage_state(&mut self, state: StorageState) {
+        self.storage_state = state;
+    }
+
+    pub fn set_trace(&mut self, trace: &'a mut dyn FnMut(&str)) {
+        self.trace = Some(trace);
+    }
+
+    pub fn boot_records(&self) -> &[BootRecord] {
+        self.boot_log.records()
+    }
+
+    pub fn pending_diagnostics(&self) -> Vec<DiagnosticEvent> {
+        self.diagnostics.pending()
+    }
+
+    fn uptime_s(&self, now_ms: u64) -> u32 {
+        (now_ms.saturating_sub(self.boot_ms) / 1000) as u32
+    }
+
+    fn emit(&mut self, line: &str) {
+        if let Some(trace) = self.trace.as_mut() {
+            trace(line);
+        }
+    }
+
+    /// Journals an allowlisted event for the server and traces it, once per boot per code.
+    fn record_event(&mut self, code: DiagnosticCode, now_ms: u64) {
+        let uptime_s = self.uptime_s(now_ms);
+        if !self.diagnostics.record(&self.boot_id, code, uptime_s) {
+            return;
+        }
+        let line = format!(
+            "{{\"t\":\"event\",\"bootId\":\"{}\",\"code\":\"{}\",\"uptimeS\":{uptime_s}}}",
+            self.boot_id,
+            code.as_str()
+        );
+        self.emit(&line);
+    }
+
+    /// The speaker amplifier changed state.
+    pub fn on_amp_changed(&mut self, on: bool, now_ms: u64) {
+        if on {
+            self.boot_log.update(|r| r.counters.amp_cycles += 1);
+        }
+        let line = format!("{{\"t\":\"amp\",\"on\":{on},\"ms\":{now_ms}}}");
+        self.emit(&line);
+    }
+
+    pub fn on_free_heap(&mut self, bytes: u32) {
+        if self.min_free_heap == 0 || bytes < self.min_free_heap {
+            self.min_free_heap = bytes;
+            self.boot_log.update(|r| r.min_free_heap = bytes);
+        }
+    }
+
+    /// Saves counters now; call before a deliberate restart.
+    pub fn checkpoint_telemetry(&mut self, now_ms: u64) {
+        let uptime_s = self.uptime_s(now_ms);
+        self.diagnostics.persist(self.nvs, now_ms);
+        self.boot_log.persist(self.nvs, now_ms, uptime_s, true);
+    }
+
+    /// Prints every retained boot record and pending event.
+    pub fn trace_telemetry(&mut self, now_ms: u64) {
+        let uptime_s = self.uptime_s(now_ms);
+        self.boot_log.update(|r| r.uptime_s = uptime_s);
+        let mut lines: Vec<String> = self
+            .boot_log
+            .records()
+            .iter()
+            .map(|r| format!("{{\"t\":\"boot\",\"record\":{}}}", r.to_json()))
+            .collect();
+        lines.extend(self.diagnostics.pending().iter().map(|e| {
+            format!(
+                "{{\"t\":\"pending\",\"bootId\":\"{}\",\"code\":\"{}\",\"uptimeS\":{}}}",
+                e.boot_id,
+                e.code.as_str(),
+                e.uptime_s
+            )
+        }));
+        for line in lines {
+            self.emit(&line);
+        }
+    }
+
+    /// Traces how many scans are waiting to be sent, whenever that changes.
+    fn trace_waiting(&mut self) {
+        let waiting = self.ring.count();
+        if self.traced_waiting != Some(waiting) {
+            self.traced_waiting = Some(waiting);
+            let line = format!("{{\"t\":\"queue\",\"waiting\":{waiting}}}");
+            self.emit(&line);
+        }
+    }
+
+    /// Traces the screen and queue again even if they have not changed.
+    pub fn trace_screen(&mut self, now_ms: u64) {
+        self.traced_screen.clear();
+        self.traced_waiting = None;
+        self.trace_waiting();
+        self.render(now_ms);
+    }
+
+    /// Bench console: drop or restore the station without touching saved settings.
+    pub fn bench_set_wifi(&mut self, on: bool, now_ms: u64) {
+        if on {
+            self.wifi
+                .connect(&self.config.wifi_ssid, &self.config.wifi_pass);
+        } else {
+            self.wifi.disconnect_station();
+            self.wifi_online = false;
+        }
+        self.render(now_ms);
+    }
+
+    /// Bench console: play one cue.
+    pub fn bench_play(&mut self, cue: AudioCue) {
+        self.play(cue);
     }
 
     pub fn set_fault_signals(&mut self, signals: FaultSignals) {
@@ -523,6 +688,12 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
 
     fn play(&mut self, cue: AudioCue) {
         if cue != AudioCue::Silent {
+            self.boot_log.update(|r| r.counters.cues += 1);
+            let line = format!(
+                "{{\"t\":\"cue\",\"cue\":\"{cue:?}\",\"ms\":{}}}",
+                self.last_tick_ms
+            );
+            self.emit(&line);
             self.feedback.play(cue);
         }
     }
@@ -615,12 +786,34 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
 
         self.diagnostics
             .load(self.nvs.stockbot_get_str(JOURNAL_KEY));
-        self.diagnostics.record(&self.boot_id, self.reset_reason, 0);
-        self.diagnostics.persist(self.nvs, now_ms);
+        self.record_event(self.reset_reason, now_ms);
 
-        self.ring.recover_from_storage();
+        self.storage_recovery_failed = !self.ring.recover_from_storage();
         self.ring
             .seed_id_counter_from_records(self.config.boot_count);
+        if self.storage_recovery_failed {
+            self.storage_state = StorageState::Refused;
+        }
+        if let Some(code) = self.storage_state.event() {
+            self.record_event(code, now_ms);
+        }
+        self.diagnostics.persist(self.nvs, now_ms);
+
+        self.boot_log.load(self.nvs.stockbot_get_str(BOOT_LOG_KEY));
+        self.boot_log.start(BootRecord {
+            boot_id: self.boot_id.clone(),
+            build: self.build_info.clone(),
+            reset: self.reset_reason,
+            storage: self.storage_state,
+            uptime_s: 0,
+            counters: Counters::default(),
+            min_free_heap: self.min_free_heap,
+        });
+        self.boot_log.persist(self.nvs, now_ms, 0, true);
+        if let Some(record) = self.boot_log.current() {
+            let line = format!("{{\"t\":\"boot\",\"record\":{}}}", record.to_json());
+            self.emit(&line);
+        }
 
         if self.config.wifi_ssid.is_empty() {
             self.enter_unprovisioned(now_ms);
@@ -633,6 +826,22 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
             return;
         }
         self.enter_paired(now_ms);
+    }
+
+    fn hold_result(&mut self, duration_ms: u64, now_ms: u64) {
+        self.transient_until_ms = now_ms + duration_ms;
+        self.unsettled_hold = Some((self.transient_until_ms, duration_ms));
+    }
+
+    /// Restarts a new result's timer from `now_ms`. The board loop calls this with a fresh clock
+    /// reading after each pass, so time spent waiting for the server does not count against how
+    /// long the answer stays on screen.
+    pub fn settle_screen_timer(&mut self, now_ms: u64) {
+        if let Some((deadline, duration_ms)) = self.unsettled_hold.take() {
+            if self.transient_until_ms == deadline {
+                self.transient_until_ms = now_ms + duration_ms;
+            }
+        }
     }
 
     fn render(&mut self, now_ms: u64) {
@@ -663,16 +872,16 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
             };
         } else if self.wifi_update_mode && self.portal_active {
             self.ui_screen = UiScreen::SWifiSetup;
+        } else if self.state.operational == OperationalState::Paired && self.storage_recovery_failed
+        {
+            self.ui_screen = UiScreen::SStorageUnavailable;
         } else if self.device_revoked || self.ring.is_full() {
             self.ui_screen = UiScreen::S7HardError;
         } else if self.state.operational == OperationalState::Unprovisioned {
             self.ui_screen = UiScreen::S0Unprovisioned;
         } else if self.state.operational == OperationalState::Pairing {
             self.ui_screen = UiScreen::S1Pairing;
-        } else if self.ui_screen != UiScreen::S5OfflineBuffered
-            && self.ui_screen != UiScreen::S3ScanResult
-            && self.ui_screen != UiScreen::S4UnknownBarcode
-        {
+        } else {
             self.ui_screen = UiScreen::S2Idle;
         }
 
@@ -720,6 +929,39 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
         apply_display_band_colors(&mut bands);
         self.display.set_backlight(self.state.backlight);
         self.display.render(&bands);
+        self.trace_screen_change(&bands);
+    }
+
+    fn trace_screen_change(&mut self, bands: &DisplayBands) {
+        if self.trace.is_none() {
+            return;
+        }
+        // These screens put product, household or barcode text in the middle band.
+        let private = matches!(
+            self.ui_screen,
+            UiScreen::S3ScanResult
+                | UiScreen::S4UnknownBarcode
+                | UiScreen::S5OfflineBuffered
+                | UiScreen::S7OfflineBufferRefused
+                | UiScreen::SConnected
+        );
+        let clean = |text: &str| mask_long_digit_runs(text).replace(['"', '\\'], "'");
+        let middle = if private {
+            String::new()
+        } else {
+            clean(&format!("{} {}", bands.band2_line1, bands.band2_line2))
+        };
+        let line = format!(
+            "{{\"t\":\"screen\",\"screen\":\"{:?}\",\"top\":\"{}\",\"middle\":\"{}\",\"bottom\":\"{}\"}}",
+            self.ui_screen,
+            clean(&bands.band1),
+            middle.trim(),
+            clean(&bands.band3),
+        );
+        if line != self.traced_screen {
+            self.emit(&line);
+            self.traced_screen = line;
+        }
     }
 
     fn handle_control_barcode(&mut self, kind: BarcodeKind, now_ms: u64) {
@@ -754,17 +996,20 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
         ) {
             self.feedback_offline_buffer_refused(barcode, now_ms);
             if error == crate::RingEnqueueError::PersistFailed {
+                self.record_event(DiagnosticCode::StorageWriteFailed, now_ms);
                 self.ui_screen = UiScreen::SStorageUnavailable;
                 self.render(now_ms);
             }
             return false;
         }
+        self.boot_log.update(|r| r.counters.scans_accepted += 1);
 
         if !self.wifi_online {
             self.last_scan.barcode = barcode.to_owned();
             self.last_scan.direction = self.state.active_direction;
             self.ui_screen = UiScreen::S5OfflineBuffered;
-            self.transient_until_ms = now_ms + TRANSIENT_LONG_MS;
+            self.offline_notice_pending = true;
+            self.hold_result(SCAN_RESULT_MS, now_ms);
             self.play(AudioCue::ScanBeepLowTick);
             self.render(now_ms);
             return true;
@@ -774,7 +1019,8 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
             self.last_scan.barcode = barcode.to_owned();
             self.last_scan.direction = self.state.active_direction;
             self.ui_screen = UiScreen::S5OfflineBuffered;
-            self.transient_until_ms = now_ms + TRANSIENT_LONG_MS;
+            self.offline_notice_pending = true;
+            self.hold_result(SCAN_RESULT_MS, now_ms);
             self.play(AudioCue::ScanBeepLowTick);
             self.render(now_ms);
             return true;
@@ -789,7 +1035,8 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
                 self.last_scan.barcode = barcode.to_owned();
                 self.last_scan.direction = self.state.active_direction;
                 self.ui_screen = UiScreen::S5OfflineBuffered;
-                self.transient_until_ms = now_ms + TRANSIENT_LONG_MS;
+                self.offline_notice_pending = true;
+                self.hold_result(SCAN_RESULT_MS, now_ms);
                 self.play(AudioCue::ScanBeepLowTick);
                 self.render(now_ms);
                 return true;
@@ -815,7 +1062,8 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
                 self.last_scan.barcode = barcode.to_owned();
                 self.last_scan.direction = self.state.active_direction;
                 self.ui_screen = UiScreen::S5OfflineBuffered;
-                self.transient_until_ms = now_ms + TRANSIENT_LONG_MS;
+                self.offline_notice_pending = true;
+                self.hold_result(SCAN_RESULT_MS, now_ms);
                 self.play(AudioCue::ScanBeepLowTick);
                 self.render(now_ms);
                 return true;
@@ -836,7 +1084,8 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
                     self.last_scan.barcode = barcode.to_owned();
                     self.last_scan.direction = self.state.active_direction;
                     self.ui_screen = UiScreen::S5OfflineBuffered;
-                    self.transient_until_ms = now_ms + TRANSIENT_LONG_MS;
+                    self.offline_notice_pending = true;
+                    self.hold_result(SCAN_RESULT_MS, now_ms);
                     self.play(AudioCue::ScanBeepLowTick);
                     self.render(now_ms);
                     return true;
@@ -880,12 +1129,7 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
                 self.feedback
                     .flash_led_for_scan(self.state.active_direction == Direction::StockIn);
             }
-            self.transient_until_ms = now_ms
-                + if parsed.on_hand == 0 && self.state.active_direction == Direction::StockOut {
-                    TRANSIENT_LONG_MS
-                } else {
-                    TRANSIENT_SCAN_MS
-                };
+            self.hold_result(SCAN_RESULT_MS, now_ms);
             self.render(now_ms);
             return true;
         }
@@ -894,6 +1138,8 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
     }
 
     fn feedback_offline_buffer_refused(&mut self, barcode: &str, now_ms: u64) {
+        self.boot_log.update(|r| r.counters.scans_refused += 1);
+        self.record_event(DiagnosticCode::ScanRefused, now_ms);
         self.last_scan.barcode = barcode.to_owned();
         self.ui_screen = UiScreen::S7OfflineBufferRefused;
         self.transient_until_ms = now_ms + BUFFER_REFUSAL_TRANSIENT_MS;
@@ -1166,7 +1412,11 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
             return;
         }
         self.apply_retry_outcome(Op::Flush, Outcome::Ok, None, now_ms);
-        let was_offline_saved = self.ui_screen == UiScreen::S5OfflineBuffered;
+        let announce_sent = self.offline_notice_pending
+            && matches!(
+                self.ui_screen,
+                UiScreen::S2Idle | UiScreen::S5OfflineBuffered
+            );
         let mut acknowledged = false;
         for item in items {
             if scan_delivery_status_should_ack(&item.status) {
@@ -1178,9 +1428,10 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
                 }
             }
         }
-        if was_offline_saved && acknowledged && self.ring.count() == 0 {
+        if announce_sent && acknowledged && self.ring.count() == 0 {
+            self.offline_notice_pending = false;
             self.ui_screen = UiScreen::S8OfflineSent;
-            self.transient_until_ms = now_ms + TRANSIENT_SCAN_MS;
+            self.hold_result(TRANSIENT_SCAN_MS, now_ms);
             self.render(now_ms);
         }
     }
@@ -1199,7 +1450,15 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
         self.last_heartbeat_ms = now_ms;
         let ps = self.power.read();
         let battery = ps.battery_pct.unwrap_or(-1);
-        let diagnostics = self.diagnostics.pending();
+        let diagnostics = if self.diagnostics_refused {
+            Vec::new()
+        } else {
+            self.diagnostics.pending()
+        };
+        let uptime_s = self.uptime_s(now_ms);
+        self.boot_log.update(|r| r.uptime_s = uptime_s);
+        let boots = self.boot_log.records().to_vec();
+        self.client.attach_boot_records(&boots);
         let mut hb = crate::protocol_json::HeartbeatParsed::default();
         let res = self.client.send_heartbeat(
             &self.hub_version,
@@ -1225,8 +1484,13 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
         if res.transport_ok && (200..300).contains(&res.http_status) {
             self.apply_retry_outcome(Op::Heartbeat, Outcome::Ok, None, now_ms);
         } else {
+            self.diagnostics_refused |= res.http_status == 400 && !diagnostics.is_empty();
             self.apply_retry_outcome(Op::Heartbeat, Outcome::Reachable4xx, None, now_ms);
             return;
+        }
+        if hb.parse_ok && hb.telemetry_accepted {
+            let ids: Vec<String> = boots.iter().map(|r| r.boot_id.clone()).collect();
+            self.boot_log.acknowledge(&ids);
         }
         if hb.parse_ok && hb.diagnostics_accepted {
             let acked: Vec<String> = diagnostics.iter().map(|event| event.id.clone()).collect();
@@ -1270,20 +1534,38 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
         }
     }
 
+    fn count_fault(&mut self, code: DiagnosticCode) {
+        self.boot_log.update(|r| match code {
+            DiagnosticCode::ScannerI2c => r.counters.scanner_i2c_errors += 1,
+            DiagnosticCode::PowerI2c => r.counters.power_i2c_errors += 1,
+            DiagnosticCode::ImuRead => r.counters.imu_errors += 1,
+            _ => {}
+        });
+    }
+
+    fn count_wifi_reconnect(&mut self) {
+        let up = self.wifi.is_connected();
+        if up && !self.station_was_up && self.station_seen_up {
+            self.boot_log.update(|r| r.counters.wifi_reconnects += 1);
+        }
+        self.station_was_up = up;
+        self.station_seen_up |= up;
+    }
+
     pub fn tick(&mut self, now_ms: u64) {
+        self.last_tick_ms = now_ms;
         let fault_mask = self.fault_signals.take();
         if fault_mask != 0 {
             for code in DiagnosticCode::ALL {
                 if fault_mask & (1u32 << code as u8) != 0 {
-                    self.diagnostics.record(
-                        &self.boot_id,
-                        code,
-                        ((now_ms.saturating_sub(self.boot_ms)) / 1000) as u32,
-                    );
+                    self.count_fault(code);
+                    self.record_event(code, now_ms);
                 }
             }
         }
         self.diagnostics.persist(self.nvs, now_ms);
+        let uptime_s = self.uptime_s(now_ms);
+        self.boot_log.persist(self.nvs, now_ms, uptime_s, false);
         if self.portal_active {
             self.portal.loop_portal();
             let mut submission = CaptivePortalSubmission::default();
@@ -1294,6 +1576,7 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
 
         self.wifi.tick();
         self.sync_wifi_online_from_station();
+        self.count_wifi_reconnect();
 
         let ps = self.power.read();
         if ps.vbus_present != self.last_vbus {
@@ -1327,7 +1610,10 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
             self.render(now_ms);
         }
 
+        // Both sides of the flush, so a queue that empties at once still shows what it held.
+        self.trace_waiting();
         self.flush_offline_batch(now_ms);
+        self.trace_waiting();
         self.maybe_heartbeat(now_ms);
 
         if now_ms >= self.transient_until_ms {

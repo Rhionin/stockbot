@@ -8,6 +8,10 @@ use esp_idf_svc::sys::{EspError, ESP_ERR_INVALID_STATE, ESP_ERR_NOT_FOUND};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use stockbot_scanner_core::ring_file::{DirectorySnapshots, FileRingStorage};
+use stockbot_scanner_core::storage_policy::{
+    classify_partition, PartitionContent, BLOCK_BYTES, SUPERBLOCK_BLOCKS,
+};
+use stockbot_scanner_core::telemetry::StorageState;
 use stockbot_scanner_core::{RingIoError, RingScanRecord, RingStorage};
 
 static TAKEN: AtomicBool = AtomicBool::new(false);
@@ -15,6 +19,13 @@ const MOUNT: &str = "/stockbot-queue";
 
 pub struct PersistentRing {
     files: Option<FileRingStorage<DirectorySnapshots>>,
+    state: StorageState,
+}
+
+/// Lowest free heap since boot, in bytes.
+pub fn min_free_heap() -> u32 {
+    // SAFETY: reads an allocator statistic; no arguments and no preconditions.
+    unsafe { sys::esp_get_minimum_free_heap_size() }
 }
 
 impl PersistentRing {
@@ -22,10 +33,10 @@ impl PersistentRing {
         if TAKEN.swap(true, Ordering::SeqCst) {
             return Err(EspError::from_infallible::<ESP_ERR_INVALID_STATE>());
         }
-        let blank = partition_is_blank()?;
-        if blank {
-            // SAFETY: TAKEN owns this partition exclusively, the entire partition is
-            // erased, and the static NUL-terminated label remains valid for the call.
+        let content = partition_content()?;
+        if content != PartitionContent::Filesystem {
+            // SAFETY: TAKEN owns this partition exclusively, no filesystem starts on it, and
+            // the static NUL-terminated label remains valid for the call.
             sys::esp!(unsafe { sys::esp_littlefs_format(b"littlefs\0".as_ptr().cast()) })?;
         }
         let config = sys::esp_vfs_littlefs_conf_t {
@@ -40,16 +51,29 @@ impl PersistentRing {
             files: Some(FileRingStorage::new(DirectorySnapshots::new(Path::new(
                 MOUNT,
             )))),
+            state: match content {
+                PartitionContent::Blank => StorageState::FormattedBlank,
+                PartitionContent::Foreign => StorageState::FormattedForeign,
+                PartitionContent::Filesystem => StorageState::Mounted,
+            },
         })
     }
 
     /// Continue setup and diagnostics while refusing scans when storage cannot mount.
     pub fn unavailable() -> Self {
-        Self { files: None }
+        Self {
+            files: None,
+            state: StorageState::Refused,
+        }
+    }
+
+    /// What opening did this boot.
+    pub fn state(&self) -> StorageState {
+        self.state
     }
 }
 
-fn partition_is_blank() -> Result<bool, EspError> {
+fn partition_content() -> Result<PartitionContent, EspError> {
     // SAFETY: called only once after acquiring TAKEN, before any filesystem is created.
     // This temporary handle is dropped before the partition is handed to LittleFS.
     let mut partition = unsafe { EspPartition::new("littlefs") }?
@@ -57,14 +81,18 @@ fn partition_is_blank() -> Result<bool, EspError> {
     if partition.address() != 0x620000 || partition.size() != 0x100000 {
         return Err(EspError::from_infallible::<ESP_ERR_INVALID_STATE>());
     }
+    let mut head = vec![0; BLOCK_BYTES * SUPERBLOCK_BLOCKS];
+    partition.read(0, &mut head)?;
+    let mut rest_blank = true;
     let mut bytes = [0; 512];
-    for offset in (0..partition.size()).step_by(bytes.len()) {
+    for offset in (head.len()..partition.size()).step_by(bytes.len()) {
         partition.read(offset, &mut bytes)?;
         if bytes.iter().any(|byte| *byte != 0xff) {
-            return Ok(false);
+            rest_blank = false;
+            break;
         }
     }
-    Ok(true)
+    Ok(classify_partition(&head, rest_blank))
 }
 
 impl RingStorage for PersistentRing {

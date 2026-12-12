@@ -5,6 +5,7 @@ use std::time::Duration;
 use esp_idf_svc::http::client::{Configuration, EspHttpConnection};
 use esp_idf_svc::http::Method;
 use esp_idf_svc::sys::EspError;
+use stockbot_scanner_core::telemetry::BootRecord;
 use stockbot_scanner_core::{
     build_batch_scans_request_json, build_pair_complete_request_json,
     build_single_scan_request_json, parse_device_scan_response_json, parse_heartbeat_response_json,
@@ -23,6 +24,7 @@ const MAX_RESPONSE_BYTES: usize = 16 * 1024;
 pub struct EspDeviceClient {
     server_url: String,
     device_token: String,
+    boot_records: Vec<BootRecord>,
 }
 
 impl EspDeviceClient {
@@ -175,12 +177,17 @@ impl DeviceClient for EspDeviceClient {
             false,
             diagnostics,
         );
+        let body = stockbot_scanner_core::with_boot_records(body, &self.boot_records);
         let result = self.post_json(HEARTBEAT_PATH, true, &body);
         *out = HeartbeatParsed::default();
         if result.transport_ok {
             parse_heartbeat_response_json(result.http_status, &result.body, out);
         }
         result
+    }
+
+    fn attach_boot_records(&mut self, records: &[BootRecord]) {
+        self.boot_records = records.to_vec();
     }
 
     fn rotate_token(&mut self) -> HttpCallResult {

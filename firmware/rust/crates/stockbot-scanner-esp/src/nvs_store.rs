@@ -5,8 +5,9 @@ use esp_idf_svc::sys::EspError;
 use stockbot_scanner_core::{ota_nvs_keys as keys, CommitMode, Direction, NvsConfig, NvsStore};
 
 const NAMESPACE: &str = "stockbot";
-/// Large enough for a device token or Wi-Fi password with room to spare.
-const READ_BUF_LEN: usize = 512;
+/// The longest string NVS stores. The telemetry journal and boot log run well past the size of
+/// any setting, and a short buffer reads them back as missing.
+const READ_BUF_LEN: usize = 4000;
 
 const DIR_STOCK_IN: &str = "stock_in";
 const DIR_STOCK_OUT: &str = "stock_out";
@@ -42,7 +43,7 @@ impl EspNvsStore {
     }
 
     fn read_str(&self, key: &str) -> Option<String> {
-        let mut buf = [0u8; READ_BUF_LEN];
+        let mut buf = vec![0u8; READ_BUF_LEN];
         match self.nvs.get_str(key, &mut buf) {
             Ok(value) => value.map(str::to_owned),
             Err(err) => {

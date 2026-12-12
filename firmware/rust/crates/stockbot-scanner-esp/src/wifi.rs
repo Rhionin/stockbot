@@ -185,7 +185,8 @@ impl WifiStationHal for EspWifiStation {
         if self.ssid.is_empty() {
             return;
         }
-        log::info!("wifi: connecting to {ssid}");
+        // The network name stays out of the log; serial captures get shared.
+        log::info!("wifi: connecting to the saved network");
         self.attempt();
     }
 

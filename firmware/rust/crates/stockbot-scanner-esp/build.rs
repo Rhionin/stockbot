@@ -6,6 +6,38 @@ fn main() {
         }
     }
     embuild::espidf::sysenv::output();
+    println!("cargo:rustc-env=STOCKBOT_BUILD_SHA={}", build_sha());
+}
+
+/// Which source this image was built from, so telemetry can be grouped by build.
+fn build_sha() -> String {
+    println!("cargo:rerun-if-env-changed=STOCKBOT_BUILD_SHA");
+    println!("cargo:rerun-if-env-changed=GITHUB_SHA");
+    let from_env = ["STOCKBOT_BUILD_SHA", "GITHUB_SHA"]
+        .into_iter()
+        .find_map(|name| std::env::var(name).ok().filter(|v| !v.is_empty()));
+    let sha = from_env.or_else(|| {
+        git(&["rev-parse", "HEAD"]).map(|head| {
+            match git(&["status", "--porcelain", "--untracked-files=no"]) {
+                Some(changes) if !changes.is_empty() => format!("{:.12}-dirty", head),
+                _ => head,
+            }
+        })
+    });
+    let sha = sha.unwrap_or_else(|| "unknown".to_string());
+    if sha.ends_with("-dirty") {
+        sha
+    } else {
+        format!("{:.12}", sha)
+    }
+}
+
+fn git(args: &[&str]) -> Option<String> {
+    let output = std::process::Command::new("git").args(args).output().ok()?;
+    output
+        .status
+        .success()
+        .then(|| String::from_utf8_lossy(&output.stdout).trim().to_string())
 }
 
 fn idf_path_from_espressif(esp_idf_version: &str) -> Option<String> {
