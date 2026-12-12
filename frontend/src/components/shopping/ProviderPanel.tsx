@@ -9,12 +9,15 @@ import { providerListEntries } from '@stockbot/shared/providerList';
 import type { ProviderInfo } from '@stockbot/shared/types';
 import { inlineFailure } from '@stockbot/shared/contract';
 import { krogerAppAskAdminConnect, storeNameContext, type StoreNameContext } from '@stockbot/shared/krogerAppCopy';
+import { askAdminReconnect } from '@stockbot/shared/listCopy';
 
 export interface ProviderPanelProps {
   providers: ProviderListEntry[];
   onChanged: () => void;
   canConnect?: boolean;
   connectNoticeCtx?: StoreNameContext;
+  /** The Needs attention section already says who to ask, so the panel stays quiet. */
+  hideAdminNotice?: boolean;
 }
 
 const stateLabel: Record<ProviderInfo['connectionState'], string> = {
@@ -29,6 +32,7 @@ export const ProviderPanel = ({
   onChanged,
   canConnect = true,
   connectNoticeCtx,
+  hideAdminNotice = false,
 }: ProviderPanelProps) => {
   const [pending, setPending] = useState('');
   const [error, setError] = useState('');
@@ -73,6 +77,7 @@ export const ProviderPanel = ({
           pending={pending}
           canConnect={canConnect}
           connectNoticeCtx={noticeCtx}
+          hideAdminNotice={hideAdminNotice}
           onConnect={() => void connect(provider)}
           onResetLedger={() => void resetLedger(provider)}
         />
@@ -87,12 +92,14 @@ const ProviderRow = ({
   pending,
   canConnect,
   connectNoticeCtx,
+  hideAdminNotice,
   onConnect,
   onResetLedger,
 }: {
   provider: ProviderInfo;
   pending: string;
   canConnect: boolean;
+  hideAdminNotice: boolean;
   connectNoticeCtx: StoreNameContext;
   onConnect: () => void;
   onResetLedger: () => void;
@@ -100,8 +107,8 @@ const ProviderRow = ({
   const busy = pending === provider.id || pending === `${provider.id}-ledger`;
   const showConnect = provider.credentialsConfigured && provider.connectionState === 'disconnected';
   const showReconnect = provider.credentialsConfigured && provider.connectionState === 'reauth_required';
-  const adminConnectNotice = !canConnect && (showConnect || showReconnect)
-    ? krogerAppAskAdminConnect(connectNoticeCtx)
+  const adminConnectNotice = !hideAdminNotice && !canConnect && (showConnect || showReconnect)
+    ? (showReconnect ? askAdminReconnect(connectNoticeCtx) : krogerAppAskAdminConnect(connectNoticeCtx))
     : '';
 
   return (

@@ -4,6 +4,7 @@ import { OFFLINE_SENTENCE, notifyApiSuccess } from '@stockbot/shared/contract';
 import type { ProviderInfo } from '@stockbot/shared/types';
 import { ServerNoticeBanner } from '../shell/ServerNoticeBanner';
 import { krogerAppAskAdminConnect } from '@stockbot/shared/krogerAppCopy';
+import { askAdminReconnect } from '@stockbot/shared/listCopy';
 import { ProviderPanel } from './ProviderPanel';
 
 const provider = (overrides: Partial<ProviderInfo>): ProviderInfo => ({
@@ -24,6 +25,7 @@ const provider = (overrides: Partial<ProviderInfo>): ProviderInfo => ({
 type PanelProps = {
   canConnect?: boolean;
   connectNoticeCtx?: { store: string; storePossessive: string };
+  hideAdminNotice?: boolean;
 };
 
 const renderPanel = (
@@ -68,7 +70,18 @@ describe('ProviderPanel', () => {
       connectNoticeCtx: ctx,
     });
     expect(screen.queryByRole('button', { name: 'Reconnect' })).not.toBeInTheDocument();
-    expect(screen.getByText(krogerAppAskAdminConnect(ctx))).toBeInTheDocument();
+    expect(screen.getByText(askAdminReconnect(ctx))).toBeInTheDocument();
+    expect(screen.queryByText(krogerAppAskAdminConnect(ctx))).not.toBeInTheDocument();
+  });
+
+  it('stays quiet about asking an admin when the Needs attention section says it', () => {
+    const ctx = { store: 'Kroger', storePossessive: "Kroger's" };
+    renderPanel([provider({ connectionState: 'disconnected' })], () => undefined, {
+      canConnect: false,
+      connectNoticeCtx: ctx,
+      hideAdminNotice: true,
+    });
+    expect(screen.queryByText(krogerAppAskAdminConnect(ctx))).not.toBeInTheDocument();
   });
 
   it('explains an expired connection and offers Reconnect', () => {
