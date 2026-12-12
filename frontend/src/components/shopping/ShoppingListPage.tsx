@@ -80,6 +80,8 @@ import { shoppingListHasRestockRow } from '@stockbot/shared/shoppingRestockGate'
 import { useCredentialsRevision } from '../../credentialsRefresh';
 import { stockState } from '../../stockState';
 import { ProviderPanel } from './ProviderPanel';
+import { NeedsAttentionSection } from './NeedsAttentionSection';
+import { buildAttentionModel } from './needsAttentionModel';
 import { ProvisionButton } from './ProvisionButton';
 import { inlineFailure } from '@stockbot/shared/contract';
 import {
@@ -132,6 +134,10 @@ export const ShoppingListPage = () => {
   const [storeCanConnect, setStoreCanConnect] = useState(true);
   const [linkedStoreName, setLinkedStoreName] = useState<string | null>(null);
   const connectNoticeCtx = useMemo(() => storeNameCtx(linkedStoreName), [linkedStoreName]);
+  const attentionNamesConnection = useMemo(
+    () => buildAttentionModel(listStatus, connectNoticeCtx).hasConnectionProblem,
+    [listStatus, connectNoticeCtx],
+  );
 
   useEffect(() => {
     const legacy = searchParams.get('connected');
@@ -505,6 +511,12 @@ export const ShoppingListPage = () => {
         onChanged={() => void loadShoppingList()}
         canConnect={storeCanConnect}
         connectNoticeCtx={connectNoticeCtx}
+        connectionShownInSection={attentionNamesConnection}
+      />
+      <NeedsAttentionSection
+        status={listStatus}
+        storeCtx={connectNoticeCtx}
+        onChanged={() => void loadShoppingList()}
       />
       {!loading && showDecisions && (
         <Alert webHook="page-cluster" variant="light" color="teal" title="Note a sale">

@@ -1,0 +1,214 @@
+import { useMemo, useState } from 'react';
+import { Anchor, Button, Group, Stack, Text, Title } from '@stockbot/ui/primitives';
+import { authorizeProvider, resolveUnknownProvision } from '../../api/client';
+import { inlineFailure } from '@stockbot/shared/contract';
+import { krogerAppAskAdminConnect, type StoreNameContext } from '@stockbot/shared/krogerAppCopy';
+import {
+  STUCK_ROW_LABEL,
+  UNNAMED_PRODUCT_NAME,
+  askAdminReconnect,
+  connectButtonAria,
+  connectButtonLabel,
+  connectionGroupHeading,
+  needsAttentionHeading,
+  reconnectButtonLabel,
+  storeDisabledNotice,
+  withStuckSuffix,
+} from '@stockbot/shared/listCopy';
+import {
+  PROVISION_CHECK_IN_CART,
+  PROVISION_CHECK_NOT_IN_CART,
+  PROVISION_RESOLVE_FAILED,
+  provisionCheckInCartAria,
+  provisionCheckNotInCartAria,
+} from '@stockbot/shared/provisionExportUX';
+import type { ShoppingListStatusResponse } from '@stockbot/shared/types';
+import { groupGoalCopy } from '../groups/groupGoalCopy';
+import { buildAttentionModel, type AttentionBlock, type AttentionRow } from './needsAttentionModel';
+
+export interface NeedsAttentionSectionProps {
+  status: ShoppingListStatusResponse | null;
+  storeCtx: StoreNameContext;
+  /** Refetch the list after a fix changed something. */
+  onChanged: () => void;
+}
+
+const actionHeight = { height: 44 };
+const displayName = (row: AttentionRow) => (row.name.trim() === '' ? UNNAMED_PRODUCT_NAME : row.name);
+
+export const NeedsAttentionSection = ({ status, storeCtx, onChanged }: NeedsAttentionSectionProps) => {
+  const model = useMemo(() => buildAttentionModel(status, storeCtx), [status, storeCtx]);
+  const [pending, setPending] = useState('');
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const storeDisabled = status?.storeDisabled ?? null;
+
+  const setError = (key: string, message: string) =>
+    setErrors((current) => {
+      const next = new Map(Object.entries(current));
+      if (message === '') next.delete(key);
+      else next.set(key, message);
+      return Object.fromEntries(next);
+    });
+
+  const connect = async (blockId: string, providerId: string) => {
+    setPending(blockId);
+    setError(blockId, '');
+    try {
+      const { authorizationUrl } = await authorizeProvider(providerId);
+      window.location.assign(authorizationUrl);
+    } catch (requestError) {
+      setError(blockId, inlineFailure(requestError, 'Unable to start the connection.') ?? '');
+      setPending('');
+    }
+  };
+
+  const answer = async (row: AttentionRow, reachedProvider: boolean) => {
+    const { entryId, providerId } = row.attention.fix.target;
+    if (entryId === null || providerId === null) return;
+    setPending(row.key);
+    setError(row.key, '');
+    try {
+      await resolveUnknownProvision(entryId, providerId, reachedProvider);
+      onChanged();
+    } catch {
+      setError(row.key, PROVISION_RESOLVE_FAILED);
+    } finally {
+      setPending('');
+    }
+  };
+
+  const notice = storeDisabled === null
+    ? null
+    : <Text size="sm" role="status" webHook="needs-attention-notice">{storeDisabledNotice(storeCtx)}</Text>;
+
+  if (model.flaggedCount === 0) {
+    return notice === null ? null : <div className="needs-attention">{notice}</div>;
+  }
+
+  const renderConnectionAction = (block: AttentionBlock) => {
+    if (storeDisabled !== null) return null;
+    const fixes = block.rows.map((row) => row.attention.fix);
+    const providerId = fixes.map((fix) => fix.target.providerId).find((id) => id !== null) ?? null;
+    const reconnect = block.connection === 'reconnect';
+    const allowed = fixes.every((fix) => fix.code === 'connect_store' && fix.allowed);
+    if (allowed && providerId !== null) {
+      return (
+        <Button
+          webHook="needs-attention-action"
+          style={actionHeight}
+          aria-label={reconnect ? undefined : connectButtonAria(storeCtx)}
+          loading={pending === block.id}
+          onPress={() => void connect(block.id, providerId)}
+        >
+          {reconnect ? reconnectButtonLabel(storeCtx) : connectButtonLabel(storeCtx)}
+        </Button>
+      );
+    }
+    if (fixes.every((fix) => fix.code === 'connect_store')) {
+      return <Text size="sm">{reconnect ? askAdminReconnect(storeCtx) : krogerAppAskAdminConnect(storeCtx)}</Text>;
+    }
+    return null;
+  };
+
+  const renderAnswer = (row: AttentionRow) => {
+    const busy = pending === row.key;
+    const name = displayName(row);
+    return (
+      <Stack gap="xs">
+        <Group gap="xs" wrap="wrap">
+          <Button
+            webHook="needs-attention-action"
+            style={actionHeight}
+            variant="light"
+            aria-label={provisionCheckInCartAria(name)}
+            loading={busy}
+            onPress={() => void answer(row, true)}
+          >
+            {PROVISION_CHECK_IN_CART}
+          </Button>
+          <Button
+            webHook="needs-attention-action"
+            style={actionHeight}
+            variant="default"
+            aria-label={provisionCheckNotInCartAria(name)}
+            loading={busy}
+            onPress={() => void answer(row, false)}
+          >
+            {PROVISION_CHECK_NOT_IN_CART}
+          </Button>
+        </Group>
+        {errors[row.key] !== undefined && <Text size="sm" c="red" role="alert">{errors[row.key]}</Text>}
+      </Stack>
+    );
+  };
+
+  const renderBlock = (block: AttentionBlock) => {
+    const headline = block.kind === 'connection' && block.connection !== null
+      ? connectionGroupHeading(block.rows.length, block.connection, storeCtx)
+      : block.sentence;
+    const [only] = block.rows;
+    const connectionError = errors[block.id];
+    // A shared connection fix leads with its heading and action; a row's name leads its own sentence.
+    const connection = block.kind === 'connection';
+    const names = (
+      <ul className="needs-attention-names">
+        {block.rows.map((row) => (
+          <li key={row.key}>
+            <span className="needs-attention-name">{displayName(row)}</span>
+            {block.kind !== 'answer' && row.attention.stuck && (
+              <Text size="xs" fw={600} c="red">{STUCK_ROW_LABEL}</Text>
+            )}
+            {row.attention.reason === 'not_planned' && row.attention.fix.target.groupId !== null && (
+              <Anchor
+                size="sm"
+                to={`/groups/${row.attention.fix.target.groupId}`}
+                aria-label={`${groupGoalCopy.openGroupSettings} ${displayName(row)}`}
+              >
+                {groupGoalCopy.openGroupSettings}
+              </Anchor>
+            )}
+          </li>
+        ))}
+      </ul>
+    );
+    const text = (
+      <Stack gap="xs" webHook="needs-attention-text">
+        <Text fw={600} size="sm">
+          {block.kind !== 'answer' && block.stuck > 0 ? withStuckSuffix(headline, block.stuck) : headline}
+        </Text>
+      </Stack>
+    );
+    const fix = (
+      <Stack gap="xs" webHook="needs-attention-fix">
+        {block.kind === 'connection' && renderConnectionAction(block)}
+        {block.kind === 'connection' && connectionError !== undefined && (
+          <Text size="sm" c="red" role="alert">{connectionError}</Text>
+        )}
+        {block.kind === 'answer' && only !== undefined && renderAnswer(only)}
+      </Stack>
+    );
+    return (
+      <div
+        key={block.id}
+        className="needs-attention-block"
+        data-layout={block.kind === 'connection' ? 'stacked' : 'columns'}
+        data-stuck={block.stuck > 0 ? 'true' : 'false'}
+      >
+        {block.kind === 'answer' && only?.attention.stuck === true && (
+          <div className="needs-attention-label">
+            <Text size="sm" fw={600} c="red">{STUCK_ROW_LABEL}</Text>
+          </div>
+        )}
+        {connection ? <>{text}{fix}{names}</> : <>{names}{text}{fix}</>}
+      </div>
+    );
+  };
+
+  return (
+    <section className="needs-attention" aria-labelledby="needs-attention-heading">
+      <Title order={2} size="h5" id="needs-attention-heading">{needsAttentionHeading(model.flaggedCount)}</Title>
+      {notice}
+      {model.blocks.map(renderBlock)}
+    </section>
+  );
+};

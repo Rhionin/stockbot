@@ -9,12 +9,15 @@ import { providerListEntries } from '@stockbot/shared/providerList';
 import type { ProviderInfo } from '@stockbot/shared/types';
 import { inlineFailure } from '@stockbot/shared/contract';
 import { krogerAppAskAdminConnect, storeNameContext, type StoreNameContext } from '@stockbot/shared/krogerAppCopy';
+import { askAdminReconnect } from '@stockbot/shared/listCopy';
 
 export interface ProviderPanelProps {
   providers: ProviderListEntry[];
   onChanged: () => void;
   canConnect?: boolean;
   connectNoticeCtx?: StoreNameContext;
+  /** The Needs attention section already shows the connection problem and its fix, so the panel keeps only its badge. */
+  connectionShownInSection?: boolean;
 }
 
 const stateLabel: Record<ProviderInfo['connectionState'], string> = {
@@ -29,6 +32,7 @@ export const ProviderPanel = ({
   onChanged,
   canConnect = true,
   connectNoticeCtx,
+  connectionShownInSection = false,
 }: ProviderPanelProps) => {
   const [pending, setPending] = useState('');
   const [error, setError] = useState('');
@@ -73,6 +77,7 @@ export const ProviderPanel = ({
           pending={pending}
           canConnect={canConnect}
           connectNoticeCtx={noticeCtx}
+          connectionShownInSection={connectionShownInSection}
           onConnect={() => void connect(provider)}
           onResetLedger={() => void resetLedger(provider)}
         />
@@ -87,12 +92,14 @@ const ProviderRow = ({
   pending,
   canConnect,
   connectNoticeCtx,
+  connectionShownInSection,
   onConnect,
   onResetLedger,
 }: {
   provider: ProviderInfo;
   pending: string;
   canConnect: boolean;
+  connectionShownInSection: boolean;
   connectNoticeCtx: StoreNameContext;
   onConnect: () => void;
   onResetLedger: () => void;
@@ -100,8 +107,8 @@ const ProviderRow = ({
   const busy = pending === provider.id || pending === `${provider.id}-ledger`;
   const showConnect = provider.credentialsConfigured && provider.connectionState === 'disconnected';
   const showReconnect = provider.credentialsConfigured && provider.connectionState === 'reauth_required';
-  const adminConnectNotice = !canConnect && (showConnect || showReconnect)
-    ? krogerAppAskAdminConnect(connectNoticeCtx)
+  const adminConnectNotice = !connectionShownInSection && !canConnect && (showConnect || showReconnect)
+    ? (showReconnect ? askAdminReconnect(connectNoticeCtx) : krogerAppAskAdminConnect(connectNoticeCtx))
     : '';
 
   return (
@@ -115,12 +122,12 @@ const ProviderRow = ({
           )}
         </Group>
         <Group gap="xs">
-          {canConnect && showConnect && (
+          {!connectionShownInSection && canConnect && showConnect && (
             <Button size="xs" loading={busy} onPress={onConnect}>
               Connect
             </Button>
           )}
-          {canConnect && showReconnect && (
+          {!connectionShownInSection && canConnect && showReconnect && (
             <Button size="xs" loading={busy} onPress={onConnect}>
               Reconnect
             </Button>
