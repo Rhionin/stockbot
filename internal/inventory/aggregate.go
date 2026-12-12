@@ -36,7 +36,7 @@ type GroupMemberView struct {
 type GroupSummary struct {
 	ID              string            `json:"id"`
 	Name            string            `json:"name"`
-	Rule            string            `json:"rule"`
+	Rule            string            `json:"rule" tstype:"GroupRule"`
 	RuleConfirmed   bool              `json:"ruleConfirmed"`
 	PinnedProductID string            `json:"pinnedProductId,omitempty"`
 	OnHand          int               `json:"onHand"`

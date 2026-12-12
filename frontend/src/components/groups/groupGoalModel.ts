@@ -1,3 +1,4 @@
+import type { SeesawGroup } from './seesaw';
 import type {
   GroupDefaultKind,
   GroupGoalKind,
@@ -83,11 +84,11 @@ export function resolveGroupGoal(group: ProductGroup): ResolvedGroupGoal {
 /** Maps §8.1 `target` onto quantity/windowMonths for bin/seesaw helpers. */
 export function groupForSeesaw(
   group: Pick<ProductGroup, 'target' | 'defaultKind' | 'defaultMonths' | 'usage' | 'quantity' | 'dimension' | 'windowMonths'>,
-): Pick<ProductGroup, 'quantity' | 'dimension' | 'windowMonths' | 'usage'> {
+): SeesawGroup {
   const target = group.target;
   if (target?.kind === 'amount') {
     return {
-      usage: group.usage ?? undefined,
+      usage: group.usage,
       quantity: target.value,
       dimension: target.unit === 'fl oz' ? 'volume' : 'mass',
       windowMonths: undefined,
@@ -95,7 +96,7 @@ export function groupForSeesaw(
   }
   if (target?.kind === 'months') {
     return {
-      usage: group.usage ?? undefined,
+      usage: group.usage,
       windowMonths: target.value,
       quantity: undefined,
       dimension: undefined,
@@ -103,7 +104,7 @@ export function groupForSeesaw(
   }
   if (target?.kind === 'dont_restock') {
     return {
-      usage: group.usage ?? undefined,
+      usage: group.usage,
       windowMonths: 0,
       quantity: undefined,
       dimension: undefined,
@@ -111,7 +112,7 @@ export function groupForSeesaw(
   }
   if (target?.kind === 'items') {
     return {
-      usage: group.usage ?? undefined,
+      usage: group.usage,
       quantity: undefined,
       windowMonths: undefined,
       dimension: undefined,
@@ -119,14 +120,14 @@ export function groupForSeesaw(
   }
   if (group.defaultKind === 'dont_restock') {
     return {
-      usage: group.usage ?? undefined,
+      usage: group.usage,
       windowMonths: 0,
       quantity: undefined,
       dimension: undefined,
     };
   }
   return {
-    usage: group.usage ?? undefined,
+    usage: group.usage,
     windowMonths: group.defaultMonths,
     quantity: group.quantity ?? undefined,
     dimension: group.dimension,

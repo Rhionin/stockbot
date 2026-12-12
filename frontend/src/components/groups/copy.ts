@@ -18,7 +18,7 @@ export const ruleChoices = [
 ] as const;
 
 export function rulePillLabel(
-  group: Pick<ProductGroup, 'rule' | 'ruleConfirmed' | 'pinnedProductId'>,
+  group: Pick<ProductGroup, 'ruleConfirmed' | 'pinnedProductId'> & { rule: string },
   members: { productId: string; name: string }[],
 ): string {
   if (!group.ruleConfirmed) return 'Pick a rule';
@@ -69,7 +69,7 @@ export const targetLabel = (group: Pick<ProductGroup, 'quantity' | 'dimension' |
 
 export const onHandCount = (members: GroupMember[]) => members.reduce((sum, member) => sum + member.onHand, 0);
 
-export function formatMemberSize(member: Pick<SuggestionMember, 'netAmount' | 'netUnit' | 'packCount'>): string {
+export function formatMemberSize(member: Pick<SuggestionMember, 'netAmount' | 'packCount'> & { netUnit?: string }): string {
   if (member.netAmount === undefined || member.netUnit === undefined || member.netUnit === '') return '';
   const amount = Number.isInteger(member.netAmount) ? String(member.netAmount) : String(member.netAmount);
   const size = `${amount} ${member.netUnit}`;
@@ -406,7 +406,7 @@ export function binView(
   const unit = ounceUnit(dimension);
   const corner = `${formatAmount(group.quantity)} ${unit}`;
   const quantity = group.quantity;
-  if (quantity == null || !(quantity > 0)) {
+  if (!(quantity > 0)) {
     return { corner, level: '', segments: [], label: `Keeping ${corner}.` };
   }
   const measured = measuredOunces(members, dimension);
@@ -499,7 +499,7 @@ const pinnedName = (group: { pinnedProductId?: string }, members: { productId: s
   members.find((member) => member.productId === group.pinnedProductId)?.name;
 
 export function ruleSentence(
-  group: Pick<ProductGroup, 'rule' | 'ruleConfirmed' | 'pinnedProductId'>,
+  group: Pick<ProductGroup, 'ruleConfirmed' | 'pinnedProductId'> & { rule: string },
   members: { productId: string; name: string }[],
   style: 'detail' | 'brief',
 ): string {

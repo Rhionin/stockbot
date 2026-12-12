@@ -16,6 +16,7 @@ const base: ProductGroup = {
   defaultKind: 'months',
   defaultMonths: 3,
   version: 'v1',
+  usage: null,
 };
 
 describe('buildPutBody', () => {

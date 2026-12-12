@@ -28,7 +28,7 @@ const renderRow = (props: Partial<ItemRowProps> = {}) => render(
   <ItemRow inventoryItem={inventoryItem} onOpen={vi.fn()} {...props} />,
 );
 
-const withProduct = (product: Partial<InventoryItem['item']['product']>): InventoryItem => ({
+const withProduct = (product: Partial<InventoryItem['item']['product']> & { netAmount?: number; netUnit?: 'oz' | 'fl oz' }): InventoryItem => ({
   ...inventoryItem,
   item: {
     ...inventoryItem.item,

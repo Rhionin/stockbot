@@ -16,7 +16,7 @@ Stage 3 push is AppSync. The Pi keeps SQLite and the SSE stream `GET /api/events
 
 JSON field names are camelCase, matching the API the web client already calls. Design prose uses snake_case for the same ideas (`household_id`, `channel_key`). PM confirmed camelCase in [the review comment](https://github.com/Rhionin/stockbot/pull/364#issuecomment-6357031445).
 
-Some response shapes are generated from the Go structs into [`shared/generated/api.ts`](../../shared/generated/api.ts) by `go run ./cmd/tsgen` ([#864](https://github.com/Rhionin/stockbot/issues/864)): scan rows, inventory rows and items, and shopping-list rows with their group and basis. For those, the generated file is the field list and this document only describes behaviour. A Go test fails while the file is out of date, and another checks each optional mark against the server's encoder. `internal/tsgen/contract.go` lists the converted types and the ones still hand-written in `shared/types.ts`.
+Many response shapes are generated from the Go structs into [`shared/generated/api.ts`](../../shared/generated/api.ts) by `go run ./cmd/tsgen` ([#864](https://github.com/Rhionin/stockbot/issues/864)): products, scan rows, inventory rows and items, groups and their suggestions, shopping-list rows with their basis, line changes and needs-attention blocks, the `?status=1` response, and the cart-send status and reason lists. For those, the generated file is the field list and this document only describes behaviour. A Go test fails while the file is out of date, and another checks each optional mark against the server's encoder. `internal/tsgen/contract.go` lists the converted types; everything else is still hand-written in `shared/types.ts` and `shared/contract.ts`.
 
 ## Tenancy
 

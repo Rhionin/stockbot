@@ -14,8 +14,8 @@ const (
 type Blocker struct {
 	ProductID string  `json:"productId"`
 	Name      string  `json:"name"`
-	Reason    string  `json:"reason"`
-	SizeKind  *string `json:"sizeKind"`
+	Reason    string  `json:"reason" tstype:"GroupGoalBlockerReason"`
+	SizeKind  *string `json:"sizeKind" tstype:"'weight' | 'volume' | null"`
 }
 
 // sizeKindOf is the display word for a stored dimension: weight, volume, or empty.
@@ -115,17 +115,17 @@ func AmountStatus(dimension string, members []Member) (string, []Blocker) {
 // Goal is the group's saved goal as the editor reads it. A nil goal means the
 // household default applies.
 type Goal struct {
-	Kind     string    `json:"kind"`
+	Kind     string    `json:"kind" tstype:"GroupGoalKind"`
 	Value    float64   `json:"value"`
-	Unit     *string   `json:"unit"`
-	Status   string    `json:"status"`
+	Unit     *string   `json:"unit" tstype:"GroupGoalUnit | null"`
+	Status   string    `json:"status" tstype:"GroupGoalStatus"`
 	Blockers []Blocker `json:"blockers"`
 }
 
 // MemberSize is one unit's size, for display.
 type MemberSize struct {
 	Amount float64 `json:"amount"`
-	Unit   string  `json:"unit"`
+	Unit   string  `json:"unit" tstype:"'oz' | 'fl oz'"`
 }
 
 func strPtr(s string) *string { return &s }

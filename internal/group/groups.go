@@ -96,17 +96,17 @@ type TargetInput struct {
 type Group struct {
 	ID              string    `json:"id"`
 	Name            string    `json:"name"`
-	Rule            string    `json:"rule"`
+	Rule            string    `json:"rule" tstype:"GroupRule"`
 	RuleConfirmed   bool      `json:"ruleConfirmed"`
 	PinnedProductID string    `json:"pinnedProductId,omitempty"`
 	WindowMonths    *int      `json:"windowMonths,omitempty"`
 	Quantity        *float64  `json:"quantity,omitempty"`
-	Dimension       string    `json:"dimension,omitempty"`
+	Dimension       string    `json:"dimension,omitempty" tstype:"NetDimension"`
 	Members         []Member  `json:"members"`
 	RunningLow      bool      `json:"runningLow"`
 	Target          *Goal     `json:"target"`
 	AmountAvailable bool      `json:"amountAvailable"`
-	AmountUnit      *string   `json:"amountUnit"`
+	AmountUnit      *string   `json:"amountUnit" tstype:"'oz' | 'fl oz' | null"`
 	AmountBlockers  []Blocker `json:"amountBlockers"`
 	Version         string    `json:"version"`
 
@@ -147,7 +147,7 @@ func (g Group) IsLow(accountMonths int) bool {
 // Suggestion is one stored inbox card. Generation is separate.
 type Suggestion struct {
 	ID              string             `json:"id"`
-	Kind            string             `json:"kind"`
+	Kind            string             `json:"kind" tstype:"SuggestionKind"`
 	Title           string             `json:"title"`
 	ProposedRule    string             `json:"proposedRule,omitempty"`
 	PinnedProductID string             `json:"pinnedProductId,omitempty"`
@@ -170,7 +170,7 @@ type SuggestionMember struct {
 	Category      string   `json:"category,omitempty"`
 	UnitOfMeasure string   `json:"unitOfMeasure,omitempty"`
 	NetAmount     *float64 `json:"netAmount,omitempty"`
-	NetUnit       string   `json:"netUnit,omitempty"`
+	NetUnit       string   `json:"netUnit,omitempty" tstype:"'oz' | 'fl oz'"`
 	PackCount     *int     `json:"packCount,omitempty"`
 	Barcodes      []string `json:"barcodes,omitempty"`
 }

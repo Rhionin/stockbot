@@ -9,6 +9,7 @@ const row: OffListRow = {
   itemId: 'tea',
   name: 'Green Tea',
   offListReason: 'zero_for_trip' as const,
+  quantity: 0,
   sent: 0,
   storeId: null,
   canSendToCart: false,
