@@ -337,6 +337,7 @@ jobs:
         shard: [ordered, 1/3, 2/3, 3/3]
     defaults:
       run:
+        shell: bash
         working-directory: frontend
     steps:
       - name: Checkout code
@@ -359,7 +360,8 @@ jobs:
         run: npm ci
 
       - name: Build server binary
-        run: go build -o ../bin/stockbot-server ../cmd/server
+        # The checkout belongs to another user inside the container, so git cannot stamp it.
+        run: go build -buildvcs=false -o ../bin/stockbot-server ../cmd/server
 
       # One worker, this order. These specs share the suite database, and the
       # full run can hide a leak when another spec resets state between them.
@@ -450,6 +452,9 @@ jobs:
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
       options: --ipc=host
+    defaults:
+      run:
+        shell: bash
     env:
       TZ: America/Denver
       FRONTEND_AREA: ${{ needs.changes.outputs.frontend }}
@@ -484,7 +489,8 @@ jobs:
       - name: Build server binary
         if: env.E2E_AREA == 'true'
         working-directory: frontend
-        run: go build -o ../bin/stockbot-server ../cmd/server
+        # The checkout belongs to another user inside the container, so git cannot stamp it.
+        run: go build -buildvcs=false -o ../bin/stockbot-server ../cmd/server
 
       - name: Run shopping-list e2e
         if: env.E2E_AREA == 'true'
