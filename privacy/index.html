@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stockbot Privacy Policy</title>
+<style>
+:root{color-scheme:light dark;font:1rem/1.65 system-ui,sans-serif}
+body{margin:0}main{max-width:43rem;margin:auto;padding:2rem 1.2rem 4rem}
+h1,h2{line-height:1.25}h2{margin-top:1.75rem}a{overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<main>
+<h1>Stockbot Privacy Policy</h1>
+<p>Effective December 12, 2026</p>
+<p>Stockbot is a household inventory and grocery-list app maintained by Rhionin. This policy covers the Android app and the Stockbot service it connects to. If you use a separately hosted Stockbot server, its operator controls that server and its backups.</p>
+
+<h2>What Stockbot collects and why</h2>
+<ul>
+<li><strong>Account information.</strong> Stockbot uses your email address, sign-in information, session data, and household membership to sign you in, control access, and support invitations and account recovery.</li>
+<li><strong>Household information.</strong> The server stores barcodes and scan history, product and inventory details, grocery lists, and cart actions so people in the same household can manage them together. Other authorized household members can see the shared household records.</li>
+<li><strong>Camera and notifications.</strong> If you allow camera access for barcode scanning, Stockbot uses it to read the barcode and sends the decoded value to the server; it does not send the camera feed. If scan alerts are enabled, the server stores a push token or browser subscription so it can deliver alerts. Notification text can contain barcodes, product names, or a scan summary.</li>
+<li><strong>Diagnostics.</strong> The service uses operational logs, error reports, and sampled performance data to diagnose problems and keep the service working.</li>
+</ul>
+
+<h2>When information leaves Stockbot</h2>
+<ul>
+<li>Google Firebase Cloud Messaging delivers Android alerts using the device token and notification text. Browser push services deliver web alerts where enabled.</li>
+<li>Product lookup services may receive the barcode to find matching product information. If you deliberately contribute a product record to an external catalog, the selected product information is sent to that catalog.</li>
+<li>If you connect Kroger, Stockbot stores authorization tokens on the server and uses them with Kroger for the features you request, such as sending a cart.</li>
+<li>Sentry receives diagnostic information when error monitoring is enabled. Stockbot filters request bodies, cookies, and credentials from server error reports. Hosting, backup, and email providers process the information needed for those services when configured.</li>
+</ul>
+<p>Stockbot does not sell personal information or use it for advertising.</p>
+
+<h2 id="account-deletion">Retention and deletion</h2>
+<p>Stockbot keeps active account and household records so those features can work. You can turn off notifications in Stockbot or Android settings. Household owners can export or delete their household. A deleted household is recoverable for 30 days before the server purges it. Encrypted backups can retain older copies until they rotate out. Diagnostic records are kept separately for operational uses.</p>
+<p>To delete your account, sign in, open <strong>Household → Your account</strong>, type your account email to confirm, and select <strong>Delete account</strong>. If you are the last owner of a household, transfer ownership or delete that household first. Deleting your account removes your sign-in and membership, but does not delete shared records in a household that others still use. Limited records may remain in backups or audit logs.</p>
+
+<h2>How we protect information</h2>
+<p>The hosted app uses HTTPS, restricts household access to authorized members, and encrypts off-site database backups.</p>
+
+<h2 id="contact">Privacy questions</h2>
+<p>For a privacy question, or if you cannot sign in to delete your account, contact your Stockbot household administrator. You can also use the <a href="https://github.com/Rhionin/stockbot/issues/new">Stockbot project’s GitHub issue form</a> to ask for a private reply. GitHub issues are public, so do not include your account email, household information, passwords, or other private details.</p>
+</main>
+</body>
+</html>

@@ -1,9 +1,0 @@
-[workspace]
-resolver = "2"
-members = ["crates/stockbot-scanner-core"]
-exclude = ["crates/stockbot-scanner-esp", "crates/stockbot-usb-host", "crates/stockbot-flash-storage"]
-
-[workspace.package]
-edition = "2021"
-license = "MIT OR Apache-2.0"
-rust-version = "1.83"
