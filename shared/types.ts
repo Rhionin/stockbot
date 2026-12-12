@@ -2,7 +2,7 @@
 // Field-by-field verified against the Go domain structs and handler response
 // types in internal/product, internal/scan, internal/inventory,
 // internal/suggestion, internal/shopping, and internal/server.
-import type { KrogerAppDisabled, type ScanListEntry } from './contract';
+import type { KrogerAppDisabled, ScanListEntry } from './contract';
 
 export type { KrogerAppDisabled };
 
@@ -77,6 +77,7 @@ import type {
   ExternalSource,
   LastSendReason,
   ItemInstance,
+  NeedsAttentionReason,
   Product,
   ProductSummary,
   ScanDirection,
