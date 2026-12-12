@@ -38,6 +38,10 @@ def parse_time(value):
     return dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
 
 
+# The run-name formats set in claude-build.yml and claude-review.yml.
+RUN_NAME = re.compile(r"^(?:Builder|Claude review) #(\d+)(?:\s|$)")
+
+
 def run_title(run):
     return run.get("display_title") or run.get("name") or ""
 
@@ -45,8 +49,9 @@ def run_title(run):
 def run_belongs(run, number, item_title):
     """Match a run to an item: new run-name format first, old issue-title runs second."""
     title = run_title(run)
-    if f"#{number} " in title or title.endswith(f"#{number}"):
-        return True
+    m = RUN_NAME.match(title)
+    if m:
+        return int(m.group(1)) == number
     return bool(item_title) and title == item_title
 
 

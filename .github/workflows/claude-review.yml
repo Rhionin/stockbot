@@ -192,6 +192,6 @@ jobs:
 
             Trivial fixes: push them yourself. Real problems: post a review with numbered findings (`gh pr review ${{ env.PR_NUMBER }} --request-changes --body ...`; use `--comment` if refused), then `gh pr edit ${{ env.PR_NUMBER }} --remove-label foreman:review --add-label foreman:changes` (that starts a fixer). Don't merge. If this PR already has 3 or more change-request reviews from you, label it `foreman:blocked` instead of `foreman:changes` and comment that it needs a human.
 
-            Clean: post your verdict (`gh pr review --approve`, or `--comment` if refused), then `gh pr merge ${{ env.PR_NUMBER }} --squash --delete-branch`, remove `foreman:review`, and comment on the issue listing the bench steps still waiting for Rhionin and any wording awaiting CJ. Leave the issue open if it has bench steps.
+            Clean: post your verdict (`gh pr review --approve`, or `--comment` if refused), then `gh pr merge ${{ env.PR_NUMBER }} --squash --delete-branch`, remove `foreman:review`, and comment on the issue listing any wording awaiting CJ. Request changes, rather than accept a manual checklist, when behaviour could be covered by an automated test.
 
             End with a short summary.
