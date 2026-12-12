@@ -72,14 +72,17 @@ const byStuckStoreName = (a: AttentionRow, b: AttentionRow) =>
 
 export function buildAttentionModel(status: ShoppingListStatusResponse | null, ctx: StoreNameContext): AttentionModel {
   const flagged = new Map<string, AttentionRow>();
+  // A row that omits needsAttention (an older server or a partial body) is not flagged; it must never crash the page.
   for (const item of status?.items ?? []) {
-    if (item.needsAttention !== null && !flagged.has(item.lineKey)) {
-      flagged.set(item.lineKey, { key: item.lineKey, name: item.name, storeId: item.storeId, attention: item.needsAttention });
+    const attention = item.needsAttention as NeedsAttention | null | undefined;
+    if (attention != null && !flagged.has(item.lineKey)) {
+      flagged.set(item.lineKey, { key: item.lineKey, name: item.name, storeId: item.storeId, attention });
     }
   }
   for (const row of status?.offList ?? []) {
-    if (row.needsAttention !== null && !flagged.has(row.id)) {
-      flagged.set(row.id, { key: row.id, name: row.name, storeId: row.storeId, attention: row.needsAttention });
+    const attention = row.needsAttention as NeedsAttention | null | undefined;
+    if (attention != null && !flagged.has(row.id)) {
+      flagged.set(row.id, { key: row.id, name: row.name, storeId: row.storeId, attention });
     }
   }
 

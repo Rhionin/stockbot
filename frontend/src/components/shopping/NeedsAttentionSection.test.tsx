@@ -96,6 +96,13 @@ describe('Needs attention section', () => {
     expect(screen.queryByText('Oats')).not.toBeInTheDocument();
   });
 
+  it('shows nothing, and does not crash, when rows leave out needsAttention', () => {
+    const bare = { lineKey: 'a', name: 'Oats', storeId: 'st-1' } as unknown as ShoppingListStatusEntry;
+    const bareOff = { id: 'b', name: 'Tea', offListReason: 'zero_for_trip', sent: 0, storeId: 'st-1', canSendToCart: false } as unknown as OffListRow;
+    renderSection(statusOf([], { items: [bare], offList: [bareOff], attentionGroups: [] }));
+    expect(screen.queryByRole('heading', { name: /needs attention/i })).not.toBeInTheDocument();
+  });
+
   it('shows nothing before the status has loaded', () => {
     renderSection(null);
     expect(screen.queryByRole('heading', { name: /needs attention/i })).not.toBeInTheDocument();
