@@ -29,8 +29,8 @@ func strPtr(s string) *string {
 	return &v
 }
 
-// fixForFact builds fix for one emittable reason in ticket A.
-func fixForFact(reason Reason, entryID, itemID, groupID, providerID string) Fix {
+// fixForFact builds the fix for one emittable reason.
+func fixForFact(reason Reason, entryID, itemID, groupID, providerID string, viewerIsOwner bool) Fix {
 	target := FixTarget{
 		EntryID:    strPtr(entryID),
 		ItemID:     strPtr(itemID),
@@ -38,6 +38,16 @@ func fixForFact(reason Reason, entryID, itemID, groupID, providerID string) Fix 
 		ProviderID: strPtr(providerID),
 	}
 	switch reason {
+	case ReasonNotConnected, ReasonReconnectRequired:
+		fix := Fix{
+			Code:    "connect_store",
+			Allowed: viewerIsOwner,
+			Target:  FixTarget{ItemID: target.ItemID, GroupID: target.GroupID, ProviderID: target.ProviderID},
+		}
+		if !viewerIsOwner {
+			fix.Who = &FixWho{Role: "owner"}
+		}
+		return fix
 	case ReasonSendUnsure:
 		return Fix{Code: "resolve_unknown", Allowed: true, Who: nil, Target: target}
 	case ReasonSendFailed:
