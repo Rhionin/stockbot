@@ -66,6 +66,7 @@ STATIC_AREAS: dict[str, list[str]] = {
         "!scripts/**",
         "scripts/test-coverage.sh",
         "!android-shell/**",
+        "!ci/**",
         *AGENT_CONFIG,
     ],
     # Frontend typecheck, lint, and Vitest (UTC and Denver).
@@ -86,6 +87,7 @@ STATIC_AREAS: dict[str, list[str]] = {
         "!Dockerfile.grocy-sync",
         "!.dockerignore",
         "!android-shell/**",
+        "!ci/**",
         *AGENT_CONFIG,
     ],
     # Playwright against the real server binary and the Vite app.
@@ -121,6 +123,7 @@ STATIC_AREAS: dict[str, list[str]] = {
         "!firmware/**",
         "!**/*_test.go",
         "!android-shell/**",
+        "!ci/**",
         *AGENT_CONFIG,
     ],
     # Both container images. The frontend build type-checks frontend/src,
@@ -145,6 +148,7 @@ STATIC_AREAS: dict[str, list[str]] = {
         "deploy/vapid-env.sh",
         "deploy/systemd/**",
         "!android-shell/**",
+        "!ci/**",
         *AGENT_CONFIG,
     ],
     "watch_worker": ["deploy/watch-worker/**", "frontend/.nvmrc"],
