@@ -9,19 +9,58 @@ import (
 	"github.com/Rhionin/stockbot/internal/tenant"
 )
 
-func requireHouseholdOwner(ctx context.Context, authSvc *auth.Service, householdID string) (tenant.Scope, auth.Principal, error) {
+type ownerVerdict int
+
+const (
+	verdictOwner ownerVerdict = iota
+	verdictNotAccount
+	verdictNotMember
+	verdictDeniedRole
+)
+
+func householdOwnerVerdict(ctx context.Context, authSvc *auth.Service, householdID string) (ownerVerdict, tenant.Scope, auth.Principal, error) {
 	p, ok := auth.PrincipalFrom(ctx)
 	if !ok || p.Kind != "account" {
-		return tenant.Scope{}, auth.Principal{}, Unauthorized()
+		return verdictNotAccount, tenant.Scope{}, p, nil
 	}
 	scope, deniedRole, notMember, err := auth.HouseholdOwnerScope(ctx, authSvc, householdID)
 	if err != nil {
-		return tenant.Scope{}, auth.Principal{}, InternalError(err)
+		return verdictNotAccount, tenant.Scope{}, p, err
 	}
 	if notMember {
-		return tenant.Scope{}, auth.Principal{}, NotFound(auth.SentenceNotFound)
+		return verdictNotMember, tenant.Scope{}, p, nil
 	}
 	if deniedRole {
+		return verdictDeniedRole, tenant.Scope{}, p, nil
+	}
+	return verdictOwner, scope, p, nil
+}
+
+// viewerIsHouseholdOwner reports whether the caller is an account owner of the
+// household. A nil authSvc is the test harness and counts as an owner, as in
+// ProvidersHandler.requireOwner.
+func viewerIsHouseholdOwner(ctx context.Context, authSvc *auth.Service, householdID string) (bool, error) {
+	if authSvc == nil {
+		return true, nil
+	}
+	verdict, _, _, err := householdOwnerVerdict(ctx, authSvc, householdID)
+	if err != nil {
+		return false, err
+	}
+	return verdict == verdictOwner, nil
+}
+
+func requireHouseholdOwner(ctx context.Context, authSvc *auth.Service, householdID string) (tenant.Scope, auth.Principal, error) {
+	verdict, scope, p, err := householdOwnerVerdict(ctx, authSvc, householdID)
+	if err != nil {
+		return tenant.Scope{}, auth.Principal{}, InternalError(err)
+	}
+	switch verdict {
+	case verdictNotAccount:
+		return tenant.Scope{}, auth.Principal{}, Unauthorized()
+	case verdictNotMember:
+		return tenant.Scope{}, auth.Principal{}, NotFound(auth.SentenceNotFound)
+	case verdictDeniedRole:
 		return tenant.Scope{}, auth.Principal{}, &HTTPError{
 			Code: http.StatusForbidden, Message: auth.SentenceForbidden, ErrorCode: "forbidden_role",
 		}
