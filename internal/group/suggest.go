@@ -9,6 +9,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/Rhionin/stockbot/internal/diagnostic"
 	"github.com/Rhionin/stockbot/internal/tenant"
 )
 
@@ -19,15 +20,18 @@ func (g *Groups) RefreshSuggestions(ctx context.Context, scope tenant.Scope) err
 	if err := scope.Require(); err != nil {
 		return err
 	}
+	begin := diagnostic.Start(ctx, diagnostic.GroupSuggestionsBegin)
 	tx, err := g.db.BeginTx(ctx, nil)
-	if err != nil {
+	if err := begin.End(err); err != nil {
 		return fmt.Errorf("could not refresh suggestions: %w", err)
 	}
 	defer tx.Rollback()
-	if err := refreshSuggestions(ctx, scope, tx); err != nil {
+	seed := diagnostic.Start(ctx, diagnostic.GroupSuggestionsSeed)
+	if err := seed.End(refreshSuggestions(ctx, scope, tx)); err != nil {
 		return err
 	}
-	if err := tx.Commit(); err != nil {
+	commit := diagnostic.Start(ctx, diagnostic.GroupSuggestionsCommit)
+	if err := commit.End(tx.Commit()); err != nil {
 		return fmt.Errorf("could not refresh suggestions: %w", err)
 	}
 	return nil
@@ -47,16 +51,19 @@ func (g *Groups) Rescan(ctx context.Context, scope tenant.Scope) ([]Suggestion, 
 	if err := scope.Require(); err != nil {
 		return nil, err
 	}
+	begin := diagnostic.Start(ctx, diagnostic.GroupSuggestionsBegin)
 	tx, err := g.db.BeginTx(ctx, nil)
-	if err != nil {
+	if err := begin.End(err); err != nil {
 		return nil, fmt.Errorf("could not refresh suggestions: %w", err)
 	}
 	defer tx.Rollback()
+	seed := diagnostic.Start(ctx, diagnostic.GroupSuggestionsSeed)
 	ids, err := seedSuggestions(ctx, scope, tx)
-	if err != nil {
+	if err := seed.End(err); err != nil {
 		return nil, err
 	}
-	if err := tx.Commit(); err != nil {
+	commit := diagnostic.Start(ctx, diagnostic.GroupSuggestionsCommit)
+	if err := commit.End(tx.Commit()); err != nil {
 		return nil, fmt.Errorf("could not refresh suggestions: %w", err)
 	}
 	if len(ids) == 0 {
