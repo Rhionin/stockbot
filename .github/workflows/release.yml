@@ -12,6 +12,9 @@ jobs:
   validate:
     # Tests gate the version tag and the master image publish (docker-publish).
     uses: ./.github/workflows/ci.yml
+    # A reusable workflow gets no secrets unless the caller passes them; without
+    # this DEPLOY_HOOK_SECRET reads empty and the deploy hook step skips itself.
+    secrets: inherit
 
   tag-release:
     needs: validate

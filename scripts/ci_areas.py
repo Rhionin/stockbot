@@ -66,6 +66,8 @@ STATIC_AREAS: dict[str, list[str]] = {
         "!scripts/**",
         "scripts/test-coverage.sh",
         "!android-shell/**",
+        "android-shell/app.config.js",
+        "android-shell/assets/**",
         "!ci/**",
         *AGENT_CONFIG,
     ],
