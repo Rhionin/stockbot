@@ -37,12 +37,12 @@ export function withStuckSuffix(text: string, k: number): string {
 // approved (UX flow)
 export const STUCK_ROW_LABEL = 'Still needs attention after your last shopping trip';
 
-// approved (owner action); the store-less "Connect your store" is drafted, needs CJ approval
+// approved (owner action); store-less label approved by CJ on 2026-12-12
 export function connectButtonLabel(ctx: StoreNameContext): string {
   return ctx.store === UNKNOWN_STORE ? 'Connect your store' : `Connect ${ctx.store}`;
 }
 
-// approved (owner action); the store-less form is drafted, needs CJ approval
+// approved (owner action); store-less accessible label approved by CJ on 2026-12-12
 export function connectButtonAria(ctx: StoreNameContext): string {
   return `Connect your ${storeWord(ctx)} account`;
 }
@@ -85,7 +85,7 @@ export function noStoreMatchSentence(ctx: StoreNameContext): string {
   return provisionReasonText(ctx.store, 'no_match');
 }
 
-// drafted, needs CJ approval
+// approved (CJ, 2026-12-12)
 export const NOT_PLANNED_SENTENCE = "This group can't pick a product to buy.";
 
 // approved (CJ, 2026-12-12) (N1)
