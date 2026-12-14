@@ -11,9 +11,13 @@ import (
 var fixedNow = func() time.Time { return time.Date(2026, 12, 12, 8, 30, 5, 0, time.FixedZone("MST", -7*3600)) }
 
 func runCLI(t *testing.T, args ...string) (code int, stdout, stderr string) {
+	return runCLIWithInput(t, "", args...)
+}
+
+func runCLIWithInput(t *testing.T, stdin string, args ...string) (code int, stdout, stderr string) {
 	t.Helper()
 	var out, errOut strings.Builder
-	code = CLI(args, &out, &errOut, fixedNow)
+	code = CLI(args, strings.NewReader(stdin), &out, &errOut, fixedNow)
 	return code, out.String(), errOut.String()
 }
 

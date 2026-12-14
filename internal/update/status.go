@@ -6,7 +6,6 @@ package update
 
 import (
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -40,22 +39,5 @@ func (s DeployStatus) Encode() string {
 // WriteDeployStatus replaces dir/last-deploy-status atomically, so a reader
 // never sees a half-written file.
 func WriteDeployStatus(dir string, s DeployStatus) error {
-	dest := filepath.Join(dir, DeployStatusFile)
-	tmp, err := os.CreateTemp(dir, DeployStatusFile+".*")
-	if err != nil {
-		return fmt.Errorf("could not write %s: %w", dest, err)
-	}
-	tmpName := tmp.Name()
-	defer os.Remove(tmpName)
-	if _, err := tmp.WriteString(s.Encode()); err != nil {
-		tmp.Close()
-		return fmt.Errorf("could not write %s: %w", dest, err)
-	}
-	if err := tmp.Close(); err != nil {
-		return fmt.Errorf("could not write %s: %w", dest, err)
-	}
-	if err := os.Rename(tmpName, dest); err != nil {
-		return fmt.Errorf("could not write %s: %w", dest, err)
-	}
-	return nil
+	return replaceFile(filepath.Join(dir, DeployStatusFile), s.Encode())
 }
