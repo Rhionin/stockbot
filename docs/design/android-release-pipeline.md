@@ -13,11 +13,74 @@ sideloading.
 | D2 | The app goes under CJ's **personal** Play developer account. | No D-U-N-S number is needed. Google requires personal accounts created after November 2023 to run a closed test with at least 12 testers for 14 days before they can publish to production. If CJ's account falls under that rule, public releases wait for the test. Internal testing doesn't. |
 | D3 | **Google keeps the app-signing key** (Play App Signing). CI holds only a replaceable upload key, backed up in CJ's 1Password. | A lost upload key can be reset through Play Console; the app-signing key never leaves Google. |
 | D4 | **Fully automatic** after the first release: CI publishes to testers and to the public on its own. | Play requires the first bundle to be uploaded by hand in Play Console (the API can't create the app's first release), so the first upload stays manual. Every later qualifying master push publishes to internal testing, then to production, without a person. Until the account has production access (see D2), CI publishes to the internal track only. |
+| D5 | Play's reviewers get a **demo household** login, set up later. | Needed before the first public (production) review, not for internal testing. |
+| D6 | CJ does the one-time Play setup on 2026-12-15 after 04:00 UTC (9 PM Mountain). | Steps: [One-time setup checklist](#one-time-setup-checklist-d6). |
 
 D4 widens the pipeline beyond what's built: today, upload is hard-coded to the
 internal track and the publishing credential has no production rights. The
-production step, its credential scope and the Play review login it needs are
-tracked as follow-up work.
+production step and its credential scope are tracked in #924. The D5 demo login
+is needed before the first production review.
+
+## One-time setup checklist (D6)
+
+One short step per line. Passwords and keys go only into 1Password and GitHub's
+secret boxes, never into chat, email or git. Allow about 75 minutes.
+
+**A. On your computer**
+
+1. Install a Java JDK (for example Temurin 21) and [age](https://github.com/FiloSottile/age#installation) (`winget install FiloSottile.age` on Windows, `brew install age` on a Mac).
+2. In a terminal, make the upload key: `keytool -genkeypair -keystore stockbot-upload.p12 -storetype PKCS12 -alias stockbot-upload -keyalg RSA -keysize 2048 -validity 10000`.
+3. When it asks for a password, make a strong one and save it in 1Password as "Stockbot upload key".
+4. Attach `stockbot-upload.p12` to that 1Password item (this is the D3 backup).
+5. Show the key's fingerprint: `keytool -list -v -keystore stockbot-upload.p12 -alias stockbot-upload`, and keep the `SHA256:` value open.
+6. Make the CI's transport key: `age-keygen -o stockbot-ci.agekey`, and note the `Public key: age1...` line it prints.
+7. Make your own download key: `age-keygen -o stockbot-manual-aab.agekey`, and note its `age1...` public key too.
+8. Attach both `.agekey` files to the 1Password item.
+9. Copy the keystore as text: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("stockbot-upload.p12")) | Set-Clipboard` in PowerShell, or `base64 -i stockbot-upload.p12 | pbcopy` on a Mac.
+
+**B. In GitHub (repo Settings)**
+
+10. Settings → Environments → New environment, named `stockbot-play-internal`.
+11. In it, set Deployment branches to "Selected branches" and add `master`, before adding anything else.
+12. Add environment secret `PLAY_UPLOAD_KEYSTORE_B64`: paste from step 9.
+13. Add environment secret `PLAY_UPLOAD_KEYSTORE_PASSWORD`: the password from 1Password.
+14. Add environment secret `PLAY_UPLOAD_KEY_PASSWORD`: the same password.
+15. Add environment secret `PLAY_AAB_AGE_IDENTITY`: the line starting `AGE-SECRET-KEY-` from `stockbot-ci.agekey`.
+16. Add environment variable `PLAY_UPLOAD_KEY_ALIAS` = `stockbot-upload`.
+17. Add environment variable `PLAY_UPLOAD_CERT_SHA256` = the fingerprint from step 5.
+18. Settings → Secrets and variables → Actions → Variables: add repository variable `ANDROID_INTERNAL_AAB_RECIPIENT` = the CI public key from step 6.
+19. Leave `ANDROID_INTERNAL_AUTO_UPLOAD` and `PLAY_INTERNAL_SERVICE_ACCOUNT_JSON` unset tonight.
+
+**C. Build the first bundle (about 15 minutes of waiting)**
+
+20. Actions → **Android Play internal** → Run workflow, branch `master`, and paste your own public key from step 7.
+21. When it finishes, download the `stockbot-signed-encrypted-...` artifact and unzip it.
+22. Decrypt: `age --decrypt --identity stockbot-manual-aab.agekey --output stockbot.aab stockbot.aab.age`.
+23. Check it: `certutil -hashfile stockbot.aab SHA256` (Windows) or `shasum -a 256 stockbot.aab` (Mac) must match "Signed bundle SHA-256" on the run's summary page.
+
+**D. In Play Console**
+
+24. Create app: name Stockbot, type App, Free, and accept the declarations.
+25. Testing → Internal testing → Testers: create an email list with the Google accounts that will test.
+26. Releases → Create new release; when asked about app signing, choose the Google-generated key (D3).
+27. Upload `stockbot.aab`, then Next → Save → Start rollout to Internal testing.
+28. If Play lists "set up your app" tasks that block rollout, finish only the ones it names.
+29. On the Testers tab, copy the "Join on Android" link.
+
+**E. On the phone**
+
+30. Uninstall the old sideloaded Stockbot first: a Play-signed app can't update it. Household data on the server stays.
+31. Open the join link while signed in as a tester, accept, and install Stockbot from Play.
+32. Sign in, allow notifications, close the app, scan an item, and check the notification arrives and opens the pending scan.
+33. Delete the decrypted `stockbot.aab` from the computer; the keys live in 1Password.
+
+**Checked automatically afterwards:** the step-20 run fails with a named error if
+any GitHub value from part B is missing or wrong. The checks cover the
+`age1` recipient, the secrets, a keystore that doesn't match the fingerprint,
+and the Firebase config. So a green run proves part B. An agent reads the run
+and confirms it. Play Console and the phone check can't be read from CI.
+Turning on automatic publishing (the service-account credential and
+`ANDROID_INTERNAL_AUTO_UPLOAD`) comes after this release works, as separate steps.
 
 ## First internal upload
 

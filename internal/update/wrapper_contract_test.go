@@ -54,6 +54,13 @@ func extractBashFunction(source, name string) (string, error) {
 
 func extractWrapper(t *testing.T) string {
 	t.Helper()
+	return extractFuncs(t, wrapperFuncs...)
+}
+
+// extractFuncs returns the named functions from the real updater script,
+// read-only. It fails the test when one is missing or renamed.
+func extractFuncs(t *testing.T, names ...string) string {
+	t.Helper()
 	if _, err := exec.LookPath("bash"); err != nil {
 		t.Skip("bash not on PATH")
 	}
@@ -62,7 +69,7 @@ func extractWrapper(t *testing.T) string {
 		t.Fatalf("read updater script: %v", err)
 	}
 	var parts []string
-	for _, name := range wrapperFuncs {
+	for _, name := range names {
 		fn, err := extractBashFunction(string(raw), name)
 		if err != nil {
 			t.Fatal(err)
