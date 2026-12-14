@@ -232,7 +232,7 @@ class JanitorTest(unittest.TestCase):
 
     def test_review_that_finished_moments_ago_is_left_alone(self):
         reviewing = reviewer_comment("**[reviewer]** Reviewing.", dt.timedelta(minutes=39))
-        _, client = self.stalled_review([reviewing], finished_ago=dt.timedelta(minutes=2))
+        _, client = self.stalled_review([reviewing], finished_ago=dt.timedelta(seconds=30))
         self.assertEqual(client.calls, [])
 
     def test_review_that_stopped_blocks_without_dispatch(self):

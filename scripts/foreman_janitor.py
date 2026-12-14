@@ -25,7 +25,7 @@ RETRY_WINDOW = dt.timedelta(hours=24)
 MAX_JANITOR_COMMENTS = 2
 MAX_BUILDERS = 3
 # A reviewer run that ended this recently may still have its comment in flight.
-REVIEW_FINISH_GRACE = dt.timedelta(minutes=5)
+REVIEW_FINISH_GRACE = dt.timedelta(minutes=1)
 
 BUILD_WORKFLOW = "claude-build.yml"
 REVIEW_WORKFLOW = "claude-review.yml"

@@ -51,7 +51,7 @@ It runs when a "Claude Builder" or "Claude Code Review" run completes, plus an h
 A `foreman:review` PR whose latest review run (started after the label) has completed is judged by the reviewer's comments made after that run started:
 
 - the newest is `**[reviewer]** Stopped...`: the janitor swaps the label for `foreman:blocked` and comments for a person;
-- none besides `Reviewing.`, and the run ended more than 5 minutes ago: it re-dispatches the reviewer ("ended without a verdict");
+- none besides `Reviewing.`, and the run ended more than a minute ago: it re-dispatches the reviewer ("ended without a verdict");
 - any other outcome (`Merged.`, `Changes requested.`): it leaves the PR alone.
 
 It never lets active builders exceed 3 (reviewers don't count), skips drafts and `foreman:blocked` items, and comments `**[janitor]**` on each dispatch. After two dispatches in 24 hours it swaps the label for `foreman:blocked` and leaves a comment for a person.

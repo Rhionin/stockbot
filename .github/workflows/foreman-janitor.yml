@@ -42,6 +42,12 @@ jobs:
         with:
           fetch-depth: 1
 
+      # A run that just finished needs a moment before the janitor can tell it
+      # ended without a verdict (REVIEW_FINISH_GRACE in the script).
+      - name: Let the finished agent run settle
+        if: github.event_name == 'workflow_run'
+        run: sleep 75
+
       - name: Re-dispatch stalled hand-offs
         env:
           GH_TOKEN: ${{ github.token }}
