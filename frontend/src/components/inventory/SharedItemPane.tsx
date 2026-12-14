@@ -17,7 +17,7 @@ export function SharedItemPane() {
   const { itemId, state, close, openChild, inventory } = usePaneHost();
   const navigate = useNavigate();
   const [revision, setRevision] = useState(0);
-  const [stockRevision, setStockRevision] = useState(0);
+  const [historyRevision, setHistoryRevision] = useState(0);
   const [actionError, setActionError] = useState('');
   const [resultItemId, setResultItemId] = useState(itemId);
   const [result, setResult] = useState<{ id: string; data: ItemDetailData | null; error: string } | null>(null);
@@ -27,13 +27,13 @@ export function SharedItemPane() {
     setActionError('');
   }
   const [suggestions, setSuggestions] = useState<GroupSuggestion[]>([]);
-  const refreshStanding = () => {
-    setStockRevision((value) => value + 1);
-    refresh();
-  };
   const refresh = () => {
     setRevision((current) => current + 1);
     window.dispatchEvent(new Event('stockbot:item-changed'));
+  };
+  const refreshStanding = () => {
+    setHistoryRevision((value) => value + 1);
+    refresh();
   };
   useEffect(() => {
     if (!itemId) return undefined;
@@ -76,13 +76,13 @@ export function SharedItemPane() {
       onOpenCategory={openCategory}
       onAddCategory={restockItem && itemId ? () => {
         const next = (data?.categories ?? inventory?.restock?.categories ?? []).find((category) => !restockItem.categories.some((member) => member.id === category.id));
-        if (next) void addItemCategory(itemId, next.id).then(refresh);
+        if (next) void addItemCategory(itemId, next.id).then(refreshStanding);
       } : undefined}
-      onRemoveCategory={(id) => { if (itemId) void removeItemCategory(itemId, id).then(refresh); }}
+      onRemoveCategory={(id) => { if (itemId) void removeItemCategory(itemId, id).then(refreshStanding); }}
       onAddToGroup={() => openChild('group')}
       onRemoveFromGroup={group && item ? () => {
         setActionError('');
-        void removeGroupMember(group.id, item.item.productId).then(refresh, fail('Unable to remove that product.'));
+        void removeGroupMember(group.id, item.item.productId).then(refreshStanding, fail('Unable to remove that product.'));
       } : undefined}
       onStartGroup={item ? () => {
         setActionError('');
@@ -94,11 +94,11 @@ export function SharedItemPane() {
         refreshStanding();
       }}
       onQuietSaved={refresh}
-      historyRevision={stockRevision}
+      historyRevision={historyRevision}
     />
     {item && child === 'group' && <AddToGroupSheet opened productId={item.item.productId} productName={item.item.product.name}
       fromGroupId={group?.id} groups={data?.groups ?? inventory?.groups ?? []} suggestions={data ? suggestions : inventory?.suggestions ?? []}
-      onClose={close} onChanged={() => { close(); refresh(); }} />}
+      onClose={close} onChanged={() => { close(); refreshStanding(); }} />}
     <TargetEditor opened={child === 'target'} sessionId={itemId ?? ''} title={`Restock target for ${item?.item.product.name ?? ''}`}
       initial={restockItem?.target} onClose={close} onSave={async (target) => { if (itemId) { await setItemTarget(itemId, target); refreshStanding(); } }}
       explain={restockItem ? (
