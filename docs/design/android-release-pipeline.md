@@ -2,8 +2,9 @@
 
 Stockbot uses the existing Rhionin Personal Play account and its **Internal
 testing** track. First upload is manual; later Android changes on master may
-publish automatically to that track. No public rollout or Play review login is in
-scope. The existing debug-signed APK remains available for sideloading.
+publish automatically to that track and then to **production** (see
+[Decisions](#decisions)). The existing debug-signed APK remains available for
+sideloading.
 
 ## First internal upload
 
@@ -65,7 +66,7 @@ Remove the flag or set it to false to pause automatic releases.
 | PLAY_UPLOAD_KEY_PASSWORD | Secret | Key password (same as the keystore password for PKCS12) |
 | PLAY_UPLOAD_KEY_ALIAS | Variable | Upload key alias (e.g. stockbot-upload) |
 | PLAY_UPLOAD_CERT_SHA256 | Variable | Upload certificate SHA-256 from keytool, with or without colons |
-| PLAY_INTERNAL_SERVICE_ACCOUNT_JSON | Secret | Publishing credential with Stockbot-only testing-track permissions; no production release rights |
+| PLAY_INTERNAL_SERVICE_ACCOUNT_JSON | Secret | Publishing credential with Stockbot-only release permissions (see [Production release](#production-release)) |
 
 The build reads the existing **ANDROID_GOOGLE_SERVICES_JSON_B64** repository
 secret and refuses to ship without the Firebase client for **app.stockbot**
@@ -98,3 +99,51 @@ and use GitHub's secret UI or an already-authorized credential mechanism.
   retry that version; a new dispatch (manual) or a new qualifying master
   push allocates a new code. Confirm Play has no higher historical version
   code before the first rollout.
+
+## Production release
+
+Once **ANDROID_PRODUCTION_AUTO_RELEASE=true** is set, a qualifying master push
+that lands on internal is promoted to **production** with
+`play_release.py promote`. It updates the production track to the version code
+already on internal; it never uploads a second bundle. The flag is off by
+default. Personal Play accounts created after November 2023 must run a 14-day
+closed test with at least 12 testers before Play grants production access, so
+leave the flag unset until the Console shows production as available.
+
+Promotion is fail-closed. It refuses, before any production change, when:
+
+- the flag is not exactly `true`;
+- the run is not a push to **master** (manual dispatch never publishes);
+- this run's internal upload did not succeed, or the repository **Release**
+  run for the same SHA did not pass;
+- Play's internal track does not hold this version code;
+- production already has a newer version code (draft releases don't count).
+
+If production already holds this version code, a rerun does nothing. Both
+track names are constants in the helper; no workflow input selects them.
+Release notes are the version name and short commit SHA (for example
+`Stockbot 0.1.0+abcdef0 (commit abcdef0).`). The release goes out at 100%
+once Play's review approves it.
+
+### Publishing credential scope
+
+In Play Console, open **Users and permissions**, select the publishing
+service account, and under **App permissions** for **Stockbot** only (not
+**Account permissions**) grant:
+
+- **Release apps to testing tracks** (already needed for internal); and
+- **Release to production, exclude devices, and use Play App Signing**.
+
+Grant nothing at account level and no access to other apps.
+
+TODO(D5): Play's production review may need a sign-in for a demo household.
+Who owns that account, what data it holds, and how its credentials reach the
+review form are undecided.
+
+## Decisions
+
+- **D4 (CJ, 2026-12-14):** after the first release, CI publishes to testers
+  (internal) and to the public (production) on its own, behind
+  **ANDROID_INTERNAL_AUTO_UPLOAD** and **ANDROID_PRODUCTION_AUTO_RELEASE**.
+- **D5:** Play review login, undecided. See the TODO under
+  [Production release](#production-release).

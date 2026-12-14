@@ -10,7 +10,110 @@ import textwrap
 import unittest
 import zipfile
 
-from play_release import firebase_config, unsigned_gradle, verify_manifest, verify_zip, version_for
+from play_release import (
+    firebase_config, promote_to_production, unsigned_gradle, verify_manifest, verify_zip, version_for,
+)
+
+SHA = "abcdef0" + "1" * 33
+
+
+class FakePlay:
+    def __init__(self, internal=("10004",), production=("10003",)):
+        self.tracks = {
+            "internal": {"releases": [{"status": "completed", "versionCodes": list(internal)}]},
+            "production": {"releases": [{"status": "completed", "versionCodes": list(production)}]},
+        }
+        self.calls = []
+
+    def __call__(self, method, path, body):
+        self.calls.append((method, path, body))
+        if method == "POST" and path == "":
+            return {"id": "e1"}
+        if method == "GET":
+            return self.tracks[path.rsplit("/", 1)[1]]
+        return {}
+
+    def production_updates(self):
+        return [c for c in self.calls if c[0] == "PUT" or c[1].endswith(":commit")]
+
+
+def promote(play, **overrides):
+    args = dict(enabled="true", event="push", ref="refs/heads/master", internal_outcome="success",
+                release_conclusion="success", code="10004", name="0.1.0+abcdef0", sha=SHA)
+    args.update(overrides)
+    return promote_to_production(play, **args)
+
+
+class PromotionTests(unittest.TestCase):
+    def test_promotes_the_same_version_code_that_is_on_internal(self):
+        play = FakePlay()
+        self.assertIn("released to production", promote(play))
+        self.assertEqual(play.production_updates(), [
+            ("PUT", "/e1/tracks/production", {
+                "track": "production",
+                "releases": [{
+                    "name": "0.1.0+abcdef0",
+                    "versionCodes": ["10004"],
+                    "status": "completed",
+                    "releaseNotes": [{"language": "en-US", "text": "Stockbot 0.1.0+abcdef0 (commit abcdef0)."}],
+                }],
+            }),
+            ("POST", "/e1:commit", {}),
+        ])
+        self.assertNotIn(("DELETE", "/e1", None), play.calls)
+
+    def test_refusals_never_touch_production(self):
+        cases = {
+            "flag off": (FakePlay(), {"enabled": ""}, None),
+            "flag not exactly true": (FakePlay(), {"enabled": "TRUE"}, None),
+            "internal upload failed": (FakePlay(), {"internal_outcome": "failure"}, "Internal testing"),
+            "internal upload skipped": (FakePlay(), {"internal_outcome": "skipped"}, "Internal testing"),
+            "release run failed": (FakePlay(), {"release_conclusion": "failure"}, "Release run"),
+            "manual dispatch": (FakePlay(), {"event": "workflow_dispatch"}, "master push"),
+            "other branch": (FakePlay(), {"ref": "refs/heads/feature"}, "master push"),
+            "older than production": (FakePlay(production=("10005",)), {}, "newer version 10005"),
+            "not on internal": (FakePlay(internal=("10003",)), {}, "not on Internal testing"),
+        }
+        for label, (play, overrides, error) in cases.items():
+            with self.subTest(label):
+                if error is None:
+                    self.assertIn("off", promote(play, **overrides))
+                    self.assertEqual(play.calls, [])
+                else:
+                    with self.assertRaisesRegex(ValueError, error):
+                        promote(play, **overrides)
+                self.assertEqual(play.production_updates(), [])
+        # The edit opened for the Play-side checks is discarded, not committed.
+        play = FakePlay(production=("10005",))
+        with self.assertRaises(ValueError):
+            promote(play)
+        self.assertEqual(play.calls[-1], ("DELETE", "/e1", None))
+
+    def test_rerun_after_promotion_does_not_release_again(self):
+        play = FakePlay(production=("10004",))
+        self.assertIn("already in production", promote(play))
+        self.assertEqual(play.production_updates(), [])
+
+    def test_draft_production_releases_do_not_block_a_newer_version(self):
+        play = FakePlay()
+        play.tracks["production"]["releases"].append({"status": "draft", "versionCodes": ["10009"]})
+        promote(play)
+        self.assertEqual(len(play.production_updates()), 2)
+
+    def test_cli_does_nothing_when_the_flag_is_off(self):
+        script = Path(__file__).with_name("play_release.py").resolve()
+        env = {k: v for k, v in os.environ.items() if k not in ("ANDROID_PRODUCTION_AUTO_RELEASE", "PLAY_ACCESS_TOKEN")}
+        out = subprocess.run([sys.executable, script, "promote", "10004", "0.1.0+abcdef0"],
+                             env=env, capture_output=True, text=True)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("off", out.stdout)
+        env.update(ANDROID_PRODUCTION_AUTO_RELEASE="true", GITHUB_EVENT_NAME="push",
+                   GITHUB_REF="refs/heads/master", INTERNAL_UPLOAD_OUTCOME="success",
+                   RELEASE_CONCLUSION="success", GITHUB_SHA=SHA)
+        out = subprocess.run([sys.executable, script, "promote", "10004", "0.1.0+abcdef0"],
+                             env=env, capture_output=True, text=True)
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("access token", out.stderr)
 
 
 class PlayReleaseTests(unittest.TestCase):

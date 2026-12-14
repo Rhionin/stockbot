@@ -7,10 +7,15 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import urllib.error
+import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
 
 PACKAGE = "app.stockbot"
+# Fixed so no operator input can choose where a build lands.
+INTERNAL_TRACK = "internal"
+PRODUCTION_TRACK = "production"
 PROJECT = "stockbot-fcm"
 ANDROID = "{http://schemas.android.com/apk/res/android}"
 SIGNATURE = re.compile(r"^META-INF/(?:[^/]+\.(?:SF|RSA|DSA|EC)|SIG-[^/]+)$", re.I)
@@ -124,6 +129,88 @@ def current_android_snapshot(candidate, tip):
     return result.returncode == 0
 
 
+def _version_codes(track):
+    codes = set()
+    for release in track.get("releases", []):
+        if release.get("status") in ("completed", "inProgress", "halted"):
+            codes.update(int(code) for code in release.get("versionCodes", []))
+    return codes
+
+
+def promote_to_production(request, *, enabled, event, ref, internal_outcome,
+                          release_conclusion, code, name, sha):
+    """Promote the version code already on internal to production.
+
+    `request(method, path, body)` calls the Play Developer API relative to the
+    app's edits collection. Every refusal happens before a production update.
+    Returns a short user-facing summary.
+    """
+    if enabled != "true":
+        return "Production auto-release is off; nothing was promoted."
+    if event != "push" or ref != "refs/heads/master":
+        raise ValueError("Only a master push can release to production.")
+    if internal_outcome != "success":
+        raise ValueError("This version did not reach Internal testing, so it was not promoted.")
+    if release_conclusion != "success":
+        raise ValueError("The Release run for this commit did not pass, so it was not promoted.")
+    if not re.fullmatch(r"[1-9][0-9]*", code) or not re.fullmatch(r"[0-9a-f]{40}", sha) or not name:
+        raise ValueError("Promotion requires a version code, version name and full commit SHA.")
+    code = int(code)
+
+    edit = request("POST", "", {})["id"]
+    try:
+        if code not in _version_codes(request("GET", f"/{edit}/tracks/{INTERNAL_TRACK}", None)):
+            raise ValueError(f"Version {code} is not on Internal testing, so it was not promoted.")
+        live = _version_codes(request("GET", f"/{edit}/tracks/{PRODUCTION_TRACK}", None))
+        newest = max(live, default=0)
+        if newest > code:
+            raise ValueError(f"Production already has newer version {newest}; {code} was not promoted.")
+        if newest == code:
+            return f"Version {code} is already in production."
+        request("PUT", f"/{edit}/tracks/{PRODUCTION_TRACK}", {
+            "track": PRODUCTION_TRACK,
+            "releases": [{
+                "name": name,
+                "versionCodes": [str(code)],
+                "status": "completed",
+                "releaseNotes": [{
+                    "language": "en-US",
+                    "text": f"Stockbot {name} (commit {sha[:7]}).",
+                }],
+            }],
+        })
+        request("POST", f"/{edit}:commit", {})
+        edit = None
+        return f"Version {code} ({name}) released to production."
+    finally:
+        if edit is not None:
+            try:
+                request("DELETE", f"/{edit}", None)
+            except (OSError, ValueError):
+                pass
+
+
+def play_api(token):
+    base = f"https://androidpublisher.googleapis.com/androidpublisher/v3/applications/{PACKAGE}/edits"
+
+    def request(method, path, body):
+        if not token:
+            raise ValueError("Set a Google Play access token for production release.")
+        data = None if body is None else json.dumps(body).encode()
+        req = urllib.request.Request(base + path, data=data, method=method, headers={
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/json",
+        })
+        try:
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                raw = resp.read()
+        except urllib.error.HTTPError as e:
+            raise ValueError(f"Google Play refused the request ({e.code}).") from None
+        return json.loads(raw) if raw else {}
+
+    return request
+
+
 def verify_bundle(bundle, bundletool, code, version):
     verify_zip(bundle)
     args = ["java", "-jar", bundletool]
@@ -148,6 +235,9 @@ def main():
     freshness = sub.add_parser("freshness")
     freshness.add_argument("candidate")
     freshness.add_argument("tip")
+    promote = sub.add_parser("promote")
+    promote.add_argument("code")
+    promote.add_argument("name")
     opts = parser.parse_args()
     try:
         if opts.command == "firebase":
@@ -159,6 +249,18 @@ def main():
             print(f"code={code}\nname={name}")
         elif opts.command == "freshness":
             print(f"current={str(current_android_snapshot(opts.candidate, opts.tip)).lower()}")
+        elif opts.command == "promote":
+            print(promote_to_production(
+                play_api(os.getenv("PLAY_ACCESS_TOKEN", "")),
+                enabled=os.getenv("ANDROID_PRODUCTION_AUTO_RELEASE", ""),
+                event=os.getenv("GITHUB_EVENT_NAME", ""),
+                ref=os.getenv("GITHUB_REF", ""),
+                internal_outcome=os.getenv("INTERNAL_UPLOAD_OUTCOME", ""),
+                release_conclusion=os.getenv("RELEASE_CONCLUSION", ""),
+                code=opts.code,
+                name=opts.name,
+                sha=os.getenv("GITHUB_SHA", ""),
+            ))
         else:
             verify_bundle(opts.bundle, opts.bundletool, opts.code, opts.version)
     except (ValueError, OSError, KeyError, ET.ParseError, zipfile.BadZipFile, subprocess.CalledProcessError) as e:
