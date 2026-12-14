@@ -30,17 +30,17 @@ func TestKrogerAppMemberForbiddenBeforeStoreDisabled(t *testing.T) {
 	db := openMigratedDB(t, filepath.Join(t.TempDir(), "kroger-member-disabled.db"))
 	setupDir := t.TempDir()
 	svc := auth.NewService(db, setupDir)
-	site := stage1Site(t)
+	site := accountsSite(t)
 	registry := cart.NewRegistry()
 	if err := registry.Register(kroger.NewUnconfigured()); err != nil {
 		t.Fatal(err)
 	}
 	handler, _ := setupOnDB(t, db, nil,
-		WithStage1(svc, site),
+		WithAccounts(svc, site),
 		WithCartRegistry(registry, cart.NewLedger(db)),
 		WithProviderEnv(ProviderEnv{Disabled: true}),
 	)
-	owner := &stage1Caller{t: t, h: handler}
+	owner := &accountsCaller{t: t, h: handler}
 	if rec := owner.call(http.MethodGet, "/setup", nil, app.EntryPublic, nil); rec.Code != http.StatusOK {
 		t.Fatal(rec.Code)
 	}
@@ -64,7 +64,7 @@ func TestKrogerAppMemberForbiddenBeforeStoreDisabled(t *testing.T) {
 	if err := json.Unmarshal(invite.Body.Bytes(), &created); err != nil {
 		t.Fatal(err)
 	}
-	member := &stage1Caller{t: t, h: handler}
+	member := &accountsCaller{t: t, h: handler}
 	accept := member.call(http.MethodPost, "/api/invites/accept", map[string]any{
 		"code":    created.Code,
 		"account": map[string]string{"name": "Mem", "email": "mem-dis@test", "password": "correct horse"},
@@ -95,7 +95,7 @@ func TestKrogerAppMemberForbiddenBeforeStoreDisabled(t *testing.T) {
 
 func TestKrogerAppMemberCannotDeleteOrTestWhenEnabled(t *testing.T) {
 	caller, _, primary, _ := setupKrogerAppOperator(t)
-	setupMemberOnHousehold(t, caller, primary, func(member *stage1Caller) {
+	setupMemberOnHousehold(t, caller, primary, func(member *accountsCaller) {
 		path := "/api/households/" + primary + "/kroger-app"
 		del := member.authed(http.MethodDelete, path, nil)
 		if del.Code != http.StatusForbidden || !strings.Contains(del.Body.String(), `"code":"forbidden_role"`) {
@@ -303,7 +303,7 @@ func TestKrogerAppTestRateLimitRetryAfterPinned(t *testing.T) {
 	svc := auth.NewService(db, setupDir)
 	start := time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)
 	svc.SetClock(func() time.Time { return start })
-	site := stage1Site(t)
+	site := accountsSite(t)
 	registry := cart.NewRegistry()
 	adapter, err := kroger.New("env-client", "env-secret", site.AbsoluteURL("/api/providers/kroger/callback"), "PICKUP")
 	if err != nil {
@@ -314,7 +314,7 @@ func TestKrogerAppTestRateLimitRetryAfterPinned(t *testing.T) {
 		t.Fatal(err)
 	}
 	handler, _ := setupOnDB(t, db, nil,
-		WithStage1(svc, site),
+		WithAccounts(svc, site),
 		WithCartRegistry(registry, cart.NewLedger(db)),
 		WithProviderEnv(ProviderEnv{
 			ClientID: "env-client", ClientSecret: "env-secret",
@@ -373,7 +373,7 @@ func TestKrogerAppTestRateLimitPerHouseholdOtherHouseholdUnblocked(t *testing.T)
 		t.Fatalf("11th test %d %s", blocked.Code, blocked.Body.String())
 	}
 	birch := seedSecondHousehold(t, db, caller, "01909999-9999-7000-8000-0000000000c3")
-	caller2 := &stage1Caller{t: t, h: caller.h, cookie: caller.cookie, house: birch}
+	caller2 := &accountsCaller{t: t, h: caller.h, cookie: caller.cookie, house: birch}
 	saveBirch := caller2.authed(http.MethodPut, "/api/households/"+birch+"/kroger-app", map[string]string{
 		"clientId": "birch-app", "clientSecret": "birch-secret", "modality": "PICKUP",
 	})
@@ -392,7 +392,7 @@ func TestKrogerAppTestRateLimitWindowResets(t *testing.T) {
 	svc := auth.NewService(db, setupDir)
 	start := time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)
 	svc.SetClock(func() time.Time { return start })
-	site := stage1Site(t)
+	site := accountsSite(t)
 	registry := cart.NewRegistry()
 	adapter, err := kroger.New("env-client", "env-secret", site.AbsoluteURL("/api/providers/kroger/callback"), "PICKUP")
 	if err != nil {
@@ -403,7 +403,7 @@ func TestKrogerAppTestRateLimitWindowResets(t *testing.T) {
 		t.Fatal(err)
 	}
 	handler, _ := setupOnDB(t, db, nil,
-		WithStage1(svc, site),
+		WithAccounts(svc, site),
 		WithCartRegistry(registry, cart.NewLedger(db)),
 		WithProviderEnv(ProviderEnv{
 			ClientID: "env-client", ClientSecret: "env-secret",
@@ -811,14 +811,14 @@ func testShoppingListExportKrogerDisabledViaNewHandler(t *testing.T) {
 	}
 }
 
-func setupMemberOnHousehold(t *testing.T, owner *stage1Caller, house string, fn func(*stage1Caller)) {
+func setupMemberOnHousehold(t *testing.T, owner *accountsCaller, house string, fn func(*accountsCaller)) {
 	t.Helper()
 	invite := owner.authed(http.MethodPost, "/api/invites", map[string]string{"role": "member"})
 	var created auth.InviteCreated
 	if err := json.Unmarshal(invite.Body.Bytes(), &created); err != nil {
 		t.Fatal(err)
 	}
-	member := &stage1Caller{t: t, h: owner.h}
+	member := &accountsCaller{t: t, h: owner.h}
 	accept := member.call(http.MethodPost, "/api/invites/accept", map[string]any{
 		"code":    created.Code,
 		"account": map[string]string{"name": "Mem", "email": "mem-" + house + "@test", "password": "correct horse"},
@@ -829,12 +829,12 @@ func setupMemberOnHousehold(t *testing.T, owner *stage1Caller, house string, fn 
 	mLogin := member.call(http.MethodPost, "/api/auth/login", map[string]string{
 		"email": "mem-" + house + "@test", "password": "correct horse",
 	}, app.EntryPublic, nil)
-	member.cookie = cookieFrom(t, mLogin, stage1Site(t).SessionCookie().Name)
+	member.cookie = cookieFrom(t, mLogin, accountsSite(t).SessionCookie().Name)
 	member.house = house
 	fn(member)
 }
 
-func seedSecondHousehold(t *testing.T, db *sql.DB, caller *stage1Caller, id string) string {
+func seedSecondHousehold(t *testing.T, db *sql.DB, caller *accountsCaller, id string) string {
 	t.Helper()
 	when := time.Now().UTC().Format(time.RFC3339Nano)
 	if _, err := db.Exec(`INSERT INTO households (id, name, restock_mode, created_at, channel_key, is_primary)
@@ -852,13 +852,13 @@ func seedSecondHousehold(t *testing.T, db *sql.DB, caller *stage1Caller, id stri
 }
 
 type krogerTestOwnerCaller struct {
-	*stage1Caller
+	*accountsCaller
 	primary string
 }
 
 func krogerTestOwner(t *testing.T, handler http.Handler, setupDir string, site app.RuntimeConfig, email string) *krogerTestOwnerCaller {
 	t.Helper()
-	caller := &stage1Caller{t: t, h: handler}
+	caller := &accountsCaller{t: t, h: handler}
 	if rec := caller.call(http.MethodGet, "/setup", nil, app.EntryPublic, nil); rec.Code != http.StatusOK {
 		t.Fatal(rec.Code)
 	}
@@ -878,11 +878,11 @@ func krogerTestOwner(t *testing.T, handler http.Handler, setupDir string, site a
 		t.Fatal(login.Body.String())
 	}
 	caller.house = *session.ActiveHouseholdID
-	return &krogerTestOwnerCaller{stage1Caller: caller, primary: *session.ActiveHouseholdID}
+	return &krogerTestOwnerCaller{accountsCaller: caller, primary: *session.ActiveHouseholdID}
 }
 
-func serveAuthedWithContext(c *stage1Caller, timeout time.Duration, method, path string, body any) *httptest.ResponseRecorder {
-	req := stage1Request(method, path, c.cookie, body, app.EntryPublic, "")
+func serveAuthedWithContext(c *accountsCaller, timeout time.Duration, method, path string, body any) *httptest.ResponseRecorder {
+	req := accountsRequest(method, path, c.cookie, body, app.EntryPublic, "")
 	if c.house != "" && req.Header.Get("X-Household-Id") == "" && strings.Contains(path, "/api/") {
 		req.Header.Set("X-Household-Id", c.house)
 	}

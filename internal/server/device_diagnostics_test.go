@@ -13,7 +13,7 @@ import (
 )
 
 func TestDeviceDiagnosticsRetentionAndInvalidBatches(t *testing.T) {
-	db, svc, _, owner, house, _ := stage1Owner(t, "Diagnostics", "diagnostics@example.test")
+	db, svc, _, owner, house, _ := accountsOwner(t, "Diagnostics", "diagnostics@example.test")
 	fixed := time.Now()
 	svc.SetClock(func() time.Time { return fixed })
 	pair := owner.authed(http.MethodPost, "/api/devices/pair", nil)

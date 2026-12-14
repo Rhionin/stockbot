@@ -11,11 +11,11 @@ import (
 	"github.com/Rhionin/stockbot/internal/auth"
 )
 
-// TestStage1DeviceDisconnectRejectsDeviceRoutes (#379): after DELETE /api/devices/{id},
+// TestAccountsDeviceDisconnectRejectsDeviceRoutes (#379): after DELETE /api/devices/{id},
 // the paired token must not reach device handlers. Mutant: deviceByTokenHash /
 // AuthenticateDevice ignores devices.revoked_at.
-func TestStage1DeviceDisconnectRejectsDeviceRoutes(t *testing.T) {
-	_, _, _, owner, _, _ := stage1Owner(t, "Disconnect Owner", "disconnect-owner@test")
+func TestAccountsDeviceDisconnectRejectsDeviceRoutes(t *testing.T) {
+	_, _, _, owner, _, _ := accountsOwner(t, "Disconnect Owner", "disconnect-owner@test")
 
 	pair := owner.authed(http.MethodPost, "/api/devices/pair", map[string]any{})
 	if pair.Code != http.StatusCreated {

@@ -20,7 +20,7 @@ const (
 	deviceScanLimit = 64 * 1024
 )
 
-type stage1 struct {
+type accounts struct {
 	svc       *auth.Service
 	site      app.RuntimeConfig
 	stockIn   string
@@ -29,7 +29,7 @@ type stage1 struct {
 	krogerApp *KrogerAppHandler
 }
 
-func (s *stage1) Middleware(next http.Handler) http.Handler {
+func (s *accounts) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if s != nil && s.svc != nil {
 			r = r.WithContext(withStorageAlert(r.Context(), func(ctx context.Context, householdID, kind string) {
@@ -63,7 +63,7 @@ func (s *stage1) Middleware(next http.Handler) http.Handler {
 			return
 		}
 		if principal.FromCookie && !s.csrfOK(r) {
-			writeStage1(w, r, auth.AsError(unauthorizedSentinel()))
+			writeAccounts(w, r, auth.AsError(unauthorizedSentinel()))
 			return
 		}
 		principal, ok = s.bindHousehold(w, r, principal)
@@ -89,19 +89,19 @@ func unauthorizedSentinel() error {
 	return &auth.Error{Code: auth.CodeUnauthorized, Message: auth.SentenceUnauthorized}
 }
 
-func (s *stage1) upgradeRequired(w http.ResponseWriter, r *http.Request) bool {
+func (s *accounts) upgradeRequired(w http.ResponseWriter, r *http.Request) bool {
 	switch r.URL.Path {
 	case "/api/config", "/api/build", "/api/telemetry", "/api/telemetry/client":
 		return false
 	}
 	if s.site.ExpoUpgradeRequired(r.Header.Get(clientHeader)) {
-		writeStage1(w, r, &auth.Error{Code: auth.CodeUpgrade, Message: auth.SentenceUpgrade})
+		writeAccounts(w, r, &auth.Error{Code: auth.CodeUpgrade, Message: auth.SentenceUpgrade})
 		return true
 	}
 	return false
 }
 
-func (s *stage1) anonymousOpen(r *http.Request) bool {
+func (s *accounts) anonymousOpen(r *http.Request) bool {
 	switch r.URL.Path {
 	case "/api/config", "/api/build", "/health", "/api/telemetry/client",
 		"/api/deploy-hook", "/brand/logo.png", "/terms", "/privacy":
@@ -121,28 +121,28 @@ func (s *stage1) anonymousOpen(r *http.Request) bool {
 	return false
 }
 
-func (s *stage1) resolve(w http.ResponseWriter, r *http.Request, entry app.Entry) (auth.Principal, bool) {
+func (s *accounts) resolve(w http.ResponseWriter, r *http.Request, entry app.Entry) (auth.Principal, bool) {
 	token := bearerToken(r)
 	if strings.HasPrefix(token, "sbd_") {
 		if !strings.HasPrefix(r.URL.Path, "/api/device/") {
-			writeStage1(w, r, unauthorizedSentinel())
+			writeAccounts(w, r, unauthorizedSentinel())
 			return auth.Principal{}, false
 		}
 		p, err := s.svc.AuthenticateDevice(r.Context(), token)
 		if err != nil {
-			writeStage1(w, r, err)
+			writeAccounts(w, r, err)
 			return auth.Principal{}, false
 		}
 		return p, true
 	}
 	if strings.HasPrefix(token, "sbs_") {
 		if strings.HasPrefix(r.URL.Path, "/api/device/") {
-			writeStage1(w, r, unauthorizedSentinel())
+			writeAccounts(w, r, unauthorizedSentinel())
 			return auth.Principal{}, false
 		}
 		p, _, err := s.svc.LookupSession(r.Context(), token)
 		if err != nil {
-			writeStage1(w, r, err)
+			writeAccounts(w, r, err)
 			return auth.Principal{}, false
 		}
 		return p, true
@@ -150,7 +150,7 @@ func (s *stage1) resolve(w http.ResponseWriter, r *http.Request, entry app.Entry
 	if raw := sessionCookieValue(r, s.site); raw != "" {
 		p, _, err := s.svc.LookupSession(r.Context(), raw)
 		if err != nil {
-			writeStage1(w, r, err)
+			writeAccounts(w, r, err)
 			return auth.Principal{}, false
 		}
 		p.FromCookie = true
@@ -159,7 +159,7 @@ func (s *stage1) resolve(w http.ResponseWriter, r *http.Request, entry app.Entry
 	if !requiresPrincipal(r) {
 		return auth.Principal{}, true
 	}
-	writeStage1(w, r, unauthorizedSentinel())
+	writeAccounts(w, r, unauthorizedSentinel())
 	return auth.Principal{}, false
 }
 
@@ -171,7 +171,7 @@ func sessionCookieValue(r *http.Request, site app.RuntimeConfig) string {
 	return c.Value
 }
 
-func (s *stage1) csrfOK(r *http.Request) bool {
+func (s *accounts) csrfOK(r *http.Request) bool {
 	switch r.Method {
 	case http.MethodGet, http.MethodHead, http.MethodOptions:
 		return true
@@ -186,11 +186,11 @@ func (s *stage1) csrfOK(r *http.Request) bool {
 	return s.site.AllowsOrigin(r.Header.Get("Origin"))
 }
 
-func (s *stage1) bindHousehold(w http.ResponseWriter, r *http.Request, p auth.Principal) (auth.Principal, bool) {
+func (s *accounts) bindHousehold(w http.ResponseWriter, r *http.Request, p auth.Principal) (auth.Principal, bool) {
 	if p.Kind == "device" {
 		header := strings.TrimSpace(r.Header.Get(householdHeader))
 		if header != "" && canonicalID(header) != p.HouseholdID {
-			writeStage1(w, r, &auth.Error{Code: auth.CodeNotFound, Message: auth.SentenceNotFound})
+			writeAccounts(w, r, &auth.Error{Code: auth.CodeNotFound, Message: auth.SentenceNotFound})
 			return p, false
 		}
 		return p, true
@@ -202,30 +202,30 @@ func (s *stage1) bindHousehold(w http.ResponseWriter, r *http.Request, p auth.Pr
 	if header := strings.TrimSpace(r.Header.Get(householdHeader)); header != "" {
 		selected = canonicalID(header)
 		if selected == "" {
-			writeStage1(w, r, &auth.Error{Code: auth.CodeNotFound, Message: auth.SentenceNotFound})
+			writeAccounts(w, r, &auth.Error{Code: auth.CodeNotFound, Message: auth.SentenceNotFound})
 			return p, false
 		}
 	} else if p.HouseholdID != "" {
 		selected = p.HouseholdID
 	} else {
-		writeStage1(w, r, &auth.Error{Code: auth.CodeValidation, Message: auth.SentenceValidation, Field: householdHeader})
+		writeAccounts(w, r, &auth.Error{Code: auth.CodeValidation, Message: auth.SentenceValidation, Field: householdHeader})
 		return p, false
 	}
 	role, deleted, ok, err := s.svc.Membership(r.Context(), p.UserID, selected)
 	if err != nil {
-		writeStage1(w, r, err)
+		writeAccounts(w, r, err)
 		return p, false
 	}
 	if !ok {
-		writeStage1(w, r, &auth.Error{Code: auth.CodeNotFound, Message: auth.SentenceNotFound})
+		writeAccounts(w, r, &auth.Error{Code: auth.CodeNotFound, Message: auth.SentenceNotFound})
 		return p, false
 	}
 	if pathID := pathHousehold(r.URL.Path); pathID != "" && canonicalID(pathID) != selected {
-		writeStage1(w, r, &auth.Error{Code: auth.CodeNotFound, Message: auth.SentenceNotFound})
+		writeAccounts(w, r, &auth.Error{Code: auth.CodeNotFound, Message: auth.SentenceNotFound})
 		return p, false
 	}
 	if deleted != "" && !allowsDeleted(r) {
-		writeStage1(w, r, &auth.Error{Code: auth.CodeNotFound, Message: auth.SentenceNotFound})
+		writeAccounts(w, r, &auth.Error{Code: auth.CodeNotFound, Message: auth.SentenceNotFound})
 		return p, false
 	}
 	p.HouseholdID = selected
@@ -233,7 +233,7 @@ func (s *stage1) bindHousehold(w http.ResponseWriter, r *http.Request, p auth.Pr
 	return p, true
 }
 
-func (s *stage1) attachPrimary(r *http.Request) {
+func (s *accounts) attachPrimary(r *http.Request) {
 	if _, ok := tenant.FromContext(r.Context()); ok {
 		return
 	}
@@ -378,7 +378,7 @@ func eventStreamKey(r *http.Request) string {
 	return ""
 }
 
-func stage1ClientIP(r *http.Request) string {
+func accountsClientIP(r *http.Request) string {
 	if ip := visitorIP(r, false); ip != "" {
 		return ip
 	}
@@ -389,9 +389,9 @@ func stage1ClientIP(r *http.Request) string {
 	return host
 }
 
-// writeStage1 writes an auth or household error through the shared writer,
+// writeAccounts writes an auth or household error through the shared writer,
 // so its status comes from statusForCode and a 5xx is logged with the route.
-func writeStage1(w http.ResponseWriter, r *http.Request, err error) {
+func writeAccounts(w http.ResponseWriter, r *http.Request, err error) {
 	var ae *auth.Error
 	if !errors.As(err, &ae) {
 		writeStatusError(r, w, http.StatusInternalServerError, err)
@@ -412,7 +412,7 @@ func writeStage1(w http.ResponseWriter, r *http.Request, err error) {
 	})
 }
 
-func (s *stage1) setCookie(w http.ResponseWriter, r *http.Request, token string) {
+func (s *accounts) setCookie(w http.ResponseWriter, r *http.Request, token string) {
 	if token == "" {
 		return
 	}
@@ -424,7 +424,7 @@ func (s *stage1) setCookie(w http.ResponseWriter, r *http.Request, token string)
 	})
 }
 
-func (s *stage1) clearCookie(w http.ResponseWriter) {
+func (s *accounts) clearCookie(w http.ResponseWriter) {
 	ck := s.site.SessionCookie()
 	http.SetCookie(w, &http.Cookie{
 		Name: ck.Name, Value: "", Path: ck.Path, Domain: ck.Domain,

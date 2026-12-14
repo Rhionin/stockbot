@@ -14,7 +14,7 @@ import (
 // download a real export job that belongs to Alder, and that no
 // export.downloaded audit row is written.
 func Test633ForeignExportJobReturnsNotFound(t *testing.T) {
-	db, _, handler, alderOwner, alderHouse, alderUserID := stage1Owner(t, "Alder Owner Q633", "alder-owner-q633@pantry.test")
+	db, _, handler, alderOwner, alderHouse, alderUserID := accountsOwner(t, "Alder Owner Q633", "alder-owner-q633@pantry.test")
 	const alderPantry = "alder-pantry-q633"
 	const birchPantry = "birch-pantry-q633"
 	const alderTyped = "alder-typed-q633"
@@ -29,7 +29,7 @@ func Test633ForeignExportJobReturnsNotFound(t *testing.T) {
 		t.Fatalf("operator invite %d %s", start.Code, start.Body.String())
 	}
 
-	birchOnly := &stage1Caller{t: t, h: handler}
+	birchOnly := &accountsCaller{t: t, h: handler}
 	birchAccept := birchOnly.call(http.MethodPost, "/api/invites/accept", map[string]any{
 		"code": startInvite.Code,
 		"account": map[string]string{
@@ -44,9 +44,9 @@ func Test633ForeignExportJobReturnsNotFound(t *testing.T) {
 	if err := json.Unmarshal(birchAccept.Body.Bytes(), &birchSession); err != nil || birchSession.User == nil || birchSession.ActiveHouseholdID == nil {
 		t.Fatal(birchAccept.Body.String())
 	}
-	birchOwner := &stage1Caller{
+	birchOwner := &accountsCaller{
 		t: t, h: handler,
-		cookie: cookieFrom(t, birchAccept, stage1Site(t).SessionCookie().Name),
+		cookie: cookieFrom(t, birchAccept, accountsSite(t).SessionCookie().Name),
 		house:  *birchSession.ActiveHouseholdID,
 	}
 

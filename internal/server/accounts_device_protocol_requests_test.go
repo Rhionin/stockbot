@@ -25,7 +25,7 @@ type deviceProtocolRequestVector struct {
 	ExpectedStatus  *int   `json:"expectedStatus"`
 }
 
-// Observed stage1 error codes for request vectors that expect HTTP 400.
+// Observed accounts error codes for request vectors that expect HTTP 400.
 var deviceProtocol400ErrorCodes = map[string]string{
 	"pair-escape-unicode":    "validation",
 	"scan-single-escaped":    "validation",
@@ -143,7 +143,7 @@ func readDeviceProtocolDeviceSnap(t *testing.T, db *sql.DB, house, deviceID stri
 	return snap
 }
 
-func deviceProtocolPairedScanner(t *testing.T, c *stage1Caller) (token, deviceID string) {
+func deviceProtocolPairedScanner(t *testing.T, c *accountsCaller) (token, deviceID string) {
 	t.Helper()
 	pair := c.authed(http.MethodPost, "/api/devices/pair", map[string]any{})
 	if pair.Code != http.StatusCreated {
@@ -303,9 +303,9 @@ func assertDeviceProtocolHeartbeatEffect(t *testing.T, db *sql.DB, house, device
 	}
 }
 
-// TestStage1DeviceProtocolRequestVectors replays committed firmware request bodies
-// through the production stage1 HTTP router.
-func TestStage1DeviceProtocolRequestVectors(t *testing.T) {
+// TestAccountsDeviceProtocolRequestVectors replays committed firmware request bodies
+// through the production accounts HTTP router.
+func TestAccountsDeviceProtocolRequestVectors(t *testing.T) {
 	vectors := loadDeviceProtocolRequestVectors(t)
 	seen := make(map[string]struct{}, len(vectors))
 
@@ -324,7 +324,7 @@ func TestStage1DeviceProtocolRequestVectors(t *testing.T) {
 				}
 			}
 
-			db, _, _, caller, house, userID := stage1Owner(t, "Vector Owner", "vector-"+v.Name+"@pantry.test")
+			db, _, _, caller, house, userID := accountsOwner(t, "Vector Owner", "vector-"+v.Name+"@pantry.test")
 
 			var deviceToken, deviceID string
 			var pendingPairHash string

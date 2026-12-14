@@ -223,16 +223,16 @@ func TestShoppingListGroupMemberFacts664PinExistingBehavior(t *testing.T) {
 		}})
 	})
 
-	t.Run("unauthorized no session Stage1", func(t *testing.T) {
+	t.Run("unauthorized no session Accounts", func(t *testing.T) {
 		db := setupTestDB(t)
 		svc := auth.NewService(db, t.TempDir())
-		handler, _ := setupOnDB(t, db, nil, WithStage1(svc, stage1Site(t)))
+		handler, _ := setupOnDB(t, db, nil, WithAccounts(svc, accountsSite(t)))
 		const want = `{"error":"Sign in to continue.","code":"unauthorized"}`
-		get := stage1Do(handler, http.MethodGet, "/api/shopping-list", "", nil, app.EntryPublic, "")
+		get := accountsDo(handler, http.MethodGet, "/api/shopping-list", "", nil, app.EntryPublic, "")
 		if get.Code != http.StatusUnauthorized || get.Body.String() != want {
 			t.Fatalf("GET = %d %s", get.Code, get.Body.String())
 		}
-		swap := stage1Do(handler, http.MethodPost, "/api/shopping-list/items/line-664/swap", "",
+		swap := accountsDo(handler, http.MethodPost, "/api/shopping-list/items/line-664/swap", "",
 			map[string]string{"itemId": "x"}, app.EntryPublic, "")
 		if swap.Code != http.StatusUnauthorized || swap.Body.String() != want {
 			t.Fatalf("swap = %d %s", swap.Code, swap.Body.String())
@@ -243,8 +243,8 @@ func TestShoppingListGroupMemberFacts664PinExistingBehavior(t *testing.T) {
 		db := setupTestDB(t)
 		setupDir := t.TempDir()
 		svc := auth.NewService(db, setupDir)
-		site := stage1Site(t)
-		handler, _ := setupOnDB(t, db, nil, WithStage1(svc, site))
+		site := accountsSite(t)
+		handler, _ := setupOnDB(t, db, nil, WithAccounts(svc, site))
 		if err := svc.Ensure(t.Context()); err != nil {
 			t.Fatal(err)
 		}
@@ -252,13 +252,13 @@ func TestShoppingListGroupMemberFacts664PinExistingBehavior(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		setup := stage1Do(handler, http.MethodPost, "/setup", "", map[string]string{
+		setup := accountsDo(handler, http.MethodPost, "/setup", "", map[string]string{
 			"setupCode": code, "name": "Ada", "email": "ada664@test", "password": "correct horse",
 		}, app.EntryPublic, "")
 		if setup.Code != http.StatusOK {
 			t.Fatal(setup.Body.String())
 		}
-		login := stage1Do(handler, http.MethodPost, "/api/auth/login", "", map[string]string{
+		login := accountsDo(handler, http.MethodPost, "/api/auth/login", "", map[string]string{
 			"email": "ada664@test", "password": "correct horse",
 		}, app.EntryPublic, "")
 		cookie := cookieFrom(t, login, site.SessionCookie().Name)
@@ -271,7 +271,7 @@ func TestShoppingListGroupMemberFacts664PinExistingBehavior(t *testing.T) {
 			{http.MethodGet, "/api/shopping-list", nil},
 			{http.MethodPost, "/api/shopping-list/items/line-664/swap", map[string]string{"itemId": "x"}},
 		} {
-			raw := stage1Request(spec.method, spec.path, cookie, spec.body, app.EntryPublic, "")
+			raw := accountsRequest(spec.method, spec.path, cookie, spec.body, app.EntryPublic, "")
 			raw.Header.Set("X-Household-Id", foreign)
 			rec2 := httptest.NewRecorder()
 			handler.ServeHTTP(rec2, raw)

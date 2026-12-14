@@ -60,8 +60,8 @@ func insertCartLineResult(t *testing.T, env testEnv, household, provider, itemID
 func TestShoppingListSendResultsRequiresAuth(t *testing.T) {
 	db := setupTestDB(t)
 	svc := auth.NewService(db, t.TempDir())
-	handler, _ := setupOnDB(t, db, nil, WithStage1(svc, stage1Site(t)))
-	c := &stage1Caller{t: t, h: handler}
+	handler, _ := setupOnDB(t, db, nil, WithAccounts(svc, accountsSite(t)))
+	c := &accountsCaller{t: t, h: handler}
 	rec := c.anon(http.MethodGet, "/api/shopping-list/send-results", nil, app.EntryPublic)
 	if rec.Code != http.StatusUnauthorized {
 		t.Fatalf("status %d body %s", rec.Code, rec.Body.String())

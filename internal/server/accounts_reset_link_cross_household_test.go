@@ -10,11 +10,11 @@ import (
 	"github.com/Rhionin/stockbot/internal/auth"
 )
 
-// TestStage1ResetLinkForeignHouseholdMemberReturnsNotFound (#646) pins that an
+// TestAccountsResetLinkForeignHouseholdMemberReturnsNotFound (#646) pins that an
 // Alder owner cannot mint a password-reset link for a user who belongs only to
 // Birch, and that no reset_links row is written.
-func TestStage1ResetLinkForeignHouseholdMemberReturnsNotFound(t *testing.T) {
-	db, _, handler, alderOwner, alderHouse, _ := stage1Owner(t, "Alder Owner Q646", "alder-owner-q646@pantry.test")
+func TestAccountsResetLinkForeignHouseholdMemberReturnsNotFound(t *testing.T) {
+	db, _, handler, alderOwner, alderHouse, _ := accountsOwner(t, "Alder Owner Q646", "alder-owner-q646@pantry.test")
 	const alderName = "Household Alder"
 	const birchName = "Household Birch"
 
@@ -44,14 +44,14 @@ func TestStage1ResetLinkForeignHouseholdMemberReturnsNotFound(t *testing.T) {
 	if switchHouse.Code != http.StatusOK {
 		t.Fatalf("switch birch %d %s", switchHouse.Code, switchHouse.Body.String())
 	}
-	birchOwner := &stage1Caller{t: t, h: handler, cookie: alderOwner.cookie, house: birch.ID}
+	birchOwner := &accountsCaller{t: t, h: handler, cookie: alderOwner.cookie, house: birch.ID}
 
 	join := birchOwner.authed(http.MethodPost, "/api/invites", map[string]string{"role": "member"})
 	var joinInvite auth.InviteCreated
 	if err := json.Unmarshal(join.Body.Bytes(), &joinInvite); err != nil || join.Code != http.StatusCreated {
 		t.Fatalf("birch invite %d %s", join.Code, join.Body.String())
 	}
-	birchMember := &stage1Caller{t: t, h: handler}
+	birchMember := &accountsCaller{t: t, h: handler}
 	accept := birchMember.call(http.MethodPost, "/api/invites/accept", map[string]any{
 		"code": joinInvite.Code,
 		"account": map[string]string{
