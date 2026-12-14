@@ -343,7 +343,7 @@ func (h *GroupHandler) Rescan(req Request[struct{}, struct{}]) ([]group.Suggesti
 	if err != nil {
 		return nil, err
 	}
-	rows, err := h.Groups.Rescan(req.Context, scope)
+	rows, err := h.Groups.Rescan(withSentryOperations(req.Context), scope)
 	if err != nil {
 		return nil, groupErr(err)
 	}
@@ -358,7 +358,7 @@ func (h *GroupHandler) ListSuggestions(req Request[struct{}, struct{}]) ([]group
 	if err != nil {
 		return nil, err
 	}
-	rows, err := h.Groups.ListSuggestions(req.Context, scope)
+	rows, err := h.Groups.ListSuggestions(withSentryOperations(req.Context), scope)
 	if err != nil {
 		return nil, groupErr(err)
 	}
