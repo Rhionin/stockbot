@@ -17,8 +17,8 @@ import (
 // coalesced Plan; Drain must run the writer without a mid-burst timer fire.
 const coalescerDrainOnlyDebounce = time.Hour
 
-// TestW3T1CoalescerOnePlanPerBurst — T1: debounced burst runs Plan once.
-func TestW3T1CoalescerOnePlanPerBurst(t *testing.T) {
+// TestReplanT1CoalescerOnePlanPerBurst — T1: debounced burst runs Plan once.
+func TestReplanT1CoalescerOnePlanPerBurst(t *testing.T) {
 	deps := newTestStore(t)
 	scope := scopeOf(t, deps.db)
 	ctx := context.Background()
@@ -49,8 +49,8 @@ func TestW3T1CoalescerOnePlanPerBurst(t *testing.T) {
 	}
 }
 
-// TestW3T2CoalescerPutAwayBurst — T2: large put-away burst still one Plan.
-func TestW3T2CoalescerPutAwayBurst(t *testing.T) {
+// TestReplanT2CoalescerPutAwayBurst — T2: large put-away burst still one Plan.
+func TestReplanT2CoalescerPutAwayBurst(t *testing.T) {
 	deps := newTestStore(t)
 	scope := scopeOf(t, deps.db)
 	ctx := context.Background()
@@ -68,8 +68,8 @@ func TestW3T2CoalescerPutAwayBurst(t *testing.T) {
 	}
 }
 
-// TestW3T3ScopedSaveSkipsDeleteUnplannedAuto — T3: scoped save never calls deleteUnplannedAuto.
-func TestW3T3ScopedSaveSkipsDeleteUnplannedAuto(t *testing.T) {
+// TestReplanT3ScopedSaveSkipsDeleteUnplannedAuto — T3: scoped save never calls deleteUnplannedAuto.
+func TestReplanT3ScopedSaveSkipsDeleteUnplannedAuto(t *testing.T) {
 	shopping.ResetDeleteUnplannedAutoCallsForTest()
 	deps := newTestStore(t)
 	scope := scopeOf(t, deps.db)
@@ -117,8 +117,8 @@ func TestW3T3ScopedSaveSkipsDeleteUnplannedAuto(t *testing.T) {
 	}
 }
 
-// TestW3T6BurstMetaUsesMaxN — T6: coalesced burst keeps larger n.
-func TestW3T6BurstMetaUsesMaxN(t *testing.T) {
+// TestReplanT6BurstMetaUsesMaxN — T6: coalesced burst keeps larger n.
+func TestReplanT6BurstMetaUsesMaxN(t *testing.T) {
 	deps := newTestStore(t)
 	scope := scopeOf(t, deps.db)
 	ctx := context.Background()
@@ -142,8 +142,8 @@ func TestW3T6BurstMetaUsesMaxN(t *testing.T) {
 	}
 }
 
-// TestW3T18StartupCatchupListUpdated — T18: StartupCatchup uses list_updated with null actor.
-func TestW3T18StartupCatchupListUpdated(t *testing.T) {
+// TestReplanT18StartupCatchupListUpdated — T18: StartupCatchup uses list_updated with null actor.
+func TestReplanT18StartupCatchupListUpdated(t *testing.T) {
 	deps := newTestStore(t)
 	scope := scopeOf(t, deps.db)
 	ctx := context.Background()
@@ -180,12 +180,12 @@ func TestW3T18StartupCatchupListUpdated(t *testing.T) {
 	}
 }
 
-// TestW3CoalescerCompletesAfterDrainTimeout — short Drain times out; later Drain finishes the job.
-func TestW3CoalescerCompletesAfterDrainTimeout(t *testing.T) {
+// TestReplanCoalescerCompletesAfterDrainTimeout — short Drain times out; later Drain finishes the job.
+func TestReplanCoalescerCompletesAfterDrainTimeout(t *testing.T) {
 	deps := newTestStore(t)
 	scope := scopeOf(t, deps.db)
 	ctx := context.Background()
-	itemID := createTestItem(t, deps, ctx, "prod-drain-w3", "Drain W3")
+	itemID := createTestItem(t, deps, ctx, "prod-drain-w3", "Drain list replan")
 	key := shopping.ItemLineKey(itemID)
 	coalescer := shopping.NewListCoalescer(deps.db, deps.db, func(_ context.Context, _ tenant.Scope, _ time.Time) ([]shopping.PlannedLine, []shopping.ShelfMember, error) {
 		return []shopping.PlannedLine{{ItemID: itemID, Quantity: 3}}, nil, nil
@@ -216,8 +216,8 @@ func TestW3CoalescerCompletesAfterDrainTimeout(t *testing.T) {
 	}
 }
 
-// TestW3T29PlanBasisOnlyBumpsListVersion — T29: version bumps when plan writes run.
-func TestW3T29PlanBasisOnlyBumpsListVersion(t *testing.T) {
+// TestReplanT29PlanBasisOnlyBumpsListVersion — T29: version bumps when plan writes run.
+func TestReplanT29PlanBasisOnlyBumpsListVersion(t *testing.T) {
 	deps := newTestStore(t)
 	scope := scopeOf(t, deps.db)
 	ctx := context.Background()
@@ -359,8 +359,8 @@ func TestCoalescerPlanErrorStillDrains(t *testing.T) {
 	}
 }
 
-// TestW3CoalescerDrainCancelKeepsJob — (a) cancel after Drain timeout must not lose the in-flight job.
-func TestW3CoalescerDrainCancelKeepsJob(t *testing.T) {
+// TestReplanCoalescerDrainCancelKeepsJob — (a) cancel after Drain timeout must not lose the in-flight job.
+func TestReplanCoalescerDrainCancelKeepsJob(t *testing.T) {
 	deps := newTestStore(t)
 	scope := scopeOf(t, deps.db)
 	ctx := context.Background()
@@ -389,8 +389,8 @@ func TestW3CoalescerDrainCancelKeepsJob(t *testing.T) {
 	}
 }
 
-// TestW3CoalescerSaveErrorRequeues — (b) one save failure requeues and the next run succeeds.
-func TestW3CoalescerSaveErrorRequeues(t *testing.T) {
+// TestReplanCoalescerSaveErrorRequeues — (b) one save failure requeues and the next run succeeds.
+func TestReplanCoalescerSaveErrorRequeues(t *testing.T) {
 	deps := newTestStore(t)
 	scope := scopeOf(t, deps.db)
 	ctx := context.Background()
@@ -420,8 +420,8 @@ func TestW3CoalescerSaveErrorRequeues(t *testing.T) {
 	}
 }
 
-// TestW3CoalescerPlanErrorRequeuesKeys — (c) plan error with keys retries until success.
-func TestW3CoalescerPlanErrorRequeuesKeys(t *testing.T) {
+// TestReplanCoalescerPlanErrorRequeuesKeys — (c) plan error with keys retries until success.
+func TestReplanCoalescerPlanErrorRequeuesKeys(t *testing.T) {
 	deps := newTestStore(t)
 	scope := scopeOf(t, deps.db)
 	ctx := context.Background()
@@ -449,8 +449,8 @@ func TestW3CoalescerPlanErrorRequeuesKeys(t *testing.T) {
 	}
 }
 
-// TestW3CoalescerDrainDuringRunAppliesPendingKeys — (d) keys enqueued mid-run are applied; Drain not fresh until done.
-func TestW3CoalescerDrainDuringRunAppliesPendingKeys(t *testing.T) {
+// TestReplanCoalescerDrainDuringRunAppliesPendingKeys — (d) keys enqueued mid-run are applied; Drain not fresh until done.
+func TestReplanCoalescerDrainDuringRunAppliesPendingKeys(t *testing.T) {
 	deps := newTestStore(t)
 	scope := scopeOf(t, deps.db)
 	ctx := context.Background()

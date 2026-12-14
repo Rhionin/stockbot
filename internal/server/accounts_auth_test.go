@@ -16,7 +16,7 @@ import (
 	"github.com/Rhionin/stockbot/internal/auth"
 )
 
-func TestStage1AuthFlow(t *testing.T) {
+func TestAccountsAuthFlow(t *testing.T) {
 	db := openMigratedDB(t, filepath.Join(t.TempDir(), "pantry.db"))
 	setupDir := t.TempDir()
 	svc := auth.NewService(db, setupDir)
@@ -29,10 +29,10 @@ func TestStage1AuthFlow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	handler, _ := setupOnDB(t, db, nil, WithStage1(svc, site))
+	handler, _ := setupOnDB(t, db, nil, WithAccounts(svc, site))
 	cookieName := site.SessionCookie().Name
 
-	page := stage1Do(handler, http.MethodGet, "/setup", "", nil, app.EntryPublic, "")
+	page := accountsDo(handler, http.MethodGet, "/setup", "", nil, app.EntryPublic, "")
 	if page.Code != http.StatusOK {
 		t.Fatalf("GET /setup = %d %s", page.Code, page.Body.String())
 	}
@@ -40,14 +40,14 @@ func TestStage1AuthFlow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	created := stage1Do(handler, http.MethodPost, "/setup", "", map[string]string{
+	created := accountsDo(handler, http.MethodPost, "/setup", "", map[string]string{
 		"setupCode": code, "name": "Ada Lovelace", "email": "Ada@Pantry.Test", "password": "correct horse",
 	}, app.EntryPublic, "")
 	if created.Code != http.StatusOK {
 		t.Fatalf("POST /setup = %d %s", created.Code, created.Body.String())
 	}
 
-	login := stage1Do(handler, http.MethodPost, "/api/auth/login", "", map[string]string{
+	login := accountsDo(handler, http.MethodPost, "/api/auth/login", "", map[string]string{
 		"email": "ada@pantry.test", "password": "correct horse",
 	}, app.EntryPublic, "")
 	if login.Code != http.StatusOK {
@@ -69,33 +69,33 @@ func TestStage1AuthFlow(t *testing.T) {
 	rawCookie := cookieFrom(t, login, cookieName)
 	household := *session.ActiveHouseholdID
 
-	authed := stage1Do(handler, http.MethodGet, "/api/auth/session", rawCookie, nil, app.EntryPublic, "")
+	authed := accountsDo(handler, http.MethodGet, "/api/auth/session", rawCookie, nil, app.EntryPublic, "")
 	if authed.Code != http.StatusOK || !strings.Contains(authed.Body.String(), `"kind":"account"`) {
 		t.Fatalf("session = %d %s", authed.Code, authed.Body.String())
 	}
-	noOrigin := stage1Do(handler, http.MethodPost, "/api/auth/logout", rawCookie, nil, app.EntryPublic, "omit-origin")
+	noOrigin := accountsDo(handler, http.MethodPost, "/api/auth/logout", rawCookie, nil, app.EntryPublic, "omit-origin")
 	if noOrigin.Code != http.StatusUnauthorized || !strings.Contains(noOrigin.Body.String(), auth.SentenceUnauthorized) {
 		t.Fatalf("csrf = %d %s", noOrigin.Code, noOrigin.Body.String())
 	}
-	foreignReq := stage1Request(http.MethodGet, "/api/household/settings", rawCookie, nil, app.EntryPublic, "")
+	foreignReq := accountsRequest(http.MethodGet, "/api/household/settings", rawCookie, nil, app.EntryPublic, "")
 	foreignReq.Header.Set("X-Household-Id", "0190aaaa-aaaa-7000-8000-000000000099")
 	foreignRec := httptest.NewRecorder()
 	handler.ServeHTTP(foreignRec, foreignReq)
 	if foreignRec.Code != http.StatusNotFound || strings.Contains(foreignRec.Body.String(), "forbidden") {
 		t.Fatalf("foreign household = %d %s", foreignRec.Code, foreignRec.Body.String())
 	}
-	settings := stage1Do(handler, http.MethodGet, "/api/household/settings", rawCookie, nil, app.EntryPublic, "")
+	settings := accountsDo(handler, http.MethodGet, "/api/household/settings", rawCookie, nil, app.EntryPublic, "")
 	if settings.Code != http.StatusOK || !strings.Contains(settings.Body.String(), `"restockMode"`) {
 		t.Fatalf("settings = %d %s", settings.Code, settings.Body.String())
 	}
 
-	me := stage1Do(handler, http.MethodDelete, "/api/me", rawCookie, map[string]string{"confirmation": "ada@pantry.test"}, app.EntryPublic, "")
+	me := accountsDo(handler, http.MethodDelete, "/api/me", rawCookie, map[string]string{"confirmation": "ada@pantry.test"}, app.EntryPublic, "")
 	const wantDeleteLastAdmin = "You're the only household admin of Primary. Make another member a household admin or delete the household first."
 	if me.Code != http.StatusConflict || !strings.Contains(me.Body.String(), wantDeleteLastAdmin) {
 		t.Fatalf("last owner = %d %s", me.Code, me.Body.String())
 	}
 
-	invite := stage1Do(handler, http.MethodPost, "/api/invites", rawCookie, map[string]string{"role": "member"}, app.EntryPublic, "")
+	invite := accountsDo(handler, http.MethodPost, "/api/invites", rawCookie, map[string]string{"role": "member"}, app.EntryPublic, "")
 	if invite.Code != http.StatusCreated {
 		t.Fatalf("invite = %d %s", invite.Code, invite.Body.String())
 	}
@@ -103,12 +103,12 @@ func TestStage1AuthFlow(t *testing.T) {
 	if err := json.Unmarshal(invite.Body.Bytes(), &createdInvite); err != nil || createdInvite.Code == "" {
 		t.Fatalf("invite body %s err %v", invite.Body.String(), err)
 	}
-	preview := stage1Do(handler, http.MethodPost, "/api/invites/preview", "", map[string]string{"code": createdInvite.Code}, app.EntryPublic, "")
+	preview := accountsDo(handler, http.MethodPost, "/api/invites/preview", "", map[string]string{"code": createdInvite.Code}, app.EntryPublic, "")
 	if preview.Code != http.StatusOK || !strings.Contains(preview.Body.String(), `"join_household"`) {
 		t.Fatalf("preview = %d %s", preview.Code, preview.Body.String())
 	}
 
-	pair := stage1Do(handler, http.MethodPost, "/api/devices/pair", rawCookie, map[string]any{}, app.EntryPublic, "")
+	pair := accountsDo(handler, http.MethodPost, "/api/devices/pair", rawCookie, map[string]any{}, app.EntryPublic, "")
 	if pair.Code != http.StatusCreated {
 		t.Fatalf("pair = %d %s", pair.Code, pair.Body.String())
 	}
@@ -116,7 +116,7 @@ func TestStage1AuthFlow(t *testing.T) {
 	if err := json.Unmarshal(pair.Body.Bytes(), &pairing); err != nil {
 		t.Fatal(err)
 	}
-	done := stage1Do(handler, http.MethodPost, "/api/devices/pair/complete", "", map[string]any{
+	done := accountsDo(handler, http.MethodPost, "/api/devices/pair/complete", "", map[string]any{
 		"code": pairing.Code, "hub": map[string]string{"kind": "pi_hub", "version": "1.0.0", "bootId": "boot"},
 	}, app.EntryPublic, "")
 	if done.Code != http.StatusCreated || !strings.Contains(done.Body.String(), `"heartbeatSeconds":60`) {
@@ -133,13 +133,13 @@ func TestStage1AuthFlow(t *testing.T) {
 	}
 
 	svc.SetClock(func() time.Time { return time.Now().Add(181 * 24 * time.Hour) })
-	capped := stage1Do(handler, http.MethodGet, "/api/auth/session", rawCookie, nil, app.EntryPublic, "")
+	capped := accountsDo(handler, http.MethodGet, "/api/auth/session", rawCookie, nil, app.EntryPublic, "")
 	if capped.Code != http.StatusUnauthorized || !strings.Contains(capped.Body.String(), "Sign in to continue.") {
 		t.Fatalf("180 day cap = %d %s", capped.Code, capped.Body.String())
 	}
 }
 
-func TestStage1LoginRateLimit(t *testing.T) {
+func TestAccountsLoginRateLimit(t *testing.T) {
 	db := openMigratedDB(t, filepath.Join(t.TempDir(), "pantry.db"))
 	setupDir := t.TempDir()
 	svc := auth.NewService(db, setupDir)
@@ -152,28 +152,28 @@ func TestStage1LoginRateLimit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	handler, _ := setupOnDB(t, db, nil, WithStage1(svc, site))
-	if rec := stage1Do(handler, http.MethodGet, "/setup", "", nil, app.EntryPublic, ""); rec.Code != http.StatusOK {
+	handler, _ := setupOnDB(t, db, nil, WithAccounts(svc, site))
+	if rec := accountsDo(handler, http.MethodGet, "/setup", "", nil, app.EntryPublic, ""); rec.Code != http.StatusOK {
 		t.Fatalf("setup page %d %s", rec.Code, rec.Body.String())
 	}
 	code, err := auth.ReadSetupCode(setupDir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rec := stage1Do(handler, http.MethodPost, "/setup", "", map[string]string{
+	if rec := accountsDo(handler, http.MethodPost, "/setup", "", map[string]string{
 		"setupCode": code, "name": "Grace", "email": "grace@pantry.test", "password": "correct horse",
 	}, app.EntryPublic, "192.0.2.8:9"); rec.Code != http.StatusOK {
 		t.Fatalf("setup %d %s", rec.Code, rec.Body.String())
 	}
 	for i := 0; i < 5; i++ {
-		rec := stage1Do(handler, http.MethodPost, "/api/auth/login", "", map[string]string{
+		rec := accountsDo(handler, http.MethodPost, "/api/auth/login", "", map[string]string{
 			"email": "grace@pantry.test", "password": "wrong password",
 		}, app.EntryPublic, "192.0.2.9:9")
 		if rec.Code != http.StatusUnauthorized {
 			t.Fatalf("attempt %d = %d %s", i, rec.Code, rec.Body.String())
 		}
 	}
-	blocked := stage1Do(handler, http.MethodPost, "/api/auth/login", "", map[string]string{
+	blocked := accountsDo(handler, http.MethodPost, "/api/auth/login", "", map[string]string{
 		"email": "grace@pantry.test", "password": "wrong password",
 	}, app.EntryPublic, "192.0.2.9:9")
 	if blocked.Code != http.StatusTooManyRequests || blocked.Header().Get("Retry-After") == "" {
@@ -184,7 +184,7 @@ func TestStage1LoginRateLimit(t *testing.T) {
 	}
 }
 
-func TestStage1FreshDatabaseRequiresSignIn(t *testing.T) {
+func TestAccountsFreshDatabaseRequiresSignIn(t *testing.T) {
 	db := openMigratedDB(t, filepath.Join(t.TempDir(), "pantry.db"))
 	setupDir := t.TempDir()
 	svc := auth.NewService(db, setupDir)
@@ -197,7 +197,7 @@ func TestStage1FreshDatabaseRequiresSignIn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	handler, _ := setupOnDB(t, db, nil, WithStage1(svc, site))
+	handler, _ := setupOnDB(t, db, nil, WithAccounts(svc, site))
 
 	var passwordRows int
 	if err := db.QueryRow(`SELECT COUNT(*) FROM household_password`).Scan(&passwordRows); err != nil {
@@ -207,32 +207,32 @@ func TestStage1FreshDatabaseRequiresSignIn(t *testing.T) {
 		t.Fatalf("household_password rows = %d, want none", passwordRows)
 	}
 
-	lanSession := stage1Do(handler, http.MethodGet, "/api/auth/session", "", nil, app.EntryPublic, "")
+	lanSession := accountsDo(handler, http.MethodGet, "/api/auth/session", "", nil, app.EntryPublic, "")
 	if lanSession.Code != http.StatusOK || !strings.Contains(lanSession.Body.String(), `"kind":"signed_out"`) {
 		t.Fatalf("fresh session = %d %s", lanSession.Code, lanSession.Body.String())
 	}
-	lanInventory := stage1Do(handler, http.MethodGet, "/api/inventory", "", nil, app.EntryPublic, "")
+	lanInventory := accountsDo(handler, http.MethodGet, "/api/inventory", "", nil, app.EntryPublic, "")
 	if lanInventory.Code != http.StatusUnauthorized {
 		t.Fatalf("fresh inventory = %d %s", lanInventory.Code, lanInventory.Body.String())
 	}
-	publicInventory := stage1Do(handler, http.MethodGet, "/api/inventory", "", nil, app.EntryPublic, "")
+	publicInventory := accountsDo(handler, http.MethodGet, "/api/inventory", "", nil, app.EntryPublic, "")
 	if publicInventory.Code != http.StatusUnauthorized {
 		t.Fatalf("public inventory = %d %s", publicInventory.Code, publicInventory.Body.String())
 	}
-	config := stage1Do(handler, http.MethodGet, "/api/config", "", nil, app.EntryPublic, "")
+	config := accountsDo(handler, http.MethodGet, "/api/config", "", nil, app.EntryPublic, "")
 	if config.Code != http.StatusOK || !strings.Contains(config.Body.String(), `"live":"sse"`) {
 		t.Fatalf("config = %d %s", config.Code, config.Body.String())
 	}
 }
 
-func stage1Do(handler http.Handler, method, path, cookie string, body any, entry app.Entry, remote string) *httptest.ResponseRecorder {
-	req := stage1Request(method, path, cookie, body, entry, remote)
+func accountsDo(handler http.Handler, method, path, cookie string, body any, entry app.Entry, remote string) *httptest.ResponseRecorder {
+	req := accountsRequest(method, path, cookie, body, entry, remote)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 	return rec
 }
 
-func stage1Request(method, path, cookie string, body any, entry app.Entry, remote string) *http.Request {
+func accountsRequest(method, path, cookie string, body any, entry app.Entry, remote string) *http.Request {
 	var reader io.Reader
 	if body != nil {
 		raw, _ := json.Marshal(body)
@@ -267,7 +267,7 @@ func cookieFrom(t *testing.T, rec *httptest.ResponseRecorder, name string) strin
 	return ""
 }
 
-func TestStage1SetupFileMode(t *testing.T) {
+func TestAccountsSetupFileMode(t *testing.T) {
 	db := openMigratedDB(t, filepath.Join(t.TempDir(), "pantry.db"))
 	setupDir := t.TempDir()
 	svc := auth.NewService(db, setupDir)

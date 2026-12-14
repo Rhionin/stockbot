@@ -578,8 +578,8 @@ func TestPushRequiresAccountSession(t *testing.T) {
 	db := setupTestDB(t)
 	setupDir := t.TempDir()
 	svc := auth.NewService(db, setupDir)
-	site := stage1Site(t)
-	handler, _ := setupOnDB(t, db, nil, WithStage1(svc, site), WithPush(cfg))
+	site := accountsSite(t)
+	handler, _ := setupOnDB(t, db, nil, WithAccounts(svc, site), WithPush(cfg))
 	if err := svc.Ensure(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -587,7 +587,7 @@ func TestPushRequiresAccountSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	setup := stage1Do(handler, http.MethodPost, "/setup", "", map[string]string{
+	setup := accountsDo(handler, http.MethodPost, "/setup", "", map[string]string{
 		"setupCode": code, "name": "Ada Lovelace", "email": "ada@pantry.test", "password": "correct horse",
 	}, app.EntryPublic, "")
 	if setup.Code != http.StatusOK {
@@ -617,7 +617,7 @@ func TestPushRequiresAccountSession(t *testing.T) {
 		t.Fatal("service worker response included the VAPID private key")
 	}
 
-	login := stage1Do(handler, http.MethodPost, "/api/auth/login", "", map[string]string{
+	login := accountsDo(handler, http.MethodPost, "/api/auth/login", "", map[string]string{
 		"email": "ada@pantry.test", "password": "correct horse",
 	}, app.EntryPublic, "")
 	if login.Code != http.StatusOK {
