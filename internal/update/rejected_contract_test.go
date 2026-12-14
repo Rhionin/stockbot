@@ -41,6 +41,7 @@ note_skipped_digest pantry repo@sha256:new
 note_skipped_digest pantry repo@sha256:new
 prune_skip_warnings
 cp "$PANTRY_DIR/.update-skip-warned" "$PANTRY_DIR/marks-before-retry"
+cp "$PANTRY_DIR/.update-rejected-digest" "$PANTRY_DIR/rejected-before-retry"
 printf '# operator retry\n' > "$PANTRY_DIR/.update-rejected-digest"
 prune_skip_warnings
 check pantry repo@sha256:new
@@ -99,7 +100,7 @@ func TestBookkeepingWrappersUseRealGoBinary(t *testing.T) {
 			t.Errorf("%s stderr = %q, want %q", name, run.stderr, wantStderr)
 		}
 	}
-	for _, file := range []string{SkipWarnedFile, "marks-before-retry"} {
+	for _, file := range []string{SkipWarnedFile, "marks-before-retry", "rejected-before-retry"} {
 		if g, s := readFile(t, filepath.Join(goDir, file)), readFile(t, filepath.Join(shellDir, file)); g != s {
 			t.Errorf("%s go=%q shell=%q", file, g, s)
 		}
