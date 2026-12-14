@@ -75,11 +75,17 @@ export interface StockOutItemResult {
 // not these names.
 import type {
   ExternalSource,
+  HistoryPace,
+  KrogerApp,
+  KrogerAppTest,
   LastSendReason,
   ItemInstance,
   NeedsAttentionReason,
+  PaceReason,
   Product,
   ProductSummary,
+  ProviderCapabilities,
+  ProviderCredentials,
   ScanDirection,
   ShoppingListEntry,
 } from './generated/api';
@@ -92,7 +98,15 @@ export type {
   GroupRule,
   GroupSuggestion,
   GroupUsage,
+  HistoryLedger,
+  HistoryPace,
+  KrogerApp,
+  KrogerAppTest,
   LastSendReason,
+  LedgerMove,
+  PaceReason,
+  ProviderCapabilities,
+  ProviderCredentials,
   InventoryGroup,
   InventoryGroupMember,
   InventoryItem,
@@ -166,39 +180,9 @@ export type ExpiryStatus = 'ok' | 'near_expiry' | 'expired';
 
 export type ItemInstanceWithStatus = ItemInstance & { expiryStatus: ExpiryStatus };
 
-export interface HistoryPace {
-  known: boolean;
-  daysBetweenUses?: number;
-  daysLeft?: number;
-  daysLeftKnown: boolean;
-  /** Uses seen since setup. A pace is known after `usesNeeded` of them. */
-  usesSoFar?: number;
-  usesNeeded?: number;
-  /** When counting began; moves before it are starting stock and never count. */
-  trackingSince?: string;
-  /** How the pace was worked out: `windowCount` used over `windowDays` from `windowStart`. */
-  windowStart?: string;
-  windowDays?: number;
-  windowCount?: number;
-  sparkline: number[];
-}
-
+/** Matches the supply.Reason* constants in internal/supply/pace_view.go. */
 export type PaceReasonKind =
   | 'none' | 'opening' | 'dont_restock' | 'manual' | 'in_group' | 'fixed' | 'goal' | 'rate' | 'replace';
-
-/** Why an item or group is, or is not, being bought. Matches supply.Reason. */
-export interface PaceReason {
-  kind: PaceReasonKind;
-  buy: number;
-  target?: number;
-  /** What `months` lasts at the pace, before `target` rounds it up. */
-  need?: number;
-  onHand: number;
-  months?: number;
-  owed?: number;
-  groupId?: string;
-  note?: string;
-}
 
 export interface HistoryMove {
   id: string;
@@ -227,25 +211,6 @@ export type HistoryView = HistoryViewBase & (
   | { kind: 'group'; productId?: never; shelved?: never }
 );
 
-export interface LedgerMove {
-  id: string;
-  itemId: string;
-  direction: 'in' | 'out';
-  quantity: number;
-  at: string;
-  source: 'scan' | 'manual' | 'backfill';
-  productId: string;
-  productName: string;
-  imageUrl?: string;
-  groupId?: string;
-  groupName?: string;
-}
-
-export interface HistoryLedger {
-  moves: LedgerMove[];
-  setupAt?: string;
-}
-
 export interface GroupPreview {
   productId: string;
   because: string;
@@ -263,14 +228,6 @@ export interface TargetQuantitySuggestion {
 
 export type ConnectionState = 'not_required' | 'connected' | 'reauth_required' | 'disconnected';
 
-export interface ProviderCapabilities {
-  auth: string;
-  delivery: string;
-  confirmation: string;
-  mutation: string;
-  identity: string;
-}
-
 // Matches ProviderInfo in internal/server/handler_providers.go.
 export interface ProviderInfo {
   id: string;
@@ -279,16 +236,6 @@ export interface ProviderInfo {
   connectionState: ConnectionState;
   credentialsConfigured: boolean;
   credentials?: ProviderCredentials;
-}
-
-// Non-secret view of a provider's application credentials. The client secret
-// is never included.
-export interface ProviderCredentials {
-  clientId: string;
-  redirectUri: string;
-  modality: string;
-  secretSet: boolean;
-  source: 'saved' | 'environment' | 'none';
 }
 
 export type KrogerAppStatus =
@@ -305,22 +252,7 @@ export type KrogerAppTestCode =
   | 'kroger_unreachable'
   | 'no_product_access';
 
-export interface KrogerApp {
-  configured: boolean;
-  clientIdLast4: string | null;
-  redirectUri: string | null;
-  modality: string | null;
-  productAccess: KrogerAppProductAccess;
-  status: KrogerAppStatus;
-  canManage: boolean;
-}
-
 export type KrogerAppGetResponse = KrogerApp | KrogerAppDisabled;
-
-export interface KrogerAppTest {
-  ok: boolean;
-  code?: KrogerAppTestCode;
-}
 
 export interface KrogerAppSaved extends KrogerApp {
   test: KrogerAppTest;

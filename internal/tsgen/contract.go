@@ -4,6 +4,7 @@ import (
 	"github.com/Rhionin/stockbot/internal/attention"
 	"github.com/Rhionin/stockbot/internal/cart"
 	"github.com/Rhionin/stockbot/internal/group"
+	"github.com/Rhionin/stockbot/internal/history"
 	"github.com/Rhionin/stockbot/internal/inventory"
 	"github.com/Rhionin/stockbot/internal/product"
 	"github.com/Rhionin/stockbot/internal/scan"
@@ -30,7 +31,7 @@ func Contract() Config {
 		Header:    contractHeader,
 		Externals: []External{},
 		TypeImports: map[string][]string{
-			"../types": {"ListTakenOffReason", "NeedsAttentionFixCode", "NetDimension", "NetSizeOrigin", "GroupDefaultKind", "GroupGoalBlockerReason", "GroupGoalKind", "GroupGoalStatus", "GroupGoalUnit", "SuggestionKind"},
+			"../types": {"ListTakenOffReason", "NeedsAttentionFixCode", "NetDimension", "NetSizeOrigin", "GroupDefaultKind", "GroupGoalBlockerReason", "GroupGoalKind", "GroupGoalStatus", "GroupGoalUnit", "SuggestionKind", "KrogerAppStatus", "KrogerAppTestCode", "PaceReasonKind"},
 		},
 		Enums: []Enum{
 			EnumOf("ScanDirection", scan.StockIn, scan.StockOut),
@@ -80,6 +81,14 @@ func Contract() Config {
 			DeclOf[server.ShoppingListStatusEntryResponse]("ShoppingListStatusEntry", "GET ?status=1 items[] row: the list entry plus the server's name and needsAttention."),
 			DeclOf[server.ShoppingListStatusResponse]("ShoppingListStatusResponse", "GET ?status=1 response body."),
 			DeclOf[server.ShoppingListEntryResponse]("ShoppingListEntry", "One items[] row of GET /api/shopping-list. Auto-derived rows have an empty id."),
+			DeclOf[history.Pace]("HistoryPace", "Uses seen since setup. A pace is known after usesNeeded of them."),
+			DeclOf[supply.Reason]("PaceReason", "Why an item or group is, or is not, being bought."),
+			DeclOf[history.LedgerMove]("LedgerMove", ""),
+			DeclOf[history.Ledger]("HistoryLedger", ""),
+			DeclOf[server.ProviderCapabilities]("ProviderCapabilities", ""),
+			DeclOf[server.CredentialView]("ProviderCredentials", "Non-secret view of a provider's application credentials. The client secret is never included."),
+			DeclOf[server.KrogerApp]("KrogerApp", ""),
+			DeclOf[server.KrogerAppTest]("KrogerAppTest", ""),
 		},
 	}
 }

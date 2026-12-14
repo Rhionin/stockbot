@@ -2,7 +2,7 @@
 // The Go types named on each declaration are the source. Change those, then
 // run the generator; a Go test fails while this file is out of date.
 
-import type { GroupDefaultKind, GroupGoalBlockerReason, GroupGoalKind, GroupGoalStatus, GroupGoalUnit, ListTakenOffReason, NeedsAttentionFixCode, NetDimension, NetSizeOrigin, SuggestionKind } from "../types";
+import type { GroupDefaultKind, GroupGoalBlockerReason, GroupGoalKind, GroupGoalStatus, GroupGoalUnit, KrogerAppStatus, KrogerAppTestCode, ListTakenOffReason, NeedsAttentionFixCode, NetDimension, NetSizeOrigin, PaceReasonKind, SuggestionKind } from "../types";
 
 /** Go: scan.ScanDirection */
 export type ScanDirection = 'stock_in' | 'stock_out';
@@ -454,4 +454,88 @@ export interface ShoppingListEntry {
   lastChange?: ListLineChange;
   lineKey?: string;
   needsAttention?: NeedsAttention;
+}
+
+/** Uses seen since setup. A pace is known after usesNeeded of them. Go: history.Pace */
+export interface HistoryPace {
+  known: boolean;
+  daysBetweenUses: number;
+  daysLeft: number;
+  daysLeftKnown: boolean;
+  usesSoFar: number;
+  usesNeeded: number;
+  trackingSince?: string;
+  windowStart?: string;
+  windowDays: number;
+  windowCount: number;
+  sparkline: number[];
+}
+
+/** Why an item or group is, or is not, being bought. Go: supply.Reason */
+export interface PaceReason {
+  kind: PaceReasonKind;
+  buy: number;
+  target: number;
+  need: number;
+  onHand: number;
+  months: number;
+  owed: number;
+  groupId?: string;
+  note?: string;
+}
+
+/** Go: history.LedgerMove */
+export interface LedgerMove {
+  id: string;
+  direction: 'in' | 'out';
+  quantity: number;
+  at: string;
+  source: 'scan' | 'manual' | 'backfill';
+  productId: string;
+  productName: string;
+  itemId: string;
+  imageUrl?: string;
+  groupId?: string;
+  groupName?: string;
+}
+
+/** Go: history.Ledger */
+export interface HistoryLedger {
+  moves: LedgerMove[];
+  setupAt?: string;
+}
+
+/** Go: server.ProviderCapabilities */
+export interface ProviderCapabilities {
+  auth: string;
+  delivery: string;
+  confirmation: string;
+  mutation: string;
+  identity: string;
+}
+
+/** Non-secret view of a provider's application credentials. The client secret is never included. Go: server.CredentialView */
+export interface ProviderCredentials {
+  clientId: string;
+  redirectUri: string;
+  modality: string;
+  secretSet: boolean;
+  source: 'saved' | 'environment' | 'none';
+}
+
+/** Go: server.KrogerApp */
+export interface KrogerApp {
+  configured: boolean;
+  clientIdLast4: string | null;
+  redirectUri: string | null;
+  modality: string | null;
+  productAccess: 'true' | 'false' | 'unknown';
+  status: KrogerAppStatus;
+  canManage: boolean;
+}
+
+/** Go: server.KrogerAppTest */
+export interface KrogerAppTest {
+  ok: boolean;
+  code?: KrogerAppTestCode;
 }

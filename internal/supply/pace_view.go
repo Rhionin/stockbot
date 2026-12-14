@@ -27,7 +27,7 @@ const (
 // Reason is why an item or group is, or is not, being bought. The client
 // writes the sentence.
 type Reason struct {
-	Kind   string `json:"kind"`
+	Kind   string `json:"kind" tstype:"PaceReasonKind"`
 	Buy    int    `json:"buy"`
 	Target int    `json:"target,omitempty"`
 	// Need is what Months lasts at the pace, before Target rounds it up.

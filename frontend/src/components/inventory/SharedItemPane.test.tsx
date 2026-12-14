@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { PaneHost } from './PaneHost';
 import { ProductLink } from './ProductLink';
 import { loadItemDetail, type ItemDetailData } from './loadItemDetail';
+import { historyPace } from '../../testFixtures/wire';
 
 vi.mock('./loadItemDetail', () => ({ loadItemDetail: vi.fn() }));
 vi.mock('../../api/client', async (original) => ({ ...await original<typeof import('../../api/client')>(), listSuggestions: vi.fn().mockResolvedValue([]) }));
@@ -13,7 +14,7 @@ vi.mock('../restock/TargetEditor', () => ({ TargetEditor: () => null }));
 
 function detail(id: string): ItemDetailData {
   return {
-    history: { kind: 'product', id, productId: `product-${id}`, shelved: false, name: id, onHand: 0, pace: { known: false, daysLeftKnown: false, sparkline: [] }, moves: [] },
+    history: { kind: 'product', id, productId: `product-${id}`, shelved: false, name: id, onHand: 0, pace: historyPace(), moves: [] },
     product: { id: `product-${id}`, name: id, category: '', unitOfMeasure: 'unit', createdAt: '', barcodes: [] },
     instances: [], group: null, groups: [], restock: null, categories: [],
   };

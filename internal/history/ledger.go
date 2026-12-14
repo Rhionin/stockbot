@@ -21,10 +21,10 @@ type Ledger struct {
 // LedgerMove is one stock in or stock out, with the product it changed.
 type LedgerMove struct {
 	ID          string `json:"id"`
-	Direction   string `json:"direction"`
+	Direction   string `json:"direction" tstype:"'in' | 'out'"`
 	Quantity    int    `json:"quantity"`
 	At          string `json:"at"`
-	Source      string `json:"source"`
+	Source      string `json:"source" tstype:"'scan' | 'manual' | 'backfill'"`
 	ProductID   string `json:"productId"`
 	ProductName string `json:"productName"`
 	ItemID      string `json:"itemId"`

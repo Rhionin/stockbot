@@ -65,7 +65,7 @@ export function RestockStanding({
   const measured = target > 0 && (reason?.kind === 'rate' || reason?.kind === 'fixed');
   const learning = reason?.kind === 'replace';
   const short = measured ? Math.max(target - onHand, 0) : 0;
-  const daysLeft = pace.daysLeftKnown && onHand > 0 ? `about ${pace.daysLeft ?? 0} ${pace.daysLeft === 1 ? 'day' : 'days'} left` : '';
+  const daysLeft = pace.daysLeftKnown && onHand > 0 ? `about ${pace.daysLeft} ${pace.daysLeft === 1 ? 'day' : 'days'} left` : '';
 
   const edit = (content: string, what: string) => (source === null
     ? <span className="stock-math-edit is-plain">{content}</span>
@@ -85,11 +85,11 @@ export function RestockStanding({
         </span>
       </p>
     );
-  } else if ((reason?.kind === 'rate' && pace.known && pace.daysBetweenUses !== undefined) || learning) {
-    const known = !learning && pace.known && pace.daysBetweenUses !== undefined;
-    const need = formatPaceNumber(reason.need ?? target);
+  } else if ((reason?.kind === 'rate' && pace.known) || learning) {
+    const known = !learning && pace.known;
+    const need = formatPaceNumber(reason.need > 0 ? reason.need : target);
     const roundedUp = known && need !== String(target);
-    const rate = known ? `${formatPaceNumber(pace.daysBetweenUses ?? 0)} days` : '? days';
+    const rate = known ? `${formatPaceNumber(pace.daysBetweenUses)} days` : '? days';
     formula = (
       <div className="stock-math-wrap" ref={wrap}>
         <p className="stock-math">

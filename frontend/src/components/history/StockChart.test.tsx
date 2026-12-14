@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { HistoryView } from '@stockbot/shared/types';
 import { StockChart } from './StockChart';
 import { buildSeries } from './stockSeries';
+import { historyPace, paceReason } from '../../testFixtures/wire';
 
 const NOW = new Date('2026-12-08T12:00:00Z');
 
@@ -14,9 +15,9 @@ function view(onHand: number, known = true): HistoryView {
   return {
     kind: 'product', id: 'i', productId: 'p', shelved: false, name: 'Beans', detail: '', onHand,
     pace: known
-      ? { known: true, daysBetweenUses: 10, daysLeft: 30, daysLeftKnown: true, usesSoFar: 4, usesNeeded: 3, windowStart: '2026-10-07T00:00:00Z', windowDays: 62, windowCount: 6, sparkline: [] }
-      : { known: false, daysLeftKnown: false, usesSoFar: 1, usesNeeded: 3, sparkline: [] },
-    reason: { kind: 'rate', buy: 2, target: 5, onHand, months: 3 },
+      ? historyPace({ known: true, daysBetweenUses: 10, daysLeft: 30, daysLeftKnown: true, usesSoFar: 4, usesNeeded: 3, windowStart: '2026-10-07T00:00:00Z', windowDays: 62, windowCount: 6 })
+      : historyPace({ usesSoFar: 1, usesNeeded: 3 }),
+    reason: paceReason({ kind: 'rate', buy: 2, target: 5, onHand, months: 3 }),
     moves: [
       move('a', 'in', 6, '2026-10-08T12:00:00Z'),
       move('b', 'out', 1, '2026-11-01T12:00:00Z'),

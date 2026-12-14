@@ -50,8 +50,8 @@ type KrogerApp struct {
 	ClientIDLast4 *string `json:"clientIdLast4"`
 	RedirectURI   *string `json:"redirectUri"`
 	Modality      *string `json:"modality"`
-	ProductAccess string  `json:"productAccess"`
-	Status        string  `json:"status"`
+	ProductAccess string  `json:"productAccess" tstype:"'true' | 'false' | 'unknown'"`
+	Status        string  `json:"status" tstype:"KrogerAppStatus"`
 	CanManage     bool    `json:"canManage"`
 }
 
@@ -63,7 +63,7 @@ type KrogerAppDisabled struct {
 // KrogerAppTest is the test result payload.
 type KrogerAppTest struct {
 	OK   bool   `json:"ok"`
-	Code string `json:"code,omitempty"`
+	Code string `json:"code,omitempty" tstype:"KrogerAppTestCode"`
 }
 
 // KrogerAppSaved is the PUT response.
