@@ -19,13 +19,13 @@ import (
 	"github.com/Rhionin/stockbot/internal/tenant"
 )
 
-func TestStage1DeviceAPI(t *testing.T) {
+func TestAccountsDeviceAPI(t *testing.T) {
 	db := openMigratedDB(t, filepath.Join(t.TempDir(), "pantry.db"))
 	setupDir := t.TempDir()
 	svc := auth.NewService(db, setupDir)
-	site := stage1Site(t)
-	handler, _ := setupOnDB(t, db, nil, WithStage1(svc, site))
-	c := &stage1Caller{t: t, h: handler}
+	site := accountsSite(t)
+	handler, _ := setupOnDB(t, db, nil, WithAccounts(svc, site))
+	c := &accountsCaller{t: t, h: handler}
 
 	if rec := c.call(http.MethodGet, "/setup", nil, app.EntryPublic, nil); rec.Code != http.StatusOK {
 		t.Fatalf("setup page %d", rec.Code)
@@ -218,14 +218,14 @@ func TestStage1DeviceAPI(t *testing.T) {
 	}
 
 	for i := 0; i < 10; i++ {
-		req := stage1Request(http.MethodPost, "/api/devices/pair/complete", "", map[string]any{"code": "SBP-0123-ABCD-0"}, app.EntryPublic, "198.51.100.20:443")
+		req := accountsRequest(http.MethodPost, "/api/devices/pair/complete", "", map[string]any{"code": "SBP-0123-ABCD-0"}, app.EntryPublic, "198.51.100.20:443")
 		rec := httptest.NewRecorder()
 		handler.ServeHTTP(rec, req)
 		if rec.Code == http.StatusTooManyRequests {
 			t.Fatalf("limited on attempt %d", i+1)
 		}
 	}
-	req := stage1Request(http.MethodPost, "/api/devices/pair/complete", "", map[string]any{"code": "SBP-0123-ABCD-0"}, app.EntryPublic, "198.51.100.20:443")
+	req := accountsRequest(http.MethodPost, "/api/devices/pair/complete", "", map[string]any{"code": "SBP-0123-ABCD-0"}, app.EntryPublic, "198.51.100.20:443")
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 	if rec.Code != http.StatusTooManyRequests || rec.Header().Get("Retry-After") == "" || !strings.Contains(rec.Body.String(), "rate_limited") {
@@ -239,9 +239,9 @@ func TestScanFutureSkewBoundary(t *testing.T) {
 	svc := auth.NewService(db, setupDir)
 	now := time.Date(2026, 6, 1, 15, 4, 5, 0, time.UTC)
 	svc.SetClock(func() time.Time { return now })
-	site := stage1Site(t)
-	handler, _ := setupOnDB(t, db, nil, WithStage1(svc, site))
-	c := &stage1Caller{t: t, h: handler}
+	site := accountsSite(t)
+	handler, _ := setupOnDB(t, db, nil, WithAccounts(svc, site))
+	c := &accountsCaller{t: t, h: handler}
 
 	if rec := c.call(http.MethodGet, "/setup", nil, app.EntryPublic, nil); rec.Code != http.StatusOK {
 		t.Fatalf("setup page %d", rec.Code)

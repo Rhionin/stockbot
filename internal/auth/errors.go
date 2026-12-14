@@ -11,6 +11,7 @@ import (
 
 const (
 	CodeUnauthorized      = "unauthorized"
+	CodeOriginRejected    = "request_origin_rejected"
 	CodeForbiddenRole     = "forbidden_role"
 	CodeForbiddenOwner    = "forbidden_owner"
 	CodeForbiddenOperator = "forbidden_operator"
@@ -34,6 +35,7 @@ const (
 	CodeUnwritable        = "unwritable"
 
 	SentenceUnauthorized      = "Sign in to continue."
+	SentenceOriginRejected    = "Stockbot couldn't verify this request. Reopen Stockbot from its usual address and try again."
 	SentenceForbidden         = "Only a household admin can do that."
 	SentenceForbiddenOperator = "Only an admin can do this."
 	SentenceNotFound          = "Stockbot couldn't find that. It may have been removed."

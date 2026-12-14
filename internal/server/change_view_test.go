@@ -33,7 +33,7 @@ func TestChangeViewKeepsAFullReadWhenTheDatabaseIsMissing(t *testing.T) {
 }
 
 func TestScannerModeWithoutABookUsesTheSharedSlot(t *testing.T) {
-	if (&stage1{}).db() != nil || (*stage1)(nil).db() != nil {
+	if (&accounts{}).db() != nil || (*accounts)(nil).db() != nil {
 		t.Fatal("a stage-1 gate without a service returned a database")
 	}
 	if newModeBook(nil, "house-primary", nil, nil).For(context.Background(), "house-north", "hub-7") != nil {

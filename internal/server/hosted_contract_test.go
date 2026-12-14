@@ -22,6 +22,7 @@ func existingContractSentences() map[string]string {
 		"busy":                          "Stockbot is busy right now. Try again in a moment.",
 		"no_space":                      "Stockbot is out of storage space, so this wasn't saved.",
 		"unauthorized":                  "Sign in to continue.",
+		"request_origin_rejected":       "Stockbot couldn't verify this request. Reopen Stockbot from its usual address and try again.",
 		"forbidden_role":                "Only a household admin can do that.",
 		"forbidden_owner":               "Only a household admin can do that.",
 		"forbidden_operator":            "Only an admin can do this.",

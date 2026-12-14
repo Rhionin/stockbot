@@ -10,6 +10,9 @@
 #
 # STOCKBOT_CHECKS_INTERVAL  seconds between polls (default 60)
 # STOCKBOT_CHECKS_TIMEOUT   give up after this many seconds (default 5400)
+# STOCKBOT_CHECKS_IGNORE    comma-separated check names to leave out. An agent job
+#                           started by a PR event is itself a check on that PR and
+#                           can't finish while it waits, so it passes its own name.
 
 set -euo pipefail
 
@@ -24,7 +27,8 @@ poll() {
     # the JSON on stdout is what matters.
     out=$(gh pr checks "$pr" --json name,bucket,link 2>/dev/null || true)
     if jq -e 'type == "array"' >/dev/null 2>&1 <<<"$out"; then
-        printf '%s' "$out"
+        jq -c --arg ignore "${STOCKBOT_CHECKS_IGNORE:-}" \
+            '($ignore | split(",") | map(gsub("^ +| +$"; ""))) as $skip | map(select(.name as $n | $skip | index($n) | not))' <<<"$out"
     else
         printf '[]'
     fi

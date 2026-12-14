@@ -16,9 +16,9 @@ func TestMemberRevokesJoinInviteAndOperatorRevokesStart(t *testing.T) {
 	db := openMigratedDB(t, filepath.Join(t.TempDir(), "pantry.db"))
 	setupDir := t.TempDir()
 	svc := auth.NewService(db, setupDir)
-	site := stage1Site(t)
-	handler, _ := setupOnDB(t, db, nil, WithStage1(svc, site))
-	c := &stage1Caller{t: t, h: handler}
+	site := accountsSite(t)
+	handler, _ := setupOnDB(t, db, nil, WithAccounts(svc, site))
+	c := &accountsCaller{t: t, h: handler}
 	if err := svc.Ensure(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -108,7 +108,7 @@ func TestMemberRevokesJoinInviteAndOperatorRevokesStart(t *testing.T) {
 		t.Fatalf("member revoke %d %s", revoked.Code, revoked.Body.String())
 	}
 
-	bySession := mustCreateInvite(t, &stage1Caller{t: t, h: handler, cookie: ada, house: house})
+	bySession := mustCreateInvite(t, &accountsCaller{t: t, h: handler, cookie: ada, house: house})
 	c.house = ""
 	if rec := c.authed(http.MethodPost, "/api/invites/"+bySession.ID+"/revoke", nil); rec.Code != http.StatusNoContent {
 		t.Fatalf("session household %d %s", rec.Code, rec.Body.String())
@@ -117,7 +117,7 @@ func TestMemberRevokesJoinInviteAndOperatorRevokesStart(t *testing.T) {
 	if _, err := db.Exec(`UPDATE sessions SET active_household_id = '' WHERE user_id = ?`, beaSession.User.ID); err != nil {
 		t.Fatal(err)
 	}
-	missing := mustCreateInvite(t, &stage1Caller{t: t, h: handler, cookie: ada, house: house})
+	missing := mustCreateInvite(t, &accountsCaller{t: t, h: handler, cookie: ada, house: house})
 	c.cookie = bea
 	c.house = ""
 	if rec := c.authed(http.MethodPost, "/api/invites/"+missing.ID+"/revoke", nil); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), `"code":"validation"`) || !strings.Contains(rec.Body.String(), `"field":"householdId"`) {
@@ -157,7 +157,7 @@ func TestMemberRevokesJoinInviteAndOperatorRevokesStart(t *testing.T) {
 	}
 }
 
-func mustCreateInvite(t *testing.T, c *stage1Caller) auth.InviteCreated {
+func mustCreateInvite(t *testing.T, c *accountsCaller) auth.InviteCreated {
 	t.Helper()
 	rec := c.authed(http.MethodPost, "/api/invites", nil)
 	if rec.Code != http.StatusCreated {

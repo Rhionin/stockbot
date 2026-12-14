@@ -12,16 +12,16 @@ import (
 	"github.com/Rhionin/stockbot/internal/auth"
 )
 
-func TestStage1ESP32ScannerBackend(t *testing.T) {
+func TestAccountsESP32ScannerBackend(t *testing.T) {
 	db := openMigratedDB(t, filepath.Join(t.TempDir(), "esp32.db"))
 	setupDir := t.TempDir()
 	svc := auth.NewService(db, setupDir)
 	if err := svc.Boot(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	site := stage1Site(t)
-	handler, env := setupOnDB(t, db, nil, WithStage1(svc, site))
-	c := &stage1Caller{t: t, h: handler}
+	site := accountsSite(t)
+	handler, env := setupOnDB(t, db, nil, WithAccounts(svc, site))
+	c := &accountsCaller{t: t, h: handler}
 
 	if rec := c.call(http.MethodGet, "/setup", nil, app.EntryPublic, nil); rec.Code != http.StatusOK {
 		t.Fatalf("setup page %d", rec.Code)
