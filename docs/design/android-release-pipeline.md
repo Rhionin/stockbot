@@ -16,10 +16,9 @@ sideloading.
 | D5 | Play's reviewers get a **demo household** login, set up later. | Needed before the first public (production) review, not for internal testing. |
 | D6 | CJ does the one-time Play setup on 2026-12-15 after 04:00 UTC (9 PM Mountain). | Steps: [One-time setup checklist](#one-time-setup-checklist-d6). |
 
-D4 widens the pipeline beyond what's built: today, upload is hard-coded to the
-internal track and the publishing credential has no production rights. The
-production step and its credential scope are tracked in #924. The D5 demo login
-is needed before the first production review.
+D4's production step is described in [Production release](#production-release):
+it promotes the internal version behind **ANDROID_PRODUCTION_AUTO_RELEASE**,
+off by default. The D5 demo login is needed before the first production review.
 
 ## One-time setup checklist (D6)
 
@@ -142,7 +141,7 @@ Remove the flag or set it to false to pause automatic releases.
 | PLAY_UPLOAD_KEY_PASSWORD | Secret | Key password (same as the keystore password for PKCS12) |
 | PLAY_UPLOAD_KEY_ALIAS | Variable | Upload key alias (e.g. stockbot-upload) |
 | PLAY_UPLOAD_CERT_SHA256 | Variable | Upload certificate SHA-256 from keytool, with or without colons |
-| PLAY_INTERNAL_SERVICE_ACCOUNT_JSON | Secret | Publishing credential with Stockbot-only testing-track permissions; no production release rights |
+| PLAY_INTERNAL_SERVICE_ACCOUNT_JSON | Secret | Publishing credential with Stockbot-only release permissions (see [Production release](#production-release)) |
 
 The build reads the existing **ANDROID_GOOGLE_SERVICES_JSON_B64** repository
 secret and refuses to ship without the Firebase client for **app.stockbot**
@@ -175,3 +174,46 @@ and use GitHub's secret UI or an already-authorized credential mechanism.
   retry that version; a new dispatch (manual) or a new qualifying master
   push allocates a new code. Confirm Play has no higher historical version
   code before the first rollout.
+
+## Production release
+
+Once **ANDROID_PRODUCTION_AUTO_RELEASE=true** is set, a qualifying master push
+that lands on internal is promoted to **production** with
+`play_release.py promote`. It updates the production track to the version code
+already on internal; it never uploads a second bundle. The flag is off by
+default. Personal Play accounts created after November 2023 must run a 14-day
+closed test with at least 12 testers before Play grants production access, so
+leave the flag unset until the Console shows production as available.
+
+Promotion is fail-closed. It refuses, before any production change, when:
+
+- the flag is not exactly `true`;
+- the run is not a push to **master** (manual dispatch never publishes);
+- this run's internal upload did not succeed, or the repository **Release**
+  run for the same SHA did not pass;
+- Play's internal track does not hold this version code;
+- production already has a newer version code (draft releases don't count).
+
+If production already holds this version code, a rerun does nothing. Both
+track names are constants in the helper; no workflow input selects them.
+Release notes are the version name and short commit SHA (for example
+`Stockbot 0.1.0+abcdef0 (commit abcdef0).`). The release goes out at 100%
+once Play's review approves it.
+
+### Publishing credential scope
+
+In Play Console, open **Users and permissions**, select the publishing
+service account, and under **App permissions** for **Stockbot** only (not
+**Account permissions**) grant:
+
+- **Release apps to testing tracks** (already needed for internal); and
+- **Release to production, exclude devices, and use Play App Signing**.
+
+Grant nothing at account level and no access to other apps. The workflow
+uses the same `PLAY_INTERNAL_SERVICE_ACCOUNT_JSON` key: the helper signs a
+one-hour, Play-only token request with it and sends that only to Google's token
+endpoint.
+
+Before the first production review, Play's reviewers need the D5 demo-household
+sign-in. Its credentials go only into Play Console's review form, never into git.
+
