@@ -1,9 +1,23 @@
 # Stockbot Android release pipeline
 
 Stockbot uses the existing Rhionin Personal Play account and its **Internal
-testing** track. First upload is manual; later Android changes on master may
-publish automatically to that track. No public rollout or Play review login is in
-scope. The existing debug-signed APK remains available for sideloading.
+testing** track. The first upload is manual. After that, CI publishes on its own,
+to testers and to the public. The existing debug-signed APK remains available for
+sideloading.
+
+## Decisions (CJ, 2026-12-14)
+
+| | Decision | What it means here |
+|---|---|---|
+| D1 | Testers install through **Google Play internal testing**. | The internal track is the testers' channel. |
+| D2 | The app goes under CJ's **personal** Play developer account. | No D-U-N-S number is needed. Google requires personal accounts created after November 2023 to run a closed test with at least 12 testers for 14 days before they can publish to production. If CJ's account falls under that rule, public releases wait for the test. Internal testing doesn't. |
+| D3 | **Google keeps the app-signing key** (Play App Signing). CI holds only a replaceable upload key, backed up in CJ's 1Password. | A lost upload key can be reset through Play Console; the app-signing key never leaves Google. |
+| D4 | **Fully automatic** after the first release: CI publishes to testers and to the public on its own. | Play requires the first bundle to be uploaded by hand in Play Console (the API can't create the app's first release), so the first upload stays manual. Every later qualifying master push publishes to internal testing, then to production, without a person. Until the account has production access (see D2), CI publishes to the internal track only. |
+
+D4 widens the pipeline beyond what's built: today, upload is hard-coded to the
+internal track and the publishing credential has no production rights. The
+production step, its credential scope and the Play review login it needs are
+tracked as follow-up work.
 
 ## First internal upload
 
