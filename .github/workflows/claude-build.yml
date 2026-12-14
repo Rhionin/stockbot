@@ -111,6 +111,13 @@ jobs:
           # build or test. This job runs only for foreman labels, which only
           # collaborators or the Claude App add, or a manual dispatch.
           restrict_untrusted_prs: "false"
+          # The agent's job is itself a check on the PR, pending until the agent ends, so
+          # wait-for-checks.sh must leave it out or it never settles. Bash calls stop at
+          # 2 minutes by default (10 at most), which cut every CI wait short; the run
+          # ends with the agent's turn, so a backgrounded wait dies with it.
+          settings: |
+            {"env": {"STOCKBOT_CHECKS_IGNORE": "Builder", "BASH_DEFAULT_TIMEOUT_MS": "5400000",
+                     "BASH_MAX_TIMEOUT_MS": "5400000", "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1"}}
           claude_args: |
             --model ${{ env.MODEL }}
             --max-turns ${{ env.MODE == 'build' && '200' || '120' }}
@@ -130,6 +137,6 @@ jobs:
 
             Build mode, new PR: `gh pr create --base master --head <branch> --title ... --body ...`. Body: what changed, tests, "Closes #N" when the PR finishes the issue ("Part of #N" otherwise), a "Not covered by automation" line only if something truly cannot be tested automatically (no checklist for the owner), "Wording for CJ" listing new user-visible strings, ending with a blank line and `🤖 Generated with [Claude Code](https://claude.com/claude-code)`. Remove `foreman:building` from the issue and comment `**[builder]** Opened #<pr>.` on it.
 
-            Then wait for CI with `wait-for-checks.sh <pr>`, not `gh pr checks --watch` (that reprints every check on each refresh). It prints one summary and, for each failing check, a `gh run view <id> --log-failed | tail -n 150` command; read only those tails, and fix failures you caused. When CI is green, hand off to the reviewer: remove `foreman:building` and, if present, `foreman:review` from the PR in one `gh pr edit`, then add `foreman:review` in a separate `gh pr edit` (the label must be newly added to start the reviewer), and comment `**[builder]** Ready for review.`
+            Then wait for CI with `wait-for-checks.sh <pr>`, not `gh pr checks --watch` (that reprints every check on each refresh). Run it in the foreground and wait for it to return; never start a command in the background and end your turn, because the run ends with your turn. It prints one summary and, for each failing check, a `gh run view <id> --log-failed | tail -n 150` command; read only those tails, and fix failures you caused. When CI is green, hand off to the reviewer: remove `foreman:building` and, if present, `foreman:review` from the PR in one `gh pr edit`, then add `foreman:review` in a separate `gh pr edit` (the label must be newly added to start the reviewer), and comment `**[builder]** Ready for review.`
 
             If a design decision blocks you, stop, comment the options on the issue, and label it `foreman:blocked` (removing `foreman:building`). End with a short summary.

@@ -52,9 +52,6 @@ class FakeClient:
     def dispatch(self, workflow, inputs):
         self.calls.append(("dispatch", workflow, inputs))
 
-    def update_branch(self, number):
-        self.calls.append(("update_branch", number))
-
     def comment(self, number, body):
         self.calls.append(("comment", number, body))
 
@@ -229,36 +226,6 @@ class JanitorTest(unittest.TestCase):
         self.assertIn(("comment", 7, "**[janitor]** Re-dispatched the reviewer: its last run ended without a verdict."),
                       client.calls)
 
-    def test_pr_is_brought_up_to_date_before_its_agent_is_redispatched(self):
-        _, client = self.stalled_review([])
-        self.assertEqual([c for c in client.calls if c[0] in ("update_branch", "dispatch")],
-                         [("update_branch", 7), ("dispatch", "claude-review.yml", {"pr": "7"})])
-
-    def test_fixer_redispatch_also_updates_the_pr(self):
-        _, client = run_all([item(8, ["foreman:changes"])])
-        self.assertIn(("update_branch", 8), client.calls)
-
-    def test_issue_build_does_not_touch_branches(self):
-        _, client = run_all([item(9, ["foreman:building"], is_pr=False)])
-        self.assertEqual([c for c in client.calls if c[0] == "update_branch"], [])
-
-    def test_update_branch_tolerates_a_pr_that_cannot_be_updated_but_not_other_errors(self):
-        client = j.JanitorClient("o/r", "token")
-        seen = []
-
-        def refuse(code):
-            def request(method, path, body=None):
-                seen.append((method, path))
-                raise j.urllib.error.HTTPError(path, code, "refused", {}, None)
-            return request
-
-        client._request = refuse(422)
-        client.update_branch(7)
-        self.assertEqual(seen, [("PUT", "/pulls/7/update-branch")])
-        client._request = refuse(403)
-        with self.assertRaises(j.urllib.error.HTTPError):
-            client.update_branch(7)
-
     def test_review_without_any_comment_is_redispatched(self):
         _, client = self.stalled_review([])
         self.assertEqual(len(dispatches(client)), 1)
@@ -337,8 +304,8 @@ class RunNameContractTest(unittest.TestCase):
 
 
 
-class DispatchedWorkflowsAllowJanitorTest(unittest.TestCase):
-    """The janitor dispatches as github-actions; the action refuses bot actors it isn't told to allow."""
+class AgentWorkflowContractTest(unittest.TestCase):
+    """The agent workflows must let the janitor's dispatches through and let agents wait for CI."""
 
     def test_every_dispatched_workflow_allows_the_janitor(self):
         root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".github", "workflows")
@@ -349,6 +316,21 @@ class DispatchedWorkflowsAllowJanitorTest(unittest.TestCase):
             for allowed in lists:
                 bots = [b.strip().lower().removesuffix("[bot]") for b in allowed.split(",")]
                 self.assertIn("github-actions", bots, f"{workflow} would refuse the janitor's dispatch")
+
+    def test_agents_wait_for_ci_without_waiting_on_themselves(self):
+        import json
+        import yaml
+
+        root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".github", "workflows")
+        for workflow, job_id in ((j.BUILD_WORKFLOW, "build"), (j.REVIEW_WORKFLOW, "foreman-review")):
+            with open(os.path.join(root, workflow), encoding="utf-8") as f:
+                job = yaml.safe_load(f)["jobs"][job_id]
+            agent = next(s for s in job["steps"] if "claude-code-action" in s.get("uses", ""))
+            env = json.loads(agent["with"]["settings"])["env"]
+            ignored = [n.strip() for n in env["STOCKBOT_CHECKS_IGNORE"].split(",")]
+            self.assertIn(job["name"], ignored, f"{workflow}: the agent would wait on its own check")
+            self.assertGreaterEqual(int(env["BASH_MAX_TIMEOUT_MS"]), 60 * 60 * 1000,
+                                    f"{workflow}: a CI wait would be cut short")
 
 
 if __name__ == "__main__":

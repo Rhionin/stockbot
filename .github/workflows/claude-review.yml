@@ -182,6 +182,13 @@ jobs:
           # ended without a verdict. Fork PRs never reach this job: it runs
           # only for the foreman:review label, which only collaborators can add.
           restrict_untrusted_prs: "false"
+          # The agent's job is itself a check on the PR, pending until the agent ends, so
+          # wait-for-checks.sh must leave it out or it never settles. Bash calls stop at
+          # 2 minutes by default (10 at most), which cut every CI wait short; the run
+          # ends with the agent's turn, so a backgrounded wait dies with it.
+          settings: |
+            {"env": {"STOCKBOT_CHECKS_IGNORE": "Foreman reviewer", "BASH_DEFAULT_TIMEOUT_MS": "5400000",
+                     "BASH_MAX_TIMEOUT_MS": "5400000", "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1"}}
           claude_args: |
             --model opus
             --max-turns 80
@@ -195,7 +202,7 @@ jobs:
 
             Review against the issue's Build and Acceptance lists, AGENTS.md conventions, test quality (would each test fail if the covered code were deleted?), negative-path rules, no `unsafe` in app crates, no scope creep, and the "Wording for CJ" list being complete. Don't re-run the test suites: CI runs every check on this commit, and green CI is the test signal. Run something locally only to test a specific doubt, for example deleting a guard to confirm its negative-path test fails (`go test ./internal/<pkg>/ -run <Test>`, `npx vitest --run <file>` in frontend/, `cargo test --locked -p <crate>` in firmware/rust), then restore the code. Dependencies are already installed.
 
-            CI must be all success/skipped and the merge state clean. Wait with `wait-for-checks.sh ${{ env.PR_NUMBER }}`, which polls quietly and exits 0 only when every check passed or was skipped; don't use `gh pr checks --watch`, which reprints every check on each refresh. If the branch is behind or conflicting, first try `gh api -X PUT repos/${{ github.repository }}/pulls/${{ env.PR_NUMBER }}/update-branch` (a merge, no force-push) and wait for CI again; only if that fails with a conflict, request changes describing the conflict.
+            CI must be all success/skipped and the merge state clean. Wait with `wait-for-checks.sh ${{ env.PR_NUMBER }}`, which polls quietly and exits 0 only when every check passed or was skipped; don't use `gh pr checks --watch`, which reprints every check on each refresh. Run it in the foreground and wait for it to return; never start a command in the background and end your turn, because the run ends with your turn. If the branch is behind or conflicting, first try `gh api -X PUT repos/${{ github.repository }}/pulls/${{ env.PR_NUMBER }}/update-branch` (a merge, no force-push) and wait for CI again; only if that fails with a conflict, request changes describing the conflict.
 
             Trivial fixes: push them yourself. Real problems: post a review with numbered findings (`gh pr review ${{ env.PR_NUMBER }} --request-changes --body ...`; use `--comment` if refused), then `gh pr edit ${{ env.PR_NUMBER }} --remove-label foreman:review --add-label foreman:changes` (that starts a fixer). Don't merge. If this PR already has 3 or more change-request reviews from you, label it `foreman:blocked` instead of `foreman:changes` and comment that it needs a human.
 
