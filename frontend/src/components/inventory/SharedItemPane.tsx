@@ -27,6 +27,10 @@ export function SharedItemPane() {
     setActionError('');
   }
   const [suggestions, setSuggestions] = useState<GroupSuggestion[]>([]);
+  const refreshStanding = () => {
+    setStockRevision((value) => value + 1);
+    refresh();
+  };
   const refresh = () => {
     setRevision((current) => current + 1);
     window.dispatchEvent(new Event('stockbot:item-changed'));
@@ -97,11 +101,11 @@ export function SharedItemPane() {
       fromGroupId={group?.id} groups={data?.groups ?? inventory?.groups ?? []} suggestions={data ? suggestions : inventory?.suggestions ?? []}
       onClose={close} onChanged={() => { close(); refresh(); }} />}
     <TargetEditor opened={child === 'target'} sessionId={itemId ?? ''} title={`Restock target for ${item?.item.product.name ?? ''}`}
-      initial={restockItem?.target} onClose={close} onSave={async (target) => { if (itemId) { await setItemTarget(itemId, target); refresh(); } }}
+      initial={restockItem?.target} onClose={close} onSave={async (target) => { if (itemId) { await setItemTarget(itemId, target); refreshStanding(); } }}
       explain={restockItem ? (
         <TargetChain
           item={restockItem}
-          onUseBroader={restockItem.useAction && itemId ? () => { void clearItemTarget(itemId).then(() => { close(); refresh(); }); } : undefined}
+          onUseBroader={restockItem.useAction && itemId ? () => { void clearItemTarget(itemId).then(() => { close(); refreshStanding(); }); } : undefined}
           onOpenCategory={restockCategoryId ? () => openCategory(restockCategoryId) : undefined}
         />
       ) : undefined} />
