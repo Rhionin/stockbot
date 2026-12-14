@@ -12,7 +12,7 @@ import (
 	"github.com/Rhionin/stockbot/internal/trip"
 )
 
-func spec12AdjSnapshot(t *testing.T, db *sql.DB, entryID string) string {
+func adjustmentSnapshot(t *testing.T, db *sql.DB, entryID string) string {
 	t.Helper()
 	var q int
 	var prov string
@@ -25,7 +25,7 @@ func spec12AdjSnapshot(t *testing.T, db *sql.DB, entryID string) string {
 	return fmt.Sprintf("q=%d prov=%s exp=%v actor=%v set=%v", q, prov, exp, actor, setAt)
 }
 
-func spec12ChangeSnapshots(t *testing.T, db *sql.DB, hid string) string {
+func changeSnapshots(t *testing.T, db *sql.DB, hid string) string {
 	t.Helper()
 	rows, err := db.Query(`SELECT household_id, line_key, effect, cause, reason, from_qty, to_qty, n, actor_user_id, trip_seq, at
 		FROM list_line_changes WHERE household_id = ? ORDER BY line_key, trip_seq, at`, hid)
@@ -340,8 +340,8 @@ func TestZeroAdjustmentDoesNotCreateEmptyTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = tx.Commit()
-	snapAdj := func() string { return spec12AdjSnapshot(t, db, "line-ac5") }
-	snapCh := func() string { return spec12ChangeSnapshots(t, db, scope.HouseholdID()) }
+	snapAdj := func() string { return adjustmentSnapshot(t, db, "line-ac5") }
+	snapCh := func() string { return changeSnapshots(t, db, scope.HouseholdID()) }
 	var seqBefore int
 	_ = db.QueryRow(`SELECT trip_seq FROM households WHERE id = ?`, scope.HouseholdID()).Scan(&seqBefore)
 	adjBefore := snapAdj()
@@ -408,17 +408,17 @@ func TestSetAdjustmentWritesNoChangeRows(t *testing.T) {
 	store, db, scope := newTestShoppingStore(t)
 	seedAutoLine(t, db, scope, "line-8a", "item-8a")
 	ctx := auth.WithPrincipal(context.Background(), auth.Principal{Kind: "account", UserID: "u8a"})
-	chBefore := spec12ChangeSnapshots(t, db, scope.HouseholdID())
+	chBefore := changeSnapshots(t, db, scope.HouseholdID())
 	if err := store.SetAdjustment(ctx, scope, "line-8a", "kroger", 0); err != nil {
 		t.Fatal(err)
 	}
-	if ch := spec12ChangeSnapshots(t, db, scope.HouseholdID()); ch != chBefore {
+	if ch := changeSnapshots(t, db, scope.HouseholdID()); ch != chBefore {
 		t.Fatalf("SetAdjustment(0) wrote changes\nbefore %q\nafter %q", chBefore, ch)
 	}
 	if err := store.SetAdjustment(ctx, scope, "line-8a", "kroger", 5); err != nil {
 		t.Fatal(err)
 	}
-	if ch := spec12ChangeSnapshots(t, db, scope.HouseholdID()); ch != chBefore {
+	if ch := changeSnapshots(t, db, scope.HouseholdID()); ch != chBefore {
 		t.Fatalf("0->5 wrote changes\nbefore %q\nafter %q", chBefore, ch)
 	}
 }
@@ -433,11 +433,11 @@ func TestNonZeroAdjustmentSurvivesBothTripTriggers(t *testing.T) {
 		VALUES (?, ?, 'kroger', 3)`, hid, lineID); err != nil {
 		t.Fatal(err)
 	}
-	snap := spec12AdjSnapshot(t, db, lineID)
+	snap := adjustmentSnapshot(t, db, lineID)
 	if err := store.EndTrip(context.Background(), scope); err != nil {
 		t.Fatal(err)
 	}
-	if got := spec12AdjSnapshot(t, db, lineID); got != snap {
+	if got := adjustmentSnapshot(t, db, lineID); got != snap {
 		t.Fatalf("EndTrip changed 3 row\nwas %q\ngot %q", snap, got)
 	}
 	base := time.Now().UTC().Add(-30 * time.Minute)
@@ -453,7 +453,7 @@ func TestNonZeroAdjustmentSurvivesBothTripTriggers(t *testing.T) {
 	tx, _ := db.BeginTx(context.Background(), nil)
 	_ = trip.MaybeCloseMassStockIn(context.Background(), scope, tx, base.Add(9*time.Minute))
 	_ = tx.Commit()
-	if got := spec12AdjSnapshot(t, db, lineID); got != snap {
+	if got := adjustmentSnapshot(t, db, lineID); got != snap {
 		t.Fatalf("mass close changed 3 row\nwas %q\ngot %q", snap, got)
 	}
 	tx, _ = db.BeginTx(context.Background(), nil)
@@ -485,8 +485,8 @@ func TestLegacyZeroAdjustmentExpiryMatrix(t *testing.T) {
 		VALUES (?, 'kroger', 3, ?)`, tLine, hid); err != nil {
 		t.Fatal(err)
 	}
-	legacySnap := spec12AdjSnapshot(t, db, zLine)
-	threeSnap := spec12AdjSnapshot(t, db, tLine)
+	legacySnap := adjustmentSnapshot(t, db, zLine)
+	threeSnap := adjustmentSnapshot(t, db, tLine)
 	closed := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	removed := closed.Add(30 * time.Minute).Format(time.RFC3339Nano)
 	if _, err := db.Exec(`INSERT INTO staged_cart_skips (household_id, user_id, item_id, expires_trip, removed_at)
@@ -504,7 +504,7 @@ func TestLegacyZeroAdjustmentExpiryMatrix(t *testing.T) {
 		t.Fatalf("legacy zero row %d", zLeft)
 	}
 	assertNewTripAddedRow(t, db, hid, zKey, 1)
-	if got := spec12AdjSnapshot(t, db, tLine); got != threeSnap {
+	if got := adjustmentSnapshot(t, db, tLine); got != threeSnap {
 		t.Fatalf("non-zero 3 changed after first advance\nwas %q\ngot %q", threeSnap, got)
 	}
 	ctx := auth.WithPrincipal(context.Background(), auth.Principal{Kind: "account", UserID: "u-leg"})
@@ -524,7 +524,7 @@ func TestLegacyZeroAdjustmentExpiryMatrix(t *testing.T) {
 	tx, _ = db.BeginTx(context.Background(), nil)
 	_ = trip.AdvanceTripForNewCart(context.Background(), tx, hid, closed.Add(3*time.Hour))
 	_ = tx.Commit()
-	if got := spec12AdjSnapshot(t, db, tLine); got != threeSnap {
+	if got := adjustmentSnapshot(t, db, tLine); got != threeSnap {
 		t.Fatalf("non-zero 3 changed after second advance")
 	}
 	_ = legacySnap
@@ -558,7 +558,7 @@ func TestLegacyZeroRowUnchangedWhenTripDoesNotAdvance(t *testing.T) {
 		VALUES ('line-solo', 'kroger', 0, ?)`, scope.HouseholdID()); err != nil {
 		t.Fatal(err)
 	}
-	snap := spec12AdjSnapshot(t, db, "line-solo")
+	snap := adjustmentSnapshot(t, db, "line-solo")
 	var seqBefore, changesBefore int
 	_ = db.QueryRow(`SELECT trip_seq FROM households WHERE id = ?`, scope.HouseholdID()).Scan(&seqBefore)
 	_ = db.QueryRow(`SELECT COUNT(*) FROM list_line_changes WHERE household_id = ?`, scope.HouseholdID()).Scan(&changesBefore)
@@ -571,7 +571,7 @@ func TestLegacyZeroRowUnchangedWhenTripDoesNotAdvance(t *testing.T) {
 	if seqAfter != seqBefore || changesAfter != changesBefore {
 		t.Fatalf("legacy-only advanced seq %d->%d changes %d->%d", seqBefore, seqAfter, changesBefore, changesAfter)
 	}
-	if got := spec12AdjSnapshot(t, db, "line-solo"); got != snap {
+	if got := adjustmentSnapshot(t, db, "line-solo"); got != snap {
 		t.Fatalf("legacy row changed %q -> %q", snap, got)
 	}
 }
@@ -654,7 +654,7 @@ func TestZeroAdjustmentWritesNoChangeRowForOtherHousehold(t *testing.T) {
 		VALUES (?, 'kroger', 0, ?, 1)`, zLine, otherHouse); err != nil {
 		t.Fatal(err)
 	}
-	bAdjBefore := spec12AdjSnapshot(t, db, zLine)
+	bAdjBefore := adjustmentSnapshot(t, db, zLine)
 	removed := time.Now().UTC().Format(time.RFC3339Nano)
 	_, _ = db.Exec(`INSERT INTO staged_cart_skips (household_id, user_id, item_id, expires_trip, removed_at)
 		VALUES (?, ?, 'item-x17', 5, ?)`, scopeA.HouseholdID(), scopeA.HouseholdID(), removed)
@@ -668,7 +668,7 @@ func TestZeroAdjustmentWritesNoChangeRowForOtherHousehold(t *testing.T) {
 	if bCh != 0 {
 		t.Fatalf("household B got %d change rows", bCh)
 	}
-	bAdjAfter := spec12AdjSnapshot(t, db, zLine)
+	bAdjAfter := adjustmentSnapshot(t, db, zLine)
 	if bAdjAfter != bAdjBefore || bAdjAfter == "" {
 		t.Fatalf("household B adjustment changed\nbefore %q\nafter %q (D5 mutant would delete cross-household row)", bAdjBefore, bAdjAfter)
 	}

@@ -11,13 +11,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Rhionin/stockbot/internal/app"
 	"github.com/Rhionin/stockbot/internal/changes"
 	"github.com/Rhionin/stockbot/internal/shopping"
 	"github.com/Rhionin/stockbot/internal/tenant"
 )
 
-// TestReplanT25InvalidLineChangeEnumsRejected — T25: invalid effect/cause is rejected.
-func TestReplanT25InvalidLineChangeEnumsRejected(t *testing.T) {
+// TestReplanInvalidLineChangeEnumsRejected — invalid effect/cause is rejected.
+func TestReplanInvalidLineChangeEnumsRejected(t *testing.T) {
 	runHandlerTests(t, []handlerTestCase{{
 		name: "invalid effect rejected",
 		setup: func(env testEnv) {
@@ -46,8 +47,8 @@ func TestReplanT25InvalidLineChangeEnumsRejected(t *testing.T) {
 	}})
 }
 
-// TestReplanT21StatusEnvelopeKeys — T21: status=1 since changed + unchanged with cache headers.
-func TestReplanT21StatusEnvelopeKeys(t *testing.T) {
+// TestReplanStatusEnvelopeKeys — status=1 since changed + unchanged with cache headers.
+func TestReplanStatusEnvelopeKeys(t *testing.T) {
 	handler, env := setupTestWithDB(t)
 	scope := primaryScope(t, env.DB)
 	beginUsing(t, env.DB, time.Now())
@@ -136,8 +137,8 @@ func mustReplanSeedItem(t *testing.T, env testEnv) string {
 	return itemID
 }
 
-// TestReplanT8GETDoesNotRewriteLineChanges — T8: two GETs do not append list_line_changes.
-func TestReplanT8GETDoesNotRewriteLineChanges(t *testing.T) {
+// TestReplanGETDoesNotRewriteLineChanges — two GETs do not append list_line_changes.
+func TestReplanGETDoesNotRewriteLineChanges(t *testing.T) {
 	handler, env := setupTestWithDB(t)
 	scope := primaryScope(t, env.DB)
 	mustExecTest(t, env.DB, `INSERT INTO list_line_changes (household_id, line_key, effect, cause, at, trip_seq) VALUES (?, 'item:item-571-marker', 'amount_up', 'taken_out', '2026-01-15T10:00:00Z', 0)`, scope.HouseholdID())
@@ -153,8 +154,8 @@ func TestReplanT8GETDoesNotRewriteLineChanges(t *testing.T) {
 	}
 }
 
-// TestReplanT24NeedsAttentionKeyPresent — T24: status=1 rows always include needsAttention.
-func TestReplanT24NeedsAttentionKeyPresent(t *testing.T) {
+// TestReplanNeedsAttentionKeyPresent — status=1 rows always include needsAttention.
+func TestReplanNeedsAttentionKeyPresent(t *testing.T) {
 	runHandlerTests(t, []handlerTestCase{{
 		name: "needsAttention key on status=1 items",
 		setup: func(env testEnv) {
@@ -184,8 +185,8 @@ func TestReplanT24NeedsAttentionKeyPresent(t *testing.T) {
 	}})
 }
 
-// TestReplanT31ScanCommitEnqueuesCoalescer — T31: commit does not run Plan before HTTP returns.
-func TestReplanT31ScanCommitEnqueuesCoalescer(t *testing.T) {
+// TestReplanScanCommitEnqueuesCoalescer — commit does not run Plan before HTTP returns.
+func TestReplanScanCommitEnqueuesCoalescer(t *testing.T) {
 	planDuringCommit := false
 	db := setupTestDB(t)
 	coalescer := shopping.NewListCoalescer(db, db, func(context.Context, tenant.Scope, time.Time) ([]shopping.PlannedLine, []shopping.ShelfMember, error) {
@@ -216,8 +217,8 @@ func TestReplanT31ScanCommitEnqueuesCoalescer(t *testing.T) {
 	}
 }
 
-// TestReplanT32GETDoesNotEnqueueCoalescer — T32: read routes do not enqueue.
-func TestReplanT32GETDoesNotEnqueueCoalescer(t *testing.T) {
+// TestReplanGETDoesNotEnqueueCoalescer — read routes do not enqueue.
+func TestReplanGETDoesNotEnqueueCoalescer(t *testing.T) {
 	db := setupTestDB(t)
 	coalescer := shopping.NewListCoalescer(db, db, emptyReplanPlan(db), shopping.NewStore(db))
 	handler, _ := setupOnDB(t, db, nil, WithListCoalescer(coalescer))
@@ -229,8 +230,8 @@ func TestReplanT32GETDoesNotEnqueueCoalescer(t *testing.T) {
 	}
 }
 
-// TestReplanT20ListStaleOnDrainTimeout — T20: drain timeout → 200 listStale; summary matches list qty.
-func TestReplanT20ListStaleOnDrainTimeout(t *testing.T) {
+// TestReplanListStaleOnDrainTimeout — drain timeout → 200 listStale; summary matches list qty.
+func TestReplanListStaleOnDrainTimeout(t *testing.T) {
 	db := setupTestDB(t)
 	coalescer := shopping.NewListCoalescer(db, db, emptyReplanPlan(db), shopping.NewStore(db))
 	coalescer.DrainGate = func() { time.Sleep(500 * time.Millisecond) }
@@ -278,7 +279,7 @@ func TestReplanT20ListStaleOnDrainTimeout(t *testing.T) {
 	if shortFromList < 1 {
 		t.Fatalf("list short count %d", shortFromList)
 	}
-	offFromList := w3NotOnListCount(listDoc.OffList)
+	offFromList := notOnListCount(listDoc.OffList)
 	var sum struct {
 		ShortNow  int  `json:"shortNow"`
 		NotOnList int  `json:"notOnList"`
@@ -298,8 +299,8 @@ func TestReplanT20ListStaleOnDrainTimeout(t *testing.T) {
 	}
 }
 
-// TestReplanT9ParallelGETNoDeadlock — T9: parallel GETs complete.
-func TestReplanT9ParallelGETNoDeadlock(t *testing.T) {
+// TestReplanParallelGETNoDeadlock — parallel GETs complete.
+func TestReplanParallelGETNoDeadlock(t *testing.T) {
 	handler, env := setupTestWithDB(t)
 	beginUsing(t, env.DB, time.Now())
 	var wg sync.WaitGroup
@@ -333,7 +334,7 @@ func mustExecTest(t *testing.T, db *sql.DB, q string, args ...any) {
 	}
 }
 
-func w3NotOnListCount(off []map[string]any) int {
+func notOnListCount(off []map[string]any) int {
 	n := 0
 	for _, row := range off {
 		if na, ok := row["needsAttention"]; ok && na != nil {
@@ -345,4 +346,40 @@ func w3NotOnListCount(off []map[string]any) int {
 		}
 	}
 	return n
+}
+
+func TestReplanAfterGroupGoalsDropsSoloLinesOnce(t *testing.T) {
+	_, env := setupTestWithDB(t)
+	scope := primaryScope(t, env.DB)
+	hid := scope.HouseholdID()
+	createItemViaStockIn(t, env.DB, env.ProductStore, "user-1", "prod-r-a", "RA", "item-r-a")
+	createItemViaStockIn(t, env.DB, env.ProductStore, "user-1", "prod-r-b", "RB", "item-r-b")
+	mustExecTest(t, env.DB, `INSERT INTO product_groups (id, household_id, user_id, name, name_key, goal_items) VALUES ('grp-r', ?, ?, 'R', 'r', 2)`, hid, hid)
+	mustExecTest(t, env.DB, `INSERT INTO product_group_members (household_id, group_id, product_id) VALUES (?, 'grp-r', 'prod-r-a'), (?, 'grp-r', 'prod-r-b')`, hid, hid)
+	beginUsing(t, env.DB, time.Now().Add(-time.Hour))
+	mustExecTest(t, env.DB, `INSERT INTO shopping_list_items (id, household_id, user_id, item_id, quantity, source, created_at) VALUES ('line-solo', ?, ?, 'item-r-a', 4, 'auto', datetime('now'))`, hid, hid)
+
+	if err := app.ReplanAfterGroupGoals(context.Background(), env.DB, time.Now(), HouseholdListPlanner(env.DB)); err != nil {
+		t.Fatal(err)
+	}
+	var solo int
+	if err := env.DB.QueryRow(`SELECT COUNT(*) FROM shopping_list_items WHERE household_id = ? AND COALESCE(group_id, '') = ''`, hid).Scan(&solo); err != nil {
+		t.Fatal(err)
+	}
+	if solo != 0 {
+		t.Fatalf("a stale solo line for a grouped product is still on the list")
+	}
+	var marked int
+	if err := env.DB.QueryRow(`SELECT COUNT(*) FROM household_settings WHERE household_id = ? AND key = 'list_replan_032'`, hid).Scan(&marked); err != nil || marked != 1 {
+		t.Fatalf("refresh not recorded: %d %v", marked, err)
+	}
+
+	mustExecTest(t, env.DB, `INSERT INTO shopping_list_items (id, household_id, user_id, item_id, quantity, source, created_at) VALUES ('line-later', ?, ?, 'item-r-b', 4, 'auto', datetime('now'))`, hid, hid)
+	if err := app.ReplanAfterGroupGoals(context.Background(), env.DB, time.Now(), HouseholdListPlanner(env.DB)); err != nil {
+		t.Fatal(err)
+	}
+	var later int
+	if err := env.DB.QueryRow(`SELECT COUNT(*) FROM shopping_list_items WHERE id = 'line-later'`).Scan(&later); err != nil || later != 1 {
+		t.Fatalf("the refresh ran a second time: %d %v", later, err)
+	}
 }

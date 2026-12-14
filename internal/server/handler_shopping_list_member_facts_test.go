@@ -20,7 +20,7 @@ import (
 	"github.com/Rhionin/stockbot/internal/product"
 )
 
-const oz664 = 28.349523125
+const ozInGrams = 28.349523125
 
 type providerHTTPCounter struct{ n int }
 
@@ -32,10 +32,10 @@ func (p *providerHTTPCounter) RoundTrip(req *http.Request) (*http.Response, erro
 	return provisionTestJSONResponse(http.StatusOK, `{}`), nil
 }
 
-func TestShoppingListGroupMemberFacts664CrossHouseholdLeak(t *testing.T) {
+func TestGroupMemberFactsDoNotLeakAcrossHouseholds(t *testing.T) {
 	runHandlerTests(t, []handlerTestCase{{
 		name:  "cross-household leak GET and swap",
-		setup: setup664CrossHousehold,
+		setup: setupCrossHouseholdMembers,
 		httpExchange: httpExchange{
 			method:         http.MethodGet,
 			path:           "/api/shopping-list",
@@ -44,8 +44,8 @@ func TestShoppingListGroupMemberFacts664CrossHouseholdLeak(t *testing.T) {
 		afterRequest: func(env testEnv) {
 			handler := stagedCartHandler(env)
 			getBody, _ := ioReadAllRes(env)
-			assert664ContractMember(t, getBody, "item-664-a")
-			assert664ContractLeaksAbsent(t, string(getBody))
+			assertContractMember(t, getBody, "item-664-a")
+			assertContractLeaksAbsent(t, string(getBody))
 
 			var rows []struct {
 				ID string `json:"id"`
@@ -56,24 +56,24 @@ func TestShoppingListGroupMemberFacts664CrossHouseholdLeak(t *testing.T) {
 			swapBody := exchangeJSON(env.T, handler, http.MethodPost,
 				"/api/shopping-list/items/"+rows[0].ID+"/swap",
 				`{"itemId":"item-664-partner"}`, http.StatusOK)
-			assert664ContractMember(t, swapBody, "item-664-a")
-			assert664ContractLeaksAbsent(t, string(swapBody))
+			assertContractMember(t, swapBody, "item-664-a")
+			assertContractLeaksAbsent(t, string(swapBody))
 		},
 	}})
 }
 
-func TestShoppingListGroupMemberFacts664ScrubbedImageURL(t *testing.T) {
+func TestGroupMemberFactsScrubImageURL(t *testing.T) {
 	runHandlerTests(t, []handlerTestCase{{
 		name: "unsafe imageUrl omitted exact sparse JSON",
 		setup: func(env testEnv) {
-			seed664ProductOnlyItem(env, "prod-664-img", "664 Image Product", "item-664-img")
+			seedProductOnlyItem(env, "prod-664-img", "664 Image Product", "item-664-img")
 			mustExec(env, `UPDATE products SET image_url = 'http://127.0.0.1/secret.jpg' WHERE id = 'prod-664-img'`)
 			view, err := group.NewGroups(env.DB).Create(env.T.Context(), primaryScope(env.T, env.DB), "664 img", []string{"prod-664-img"}, nil)
 			if err != nil {
 				env.T.Fatal(err)
 			}
 			beginUsing(env.T, env.DB, time.Now())
-			fill664GroupLine(env, "sli-664-img", "item-664-img", view.ID)
+			fillGroupLine(env, "sli-664-img", "item-664-img", view.ID)
 		},
 		httpExchange: httpExchange{
 			method:         http.MethodGet,
@@ -92,14 +92,14 @@ func TestShoppingListGroupMemberFacts664ScrubbedImageURL(t *testing.T) {
 	}, {
 		name: "safe openfoodfacts imageUrl present",
 		setup: func(env testEnv) {
-			seed664ProductOnlyItem(env, "prod-664-safe-img", "664 Safe Image", "item-664-safe-img")
+			seedProductOnlyItem(env, "prod-664-safe-img", "664 Safe Image", "item-664-safe-img")
 			mustExec(env, `UPDATE products SET image_url = 'https://images.openfoodfacts.org/thumb.jpg' WHERE id = 'prod-664-safe-img'`)
 			view, err := group.NewGroups(env.DB).Create(env.T.Context(), primaryScope(env.T, env.DB), "664 safe img", []string{"prod-664-safe-img"}, nil)
 			if err != nil {
 				env.T.Fatal(err)
 			}
 			beginUsing(env.T, env.DB, time.Now())
-			fill664GroupLine(env, "sli-664-safe", "item-664-safe-img", view.ID)
+			fillGroupLine(env, "sli-664-safe", "item-664-safe-img", view.ID)
 		},
 		httpExchange: httpExchange{
 			method:         http.MethodGet,
@@ -110,16 +110,16 @@ func TestShoppingListGroupMemberFacts664ScrubbedImageURL(t *testing.T) {
 	}})
 }
 
-func TestShoppingListGroupMemberFacts664NoProviderHTTPOrStoreChecksWrite(t *testing.T) {
+func TestGroupMemberFactsMakeNoProviderCallsOrStoreCheckWrites(t *testing.T) {
 	counter := &providerHTTPCounter{}
 	var beforeCount int
-	var beforeRow storeCheckRow664
+	var beforeRow storeCheckRow
 	runHandlerTests(t, []handlerTestCase{{
 		name: "GET and swap leave store_checks and provider HTTP alone",
 		setup: func(env testEnv) {
-			setup664KrogerSideEffectFixture(env, counter)
+			setupKrogerSideEffectFixture(env, counter)
 			snapshotStoreChecks(env, &beforeCount, &beforeRow)
-			fill664GroupFromBeans(env)
+			fillGroupFromBeans(env)
 		},
 		httpExchange: httpExchange{
 			method:         http.MethodGet,
@@ -149,10 +149,10 @@ func TestShoppingListGroupMemberFacts664NoProviderHTTPOrStoreChecksWrite(t *test
 	}})
 }
 
-func TestShoppingListGroupMemberFacts664OmittedEmptyFields(t *testing.T) {
+func TestGroupMemberFactsOmitEmptyFields(t *testing.T) {
 	runHandlerTests(t, []handlerTestCase{{
 		name:  "sparse member optional keys absent",
-		setup: setup664OmittedEmptyMembers,
+		setup: setupOmittedEmptyMembers,
 		httpExchange: httpExchange{
 			method:         http.MethodGet,
 			path:           "/api/shopping-list",
@@ -194,7 +194,7 @@ func TestShoppingListGroupMemberFacts664OmittedEmptyFields(t *testing.T) {
 	}})
 }
 
-func TestShoppingListGroupMemberFacts664PinExistingBehavior(t *testing.T) {
+func TestGroupMemberFactsKeepExistingContract(t *testing.T) {
 	t.Run("empty list exact []", func(t *testing.T) {
 		runHandlerTests(t, []handlerTestCase{{
 			name: "empty list when no items",
@@ -285,7 +285,7 @@ func TestShoppingListGroupMemberFacts664PinExistingBehavior(t *testing.T) {
 	t.Run("foreign household itemId swap 422", func(t *testing.T) {
 		runHandlerTests(t, []handlerTestCase{{
 			name:  "swap to B item id",
-			setup: setup664ForeignItemSwap,
+			setup: setupForeignItemSwap,
 			httpExchange: httpExchange{
 				method:         http.MethodGet,
 				path:           "/api/shopping-list",
@@ -322,7 +322,7 @@ func TestShoppingListGroupMemberFacts664PinExistingBehavior(t *testing.T) {
 	t.Run("member order", func(t *testing.T) {
 		runHandlerTests(t, []handlerTestCase{{
 			name:  "display name then item id",
-			setup: setup664MemberOrder,
+			setup: setupMemberOrder,
 			httpExchange: httpExchange{
 				method:         http.MethodGet,
 				path:           "/api/shopping-list",
@@ -343,13 +343,13 @@ func TestShoppingListGroupMemberFacts664PinExistingBehavior(t *testing.T) {
 	})
 }
 
-type storeCheckRow664 struct {
+type storeCheckRow struct {
 	state                    string
 	started, finished, lease sql.NullString
 	checked, found           int
 }
 
-func seed664ProductOnlyItem(env testEnv, productID, name, itemID string) {
+func seedProductOnlyItem(env testEnv, productID, name, itemID string) {
 	if err := env.ProductStore.CreateProduct(context.Background(), product.Product{
 		ID: productID, Name: name, Category: "Test", UnitOfMeasure: "unit",
 	}); err != nil {
@@ -362,7 +362,7 @@ func seed664ProductOnlyItem(env testEnv, productID, name, itemID string) {
 	}
 }
 
-func setup664CrossHousehold(env testEnv) {
+func setupCrossHouseholdMembers(env testEnv) {
 	hidA := primaryScope(env.T, env.DB).HouseholdID()
 	hidB := cedarHousehold(env.T, env.DB)
 	if err := env.ProductStore.CreateProduct(context.Background(), product.Product{
@@ -370,9 +370,9 @@ func setup664CrossHousehold(env testEnv) {
 	}); err != nil {
 		env.T.Fatal(err)
 	}
-	seed664HouseholdMember(env, hidA, "user-1", "item-664-a", "Alpha Brand",
+	seedHouseholdMember(env, hidA, "user-1", "item-664-a", "Alpha Brand",
 		[]string{"111111111111", "999999999999"}, 2, "2026-01-15T12:00:00Z")
-	seed664HouseholdMember(env, hidB, "user-2", "item-664-b", "Bravo Brand",
+	seedHouseholdMember(env, hidB, "user-2", "item-664-b", "Bravo Brand",
 		[]string{"555555555555"}, 7, "2026-06-01T00:00:00Z")
 	createItemViaStockIn(env.T, env.DB, env.ProductStore, "user-1", "prod-664-partner", "664 Partner", "item-664-partner")
 	view, err := group.NewGroups(env.DB).Create(env.T.Context(), primaryScope(env.T, env.DB), "664 contract",
@@ -381,10 +381,10 @@ func setup664CrossHousehold(env testEnv) {
 		env.T.Fatal(err)
 	}
 	beginUsing(env.T, env.DB, time.Now())
-	fill664GroupLine(env, "sli-664-a", "item-664-a", view.ID)
+	fillGroupLine(env, "sli-664-a", "item-664-a", view.ID)
 }
 
-func seed664HouseholdMember(env testEnv, householdID, userID, itemID, brand string, barcodes []string, onHand int, stockedAt string) {
+func seedHouseholdMember(env testEnv, householdID, userID, itemID, brand string, barcodes []string, onHand int, stockedAt string) {
 	t := env.T
 	if userID == "user-2" {
 		mustExec(env, `INSERT OR IGNORE INTO users (id, name, email_norm, pw_hash, idp, operator, created_at)
@@ -418,18 +418,18 @@ func seed664HouseholdMember(env testEnv, householdID, userID, itemID, brand stri
 	}
 }
 
-func insert664AutoGroupLine(env testEnv, lineID, itemID, groupID string) {
+func insertAutoGroupLine(env testEnv, lineID, itemID, groupID string) {
 	hid := primaryScope(env.T, env.DB).HouseholdID()
 	when := time.Now().UTC().Format(time.RFC3339)
 	mustExec(env, `INSERT INTO shopping_list_items (id, household_id, item_id, user_id, quantity, source, created_at, group_id)
 		VALUES (?, ?, ?, 'user-1', 1, 'auto', ?, ?)`, lineID, hid, itemID, when, groupID)
 }
 
-func fill664GroupLine(env testEnv, lineID, itemID, groupID string) {
-	insert664AutoGroupLine(env, lineID, itemID, groupID)
+func fillGroupLine(env testEnv, lineID, itemID, groupID string) {
+	insertAutoGroupLine(env, lineID, itemID, groupID)
 }
 
-func setup664KrogerSideEffectFixture(env testEnv, counter *providerHTTPCounter) {
+func setupKrogerSideEffectFixture(env testEnv, counter *providerHTTPCounter) {
 	adapter, err := kroger.New("client", "secret", "https://app.test/cb", "PICKUP")
 	if err != nil {
 		env.T.Fatal(err)
@@ -478,7 +478,7 @@ func setup664KrogerSideEffectFixture(env testEnv, counter *providerHTTPCounter) 
 	}
 }
 
-func fill664GroupFromBeans(env testEnv) {
+func fillGroupFromBeans(env testEnv) {
 	createItemViaStockIn(env.T, env.DB, env.ProductStore, "user-1", "prod-gv", "Great Value Cut Green Beans", "item-gv")
 	createItemViaStockIn(env.T, env.DB, env.ProductStore, "user-1", "prod-kr", "Kroger Cut Green Beans", "item-kr")
 	if err := env.ProductStore.UpsertBarcodeMapping(context.Background(), "111122223333", "prod-gv", "global", ""); err != nil {
@@ -493,10 +493,10 @@ func fill664GroupFromBeans(env testEnv) {
 		env.T.Fatal(err)
 	}
 	beginUsing(env.T, env.DB, time.Now())
-	insert664AutoGroupLine(env, "sli-664-guard", "item-gv", gv.ID)
+	insertAutoGroupLine(env, "sli-664-guard", "item-gv", gv.ID)
 }
 
-func snapshotStoreChecks(env testEnv, count *int, row *storeCheckRow664) {
+func snapshotStoreChecks(env testEnv, count *int, row *storeCheckRow) {
 	hid := primaryScope(env.T, env.DB).HouseholdID()
 	if err := env.DB.QueryRow(`SELECT COUNT(*) FROM store_checks WHERE household_id = ?`, hid).Scan(count); err != nil {
 		env.T.Fatal(err)
@@ -509,9 +509,9 @@ func snapshotStoreChecks(env testEnv, count *int, row *storeCheckRow664) {
 	}
 }
 
-func assertStoreChecksUnchanged(env testEnv, beforeCount int, before storeCheckRow664) {
+func assertStoreChecksUnchanged(env testEnv, beforeCount int, before storeCheckRow) {
 	var count int
-	row := storeCheckRow664{}
+	row := storeCheckRow{}
 	snapshotStoreChecks(env, &count, &row)
 	if count != beforeCount {
 		env.T.Fatalf("store_checks count = %d, want %d", count, beforeCount)
@@ -524,7 +524,7 @@ func assertStoreChecksUnchanged(env testEnv, beforeCount int, before storeCheckR
 	}
 }
 
-func setup664OmittedEmptyMembers(env testEnv) {
+func setupOmittedEmptyMembers(env testEnv) {
 	ids := []struct {
 		prod, item, name string
 		pack             any
@@ -539,13 +539,13 @@ func setup664OmittedEmptyMembers(env testEnv) {
 	}
 	var productIDs []string
 	for _, row := range ids {
-		seed664ProductOnlyItem(env, row.prod, row.name, row.item)
+		seedProductOnlyItem(env, row.prod, row.name, row.item)
 		productIDs = append(productIDs, row.prod)
 		if row.pack != nil {
 			mustExec(env, `UPDATE products SET pack_count = ? WHERE id = ?`, row.pack, row.prod)
 		}
 		if row.net {
-			mustExec(env, `UPDATE products SET net_base_value = ?, net_dimension = 'mass', net_size_origin = 'manual' WHERE id = ?`, 14.5*oz664, row.prod)
+			mustExec(env, `UPDATE products SET net_base_value = ?, net_dimension = 'mass', net_size_origin = 'manual' WHERE id = ?`, 14.5*ozInGrams, row.prod)
 		}
 	}
 	view, err := group.NewGroups(env.DB).Create(env.T.Context(), primaryScope(env.T, env.DB), "664 sparse", productIDs, nil)
@@ -553,14 +553,14 @@ func setup664OmittedEmptyMembers(env testEnv) {
 		env.T.Fatal(err)
 	}
 	beginUsing(env.T, env.DB, time.Now())
-	fill664GroupLine(env, "sli-664-sparse", "item-664-sparse", view.ID)
+	fillGroupLine(env, "sli-664-sparse", "item-664-sparse", view.ID)
 }
 
-func setup664ForeignItemSwap(env testEnv) {
-	setup664CrossHousehold(env)
+func setupForeignItemSwap(env testEnv) {
+	setupCrossHouseholdMembers(env)
 }
 
-func setup664MemberOrder(env testEnv) {
+func setupMemberOrder(env testEnv) {
 	createItemViaStockIn(env.T, env.DB, env.ProductStore, "user-1", "prod-aspen", "Aspen 664", "item-664-aspen")
 	createItemViaStockIn(env.T, env.DB, env.ProductStore, "user-1", "prod-cedar", "Cedar 664", "item-664-cedar")
 	g1, err := group.NewGroups(env.DB).Create(env.T.Context(), primaryScope(env.T, env.DB), "664 name order",
@@ -576,11 +576,11 @@ func setup664MemberOrder(env testEnv) {
 		env.T.Fatal(err)
 	}
 	beginUsing(env.T, env.DB, time.Now())
-	fill664GroupLine(env, "sli-664-aspen", "item-664-aspen", g1.ID)
-	fill664GroupLine(env, "sli-664-m", "item-664-m", g2.ID)
+	fillGroupLine(env, "sli-664-aspen", "item-664-aspen", g1.ID)
+	fillGroupLine(env, "sli-664-m", "item-664-m", g2.ID)
 }
 
-func assert664ContractMember(t *testing.T, body []byte, itemID string) {
+func assertContractMember(t *testing.T, body []byte, itemID string) {
 	t.Helper()
 	want := map[string]any{
 		"itemId": itemID, "productId": "prod-664", "name": "664 Contract Product",
@@ -595,7 +595,7 @@ func assert664ContractMember(t *testing.T, body []byte, itemID string) {
 	}
 }
 
-func assert664ContractLeaksAbsent(t *testing.T, body string) {
+func assertContractLeaksAbsent(t *testing.T, body string) {
 	t.Helper()
 	for _, bad := range []string{"Bravo Brand", "555555555555", "2026-06-01"} {
 		if strings.Contains(body, bad) {

@@ -10,7 +10,7 @@ import (
 	"github.com/Rhionin/stockbot/internal/tenant"
 )
 
-// TestReplanRejectsUnknownLineChangeEnums — 
+// TestReplanRejectsUnknownLineChangeEnums.
 func TestReplanRejectsUnknownLineChangeEnums(t *testing.T) {
 	ch := shopping.LineChange{
 		LineKey: shopping.ItemLineKey("item-571-a"),
