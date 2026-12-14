@@ -67,7 +67,7 @@
   },
   "../shared/types.ts": {
     "@typescript-eslint/no-redundant-type-constituents": {
-      "count": 6
+      "count": 4
     }
   },
   "../shared/zeroForTripCopy.ts": {
@@ -181,9 +181,6 @@
     "@typescript-eslint/no-redundant-type-constituents": {
       "count": 3
     },
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
     "@typescript-eslint/no-unused-expressions": {
       "count": 1
     }
@@ -212,11 +209,6 @@
   "src/components/history/HistoryPage.test.tsx": {
     "@typescript-eslint/no-unsafe-return": {
       "count": 5
-    }
-  },
-  "src/components/history/HistoryPage.tsx": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
     }
   },
   "src/components/history/LedgerPage.test.tsx": {

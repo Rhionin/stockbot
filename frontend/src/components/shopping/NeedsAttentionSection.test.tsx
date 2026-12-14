@@ -41,7 +41,7 @@ const line = (lineKey: string, name: string, needsAttention: NeedsAttention | nu
   ({ lineKey, name, needsAttention, storeId: 'st-1' }) as unknown as ShoppingListStatusEntry;
 
 const offRow = (id: string, name: string, needsAttention: NeedsAttention): OffListRow =>
-  ({ id, name, offListReason: 'not_planned', sent: 0, storeId: 'st-1', canSendToCart: false, needsAttention });
+  ({ id, name, offListReason: 'not_planned', quantity: 0, sent: 0, storeId: 'st-1', canSendToCart: false, needsAttention });
 
 const statusOf = (
   items: ShoppingListStatusEntry[],
@@ -49,7 +49,7 @@ const statusOf = (
   offList: OffListRow[] = [],
 ): ShoppingListStatusResponse => {
   const rows = [
-    ...items.map((item) => ({ key: item.lineKey, na: item.needsAttention })),
+    ...items.map((item) => ({ key: item.lineKey ?? item.id, na: item.needsAttention })),
     ...offList.map((row) => ({ key: row.id, na: row.needsAttention })),
   ];
   const groups = new Map<string, { reason: NeedsAttentionReason; detail?: string; count: number; stuck: number; rowKeys: string[] }>();
@@ -64,6 +64,7 @@ const statusOf = (
   }
   return {
     cursor: 'c1',
+    stores: [],
     listStale: false,
     items,
     offList,

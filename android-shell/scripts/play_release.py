@@ -7,7 +7,10 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
+import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
@@ -190,15 +193,75 @@ def promote_to_production(request, *, enabled, event, ref, internal_outcome,
                 pass
 
 
-def play_api(token):
+TOKEN_URI = "https://oauth2.googleapis.com/token"
+PLAY_SCOPE = "https://www.googleapis.com/auth/androidpublisher"
+
+
+def _b64url(data):
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
+
+
+def service_account_token(raw, post, now):
+    """Exchange a Play service-account key for a one-hour access token."""
+    if not raw:
+        raise ValueError("Set the Play service account for production release.")
+    try:
+        account = json.loads(raw)
+        email, key = account["client_email"], account["private_key"]
+    except (ValueError, KeyError, TypeError):
+        raise ValueError("The Play service account is not a valid key file.") from None
+    # The signed assertion is a bearer credential: only Google's endpoint gets it.
+    if account.get("token_uri", TOKEN_URI) != TOKEN_URI:
+        raise ValueError("The Play service account names an unexpected token endpoint.")
+    header = _b64url(json.dumps({"alg": "RS256", "typ": "JWT"}).encode())
+    claims = _b64url(json.dumps({
+        "iss": email, "scope": PLAY_SCOPE, "aud": TOKEN_URI, "iat": now, "exp": now + 3600,
+    }).encode())
+    unsigned = f"{header}.{claims}"
+    fd, key_path = tempfile.mkstemp()
+    try:
+        with os.fdopen(fd, "w") as f:
+            f.write(key)
+        signature = subprocess.run(
+            ["openssl", "dgst", "-sha256", "-sign", key_path],
+            input=unsigned.encode(), capture_output=True, check=True,
+        ).stdout
+    except subprocess.CalledProcessError:
+        raise ValueError("The Play service account key could not sign a request.") from None
+    finally:
+        os.unlink(key_path)
+    reply = post(TOKEN_URI, urllib.parse.urlencode({
+        "grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer",
+        "assertion": f"{unsigned}.{_b64url(signature)}",
+    }).encode())
+    token = reply.get("access_token")
+    if not token:
+        raise ValueError("Google did not issue a Play access token.")
+    return token
+
+
+def _post_form(url, data):
+    req = urllib.request.Request(url, data=data, method="POST", headers={
+        "Content-Type": "application/x-www-form-urlencoded",
+    })
+    try:
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            return json.loads(resp.read())
+    except urllib.error.HTTPError as e:
+        raise ValueError(f"Google refused the Play service account ({e.code}).") from None
+
+
+def play_api(get_token):
+    """Play edits client; get_token runs on the first call, so a refusal needs no credential."""
     base = f"https://androidpublisher.googleapis.com/androidpublisher/v3/applications/{PACKAGE}/edits"
+    token = []
 
     def request(method, path, body):
         if not token:
-            raise ValueError("Set a Google Play access token for production release.")
+            token.append(get_token())
         data = None if body is None else json.dumps(body).encode()
         req = urllib.request.Request(base + path, data=data, method=method, headers={
-            "Authorization": f"Bearer {token}",
+            "Authorization": f"Bearer {token[0]}",
             "Content-Type": "application/json",
         })
         try:
@@ -251,7 +314,8 @@ def main():
             print(f"current={str(current_android_snapshot(opts.candidate, opts.tip)).lower()}")
         elif opts.command == "promote":
             print(promote_to_production(
-                play_api(os.getenv("PLAY_ACCESS_TOKEN", "")),
+                play_api(lambda: service_account_token(
+                    os.getenv("PLAY_SERVICE_ACCOUNT_JSON", ""), _post_form, int(time.time()))),
                 enabled=os.getenv("ANDROID_PRODUCTION_AUTO_RELEASE", ""),
                 event=os.getenv("GITHUB_EVENT_NAME", ""),
                 ref=os.getenv("GITHUB_REF", ""),

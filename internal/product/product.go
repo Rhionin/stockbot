@@ -24,18 +24,18 @@ type Product struct {
 	UnitOfMeasure  string         `json:"unitOfMeasure"`
 	ImageURL       string         `json:"imageUrl,omitempty"`
 	CreatedAt      time.Time      `json:"createdAt"`
-	Source         string         `json:"source,omitempty"`
+	Source         string         `json:"source,omitempty" tstype:"'user' | 'external'"`
 	ExternalSource ExternalSource `json:"externalSource,omitempty"`
 	RefreshedAt    *time.Time     `json:"refreshedAt,omitempty"`
-	NameOverridden bool           `json:"nameOverridden,omitempty"`
+	NameOverridden bool           `json:"nameOverridden,omitzero"`
 	// Net size is grams or milliliters. All three stay empty together when the
 	// size is unknown. A cleared size keeps origin manual and leaves the value empty.
 	NetBaseValue  *float64 `json:"netBaseValue,omitempty"`
-	NetDimension  string   `json:"netDimension,omitempty"`
-	NetSizeOrigin string   `json:"netSizeOrigin,omitempty"`
+	NetDimension  string   `json:"netDimension,omitempty" tstype:"NetDimension"`
+	NetSizeOrigin string   `json:"netSizeOrigin,omitempty" tstype:"NetSizeOrigin"`
 	// NetAmount and NetUnit are the ounce or fluid-ounce reading of NetBaseValue.
 	NetAmount *float64 `json:"netAmount,omitempty"`
-	NetUnit   string   `json:"netUnit,omitempty"`
+	NetUnit   string   `json:"netUnit,omitempty" tstype:"'oz' | 'fl oz'"`
 	// PackCount is how many individual units one scan of this barcode adds.
 	// Empty means it has not been remembered yet.
 	PackCount *int `json:"packCount,omitempty"`
@@ -51,7 +51,7 @@ type ProductSummary struct {
 	ImageURL       string         `json:"imageUrl,omitempty"`
 	ExternalSource ExternalSource `json:"externalSource,omitempty"`
 	NetBaseValue   *float64       `json:"netBaseValue,omitempty"`
-	NetDimension   string         `json:"netDimension,omitempty"`
+	NetDimension   string         `json:"netDimension,omitempty" tstype:"NetDimension"`
 	PackCount      *int           `json:"packCount,omitempty"`
 	// CategoriesTags and FoodGroupsTags are raw Open Food Facts tags from a lookup.
 	// They are not stored on the product row.
@@ -186,20 +186,28 @@ func (r *Catalog) ListProducts(ctx context.Context, scope tenant.Scope) ([]Produ
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("ListProducts rows: %w", err)
 	}
+	claims, err := r.userProductClaims(ctx, scope)
+	if err != nil {
+		return nil, err
+	}
+	names, err := r.overrideNames(ctx, scope)
+	if err != nil {
+		return nil, err
+	}
+	primary := -1
 	visible := make([]Product, 0, len(products))
 	for i := range products {
-		owned, err := r.ownsProduct(ctx, scope, &products[i])
-		if err != nil {
-			return nil, err
+		if products[i].Source == SourceUser {
+			counts := claims[products[i].ID]
+			owned, err := r.ownsByCounts(ctx, scope, counts[0], counts[1], &primary)
+			if err != nil {
+				return nil, err
+			}
+			if !owned {
+				continue
+			}
 		}
-		if !owned {
-			continue
-		}
-		name, overridden, err := r.overrideName(ctx, scope, products[i].ID)
-		if err != nil {
-			return nil, err
-		}
-		if overridden {
+		if name, overridden := names[products[i].ID]; overridden {
 			products[i].Name = name
 			products[i].NameOverridden = true
 		}

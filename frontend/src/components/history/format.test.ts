@@ -6,6 +6,7 @@ import {
   dayHeading, daysLeftLabel, deltaName, deltaText, directionWord, formatMoveClock, formatMoveWhen, formatPaceNumber,
   groupMovesByDay, ledgerEmptyCopy, learningLabel, moveTitle, onHandLabel, quantityPrompt, reasonLine, undoCopy,
 } from './format';
+import { paceReason } from '../../testFixtures/wire';
 
 describe('history wording', () => {
   const now = new Date(2026, 9, 10, 15, 4, 0);
@@ -31,18 +32,18 @@ describe('history wording', () => {
 
   it('writes why an item is or is not restocked without saying the app buys', () => {
     expect(reasonLine(undefined)).toBe('');
-    expect(reasonLine({ kind: 'rate', buy: 2, onHand: 3, months: 3 })).toBe('2 more covers 3 months at your pace.');
-    expect(reasonLine({ kind: 'rate', buy: 0, onHand: 6, months: 1 })).toBe('Enough for 1 month at your pace.');
-    expect(reasonLine({ kind: 'replace', buy: 1, onHand: 0, owed: 1 }))
+    expect(reasonLine(paceReason({ kind: 'rate', buy: 2, onHand: 3, months: 3 }))).toBe('2 more covers 3 months at your pace.');
+    expect(reasonLine(paceReason({ kind: 'rate', buy: 0, onHand: 6, months: 1 }))).toBe('Enough for 1 month at your pace.');
+    expect(reasonLine(paceReason({ kind: 'replace', buy: 1, onHand: 0, owed: 1 })))
       .toBe('Until your pace is known, what you use goes back on your list: 1 so far.');
-    expect(reasonLine({ kind: 'replace', buy: 0, onHand: 2, owed: 0 })).toBe('Until your pace is known, what you use goes back on your list.');
-    expect(reasonLine({ kind: 'fixed', buy: 0, target: 4, onHand: 4 })).toBe('You keep 4 on hand.');
-    expect(reasonLine({ kind: 'goal', buy: 2, onHand: 1 })).toBe('2 more meets the group goal.');
-    expect(reasonLine({ kind: 'in_group', buy: 0, onHand: 1 })).toBe('Restocked with its group.');
-    expect(reasonLine({ kind: 'dont_restock', buy: 0, onHand: 1 })).toBe("Set to don't restock.");
-    expect(reasonLine({ kind: 'none', buy: 0, onHand: 0 })).toBe('');
+    expect(reasonLine(paceReason({ kind: 'replace', buy: 0, onHand: 2, owed: 0 }))).toBe('Until your pace is known, what you use goes back on your list.');
+    expect(reasonLine(paceReason({ kind: 'fixed', buy: 0, target: 4, onHand: 4 }))).toBe('You keep 4 on hand.');
+    expect(reasonLine(paceReason({ kind: 'goal', buy: 2, onHand: 1 }))).toBe('2 more meets the group goal.');
+    expect(reasonLine(paceReason({ kind: 'in_group', buy: 0, onHand: 1 }))).toBe('Restocked with its group.');
+    expect(reasonLine(paceReason({ kind: 'dont_restock', buy: 0, onHand: 1 }))).toBe("Set to don't restock.");
+    expect(reasonLine(paceReason({ kind: 'none', buy: 0, onHand: 0 }))).toBe('');
     for (const kind of ['rate', 'replace', 'fixed', 'goal', 'manual', 'in_group'] as const) {
-      for (const buy of [0, 2]) expect(reasonLine({ kind, buy, target: 4, onHand: 1, owed: 1, months: 3 })).not.toMatch(/buying/i);
+      for (const buy of [0, 2]) expect(reasonLine(paceReason({ kind, buy, target: 4, onHand: 1, owed: 1, months: 3 }))).not.toMatch(/buying/i);
     }
   });
 

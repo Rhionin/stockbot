@@ -1,4 +1,28 @@
-import type { ShoppingListEntry } from '@stockbot/shared/types';
+import type { HistoryPace, PaceReason, ShoppingListEntry } from '@stockbot/shared/types';
+
+/**
+ * A history pace with every number the server always sends (it writes 0 for
+ * an unknown one), so a test names only the fields it cares about.
+ */
+export function historyPace(fields: Partial<HistoryPace> = {}): HistoryPace {
+  return {
+    known: false,
+    daysBetweenUses: 0,
+    daysLeft: 0,
+    daysLeftKnown: false,
+    usesSoFar: 0,
+    usesNeeded: 0,
+    windowDays: 0,
+    windowCount: 0,
+    sparkline: [],
+    ...fields,
+  };
+}
+
+/** A pace reason with the numbers the server always sends. */
+export function paceReason(fields: Pick<PaceReason, 'kind'> & Partial<PaceReason>): PaceReason {
+  return { buy: 0, target: 0, need: 0, onHand: 0, months: 0, owed: 0, ...fields };
+}
 
 type ShoppingListEntryCore = Pick<ShoppingListEntry, 'id' | 'itemId' | 'quantity' | 'source' | 'purchasedAt'>;
 

@@ -41,8 +41,8 @@ const powder = (): ProductGroup => syntheticGroup({
   usage: { perMonth: 16, unit: 'oz' },
   runningLow: true,
   members: [
-    { productId: 'lemon', itemId: 'item-lemon', name: 'Lemon-Lime', onHand: 1 },
-    { productId: 'glacier', itemId: 'item-glacier', name: 'Glacier Freeze', onHand: 0 },
+    { productId: 'lemon', itemId: 'item-lemon', name: 'Lemon-Lime', onHand: 1, sizeKind: null, size: null },
+    { productId: 'glacier', itemId: 'item-glacier', name: 'Glacier Freeze', onHand: 0, sizeKind: null, size: null },
   ],
 });
 
@@ -69,7 +69,7 @@ describe('buildShelf', () => {
       id: 'milks',
       name: 'Milks',
       ruleConfirmed: true,
-      members: [{ productId: 'almond', itemId: 'item-almond', name: 'Almond milk', onHand: 1 }],
+      members: [{ productId: 'almond', itemId: 'item-almond', name: 'Almond milk', onHand: 1, sizeKind: null, size: null }],
     })],
     suggestions,
     catalog,
@@ -139,7 +139,7 @@ describe('buildShelf', () => {
   it('notes Pick a rule only while the rule is unset', () => {
     const confirmed = buildShelf({
       items: [],
-      groups: [{ ...powder(), rule: 'same_as_ran_out', ruleConfirmed: true, pinnedProductId: undefined, quantity: undefined, usage: undefined }],
+      groups: [{ ...powder(), rule: 'same_as_ran_out', ruleConfirmed: true, pinnedProductId: undefined, quantity: undefined, usage: null }],
       suggestions: [],
       catalog: [],
     })[0];
@@ -154,7 +154,7 @@ describe('buildShelf', () => {
   });
 
   it('notes a goal blocker concisely and leaves the explanation to group details', () => {
-    const blocked = (blockers: { productId: string; name: string; reason: 'size_missing' }[]) => buildShelf({
+    const blocked = (blockers: { productId: string; name: string; reason: 'size_missing'; sizeKind: null }[]) => buildShelf({
       items: [],
       groups: [{
         ...powder(),
@@ -163,10 +163,10 @@ describe('buildShelf', () => {
       suggestions: [],
       catalog: [],
     })[0];
-    const one = blocked([{ productId: 'glacier', name: 'Glacier Freeze', reason: 'size_missing' }]);
+    const one = blocked([{ productId: 'glacier', name: 'Glacier Freeze', reason: 'size_missing', sizeKind: null }]);
     const two = blocked([
-      { productId: 'glacier', name: 'Glacier Freeze', reason: 'size_missing' },
-      { productId: 'lemon', name: 'Lemon-Lime', reason: 'size_missing' },
+      { productId: 'glacier', name: 'Glacier Freeze', reason: 'size_missing', sizeKind: null },
+      { productId: 'lemon', name: 'Lemon-Lime', reason: 'size_missing', sizeKind: null },
     ]);
     expect(one?.kind === 'group' && one.note.text).toBe('Glacier Freeze needs a size');
     expect(two?.kind === 'group' && two.note.text).toBe('2 products need a size');
@@ -204,7 +204,7 @@ describe('suggestedDestinations', () => {
         id: 'milks',
         name: 'Milks',
         ruleConfirmed: true,
-        members: [{ productId: 'almond', itemId: 'item-almond', name: 'Almond milk', onHand: 1 }],
+        members: [{ productId: 'almond', itemId: 'item-almond', name: 'Almond milk', onHand: 1, sizeKind: null, size: null }],
       }),
     ];
     const cards: GroupSuggestion[] = [{

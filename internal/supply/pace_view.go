@@ -11,25 +11,27 @@ import (
 	"github.com/Rhionin/stockbot/internal/tenant"
 )
 
-// Reason kinds, shown on the item and group pages.
+// ReasonKind names the rule behind a Reason, shown on the item and group pages.
+type ReasonKind string
+
 const (
-	ReasonNone        = "none"
-	ReasonOpening     = "opening"
-	ReasonDontRestock = "dont_restock"
-	ReasonManual      = "manual"
-	ReasonInGroup     = "in_group"
-	ReasonFixed       = "fixed"
-	ReasonGoal        = "goal"
-	ReasonRate        = "rate"
-	ReasonReplace     = "replace"
+	ReasonNone        ReasonKind = "none"
+	ReasonOpening     ReasonKind = "opening"
+	ReasonDontRestock ReasonKind = "dont_restock"
+	ReasonManual      ReasonKind = "manual"
+	ReasonInGroup     ReasonKind = "in_group"
+	ReasonFixed       ReasonKind = "fixed"
+	ReasonGoal        ReasonKind = "goal"
+	ReasonRate        ReasonKind = "rate"
+	ReasonReplace     ReasonKind = "replace"
 )
 
 // Reason is why an item or group is, or is not, being bought. The client
 // writes the sentence.
 type Reason struct {
-	Kind   string `json:"kind"`
-	Buy    int    `json:"buy"`
-	Target int    `json:"target,omitempty"`
+	Kind   ReasonKind `json:"kind"`
+	Buy    int        `json:"buy"`
+	Target int        `json:"target,omitempty"`
 	// Need is what Months lasts at the pace, before Target rounds it up.
 	Need    float64 `json:"need,omitempty"`
 	OnHand  int     `json:"onHand"`

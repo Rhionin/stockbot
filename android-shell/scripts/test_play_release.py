@@ -11,7 +11,8 @@ import unittest
 import zipfile
 
 from play_release import (
-    firebase_config, promote_to_production, unsigned_gradle, verify_manifest, verify_zip, version_for,
+    TOKEN_URI, firebase_config, play_api, promote_to_production, service_account_token, unsigned_gradle,
+    verify_manifest, verify_zip, version_for,
 )
 
 SHA = "abcdef0" + "1" * 33
@@ -102,7 +103,7 @@ class PromotionTests(unittest.TestCase):
 
     def test_cli_does_nothing_when_the_flag_is_off(self):
         script = Path(__file__).with_name("play_release.py").resolve()
-        env = {k: v for k, v in os.environ.items() if k not in ("ANDROID_PRODUCTION_AUTO_RELEASE", "PLAY_ACCESS_TOKEN")}
+        env = {k: v for k, v in os.environ.items() if k not in ("ANDROID_PRODUCTION_AUTO_RELEASE", "PLAY_SERVICE_ACCOUNT_JSON")}
         out = subprocess.run([sys.executable, script, "promote", "10004", "0.1.0+abcdef0"],
                              env=env, capture_output=True, text=True)
         self.assertEqual(out.returncode, 0, out.stderr)
@@ -113,7 +114,72 @@ class PromotionTests(unittest.TestCase):
         out = subprocess.run([sys.executable, script, "promote", "10004", "0.1.0+abcdef0"],
                              env=env, capture_output=True, text=True)
         self.assertEqual(out.returncode, 1)
-        self.assertIn("access token", out.stderr)
+        self.assertIn("Set the Play service account", out.stderr)
+
+
+def _b64url_decode(part):
+    return base64.urlsafe_b64decode(part + "=" * (-len(part) % 4))
+
+
+class ServiceAccountTokenTests(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        key = Path(self.dir.name, "key.pem")
+        subprocess.run(["openssl", "genpkey", "-algorithm", "RSA", "-pkeyopt", "rsa_keygen_bits:2048",
+                        "-out", key], check=True, capture_output=True)
+        self.pub = Path(self.dir.name, "pub.pem")
+        subprocess.run(["openssl", "pkey", "-in", key, "-pubout", "-out", self.pub], check=True, capture_output=True)
+        self.account = {"type": "service_account", "client_email": "play@stockbot.iam.gserviceaccount.com",
+                        "private_key": key.read_text(), "token_uri": TOKEN_URI}
+        self.posts = []
+
+    def post(self, url, data):
+        self.posts.append((url, data))
+        return {"access_token": "play-token"}
+
+    def test_signs_a_play_scoped_assertion_that_google_can_verify(self):
+        token = service_account_token(json.dumps(self.account), self.post, 1_800_000_000)
+        self.assertEqual(token, "play-token")
+        [(url, data)] = self.posts
+        self.assertEqual(url, "https://oauth2.googleapis.com/token")
+        form = dict(p.split("=", 1) for p in data.decode().split("&"))
+        self.assertEqual(form["grant_type"], "urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer")
+        header, claims, signature = form["assertion"].split(".")
+        self.assertEqual(json.loads(_b64url_decode(header)), {"alg": "RS256", "typ": "JWT"})
+        self.assertEqual(json.loads(_b64url_decode(claims)), {
+            "iss": "play@stockbot.iam.gserviceaccount.com",
+            "scope": "https://www.googleapis.com/auth/androidpublisher",
+            "aud": TOKEN_URI, "iat": 1_800_000_000, "exp": 1_800_003_600,
+        })
+        sig = Path(self.dir.name, "sig")
+        sig.write_bytes(_b64url_decode(signature))
+        check = subprocess.run(["openssl", "dgst", "-sha256", "-verify", self.pub, "-signature", sig],
+                               input=f"{header}.{claims}".encode(), capture_output=True)
+        self.assertEqual(check.returncode, 0, check.stderr)
+
+    def test_never_sends_the_assertion_to_another_endpoint(self):
+        self.account["token_uri"] = "https://attacker.example/token"
+        with self.assertRaisesRegex(ValueError, "unexpected token endpoint"):
+            service_account_token(json.dumps(self.account), self.post, 1_800_000_000)
+        self.assertEqual(self.posts, [])
+
+    def test_unusable_credentials_fail_with_a_readable_error(self):
+        cases = {
+            "missing": ("", "Set the Play service account"),
+            "not json": ("{", "not a valid key file"),
+            "no key": (json.dumps({"client_email": "x"}), "not a valid key file"),
+            "bad key": (json.dumps({**self.account, "private_key": "nope"}), "could not sign"),
+        }
+        for label, (raw, error) in cases.items():
+            with self.subTest(label), self.assertRaisesRegex(ValueError, error):
+                service_account_token(raw, self.post, 1_800_000_000)
+        self.assertEqual(self.posts, [])
+
+    def test_refusals_fetch_no_token(self):
+        fetched = []
+        promote(play_api(lambda: fetched.append(1) or "t"), enabled="")
+        self.assertEqual(fetched, [])
 
 
 class PlayReleaseTests(unittest.TestCase):

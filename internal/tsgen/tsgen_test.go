@@ -40,7 +40,7 @@ func TestContractOptionalityMatchesEncoder(t *testing.T) {
 		t.Run(d.Name, func(t *testing.T) {
 			fields, err := g.fields(d.Type)
 			require.NoError(t, err)
-			var required []string
+			required := []string{}
 			for _, f := range fields {
 				if !f.optional {
 					required = append(required, f.name)

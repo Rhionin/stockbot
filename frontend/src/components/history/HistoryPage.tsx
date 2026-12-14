@@ -49,7 +49,7 @@ function Sparkline({ values }: { values: number[] }) {
 function PaceBlock({ view }: { view: HistoryView }) {
   return (
     <section className="history-pace" aria-live="polite">
-      {view.pace.known && view.pace.daysBetweenUses !== undefined ? (
+      {view.pace.known ? (
         <div>
           <p className="history-pace-figure">{formatPaceNumber(view.pace.daysBetweenUses)}</p>
           <p className="history-pace-label">days between uses</p>
@@ -60,7 +60,7 @@ function PaceBlock({ view }: { view: HistoryView }) {
           <p className="history-pace-note">Three uses set the days between uses.</p>
         </div>
       )}
-      <Sparkline values={view.pace.sparkline ?? []} />
+      <Sparkline values={view.pace.sparkline} />
       <StockStanding view={view} />
     </section>
   );

@@ -14,7 +14,7 @@ const (
 	ReasonNotPlanned        Reason = "not_planned"
 )
 
-// Reasons is every wire reason in precedence order (parity with shared/contract.ts).
+// Reasons is every wire reason in precedence order (generated into shared/generated/api.ts).
 var Reasons = []Reason{
 	ReasonNotConnected,
 	ReasonReconnectRequired,

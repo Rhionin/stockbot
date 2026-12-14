@@ -5,6 +5,7 @@ import { ApiError } from '../../api/client';
 import type { HistoryView } from '@stockbot/shared/types';
 import { HistoryPage } from './HistoryPage';
 import { PaneHost } from '../inventory/PaneHost';
+import { paceReason } from '../../testFixtures/wire';
 
 const view: HistoryView = {
   kind: 'product',
@@ -27,7 +28,7 @@ const view: HistoryView = {
     windowCount: 23,
     sparkline: [0, 1, 0, 2, 1, 0, 1],
   },
-  reason: { kind: 'rate', buy: 2, target: 5, onHand: 4, months: 3 },
+  reason: paceReason({ kind: 'rate', buy: 2, target: 5, onHand: 4, months: 3 }),
   moves: [
     {
       id: 'move-out',

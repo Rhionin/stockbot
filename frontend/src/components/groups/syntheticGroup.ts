@@ -21,6 +21,7 @@ export function syntheticGroup(overrides: Partial<ProductGroup> = {}): ProductGr
     defaultKind: 'months',
     defaultMonths: 3,
     version: '',
+    usage: null,
     ...overrides,
   };
 }
