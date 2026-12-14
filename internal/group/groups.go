@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/Rhionin/stockbot/internal/changes"
+	"github.com/Rhionin/stockbot/internal/diagnostic"
 	"github.com/Rhionin/stockbot/internal/product"
 	"github.com/Rhionin/stockbot/internal/shopping"
 	"github.com/Rhionin/stockbot/internal/tenant"
@@ -713,9 +714,23 @@ func (g *Groups) listOpenSuggestions(ctx context.Context, scope tenant.Scope) ([
 	if err := scope.Require(); err != nil {
 		return nil, err
 	}
-	if err := g.reconcileOpenSuggestions(ctx, scope, g.db); err != nil {
+	reconcile := diagnostic.Start(ctx, diagnostic.GroupSuggestionsReconcile)
+	if err := reconcile.End(g.reconcileOpenSuggestions(ctx, scope, g.db)); err != nil {
 		return nil, err
 	}
+	load := diagnostic.Start(ctx, diagnostic.GroupSuggestionsLoad)
+	out, err := g.loadOpenSuggestions(ctx, scope)
+	if err := load.End(err); err != nil {
+		return nil, err
+	}
+	members := diagnostic.Start(ctx, diagnostic.GroupSuggestionsMembers)
+	if err := members.End(g.populateSuggestionMembers(ctx, scope, out)); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (g *Groups) loadOpenSuggestions(ctx context.Context, scope tenant.Scope) ([]Suggestion, error) {
 	rows, err := g.db.QueryContext(ctx, `
 		SELECT id, kind, title, proposed_rule, pinned_product_id, existing_group_id, status
 		FROM group_suggestions
@@ -739,10 +754,14 @@ func (g *Groups) listOpenSuggestions(ctx context.Context, scope tenant.Scope) ([
 	if out == nil {
 		out = []Suggestion{}
 	}
+	return out, nil
+}
+
+func (g *Groups) populateSuggestionMembers(ctx context.Context, scope tenant.Scope, out []Suggestion) error {
 	for i := range out {
 		members, err := suggestionMembers(ctx, scope, g.db, out[i].ID)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		for j := range members {
 			members[j].Brand = memberBrand(members[j].Name, out[i].Title)
@@ -750,7 +769,7 @@ func (g *Groups) listOpenSuggestions(ctx context.Context, scope tenant.Scope) ([
 		}
 		out[i].Members = members
 	}
-	return out, nil
+	return nil
 }
 
 // Accept creates a group or adds to the card's existing group.

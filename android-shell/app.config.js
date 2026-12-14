@@ -6,14 +6,22 @@ const path = require('path')
 // Without it the app still builds, but scan alerts to the phone stay off.
 const googleServicesFile = './google-services.json'
 const pushEnabled = fs.existsSync(path.join(__dirname, googleServicesFile))
+const releaseVersion = process.env.STOCKBOT_ANDROID_VERSION_NAME
+const releaseCode = process.env.STOCKBOT_ANDROID_VERSION_CODE
+if (Boolean(releaseVersion) !== Boolean(releaseCode) ||
+    (releaseCode && (!/^[1-9]\d*$/.test(releaseCode) || Number(releaseCode) > 2100000000))) {
+  throw new Error('Set a valid Android release version name and code together.')
+}
 
 module.exports = {
   expo: {
     name: 'Stockbot',
     slug: 'stockbot',
-    version: '0.1.0',
+    version: releaseVersion || '0.1.0',
     orientation: 'portrait',
     userInterfaceStyle: 'automatic',
+    // Regenerate the icons with scripts/render-brand-icons.mjs.
+    icon: './assets/icon.png',
     plugins: [
       [
         'expo-notifications',
@@ -28,6 +36,12 @@ module.exports = {
     ],
     android: {
       package: 'app.stockbot',
+      ...(releaseCode ? { versionCode: Number(releaseCode) } : {}),
+      adaptiveIcon: {
+        foregroundImage: './assets/adaptive-icon-foreground.png',
+        monochromeImage: './assets/adaptive-icon-monochrome.png',
+        backgroundColor: '#0D9488',
+      },
       permissions: ['CAMERA'],
       ...(pushEnabled ? { googleServicesFile } : {}),
     },

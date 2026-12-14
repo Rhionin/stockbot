@@ -56,9 +56,12 @@ const (
 // so a 409 can name the decision the client has to make.
 // Provider is the display name on a provider_unavailable response.
 type HTTPError struct {
-	Code        int
-	Message     string
-	Err         error
+	Code    int
+	Message string
+	Err     error
+	// reportCause preserves a cause for Sentry when the handler has already
+	// mapped the failure to a fixed response independent of the cause.
+	reportCause error
 	ErrorCode   string
 	Field       string
 	Provider    string
@@ -118,11 +121,16 @@ func ConfirmationMismatch(message string) error {
 
 // ProviderUnavailable is a 502 whose sentence names the source that did not answer.
 func ProviderUnavailable(provider string) error {
+	return providerUnavailable(provider, nil)
+}
+
+func providerUnavailable(provider string, cause error) error {
 	return &HTTPError{
-		Code:      http.StatusBadGateway,
-		Message:   provider + " isn't responding. Try again later.",
-		ErrorCode: codeProviderUnavailable,
-		Provider:  provider,
+		Code:        http.StatusBadGateway,
+		Message:     provider + " isn't responding. Try again later.",
+		ErrorCode:   codeProviderUnavailable,
+		Provider:    provider,
+		reportCause: cause,
 	}
 }
 
