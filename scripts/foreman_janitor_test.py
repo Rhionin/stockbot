@@ -17,7 +17,8 @@ def ago(**kw):
     return NOW - dt.timedelta(**kw)
 
 
-def item(number=7, labels=("foreman:review",), is_pr=True, label_age=None, draft=False, janitor=(), title="Add thing"):
+def item(number=7, labels=("foreman:review",), is_pr=True, label_age=None, draft=False, janitor=(), title="Add thing",
+         reviewer_comments=()):
     label_age = label_age or dt.timedelta(hours=2)
     return {
         "number": number,
@@ -27,12 +28,21 @@ def item(number=7, labels=("foreman:review",), is_pr=True, label_age=None, draft
         "labels": list(labels),
         "label_times": {name: NOW - label_age for name in labels},
         "janitor_comment_times": list(janitor),
+        "reviewer_comments": list(reviewer_comments),
     }
 
 
-def run(title, status="completed", age=None):
+def run(title, status="completed", age=None, finished_ago=None):
     age = age or dt.timedelta(hours=10)
-    return {"display_title": title, "status": status, "created_at": (NOW - age).strftime("%Y-%m-%dT%H:%M:%SZ")}
+    stamp = "%Y-%m-%dT%H:%M:%SZ"
+    out = {"display_title": title, "status": status, "created_at": (NOW - age).strftime(stamp)}
+    if finished_ago is not None:
+        out["updated_at"] = (NOW - finished_ago).strftime(stamp)
+    return out
+
+
+def reviewer_comment(body, age):
+    return (NOW - age, body)
 
 
 class FakeClient:
@@ -120,7 +130,8 @@ class JanitorTest(unittest.TestCase):
 
     def test_no_dispatch_when_run_already_started_after_label(self):
         _, client = run_all(
-            [item(7, ["foreman:review"], label_age=dt.timedelta(hours=2))],
+            [item(7, ["foreman:review"], label_age=dt.timedelta(hours=2),
+                  reviewer_comments=[reviewer_comment("**[reviewer]** Changes requested.", dt.timedelta(hours=1, minutes=45))])],
             review_runs=[run("Claude review #7", "completed", age=dt.timedelta(hours=1, minutes=50))],
         )
         self.assertEqual(client.calls, [])
@@ -200,6 +211,70 @@ class JanitorTest(unittest.TestCase):
         _, client = run_all([item(7, ["foreman:review"]), item(8, ["foreman:changes"], janitor=[ago(hours=1), ago(hours=2)])],
                             dry_run=True)
         self.assertEqual(client.calls, [])
+
+    def stalled_review(self, comments, finished_ago=dt.timedelta(minutes=10), status="completed", janitor=()):
+        started = dt.timedelta(minutes=40)
+        return run_all(
+            [item(7, ["foreman:review"], label_age=dt.timedelta(hours=2), janitor=janitor, reviewer_comments=comments)],
+            review_runs=[run("Claude review #7", status, age=started, finished_ago=finished_ago)],
+        )
+
+    def test_review_without_verdict_is_redispatched(self):
+        reviewing = reviewer_comment("**[reviewer]** Reviewing.", dt.timedelta(minutes=39))
+        _, client = self.stalled_review([reviewing])
+        self.assertEqual(dispatches(client), [("dispatch", "claude-review.yml", {"pr": "7"})])
+        self.assertIn(("comment", 7, "**[janitor]** Re-dispatched the reviewer: its last run ended without a verdict."),
+                      client.calls)
+
+    def test_review_without_any_comment_is_redispatched(self):
+        _, client = self.stalled_review([])
+        self.assertEqual(len(dispatches(client)), 1)
+
+    def test_review_that_finished_moments_ago_is_left_alone(self):
+        reviewing = reviewer_comment("**[reviewer]** Reviewing.", dt.timedelta(minutes=39))
+        _, client = self.stalled_review([reviewing], finished_ago=dt.timedelta(minutes=2))
+        self.assertEqual(client.calls, [])
+
+    def test_review_that_stopped_blocks_without_dispatch(self):
+        comments = [
+            reviewer_comment("**[reviewer]** Reviewing.", dt.timedelta(minutes=39)),
+            reviewer_comment("**[reviewer]** Stopped: CI failing.", dt.timedelta(minutes=30)),
+        ]
+        _, client = self.stalled_review(comments)
+        self.assertEqual(client.calls, [
+            ("remove_label", 7, "foreman:review"),
+            ("add_labels", 7, ["foreman:blocked"]),
+            ("comment", 7, "**[janitor]** The reviewer stopped (see its comment above); needs a person."),
+        ])
+
+    def test_stopped_comment_from_an_earlier_run_is_ignored(self):
+        old_stop = reviewer_comment("**[reviewer]** Stopped: CI failing.", dt.timedelta(hours=1, minutes=30))
+        reviewing = reviewer_comment("**[reviewer]** Reviewing.", dt.timedelta(minutes=39))
+        _, client = self.stalled_review([old_stop, reviewing])
+        self.assertEqual(len(dispatches(client)), 1)
+        self.assertNotIn(("add_labels", 7, ["foreman:blocked"]), client.calls)
+
+    def test_review_with_merged_or_changes_comment_is_skipped(self):
+        for body in ("**[reviewer]** Merged.", "**[reviewer]** Changes requested."):
+            with self.subTest(body=body):
+                comments = [
+                    reviewer_comment("**[reviewer]** Reviewing.", dt.timedelta(minutes=39)),
+                    reviewer_comment(body, dt.timedelta(minutes=15)),
+                ]
+                _, client = self.stalled_review(comments)
+                self.assertEqual(client.calls, [])
+
+    def test_active_review_run_is_skipped(self):
+        _, client = self.stalled_review([], status="in_progress")
+        self.assertEqual(client.calls, [])
+
+    def test_review_retry_cap_blocks_instead_of_redispatching(self):
+        _, client = self.stalled_review([], janitor=[ago(hours=1), ago(hours=5)])
+        self.assertEqual(client.calls, [
+            ("remove_label", 7, "foreman:review"),
+            ("add_labels", 7, ["foreman:blocked"]),
+            ("comment", 7, "**[janitor]** Re-dispatched twice in 24 hours without progress; needs a person."),
+        ])
 
     def test_run_matching_formats(self):
         self.assertTrue(j.run_belongs({"display_title": "Builder #5 build"}, 5, "x"))

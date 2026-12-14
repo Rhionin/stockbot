@@ -3,7 +3,7 @@
 
 The foreman loop is driven by labels (see docs/agents/foreman-loop.md). When a
 label event doesn't start its job, nothing else notices. This script runs
-hourly from foreman-janitor.yml, finds items stuck behind a foreman:* label
+from foreman-janitor.yml (after each agent run and hourly), finds items stuck behind a foreman:* label
 with no run, and dispatches the workflow by hand. It uses no Claude tokens.
 
 Decision logic is in plan(), a pure function over plain dicts, so the tests need
@@ -24,6 +24,8 @@ STALLED_BUILD_AFTER = dt.timedelta(hours=3)
 RETRY_WINDOW = dt.timedelta(hours=24)
 MAX_JANITOR_COMMENTS = 2
 MAX_BUILDERS = 3
+# A reviewer run that ended this recently may still have its comment in flight.
+REVIEW_FINISH_GRACE = dt.timedelta(minutes=5)
 
 BUILD_WORKFLOW = "claude-build.yml"
 REVIEW_WORKFLOW = "claude-review.yml"
@@ -31,6 +33,13 @@ ACTIVE_STATUSES = {"queued", "in_progress", "waiting", "requested", "pending"}
 FOREMAN_LABELS = ["foreman:review", "foreman:changes", "foreman:building"]
 COMMENT_PREFIX = "**[janitor]**"
 BOT_LOGIN = "github-actions[bot]"
+REVIEWER_PREFIX = "**[reviewer]**"
+REVIEWER_BOT_LOGIN = "claude[bot]"
+REVIEWING_COMMENT = f"{REVIEWER_PREFIX} Reviewing."
+REVIEWER_STOPPED_PREFIX = f"{REVIEWER_PREFIX} Stopped"
+STOPPED_COMMENT = f"{COMMENT_PREFIX} The reviewer stopped (see its comment above); needs a person."
+NO_VERDICT_COMMENT = f"{COMMENT_PREFIX} Re-dispatched the reviewer: its last run ended without a verdict."
+HANDOFF_COMMENT = "{prefix} Re-dispatched the {role}: its hand-off didn't start a job."
 GAVE_UP_COMMENT = f"{COMMENT_PREFIX} Re-dispatched twice in 24 hours without progress; needs a person."
 
 
@@ -67,6 +76,26 @@ def started_since(runs, since):
     return any(parse_time(r["created_at"]) >= since for r in runs)
 
 
+def review_outcome(item, run, now):
+    """Judge the latest review run for a PR that still carries foreman:review.
+
+    Returns ("skip", reason), ("block", reason) or ("redispatch", reason).
+    """
+    started = parse_time(run["created_at"])
+    finished = parse_time(run.get("updated_at") or run["created_at"])
+    outcomes = sorted(
+        (t, body) for t, body in item.get("reviewer_comments", [])
+        if t > started and body.strip() != REVIEWING_COMMENT
+    )
+    if outcomes:
+        if outcomes[-1][1].startswith(REVIEWER_STOPPED_PREFIX):
+            return "block", "reviewer stopped"
+        return "skip", "reviewer left an outcome comment"
+    if now - finished <= REVIEW_FINISH_GRACE:
+        return "skip", "reviewer run finished moments ago"
+    return "redispatch", "reviewer run ended without a verdict"
+
+
 def retries_in_window(item, now):
     return sum(1 for t in item.get("janitor_comment_times", []) if now - t < RETRY_WINDOW)
 
@@ -93,9 +122,17 @@ def rule_for(item, now, build_runs, review_runs):
                 return None, "draft PR"
             if any(is_active(r) for r in mine_review):
                 return None, "reviewer already running"
-            if started_since(mine_review, label_time):
-                return None, "reviewer already started after the label"
-            return ("reviewer", REVIEW_WORKFLOW, {"pr": str(number)}, label), None
+            since_label = [r for r in mine_review if parse_time(r["created_at"]) >= label_time]
+            handoff = HANDOFF_COMMENT.format(prefix=COMMENT_PREFIX, role="reviewer")
+            if since_label:
+                latest = max(since_label, key=lambda r: parse_time(r["created_at"]))
+                verdict, reason = review_outcome(item, latest, now)
+                if verdict == "skip":
+                    return None, reason
+                if verdict == "block":
+                    return ("block", label, STOPPED_COMMENT, reason), None
+                return ("reviewer", REVIEW_WORKFLOW, {"pr": str(number)}, label, NO_VERDICT_COMMENT), None
+            return ("reviewer", REVIEW_WORKFLOW, {"pr": str(number)}, label, handoff), None
 
         if label == "foreman:changes":
             if not item["is_pr"]:
@@ -104,15 +141,17 @@ def rule_for(item, now, build_runs, review_runs):
                 return None, "fixer already running"
             if started_since(mine_build, label_time):
                 return None, "fixer already started after the label"
-            return ("fixer", BUILD_WORKFLOW, {"number": str(number), "mode": "fix"}, label), None
+            return ("fixer", BUILD_WORKFLOW, {"number": str(number), "mode": "fix"}, label,
+                    HANDOFF_COMMENT.format(prefix=COMMENT_PREFIX, role="fixer")), None
 
         if any(is_active(r) for r in mine_build):
             return None, "builder already running"
         if started_since(mine_build, now - STALLED_BUILD_AFTER):
             return None, "builder ran in the last 3 hours"
         mode = "fix" if item["is_pr"] else "build"
-        return ("builder" if mode == "build" else "fixer", BUILD_WORKFLOW,
-                {"number": str(number), "mode": mode}, label), None
+        role = "builder" if mode == "build" else "fixer"
+        return (role, BUILD_WORKFLOW, {"number": str(number), "mode": mode}, label,
+                HANDOFF_COMMENT.format(prefix=COMMENT_PREFIX, role=role)), None
     return None, "no foreman label to act on"
 
 
@@ -129,10 +168,15 @@ def plan(items, build_runs, review_runs, now):
         if rule is None:
             decisions.append({"number": number, "action": "skip", "reason": reason})
             continue
-        role, workflow, inputs, label = rule
+        if rule[0] == "block":
+            _, label, comment, reason = rule
+            decisions.append({"number": number, "action": "block", "label": label,
+                              "reason": reason, "comment": comment})
+            continue
+        role, workflow, inputs, label, comment = rule
         if retries_in_window(item, now) >= MAX_JANITOR_COMMENTS:
             decisions.append({"number": number, "action": "block", "label": label,
-                              "reason": "re-dispatched twice in 24 hours"})
+                              "reason": "re-dispatched twice in 24 hours", "comment": GAVE_UP_COMMENT})
             continue
         if workflow == BUILD_WORKFLOW:
             if active_builders >= MAX_BUILDERS:
@@ -141,7 +185,8 @@ def plan(items, build_runs, review_runs, now):
                 continue
             active_builders += 1
         decisions.append({"number": number, "action": "dispatch", "role": role,
-                          "workflow": workflow, "inputs": inputs, "reason": f"{label} hand-off has no job"})
+                          "workflow": workflow, "inputs": inputs, "comment": comment,
+                          "reason": f"{label} hand-off has no job"})
     return decisions
 
 
@@ -157,13 +202,13 @@ def apply_decisions(decisions, client, dry_run):
             if not dry_run:
                 client.remove_label(n, d["label"])
                 client.add_labels(n, ["foreman:blocked"])
-                client.comment(n, GAVE_UP_COMMENT)
+                client.comment(n, d["comment"])
         else:
             print(f"#{n}: dispatch {d['workflow']} {json.dumps(d['inputs'], sort_keys=True)} ({d['reason']})")
             dispatched += 1
             if not dry_run:
                 client.dispatch(d["workflow"], d["inputs"])
-                client.comment(n, f"{COMMENT_PREFIX} Re-dispatched the {d['role']}: its hand-off didn't start a job.")
+                client.comment(n, d["comment"])
     suffix = " (dry run, nothing changed)" if dry_run else ""
     print(f"Janitor summary: {len(decisions)} items, {dispatched} dispatched, {blocked} blocked{suffix}")
 
@@ -253,10 +298,18 @@ def gather_items(client, now):
                 name = event["label"]["name"]
                 if name not in label_times or when > label_times[name]:
                     label_times[name] = when
+        # A review run can be older than the retry window, so reach back to the label.
+        since = min([now - RETRY_WINDOW, *label_times.values()])
+        comments = client.comments(number, since)
         janitor_times = [
             parse_time(c["created_at"])
-            for c in client.comments(number, now - RETRY_WINDOW)
+            for c in comments
             if c.get("user", {}).get("login") == BOT_LOGIN and c.get("body", "").startswith(COMMENT_PREFIX)
+        ]
+        reviewer_comments = [
+            (parse_time(c["created_at"]), c["body"])
+            for c in comments
+            if c.get("user", {}).get("login") == REVIEWER_BOT_LOGIN and c.get("body", "").startswith(REVIEWER_PREFIX)
         ]
         items.append({
             "number": number,
@@ -266,6 +319,7 @@ def gather_items(client, now):
             "labels": labels,
             "label_times": label_times,
             "janitor_comment_times": janitor_times,
+            "reviewer_comments": reviewer_comments,
         })
     return items
 

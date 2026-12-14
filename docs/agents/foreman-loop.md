@@ -9,7 +9,7 @@ Labels move work between agents running in GitHub Actions. No agent polls; each 
 | Builder | `claude-build.yml` (mode build) | Builds a `foreman:building` issue, opens a PR, waits for CI, labels the PR `foreman:review`. |
 | Reviewer | `claude-review.yml` (`foreman-review`) | Reviews a `foreman:review` PR against its issue and `AGENTS.md`. Squash-merges it or labels it `foreman:changes`. |
 | Fixer | `claude-build.yml` (mode fix) | Fixes the reviewer's findings on the same branch, then labels the PR `foreman:review` again. |
-| Janitor | `foreman-janitor.yml` | Hourly, no Claude tokens: re-dispatches hand-offs whose label event didn't start a job. |
+| Janitor | `foreman-janitor.yml` | After each builder or reviewer run and hourly, no Claude tokens: re-dispatches hand-offs whose label event didn't start a job, and reviews that ended without a verdict. |
 
 Only the reviewer merges, or a session the owner authorized after a positive review.
 
@@ -36,13 +36,23 @@ Only the reviewer merges, or a session the owner authorized after a positive rev
 - Issue: comment a `**[foreman]**` build note (which part to build, which other builders are active, which shared files to keep edits small in), then label it `foreman:building`. Keep at most 3 builders active.
 - PR: once CI is green, label it `foreman:review`.
 
+## The reviewer's outcome comment
+
+Every reviewer run ends with one PR comment starting `**[reviewer]**` whose first line is `Merged.`, `Changes requested.` or `Stopped: <reason>.` (after an earlier `**[reviewer]** Reviewing.`). The run's output is hidden, so this comment is the only record, and the janitor reads it. A branch that is behind master is brought up to date with the `update-branch` API (a merge, no force-push); only a conflict becomes a change request.
+
 ## The janitor
 
-Each hour it looks at open items labelled `foreman:review`, `foreman:changes` or `foreman:building` and dispatches the matching workflow when:
+It runs when a "Claude Builder" or "Claude Code Review" run completes, plus an hourly cron as a backstop (GitHub skips cron runs often). It looks at open items labelled `foreman:review`, `foreman:changes` or `foreman:building` and dispatches the matching workflow when:
 
 - the label is older than 20 minutes, and
 - no run for that item is active, and
 - no run started after the label (for a stalled builder: none in the last 3 hours).
+
+A `foreman:review` PR whose latest review run (started after the label) has completed is judged by the reviewer's comments made after that run started:
+
+- the newest is `**[reviewer]** Stopped...`: the janitor swaps the label for `foreman:blocked` and comments for a person;
+- none besides `Reviewing.`, and the run ended more than 5 minutes ago: it re-dispatches the reviewer ("ended without a verdict");
+- any other outcome (`Merged.`, `Changes requested.`): it leaves the PR alone.
 
 It never lets active builders exceed 3 (reviewers don't count), skips drafts and `foreman:blocked` items, and comments `**[janitor]**` on each dispatch. After two dispatches in 24 hours it swaps the label for `foreman:blocked` and leaves a comment for a person.
 
@@ -52,5 +62,6 @@ Pause it by setting the repo variable `FOREMAN_JANITOR` to `off`. "Run workflow"
 
 - The reviewer won't merge PRs touching `.github/workflows/`, secrets or deploy credentials; those need a person.
 - Builders can't edit workflows.
+- The builder and reviewer jobs set `restrict_untrusted_prs: "false"`: they run only for foreman labels (collaborators or the Claude App) or a manual dispatch, and work on PRs from the Claude App, which the action can't confirm has write access; without it every command that runs checkout code is denied.
 - `GITHUB_TOKEN` stays read-only in Claude jobs; Claude acts through the Claude GitHub App token.
 - The janitor never checks out PR code and never runs Claude.
