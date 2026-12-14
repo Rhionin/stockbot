@@ -192,7 +192,7 @@ func TestSentryWireScrubsHouseholdText(t *testing.T) {
 	}
 	allowHeaders := map[string]bool{"Content-Type": true, "User-Agent": true}
 	allowCtx := map[string]bool{"trace": true, "os": true, "device": true, "runtime": true, "browser": true, "app": true}
-	allowTags := map[string]bool{"route": true, "transaction": true, "status": true, "method": true, "runtime": true, "runtime.name": true, "os": true, "os.name": true, "server_name": true, "release": true, "environment": true, "device": true, "device.family": true, "browser": true, "browser.name": true, "level": true, "mechanism": true, "handled": true, "http.status_code": true}
+	allowTags := map[string]bool{"route": true, "transaction": true, "status": true, "method": true, "runtime": true, "runtime.name": true, "os": true, "os.name": true, "server_name": true, "release": true, "environment": true, "device": true, "device.family": true, "browser": true, "browser.name": true, "level": true, "mechanism": true, "handled": true, "http.status_code": true, "error_category": true, "error_operation": true}
 	for _, it := range sink.items {
 		typ, _ := it.Header["type"].(string)
 		p := it.Payload
