@@ -149,6 +149,11 @@ HOST_SETUP_ALLOWED_CHANGED=(
   internal/update/cli_test.go
   internal/update/status.go
   internal/update/wrapper_contract_test.go
+  internal/update/rejected.go
+  internal/update/rejected_test.go
+  internal/update/rejected_contract_test.go
+  internal/update/compose.go
+  internal/update/compose_test.go
   deploy/systemd/pantry-update.sh
   deploy/systemd/pantry-backup.sh
   deploy/backup/pantry-backup_test.sh
