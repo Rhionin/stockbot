@@ -19,6 +19,15 @@ import (
 
 var ErrProductNotFound = errors.New("product not found")
 
+// UpstreamHTTPError reports the upstream response status without its body or URL.
+type UpstreamHTTPError struct {
+	StatusCode int
+}
+
+func (e *UpstreamHTTPError) Error() string {
+	return fmt.Sprintf("Product Opener database returned status %d", e.StatusCode)
+}
+
 // ExternalSource identifies which Product Opener database supplied a product's
 // field values. The empty value means "not externally sourced, or sourced
 // before provenance was recorded".
@@ -230,7 +239,7 @@ func (c *ProductOpenerClient) LookupBarcode(ctx context.Context, barcode string)
 		// The body is not part of the error. It can be large, and it is not
 		// something to log or return to a caller.
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<20))
-		return nil, fmt.Errorf("Product Opener database returned status %d", resp.StatusCode)
+		return nil, &UpstreamHTTPError{StatusCode: resp.StatusCode}
 	}
 
 	var data productOpenerResponse
