@@ -336,5 +336,20 @@ class RunNameContractTest(unittest.TestCase):
             self.assertFalse(j.run_belongs({"display_title": name}, 4, "Some issue"), name)
 
 
+
+class DispatchedWorkflowsAllowJanitorTest(unittest.TestCase):
+    """The janitor dispatches as github-actions; the action refuses bot actors it isn't told to allow."""
+
+    def test_every_dispatched_workflow_allows_the_janitor(self):
+        root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".github", "workflows")
+        for workflow in (j.BUILD_WORKFLOW, j.REVIEW_WORKFLOW):
+            with open(os.path.join(root, workflow), encoding="utf-8") as f:
+                lists = re.findall(r'^\s*allowed_bots:\s*"([^"]*)"', f.read(), re.M)
+            self.assertTrue(lists, f"{workflow} has no allowed_bots")
+            for allowed in lists:
+                bots = [b.strip().lower().removesuffix("[bot]") for b in allowed.split(",")]
+                self.assertIn("github-actions", bots, f"{workflow} would refuse the janitor's dispatch")
+
+
 if __name__ == "__main__":
     unittest.main()
