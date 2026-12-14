@@ -200,7 +200,7 @@ func statusForCode(code string) int {
 	switch code {
 	case auth.CodeUnauthorized, auth.CodeDeviceRevoked:
 		return http.StatusUnauthorized
-	case auth.CodeForbiddenRole, auth.CodeForbiddenOwner, auth.CodeForbiddenOperator, auth.CodeInviteRequired:
+	case auth.CodeForbiddenRole, auth.CodeForbiddenOwner, auth.CodeForbiddenOperator, auth.CodeInviteRequired, auth.CodeOriginRejected:
 		return http.StatusForbidden
 	case auth.CodeNotFound, auth.CodeHouseholdNotFound, auth.CodeUnwritable:
 		return http.StatusNotFound
