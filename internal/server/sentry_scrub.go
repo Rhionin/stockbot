@@ -3,8 +3,10 @@ package server
 import (
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/Rhionin/stockbot/internal/clientmsg"
+	"github.com/Rhionin/stockbot/internal/diagnostic"
 	"github.com/getsentry/sentry-go"
 )
 
@@ -55,6 +57,9 @@ func scrubSentryBreadcrumb(crumb *sentry.Breadcrumb) *sentry.Breadcrumb {
 	if crumb == nil {
 		return nil
 	}
+	if crumb.Category == operationBreadcrumb {
+		return scrubOperationBreadcrumb(crumb)
+	}
 	crumb.Message = ""
 	next := map[string]interface{}{}
 	if crumb.Data != nil {
@@ -74,6 +79,24 @@ func scrubSentryBreadcrumb(crumb *sentry.Breadcrumb) *sentry.Breadcrumb {
 		crumb.Data = next
 	}
 	return crumb
+}
+
+func scrubOperationBreadcrumb(crumb *sentry.Breadcrumb) *sentry.Breadcrumb {
+	op, _ := crumb.Data["operation"].(string)
+	result, _ := crumb.Data["result"].(string)
+	if !diagnostic.Operation(op).Valid() || (result != "ok" && result != "error") {
+		return nil
+	}
+	data := map[string]any{"operation": op, "result": result}
+	if duration, ok := crumb.Data["duration_ms"].(int64); ok && duration >= 0 && duration <= (24*time.Hour).Milliseconds() {
+		data["duration_ms"] = duration
+	}
+	if op == string(diagnostic.ProductRefreshUpstream) && result == "error" {
+		if status, ok := crumb.Data["upstream_status"].(int); ok && validUpstreamStatus(status) {
+			data["upstream_status"] = status
+		}
+	}
+	return &sentry.Breadcrumb{Category: operationBreadcrumb, Data: data, Timestamp: crumb.Timestamp}
 }
 
 func scrubSentryRequest(req *sentry.Request) *sentry.Request {
@@ -134,6 +157,15 @@ func scrubTags(tags map[string]string) map[string]string {
 
 func keepTag(key, value string) bool {
 	switch strings.ToLower(key) {
+	case "error_category":
+		switch value {
+		case errorSQLiteBusy, errorSQLiteLocked, errorSQLiteConstraint, errorNoSpace, errorSQLiteOther, errorBusy,
+			errorNoRows, errorTxDone, errorDeadline, errorUpstreamHTTP, errorUnknown:
+			return true
+		}
+		return false
+	case "error_operation":
+		return diagnostic.Operation(value).Valid()
 	case "route", "transaction", "status", "method", "runtime", "runtime.name",
 		"os", "os.name", "server_name", "release", "environment", "device", "device.family",
 		"browser", "browser.name", "level", "mechanism", "handled", "http.status_code",

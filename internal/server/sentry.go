@@ -11,6 +11,7 @@ import (
 
 	"github.com/Rhionin/stockbot/internal/buildinfo"
 	"github.com/Rhionin/stockbot/internal/clientmsg"
+	"github.com/Rhionin/stockbot/internal/diagnostic"
 	"github.com/getsentry/sentry-go"
 	sentryhttp "github.com/getsentry/sentry-go/http"
 )
@@ -195,29 +196,37 @@ func reportServerError(r *http.Request, err error) {
 	if err == nil || errors.Is(err, context.Canceled) || !sentryEnabled.Load() {
 		return
 	}
-	hub := sentry.CurrentHub()
+	var hub *sentry.Hub
 	if r != nil {
-		if scoped := sentry.GetHubFromContext(r.Context()); scoped != nil {
-			hub = scoped
-		}
+		hub = sentry.GetHubFromContext(r.Context())
 	}
-	if sqliteBusy(err) {
-		hub.WithScope(func(scope *sentry.Scope) {
+	if hub == nil {
+		hub = sentry.CurrentHub().Clone()
+	}
+	cause := err
+	var httpErr *HTTPError
+	if errors.As(err, &httpErr) && httpErr.reportCause != nil {
+		cause = httpErr.reportCause
+	}
+	hub.WithScope(func(scope *sentry.Scope) {
+		scope.SetTag("error_category", sentryErrorCategory(cause))
+		scope.SetTag("error_operation", string(diagnostic.FailedOperation(cause)))
+		if r != nil && r.Pattern != "" {
+			scope.SetTag("route", r.Pattern)
+		}
+		switch {
+		case sqliteBusy(err):
 			scope.SetLevel(sentry.LevelWarning)
 			scope.SetTag("db_busy", "true")
 			hub.CaptureMessage(clientmsg.Busy)
-		})
-		return
-	}
-	if sqliteNoSpace(err) {
-		hub.WithScope(func(scope *sentry.Scope) {
+		case sqliteNoSpace(err):
 			scope.SetLevel(sentry.LevelWarning)
 			scope.SetTag("db_no_space", "true")
 			hub.CaptureMessage(clientmsg.NoSpace)
-		})
-		return
-	}
-	hub.CaptureException(err)
+		default:
+			hub.CaptureException(cause)
+		}
+	})
 }
 
 func ingestHost(dsn string) (string, error) {
