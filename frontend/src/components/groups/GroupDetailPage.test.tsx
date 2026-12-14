@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { ToastHost, cleanToasts } from '@stockbot/ui/primitives';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
-import type { InventoryItem, Product, ProductGroup } from '@stockbot/shared/types';
+import type { GroupMember, GroupRule, InventoryItem, Product, ProductGroup } from '@stockbot/shared/types';
 import { ListViewProvider } from '../inventory/ListViewProvider';
 import { GroupDetailPage } from './GroupDetailPage';
 import { goalTarget } from './syntheticGroup';
@@ -10,7 +10,7 @@ import { goalTarget } from './syntheticGroup';
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
-const member = (productId: string, name: string, onHand: number) => ({ productId, itemId: `item-${productId}`, name, onHand });
+const member = (productId: string, name: string, onHand: number): GroupMember => ({ productId, itemId: `item-${productId}`, name, onHand, sizeKind: null, size: null });
 
 const baseGroup = (): ProductGroup => ({
   id: 'g1',
@@ -29,6 +29,7 @@ const baseGroup = (): ProductGroup => ({
   amountUnit: null,
   amountBlockers: [],
   version: 'v-test',
+  usage: null,
 });
 
 const product = (id: string, name: string): Product => ({
@@ -109,7 +110,7 @@ describe('GroupDetailPage', () => {
       }
       if (url === '/api/groups/g1/rule' && method === 'PUT') {
         const body = JSON.parse(String(init?.body)) as { rule: string; pinnedProductId: string };
-        current = { ...current, rule: body.rule, pinnedProductId: body.pinnedProductId, ruleConfirmed: true };
+        current = { ...current, rule: body.rule as GroupRule, pinnedProductId: body.pinnedProductId, ruleConfirmed: true };
         return json(current);
       }
       if (url === '/api/groups/g1/target' && method === 'PUT') return json(current);

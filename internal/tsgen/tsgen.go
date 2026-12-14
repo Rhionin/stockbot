@@ -286,9 +286,12 @@ func (g *generator) field(sf reflect.StructField, name string, options map[strin
 		nullable = true
 		ft = ft.Elem()
 	}
-	ts, err := g.typeOf(ft)
-	if err != nil {
-		return field{}, fmt.Errorf("field %s: %w", sf.Name, err)
+	var ts string
+	if override, _, _ := strings.Cut(sf.Tag.Get("tstype"), ","); override == "" {
+		var err error
+		if ts, err = g.typeOf(ft); err != nil {
+			return field{}, fmt.Errorf("field %s: %w", sf.Name, err)
+		}
 	}
 	optional := options["omitzero"] || (options["omitempty"] && (nullable || canEncodeEmpty(ft)))
 	if nullable && !optional {

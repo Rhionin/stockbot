@@ -5,7 +5,7 @@ import './history.css';
 /** Where a group stands outside the item pane: its count, days left and why. */
 export function StockStanding({ view }: { view: HistoryView }) {
   const { reason, pace, onHand } = view;
-  const daysLeft = pace.daysLeftKnown && onHand > 0 ? daysLeftLabel(pace.daysLeft ?? 0) : '';
+  const daysLeft = pace.daysLeftKnown && onHand > 0 ? daysLeftLabel(pace.daysLeft) : '';
   const why = reasonLine(reason);
   return (
     <div className="stock-standing">

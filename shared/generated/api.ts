@@ -2,7 +2,7 @@
 // The Go types named on each declaration are the source. Change those, then
 // run the generator; a Go test fails while this file is out of date.
 
-import type { ListLineChange, NeedsAttention, NetDimension, ProductSummary, ShoppingLineEdited, ShoppingListPlanBasis } from "../types";
+import type { GroupDefaultKind, GroupGoalBlockerReason, GroupGoalKind, GroupGoalStatus, GroupGoalUnit, ListTakenOffReason, NeedsAttentionFixCode, NetDimension, NetSizeOrigin, SuggestionKind } from "../types";
 
 /** Go: scan.ScanDirection */
 export type ScanDirection = 'stock_in' | 'stock_out';
@@ -13,8 +13,182 @@ export type ScanStatus = 'pending' | 'flagged' | 'committed' | 'cancelled' | 'qr
 /** Go: inventory.ReplenishmentMode */
 export type ReplenishmentMode = 'target' | 'replenish';
 
+/** Go: product.ExternalSource */
+export type ExternalSource = 'openfoodfacts' | 'openproductsfacts' | 'openbeautyfacts' | 'openpetfoodfacts';
+
+/** Go: shopping.Effect */
+export type ListLineEffect = 'added' | 'amount_up' | 'amount_down' | 'taken_off';
+
+/** Go: shopping.Cause */
+export type ListLineCause = 'taken_out' | 'put_away' | 'target_changed' | 'group_changed' | 'new_trip' | 'setup_finished' | 'restocked_here' | 'list_updated' | 'usage_learned';
+
+/** Go: cart.PublicStatus */
+export type ProvisionResultStatus = 'added' | 'sent' | 'skipped' | 'failed' | 'unknown';
+
+/** Go: cart.PublicReason */
+export type LastSendReason = 'no_upc' | 'no_match' | 'unavailable' | 'api_error' | 'batch_rejected' | 'invalid_line' | 'provider_unavailable' | 'reconnect_required' | 'no_per_item_result' | 'request_incomplete' | 'store_sign_in';
+
+/** Go: attention.Reason */
+export type NeedsAttentionReason = 'not_connected' | 'reconnect_required' | 'no_barcode' | 'no_store_match' | 'send_unsure' | 'send_failed' | 'probable_miss' | 'not_planned';
+
 /** Go: group.Kind */
 export type GroupRule = 'same_as_ran_out' | 'favorite' | 'best_deal' | 'favor_variety';
+
+/** Go: supply.ReasonKind */
+export type PaceReasonKind = 'none' | 'opening' | 'dont_restock' | 'manual' | 'in_group' | 'fixed' | 'goal' | 'rate' | 'replace';
+
+/** Go: server.KrogerAppStatus */
+export type KrogerAppStatus = 'not_set_up' | 'ready_to_connect' | 'connected' | 'needs_reconnect';
+
+/** Go: server.KrogerAppProductAccess */
+export type KrogerAppProductAccess = 'true' | 'false' | 'unknown';
+
+/** Go: server.KrogerAppTestCode */
+export type KrogerAppTestCode = 'wrong_keys' | 'redirect_mismatch' | 'kroger_unreachable' | 'no_product_access';
+
+/** Go: server.GroupView */
+export interface ProductGroup {
+  id: string;
+  name: string;
+  rule: GroupRule;
+  ruleConfirmed: boolean;
+  pinnedProductId?: string;
+  windowMonths?: number;
+  quantity?: number;
+  dimension?: NetDimension;
+  members: GroupMember[];
+  runningLow: boolean;
+  target: GroupGoalTarget | null;
+  amountAvailable: boolean;
+  amountUnit: 'oz' | 'fl oz' | null;
+  amountBlockers: GroupGoalBlocker[];
+  version: string;
+  usage: GroupUsage | null;
+  defaultKind: GroupDefaultKind;
+  defaultMonths: number;
+}
+
+/** Go: group.Suggestion */
+export interface GroupSuggestion {
+  id: string;
+  kind: SuggestionKind;
+  title: string;
+  proposedRule?: string;
+  pinnedProductId?: string;
+  existingGroupId?: string;
+  status: string;
+  members: SuggestionMember[];
+}
+
+/** Go: group.SuggestionMember */
+export interface SuggestionMember {
+  productId: string;
+  name: string;
+  included: boolean;
+  caution: string;
+  imageUrl?: string;
+  brand?: string;
+  variety?: string;
+  category?: string;
+  unitOfMeasure?: string;
+  netAmount?: number;
+  netUnit?: 'oz' | 'fl oz';
+  packCount?: number;
+  barcodes?: string[];
+}
+
+/** Go: product.ProductSummary */
+export interface ProductSummary {
+  id: string;
+  name: string;
+  category: string;
+  unitOfMeasure: string;
+  imageUrl?: string;
+  externalSource?: ExternalSource;
+  netBaseValue?: number;
+  netDimension?: NetDimension;
+  packCount?: number;
+  categoriesTags?: string[];
+  foodGroupsTags?: string[];
+}
+
+/** Go: product.Product */
+export interface Product {
+  id: string;
+  name: string;
+  category: string;
+  unitOfMeasure: string;
+  imageUrl?: string;
+  createdAt: string;
+  source?: 'user' | 'external';
+  externalSource?: ExternalSource;
+  refreshedAt?: string;
+  nameOverridden?: boolean;
+  netBaseValue?: number;
+  netDimension?: NetDimension;
+  netSizeOrigin?: NetSizeOrigin;
+  netAmount?: number;
+  netUnit?: 'oz' | 'fl oz';
+  packCount?: number;
+}
+
+/** Go: server.ShoppingListPlanBasis */
+export interface ShoppingListPlanBasis {
+  onHand: number;
+  onHandAmount?: number;
+  unit?: 'g' | 'ml';
+  target: { kind: 'amount'; value: number } | { kind: 'months'; value: number; par: number } | { kind: 'group_amount'; goal: number; unit: 'g' | 'ml' } | { kind: 'none' };
+  ratePerMonth?: number;
+  replacing?: number;
+  short: number;
+}
+
+/** Go: server.ListLineChangeResponse */
+export interface ListLineChange {
+  effect: ListLineEffect;
+  reason?: ListTakenOffReason;
+  cause: ListLineCause;
+  fromQty?: number;
+  toQty?: number;
+  n?: number;
+  actorUserId: string | null;
+  actorDisplayName: string | null;
+  at: string;
+  tripSeq: number;
+}
+
+/** Go: server.ListEditResponse */
+export interface ShoppingLineEdited {
+  actorUserId: string | null;
+  actorDisplayName: string | null;
+  at: string | null;
+}
+
+/** Go: server.NeedsAttentionFixTarget */
+export interface NeedsAttentionFixTarget {
+  entryId: string | null;
+  itemId: string | null;
+  groupId: string | null;
+  productId: string | null;
+  providerId: string | null;
+}
+
+/** Go: server.NeedsAttentionFixResponse */
+export interface NeedsAttentionFix {
+  code: NeedsAttentionFixCode;
+  allowed: boolean;
+  who: { role: 'owner' } | null;
+  target: NeedsAttentionFixTarget;
+}
+
+/** Wire needsAttention on status=1 rows. Go: server.NeedsAttentionResponse */
+export interface NeedsAttention {
+  reason: NeedsAttentionReason;
+  detail?: string;
+  others: NeedsAttentionReason[];
+  fix: NeedsAttentionFix;
+  stuck: boolean;
+}
 
 /** The scan row's offer to add its product to a group. Go: scan.GroupHint */
 export interface ScanGroupHint {
@@ -75,7 +249,7 @@ export interface InventoryGroupMember {
 export interface InventoryGroup {
   id: string;
   name: string;
-  rule: string;
+  rule: GroupRule;
   ruleConfirmed: boolean;
   pinnedProductId?: string;
   onHand: number;
@@ -129,6 +303,146 @@ export interface ShoppingListGroup {
   members: ShoppingListGroupMember[];
 }
 
+/** Go: group.Blocker */
+export interface GroupGoalBlocker {
+  productId: string;
+  name: string;
+  reason: GroupGoalBlockerReason;
+  sizeKind: 'weight' | 'volume' | null;
+}
+
+/** Go: group.MemberSize */
+export interface GroupMemberSize {
+  amount: number;
+  unit: 'oz' | 'fl oz';
+}
+
+/** Go: group.Member */
+export interface GroupMember {
+  productId: string;
+  name: string;
+  onHand: number;
+  itemId: string | null;
+  noRestock?: boolean;
+  lastConsumedAt?: string;
+  lastStockedAt?: string;
+  sizeKind: 'weight' | 'volume' | null;
+  size: GroupMemberSize | null;
+}
+
+/** Saved or active group goal on the read model. Go: group.Goal */
+export interface GroupGoalTarget {
+  kind: GroupGoalKind;
+  value: number;
+  unit: GroupGoalUnit | null;
+  status: GroupGoalStatus;
+  blockers: GroupGoalBlocker[];
+}
+
+/** Go: supply.Usage */
+export interface GroupUsage {
+  perMonth: number;
+  unit: 'oz' | 'fl oz' | 'items';
+}
+
+/** The saved group goal an off-list row explains. Go: supply.GroupGoal */
+export interface OffListGoal {
+  kind: GroupGoalKind;
+  value: number;
+  unit: GroupGoalUnit;
+}
+
+/** Go: server.ShoppingListStoreInfo */
+export interface ShoppingListStore {
+  id: string;
+  name: string;
+  kind: string;
+  canSendToCart: boolean;
+}
+
+/** Go: server.OffListZeroForTripResponse */
+export interface OffListZeroForTrip {
+  entryId: string;
+  providerId: string;
+  actorUserId: string | null;
+  actorDisplayName: string | null;
+  setAt: string | null;
+}
+
+/** id is always line_key; zero_for_trip uses Skipped for this trip copy on the client. Go: server.OffListRowResponse */
+export interface OffListRow {
+  id: string;
+  itemId?: string;
+  groupId?: string;
+  productId?: string;
+  name: string;
+  offListReason: string;
+  quantity: number;
+  basis?: ShoppingListBasis;
+  planBasis?: ShoppingListPlanBasis;
+  sent: number;
+  storeId: string | null;
+  canSendToCart: boolean;
+  lastChange?: ListLineChange;
+  needsAttention: NeedsAttention | null;
+  zeroForTrip?: OffListZeroForTrip;
+  blockers?: GroupGoalBlocker[];
+  goal?: OffListGoal;
+}
+
+/** Batched rows sharing one (reason, detail) on GET ?status=1. Go: server.AttentionGroupResponse */
+export interface AttentionGroup {
+  reason: NeedsAttentionReason;
+  detail?: string;
+  count: number;
+  stuck: number;
+  rowKeys: string[];
+}
+
+/** Go: server.StoreDisabledResponse */
+export interface StoreDisabled {
+  providerId: string;
+}
+
+/** GET ?status=1 items[] row: the list entry plus the server's name and needsAttention. Go: server.ShoppingListStatusEntryResponse */
+export interface ShoppingListStatusEntry {
+  id: string;
+  itemId: string;
+  quantity: number;
+  source: 'auto' | 'manual';
+  note: string;
+  purchasedAt: string | null;
+  replenishmentMode?: ReplenishmentMode;
+  provider?: string;
+  computedQuantity: number;
+  adjustment?: number;
+  basis?: ShoppingListBasis;
+  group?: ShoppingListGroup;
+  planBasis?: ShoppingListPlanBasis;
+  sent: number;
+  storeId: string | null;
+  canSendToCart: boolean;
+  touched: boolean;
+  edited?: ShoppingLineEdited;
+  lastChange?: ListLineChange;
+  lineKey?: string;
+  name: string;
+  needsAttention: NeedsAttention | null;
+}
+
+/** GET ?status=1 response body. Go: server.ShoppingListStatusResponse */
+export interface ShoppingListStatusResponse {
+  cursor: string;
+  listStale: boolean;
+  items: ShoppingListStatusEntry[];
+  offList: OffListRow[];
+  stores: ShoppingListStore[];
+  attentionGroups: AttentionGroup[];
+  storeDisabled: StoreDisabled | null;
+  lastTripEndedAt: string | null;
+  lastTripEndedBy: 'new_cart' | 'put_away' | null;
+}
+
 /** One items[] row of GET /api/shopping-list. Auto-derived rows have an empty id. Go: server.ShoppingListEntryResponse */
 export interface ShoppingListEntry {
   id: string;
@@ -152,4 +466,145 @@ export interface ShoppingListEntry {
   lastChange?: ListLineChange;
   lineKey?: string;
   needsAttention?: NeedsAttention;
+}
+
+/** Uses seen since setup. A pace is known after usesNeeded of them. Go: history.Pace */
+export interface HistoryPace {
+  known: boolean;
+  daysBetweenUses: number;
+  daysLeft: number;
+  daysLeftKnown: boolean;
+  usesSoFar: number;
+  usesNeeded: number;
+  trackingSince?: string;
+  windowStart?: string;
+  windowDays: number;
+  windowCount: number;
+  sparkline: number[];
+}
+
+/** Why an item or group is, or is not, being bought. Go: supply.Reason */
+export interface PaceReason {
+  kind: PaceReasonKind;
+  buy: number;
+  target: number;
+  need: number;
+  onHand: number;
+  months: number;
+  owed: number;
+  groupId?: string;
+  note?: string;
+}
+
+/** Go: history.LedgerMove */
+export interface LedgerMove {
+  id: string;
+  direction: 'in' | 'out';
+  quantity: number;
+  at: string;
+  source: 'scan' | 'manual' | 'backfill';
+  productId: string;
+  productName: string;
+  itemId: string;
+  imageUrl?: string;
+  groupId?: string;
+  groupName?: string;
+}
+
+/** Go: history.Ledger */
+export interface HistoryLedger {
+  moves: LedgerMove[];
+  setupAt?: string;
+}
+
+/** Go: server.ProviderCapabilities */
+export interface ProviderCapabilities {
+  auth: string;
+  delivery: string;
+  confirmation: string;
+  mutation: string;
+  identity: string;
+}
+
+/** Non-secret view of a provider's application credentials. The client secret is never included. Go: server.CredentialView */
+export interface ProviderCredentials {
+  clientId: string;
+  redirectUri: string;
+  modality: string;
+  secretSet: boolean;
+  source: 'saved' | 'environment' | 'none';
+}
+
+/** Go: server.KrogerApp */
+export interface KrogerApp {
+  configured: boolean;
+  clientIdLast4: string | null;
+  redirectUri: string | null;
+  modality: string | null;
+  productAccess: KrogerAppProductAccess;
+  status: KrogerAppStatus;
+  canManage: boolean;
+}
+
+/** Go: server.KrogerAppTest */
+export interface KrogerAppTest {
+  ok: boolean;
+  code?: KrogerAppTestCode;
+}
+
+/** The checking job state for a linked store. Go: store.StoreCheck */
+export interface StoreCheck {
+  state: string;
+  startedAt: string;
+  finishedAt: string | null;
+  checked: number;
+  found: number;
+  total: number;
+  failure: string | null;
+}
+
+/** One household store in list order. Go: store.Store */
+export interface HouseholdStore {
+  id: string;
+  name: string;
+  kind: string;
+  position: number;
+  linkedProvider: string | null;
+  locationId: string | null;
+  locationChain: string | null;
+  cartUrl: string | null;
+  check: StoreCheck | null;
+  checkReason?: string;
+}
+
+/** Go: store.StoresResponse */
+export interface StoresListResponse {
+  stores: HouseholdStore[];
+  defaultStoreId: string | null;
+  lookupsEnabled: boolean;
+  canConnect: boolean;
+}
+
+/** Go: server.SupplySettingsResponse */
+export interface SupplySettings {
+  months: number;
+  opening: boolean;
+  wipePhrase: string;
+}
+
+/** Go: server.SupplyOverrideResponse */
+export interface SupplyOverride {
+  windowMonths?: number;
+  quantity?: number;
+}
+
+/** One line of GET /api/shopping-list/send-results, as the server writes it. contract.ts checks its hand-written LastSend against this. Go: server.ShoppingListSendResultRow */
+export interface ShoppingListSendResultRow {
+  itemId: string;
+  entryId: string | null;
+  providerId: string;
+  status: ProvisionResultStatus;
+  reason?: LastSendReason;
+  quantity: number;
+  attemptedAt: string;
 }

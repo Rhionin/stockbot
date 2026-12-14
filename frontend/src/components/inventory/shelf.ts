@@ -337,6 +337,8 @@ function groupFromSummary(summary: InventoryGroup): ProductGroup {
       itemId: member.itemId ?? null,
       name: member.name,
       onHand: member.onHand,
+      sizeKind: null,
+      size: null,
     })),
     runningLow: false,
     target,
@@ -346,5 +348,6 @@ function groupFromSummary(summary: InventoryGroup): ProductGroup {
     defaultKind: 'months',
     defaultMonths: 3,
     version: '',
+    usage: null,
   };
 }

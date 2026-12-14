@@ -75,8 +75,9 @@ export function buildAttentionModel(status: ShoppingListStatusResponse | null, c
   // A row that omits needsAttention (an older server or a partial body) is not flagged; it must never crash the page.
   for (const item of status?.items ?? []) {
     const attention = item.needsAttention as NeedsAttention | null | undefined;
-    if (attention != null && !flagged.has(item.lineKey)) {
-      flagged.set(item.lineKey, { key: item.lineKey, name: item.name, storeId: item.storeId, attention });
+    const key = item.lineKey ?? item.id;
+    if (attention != null && !flagged.has(key)) {
+      flagged.set(key, { key, name: item.name, storeId: item.storeId ?? null, attention });
     }
   }
   for (const row of status?.offList ?? []) {

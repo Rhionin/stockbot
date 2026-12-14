@@ -34,18 +34,18 @@ function units(count: number): string {
  */
 export function reasonLine(reason: PaceReason | undefined): string {
   if (reason === undefined) return '';
-  const months = reason.months === 1 ? '1 month' : `${reason.months ?? 3} months`;
+  const months = reason.months === 1 ? '1 month' : `${reason.months} months`;
   switch (reason.kind) {
     case 'rate':
       return reason.buy > 0
         ? `${units(reason.buy)} more covers ${months} at your pace.`
         : `Enough for ${months} at your pace.`;
     case 'replace':
-      return (reason.owed ?? 0) > 0
-        ? `Until your pace is known, what you use goes back on your list: ${units(reason.owed ?? 0)} so far.`
+      return reason.owed > 0
+        ? `Until your pace is known, what you use goes back on your list: ${units(reason.owed)} so far.`
         : 'Until your pace is known, what you use goes back on your list.';
     case 'fixed':
-      return `You keep ${units(reason.target ?? 0)} on hand.`;
+      return `You keep ${units(reason.target)} on hand.`;
     case 'goal':
       return reason.buy > 0 ? `${units(reason.buy)} more meets the group goal.` : 'The group goal is met.';
     case 'manual':

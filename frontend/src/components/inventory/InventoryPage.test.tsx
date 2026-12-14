@@ -427,7 +427,7 @@ describe('InventoryPage', () => {
     const group = {
       id: 'g-beans',
       name: 'Cut green beans',
-      rule: 'same_as_ran_out',
+      rule: 'same_as_ran_out' as const,
       ruleConfirmed: false,
       onHand: 5,
       memberCount: 2,
@@ -514,7 +514,7 @@ describe('InventoryPage', () => {
         return Promise.resolve(jsonResponse([{
           id: 'g-breakfast',
           name: 'Breakfast',
-          rule: 'same_as_ran_out',
+          rule: 'same_as_ran_out' as const,
           ruleConfirmed: false,
           members: [],
           runningLow: false,
@@ -548,7 +548,7 @@ describe('InventoryPage', () => {
     const group = {
       id: 'g-beans',
       name: 'Cut green beans',
-      rule: 'same_as_ran_out',
+      rule: 'same_as_ran_out' as const,
       ruleConfirmed: true,
       onHand: 3,
       memberCount: 1,
@@ -565,7 +565,7 @@ describe('InventoryPage', () => {
           {
             id: 'g-beans',
             name: 'Cut green beans',
-            rule: 'same_as_ran_out',
+            rule: 'same_as_ran_out' as const,
             ruleConfirmed: true,
             members: [{ productId: 'product-gv', name: 'Great Value Cut Green Beans', onHand: 3 }],
             runningLow: false,
@@ -573,7 +573,7 @@ describe('InventoryPage', () => {
           {
             id: 'g-soup',
             name: 'Soup',
-            rule: 'same_as_ran_out',
+            rule: 'same_as_ran_out' as const,
             ruleConfirmed: false,
             members: [],
             runningLow: false,
@@ -610,7 +610,7 @@ describe('InventoryPage', () => {
     const group = {
       id: 'g-beans',
       name: 'Cut green beans',
-      rule: 'same_as_ran_out',
+      rule: 'same_as_ran_out' as const,
       ruleConfirmed: true,
       onHand: 1,
       memberCount: 1,

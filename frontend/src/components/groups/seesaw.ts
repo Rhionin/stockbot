@@ -57,7 +57,9 @@ export function formatDuration(months: number): string {
 const positive = (value: number | null | undefined): value is number =>
   value !== null && value !== undefined && Number.isFinite(value) && value > 0;
 
-function rateOf(group: Pick<ProductGroup, 'usage'>): { perMonth: number; unit: string } | null {
+export type SeesawGroup = Pick<ProductGroup, 'quantity' | 'dimension' | 'windowMonths'> & { usage?: ProductGroup['usage'] };
+
+function rateOf(group: Pick<SeesawGroup, 'usage'>): { perMonth: number; unit: string } | null {
   const usage = group.usage;
   if (!usage || !(usage.perMonth > 0)) return null;
   return usage;
@@ -69,7 +71,7 @@ function parseDraft(value: number | string): number | null {
 }
 
 export function seesawView(
-  group: Pick<ProductGroup, 'quantity' | 'dimension' | 'windowMonths' | 'usage'>,
+  group: SeesawGroup,
   members: MemberPackage[],
   householdMonths: number | undefined,
   draft: SeesawDraft | null,

@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { HistoryView } from '@stockbot/shared/types';
 import { RestockStanding } from './RestockStanding';
+import { historyPace, paceReason } from '../../testFixtures/wire';
 
 function view(overrides: Partial<HistoryView> = {}): HistoryView {
   return {
@@ -21,7 +22,7 @@ function view(overrides: Partial<HistoryView> = {}): HistoryView {
       usesNeeded: 3,
       sparkline: [],
     },
-    reason: { kind: 'rate', buy: 3, target: 5, need: 4.3, onHand: 2, months: 3 },
+    reason: paceReason({ kind: 'rate', buy: 3, target: 5, need: 4.3, onHand: 2, months: 3 }),
     moves: [],
     ...overrides,
   } as HistoryView;
@@ -48,7 +49,7 @@ describe('RestockStanding', () => {
   });
 
   it('says equals when the sum needs no rounding', () => {
-    const exact = view({ reason: { kind: 'rate', buy: 3, target: 5, need: 5, onHand: 2, months: 3 } });
+    const exact = view({ reason: paceReason({ kind: 'rate', buy: 3, target: 5, need: 5, onHand: 2, months: 3 }) });
     render(<RestockStanding view={exact} source="this item" onEdit={vi.fn()} onPace={vi.fn()} />);
     expect(screen.getByText('=')).toBeInTheDocument();
   });
@@ -111,8 +112,8 @@ describe('RestockStanding', () => {
 
   it('says what is still being learned', () => {
     const learning = view({
-      pace: { known: false, daysLeftKnown: false, usesSoFar: 2, usesNeeded: 3, sparkline: [] },
-      reason: { kind: 'replace', buy: 1, target: 0, onHand: 2, months: 3 },
+      pace: historyPace({ usesSoFar: 2, usesNeeded: 3 }),
+      reason: paceReason({ kind: 'replace', buy: 1, target: 0, onHand: 2, months: 3 }),
     });
     render(<RestockStanding view={learning} source="household default" onEdit={vi.fn()} onPace={vi.fn()} />);
     expect(screen.getByText(/Learning your pace: 2 of 3 uses/)).toBeInTheDocument();
@@ -124,7 +125,7 @@ describe('RestockStanding', () => {
   });
 
   it('shows a fixed amount the household keeps', () => {
-    const fixed = view({ reason: { kind: 'fixed', buy: 3, target: 5, onHand: 2, months: 3 } });
+    const fixed = view({ reason: paceReason({ kind: 'fixed', buy: 3, target: 5, onHand: 2, months: 3 }) });
     render(<RestockStanding view={fixed} source="this item" onEdit={vi.fn()} onPace={vi.fn()} />);
     expect(screen.getByText(/You keep/)).toBeInTheDocument();
   });

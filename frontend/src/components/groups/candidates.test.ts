@@ -41,7 +41,7 @@ describe('ungroupedProducts', () => {
         { id: 'blank', name: '   ' },
       ],
       [row('punch', 'Fruit punch', 2, true), row('glacier', 'Gatorade Glacier Freeze', 1), row('loose', 'Loose powder', 3)],
-      [{ members: [{ productId: 'punch', itemId: 'item-punch', name: 'Fruit punch', onHand: 2 }] }],
+      [{ members: [{ productId: 'punch', itemId: 'item-punch', name: 'Fruit punch', onHand: 2, sizeKind: null, size: null }] }],
     );
 
     expect(found).toEqual([

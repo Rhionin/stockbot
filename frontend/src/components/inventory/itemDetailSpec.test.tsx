@@ -545,7 +545,7 @@ describe('group members without an item row', () => {
           name: 'Beans',
           rule: 'same_as_ran_out',
           ruleConfirmed: true,
-          members: [{ productId: 'product-item-loose', itemId: 'item-loose', name: 'Loose beans', onHand: 1 }],
+          members: [{ productId: 'product-item-loose', itemId: 'item-loose', name: 'Loose beans', onHand: 1, sizeKind: null, size: null }],
         })]));
       }
       if (url === '/api/restock') return Promise.resolve(json(restockFor('item-loose', 'Loose beans', 3)));

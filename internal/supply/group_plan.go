@@ -177,7 +177,7 @@ func pickMembers(head Fact, members []Fact) (group.Result, []group.Member, error
 // Unit is "oz", "fl oz", or "items" when sizes are missing or mixed.
 type Usage struct {
 	PerMonth float64 `json:"perMonth"`
-	Unit     string  `json:"unit"`
+	Unit     string  `json:"unit" tstype:"'oz' | 'fl oz' | 'items'"`
 }
 
 // usageFromMembers converts a qualified amount rate into the ounces the

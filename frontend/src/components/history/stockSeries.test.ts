@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { HistoryView } from '@stockbot/shared/types';
 import { buildSeries } from './stockSeries';
+import { historyPace } from '../../testFixtures/wire';
 
 const NOW = new Date('2026-12-08T12:00:00Z');
 
@@ -65,7 +66,7 @@ describe('buildSeries', () => {
 
   it('draws no forecast while the pace is unknown', () => {
     const learning = view();
-    learning.pace = { known: false, daysLeftKnown: false, usesSoFar: 1, usesNeeded: 3, sparkline: [] };
+    learning.pace = historyPace({ usesSoFar: 1, usesNeeded: 3 });
     expect(buildSeries(learning, NOW)?.tail).toBeNull();
   });
 
@@ -100,7 +101,7 @@ describe('buildSeries', () => {
 
   it('draws no window while the pace is unknown', () => {
     const learning = view();
-    learning.pace = { known: false, daysLeftKnown: false, usesSoFar: 1, usesNeeded: 3, sparkline: [] };
+    learning.pace = historyPace({ usesSoFar: 1, usesNeeded: 3 });
     expect(buildSeries(learning, NOW)?.windowFrom).toBeNull();
   });
 });

@@ -2,14 +2,15 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { HistoryView } from '@stockbot/shared/types';
 import { StockStanding } from './StockStanding';
+import { historyPace, paceReason } from '../../testFixtures/wire';
 
 const group: HistoryView = {
   id: 'group-1',
   kind: 'group',
   name: 'Beans',
   onHand: 4,
-  pace: { known: true, daysBetweenUses: 2.5, daysLeft: 10, daysLeftKnown: true, usesSoFar: 5, usesNeeded: 3, sparkline: [] },
-  reason: { kind: 'goal', buy: 2, onHand: 4 },
+  pace: historyPace({ known: true, daysBetweenUses: 2.5, daysLeft: 10, daysLeftKnown: true, usesSoFar: 5, usesNeeded: 3 }),
+  reason: paceReason({ kind: 'goal', buy: 2, onHand: 4 }),
   moves: [],
 };
 
@@ -22,7 +23,7 @@ describe('StockStanding', () => {
   });
 
   it('leaves out days left when the shelf is empty', () => {
-    render(<StockStanding view={{ ...group, onHand: 0, reason: { kind: 'goal', buy: 3, onHand: 0 } }} />);
+    render(<StockStanding view={{ ...group, onHand: 0, reason: paceReason({ kind: 'goal', buy: 3, onHand: 0 }) }} />);
     expect(screen.getByText('None on hand')).toBeInTheDocument();
     expect(screen.queryByText(/days left/)).not.toBeInTheDocument();
   });

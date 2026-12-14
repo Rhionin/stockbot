@@ -36,6 +36,7 @@ import type {
   ShoppingListEntry,
   ShoppingListStatusResponse,
   SupplyOverride,
+  SupplyOverrideInput,
   SupplySettings,
   ProductGroup,
   GroupSuggestion,
@@ -566,7 +567,7 @@ export function getSupplyOverride(productId: string): Promise<SupplyOverride> {
   return apiFetch(`/api/products/${productId}/supply-override`);
 }
 
-export function setSupplyOverride(productId: string, override: SupplyOverride): Promise<SupplyOverride> {
+export function setSupplyOverride(productId: string, override: SupplyOverrideInput): Promise<SupplyOverride> {
   return apiFetch(`/api/products/${productId}/supply-override`, {
     method: 'PUT',
     body: JSON.stringify(override),
