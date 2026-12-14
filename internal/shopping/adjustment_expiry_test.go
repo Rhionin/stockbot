@@ -45,7 +45,7 @@ func seedAutoLine(t *testing.T, db *sql.DB, scope tenant.Scope, lineID, itemID s
 	}
 }
 
-func TestSetAdjustment679WriteAtZero(t *testing.T) {
+func TestSetAdjustmentWriteAtZero(t *testing.T) {
 	store, db, scope := newTestShoppingStore(t)
 	seedAutoLine(t, db, scope, "line-z", "item-z")
 	ctx := auth.WithPrincipal(context.Background(), auth.Principal{Kind: "account", UserID: "user-679"})
@@ -73,7 +73,7 @@ func TestSetAdjustment679WriteAtZero(t *testing.T) {
 	}
 }
 
-func TestSetAdjustment679UpdatePaths(t *testing.T) {
+func TestSetAdjustmentUpdatePaths(t *testing.T) {
 	store, db, scope := newTestShoppingStore(t)
 	seedAutoLine(t, db, scope, "line-u", "item-u")
 	ctx := auth.WithPrincipal(context.Background(), auth.Principal{Kind: "account", UserID: "user-a"})
@@ -120,7 +120,7 @@ func TestSetAdjustment679UpdatePaths(t *testing.T) {
 	}
 }
 
-func TestGetAdjustment679ActiveExpiredEdges(t *testing.T) {
+func TestGetAdjustmentActiveExpiredEdges(t *testing.T) {
 	store, db, scope := newTestShoppingStore(t)
 	seedAutoLine(t, db, scope, "line-e", "item-e")
 	var tripSeq int

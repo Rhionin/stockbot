@@ -9,7 +9,7 @@ import (
 	"github.com/Rhionin/stockbot/internal/shopping"
 )
 
-// TestReplanFillWritesListUpdated — T18 alternate + full fill writes list_updated.
+// TestReplanFillWritesListUpdated — full fill writes list_updated.
 func TestReplanFillWritesListUpdated(t *testing.T) {
 	deps := newTestStore(t)
 	scope := scopeOf(t, deps.db)

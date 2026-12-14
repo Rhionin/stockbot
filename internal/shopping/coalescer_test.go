@@ -17,8 +17,8 @@ import (
 // coalesced Plan; Drain must run the writer without a mid-burst timer fire.
 const coalescerDrainOnlyDebounce = time.Hour
 
-// TestReplanT1CoalescerOnePlanPerBurst — T1: debounced burst runs Plan once.
-func TestReplanT1CoalescerOnePlanPerBurst(t *testing.T) {
+// TestCoalescerRunsOnePlanPerBurst — debounced burst runs Plan once.
+func TestCoalescerRunsOnePlanPerBurst(t *testing.T) {
 	deps := newTestStore(t)
 	scope := scopeOf(t, deps.db)
 	ctx := context.Background()
@@ -49,8 +49,8 @@ func TestReplanT1CoalescerOnePlanPerBurst(t *testing.T) {
 	}
 }
 
-// TestReplanT2CoalescerPutAwayBurst — T2: large put-away burst still one Plan.
-func TestReplanT2CoalescerPutAwayBurst(t *testing.T) {
+// TestCoalescerPutAwayBurst — large put-away burst still one Plan.
+func TestCoalescerPutAwayBurst(t *testing.T) {
 	deps := newTestStore(t)
 	scope := scopeOf(t, deps.db)
 	ctx := context.Background()
@@ -68,8 +68,8 @@ func TestReplanT2CoalescerPutAwayBurst(t *testing.T) {
 	}
 }
 
-// TestReplanT3ScopedSaveSkipsDeleteUnplannedAuto — T3: scoped save never calls deleteUnplannedAuto.
-func TestReplanT3ScopedSaveSkipsDeleteUnplannedAuto(t *testing.T) {
+// TestScopedSaveSkipsDeleteUnplannedAuto — scoped save never calls deleteUnplannedAuto.
+func TestScopedSaveSkipsDeleteUnplannedAuto(t *testing.T) {
 	shopping.ResetDeleteUnplannedAutoCallsForTest()
 	deps := newTestStore(t)
 	scope := scopeOf(t, deps.db)
@@ -117,8 +117,8 @@ func TestReplanT3ScopedSaveSkipsDeleteUnplannedAuto(t *testing.T) {
 	}
 }
 
-// TestReplanT6BurstMetaUsesMaxN — T6: coalesced burst keeps larger n.
-func TestReplanT6BurstMetaUsesMaxN(t *testing.T) {
+// TestCoalescerBurstMetaUsesMaxCount — coalesced burst keeps larger n.
+func TestCoalescerBurstMetaUsesMaxCount(t *testing.T) {
 	deps := newTestStore(t)
 	scope := scopeOf(t, deps.db)
 	ctx := context.Background()
@@ -142,8 +142,8 @@ func TestReplanT6BurstMetaUsesMaxN(t *testing.T) {
 	}
 }
 
-// TestReplanT18StartupCatchupListUpdated — T18: StartupCatchup uses list_updated with null actor.
-func TestReplanT18StartupCatchupListUpdated(t *testing.T) {
+// TestCoalescerStartupCatchupEmitsListUpdated — StartupCatchup uses list_updated with null actor.
+func TestCoalescerStartupCatchupEmitsListUpdated(t *testing.T) {
 	deps := newTestStore(t)
 	scope := scopeOf(t, deps.db)
 	ctx := context.Background()
@@ -216,8 +216,8 @@ func TestReplanCoalescerCompletesAfterDrainTimeout(t *testing.T) {
 	}
 }
 
-// TestReplanT29PlanBasisOnlyBumpsListVersion — T29: version bumps when plan writes run.
-func TestReplanT29PlanBasisOnlyBumpsListVersion(t *testing.T) {
+// TestPlanBasisOnlyChangeBumpsListVersion — version bumps when plan writes run.
+func TestPlanBasisOnlyChangeBumpsListVersion(t *testing.T) {
 	deps := newTestStore(t)
 	scope := scopeOf(t, deps.db)
 	ctx := context.Background()

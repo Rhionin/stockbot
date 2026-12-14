@@ -65,8 +65,8 @@ func assertNewTripAddedRow(t *testing.T, db *sql.DB, hid, lineKey string, wantTr
 	}
 }
 
-// TestSpec12_04_WriteNoPrincipal — spec §12 test 4.
-func TestSpec12_04_WriteNoPrincipal(t *testing.T) {
+// TestZeroAdjustmentWriteWithoutPrincipalRecordsNoActor — spec §12 test 4.
+func TestZeroAdjustmentWriteWithoutPrincipalRecordsNoActor(t *testing.T) {
 	store, db, scope := newTestShoppingStore(t)
 	seedAutoLine(t, db, scope, "line-np", "item-np")
 	if err := store.SetAdjustment(context.Background(), scope, "line-np", "kroger", 0); err != nil {
@@ -92,8 +92,8 @@ func TestSpec12_04_WriteNoPrincipal(t *testing.T) {
 	}
 }
 
-// TestSpec12_03_ZeroToFiveRefreshesActor — spec §12 test 3 (0→5 path).
-func TestSpec12_03_ZeroToFiveRefreshesActor(t *testing.T) {
+// TestZeroAdjustmentRaisedToFiveRefreshesActor — spec §12 test 3 (0→5 path).
+func TestZeroAdjustmentRaisedToFiveRefreshesActor(t *testing.T) {
 	store, db, scope := newTestShoppingStore(t)
 	seedAutoLine(t, db, scope, "line-35", "item-35")
 	ctx := auth.WithPrincipal(context.Background(), auth.Principal{Kind: "account", UserID: "user-z0"})
@@ -123,8 +123,8 @@ func TestSpec12_03_ZeroToFiveRefreshesActor(t *testing.T) {
 	}
 }
 
-// TestSpec12_09_ActiveZeroEndTripUnfaulted — spec §12 tests 6+9: active expires_trip=trip_seq+1 lapses on unfaulted EndTrip.
-func TestSpec12_09_ActiveZeroEndTripUnfaulted(t *testing.T) {
+// TestActiveZeroAdjustmentSurvivesEndTrip — spec §12 tests 6+9: active expires_trip=trip_seq+1 lapses on unfaulted EndTrip.
+func TestActiveZeroAdjustmentSurvivesEndTrip(t *testing.T) {
 	store, db, scope := newTestShoppingStore(t)
 	const lineID = "line-adv9"
 	const itemID = "item-adv9"
@@ -177,8 +177,8 @@ func TestSpec12_09_ActiveZeroEndTripUnfaulted(t *testing.T) {
 	assertNewTripAddedRow(t, db, scope.HouseholdID(), lineKey, tripAfter)
 }
 
-// TestSpec12_10_ActiveZeroMassStockInUnfaulted — spec §12 test 10.
-func TestSpec12_10_ActiveZeroMassStockInUnfaulted(t *testing.T) {
+// TestActiveZeroAdjustmentSurvivesMassStockIn — spec §12 test 10.
+func TestActiveZeroAdjustmentSurvivesMassStockIn(t *testing.T) {
 	store, db, scope := newTestShoppingStore(t)
 	const lineID = "line-adv10"
 	const itemID = "item-adv10"
@@ -230,8 +230,8 @@ func TestSpec12_10_ActiveZeroMassStockInUnfaulted(t *testing.T) {
 	assertNewTripAddedRow(t, db, hid, lineKey, tripAfter)
 }
 
-// TestSpec12_11_PurchasedLineZeroNoNewTrip — spec §12 test 11.
-func TestSpec12_11_PurchasedLineZeroNoNewTrip(t *testing.T) {
+// TestZeroAdjustmentOnPurchasedLineStartsNoNewTrip — spec §12 test 11.
+func TestZeroAdjustmentOnPurchasedLineStartsNoNewTrip(t *testing.T) {
 	store, db, scope := newTestShoppingStore(t)
 	const lineID = "line-purch"
 	const itemID = "item-purch"
@@ -326,8 +326,8 @@ func TestSpec12_11_PurchasedLineZeroNoNewTrip(t *testing.T) {
 	})
 }
 
-// TestSpec12_13_NoEmptyTrip — spec §12 test 13.
-func TestSpec12_13_NoEmptyTrip(t *testing.T) {
+// TestZeroAdjustmentDoesNotCreateEmptyTrip — spec §12 test 13.
+func TestZeroAdjustmentDoesNotCreateEmptyTrip(t *testing.T) {
 	store, db, scope := newTestShoppingStore(t)
 	seedAutoLine(t, db, scope, "line-ac5", "item-ac5")
 	ctx := auth.WithPrincipal(context.Background(), auth.Principal{Kind: "account", UserID: "u-ac5"})
@@ -403,8 +403,8 @@ func TestSpec12_13_NoEmptyTrip(t *testing.T) {
 	})
 }
 
-// TestSpec12_08a_SetAdjustmentNoChangeRows — spec §12 test 8a.
-func TestSpec12_08a_SetAdjustmentNoChangeRows(t *testing.T) {
+// TestSetAdjustmentWritesNoChangeRows — spec §12 test 8a.
+func TestSetAdjustmentWritesNoChangeRows(t *testing.T) {
 	store, db, scope := newTestShoppingStore(t)
 	seedAutoLine(t, db, scope, "line-8a", "item-8a")
 	ctx := auth.WithPrincipal(context.Background(), auth.Principal{Kind: "account", UserID: "u8a"})
@@ -423,8 +423,8 @@ func TestSpec12_08a_SetAdjustmentNoChangeRows(t *testing.T) {
 	}
 }
 
-// TestSpec12_08_NonZeroSurvivesBothTriggers — spec §12 test 8.
-func TestSpec12_08_NonZeroSurvivesBothTriggers(t *testing.T) {
+// TestNonZeroAdjustmentSurvivesBothTripTriggers — spec §12 test 8.
+func TestNonZeroAdjustmentSurvivesBothTripTriggers(t *testing.T) {
 	store, db, scope := newTestShoppingStore(t)
 	const lineID = "line-nz8"
 	seedAutoLine(t, db, scope, lineID, "item-nz8")
@@ -468,8 +468,8 @@ func TestSpec12_08_NonZeroSurvivesBothTriggers(t *testing.T) {
 	}
 }
 
-// TestSpec12_07_LegacyZeroMatrix — spec §12 test 7 (store-level).
-func TestSpec12_07_LegacyZeroMatrix(t *testing.T) {
+// TestLegacyZeroAdjustmentExpiryMatrix — spec §12 test 7 (store-level).
+func TestLegacyZeroAdjustmentExpiryMatrix(t *testing.T) {
 	store, db, scope := newTestShoppingStore(t)
 	const zLine, tLine = "line-leg7z", "line-leg7t"
 	const zItem, tItem = "item-leg7z", "item-leg7t"
@@ -530,8 +530,8 @@ func TestSpec12_07_LegacyZeroMatrix(t *testing.T) {
 	_ = legacySnap
 }
 
-// TestSpec12_07a_LegacyRowUnchangedWhenNoAdvance — spec §12 test 7a (row bytes).
-func TestSpec12_07a_LegacyRowUnchangedWhenNoAdvance(t *testing.T) {
+// TestLegacyZeroRowUnchangedWhenTripDoesNotAdvance — spec §12 test 7a (row bytes).
+func TestLegacyZeroRowUnchangedWhenTripDoesNotAdvance(t *testing.T) {
 	store, db, scope := newTestShoppingStore(t)
 	seedAutoLine(t, db, scope, "line-solo", "item-solo")
 	closed := time.Date(2026, 11, 14, 14, 0, 0, 0, time.FixedZone("America/Denver", -7*3600))
@@ -576,8 +576,8 @@ func TestSpec12_07a_LegacyRowUnchangedWhenNoAdvance(t *testing.T) {
 	}
 }
 
-// TestSpec12_07b_NoSecondNewTripRow — spec §12 test 7b.
-func TestSpec12_07b_NoSecondNewTripRow(t *testing.T) {
+// TestLegacyZeroAdjustmentAddsNoSecondNewTripRow — spec §12 test 7b.
+func TestLegacyZeroAdjustmentAddsNoSecondNewTripRow(t *testing.T) {
 	_, db, scope := newTestShoppingStore(t)
 	const itemID = "item-7b"
 	seedAutoLine(t, db, scope, "line-7b", itemID)
@@ -637,8 +637,8 @@ func TestSpec12_07b_NoSecondNewTripRow(t *testing.T) {
 	}
 }
 
-// TestSpec12_17_CrossHouseholdBNoChangeRow — spec §12 test 17 B change row.
-func TestSpec12_17_CrossHouseholdBNoChangeRow(t *testing.T) {
+// TestZeroAdjustmentWritesNoChangeRowForOtherHousehold — spec §12 test 17 B change row.
+func TestZeroAdjustmentWritesNoChangeRowForOtherHousehold(t *testing.T) {
 	storeA, db, scopeA := newTestShoppingStore(t)
 	seedAutoLine(t, db, scopeA, "line-a17", "item-a17")
 	const otherHouse = "0190bbbb-cccc-7000-8000-0000000000e5"

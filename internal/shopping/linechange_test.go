@@ -10,8 +10,8 @@ import (
 	"github.com/Rhionin/stockbot/internal/tenant"
 )
 
-// TestReplanT25LineChangeValidateRejectsUnknownEnums — T25.
-func TestReplanT25LineChangeValidateRejectsUnknownEnums(t *testing.T) {
+// TestReplanRejectsUnknownLineChangeEnums — 
+func TestReplanRejectsUnknownLineChangeEnums(t *testing.T) {
 	ch := shopping.LineChange{
 		LineKey: shopping.ItemLineKey("item-571-a"),
 		Effect:  shopping.Effect("not_an_effect"),
@@ -34,8 +34,8 @@ func TestReplanT25LineChangeValidateRejectsUnknownEnums(t *testing.T) {
 	}
 }
 
-// TestReplanT33IdempotentLineChangeAt — T33: identical scoped writes keep at.
-func TestReplanT33IdempotentLineChangeAt(t *testing.T) {
+// TestLineChangeAtIsIdempotent — identical scoped writes keep at.
+func TestLineChangeAtIsIdempotent(t *testing.T) {
 	deps := newTestStore(t)
 	scope := scopeOf(t, deps.db)
 	ctx := context.Background()
