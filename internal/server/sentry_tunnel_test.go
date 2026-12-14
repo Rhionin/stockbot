@@ -670,9 +670,9 @@ func TestSentryTunnelLoginAndSyncExemption(t *testing.T) {
 
 	db := setupTestDB(t)
 	svc := auth.NewService(db, t.TempDir())
-	site := stage1Site(t)
+	site := accountsSite(t)
 	handler, _ := setupOnDB(t, db, nil,
-		WithStage1(svc, site),
+		WithAccounts(svc, site),
 		WithSyncToken(token),
 		WithSentryTunnel(SentryTunnelConfig{
 			IngestHost: "o1.ingest.example",

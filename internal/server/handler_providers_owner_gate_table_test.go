@@ -446,7 +446,7 @@ func krogerCallbackFixture(t *testing.T, e *krogerConnectGateEnv, householdRetur
 
 func ownerGateRequest(t *testing.T, e *providerConnectGateEnv, method, path string, hook func(context.Context, string, string) (string, string, bool, error)) *httptest.ResponseRecorder {
 	t.Helper()
-	req := stage1Request(method, path, e.owner.cookie, nil, app.EntryPublic, "")
+	req := accountsRequest(method, path, e.owner.cookie, nil, app.EntryPublic, "")
 	req.Header.Set("X-Household-Id", e.house)
 	req = req.WithContext(auth.WithMembershipHook(req.Context(), hook))
 	rec := httptest.NewRecorder()

@@ -9,12 +9,12 @@ import (
 	"github.com/Rhionin/stockbot/internal/shopping"
 )
 
-// TestW3FillWritesListUpdated — T18 alternate + full fill writes list_updated.
-func TestW3FillWritesListUpdated(t *testing.T) {
+// TestReplanFillWritesListUpdated — T18 alternate + full fill writes list_updated.
+func TestReplanFillWritesListUpdated(t *testing.T) {
 	deps := newTestStore(t)
 	scope := scopeOf(t, deps.db)
 	ctx := context.Background()
-	itemID := createTestItem(t, deps, ctx, "prod-fill-w3", "Fill W3")
+	itemID := createTestItem(t, deps, ctx, "prod-fill-w3", "Fill list replan")
 	line := shopping.PlannedLine{ItemID: itemID, Quantity: 1}
 	if err := deps.shopping.SavePlannedLinesWithChanges(ctx, scope, []shopping.PlannedLine{line}, nil,
 		shopping.CauseListUpdated, nil, 0, time.Now().UTC()); err != nil {
@@ -58,8 +58,8 @@ func TestScopedSaveGroupLine(t *testing.T) {
 	}
 }
 
-// TestW3PutAwayDeletesUnpurchasedAutoRow — put_away with buy 0 removes open auto rows.
-func TestW3PutAwayDeletesUnpurchasedAutoRow(t *testing.T) {
+// TestReplanPutAwayDeletesUnpurchasedAutoRow — put_away with buy 0 removes open auto rows.
+func TestReplanPutAwayDeletesUnpurchasedAutoRow(t *testing.T) {
 	deps := newTestStore(t)
 	scope := scopeOf(t, deps.db)
 	ctx := context.Background()
@@ -90,8 +90,8 @@ func TestW3PutAwayDeletesUnpurchasedAutoRow(t *testing.T) {
 	}
 }
 
-// TestW3PutAwayScopedSaveBumpsListVersionExact — put_away scoped save bumps list version by exactly one.
-func TestW3PutAwayScopedSaveBumpsListVersionExact(t *testing.T) {
+// TestReplanPutAwayScopedSaveBumpsListVersionExact — put_away scoped save bumps list version by exactly one.
+func TestReplanPutAwayScopedSaveBumpsListVersionExact(t *testing.T) {
 	deps := newTestStore(t)
 	scope := scopeOf(t, deps.db)
 	ctx := context.Background()
@@ -125,8 +125,8 @@ func TestW3PutAwayScopedSaveBumpsListVersionExact(t *testing.T) {
 	}
 }
 
-// TestW3ScopedSaveChangeBesidePurchased — open auto beside finished purchased: added then taken_off.
-func TestW3ScopedSaveChangeBesidePurchased(t *testing.T) {
+// TestReplanScopedSaveChangeBesidePurchased — open auto beside finished purchased: added then taken_off.
+func TestReplanScopedSaveChangeBesidePurchased(t *testing.T) {
 	deps := newTestStore(t)
 	scope := scopeOf(t, deps.db)
 	ctx := context.Background()

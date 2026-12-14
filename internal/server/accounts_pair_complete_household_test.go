@@ -11,16 +11,16 @@ import (
 	"github.com/Rhionin/stockbot/internal/auth"
 )
 
-func TestStage1PairCompleteReturnsHouseholdName(t *testing.T) {
+func TestAccountsPairCompleteReturnsHouseholdName(t *testing.T) {
 	db := openMigratedDB(t, filepath.Join(t.TempDir(), "pair-name.db"))
 	setupDir := t.TempDir()
 	svc := auth.NewService(db, setupDir)
 	if err := svc.Boot(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	site := stage1Site(t)
-	handler, _ := setupOnDB(t, db, nil, WithStage1(svc, site))
-	c := &stage1Caller{t: t, h: handler}
+	site := accountsSite(t)
+	handler, _ := setupOnDB(t, db, nil, WithAccounts(svc, site))
+	c := &accountsCaller{t: t, h: handler}
 
 	code, err := auth.ReadSetupCode(setupDir)
 	if err != nil {
@@ -64,7 +64,7 @@ func TestStage1PairCompleteReturnsHouseholdName(t *testing.T) {
 	}
 }
 
-func TestStage1PairCompleteHouseholdNameTenantBoundary(t *testing.T) {
+func TestAccountsPairCompleteHouseholdNameTenantBoundary(t *testing.T) {
 	db := openMigratedDB(t, filepath.Join(t.TempDir(), "pair-tenant.db"))
 
 	const beforeName = "AAA Wrong Before"
@@ -85,9 +85,9 @@ func TestStage1PairCompleteHouseholdNameTenantBoundary(t *testing.T) {
 	if err := svc.Boot(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	site := stage1Site(t)
-	handler, _ := setupOnDB(t, db, nil, WithStage1(svc, site))
-	c := &stage1Caller{t: t, h: handler}
+	site := accountsSite(t)
+	handler, _ := setupOnDB(t, db, nil, WithAccounts(svc, site))
+	c := &accountsCaller{t: t, h: handler}
 
 	code, err := auth.ReadSetupCode(setupDir)
 	if err != nil {

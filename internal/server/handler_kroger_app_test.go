@@ -25,12 +25,12 @@ func krogerTestTokenTransport() http.RoundTripper {
 	})
 }
 
-func setupKrogerAppOperator(t *testing.T, extra ...Option) (*stage1Caller, *sql.DB, string, *kroger.Adapter) {
+func setupKrogerAppOperator(t *testing.T, extra ...Option) (*accountsCaller, *sql.DB, string, *kroger.Adapter) {
 	t.Helper()
 	setupDir := t.TempDir()
 	db := openMigratedDB(t, filepath.Join(t.TempDir(), "kroger-app.db"))
 	svc := auth.NewService(db, setupDir)
-	site := stage1Site(t)
+	site := accountsSite(t)
 	registry := cart.NewRegistry()
 	adapter, err := kroger.New("env-client", "env-secret", site.AbsoluteURL("/api/providers/kroger/callback"), "PICKUP")
 	if err != nil {
@@ -41,7 +41,7 @@ func setupKrogerAppOperator(t *testing.T, extra ...Option) (*stage1Caller, *sql.
 		t.Fatal(err)
 	}
 	opts := []Option{
-		WithStage1(svc, site),
+		WithAccounts(svc, site),
 		WithCartRegistry(registry, cart.NewLedger(db)),
 		WithProviderEnv(ProviderEnv{
 			ClientID: "env-client", ClientSecret: "env-secret",
@@ -50,7 +50,7 @@ func setupKrogerAppOperator(t *testing.T, extra ...Option) (*stage1Caller, *sql.
 	}
 	opts = append(opts, extra...)
 	handler, _ := setupOnDB(t, db, nil, opts...)
-	caller := &stage1Caller{t: t, h: handler}
+	caller := &accountsCaller{t: t, h: handler}
 	if rec := caller.call(http.MethodGet, "/setup", nil, app.EntryPublic, nil); rec.Code != http.StatusOK {
 		t.Fatalf("setup page %d", rec.Code)
 	}
@@ -104,17 +104,17 @@ func TestKrogerAppDisabledContract(t *testing.T) {
 	setupDir := t.TempDir()
 	db := openMigratedDB(t, filepath.Join(t.TempDir(), "kroger-disabled.db"))
 	svc := auth.NewService(db, setupDir)
-	site := stage1Site(t)
+	site := accountsSite(t)
 	registry := cart.NewRegistry()
 	if err := registry.Register(kroger.NewUnconfigured()); err != nil {
 		t.Fatal(err)
 	}
 	handler, _ := setupOnDB(t, db, nil,
-		WithStage1(svc, site),
+		WithAccounts(svc, site),
 		WithCartRegistry(registry, cart.NewLedger(db)),
 		WithProviderEnv(ProviderEnv{Disabled: true}),
 	)
-	caller := &stage1Caller{t: t, h: handler}
+	caller := &accountsCaller{t: t, h: handler}
 	if rec := caller.call(http.MethodGet, "/setup", nil, app.EntryPublic, nil); rec.Code != http.StatusOK {
 		t.Fatal(rec.Code)
 	}
@@ -158,9 +158,9 @@ func TestKrogerAppGetForeignHouseholdWhenDisabledReturns404(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	site := stage1Site(t)
-	handler, _ := setupOnDB(t, db, nil, WithStage1(svc, site))
-	setup := stage1Do(handler, http.MethodPost, "/setup", "", map[string]string{
+	site := accountsSite(t)
+	handler, _ := setupOnDB(t, db, nil, WithAccounts(svc, site))
+	setup := accountsDo(handler, http.MethodPost, "/setup", "", map[string]string{
 		"setupCode": code, "name": "Op", "email": "op@test", "password": "correct horse",
 	}, app.EntryPublic, "")
 	if setup.Code != http.StatusOK {

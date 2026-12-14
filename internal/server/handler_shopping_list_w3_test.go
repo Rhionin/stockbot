@@ -16,8 +16,8 @@ import (
 	"github.com/Rhionin/stockbot/internal/tenant"
 )
 
-// TestW3T25InvalidLineChangeEnumsRejected — T25: invalid effect/cause is rejected.
-func TestW3T25InvalidLineChangeEnumsRejected(t *testing.T) {
+// TestReplanT25InvalidLineChangeEnumsRejected — T25: invalid effect/cause is rejected.
+func TestReplanT25InvalidLineChangeEnumsRejected(t *testing.T) {
 	runHandlerTests(t, []handlerTestCase{{
 		name: "invalid effect rejected",
 		setup: func(env testEnv) {
@@ -46,12 +46,12 @@ func TestW3T25InvalidLineChangeEnumsRejected(t *testing.T) {
 	}})
 }
 
-// TestW3T21StatusEnvelopeKeys — T21: status=1 since changed + unchanged with cache headers.
-func TestW3T21StatusEnvelopeKeys(t *testing.T) {
+// TestReplanT21StatusEnvelopeKeys — T21: status=1 since changed + unchanged with cache headers.
+func TestReplanT21StatusEnvelopeKeys(t *testing.T) {
 	handler, env := setupTestWithDB(t)
 	scope := primaryScope(t, env.DB)
 	beginUsing(t, env.DB, time.Now())
-	mustW3SeedItem(t, env)
+	mustReplanSeedItem(t, env)
 	mustExecTest(t, env.DB, `UPDATE households SET trip_closed_at = '2026-01-15T10:00:00Z', trip_closed_cause = 'new_cart' WHERE id = ?`, scope.HouseholdID())
 	cursor, err := changes.Current(context.Background(), env.DB, scope.HouseholdID(), changes.ScopeList)
 	if err != nil {
@@ -129,15 +129,15 @@ func TestW3T21StatusEnvelopeKeys(t *testing.T) {
 	}
 }
 
-func mustW3SeedItem(t *testing.T, env testEnv) string {
+func mustReplanSeedItem(t *testing.T, env testEnv) string {
 	t.Helper()
 	const itemID = "item-w3-t21"
 	createItemViaStockIn(t, env.DB, env.ProductStore, "user-1", "prod-w3-t21", "T21", itemID)
 	return itemID
 }
 
-// TestW3T8GETDoesNotRewriteLineChanges — T8: two GETs do not append list_line_changes.
-func TestW3T8GETDoesNotRewriteLineChanges(t *testing.T) {
+// TestReplanT8GETDoesNotRewriteLineChanges — T8: two GETs do not append list_line_changes.
+func TestReplanT8GETDoesNotRewriteLineChanges(t *testing.T) {
 	handler, env := setupTestWithDB(t)
 	scope := primaryScope(t, env.DB)
 	mustExecTest(t, env.DB, `INSERT INTO list_line_changes (household_id, line_key, effect, cause, at, trip_seq) VALUES (?, 'item:item-571-marker', 'amount_up', 'taken_out', '2026-01-15T10:00:00Z', 0)`, scope.HouseholdID())
@@ -153,8 +153,8 @@ func TestW3T8GETDoesNotRewriteLineChanges(t *testing.T) {
 	}
 }
 
-// TestW3T24NeedsAttentionKeyPresent — T24: status=1 rows always include needsAttention.
-func TestW3T24NeedsAttentionKeyPresent(t *testing.T) {
+// TestReplanT24NeedsAttentionKeyPresent — T24: status=1 rows always include needsAttention.
+func TestReplanT24NeedsAttentionKeyPresent(t *testing.T) {
 	runHandlerTests(t, []handlerTestCase{{
 		name: "needsAttention key on status=1 items",
 		setup: func(env testEnv) {
@@ -184,8 +184,8 @@ func TestW3T24NeedsAttentionKeyPresent(t *testing.T) {
 	}})
 }
 
-// TestW3T31ScanCommitEnqueuesCoalescer — T31: commit does not run Plan before HTTP returns.
-func TestW3T31ScanCommitEnqueuesCoalescer(t *testing.T) {
+// TestReplanT31ScanCommitEnqueuesCoalescer — T31: commit does not run Plan before HTTP returns.
+func TestReplanT31ScanCommitEnqueuesCoalescer(t *testing.T) {
 	planDuringCommit := false
 	db := setupTestDB(t)
 	coalescer := shopping.NewListCoalescer(db, db, func(context.Context, tenant.Scope, time.Time) ([]shopping.PlannedLine, []shopping.ShelfMember, error) {
@@ -194,7 +194,7 @@ func TestW3T31ScanCommitEnqueuesCoalescer(t *testing.T) {
 	}, shopping.NewStore(db))
 	coalescer.SetDebounce(time.Hour)
 	handler, env := setupOnDB(t, db, nil, WithListCoalescer(coalescer))
-	createItemViaStockIn(t, env.DB, env.ProductStore, "user-1", "prod-571-31", "W3 31", "item-571-31")
+	createItemViaStockIn(t, env.DB, env.ProductStore, "user-1", "prod-571-31", "list replan 31", "item-571-31")
 	if err := env.ProductStore.UpsertBarcodeMapping(context.Background(), "571310000031", "prod-571-31", "global", ""); err != nil {
 		t.Fatal(err)
 	}
@@ -216,10 +216,10 @@ func TestW3T31ScanCommitEnqueuesCoalescer(t *testing.T) {
 	}
 }
 
-// TestW3T32GETDoesNotEnqueueCoalescer — T32: read routes do not enqueue.
-func TestW3T32GETDoesNotEnqueueCoalescer(t *testing.T) {
+// TestReplanT32GETDoesNotEnqueueCoalescer — T32: read routes do not enqueue.
+func TestReplanT32GETDoesNotEnqueueCoalescer(t *testing.T) {
 	db := setupTestDB(t)
-	coalescer := shopping.NewListCoalescer(db, db, emptyW3Plan(db), shopping.NewStore(db))
+	coalescer := shopping.NewListCoalescer(db, db, emptyReplanPlan(db), shopping.NewStore(db))
 	handler, _ := setupOnDB(t, db, nil, WithListCoalescer(coalescer))
 	before := coalescer.EnqueueCallCount.Load()
 	executeExchange(t, handler, httpExchange{method: http.MethodGet, path: "/api/shopping-list", expectedStatus: http.StatusOK})
@@ -229,10 +229,10 @@ func TestW3T32GETDoesNotEnqueueCoalescer(t *testing.T) {
 	}
 }
 
-// TestW3T20ListStaleOnDrainTimeout — T20: drain timeout → 200 listStale; summary matches list qty.
-func TestW3T20ListStaleOnDrainTimeout(t *testing.T) {
+// TestReplanT20ListStaleOnDrainTimeout — T20: drain timeout → 200 listStale; summary matches list qty.
+func TestReplanT20ListStaleOnDrainTimeout(t *testing.T) {
 	db := setupTestDB(t)
-	coalescer := shopping.NewListCoalescer(db, db, emptyW3Plan(db), shopping.NewStore(db))
+	coalescer := shopping.NewListCoalescer(db, db, emptyReplanPlan(db), shopping.NewStore(db))
 	coalescer.DrainGate = func() { time.Sleep(500 * time.Millisecond) }
 	coalescer.SetDebounce(time.Millisecond)
 	handler, env := setupOnDB(t, db, nil, WithListCoalescer(coalescer))
@@ -298,8 +298,8 @@ func TestW3T20ListStaleOnDrainTimeout(t *testing.T) {
 	}
 }
 
-// TestW3T9ParallelGETNoDeadlock — T9: parallel GETs complete.
-func TestW3T9ParallelGETNoDeadlock(t *testing.T) {
+// TestReplanT9ParallelGETNoDeadlock — T9: parallel GETs complete.
+func TestReplanT9ParallelGETNoDeadlock(t *testing.T) {
 	handler, env := setupTestWithDB(t)
 	beginUsing(t, env.DB, time.Now())
 	var wg sync.WaitGroup
@@ -319,7 +319,7 @@ func TestW3T9ParallelGETNoDeadlock(t *testing.T) {
 	}
 }
 
-func emptyW3Plan(db *sql.DB) shopping.PlanSnapshot {
+func emptyReplanPlan(db *sql.DB) shopping.PlanSnapshot {
 	_ = db
 	return func(context.Context, tenant.Scope, time.Time) ([]shopping.PlannedLine, []shopping.ShelfMember, error) {
 		return nil, nil, nil
