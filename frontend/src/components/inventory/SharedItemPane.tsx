@@ -27,10 +27,6 @@ export function SharedItemPane() {
     setActionError('');
   }
   const [suggestions, setSuggestions] = useState<GroupSuggestion[]>([]);
-  const refreshStanding = () => {
-    setStockRevision((value) => value + 1);
-    refresh();
-  };
   const refresh = () => {
     setRevision((current) => current + 1);
     window.dispatchEvent(new Event('stockbot:item-changed'));
