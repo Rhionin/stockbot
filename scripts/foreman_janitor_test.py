@@ -303,5 +303,35 @@ class RunNameContractTest(unittest.TestCase):
             self.assertFalse(j.run_belongs({"display_title": name}, 4, "Some issue"), name)
 
 
+
+class AgentWorkflowContractTest(unittest.TestCase):
+    """The agent workflows must let the janitor's dispatches through and let agents wait for CI."""
+
+    def test_every_dispatched_workflow_allows_the_janitor(self):
+        root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".github", "workflows")
+        for workflow in (j.BUILD_WORKFLOW, j.REVIEW_WORKFLOW):
+            with open(os.path.join(root, workflow), encoding="utf-8") as f:
+                lists = re.findall(r'^\s*allowed_bots:\s*"([^"]*)"', f.read(), re.M)
+            self.assertTrue(lists, f"{workflow} has no allowed_bots")
+            for allowed in lists:
+                bots = [b.strip().lower().removesuffix("[bot]") for b in allowed.split(",")]
+                self.assertIn("github-actions", bots, f"{workflow} would refuse the janitor's dispatch")
+
+    def test_agents_wait_for_ci_without_waiting_on_themselves(self):
+        import json
+        import yaml
+
+        root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".github", "workflows")
+        for workflow, job_id in ((j.BUILD_WORKFLOW, "build"), (j.REVIEW_WORKFLOW, "foreman-review")):
+            with open(os.path.join(root, workflow), encoding="utf-8") as f:
+                job = yaml.safe_load(f)["jobs"][job_id]
+            agent = next(s for s in job["steps"] if "claude-code-action" in s.get("uses", ""))
+            env = json.loads(agent["with"]["settings"])["env"]
+            ignored = [n.strip() for n in env["STOCKBOT_CHECKS_IGNORE"].split(",")]
+            self.assertIn(job["name"], ignored, f"{workflow}: the agent would wait on its own check")
+            self.assertGreaterEqual(int(env["BASH_MAX_TIMEOUT_MS"]), 60 * 60 * 1000,
+                                    f"{workflow}: a CI wait would be cut short")
+
+
 if __name__ == "__main__":
     unittest.main()
