@@ -81,13 +81,13 @@ const (
 )
 
 func attentionForKey(doc map[string]any, lineKey string) map[string]any {
-	for _, row := range statusItems686(doc) {
+	for _, row := range statusItems(doc) {
 		if row["lineKey"] == lineKey {
 			na, _ := row["needsAttention"].(map[string]any)
 			return na
 		}
 	}
-	for _, row := range statusOffList686(doc) {
+	for _, row := range statusOffList(doc) {
 		if row["id"] == lineKey {
 			na, _ := row["needsAttention"].(map[string]any)
 			return na
@@ -141,8 +141,8 @@ func TestStatusAttentionConnectionFact(t *testing.T) {
 				if na != nil {
 					t.Fatalf("connected household flagged %#v", na)
 				}
-				if len(statusAttentionGroups686(doc)) != 0 {
-					t.Fatalf("groups %#v", statusAttentionGroups686(doc))
+				if len(statusAttentionGroups(doc)) != 0 {
+					t.Fatalf("groups %#v", statusAttentionGroups(doc))
 				}
 				return
 			}
@@ -150,7 +150,7 @@ func TestStatusAttentionConnectionFact(t *testing.T) {
 				t.Fatalf("needsAttention %#v want %s", na, tc.want)
 			}
 			assertConnectFix(t, na, true)
-			groups := statusAttentionGroups686(doc)
+			groups := statusAttentionGroups(doc)
 			if len(groups) != 1 || groups[0]["reason"] != tc.want {
 				t.Fatalf("groups %#v", groups)
 			}
@@ -214,8 +214,8 @@ func TestStatusAttentionConnectionExemptAndNotShort(t *testing.T) {
 		if na := attentionForKey(doc, key); na != nil {
 			t.Fatalf("exempt line flagged %#v", na)
 		}
-		if len(statusAttentionGroups686(doc)) != 0 {
-			t.Fatalf("groups %#v", statusAttentionGroups686(doc))
+		if len(statusAttentionGroups(doc)) != 0 {
+			t.Fatalf("groups %#v", statusAttentionGroups(doc))
 		}
 	})
 	t.Run("not_short", func(t *testing.T) {
@@ -244,8 +244,8 @@ func TestStatusAttentionConnectionStoreDisabled(t *testing.T) {
 			if len(got) != 1 || got["providerId"] != "kroger" {
 				t.Fatalf("%s storeDisabled %#v", path, doc["storeDisabled"])
 			}
-			if len(statusAttentionGroups686(doc)) != 0 {
-				t.Fatalf("%s groups %#v", path, statusAttentionGroups686(doc))
+			if len(statusAttentionGroups(doc)) != 0 {
+				t.Fatalf("%s groups %#v", path, statusAttentionGroups(doc))
 			}
 		}
 		doc := e.get(e.owner, connStatusPath)

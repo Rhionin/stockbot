@@ -18,21 +18,209 @@ import (
 	"github.com/Rhionin/stockbot/internal/tenant"
 )
 
-const h686Provider = "kroger"
+func assertEmittableWireReason(reason string) bool {
+	switch reason {
+	case "no_barcode", "no_store_match", "send_unsure", "send_failed", "not_planned":
+		return true
+	}
+	return false
+}
 
-var reservedAttentionReasons686 = []string{"probable_miss", "attention"}
+func TestStatusAttentionStoredReasonCatchAll(t *testing.T) {
+	handler, env := setupTestWithDB(t)
+	registerProductionShapeKroger(env)
+	scope := primaryScope(t, env.DB)
+	hid := scope.HouseholdID()
+	createItemViaStockIn(t, env.DB, env.ProductStore, "user-1", "prod-h3", "H3", "item-h3")
+	beginUsing(t, env.DB, time.Now())
+	exchangeJSON(t, handler, http.MethodPut, "/api/restock/items/item-h3", `{"kind":"amount","value":2}`, http.StatusOK)
+	exchangeJSON(t, handler, http.MethodPost, "/api/shopping-list/fill", ``, http.StatusOK)
+	lineKey := shopping.ItemLineKey("item-h3")
+	cases := []struct {
+		status, reason string
+		wantAttn       bool
+		wantReason     string
+		wantDetail     bool
+	}{
+		{"failed", "", true, "send_failed", false},
+		{"failed", "zz_future_code", true, "send_failed", false},
+		{"failed", "no_upc", true, "send_failed", false},
+		{"unknown", "", true, "send_unsure", false},
+		{"unknown", "zz_future_code", true, "send_unsure", false},
+		{"skipped", "", false, "", false},
+		{"skipped", "api_error", false, "", false},
+		{"skipped", "zz_future_code", false, "", false},
+		{"sent", "zz_future_code", false, "", false},
+		{"bogus_status", "api_error", false, "", false},
+	}
+	insertResult := func(tc struct {
+		status, reason string
+		wantAttn       bool
+		wantReason     string
+		wantDetail     bool
+	}) {
+		mustExecTest(t, env.DB, `DELETE FROM cart_line_results WHERE household_id = ? AND item_id = 'item-h3'`, hid)
+		if tc.reason == "" {
+			mustExecTest(t, env.DB, `INSERT INTO cart_line_results (household_id, provider_id, item_id, status, reason, quantity, attempted_at)
+				VALUES (?, 'kroger', 'item-h3', ?, NULL, 1, datetime('now'))`, hid, tc.status)
+			return
+		}
+		mustExecTest(t, env.DB, `INSERT INTO cart_line_results (household_id, provider_id, item_id, status, reason, quantity, attempted_at)
+			VALUES (?, 'kroger', 'item-h3', ?, ?, 1, datetime('now'))`, hid, tc.status, tc.reason)
+	}
+	for _, tc := range cases {
+		t.Run(tc.status+"/"+tc.reason, func(t *testing.T) {
+			insertResult(tc)
+			body := exchangeJSON(t, handler, http.MethodGet, "/api/shopping-list?status=1&provider=kroger", "", http.StatusOK)
+			var doc map[string]any
+			if err := json.Unmarshal(body, &doc); err != nil {
+				t.Fatal(err)
+			}
+			var na map[string]any
+			for _, row := range doc["items"].([]any) {
+				m := row.(map[string]any)
+				if m["lineKey"] == lineKey {
+					if v, ok := m["needsAttention"]; ok && v != nil {
+						na = v.(map[string]any)
+					}
+				}
+			}
+			if tc.wantAttn && na == nil {
+				t.Fatal("expected needsAttention")
+			}
+			if !tc.wantAttn && na != nil {
+				t.Fatalf("unexpected needsAttention %#v", na)
+			}
+			if na != nil {
+				if na["reason"] != tc.wantReason {
+					t.Fatalf("reason %#v", na["reason"])
+				}
+				_, hasDetail := na["detail"]
+				if tc.wantDetail != hasDetail {
+					t.Fatalf("detail presence %v want %v", hasDetail, tc.wantDetail)
+				}
+				rsn, _ := na["reason"].(string)
+				if !assertEmittableWireReason(rsn) {
+					t.Fatalf("reason %q not emittable", rsn)
+				}
+				if tc.reason != "" && (rsn == tc.reason) {
+					t.Fatal("stored reason must not appear on wire reason")
+				}
+				if others, ok := na["others"].([]any); ok {
+					for _, o := range others {
+						os, _ := o.(string)
+						if !assertEmittableWireReason(os) {
+							t.Fatalf("other %q not emittable", os)
+						}
+						if tc.reason != "" && os == tc.reason {
+							t.Fatal("stored reason must not appear on wire others")
+						}
+					}
+				}
+			}
+		})
+	}
+}
+
+// When DISABLE_KROGER is set, sending is off but the household's target provider
+// stays resolved for read paths; prior send problems still surface (spec §D.1; not §6.1).
+func TestStatusAttentionSendFailedWhenKrogerDisabled(t *testing.T) {
+	handler, env := setupTestWithContributor(t, nil, WithProviderEnv(ProviderEnv{Disabled: true}))
+	registerProductionShapeKroger(env)
+	scope := primaryScope(t, env.DB)
+	hid := scope.HouseholdID()
+	createItemViaStockIn(t, env.DB, env.ProductStore, "user-1", "prod-h2d", "H2D", "item-h2d")
+	beginUsing(t, env.DB, time.Now())
+	exchangeJSON(t, handler, http.MethodPut, "/api/restock/items/item-h2d", `{"kind":"amount","value":2}`, http.StatusOK)
+	exchangeJSON(t, handler, http.MethodPost, "/api/shopping-list/fill", ``, http.StatusOK)
+	lineKey := shopping.ItemLineKey("item-h2d")
+	mustExecTest(t, env.DB, `INSERT INTO cart_line_results (household_id, provider_id, item_id, status, reason, quantity, attempted_at)
+		VALUES (?, 'kroger', 'item-h2d', 'failed', NULL, 1, datetime('now'))`, hid)
+	body := exchangeJSON(t, handler, http.MethodGet, "/api/shopping-list?status=1", "", http.StatusOK)
+	var doc map[string]any
+	if err := json.Unmarshal(body, &doc); err != nil {
+		t.Fatal(err)
+	}
+	var na map[string]any
+	for _, row := range doc["items"].([]any) {
+		m := row.(map[string]any)
+		if m["lineKey"] == lineKey {
+			if v, ok := m["needsAttention"]; ok && v != nil {
+				na = v.(map[string]any)
+			}
+		}
+	}
+	if na == nil {
+		t.Fatal("expected send_failed needsAttention with DISABLE_KROGER")
+	}
+	if na["reason"] != "send_failed" {
+		t.Fatalf("reason %#v", na["reason"])
+	}
+}
+
+func TestStatusEntryHasNameAndNeedsAttentionKey(t *testing.T) {
+	handler, env := setupTestWithDB(t)
+	createItemViaStockIn(t, env.DB, env.ProductStore, "user-1", "prod-h5", "Renamed", "item-h5")
+	beginUsing(t, env.DB, time.Now())
+	mustExecTest(t, env.DB, `INSERT INTO household_product_overrides (household_id, product_id, display_name, updated_at) VALUES (?, 'prod-h5', 'House Name', datetime('now'))`,
+		primaryScope(t, env.DB).HouseholdID())
+	exchangeJSON(t, handler, http.MethodPut, "/api/restock/items/item-h5", `{"kind":"amount","value":2}`, http.StatusOK)
+	exchangeJSON(t, handler, http.MethodPost, "/api/shopping-list/fill", ``, http.StatusOK)
+	body := exchangeJSON(t, handler, http.MethodGet, "/api/shopping-list?status=1", "", http.StatusOK)
+	var doc struct {
+		Items []map[string]any `json:"items"`
+	}
+	if err := json.Unmarshal(body, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if len(doc.Items) == 0 {
+		t.Fatal("no items")
+	}
+	if _, ok := doc.Items[0]["name"]; !ok {
+		t.Fatal("status item missing name")
+	}
+	if doc.Items[0]["name"] != "House Name" {
+		t.Fatalf("name %#v", doc.Items[0]["name"])
+	}
+	if _, ok := doc.Items[0]["needsAttention"]; !ok {
+		t.Fatal("missing needsAttention key")
+	}
+	defaultBody := exchangeJSON(t, handler, http.MethodGet, "/api/shopping-list", "", http.StatusOK)
+	var defaultRows []map[string]any
+	if err := json.Unmarshal(defaultBody, &defaultRows); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := defaultRows[0]["name"]; ok {
+		t.Fatal("default GET must not include name")
+	}
+}
+
+func containsLiteral(s, lit string) bool {
+	return len(s) >= len(lit) && (func() bool {
+		for i := 0; i+len(lit) <= len(s); i++ {
+			if s[i:i+len(lit)] == lit {
+				return true
+			}
+		}
+		return false
+	})()
+}
+
+const attentionTestProvider = "kroger"
+
+var reservedAttentionReasons = []string{"probable_miss", "attention"}
 
 func assertNoReservedReasons(t *testing.T, body map[string]any) {
 	t.Helper()
 	check := func(where, reason string) {
 		t.Helper()
-		for _, r := range reservedAttentionReasons686 {
+		for _, r := range reservedAttentionReasons {
 			if reason == r {
 				t.Fatalf("%s has reserved reason %q", where, reason)
 			}
 		}
 	}
-	for _, row := range statusItems686(body) {
+	for _, row := range statusItems(body) {
 		lk, _ := row["lineKey"].(string)
 		if na, ok := row["needsAttention"].(map[string]any); ok && na != nil {
 			r, _ := na["reason"].(string)
@@ -42,7 +230,7 @@ func assertNoReservedReasons(t *testing.T, body map[string]any) {
 			}
 		}
 	}
-	for _, row := range statusOffList686(body) {
+	for _, row := range statusOffList(body) {
 		id, _ := row["id"].(string)
 		if na, ok := row["needsAttention"].(map[string]any); ok && na != nil {
 			r, _ := na["reason"].(string)
@@ -52,13 +240,13 @@ func assertNoReservedReasons(t *testing.T, body map[string]any) {
 			}
 		}
 	}
-	for i, g := range statusAttentionGroups686(body) {
+	for i, g := range statusAttentionGroups(body) {
 		r, _ := g["reason"].(string)
 		check(fmt.Sprintf("attentionGroups[%d]", i), r)
 	}
 }
 
-func statusGET686(t *testing.T, handler http.Handler, hid, provider string) map[string]any {
+func statusGET(t *testing.T, handler http.Handler, hid, provider string) map[string]any {
 	t.Helper()
 	path := "/api/shopping-list?status=1"
 	if provider != "" {
@@ -72,7 +260,7 @@ func statusGET686(t *testing.T, handler http.Handler, hid, provider string) map[
 	return doc
 }
 
-func statusItems686(doc map[string]any) []map[string]any {
+func statusItems(doc map[string]any) []map[string]any {
 	raw, _ := doc["items"].([]any)
 	out := make([]map[string]any, 0, len(raw))
 	for _, x := range raw {
@@ -81,7 +269,7 @@ func statusItems686(doc map[string]any) []map[string]any {
 	return out
 }
 
-func statusOffList686(doc map[string]any) []map[string]any {
+func statusOffList(doc map[string]any) []map[string]any {
 	raw, _ := doc["offList"].([]any)
 	out := make([]map[string]any, 0, len(raw))
 	for _, x := range raw {
@@ -90,7 +278,7 @@ func statusOffList686(doc map[string]any) []map[string]any {
 	return out
 }
 
-func statusAttentionGroups686(doc map[string]any) []map[string]any {
+func statusAttentionGroups(doc map[string]any) []map[string]any {
 	raw, _ := doc["attentionGroups"].([]any)
 	if raw == nil {
 		return nil
@@ -102,14 +290,14 @@ func statusAttentionGroups686(doc map[string]any) []map[string]any {
 	return out
 }
 
-func findAttention686(t *testing.T, doc map[string]any, ok func(map[string]any) bool) map[string]any {
+func findAttention(t *testing.T, doc map[string]any, ok func(map[string]any) bool) map[string]any {
 	t.Helper()
-	for _, row := range statusItems686(doc) {
+	for _, row := range statusItems(doc) {
 		if na, yes := row["needsAttention"].(map[string]any); yes && na != nil && ok(na) {
 			return na
 		}
 	}
-	for _, row := range statusOffList686(doc) {
+	for _, row := range statusOffList(doc) {
 		if na, yes := row["needsAttention"].(map[string]any); yes && na != nil && ok(na) {
 			return na
 		}
@@ -117,16 +305,16 @@ func findAttention686(t *testing.T, doc map[string]any, ok func(map[string]any) 
 	return nil
 }
 
-func naForLine686(t *testing.T, doc map[string]any, lineKey string) map[string]any {
+func needsAttentionForLine(t *testing.T, doc map[string]any, lineKey string) map[string]any {
 	t.Helper()
-	for _, row := range statusItems686(doc) {
+	for _, row := range statusItems(doc) {
 		if row["lineKey"] == lineKey {
 			if na, ok := row["needsAttention"].(map[string]any); ok && na != nil {
 				return na
 			}
 		}
 	}
-	for _, row := range statusOffList686(doc) {
+	for _, row := range statusOffList(doc) {
 		if row["id"] == lineKey {
 			if na, ok := row["needsAttention"].(map[string]any); ok && na != nil {
 				return na
@@ -145,7 +333,7 @@ func seedCartLineResultAt(t *testing.T, env testEnv, hid, providerID, itemID, st
 		VALUES (?, ?, ?, ?, ?, 1, ?)`, hid, providerID, itemID, status, reason, attemptedAt)
 }
 
-func shortItemBaseline686(t *testing.T, handler http.Handler, env testEnv, itemID, prodID, prodName string) (tenant.Scope, string) {
+func shortItemBaseline(t *testing.T, handler http.Handler, env testEnv, itemID, prodID, prodName string) (tenant.Scope, string) {
 	t.Helper()
 	scope := primaryScope(t, env.DB)
 	createItemViaStockIn(t, env.DB, env.ProductStore, "user-1", prodID, prodName, itemID)
@@ -179,18 +367,18 @@ func TestStatusAttentionSendKeyGroup(t *testing.T) {
 	mustExecTest(t, env.DB, `UPDATE shopping_list_items SET group_id = ? WHERE household_id = ? AND item_id = ?`,
 		groupID, hid, itemA)
 	seedCartLineFailedSend(t, env.DB, hid, itemA, "api_error")
-	doc := statusGET686(t, handler, hid, h686Provider)
-	na := naForLine686(t, doc, groupKey)
+	doc := statusGET(t, handler, hid, attentionTestProvider)
+	na := needsAttentionForLine(t, doc, groupKey)
 	if na["reason"] != "send_failed" || na["detail"] != "api_error" {
 		t.Fatalf("group needsAttention %#v", na)
 	}
 	itemKey := shopping.ItemLineKey(itemA)
-	for _, row := range statusItems686(doc) {
+	for _, row := range statusItems(doc) {
 		if row["lineKey"] == itemKey {
 			t.Fatalf("item line must not appear in items when grouped: %#v", row)
 		}
 	}
-	for _, row := range statusOffList686(doc) {
+	for _, row := range statusOffList(doc) {
 		if row["id"] == itemKey {
 			t.Fatalf("item line must not appear in offList when grouped")
 		}
@@ -202,10 +390,10 @@ func TestStatusAttentionSendKeyGroup(t *testing.T) {
 func TestStatusAttentionSendKeyItem(t *testing.T) {
 	handler, env := setupTestWithDB(t)
 	registerProductionShapeKroger(env)
-	scope, lineKey := shortItemBaseline686(t, handler, env, "item-h686-h2", "prod-h686-h2", "H2 Solo")
+	scope, lineKey := shortItemBaseline(t, handler, env, "item-h686-h2", "prod-h686-h2", "H2 Solo")
 	seedCartLineFailedSend(t, env.DB, scope.HouseholdID(), "item-h686-h2", "batch_rejected")
-	doc := statusGET686(t, handler, scope.HouseholdID(), h686Provider)
-	na := naForLine686(t, doc, lineKey)
+	doc := statusGET(t, handler, scope.HouseholdID(), attentionTestProvider)
+	na := needsAttentionForLine(t, doc, lineKey)
 	if na["reason"] != "send_failed" || na["detail"] != "batch_rejected" {
 		t.Fatalf("item needsAttention %#v", na)
 	}
@@ -216,18 +404,18 @@ func TestStatusAttentionSendKeyItem(t *testing.T) {
 func TestStatusAttentionProviderFilter(t *testing.T) {
 	handler, env := setupTestWithDB(t)
 	registerProductionShapeKroger(env)
-	scope, lineKey := shortItemBaseline686(t, handler, env, "item-h686-h2b", "prod-h686-h2b", "H2B")
+	scope, lineKey := shortItemBaseline(t, handler, env, "item-h686-h2b", "prod-h686-h2b", "H2B")
 	hid := scope.HouseholdID()
 	seedCartLineResultAt(t, env, hid, openProvider, "item-h686-h2b", "failed", "api_error", time.Now().UTC().Format(time.RFC3339))
-	doc := statusGET686(t, handler, hid, h686Provider)
-	for _, row := range statusItems686(doc) {
+	doc := statusGET(t, handler, hid, attentionTestProvider)
+	for _, row := range statusItems(doc) {
 		if row["lineKey"] == lineKey {
 			if row["needsAttention"] != nil {
 				t.Fatalf("other-provider failure must not flag kroger row %#v", row)
 			}
 		}
 	}
-	for _, g := range statusAttentionGroups686(doc) {
+	for _, g := range statusAttentionGroups(doc) {
 		for _, k := range g["rowKeys"].([]any) {
 			if k == lineKey {
 				t.Fatalf("attentionGroups must not list %q", lineKey)
@@ -240,23 +428,23 @@ func TestStatusAttentionProviderFilter(t *testing.T) {
 func TestStatusAttentionSendRetentionWallClock(t *testing.T) {
 	handler, env := setupTestWithDB(t)
 	registerProductionShapeKroger(env)
-	scope, lineKey := shortItemBaseline686(t, handler, env, "item-h686-h2c-in", "prod-h686-h2c-in", "H2C In")
+	scope, lineKey := shortItemBaseline(t, handler, env, "item-h686-h2c-in", "prod-h686-h2c-in", "H2C In")
 	hid := scope.HouseholdID()
 	now := time.Now().UTC()
 	inside := now.Add(-cart.SendResultRetention + time.Hour).Format(time.RFC3339)
 	outside := now.Add(-cart.SendResultRetention - time.Hour).Format(time.RFC3339)
-	seedCartLineResultAt(t, env, hid, h686Provider, "item-h686-h2c-in", "failed", "api_error", inside)
-	doc := statusGET686(t, handler, hid, h686Provider)
-	if naForLine686(t, doc, lineKey)["reason"] != "send_failed" {
-		t.Fatalf("inside retention want send_failed got %#v", naForLine686(t, doc, lineKey))
+	seedCartLineResultAt(t, env, hid, attentionTestProvider, "item-h686-h2c-in", "failed", "api_error", inside)
+	doc := statusGET(t, handler, hid, attentionTestProvider)
+	if needsAttentionForLine(t, doc, lineKey)["reason"] != "send_failed" {
+		t.Fatalf("inside retention want send_failed got %#v", needsAttentionForLine(t, doc, lineKey))
 	}
 	const itemOut = "item-h686-h2c-out"
-	_, _ = shortItemBaseline686(t, handler, env, itemOut, "prod-h686-h2c-out", "H2C Out")
+	_, _ = shortItemBaseline(t, handler, env, itemOut, "prod-h686-h2c-out", "H2C Out")
 	outKey := shopping.ItemLineKey(itemOut)
 	mustExecTest(t, env.DB, `DELETE FROM cart_line_results WHERE household_id = ? AND item_id = ?`, hid, itemOut)
-	seedCartLineResultAt(t, env, hid, h686Provider, itemOut, "failed", "api_error", outside)
-	doc = statusGET686(t, handler, hid, h686Provider)
-	for _, row := range statusItems686(doc) {
+	seedCartLineResultAt(t, env, hid, attentionTestProvider, itemOut, "failed", "api_error", outside)
+	doc = statusGET(t, handler, hid, attentionTestProvider)
+	for _, row := range statusItems(doc) {
 		if row["lineKey"] == outKey {
 			if _, ok := row["needsAttention"]; !ok {
 				t.Fatal("needsAttention key must be present")
@@ -266,7 +454,7 @@ func TestStatusAttentionSendRetentionWallClock(t *testing.T) {
 			}
 		}
 	}
-	for _, g := range statusAttentionGroups686(doc) {
+	for _, g := range statusAttentionGroups(doc) {
 		for _, k := range g["rowKeys"].([]any) {
 			if k == outKey {
 				t.Fatalf("outside retention must not be in attentionGroups")
@@ -308,19 +496,19 @@ func TestStatusAttentionStoredReasonTable(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			handler, env := setupTestWithDB(t)
 			registerOnce(t, env)
-			scope, lineKey := shortItemBaseline686(t, handler, env, "item-h686-h3-"+tc.name, "prod-h686-h3-"+tc.name, tc.name)
+			scope, lineKey := shortItemBaseline(t, handler, env, "item-h686-h3-"+tc.name, "prod-h686-h3-"+tc.name, tc.name)
 			hid := scope.HouseholdID()
 			itemID := "item-h686-h3-" + tc.name
 			mustExecTest(t, env.DB, `DELETE FROM cart_line_results WHERE household_id = ? AND item_id = ?`, hid, itemID)
-			seedCartLineResultAt(t, env, hid, h686Provider, itemID, tc.status, tc.reason, time.Now().UTC().Format(time.RFC3339))
-			doc := statusGET686(t, handler, hid, h686Provider)
+			seedCartLineResultAt(t, env, hid, attentionTestProvider, itemID, tc.status, tc.reason, time.Now().UTC().Format(time.RFC3339))
+			doc := statusGET(t, handler, hid, attentionTestProvider)
 			if tc.wantNoAttention {
-				if na := naForLine686(t, doc, lineKey); na != nil {
+				if na := needsAttentionForLine(t, doc, lineKey); na != nil {
 					t.Fatalf("unexpected needsAttention %#v", na)
 				}
 				return
 			}
-			na := naForLine686(t, doc, lineKey)
+			na := needsAttentionForLine(t, doc, lineKey)
 			if na["reason"] != tc.wantReason {
 				t.Fatalf("reason %#v want %q", na["reason"], tc.wantReason)
 			}
@@ -357,15 +545,15 @@ func TestStatusAttentionOffListUnnamed(t *testing.T) {
 	mustExecTest(t, env.DB, `INSERT INTO shopping_list_items (id, household_id, user_id, item_id, quantity, source, created_at)
 		VALUES ('line-h686-h4', ?, ?, ?, 1, 'manual', datetime('now'))`, scope.HouseholdID(), scope.HouseholdID(), itemID)
 	seedCartLineFailedSend(t, env.DB, scope.HouseholdID(), itemID, "api_error")
-	doc := statusGET686(t, handler, scope.HouseholdID(), h686Provider)
+	doc := statusGET(t, handler, scope.HouseholdID(), attentionTestProvider)
 	var ghost map[string]any
-	for _, row := range statusItems686(doc) {
+	for _, row := range statusItems(doc) {
 		if row["lineKey"] == lineKey {
 			ghost = row
 		}
 	}
 	if ghost == nil {
-		for _, row := range statusOffList686(doc) {
+		for _, row := range statusOffList(doc) {
 			if row["id"] == lineKey {
 				ghost = row
 			}
@@ -381,7 +569,7 @@ func TestStatusAttentionOffListUnnamed(t *testing.T) {
 		t.Fatal("needsAttention required")
 	}
 	var groupCount int
-	for _, g := range statusAttentionGroups686(doc) {
+	for _, g := range statusAttentionGroups(doc) {
 		for _, k := range g["rowKeys"].([]any) {
 			if k == lineKey {
 				groupCount++
@@ -415,8 +603,8 @@ func TestStatusAttentionGroupName(t *testing.T) {
 	exchangeJSON(t, handler, http.MethodPut, "/api/groups/"+groupID+"/target", `{"kind":"items","value":3}`, http.StatusOK)
 	exchangeJSON(t, handler, http.MethodPost, "/api/shopping-list/fill", ``, http.StatusOK)
 	mustExecTest(t, env.DB, `UPDATE shopping_list_items SET group_id = ? WHERE household_id = ? AND item_id = ?`, groupID, hid, itemA)
-	doc := statusGET686(t, handler, hid, h686Provider)
-	for _, row := range statusItems686(doc) {
+	doc := statusGET(t, handler, hid, attentionTestProvider)
+	for _, row := range statusItems(doc) {
 		if row["lineKey"] == groupKey {
 			if row["name"] != groupName {
 				t.Fatalf("group name %#v want %q", row["name"], groupName)
@@ -431,13 +619,13 @@ func TestStatusAttentionGroupName(t *testing.T) {
 func TestStatusAttentionShape(t *testing.T) {
 	handler, env := setupTestWithDB(t)
 	registerProductionShapeKroger(env)
-	scope, cleanKey := shortItemBaseline686(t, handler, env, "item-h686-h6-clean", "prod-h686-h6-clean", "H6 Clean")
+	scope, cleanKey := shortItemBaseline(t, handler, env, "item-h686-h6-clean", "prod-h686-h6-clean", "H6 Clean")
 	flaggedItem := "item-h686-h6-flag"
-	_, flaggedKey := shortItemBaseline686(t, handler, env, flaggedItem, "prod-h686-h6-flag", "H6 Flag")
+	_, flaggedKey := shortItemBaseline(t, handler, env, flaggedItem, "prod-h686-h6-flag", "H6 Flag")
 	seedCartLineFailedSend(t, env.DB, scope.HouseholdID(), flaggedItem, "store_sign_in")
-	doc := statusGET686(t, handler, scope.HouseholdID(), h686Provider)
+	doc := statusGET(t, handler, scope.HouseholdID(), attentionTestProvider)
 	var cleanRow map[string]any
-	for _, row := range statusItems686(doc) {
+	for _, row := range statusItems(doc) {
 		if row["lineKey"] == cleanKey {
 			cleanRow = row
 		}
@@ -451,7 +639,7 @@ func TestStatusAttentionShape(t *testing.T) {
 	if cleanRow["needsAttention"] != nil {
 		t.Fatalf("unflagged needsAttention want null got %#v", cleanRow["needsAttention"])
 	}
-	na := naForLine686(t, doc, flaggedKey)
+	na := needsAttentionForLine(t, doc, flaggedKey)
 	others, _ := na["others"].([]any)
 	if others == nil {
 		t.Fatal("others must be non-null array")
@@ -512,7 +700,7 @@ func TestStatusAttentionLoaderFaults(t *testing.T) {
 		t.Run(fc.name, func(t *testing.T) {
 			restore := fc.install()
 			t.Cleanup(restore)
-			req := httptest.NewRequest(http.MethodGet, "/api/shopping-list?status=1&provider="+h686Provider, nil)
+			req := httptest.NewRequest(http.MethodGet, "/api/shopping-list?status=1&provider="+attentionTestProvider, nil)
 			req.Header.Set("X-Household-Id", hid)
 			rr := httptest.NewRecorder()
 			handler.ServeHTTP(rr, req)
@@ -558,8 +746,8 @@ func TestStatusAttentionNoProductPicked(t *testing.T) {
 	exchangeJSON(t, handler, http.MethodPut, "/api/restock/household", `{"kind":"months","value":3}`, http.StatusOK)
 	mustExecTest(t, env.DB, `DELETE FROM item_targets WHERE item_id IN (?, ?)`, itemA, "item-h686-h8-b")
 	exchangeJSON(t, handler, http.MethodPost, "/api/shopping-list/fill", ``, http.StatusOK)
-	doc := statusGET686(t, handler, hid, h686Provider)
-	na := findAttention686(t, doc, func(na map[string]any) bool {
+	doc := statusGET(t, handler, hid, attentionTestProvider)
+	na := findAttention(t, doc, func(na map[string]any) bool {
 		return na["reason"] == "not_planned" && na["detail"] == "no_product_picked"
 	})
 	if na == nil {
@@ -615,8 +803,8 @@ func TestSendStore502IsUnsure(t *testing.T) {
 	}
 	lineKey := shopping.ItemLineKey("item-h686-h9")
 	const exportProvider = "test-oauth2_authorization_code-server_push"
-	doc := statusGET686(t, handler, scope.HouseholdID(), exportProvider)
-	na := naForLine686(t, doc, lineKey)
+	doc := statusGET(t, handler, scope.HouseholdID(), exportProvider)
+	na := needsAttentionForLine(t, doc, lineKey)
 	if na["reason"] != "send_failed" || na["detail"] != "store_sign_in" {
 		t.Fatalf("send_failed/store_sign_in %#v", na)
 	}
@@ -647,17 +835,17 @@ func TestStatusAttentionSendKeyGroupViaPlan(t *testing.T) {
 	exchangeJSON(t, handler, http.MethodPost, "/api/shopping-list/fill", ``, http.StatusOK)
 	mustExecTest(t, env.DB, `UPDATE shopping_list_items SET group_id = ? WHERE household_id = ? AND item_id = ?`, groupID, hid, itemA)
 	seedCartLineFailedSend(t, env.DB, hid, itemB, "invalid_line")
-	doc := statusGET686(t, handler, hid, h686Provider)
-	na := naForLine686(t, doc, groupKey)
+	doc := statusGET(t, handler, hid, attentionTestProvider)
+	na := needsAttentionForLine(t, doc, groupKey)
 	if na["reason"] != "send_failed" {
 		t.Fatalf("group flag %#v", na)
 	}
-	for _, row := range statusItems686(doc) {
+	for _, row := range statusItems(doc) {
 		if row["lineKey"] == itemKey {
 			t.Fatalf("item row must not appear %#v", row)
 		}
 	}
-	for _, row := range statusOffList686(doc) {
+	for _, row := range statusOffList(doc) {
 		if row["id"] == itemKey {
 			t.Fatalf("item offList row must not appear")
 		}
@@ -683,8 +871,8 @@ func TestStatusAttentionSendKeyFallbackItem(t *testing.T) {
 		mustExecTest(t, env.DB, `INSERT INTO shopping_list_items (id, household_id, user_id, item_id, quantity, source, created_at)
 			VALUES ('line-h686-h11a', ?, ?, ?, 1, 'manual', datetime('now'))`, scope.HouseholdID(), scope.HouseholdID(), itemID)
 		seedCartLineFailedSend(t, env.DB, scope.HouseholdID(), itemID, "api_error")
-		doc := statusGET686(t, handler, scope.HouseholdID(), h686Provider)
-		na := naForLine686(t, doc, lineKey)
+		doc := statusGET(t, handler, scope.HouseholdID(), attentionTestProvider)
+		na := needsAttentionForLine(t, doc, lineKey)
 		if na["reason"] != "send_failed" {
 			t.Fatalf("offList item flag %#v", na)
 		}
@@ -706,18 +894,18 @@ func TestStatusAttentionSendKeyFallbackItem(t *testing.T) {
 		mustExecTest(t, env.DB, `INSERT INTO shopping_list_items (id, household_id, user_id, item_id, quantity, source, created_at)
 			VALUES ('line-h686-h11b', ?, ?, ?, 1, 'manual', datetime('now'))`, hid, hid, itemID)
 		seedCartLineFailedSend(t, env.DB, hid, itemID, "request_incomplete")
-		doc := statusGET686(t, handler, hid, h686Provider)
-		na := naForLine686(t, doc, lineKey)
+		doc := statusGET(t, handler, hid, attentionTestProvider)
+		na := needsAttentionForLine(t, doc, lineKey)
 		if na["reason"] != "send_failed" {
 			t.Fatalf("item flag %#v", na)
 		}
 		groupKey := shopping.GroupLineKey(groupID)
-		for _, row := range statusItems686(doc) {
+		for _, row := range statusItems(doc) {
 			if row["lineKey"] == groupKey && row["needsAttention"] != nil {
 				t.Fatalf("group line must not be flagged %#v", row)
 			}
 		}
-		for _, row := range statusOffList686(doc) {
+		for _, row := range statusOffList(doc) {
 			if row["id"] == groupKey && row["needsAttention"] != nil {
 				t.Fatalf("group offList must not be flagged")
 			}
@@ -740,13 +928,13 @@ func TestStatusAttentionSendKeyFallbackItem(t *testing.T) {
 		mustExecTest(t, env.DB, `INSERT INTO shopping_list_items (id, household_id, user_id, item_id, quantity, source, created_at)
 			VALUES ('line-h686-h11c', ?, ?, ?, 1, 'manual', datetime('now'))`, hid, hid, itemID)
 		seedCartLineFailedSend(t, env.DB, hid, itemID, "api_error")
-		doc := statusGET686(t, handler, hid, h686Provider)
-		na := naForLine686(t, doc, lineKey)
+		doc := statusGET(t, handler, hid, attentionTestProvider)
+		na := needsAttentionForLine(t, doc, lineKey)
 		if na["reason"] != "send_failed" {
 			t.Fatalf("manual staged item line %#v", na)
 		}
 		groupKey := shopping.GroupLineKey(groupID)
-		for _, row := range append(statusItems686(doc), statusOffList686(doc)...) {
+		for _, row := range append(statusItems(doc), statusOffList(doc)...) {
 			id, _ := row["lineKey"].(string)
 			if id == "" {
 				id, _ = row["id"].(string)
@@ -781,13 +969,13 @@ func TestStatusAttentionSendKeyFallbackItem(t *testing.T) {
 		if n != 0 {
 			t.Fatalf("fixture wants zero staged unpurchased qty for %s, got %d rows", itemID, n)
 		}
-		doc := statusGET686(t, handler, hid, h686Provider)
-		for _, row := range append(statusItems686(doc), statusOffList686(doc)...) {
+		doc := statusGET(t, handler, hid, attentionTestProvider)
+		for _, row := range append(statusItems(doc), statusOffList(doc)...) {
 			if row["lineKey"] == lineKey || row["id"] == lineKey {
 				t.Fatalf("a grouped member is never planned alone, so its send has no item line to flag %#v", row)
 			}
 		}
-		for _, ag := range statusAttentionGroups686(doc) {
+		for _, ag := range statusAttentionGroups(doc) {
 			rowKeys, _ := ag["rowKeys"].([]any)
 			for _, rk := range rowKeys {
 				if rk == groupKey {
@@ -795,7 +983,7 @@ func TestStatusAttentionSendKeyFallbackItem(t *testing.T) {
 				}
 			}
 		}
-		for _, row := range append(statusItems686(doc), statusOffList686(doc)...) {
+		for _, row := range append(statusItems(doc), statusOffList(doc)...) {
 			id, _ := row["lineKey"].(string)
 			if id == "" {
 				id, _ = row["id"].(string)
@@ -829,13 +1017,13 @@ func TestStatusAttentionSendKeyFallbackItem(t *testing.T) {
 		mustExecTest(t, env.DB, `INSERT INTO shopping_list_items (id, household_id, user_id, item_id, group_id, quantity, source, created_at)
 			VALUES (?, ?, ?, ?, ?, 1, 'manual', datetime('now'))`, lineY, hid, hid, itemY, groupID)
 		seedCartLineFailedSend(t, env.DB, hid, itemX, "api_error")
-		doc := statusGET686(t, handler, hid, h686Provider)
-		for _, ag := range statusAttentionGroups686(doc) {
+		doc := statusGET(t, handler, hid, attentionTestProvider)
+		for _, ag := range statusAttentionGroups(doc) {
 			if ag["reason"] == "send_failed" {
 				t.Fatalf("stale send on shelved member must not produce send_failed attentionGroups %#v", ag)
 			}
 		}
-		for _, row := range append(statusItems686(doc), statusOffList686(doc)...) {
+		for _, row := range append(statusItems(doc), statusOffList(doc)...) {
 			if row["needsAttention"] != nil {
 				id, _ := row["lineKey"].(string)
 				if id == "" {
@@ -845,7 +1033,7 @@ func TestStatusAttentionSendKeyFallbackItem(t *testing.T) {
 			}
 		}
 		var yFound bool
-		for _, row := range statusItems686(doc) {
+		for _, row := range statusItems(doc) {
 			if row["id"] == lineY {
 				yFound = true
 				if row["quantity"] != float64(1) {
@@ -886,12 +1074,12 @@ func TestStatusAttentionSendKeyFallbackItem(t *testing.T) {
 		exchangeJSON(t, handler, http.MethodPost, "/api/shopping-list/fill", ``, http.StatusOK)
 		mustExecTest(t, env.DB, `UPDATE shopping_list_items SET group_id = ? WHERE household_id = ? AND item_id = ?`, groupID, hid, itemA)
 		seedCartLineFailedSend(t, env.DB, hid, itemB, "api_error")
-		doc := statusGET686(t, handler, hid, h686Provider)
-		na := naForLine686(t, doc, groupKey)
+		doc := statusGET(t, handler, hid, attentionTestProvider)
+		na := needsAttentionForLine(t, doc, groupKey)
 		if na["reason"] != "send_failed" {
 			t.Fatalf("step 3 group line %#v", na)
 		}
-		for _, row := range append(statusItems686(doc), statusOffList686(doc)...) {
+		for _, row := range append(statusItems(doc), statusOffList(doc)...) {
 			id, _ := row["lineKey"].(string)
 			if id == "" {
 				id, _ = row["id"].(string)
@@ -938,14 +1126,14 @@ func TestStatusAttentionGroupDetailTieBreak(t *testing.T) {
 			exchangeJSON(t, handler, http.MethodPut, "/api/groups/"+groupID+"/target", `{"kind":"items","value":3}`, http.StatusOK)
 			exchangeJSON(t, handler, http.MethodPost, "/api/shopping-list/fill", ``, http.StatusOK)
 			mustExecTest(t, env.DB, `UPDATE shopping_list_items SET group_id = ? WHERE household_id = ? AND item_id = ?`, groupID, hid, itemA)
-			seedCartLineResultAt(t, env, hid, h686Provider, itemA, "failed", tc.aReason, tc.aAt)
-			seedCartLineResultAt(t, env, hid, h686Provider, itemB, "failed", tc.bReason, tc.bAt)
-			doc := statusGET686(t, handler, hid, h686Provider)
-			na := naForLine686(t, doc, groupKey)
+			seedCartLineResultAt(t, env, hid, attentionTestProvider, itemA, "failed", tc.aReason, tc.aAt)
+			seedCartLineResultAt(t, env, hid, attentionTestProvider, itemB, "failed", tc.bReason, tc.bAt)
+			doc := statusGET(t, handler, hid, attentionTestProvider)
+			na := needsAttentionForLine(t, doc, groupKey)
 			if na["detail"] != tc.wantDetail {
 				t.Fatalf("detail %#v want %q", na["detail"], tc.wantDetail)
 			}
-			groups := statusAttentionGroups686(doc)
+			groups := statusAttentionGroups(doc)
 			if len(groups) != 1 {
 				t.Fatalf("attentionGroups %#v", groups)
 			}
@@ -982,12 +1170,12 @@ func TestStatusAttentionReservedReasonsNotEmitted(t *testing.T) {
 	seedCartLineFailedSend(t, env.DB, hid, "item-h686-h13-recon", "reconnect_required")
 	sentAt := time.Now().UTC().Add(-2 * time.Hour).Format(time.RFC3339)
 	mustExecTest(t, env.DB, `DELETE FROM cart_line_results WHERE household_id = ? AND item_id = ?`, hid, "item-h686-h13-sent")
-	seedCartLineResultAt(t, env, hid, h686Provider, "item-h686-h13-sent", "sent", "", sentAt)
+	seedCartLineResultAt(t, env, hid, attentionTestProvider, "item-h686-h13-sent", "sent", "", sentAt)
 	mustExecTest(t, env.DB, `INSERT INTO stock_in_clusters (household_id, started_at, closed_at, product_count, k_used, trip_seq)
 		VALUES (?, '2026-01-01T00:00:00Z', ?, 1, 1, 1)`, hid, time.Now().UTC().Format(time.RFC3339))
-	doc := statusGET686(t, handler, hid, h686Provider)
+	doc := statusGET(t, handler, hid, attentionTestProvider)
 	assertNoReservedReasons(t, doc)
-	naRecon := naForLine686(t, doc, keyRecon)
+	naRecon := needsAttentionForLine(t, doc, keyRecon)
 	if naRecon["reason"] != "send_failed" || naRecon["detail"] != "reconnect_required" {
 		t.Fatalf("reconnect_required stored row %#v", naRecon)
 	}
@@ -1020,8 +1208,8 @@ func TestStatusAttentionSkipExpiryEdges(t *testing.T) {
 		hid, hid, itemTP, tripSeq+1)
 	seedCartLineFailedSend(t, env.DB, hid, itemT, "api_error")
 	seedCartLineFailedSend(t, env.DB, hid, itemTP, "api_error")
-	doc := statusGET686(t, handler, hid, h686Provider)
-	for _, row := range append(statusItems686(doc), statusOffList686(doc)...) {
+	doc := statusGET(t, handler, hid, attentionTestProvider)
+	for _, row := range append(statusItems(doc), statusOffList(doc)...) {
 		id, _ := row["lineKey"].(string)
 		if id == "" {
 			id, _ = row["id"].(string)
@@ -1032,7 +1220,7 @@ func TestStatusAttentionSkipExpiryEdges(t *testing.T) {
 			}
 		}
 	}
-	naT := naForLine686(t, doc, keyT)
+	naT := needsAttentionForLine(t, doc, keyT)
 	if naT["reason"] != "send_failed" {
 		t.Fatalf("expires_trip T must flag send_failed %#v", naT)
 	}
@@ -1072,15 +1260,15 @@ func TestStatusAttentionZeroExpiryEdges(t *testing.T) {
 		seedCartLineFailedSend(t, env.DB, hid, fx.item, "api_error")
 	}
 	_ = scope
-	doc := statusGET686(t, handler, hid, h686Provider)
+	doc := statusGET(t, handler, hid, attentionTestProvider)
 	keyT := keys["item-h686-h15-t"]
-	naT := naForLine686(t, doc, keyT)
+	naT := needsAttentionForLine(t, doc, keyT)
 	if naT["reason"] != "send_failed" {
 		t.Fatalf("expires_trip T want send_failed %#v", naT)
 	}
 	for _, item := range []string{"item-h686-h15-tp", "item-h686-h15-null"} {
 		key := keys[item]
-		for _, row := range append(statusItems686(doc), statusOffList686(doc)...) {
+		for _, row := range append(statusItems(doc), statusOffList(doc)...) {
 			id, _ := row["lineKey"].(string)
 			if id == "" {
 				id, _ = row["id"].(string)
@@ -1090,4 +1278,359 @@ func TestStatusAttentionZeroExpiryEdges(t *testing.T) {
 			}
 		}
 	}
+}
+
+func TestStatusAttentionMarkOnlyNeverFlagsHTTP(t *testing.T) {
+	t.Run("on_list", func(t *testing.T) {
+		handler, env := setupTestWithDB(t)
+		registerProductionShapeKroger(env)
+		scope, lineKey := shortItemBaseline(t, handler, env, "item-h686-a1", "prod-h686-a1", "A1")
+		hid := scope.HouseholdID()
+		var tripSeq int
+		if err := env.DB.QueryRow(`SELECT trip_seq FROM households WHERE id = ?`, hid).Scan(&tripSeq); err != nil {
+			t.Fatal(err)
+		}
+		mustExecTest(t, env.DB, `INSERT INTO attention_marks (household_id, line_key, flagged_trip) VALUES (?, ?, ?)`,
+			hid, lineKey, tripSeq)
+		doc := statusGET(t, handler, hid, attentionTestProvider)
+		var found bool
+		for _, row := range statusItems(doc) {
+			if row["lineKey"] == lineKey {
+				found = true
+				if row["needsAttention"] != nil {
+					t.Fatalf("mark-only on list must be null %#v", row["needsAttention"])
+				}
+			}
+		}
+		if !found {
+			t.Fatalf("missing on-list row %q", lineKey)
+		}
+		sumBody := exchangeJSON(t, handler, http.MethodGet, "/api/shopping-list/summary", "", http.StatusOK)
+		var sum struct {
+			NeedsAttention int `json:"needsAttention"`
+		}
+		if err := json.Unmarshal(sumBody, &sum); err != nil {
+			t.Fatal(err)
+		}
+		if sum.NeedsAttention != 0 {
+			t.Fatalf("summary needsAttention %d want 0", sum.NeedsAttention)
+		}
+	})
+	t.Run("removed", func(t *testing.T) {
+		handler, env := setupTestWithDB(t)
+		registerProductionShapeKroger(env)
+		scope := primaryScope(t, env.DB)
+		hid := scope.HouseholdID()
+		const itemID = "item-h686-a1-r"
+		lineKey := shopping.ItemLineKey(itemID)
+		createItemViaStockIn(t, env.DB, env.ProductStore, "user-1", "prod-h686-a1-r", "A1R", itemID)
+		beginUsing(t, env.DB, time.Now())
+		var tripSeq int
+		if err := env.DB.QueryRow(`SELECT trip_seq FROM households WHERE id = ?`, hid).Scan(&tripSeq); err != nil {
+			t.Fatal(err)
+		}
+		mustExecTest(t, env.DB, `INSERT INTO attention_marks (household_id, line_key, flagged_trip) VALUES (?, ?, ?)`,
+			hid, lineKey, tripSeq)
+		mustExecTest(t, env.DB, `INSERT INTO staged_cart_skips (household_id, user_id, item_id, expires_trip) VALUES (?, ?, ?, ?)`,
+			hid, hid, itemID, tripSeq+1)
+		doc := statusGET(t, handler, hid, attentionTestProvider)
+		var found bool
+		for _, row := range statusOffList(doc) {
+			if row["id"] == lineKey {
+				found = true
+				if row["offListReason"] != "removed" {
+					t.Fatalf("offListReason %#v want removed", row["offListReason"])
+				}
+				if row["needsAttention"] != nil {
+					t.Fatalf("mark-only removed must be null %#v", row["needsAttention"])
+				}
+			}
+		}
+		if !found {
+			t.Fatalf("missing removed offList row %q", lineKey)
+		}
+		sumBody := exchangeJSON(t, handler, http.MethodGet, "/api/shopping-list/summary", "", http.StatusOK)
+		var sum struct {
+			NeedsAttention int `json:"needsAttention"`
+			NotOnList      int `json:"notOnList"`
+		}
+		if err := json.Unmarshal(sumBody, &sum); err != nil {
+			t.Fatal(err)
+		}
+		if sum.NeedsAttention != 0 || sum.NotOnList != 1 {
+			t.Fatalf("summary needsAttention=%d notOnList=%d want 0/1", sum.NeedsAttention, sum.NotOnList)
+		}
+	})
+	t.Run("opening", func(t *testing.T) {
+		handler, env := setupTestWithDB(t)
+		registerProductionShapeKroger(env)
+		scope := primaryScope(t, env.DB)
+		hid := scope.HouseholdID()
+		const itemID = "item-h686-a1-o"
+		lineKey := shopping.ItemLineKey(itemID)
+		createItemViaStockIn(t, env.DB, env.ProductStore, "user-1", "prod-h686-a1-o", "A1O", itemID)
+		exchangeJSON(t, handler, http.MethodPut, "/api/restock/household", `{"kind":"months","value":3}`, http.StatusOK)
+		setSupplyQuantity(t, env.DB, "prod-h686-a1-o", 3)
+		var tripSeq int
+		if err := env.DB.QueryRow(`SELECT trip_seq FROM households WHERE id = ?`, hid).Scan(&tripSeq); err != nil {
+			t.Fatal(err)
+		}
+		mustExecTest(t, env.DB, `INSERT INTO attention_marks (household_id, line_key, flagged_trip) VALUES (?, ?, ?)`,
+			hid, lineKey, tripSeq)
+		doc := statusGET(t, handler, hid, attentionTestProvider)
+		var found bool
+		for _, row := range statusOffList(doc) {
+			if row["id"] == lineKey {
+				found = true
+				if row["offListReason"] != "opening" {
+					t.Fatalf("offListReason %#v want opening", row["offListReason"])
+				}
+				if row["needsAttention"] != nil {
+					t.Fatalf("mark during opening must be null %#v", row["needsAttention"])
+				}
+			}
+		}
+		if !found {
+			t.Fatalf("missing opening offList row %q", lineKey)
+		}
+		sumBody := exchangeJSON(t, handler, http.MethodGet, "/api/shopping-list/summary", "", http.StatusOK)
+		var sum struct {
+			NeedsAttention int `json:"needsAttention"`
+			NotOnList      int `json:"notOnList"`
+		}
+		if err := json.Unmarshal(sumBody, &sum); err != nil {
+			t.Fatal(err)
+		}
+		if sum.NeedsAttention != 0 || sum.NotOnList != 1 {
+			t.Fatalf("summary needsAttention=%d notOnList=%d want 0/1", sum.NeedsAttention, sum.NotOnList)
+		}
+	})
+}
+
+func TestStatusAttentionActiveZeroAdjustmentHTTP(t *testing.T) {
+	t.Run("cannot_send_active_zero", func(t *testing.T) {
+		handler, env := setupTestWithDB(t)
+		registerProductionShapeKroger(env)
+		scope := primaryScope(t, env.DB)
+		hid := scope.HouseholdID()
+		const itemID = "item-h686-a4"
+		const lineID = "line-h686-a4"
+		lineKey := shopping.ItemLineKey(itemID)
+		createItemViaStockIn(t, env.DB, env.ProductStore, "user-1", "prod-h686-a4", "A4", itemID)
+		beginUsing(t, env.DB, time.Now())
+		exchangeJSON(t, handler, http.MethodPut, "/api/restock/items/"+itemID, `{"kind":"amount","value":2}`, http.StatusOK)
+		exchangeJSON(t, handler, http.MethodPost, "/api/shopping-list/fill", ``, http.StatusOK)
+		mustExecTest(t, env.DB, `UPDATE shopping_list_items SET id = ? WHERE household_id = ? AND item_id = ?`, lineID, hid, itemID)
+		exchangeJSON(t, handler, http.MethodPut, "/api/shopping-list/items/"+lineID+"/adjustment?provider=kroger", `{"adjustment":0}`, http.StatusOK)
+		seedCartLineFailedSend(t, env.DB, hid, itemID, "api_error")
+		doc := statusGET(t, handler, hid, attentionTestProvider)
+		for _, row := range statusItems(doc) {
+			if row["lineKey"] == lineKey {
+				can, _ := row["canSendToCart"].(bool)
+				if can {
+					t.Fatal("fixture must be cannot send")
+				}
+				if row["needsAttention"] != nil {
+					t.Fatalf("active zero must exempt flag %#v", row["needsAttention"])
+				}
+			}
+		}
+	})
+	// U2 lock: classify ExemptKeys uses GetAdjustment (any unpurchased entry row);
+	// LoadActiveZero joins unpurchased staged lines only. A purchased line can sit in
+	// ExemptKeys but not LoadActiveZero — union must not exempt it from send facts.
+	t.Run("u2_classify_exempt_not_load_active_zero", func(t *testing.T) {
+		handler, env := setupTestWithDB(t)
+		registerProductionShapeKroger(env)
+		scope := primaryScope(t, env.DB)
+		hid := scope.HouseholdID()
+		const itemID = "item-h686-u2"
+		const lineID = "line-h686-u2"
+		lineKey := shopping.ItemLineKey(itemID)
+		createItemViaStockIn(t, env.DB, env.ProductStore, "user-1", "prod-h686-u2", "U2", itemID)
+		beginUsing(t, env.DB, time.Now())
+		exchangeJSON(t, handler, http.MethodPut, "/api/restock/items/"+itemID, `{"kind":"amount","value":2}`, http.StatusOK)
+		exchangeJSON(t, handler, http.MethodPost, "/api/shopping-list/fill", ``, http.StatusOK)
+		mustExecTest(t, env.DB, `UPDATE shopping_list_items SET id = ? WHERE household_id = ? AND item_id = ?`, lineID, hid, itemID)
+		exchangeJSON(t, handler, http.MethodPut, "/api/shopping-list/items/"+lineID+"/adjustment?provider=kroger", `{"adjustment":0}`, http.StatusOK)
+		mustExecTest(t, env.DB, `UPDATE shopping_list_items SET purchased_at = datetime('now') WHERE household_id = ? AND id = ?`, hid, lineID)
+		activeZero, err := attention.LoadActiveZero(context.Background(), env.DB, scope)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, in := activeZero[lineKey]; in {
+			t.Fatalf("fixture: %q must not be in LoadActiveZero (purchased)", lineKey)
+		}
+		seedCartLineFailedSend(t, env.DB, hid, itemID, "api_error")
+		doc := statusGET(t, handler, hid, attentionTestProvider)
+		na := needsAttentionForLine(t, doc, lineKey)
+		if na["reason"] != "send_failed" {
+			t.Fatalf("U2: send fact must flag purchased zero-adj line %#v", na)
+		}
+	})
+	t.Run("removed_active_zero", func(t *testing.T) {
+		handler, env := setupTestWithDB(t)
+		registerProductionShapeKroger(env)
+		scope := primaryScope(t, env.DB)
+		hid := scope.HouseholdID()
+		const itemID = "item-h686-a4-r"
+		const lineID = "line-h686-a4-r"
+		lineKey := shopping.ItemLineKey(itemID)
+		createItemViaStockIn(t, env.DB, env.ProductStore, "user-1", "prod-h686-a4-r", "A4R", itemID)
+		beginUsing(t, env.DB, time.Now())
+		var tripSeq int
+		if err := env.DB.QueryRow(`SELECT trip_seq FROM households WHERE id = ?`, hid).Scan(&tripSeq); err != nil {
+			t.Fatal(err)
+		}
+		exchangeJSON(t, handler, http.MethodPost, "/api/shopping-list/fill", ``, http.StatusOK)
+		mustExecTest(t, env.DB, `UPDATE shopping_list_items SET id = ? WHERE household_id = ? AND item_id = ?`, lineID, hid, itemID)
+		mustExecTest(t, env.DB, `INSERT INTO staged_cart_skips (household_id, user_id, item_id, expires_trip) VALUES (?, ?, ?, ?)`,
+			hid, hid, itemID, tripSeq+1)
+		mustExecTest(t, env.DB, `INSERT INTO shopping_list_entry_adjustments (household_id, entry_id, provider_id, quantity, expires_trip)
+			VALUES (?, ?, 'kroger', 0, NULL)`, hid, lineID)
+		seedCartLineFailedSend(t, env.DB, hid, itemID, "api_error")
+		doc := statusGET(t, handler, hid, attentionTestProvider)
+		for _, row := range statusOffList(doc) {
+			if row["id"] == lineKey && row["needsAttention"] != nil {
+				t.Fatalf("removed + active zero must not flag %#v", row["needsAttention"])
+			}
+		}
+	})
+}
+
+func TestStatusAttentionSendUnsureGroupFixTargetHTTP(t *testing.T) {
+	handler, env := setupTestWithDB(t)
+	registerProductionShapeKroger(env)
+	scope := primaryScope(t, env.DB)
+	hid := scope.HouseholdID()
+	const itemA = "item-h686-g3-a"
+	const itemB = "item-h686-g3-b"
+	const itemC = "item-h686-g3-c"
+	const prodA = "prod-h686-g3-a"
+	const prodB = "prod-h686-g3-b"
+	const prodC = "prod-h686-g3-c"
+	const groupID = "grp-h686-g3-mix"
+	const entryB = "line-h686-g3-b-entry"
+	groupKey := shopping.GroupLineKey(groupID)
+	createItemViaStockIn(t, env.DB, env.ProductStore, "user-1", prodA, "G3A", itemA)
+	createItemViaStockIn(t, env.DB, env.ProductStore, "user-1", prodB, "G3B", itemB)
+	createItemViaStockIn(t, env.DB, env.ProductStore, "user-1", prodC, "G3C", itemC)
+	mustExecTest(t, env.DB, `INSERT INTO product_groups (id, household_id, user_id, name, name_key, rule, rule_confirmed) VALUES (?, ?, ?, 'G3Mix', 'g3mix', 'favorite', 1)`,
+		groupID, hid, hid)
+	mustExecTest(t, env.DB, `INSERT INTO product_group_members (household_id, group_id, product_id) VALUES (?, ?, ?), (?, ?, ?), (?, ?, ?)`,
+		hid, groupID, prodA, hid, groupID, prodB, hid, groupID, prodC)
+	beginUsing(t, env.DB, time.Now())
+	exchangeJSON(t, handler, http.MethodPut, "/api/groups/"+groupID+"/target", `{"kind":"items","value":6}`, http.StatusOK)
+	exchangeJSON(t, handler, http.MethodPost, "/api/shopping-list/fill", ``, http.StatusOK)
+	mustExecTest(t, env.DB, `UPDATE shopping_list_items SET group_id = ? WHERE household_id = ? AND purchased_at IS NULL`,
+		groupID, hid)
+	now := time.Now().UTC()
+	t0 := now.Add(-3 * time.Hour).Format(time.RFC3339)
+	t1 := now.Add(-2 * time.Hour).Format(time.RFC3339)
+	t2 := now.Add(-1 * time.Hour).Format(time.RFC3339)
+	seedCartLineResultAt(t, testEnv{T: t, DB: env.DB}, hid, attentionTestProvider, itemA, "unknown", "provider_unavailable", t0)
+	mustExecTest(t, env.DB, `DELETE FROM cart_line_results WHERE household_id = ? AND item_id = ?`, hid, itemB)
+	mustExecTest(t, env.DB, `INSERT INTO cart_line_results (household_id, provider_id, item_id, entry_id, status, reason, quantity, attempted_at)
+		VALUES (?, 'kroger', ?, ?, 'unknown', 'provider_unavailable', 1, ?)`, hid, itemB, entryB, t1)
+	seedCartLineResultAt(t, testEnv{T: t, DB: env.DB}, hid, attentionTestProvider, itemC, "failed", "api_error", t2)
+	doc := statusGET(t, handler, hid, attentionTestProvider)
+	na := needsAttentionForLine(t, doc, groupKey)
+	if na["reason"] != "send_unsure" {
+		t.Fatalf("reason %#v want send_unsure", na["reason"])
+	}
+	fix, _ := na["fix"].(map[string]any)
+	target, _ := fix["target"].(map[string]any)
+	if target["itemId"] != itemB {
+		t.Fatalf("fix.target.itemId %#v want %q", target["itemId"], itemB)
+	}
+	if target["entryId"] != entryB {
+		t.Fatalf("fix.target.entryId %#v want %q", target["entryId"], entryB)
+	}
+	others, _ := na["others"].([]any)
+	hasFailed := false
+	for _, o := range others {
+		if o == "send_failed" {
+			hasFailed = true
+		}
+	}
+	if !hasFailed {
+		t.Fatalf("others %#v must include send_failed", others)
+	}
+	assertNoReservedReasons(t, doc)
+}
+
+func TestStatusAttentionSendUnsureFixFromResultRowHTTP(t *testing.T) {
+	handler, env := setupTestWithDB(t)
+	registerProductionShapeKroger(env)
+	scope := primaryScope(t, env.DB)
+	hid := scope.HouseholdID()
+	const itemID = "item-h686-g3"
+	const lineID = "line-h686-g3-staged"
+	const resultEntry = "line-h686-g3-result"
+	lineKey := shopping.ItemLineKey(itemID)
+	createItemViaStockIn(t, env.DB, env.ProductStore, "user-1", "prod-h686-g3", "G3", itemID)
+	beginUsing(t, env.DB, time.Now())
+	exchangeJSON(t, handler, http.MethodPut, "/api/restock/items/"+itemID, `{"kind":"amount","value":2}`, http.StatusOK)
+	exchangeJSON(t, handler, http.MethodPost, "/api/shopping-list/fill", ``, http.StatusOK)
+	mustExecTest(t, env.DB, `UPDATE shopping_list_items SET id = ? WHERE household_id = ? AND item_id = ?`, lineID, hid, itemID)
+	mustExecTest(t, env.DB, `INSERT INTO cart_line_results (household_id, provider_id, item_id, entry_id, status, reason, quantity, attempted_at)
+		VALUES (?, 'kroger', ?, ?, 'unknown', 'provider_unavailable', 1, datetime('now'))`, hid, itemID, resultEntry)
+	doc := statusGET(t, handler, hid, attentionTestProvider)
+	na := needsAttentionForLine(t, doc, lineKey)
+	fix, _ := na["fix"].(map[string]any)
+	target, _ := fix["target"].(map[string]any)
+	if target["entryId"] != resultEntry {
+		t.Fatalf("fix.target.entryId %#v want %q", target["entryId"], resultEntry)
+	}
+	if target["itemId"] != itemID {
+		t.Fatalf("fix.target.itemId %#v want %q", target["itemId"], itemID)
+	}
+}
+
+func TestStatusAttentionPurchasedNotShortHTTP(t *testing.T) {
+	handler, env := setupTestWithDB(t)
+	registerProductionShapeKroger(env)
+	scope := primaryScope(t, env.DB)
+	hid := scope.HouseholdID()
+	const itemID = "item-h686-sh1"
+	lineKey := shopping.ItemLineKey(itemID)
+	createItemViaStockIn(t, env.DB, env.ProductStore, "user-1", "prod-h686-sh1", "SH1", itemID)
+	beginUsing(t, env.DB, time.Now())
+	exchangeJSON(t, handler, http.MethodPut, "/api/restock/items/"+itemID, `{"kind":"amount","value":0}`, http.StatusOK)
+	mustExecTest(t, env.DB, `INSERT INTO shopping_list_items (id, household_id, user_id, item_id, quantity, source, purchased_at, created_at)
+		VALUES ('line-h686-sh1', ?, ?, ?, 1, 'auto', datetime('now'), datetime('now'))`, hid, hid, itemID)
+	seedCartLineFailedSend(t, env.DB, hid, itemID, "api_error")
+	doc := statusGET(t, handler, hid, attentionTestProvider)
+	for _, row := range statusItems(doc) {
+		if row["lineKey"] == lineKey && row["needsAttention"] != nil {
+			t.Fatalf("purchased row must not be flagged (SH1) %#v", row["needsAttention"])
+		}
+	}
+	for _, row := range statusOffList(doc) {
+		if row["id"] == lineKey && row["needsAttention"] != nil {
+			t.Fatalf("purchased off-list must not be flagged %#v", row["needsAttention"])
+		}
+	}
+}
+
+func TestStatusAttentionSupplyErrorsHTTP(t *testing.T) {
+	t.Run("settings_opening", func(t *testing.T) {
+		handler, env := setupTestWithDB(t)
+		registerProductionShapeKroger(env)
+		restore := SetFaultOnSupplySettingsSuccessForTest(func() error {
+			return errors.New("settings fault")
+		})
+		defer restore()
+		exchangeJSON(t, handler, http.MethodGet, "/api/shopping-list?status=1&provider=kroger", "", http.StatusInternalServerError)
+	})
+	t.Run("plan_view", func(t *testing.T) {
+		handler, env := setupTestWithDB(t)
+		registerProductionShapeKroger(env)
+		restore := SetFaultOnSupplyPlanViewSuccessForTest(func() error {
+			return errors.New("plan view fault")
+		})
+		defer restore()
+		_ = env
+		exchangeJSON(t, handler, http.MethodGet, "/api/shopping-list?status=1&provider=kroger", "", http.StatusInternalServerError)
+	})
 }

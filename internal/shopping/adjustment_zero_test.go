@@ -12,7 +12,7 @@ import (
 	"github.com/Rhionin/stockbot/internal/trip"
 )
 
-func spec12AdjSnapshot(t *testing.T, db *sql.DB, entryID string) string {
+func adjustmentSnapshot(t *testing.T, db *sql.DB, entryID string) string {
 	t.Helper()
 	var q int
 	var prov string
@@ -25,7 +25,7 @@ func spec12AdjSnapshot(t *testing.T, db *sql.DB, entryID string) string {
 	return fmt.Sprintf("q=%d prov=%s exp=%v actor=%v set=%v", q, prov, exp, actor, setAt)
 }
 
-func spec12ChangeSnapshots(t *testing.T, db *sql.DB, hid string) string {
+func changeSnapshots(t *testing.T, db *sql.DB, hid string) string {
 	t.Helper()
 	rows, err := db.Query(`SELECT household_id, line_key, effect, cause, reason, from_qty, to_qty, n, actor_user_id, trip_seq, at
 		FROM list_line_changes WHERE household_id = ? ORDER BY line_key, trip_seq, at`, hid)
@@ -65,8 +65,8 @@ func assertNewTripAddedRow(t *testing.T, db *sql.DB, hid, lineKey string, wantTr
 	}
 }
 
-// TestSpec12_04_WriteNoPrincipal — spec §12 test 4.
-func TestSpec12_04_WriteNoPrincipal(t *testing.T) {
+// TestZeroAdjustmentWriteWithoutPrincipalRecordsNoActor — spec §12 test 4.
+func TestZeroAdjustmentWriteWithoutPrincipalRecordsNoActor(t *testing.T) {
 	store, db, scope := newTestShoppingStore(t)
 	seedAutoLine(t, db, scope, "line-np", "item-np")
 	if err := store.SetAdjustment(context.Background(), scope, "line-np", "kroger", 0); err != nil {
@@ -92,8 +92,8 @@ func TestSpec12_04_WriteNoPrincipal(t *testing.T) {
 	}
 }
 
-// TestSpec12_03_ZeroToFiveRefreshesActor — spec §12 test 3 (0→5 path).
-func TestSpec12_03_ZeroToFiveRefreshesActor(t *testing.T) {
+// TestZeroAdjustmentRaisedToFiveRefreshesActor — spec §12 test 3 (0→5 path).
+func TestZeroAdjustmentRaisedToFiveRefreshesActor(t *testing.T) {
 	store, db, scope := newTestShoppingStore(t)
 	seedAutoLine(t, db, scope, "line-35", "item-35")
 	ctx := auth.WithPrincipal(context.Background(), auth.Principal{Kind: "account", UserID: "user-z0"})
@@ -123,8 +123,8 @@ func TestSpec12_03_ZeroToFiveRefreshesActor(t *testing.T) {
 	}
 }
 
-// TestSpec12_09_ActiveZeroEndTripUnfaulted — spec §12 tests 6+9: active expires_trip=trip_seq+1 lapses on unfaulted EndTrip.
-func TestSpec12_09_ActiveZeroEndTripUnfaulted(t *testing.T) {
+// TestActiveZeroAdjustmentSurvivesEndTrip — spec §12 tests 6+9: active expires_trip=trip_seq+1 lapses on unfaulted EndTrip.
+func TestActiveZeroAdjustmentSurvivesEndTrip(t *testing.T) {
 	store, db, scope := newTestShoppingStore(t)
 	const lineID = "line-adv9"
 	const itemID = "item-adv9"
@@ -177,8 +177,8 @@ func TestSpec12_09_ActiveZeroEndTripUnfaulted(t *testing.T) {
 	assertNewTripAddedRow(t, db, scope.HouseholdID(), lineKey, tripAfter)
 }
 
-// TestSpec12_10_ActiveZeroMassStockInUnfaulted — spec §12 test 10.
-func TestSpec12_10_ActiveZeroMassStockInUnfaulted(t *testing.T) {
+// TestActiveZeroAdjustmentSurvivesMassStockIn — spec §12 test 10.
+func TestActiveZeroAdjustmentSurvivesMassStockIn(t *testing.T) {
 	store, db, scope := newTestShoppingStore(t)
 	const lineID = "line-adv10"
 	const itemID = "item-adv10"
@@ -230,8 +230,8 @@ func TestSpec12_10_ActiveZeroMassStockInUnfaulted(t *testing.T) {
 	assertNewTripAddedRow(t, db, hid, lineKey, tripAfter)
 }
 
-// TestSpec12_11_PurchasedLineZeroNoNewTrip — spec §12 test 11.
-func TestSpec12_11_PurchasedLineZeroNoNewTrip(t *testing.T) {
+// TestZeroAdjustmentOnPurchasedLineStartsNoNewTrip — spec §12 test 11.
+func TestZeroAdjustmentOnPurchasedLineStartsNoNewTrip(t *testing.T) {
 	store, db, scope := newTestShoppingStore(t)
 	const lineID = "line-purch"
 	const itemID = "item-purch"
@@ -326,8 +326,8 @@ func TestSpec12_11_PurchasedLineZeroNoNewTrip(t *testing.T) {
 	})
 }
 
-// TestSpec12_13_NoEmptyTrip — spec §12 test 13.
-func TestSpec12_13_NoEmptyTrip(t *testing.T) {
+// TestZeroAdjustmentDoesNotCreateEmptyTrip — spec §12 test 13.
+func TestZeroAdjustmentDoesNotCreateEmptyTrip(t *testing.T) {
 	store, db, scope := newTestShoppingStore(t)
 	seedAutoLine(t, db, scope, "line-ac5", "item-ac5")
 	ctx := auth.WithPrincipal(context.Background(), auth.Principal{Kind: "account", UserID: "u-ac5"})
@@ -340,8 +340,8 @@ func TestSpec12_13_NoEmptyTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = tx.Commit()
-	snapAdj := func() string { return spec12AdjSnapshot(t, db, "line-ac5") }
-	snapCh := func() string { return spec12ChangeSnapshots(t, db, scope.HouseholdID()) }
+	snapAdj := func() string { return adjustmentSnapshot(t, db, "line-ac5") }
+	snapCh := func() string { return changeSnapshots(t, db, scope.HouseholdID()) }
 	var seqBefore int
 	_ = db.QueryRow(`SELECT trip_seq FROM households WHERE id = ?`, scope.HouseholdID()).Scan(&seqBefore)
 	adjBefore := snapAdj()
@@ -403,28 +403,28 @@ func TestSpec12_13_NoEmptyTrip(t *testing.T) {
 	})
 }
 
-// TestSpec12_08a_SetAdjustmentNoChangeRows — spec §12 test 8a.
-func TestSpec12_08a_SetAdjustmentNoChangeRows(t *testing.T) {
+// TestSetAdjustmentWritesNoChangeRows — spec §12 test 8a.
+func TestSetAdjustmentWritesNoChangeRows(t *testing.T) {
 	store, db, scope := newTestShoppingStore(t)
 	seedAutoLine(t, db, scope, "line-8a", "item-8a")
 	ctx := auth.WithPrincipal(context.Background(), auth.Principal{Kind: "account", UserID: "u8a"})
-	chBefore := spec12ChangeSnapshots(t, db, scope.HouseholdID())
+	chBefore := changeSnapshots(t, db, scope.HouseholdID())
 	if err := store.SetAdjustment(ctx, scope, "line-8a", "kroger", 0); err != nil {
 		t.Fatal(err)
 	}
-	if ch := spec12ChangeSnapshots(t, db, scope.HouseholdID()); ch != chBefore {
+	if ch := changeSnapshots(t, db, scope.HouseholdID()); ch != chBefore {
 		t.Fatalf("SetAdjustment(0) wrote changes\nbefore %q\nafter %q", chBefore, ch)
 	}
 	if err := store.SetAdjustment(ctx, scope, "line-8a", "kroger", 5); err != nil {
 		t.Fatal(err)
 	}
-	if ch := spec12ChangeSnapshots(t, db, scope.HouseholdID()); ch != chBefore {
+	if ch := changeSnapshots(t, db, scope.HouseholdID()); ch != chBefore {
 		t.Fatalf("0->5 wrote changes\nbefore %q\nafter %q", chBefore, ch)
 	}
 }
 
-// TestSpec12_08_NonZeroSurvivesBothTriggers — spec §12 test 8.
-func TestSpec12_08_NonZeroSurvivesBothTriggers(t *testing.T) {
+// TestNonZeroAdjustmentSurvivesBothTripTriggers — spec §12 test 8.
+func TestNonZeroAdjustmentSurvivesBothTripTriggers(t *testing.T) {
 	store, db, scope := newTestShoppingStore(t)
 	const lineID = "line-nz8"
 	seedAutoLine(t, db, scope, lineID, "item-nz8")
@@ -433,11 +433,11 @@ func TestSpec12_08_NonZeroSurvivesBothTriggers(t *testing.T) {
 		VALUES (?, ?, 'kroger', 3)`, hid, lineID); err != nil {
 		t.Fatal(err)
 	}
-	snap := spec12AdjSnapshot(t, db, lineID)
+	snap := adjustmentSnapshot(t, db, lineID)
 	if err := store.EndTrip(context.Background(), scope); err != nil {
 		t.Fatal(err)
 	}
-	if got := spec12AdjSnapshot(t, db, lineID); got != snap {
+	if got := adjustmentSnapshot(t, db, lineID); got != snap {
 		t.Fatalf("EndTrip changed 3 row\nwas %q\ngot %q", snap, got)
 	}
 	base := time.Now().UTC().Add(-30 * time.Minute)
@@ -453,7 +453,7 @@ func TestSpec12_08_NonZeroSurvivesBothTriggers(t *testing.T) {
 	tx, _ := db.BeginTx(context.Background(), nil)
 	_ = trip.MaybeCloseMassStockIn(context.Background(), scope, tx, base.Add(9*time.Minute))
 	_ = tx.Commit()
-	if got := spec12AdjSnapshot(t, db, lineID); got != snap {
+	if got := adjustmentSnapshot(t, db, lineID); got != snap {
 		t.Fatalf("mass close changed 3 row\nwas %q\ngot %q", snap, got)
 	}
 	tx, _ = db.BeginTx(context.Background(), nil)
@@ -468,8 +468,8 @@ func TestSpec12_08_NonZeroSurvivesBothTriggers(t *testing.T) {
 	}
 }
 
-// TestSpec12_07_LegacyZeroMatrix — spec §12 test 7 (store-level).
-func TestSpec12_07_LegacyZeroMatrix(t *testing.T) {
+// TestLegacyZeroAdjustmentExpiryMatrix — spec §12 test 7 (store-level).
+func TestLegacyZeroAdjustmentExpiryMatrix(t *testing.T) {
 	store, db, scope := newTestShoppingStore(t)
 	const zLine, tLine = "line-leg7z", "line-leg7t"
 	const zItem, tItem = "item-leg7z", "item-leg7t"
@@ -485,8 +485,8 @@ func TestSpec12_07_LegacyZeroMatrix(t *testing.T) {
 		VALUES (?, 'kroger', 3, ?)`, tLine, hid); err != nil {
 		t.Fatal(err)
 	}
-	legacySnap := spec12AdjSnapshot(t, db, zLine)
-	threeSnap := spec12AdjSnapshot(t, db, tLine)
+	legacySnap := adjustmentSnapshot(t, db, zLine)
+	threeSnap := adjustmentSnapshot(t, db, tLine)
 	closed := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	removed := closed.Add(30 * time.Minute).Format(time.RFC3339Nano)
 	if _, err := db.Exec(`INSERT INTO staged_cart_skips (household_id, user_id, item_id, expires_trip, removed_at)
@@ -504,7 +504,7 @@ func TestSpec12_07_LegacyZeroMatrix(t *testing.T) {
 		t.Fatalf("legacy zero row %d", zLeft)
 	}
 	assertNewTripAddedRow(t, db, hid, zKey, 1)
-	if got := spec12AdjSnapshot(t, db, tLine); got != threeSnap {
+	if got := adjustmentSnapshot(t, db, tLine); got != threeSnap {
 		t.Fatalf("non-zero 3 changed after first advance\nwas %q\ngot %q", threeSnap, got)
 	}
 	ctx := auth.WithPrincipal(context.Background(), auth.Principal{Kind: "account", UserID: "u-leg"})
@@ -524,14 +524,14 @@ func TestSpec12_07_LegacyZeroMatrix(t *testing.T) {
 	tx, _ = db.BeginTx(context.Background(), nil)
 	_ = trip.AdvanceTripForNewCart(context.Background(), tx, hid, closed.Add(3*time.Hour))
 	_ = tx.Commit()
-	if got := spec12AdjSnapshot(t, db, tLine); got != threeSnap {
+	if got := adjustmentSnapshot(t, db, tLine); got != threeSnap {
 		t.Fatalf("non-zero 3 changed after second advance")
 	}
 	_ = legacySnap
 }
 
-// TestSpec12_07a_LegacyRowUnchangedWhenNoAdvance — spec §12 test 7a (row bytes).
-func TestSpec12_07a_LegacyRowUnchangedWhenNoAdvance(t *testing.T) {
+// TestLegacyZeroRowUnchangedWhenTripDoesNotAdvance — spec §12 test 7a (row bytes).
+func TestLegacyZeroRowUnchangedWhenTripDoesNotAdvance(t *testing.T) {
 	store, db, scope := newTestShoppingStore(t)
 	seedAutoLine(t, db, scope, "line-solo", "item-solo")
 	closed := time.Date(2026, 11, 14, 14, 0, 0, 0, time.FixedZone("America/Denver", -7*3600))
@@ -558,7 +558,7 @@ func TestSpec12_07a_LegacyRowUnchangedWhenNoAdvance(t *testing.T) {
 		VALUES ('line-solo', 'kroger', 0, ?)`, scope.HouseholdID()); err != nil {
 		t.Fatal(err)
 	}
-	snap := spec12AdjSnapshot(t, db, "line-solo")
+	snap := adjustmentSnapshot(t, db, "line-solo")
 	var seqBefore, changesBefore int
 	_ = db.QueryRow(`SELECT trip_seq FROM households WHERE id = ?`, scope.HouseholdID()).Scan(&seqBefore)
 	_ = db.QueryRow(`SELECT COUNT(*) FROM list_line_changes WHERE household_id = ?`, scope.HouseholdID()).Scan(&changesBefore)
@@ -571,13 +571,13 @@ func TestSpec12_07a_LegacyRowUnchangedWhenNoAdvance(t *testing.T) {
 	if seqAfter != seqBefore || changesAfter != changesBefore {
 		t.Fatalf("legacy-only advanced seq %d->%d changes %d->%d", seqBefore, seqAfter, changesBefore, changesAfter)
 	}
-	if got := spec12AdjSnapshot(t, db, "line-solo"); got != snap {
+	if got := adjustmentSnapshot(t, db, "line-solo"); got != snap {
 		t.Fatalf("legacy row changed %q -> %q", snap, got)
 	}
 }
 
-// TestSpec12_07b_NoSecondNewTripRow — spec §12 test 7b.
-func TestSpec12_07b_NoSecondNewTripRow(t *testing.T) {
+// TestLegacyZeroAdjustmentAddsNoSecondNewTripRow — spec §12 test 7b.
+func TestLegacyZeroAdjustmentAddsNoSecondNewTripRow(t *testing.T) {
 	_, db, scope := newTestShoppingStore(t)
 	const itemID = "item-7b"
 	seedAutoLine(t, db, scope, "line-7b", itemID)
@@ -637,8 +637,8 @@ func TestSpec12_07b_NoSecondNewTripRow(t *testing.T) {
 	}
 }
 
-// TestSpec12_17_CrossHouseholdBNoChangeRow — spec §12 test 17 B change row.
-func TestSpec12_17_CrossHouseholdBNoChangeRow(t *testing.T) {
+// TestZeroAdjustmentWritesNoChangeRowForOtherHousehold — spec §12 test 17 B change row.
+func TestZeroAdjustmentWritesNoChangeRowForOtherHousehold(t *testing.T) {
 	storeA, db, scopeA := newTestShoppingStore(t)
 	seedAutoLine(t, db, scopeA, "line-a17", "item-a17")
 	const otherHouse = "0190bbbb-cccc-7000-8000-0000000000e5"
@@ -654,7 +654,7 @@ func TestSpec12_17_CrossHouseholdBNoChangeRow(t *testing.T) {
 		VALUES (?, 'kroger', 0, ?, 1)`, zLine, otherHouse); err != nil {
 		t.Fatal(err)
 	}
-	bAdjBefore := spec12AdjSnapshot(t, db, zLine)
+	bAdjBefore := adjustmentSnapshot(t, db, zLine)
 	removed := time.Now().UTC().Format(time.RFC3339Nano)
 	_, _ = db.Exec(`INSERT INTO staged_cart_skips (household_id, user_id, item_id, expires_trip, removed_at)
 		VALUES (?, ?, 'item-x17', 5, ?)`, scopeA.HouseholdID(), scopeA.HouseholdID(), removed)
@@ -668,7 +668,7 @@ func TestSpec12_17_CrossHouseholdBNoChangeRow(t *testing.T) {
 	if bCh != 0 {
 		t.Fatalf("household B got %d change rows", bCh)
 	}
-	bAdjAfter := spec12AdjSnapshot(t, db, zLine)
+	bAdjAfter := adjustmentSnapshot(t, db, zLine)
 	if bAdjAfter != bAdjBefore || bAdjAfter == "" {
 		t.Fatalf("household B adjustment changed\nbefore %q\nafter %q (D5 mutant would delete cross-household row)", bAdjBefore, bAdjAfter)
 	}
