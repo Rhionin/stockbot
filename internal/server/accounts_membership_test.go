@@ -443,7 +443,7 @@ func TestAccountsMembershipInvitesDevicesAndRecovery(t *testing.T) {
 	badOrigin.Header.Set("Origin", "https://evil.example")
 	badRec := httptest.NewRecorder()
 	handler.ServeHTTP(badRec, badOrigin)
-	if badRec.Code != http.StatusUnauthorized {
+	if badRec.Code != http.StatusForbidden || !strings.Contains(badRec.Body.String(), `"code":"request_origin_rejected"`) {
 		t.Fatalf("bad origin %d %s", badRec.Code, badRec.Body.String())
 	}
 	if rec := c.authed(http.MethodPost, "/api/auth/logout", nil); rec.Code != http.StatusNoContent {
