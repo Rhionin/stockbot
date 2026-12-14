@@ -845,6 +845,7 @@ export type HostedErrorCode =
   | 'busy'
   | 'no_space'
   | 'unauthorized'
+  | 'request_origin_rejected'
   | 'forbidden_role'
   | 'forbidden_owner'
   | 'forbidden_operator'
@@ -1694,6 +1695,7 @@ export const HOSTED_ERROR_SENTENCES: Record<HostedErrorCode, string> = {
   busy: BUSY_SENTENCE,
   no_space: NO_SPACE_SENTENCE,
   unauthorized: SESSION_EXPIRED_SENTENCE,
+  request_origin_rejected: "Stockbot couldn't verify this request. Reopen Stockbot from its usual address and try again.",
   forbidden_role: 'Only a household admin can do that.',
   forbidden_owner: 'Only a household admin can do that.',
   forbidden_operator: 'Only an admin can do this.',

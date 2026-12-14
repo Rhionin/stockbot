@@ -63,7 +63,7 @@ func (s *accounts) Middleware(next http.Handler) http.Handler {
 			return
 		}
 		if principal.FromCookie && !s.csrfOK(r) {
-			writeAccounts(w, r, auth.AsError(unauthorizedSentinel()))
+			writeAccounts(w, r, &auth.Error{Code: auth.CodeOriginRejected, Message: auth.SentenceOriginRejected})
 			return
 		}
 		principal, ok = s.bindHousehold(w, r, principal)
