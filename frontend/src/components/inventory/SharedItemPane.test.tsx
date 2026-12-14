@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { PaneHost } from './PaneHost';
 import { ProductLink } from './ProductLink';
+import { clearItemTarget } from '../../api/client';
 import { loadItemDetail, type ItemDetailData } from './loadItemDetail';
 
 vi.mock('./loadItemDetail', () => ({ loadItemDetail: vi.fn() }));
@@ -38,6 +39,21 @@ describe('shared item pane', () => {
     await screen.findByRole('dialog');
     const before = Number(screen.getByTestId('history-revision').textContent);
     fireEvent.click(screen.getByRole('button', { name: 'Save target' }));
+    await waitFor(() => expect(Number(screen.getByTestId('history-revision').textContent)).toBeGreaterThan(before));
+  });
+
+  it('reloads the restock history after clearing a target to use the broader one', async () => {
+    const restock = {
+      itemId: 'a', productId: 'p', name: 'A', unit: 'ea', target: {}, level: 'product', sourceLabel: 'Product', valueLabel: '2',
+      rowSource: 'product', chain: [], useAction: 'Use category target', categories: [], setLabel: 'Set',
+    } as unknown as ItemDetailData['restock'];
+    vi.mocked(loadItemDetail).mockImplementation((id) => Promise.resolve({ ...detail(id), restock }));
+    render(<MemoryRouter initialEntries={['/shopping']}><PaneHost showPane><ProductLink itemId="a">A</ProductLink></PaneHost></MemoryRouter>);
+    fireEvent.click(screen.getByRole('link', { name: 'A' }));
+    await screen.findByRole('dialog');
+    const before = Number(screen.getByTestId('history-revision').textContent);
+    fireEvent.click(await screen.findByRole('button', { name: 'Use category target' }));
+    await waitFor(() => expect(clearItemTarget).toHaveBeenCalledWith('a'));
     await waitFor(() => expect(Number(screen.getByTestId('history-revision').textContent)).toBeGreaterThan(before));
   });
 });

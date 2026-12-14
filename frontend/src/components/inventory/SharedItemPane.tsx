@@ -91,8 +91,7 @@ export function SharedItemPane() {
       } : undefined}
       onHandChange={(delta) => {
         if (itemId) inventory?.onHandChange(itemId, delta);
-        setStockRevision((value) => value + 1);
-        refresh();
+        refreshStanding();
       }}
       onQuietSaved={refresh}
       historyRevision={stockRevision}
