@@ -104,6 +104,12 @@ jobs:
             actions: read
           # The reviewer labels PRs foreman:changes as claude[bot]; let those events through.
           allowed_bots: "claude,claude[bot]"
+          # Fix mode works on PRs from this repo's own App, which the action
+          # cannot confirm has write access, so it denied every command that
+          # runs checkout code (go build, go vet) and the builder could not
+          # build or test. This job runs only for foreman labels, which only
+          # collaborators or the Claude App add, or a manual dispatch.
+          restrict_untrusted_prs: "false"
           claude_args: |
             --model ${{ env.MODEL }}
             --max-turns ${{ env.MODE == 'build' && '200' || '120' }}
