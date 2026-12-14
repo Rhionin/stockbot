@@ -52,6 +52,9 @@ class FakeClient:
     def dispatch(self, workflow, inputs):
         self.calls.append(("dispatch", workflow, inputs))
 
+    def update_branch(self, number):
+        self.calls.append(("update_branch", number))
+
     def comment(self, number, body):
         self.calls.append(("comment", number, body))
 
@@ -225,6 +228,36 @@ class JanitorTest(unittest.TestCase):
         self.assertEqual(dispatches(client), [("dispatch", "claude-review.yml", {"pr": "7"})])
         self.assertIn(("comment", 7, "**[janitor]** Re-dispatched the reviewer: its last run ended without a verdict."),
                       client.calls)
+
+    def test_pr_is_brought_up_to_date_before_its_agent_is_redispatched(self):
+        _, client = self.stalled_review([])
+        self.assertEqual([c for c in client.calls if c[0] in ("update_branch", "dispatch")],
+                         [("update_branch", 7), ("dispatch", "claude-review.yml", {"pr": "7"})])
+
+    def test_fixer_redispatch_also_updates_the_pr(self):
+        _, client = run_all([item(8, ["foreman:changes"])])
+        self.assertIn(("update_branch", 8), client.calls)
+
+    def test_issue_build_does_not_touch_branches(self):
+        _, client = run_all([item(9, ["foreman:building"], is_pr=False)])
+        self.assertEqual([c for c in client.calls if c[0] == "update_branch"], [])
+
+    def test_update_branch_tolerates_a_pr_that_cannot_be_updated_but_not_other_errors(self):
+        client = j.JanitorClient("o/r", "token")
+        seen = []
+
+        def refuse(code):
+            def request(method, path, body=None):
+                seen.append((method, path))
+                raise j.urllib.error.HTTPError(path, code, "refused", {}, None)
+            return request
+
+        client._request = refuse(422)
+        client.update_branch(7)
+        self.assertEqual(seen, [("PUT", "/pulls/7/update-branch")])
+        client._request = refuse(403)
+        with self.assertRaises(j.urllib.error.HTTPError):
+            client.update_branch(7)
 
     def test_review_without_any_comment_is_redispatched(self):
         _, client = self.stalled_review([])

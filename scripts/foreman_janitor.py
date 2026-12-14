@@ -184,7 +184,7 @@ def plan(items, build_runs, review_runs, now):
                                   "reason": f"{MAX_BUILDERS} builders already active; waiting for the next run"})
                 continue
             active_builders += 1
-        decisions.append({"number": number, "action": "dispatch", "role": role,
+        decisions.append({"number": number, "action": "dispatch", "role": role, "is_pr": item["is_pr"],
                           "workflow": workflow, "inputs": inputs, "comment": comment,
                           "reason": f"{label} hand-off has no job"})
     return decisions
@@ -207,6 +207,10 @@ def apply_decisions(decisions, client, dry_run):
             print(f"#{n}: dispatch {d['workflow']} {json.dumps(d['inputs'], sort_keys=True)} ({d['reason']})")
             dispatched += 1
             if not dry_run:
+                # claude-code-action refuses to run when the PR's copy of its workflow differs from master's,
+                # so a PR left behind by a workflow change stalls on every retry until it is brought up to date.
+                if d.get("is_pr"):
+                    client.update_branch(n)
                 client.dispatch(d["workflow"], d["inputs"])
                 client.comment(n, d["comment"])
     suffix = " (dry run, nothing changed)" if dry_run else ""
@@ -266,6 +270,14 @@ class JanitorClient:
 
     def dispatch(self, workflow, inputs):
         self._request("POST", f"/actions/workflows/{workflow}/dispatches", {"ref": "master", "inputs": inputs})
+
+    def update_branch(self, number):
+        """Merge master into the PR head; a PR already up to date or conflicting answers 422."""
+        try:
+            self._request("PUT", f"/pulls/{number}/update-branch", {})
+        except urllib.error.HTTPError as err:
+            if err.code != 422:
+                raise
 
     def comment(self, number, body):
         self._request("POST", f"/issues/{number}/comments", {"body": body})

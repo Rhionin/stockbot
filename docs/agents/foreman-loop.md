@@ -54,7 +54,7 @@ A `foreman:review` PR whose latest review run (started after the label) has comp
 - none besides `Reviewing.`, and the run ended more than a minute ago: it re-dispatches the reviewer ("ended without a verdict");
 - any other outcome (`Merged.`, `Changes requested.`): it leaves the PR alone.
 
-It never lets active builders exceed 3 (reviewers don't count), skips drafts and `foreman:blocked` items, and comments `**[janitor]**` on each dispatch. After two dispatches in 24 hours it swaps the label for `foreman:blocked` and leaves a comment for a person.
+It never lets active builders exceed 3 (reviewers don't count), skips drafts and `foreman:blocked` items, and comments `**[janitor]**` on each dispatch. Before re-dispatching an agent on a PR it merges master into the PR with the `update-branch` API: claude-code-action refuses to run when the PR's copy of its workflow file differs from master's, so a PR that fell behind a workflow change would otherwise skip every retry. After two dispatches in 24 hours it swaps the label for `foreman:blocked` and leaves a comment for a person.
 
 Pause it by setting the repo variable `FOREMAN_JANITOR` to `off`. "Run workflow" with `dry_run` logs decisions without acting.
 
