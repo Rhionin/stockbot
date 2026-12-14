@@ -82,6 +82,7 @@ import type {
   ItemInstance,
   NeedsAttentionReason,
   PaceReason,
+  SupplyOverride,
   Product,
   ProductSummary,
   ProviderCapabilities,
@@ -100,11 +101,16 @@ export type {
   GroupUsage,
   HistoryLedger,
   HistoryPace,
+  HouseholdStore,
   KrogerApp,
+  KrogerAppProductAccess,
+  KrogerAppStatus,
   KrogerAppTest,
+  KrogerAppTestCode,
   LastSendReason,
   LedgerMove,
   PaceReason,
+  PaceReasonKind,
   ProviderCapabilities,
   ProviderCredentials,
   InventoryGroup,
@@ -137,8 +143,13 @@ export type {
   ShoppingListPlanBasis,
   ShoppingListStatusEntry,
   ShoppingListStatusResponse,
+  ShoppingListSendResultRow,
   ShoppingListStore,
+  StoreCheck,
   StoreDisabled,
+  StoresListResponse,
+  SupplyOverride,
+  SupplySettings,
   SuggestionMember,
 } from './generated/api';
 
@@ -179,10 +190,6 @@ export type StockInResult = ItemInstance & { moveId?: string };
 export type ExpiryStatus = 'ok' | 'near_expiry' | 'expired';
 
 export type ItemInstanceWithStatus = ItemInstance & { expiryStatus: ExpiryStatus };
-
-/** Matches the supply.Reason* constants in internal/supply/pace_view.go. */
-export type PaceReasonKind =
-  | 'none' | 'opening' | 'dont_restock' | 'manual' | 'in_group' | 'fixed' | 'goal' | 'rate' | 'replace';
 
 export interface HistoryMove {
   id: string;
@@ -238,50 +245,14 @@ export interface ProviderInfo {
   credentials?: ProviderCredentials;
 }
 
-export type KrogerAppStatus =
-  | 'not_set_up'
-  | 'ready_to_connect'
-  | 'connected'
-  | 'needs_reconnect';
-
-export type KrogerAppProductAccess = 'true' | 'false' | 'unknown';
-
-export type KrogerAppTestCode =
-  | 'wrong_keys'
-  | 'redirect_mismatch'
-  | 'kroger_unreachable'
-  | 'no_product_access';
-
 export type KrogerAppGetResponse = KrogerApp | KrogerAppDisabled;
 
 export interface KrogerAppSaved extends KrogerApp {
   test: KrogerAppTest;
 }
 
-export interface HouseholdStore {
-  id: string;
-  name: string;
-  linkedProvider: string | null;
-}
-
-export interface StoresListResponse {
-  stores: HouseholdStore[];
-  defaultStoreId: string | null;
-  lookupsEnabled: boolean;
-  canConnect: boolean;
-}
-
-export interface SupplySettings {
-  months: number;
-  opening: boolean;
-  wipePhrase: string;
-}
-
-export interface SupplyOverride {
-  windowMonths?: number;
-  quantity?: number;
-  clear?: boolean;
-}
+/** What the client sends to change an override; `clear` removes it. */
+export type SupplyOverrideInput = SupplyOverride & { clear?: boolean };
 
 export type ListTakenOffReason =
   | 'on_hand_meets_par'

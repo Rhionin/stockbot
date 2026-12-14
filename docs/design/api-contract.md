@@ -1429,61 +1429,6 @@ interface NeedsAttentionFix {
   };
 }
 
-/** `GET ?status=1` list row — same as ShoppingListEntryW3 with required `lineKey`, server `name`, and `needsAttention` (key always present). */
-interface ShoppingListEntryStatus extends ShoppingListEntryW3 {
-  lineKey: string;
-  name: string;
-  needsAttention: NeedsAttention | null;
-}
-
-/** id is always line_key (`item:<itemId>` | `group:<groupId>`), never "". Includes flagged rows with no staged entry. */
-interface OffListRow {
-  id: string;
-  itemId?: string;
-  groupId?: string;
-  productId?: string;
-  name: string;
-  offListReason: string;
-  quantity?: number;
-  basis?: ShoppingListBasis;
-  planBasis?: ShoppingListPlanBasis;
-  sent: number;
-  storeId: string | null;
-  canSendToCart: boolean;
-  lastChange?: ListLineChange | null;
-  needsAttention: NeedsAttention | null;
-  /** Present when offListReason is zero_for_trip (Skipped for this trip). */
-  zeroForTrip?: {
-    entryId: string;
-    providerId: string;
-    actorUserId: string | null;
-    actorDisplayName: string | null;
-    setAt: string | null;
-  };
-}
-
-/** `detail` and row `needsAttention.detail` are copy keys — never show raw. `stuck` is count {k} in the group, not boolean. */
-interface AttentionGroup {
-  reason: NeedsAttentionReason;
-  detail?: string;
-  count: number;
-  stuck: number;
-  rowKeys: string[];
-}
-
-interface ShoppingListStatusResponse {
-  cursor: string;
-  listStale: boolean;
-  items: ShoppingListEntryStatus[];
-  offList: OffListRow[];
-  stores: Array<{ id: string; name: string; kind: 'physical' | 'online'; canSendToCart: boolean }>;
-  attentionGroups: AttentionGroup[];
-  /** `{providerId:'kroger'}` while `DISABLE_KROGER` is set (server switch), else null. Set from ticket C (#689, spec §6.4). */
-  storeDisabled: { providerId: string } | null;
-  lastTripEndedAt: string | null;
-  lastTripEndedBy: 'new_cart' | 'put_away' | null;
-}
-
 interface ShoppingListSummaryW3 {
   shortNow: number;
   needsAttention: number;
@@ -1494,6 +1439,8 @@ interface ShoppingListSummaryW3 {
   lastTripEndedBy?: 'new_cart' | 'put_away' | null;
 }
 ```
+
+The `?status=1` body is `ShoppingListStatusResponse`, with `ShoppingListStatusEntry`, `OffListRow`, `AttentionGroup` and `ShoppingListStore` rows. Their fields are in [`shared/generated/api.ts`](../../shared/generated/api.ts), generated from the Go structs. `detail` and a row's `needsAttention.detail` are copy keys, never shown raw. An `attentionGroups[].stuck` is the count in the group, not a boolean. `storeDisabled` is `{providerId:'kroger'}` while `DISABLE_KROGER` is set, else null.
 
 `GET /api/shopping-list/summary` returns **`ShoppingListSummaryW3`**. `OffListRow.id` is always the planner **`line_key`**, never `""`. Every `attentionGroups[].rowKeys[]` value equals some `items[].lineKey` or `offList[].id`. Group stuck count uses heading suffix **`· {k} still not fixed after your last shopping trip.`** Client notes (listStale refetch, merge by `lineKey`, manual `list_stale` retry): [571-w3-replan-contract.md](./571-w3-replan-contract.md) §4.9.
 
@@ -1898,33 +1845,8 @@ interface GroupGoal {
   blockers: GroupBlocker[];
 }
 
-interface GroupUsage {
-  perMonth: number;
-  unit: 'oz' | 'fl oz' | 'items';
-}
-
-/** GET /api/groups/{id}, list rows, and 200 from PUT …/target */
-interface Group {
-  id: string;
-  name: string;
-  rule: string;
-  ruleConfirmed: boolean;
-  pinnedProductId?: string;
-  members: GroupMember[];
-  runningLow: boolean;
-  target: GroupGoal | null;
-  amountAvailable: boolean;
-  amountUnit: 'oz' | 'fl oz' | null;
-  amountBlockers: GroupBlocker[];
-  defaultKind: DefaultKind;
-  defaultMonths: number;
-  usage?: GroupUsage | null;
-  version: string;
-  // legacy until web T2 migrates:
-  windowMonths?: number | null;
-  quantity?: number | null;
-  dimension?: string;
-}
+// GroupUsage and the group read model (`ProductGroup`, returned by GET /api/groups/{id}, list rows
+// and the 200 from PUT …/target) are generated into shared/generated/api.ts.
 ```
 
 `target: null` means the group follows `defaultKind` / `defaultMonths` (household default). `defaultMonths` is `0` only when `defaultKind` is `dont_restock` (household months 0 or amount 0 per §5.6).
@@ -2057,21 +1979,11 @@ interface Availability {                 // only while fresh
   stockLevel?: 'HIGH' | 'LOW' | 'TEMPORARILY_OUT_OF_STOCK';
   checkedAt: string;
 }
-type KrogerAppStatus = 'not_set_up' | 'ready_to_connect' | 'connected' | 'needs_reconnect';
-interface KrogerApp {
-  configured: boolean;
-  clientIdLast4: string | null;          // never the full client ID
-  redirectUri: string | null;            // exact redirect URL to register; null when this server has none
-  modality: 'pickup' | 'delivery' | null;
-  productAccess: 'true' | 'false' | 'unknown';
-  status: KrogerAppStatus;
-  canManage: boolean;                    // caller is an owner of this household
-}
-type KrogerAppTestCode = 'wrong_keys' | 'redirect_mismatch' | 'kroger_unreachable' | 'no_product_access';
-interface KrogerAppTest {
-  ok: boolean;                           // true: the keys work (and were saved, on PUT)
-  code?: KrogerAppTestCode;              // absent = every check passed
-}
+// KrogerApp, KrogerAppTest and their status, product-access and test-code unions are generated
+// into shared/generated/api.ts. Notes: clientIdLast4 is never the full client ID; redirectUri is
+// the exact URL to register (null when this server has none); canManage means the caller owns the
+// household; test.ok means the keys work (and were saved, on PUT); an absent test.code means every
+// check passed.
 interface KrogerAppSaved extends KrogerApp { test: KrogerAppTest; }
 interface KrogerAppDisabled { status: 'disabled'; }                   // GET .../kroger-app when DISABLE_KROGER is set
 interface KrogerProviderDisabled { id: 'kroger'; displayName: string; status: 'disabled'; } // GET /api/providers when DISABLE_KROGER is set

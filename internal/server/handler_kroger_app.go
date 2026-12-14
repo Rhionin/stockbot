@@ -44,15 +44,46 @@ type krogerAppTestBody struct {
 	ClientSecret string `json:"clientSecret"`
 }
 
+// KrogerAppStatus is where a household stands with its store app.
+type KrogerAppStatus string
+
+const (
+	KrogerAppNotSetUp       KrogerAppStatus = "not_set_up"
+	KrogerAppReadyToConnect KrogerAppStatus = "ready_to_connect"
+	KrogerAppConnected      KrogerAppStatus = "connected"
+	KrogerAppNeedsReconnect KrogerAppStatus = "needs_reconnect"
+)
+
+// KrogerAppProductAccess says whether the saved keys can read products.
+type KrogerAppProductAccess string
+
+const (
+	ProductAccessYes     KrogerAppProductAccess = "true"
+	ProductAccessNo      KrogerAppProductAccess = "false"
+	ProductAccessUnknown KrogerAppProductAccess = "unknown"
+)
+
+// KrogerAppTestCode names why a key test failed or came back limited.
+type KrogerAppTestCode string
+
+const (
+	// TestRedirectMismatch is reserved: the key test does not return it yet, but
+	// the setup screen already handles it.
+	TestRedirectMismatch  KrogerAppTestCode = "redirect_mismatch"
+	TestWrongKeys         KrogerAppTestCode = "wrong_keys"
+	TestKrogerUnreachable KrogerAppTestCode = "kroger_unreachable"
+	TestNoProductAccess   KrogerAppTestCode = "no_product_access"
+)
+
 // KrogerApp is the GET shape for a household store app.
 type KrogerApp struct {
-	Configured    bool    `json:"configured"`
-	ClientIDLast4 *string `json:"clientIdLast4"`
-	RedirectURI   *string `json:"redirectUri"`
-	Modality      *string `json:"modality"`
-	ProductAccess string  `json:"productAccess" tstype:"'true' | 'false' | 'unknown'"`
-	Status        string  `json:"status" tstype:"KrogerAppStatus"`
-	CanManage     bool    `json:"canManage"`
+	Configured    bool                   `json:"configured"`
+	ClientIDLast4 *string                `json:"clientIdLast4"`
+	RedirectURI   *string                `json:"redirectUri"`
+	Modality      *string                `json:"modality"`
+	ProductAccess KrogerAppProductAccess `json:"productAccess"`
+	Status        KrogerAppStatus        `json:"status"`
+	CanManage     bool                   `json:"canManage"`
 }
 
 // KrogerAppDisabled is returned when DISABLE_KROGER is set.
@@ -62,8 +93,8 @@ type KrogerAppDisabled struct {
 
 // KrogerAppTest is the test result payload.
 type KrogerAppTest struct {
-	OK   bool   `json:"ok"`
-	Code string `json:"code,omitempty" tstype:"KrogerAppTestCode"`
+	OK   bool              `json:"ok"`
+	Code KrogerAppTestCode `json:"code,omitempty"`
 }
 
 // KrogerAppSaved is the PUT response.
@@ -108,21 +139,21 @@ func (h *KrogerAppHandler) requireOwner(ctx context.Context, householdID string)
 	return requireHouseholdOwner(ctx, h.Auth, householdID)
 }
 
-func productAccessString(v *int) string {
+func productAccessString(v *int) KrogerAppProductAccess {
 	if v == nil {
-		return "unknown"
+		return ProductAccessUnknown
 	}
 	if *v == 1 {
-		return "true"
+		return ProductAccessYes
 	}
-	return "false"
+	return ProductAccessNo
 }
 
 func (h *KrogerAppHandler) buildView(ctx context.Context, scope tenant.Scope, canManage bool) (KrogerApp, error) {
 	view := KrogerApp{
 		Configured:    false,
-		ProductAccess: "unknown",
-		Status:        "not_set_up",
+		ProductAccess: ProductAccessUnknown,
+		Status:        KrogerAppNotSetUp,
 		CanManage:     canManage,
 	}
 	saved, ok, err := h.Vault.Load(ctx, scope, krogerProviderID)
@@ -161,13 +192,13 @@ func (h *KrogerAppHandler) buildView(ctx context.Context, scope tenant.Scope, ca
 	return view, nil
 }
 
-func (h *KrogerAppHandler) deriveStatus(ctx context.Context, scope tenant.Scope) (string, error) {
+func (h *KrogerAppHandler) deriveStatus(ctx context.Context, scope tenant.Scope) (KrogerAppStatus, error) {
 	saved, ok, err := h.Vault.Load(ctx, scope, krogerProviderID)
 	if err != nil {
 		return "", err
 	}
 	if !ok {
-		return "not_set_up", nil
+		return KrogerAppNotSetUp, nil
 	}
 	appKey := appcred.AppKey(saved.ClientID)
 	var connected, reauth, stale int
@@ -181,12 +212,12 @@ func (h *KrogerAppHandler) deriveStatus(ctx context.Context, scope tenant.Scope)
 		return "", err
 	}
 	if connected > 0 {
-		return "connected", nil
+		return KrogerAppConnected, nil
 	}
 	if reauth > 0 || stale > 0 {
-		return "needs_reconnect", nil
+		return KrogerAppNeedsReconnect, nil
 	}
-	return "ready_to_connect", nil
+	return KrogerAppReadyToConnect, nil
 }
 
 // Get handles GET /api/households/{id}/kroger-app.
@@ -236,10 +267,11 @@ func (h *KrogerAppHandler) runTest(ctx context.Context, clientID, secret, redire
 		baseURL = h.Kroger.PublicBaseURL()
 		transport = h.Kroger.PublicTransport()
 	}
-	ok, code, _ := kroger.TestAppKeys(ctx, baseURL, transport, clientID, secret, redirectURI)
+	ok, rawCode, _ := kroger.TestAppKeys(ctx, baseURL, transport, clientID, secret, redirectURI)
+	code := KrogerAppTestCode(rawCode)
 	if !ok {
 		if code == "" {
-			code = "wrong_keys"
+			code = TestWrongKeys
 		}
 		return KrogerAppTest{OK: false, Code: code}
 	}
@@ -309,7 +341,7 @@ func (h *KrogerAppHandler) Put(req Request[krogerAppPutBody, krogerHouseholdPara
 	test := h.runTest(req.Context, clientID, secret, redirectURI)
 	if !test.OK {
 		switch test.Code {
-		case "kroger_unreachable":
+		case TestKrogerUnreachable:
 			return KrogerAppSaved{}, StoreAppUnreachable()
 		default:
 			return KrogerAppSaved{}, StoreAppKeysRejected()
@@ -317,7 +349,7 @@ func (h *KrogerAppHandler) Put(req Request[krogerAppPutBody, krogerHouseholdPara
 	}
 
 	var productAccess *int
-	if test.Code == "no_product_access" {
+	if test.Code == TestNoProductAccess {
 		zero := 0
 		productAccess = &zero
 	} else {
@@ -445,7 +477,7 @@ func (h *KrogerAppHandler) Test(req Request[krogerAppTestBody, krogerHouseholdPa
 		test := h.runTest(req.Context, clientID, secret, redirectURI)
 		if test.OK {
 			var pa *int
-			if test.Code == "no_product_access" {
+			if test.Code == TestNoProductAccess {
 				z := 0
 				pa = &z
 			} else {

@@ -2,7 +2,7 @@
 // The Go types named on each declaration are the source. Change those, then
 // run the generator; a Go test fails while this file is out of date.
 
-import type { GroupDefaultKind, GroupGoalBlockerReason, GroupGoalKind, GroupGoalStatus, GroupGoalUnit, KrogerAppStatus, KrogerAppTestCode, ListTakenOffReason, NeedsAttentionFixCode, NetDimension, NetSizeOrigin, PaceReasonKind, SuggestionKind } from "../types";
+import type { GroupDefaultKind, GroupGoalBlockerReason, GroupGoalKind, GroupGoalStatus, GroupGoalUnit, ListTakenOffReason, NeedsAttentionFixCode, NetDimension, NetSizeOrigin, SuggestionKind } from "../types";
 
 /** Go: scan.ScanDirection */
 export type ScanDirection = 'stock_in' | 'stock_out';
@@ -33,6 +33,18 @@ export type NeedsAttentionReason = 'not_connected' | 'reconnect_required' | 'no_
 
 /** Go: group.Kind */
 export type GroupRule = 'same_as_ran_out' | 'favorite' | 'best_deal' | 'favor_variety';
+
+/** Go: supply.ReasonKind */
+export type PaceReasonKind = 'none' | 'opening' | 'dont_restock' | 'manual' | 'in_group' | 'fixed' | 'goal' | 'rate' | 'replace';
+
+/** Go: server.KrogerAppStatus */
+export type KrogerAppStatus = 'not_set_up' | 'ready_to_connect' | 'connected' | 'needs_reconnect';
+
+/** Go: server.KrogerAppProductAccess */
+export type KrogerAppProductAccess = 'true' | 'false' | 'unknown';
+
+/** Go: server.KrogerAppTestCode */
+export type KrogerAppTestCode = 'wrong_keys' | 'redirect_mismatch' | 'kroger_unreachable' | 'no_product_access';
 
 /** Go: server.GroupView */
 export interface ProductGroup {
@@ -529,7 +541,7 @@ export interface KrogerApp {
   clientIdLast4: string | null;
   redirectUri: string | null;
   modality: string | null;
-  productAccess: 'true' | 'false' | 'unknown';
+  productAccess: KrogerAppProductAccess;
   status: KrogerAppStatus;
   canManage: boolean;
 }
@@ -538,4 +550,61 @@ export interface KrogerApp {
 export interface KrogerAppTest {
   ok: boolean;
   code?: KrogerAppTestCode;
+}
+
+/** The checking job state for a linked store. Go: store.StoreCheck */
+export interface StoreCheck {
+  state: string;
+  startedAt: string;
+  finishedAt: string | null;
+  checked: number;
+  found: number;
+  total: number;
+  failure: string | null;
+}
+
+/** One household store in list order. Go: store.Store */
+export interface HouseholdStore {
+  id: string;
+  name: string;
+  kind: string;
+  position: number;
+  linkedProvider: string | null;
+  locationId: string | null;
+  locationChain: string | null;
+  cartUrl: string | null;
+  check: StoreCheck | null;
+  checkReason?: string;
+}
+
+/** Go: store.StoresResponse */
+export interface StoresListResponse {
+  stores: HouseholdStore[];
+  defaultStoreId: string | null;
+  lookupsEnabled: boolean;
+  canConnect: boolean;
+}
+
+/** Go: server.SupplySettingsResponse */
+export interface SupplySettings {
+  months: number;
+  opening: boolean;
+  wipePhrase: string;
+}
+
+/** Go: server.SupplyOverrideResponse */
+export interface SupplyOverride {
+  windowMonths?: number;
+  quantity?: number;
+}
+
+/** One line of GET /api/shopping-list/send-results, as the server writes it. contract.ts checks its hand-written LastSend against this. Go: server.ShoppingListSendResultRow */
+export interface ShoppingListSendResultRow {
+  itemId: string;
+  entryId: string | null;
+  providerId: string;
+  status: ProvisionResultStatus;
+  reason?: LastSendReason;
+  quantity: number;
+  attemptedAt: string;
 }

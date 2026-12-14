@@ -10,6 +10,7 @@ import (
 	"github.com/Rhionin/stockbot/internal/scan"
 	"github.com/Rhionin/stockbot/internal/server"
 	"github.com/Rhionin/stockbot/internal/shopping"
+	"github.com/Rhionin/stockbot/internal/store"
 	"github.com/Rhionin/stockbot/internal/supply"
 )
 
@@ -31,7 +32,7 @@ func Contract() Config {
 		Header:    contractHeader,
 		Externals: []External{},
 		TypeImports: map[string][]string{
-			"../types": {"ListTakenOffReason", "NeedsAttentionFixCode", "NetDimension", "NetSizeOrigin", "GroupDefaultKind", "GroupGoalBlockerReason", "GroupGoalKind", "GroupGoalStatus", "GroupGoalUnit", "SuggestionKind", "KrogerAppStatus", "KrogerAppTestCode", "PaceReasonKind"},
+			"../types": {"ListTakenOffReason", "NeedsAttentionFixCode", "NetDimension", "NetSizeOrigin", "GroupDefaultKind", "GroupGoalBlockerReason", "GroupGoalKind", "GroupGoalStatus", "GroupGoalUnit", "SuggestionKind"},
 		},
 		Enums: []Enum{
 			EnumOf("ScanDirection", scan.StockIn, scan.StockOut),
@@ -44,6 +45,10 @@ func Contract() Config {
 			EnumOf("LastSendReason", cart.AllPublicReasons()...),
 			EnumOf("NeedsAttentionReason", attention.Reasons...),
 			EnumOf("GroupRule", group.KindSameAsRanOut, group.KindFavorite, group.KindBestDeal, group.KindFavorVariety),
+			EnumOf("PaceReasonKind", supply.ReasonNone, supply.ReasonOpening, supply.ReasonDontRestock, supply.ReasonManual, supply.ReasonInGroup, supply.ReasonFixed, supply.ReasonGoal, supply.ReasonRate, supply.ReasonReplace),
+			EnumOf("KrogerAppStatus", server.KrogerAppNotSetUp, server.KrogerAppReadyToConnect, server.KrogerAppConnected, server.KrogerAppNeedsReconnect),
+			EnumOf("KrogerAppProductAccess", server.ProductAccessYes, server.ProductAccessNo, server.ProductAccessUnknown),
+			EnumOf("KrogerAppTestCode", server.TestWrongKeys, server.TestRedirectMismatch, server.TestKrogerUnreachable, server.TestNoProductAccess),
 		},
 		Decls: []Decl{
 			DeclOf[server.GroupView]("ProductGroup", ""),
@@ -89,6 +94,12 @@ func Contract() Config {
 			DeclOf[server.CredentialView]("ProviderCredentials", "Non-secret view of a provider's application credentials. The client secret is never included."),
 			DeclOf[server.KrogerApp]("KrogerApp", ""),
 			DeclOf[server.KrogerAppTest]("KrogerAppTest", ""),
+			DeclOf[store.StoreCheck]("StoreCheck", "The checking job state for a linked store."),
+			DeclOf[store.Store]("HouseholdStore", "One household store in list order."),
+			DeclOf[store.StoresResponse]("StoresListResponse", ""),
+			DeclOf[server.SupplySettingsResponse]("SupplySettings", ""),
+			DeclOf[server.SupplyOverrideResponse]("SupplyOverride", ""),
+			DeclOf[server.ShoppingListSendResultRow]("ShoppingListSendResultRow", "One line of GET /api/shopping-list/send-results, as the server writes it. contract.ts checks its hand-written LastSend against this."),
 		},
 	}
 }

@@ -1,7 +1,7 @@
 // Request paths and body shapes shared by the web client and the Expo app.
 // The phone sends HTTP Basic auth instead of the browser session cookie, but
 // both call these same routes.
-import type { LastSendReason } from './generated/api';
+import type { LastSendReason, ShoppingListSendResultRow } from './generated/api';
 import type { InventoryItem, Item, PantryLinkSuggestion, ProductSummary, ProvisionFailedReason, ProvisionReport, ProvisionResultStatus, ProvisionSkipReason, ProvisionUnknownReason, ScanDirection, ScanStatus, ShoppingListEntry, ShoppingListExportResultEntry, TargetConflictMember } from './types';
 
 export interface HouseholdSession {
@@ -1828,6 +1828,17 @@ export type ShoppingListSendResultEntry = LastSend & {
   itemId: string;
   entryId: string | null;
 };
+
+// The server writes ShoppingListSendResultRow. These fail to compile when the
+// hand-written entry above stops fitting it: a field renamed or dropped, or a
+// status or reason the Go side no longer sends.
+type Assert<T extends true> = T;
+export type SendResultEntryFitsGo = Assert<ShoppingListSendResultEntry extends ShoppingListSendResultRow ? true : false>;
+export type SendResultKeysMatchGo = Assert<
+  [keyof ShoppingListSendResultRow] extends [keyof ShoppingListSendResultEntry]
+    ? [keyof ShoppingListSendResultEntry] extends [keyof ShoppingListSendResultRow] ? true : false
+    : false
+>;
 
 export interface ShoppingListSendResultsResponse {
   retentionDays: number;
