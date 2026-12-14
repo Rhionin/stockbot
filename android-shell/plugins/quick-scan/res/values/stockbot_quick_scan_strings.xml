@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="stockbot_quick_scan_label">Quick scan</string>
+    <string name="stockbot_quick_scan_description">Open the Scan Queue with the camera on.</string>
+</resources>

@@ -19,6 +19,12 @@ export type PushReply =
 export const CHANNEL_ID = 'scan-alerts';
 /** The page event the app dispatches its replies on. */
 export const SHELL_EVENT = 'stockbot-shell';
+export const QUICK_SCAN_INTENT_URL = 'stockbot://quick-scan';
+export const QUICK_SCAN_PARAM = 'quickScan';
+
+export function hasQuickScanRequest(params: URLSearchParams): boolean {
+  return /^[1-9]\d*$/.test(params.get(QUICK_SCAN_PARAM) ?? '');
+}
 
 const requests: readonly string[] = ['push.enable', 'push.disable', 'push.status'];
 

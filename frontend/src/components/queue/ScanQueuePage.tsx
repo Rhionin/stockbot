@@ -67,9 +67,10 @@ export type QueueView = 'stock_in' | 'stock_out';
 
 export interface ScanQueuePageProps {
   userId?: string;
+  autoStartCamera?: boolean;
 }
 
-export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePageProps) => {
+export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID, autoStartCamera = false }: ScanQueuePageProps) => {
   const [entries, setEntries] = useState<ScanListEntry[]>([]);
   const [inventory, setInventory] = useState<InventoryItem[]>([]);
   const [inventoryReady, setInventoryReady] = useState(false);
@@ -77,6 +78,7 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [scannerMode, setScannerModeState] = useState<QueueView>('stock_in');
   const [scannerConfig, setScannerConfig] = useState<ScannerConfig | null>(null);
+  const [scannerModeReady, setScannerModeReady] = useState(false);
   const [scannerConnected, setScannerConnected] = useState<boolean | null>(null);
   const [processing, setProcessing] = useState<ProcessingNotice[]>([]);
   const [loading, setLoading] = useState(true);
@@ -247,42 +249,23 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
   // classification falls back to off (no crash) and scans post as usual.
   useEffect(() => {
     let cancelled = false;
-    const epoch = modeEpoch.current;
-    getScannerConfig()
-      .then((config) => {
-        if (cancelled || modeEpoch.current !== epoch) return;
-        setScannerConfig(config);
-        if (typeof config.connected === 'boolean') {
-          setScannerConnected(config.connected);
-        }
-        if (config.currentMode === 'stock_in' || config.currentMode === 'stock_out') {
-          acceptRemoteMode(config.currentMode);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setScannerConfig(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [acceptRemoteMode]);
-
-  useEffect(() => {
-    let cancelled = false;
     const refreshConnection = () => {
       const epoch = modeEpoch.current;
-      getScannerConfig()
+      void getScannerConfig()
         .then((config) => {
           if (cancelled || modeEpoch.current !== epoch) return;
+          setScannerConfig((current) => current ?? config);
           if (typeof config.connected === 'boolean') {
             setScannerConnected(config.connected);
           }
           if (config.currentMode === 'stock_in' || config.currentMode === 'stock_out') {
             acceptRemoteMode(config.currentMode);
+            setScannerModeReady(true);
           }
         })
         .catch(() => undefined);
     };
+    refreshConnection();
     const timer = window.setInterval(refreshConnection, 2000);
     return () => {
       cancelled = true;
@@ -643,6 +626,7 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
             <span className="scan-mode-chip-key" aria-hidden="true">Mode: {scannerMode}</span>
           </div>
           <CameraScanner
+            autoStart={autoStartCamera && scannerModeReady}
             onScan={noteCameraCapture}
             onOpenChange={setCameraOpen}
           />

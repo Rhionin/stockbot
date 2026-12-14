@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { BrowserRouter, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { Title } from '@stockbot/ui/primitives';
+import { hasQuickScanRequest, QUICK_SCAN_PARAM } from '@stockbot/shared/androidBridge';
 import { useHouseholdSession } from './components/auth/householdSession';
 import { HouseholdGate } from './components/auth/HouseholdGate';
 import { InviteAcceptPage } from './components/auth/InviteAcceptPage';
@@ -33,6 +34,7 @@ import { ServerNoticeBanner } from './components/shell/ServerNoticeBanner';
 import { CredentialsRevisionContext } from './credentialsRefresh';
 import { RouterNavigation } from './sharedUi/RouterNavigation';
 import { reportRoute } from './telemetry/client';
+import { shellInfo } from './native/shell';
 import './App.css';
 
 function RouteTelemetry() {
@@ -65,6 +67,29 @@ function InventoryNavLink() {
     );
   }
   return <NavLink to={listView.rememberedUrl('/inventory')} className="app-nav-link">Inventory</NavLink>;
+}
+
+function ScanQueueRoute() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [autoStartCamera] = useState(() => (
+    hasQuickScanRequest(new URLSearchParams(location.search)) && shellInfo() !== null
+  ));
+  const hasLaunchParam = new URLSearchParams(location.search).has(QUICK_SCAN_PARAM);
+
+  useEffect(() => {
+    if (!hasLaunchParam) return;
+    const params = new URLSearchParams(location.search);
+    params.delete(QUICK_SCAN_PARAM);
+    void navigate({ pathname: location.pathname, search: params.toString(), hash: location.hash }, {
+      replace: true,
+      state: location.state as unknown,
+    });
+  }, [hasLaunchParam, location, navigate]);
+
+  // Let the pane seed its history from the URL after the launch flag is gone.
+  if (hasLaunchParam) return null;
+  return <PaneHost showPane><ScanQueuePage autoStartCamera={autoStartCamera} /></PaneHost>;
 }
 
 function SignedInApp() {
@@ -102,7 +127,7 @@ function SignedInApp() {
             {pathname !== '/' && <ServerNoticeBanner shell />}
             <div className="page-frame">
               <Routes>
-                <Route path="/" element={<PaneHost showPane><ScanQueuePage /></PaneHost>} />
+                <Route path="/" element={<ScanQueueRoute key={`${auth?.user?.id ?? ''}\0${auth?.activeHouseholdId ?? ''}`} />} />
                 <Route path="/inventory" element={<InventoryPage key={auth?.activeHouseholdId ?? ''} />} />
                 <Route path="/inventory/categories/:id" element={<PaneHost showPane><CategoryPage /></PaneHost>} />
                 <Route path="/inventory/:itemId/history" element={<ItemRedirect history />} />

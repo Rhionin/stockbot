@@ -174,6 +174,34 @@ describe('CameraScanner', () => {
       return { value, corners: [], frameWidth: 0, frameHeight: 0, ...extras };
     }
 
+    it('does not auto-start after a manual camera session has stopped', async () => {
+      const props = { onScan: vi.fn(), createDecoder: async () => decoderReturning([]) };
+      const { rerender } = renderScanner(props);
+      fireEvent.click(screen.getByRole('button', { name: 'Scan with camera' }));
+      await vi.waitFor(() => expect(getUserMedia).toHaveBeenCalledTimes(1));
+      fireEvent.click(screen.getByRole('button', { name: 'Stop camera' }));
+
+      rerender(<CameraScanner {...props} autoStart />);
+      await settleCameraRestart();
+
+      expect(screen.getByRole('button', { name: 'Scan with camera' })).toBeVisible();
+      expect(getUserMedia).toHaveBeenCalledTimes(1);
+    });
+
+    it('waits until the page is visible to auto-start', async () => {
+      setPageVisibility('hidden');
+      renderScanner({ autoStart: true, onScan: vi.fn(), createDecoder: async () => decoderReturning([]) });
+      await settleCameraRestart();
+      expect(getUserMedia).not.toHaveBeenCalled();
+
+      act(() => {
+        setPageVisibility('visible');
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+
+      await vi.waitFor(() => expect(getUserMedia).toHaveBeenCalledTimes(1));
+    });
+
     it('shows the preview and reports each distinct barcode', async () => {
       const onScan = vi.fn();
       renderScanner({ onScan, createDecoder: async () => decoderReturning(['111', '222']) });

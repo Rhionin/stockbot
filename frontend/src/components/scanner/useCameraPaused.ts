@@ -6,15 +6,13 @@ import { nextCameraSession, type CameraSession, type CameraSessionSignal } from 
 // Stopping the scan clears the pause, so a later visibility event cannot
 // open the camera again. Listeners are removed on unmount.
 export function useCameraPaused(scanning: boolean, onPause: () => void): boolean {
-  const [suspended, setSuspended] = useState(false);
+  const [suspended, setSuspended] = useState(() => scanning && document.visibilityState === 'hidden');
   const [trackedScanning, setTrackedScanning] = useState(scanning);
 
   let suspendedNow = suspended;
   if (scanning !== trackedScanning) {
     setTrackedScanning(scanning);
-    const previous: CameraSession = !trackedScanning ? 'stopped' : suspended ? 'paused' : 'running';
-    const next = nextCameraSession(previous, scanning ? { type: 'start' } : { type: 'stop' });
-    suspendedNow = next === 'paused';
+    suspendedNow = scanning && document.visibilityState === 'hidden';
     if (suspendedNow !== suspended) setSuspended(suspendedNow);
   }
 

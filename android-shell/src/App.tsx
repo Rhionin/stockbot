@@ -6,7 +6,7 @@ import { WebView } from 'react-native-webview'
 import { Button, Stack, Text, Title } from '@stockbot/ui/primitives'
 import { useTheme } from '@stockbot/ui/theme'
 import { answer, appVersion, pushEnabled, setUpNotifications } from './notifications'
-import { alertTarget, bridgeScript, parseRequest, replyScript, responseUrl, trustedPage } from '@stockbot/shared/androidBridge'
+import { alertTarget, bridgeScript, hasQuickScanRequest, parseRequest, QUICK_SCAN_INTENT_URL, QUICK_SCAN_PARAM, replyScript, responseUrl, trustedPage } from '@stockbot/shared/androidBridge'
 
 const APP_URL = 'https://stockbot.rhionin.com'
 
@@ -39,9 +39,37 @@ function Screen() {
   const theme = useTheme()
   const web = useRef<WebView>(null)
   const canGoBack = useRef(false)
+  const defaultUri = useRef(APP_URL)
+  const [uri, setUri] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
-  const [attempt, setAttempt] = useState(0)
-  const [uri] = useState(launchUri)
+
+  useEffect(() => {
+    let cancelled = false
+    let quickScanCount = 0
+    const openQuickScan = () => {
+      // A distinct source wakes the existing WebView on every widget tap.
+      quickScanCount += 1
+      setUri(`${APP_URL}/?${QUICK_SCAN_PARAM}=${quickScanCount}`)
+      setFailed(false)
+    }
+    const link = Linking.addEventListener('url', ({ url }) => {
+      if (url === QUICK_SCAN_INTENT_URL) openQuickScan()
+    })
+    void Linking.getInitialURL().catch(() => null).then((initialUrl) => {
+      if (cancelled) return
+      const notificationUri = launchUri()
+      if (quickScanCount > 0) return
+      if (initialUrl === QUICK_SCAN_INTENT_URL) openQuickScan()
+      else {
+        defaultUri.current = notificationUri
+        setUri(notificationUri)
+      }
+    })
+    return () => {
+      cancelled = true
+      link.remove()
+    }
+  }, [])
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -71,15 +99,9 @@ function Screen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.color('--stock-color-body') }}>
       {failed ? (
-        <Offline
-          onRetry={() => {
-            setFailed(false)
-            setAttempt((n) => n + 1)
-          }}
-        />
-      ) : (
+        <Offline onRetry={() => setFailed(false)} />
+      ) : uri !== null && (
         <WebView
-          key={attempt}
           ref={web}
           source={{ uri }}
           injectedJavaScriptBeforeContentLoaded={bridgeScript(pushEnabled ? 'fcm' : 'none', appVersion)}
@@ -101,7 +123,13 @@ function Screen() {
             void Linking.openURL(request.url)
             return false
           }}
-          onError={() => setFailed(true)}
+          onError={({ nativeEvent }) => {
+            const url = nativeEvent.url
+            const retryQuickScan = trustedPage(url, APP_URL) && hasQuickScanRequest(new URL(url).searchParams)
+            setUri(retryQuickScan ? url : defaultUri.current)
+            canGoBack.current = false
+            setFailed(true)
+          }}
         />
       )}
     </SafeAreaView>

@@ -25,6 +25,7 @@ const manualField = webStyle({ flex: '1 1 12rem' });
 export interface CameraScannerProps {
   onScan: (barcode: string) => void;
   onOpenChange?: (open: boolean) => void;
+  autoStart?: boolean;
   formats?: readonly string[];
   // Test seam. Production uses the native detector, then ZXing.
   createDecoder?: (formats: readonly string[]) => Promise<FrameDecoder | null>;
@@ -46,6 +47,7 @@ function CameraIcon() {
 export function CameraScanner({
   onScan,
   onOpenChange,
+  autoStart = false,
   formats = DEFAULT_BARCODE_FORMATS,
   createDecoder = createFrameDecoder,
 }: CameraScannerProps) {
@@ -53,6 +55,7 @@ export function CameraScanner({
   const onScanRef = useRef(onScan);
   const onOpenChangeRef = useRef(onOpenChange);
   const flashTimer = useRef(0);
+  const hasOpened = useRef(false);
   useEffect(() => {
     onScanRef.current = onScan;
   }, [onScan]);
@@ -258,7 +261,8 @@ export function CameraScanner({
     };
   }, [active, block, cameraPaused, createDecoder, facing, formats, markCaptured]);
 
-  function open() {
+  const open = useCallback(() => {
+    hasOpened.current = true;
     const blocked = cameraBlockReason();
     setLastScan('');
     setFlash(false);
@@ -269,7 +273,11 @@ export function CameraScanner({
     setManualBarcode('');
     setBlock(blocked);
     setActive(true);
-  }
+  }, []);
+
+  useEffect(() => {
+    if (autoStart && !hasOpened.current) open();
+  }, [autoStart, open]);
 
   function close() {
     setActive(false);

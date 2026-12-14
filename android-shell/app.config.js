@@ -23,6 +23,7 @@ module.exports = {
     // Regenerate the icons with scripts/render-brand-icons.mjs.
     icon: './assets/icon.png',
     plugins: [
+      './plugins/withQuickScanWidget',
       [
         'expo-notifications',
         {

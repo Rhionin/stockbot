@@ -385,7 +385,7 @@
   },
   "src/components/queue/ScanQueuePage.tsx": {
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 6
+      "count": 5
     }
   },
   "src/components/queue/batchConfirmOutcome.test.tsx": {
