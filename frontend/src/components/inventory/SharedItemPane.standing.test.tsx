@@ -8,6 +8,7 @@ import { PaneHost } from './PaneHost';
 import { ProductLink } from './ProductLink';
 import { syntheticGroup } from '../groups/syntheticGroup';
 import { loadItemDetail, type ItemDetailData } from './loadItemDetail';
+import { historyPace, paceReason } from '../../testFixtures/wire';
 
 vi.mock('./loadItemDetail', () => ({ loadItemDetail: vi.fn() }));
 vi.mock('../../api/client', async (original) => ({
@@ -35,15 +36,15 @@ function effectiveMonths(): number {
 function snacks(): ProductGroup {
   return syntheticGroup({
     id: 'snacks', name: 'Snacks', defaultMonths: groupMonths,
-    members: inGroup ? [{ productId: 'product-beans', itemId: 'beans', name: 'Beans', onHand: 2 }] : [],
+    members: inGroup ? [{ productId: 'product-beans', itemId: 'beans', name: 'Beans', onHand: 2, sizeKind: null, size: null }] : [],
   });
 }
 
 function history(): HistoryView {
   return {
     kind: 'product', id: 'beans', productId: 'product-beans', shelved: false, name: 'Beans', detail: '', onHand: 2,
-    pace: { known: true, daysBetweenUses: 20.7, daysLeft: 9, daysLeftKnown: true, usesSoFar: 3, usesNeeded: 3, sparkline: [] },
-    reason: { kind: 'rate', buy: 3, target: effectiveMonths() * 2, need: effectiveMonths() * 2, onHand: 2, months: effectiveMonths() },
+    pace: historyPace({ known: true, daysBetweenUses: 20.7, daysLeft: 9, daysLeftKnown: true, usesSoFar: 3, usesNeeded: 3 }),
+    reason: paceReason({ kind: 'rate', buy: 3, target: effectiveMonths() * 2, need: effectiveMonths() * 2, onHand: 2, months: effectiveMonths() }),
     moves: [],
   };
 }
