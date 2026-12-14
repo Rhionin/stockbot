@@ -11,11 +11,11 @@ import (
 	"github.com/Rhionin/stockbot/internal/auth"
 )
 
-// TestStage1ForeignHouseholdDeviceMutationReturnsNotFound (#449) pins that an
+// TestAccountsForeignHouseholdDeviceMutationReturnsNotFound (#449) pins that an
 // owner's DELETE/PATCH on another household's paired device answers not_found,
 // not forbidden_role or unauthorized, and leaves the foreign device untouched.
-func TestStage1ForeignHouseholdDeviceMutationReturnsNotFound(t *testing.T) {
-	db, _, handler, alderOwner, alderHouse, _ := stage1Owner(t, "Alder Owner", "alder-owner@pantry.test")
+func TestAccountsForeignHouseholdDeviceMutationReturnsNotFound(t *testing.T) {
+	db, _, handler, alderOwner, alderHouse, _ := accountsOwner(t, "Alder Owner", "alder-owner@pantry.test")
 	const alderName = "Household Alder"
 	const birchName = "Household Birch"
 	const birchLabel = "birch-scanner-q7"
@@ -47,7 +47,7 @@ func TestStage1ForeignHouseholdDeviceMutationReturnsNotFound(t *testing.T) {
 	if switchHouse.Code != http.StatusOK {
 		t.Fatalf("switch birch %d %s", switchHouse.Code, switchHouse.Body.String())
 	}
-	birchOwner := &stage1Caller{t: t, h: handler, cookie: alderOwner.cookie, house: birch.ID}
+	birchOwner := &accountsCaller{t: t, h: handler, cookie: alderOwner.cookie, house: birch.ID}
 
 	pair := birchOwner.authed(http.MethodPost, "/api/devices/pair", map[string]any{})
 	if pair.Code != http.StatusCreated {
@@ -122,7 +122,7 @@ func TestStage1ForeignHouseholdDeviceMutationReturnsNotFound(t *testing.T) {
 	if accepted.Code != http.StatusOK {
 		t.Fatalf("accept member %d %s", accepted.Code, accepted.Body.String())
 	}
-	member := &stage1Caller{t: t, h: handler, cookie: cookieFrom(t, accepted, stage1Site(t).SessionCookie().Name), house: alderHouse}
+	member := &accountsCaller{t: t, h: handler, cookie: cookieFrom(t, accepted, accountsSite(t).SessionCookie().Name), house: alderHouse}
 	alderPair := alderOwner.authed(http.MethodPost, "/api/devices/pair", map[string]any{})
 	var alderPairing auth.PairingCode
 	if err := json.Unmarshal(alderPair.Body.Bytes(), &alderPairing); err != nil || alderPair.Code != http.StatusCreated {
@@ -177,7 +177,7 @@ func auditCountHousehold(t *testing.T, db *sql.DB, householdID, action string) i
 	return n
 }
 
-func assertBirchDeviceHealthy(t *testing.T, db *sql.DB, birchOwner *stage1Caller, birchHouse string, paired struct {
+func assertBirchDeviceHealthy(t *testing.T, db *sql.DB, birchOwner *accountsCaller, birchHouse string, paired struct {
 	DeviceID string `json:"deviceId"`
 	Token    string `json:"token"`
 }, wantLabel, birchKeyBefore string) {

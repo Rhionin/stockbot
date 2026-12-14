@@ -11,22 +11,22 @@ import (
 	"github.com/Rhionin/stockbot/internal/auth"
 )
 
-func TestStage1KrogerAppRoutesNilHandlerReturns404(t *testing.T) {
-	db := openMigratedDB(t, filepath.Join(t.TempDir(), "stage1-kroger-nil.db"))
+func TestAccountsKrogerAppRoutesNilHandlerReturns404(t *testing.T) {
+	db := openMigratedDB(t, filepath.Join(t.TempDir(), "accounts-kroger-nil.db"))
 	setupDir := t.TempDir()
 	svc := auth.NewService(db, setupDir)
-	site := stage1Site(t)
-	handler, _ := setupOnDB(t, db, nil, WithStage1(svc, site))
-	ensureStage1Account(t, svc, handler, site, setupDir)
+	site := accountsSite(t)
+	handler, _ := setupOnDB(t, db, nil, WithAccounts(svc, site))
+	ensureAccountsAccount(t, svc, handler, site, setupDir)
 
-	pair := stage1Do(handler, http.MethodPost, "/api/auth/login", "", map[string]string{
+	pair := accountsDo(handler, http.MethodPost, "/api/auth/login", "", map[string]string{
 		"email": "owner@pantry.test", "password": "correct horse",
 	}, app.EntryPublic, "")
 	cookie := cookieFrom(t, pair, site.SessionCookie().Name)
 	house := primaryScope(t, db).HouseholdID()
 	path := "/api/households/" + house + "/kroger-app"
 
-	gate := &stage1{svc: svc, site: site, krogerApp: nil}
+	gate := &accounts{svc: svc, site: site, krogerApp: nil}
 	cases := []struct {
 		method string
 		serve  func(http.ResponseWriter, *http.Request)
@@ -39,14 +39,14 @@ func TestStage1KrogerAppRoutesNilHandlerReturns404(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.method, func(t *testing.T) {
 			rec := httptest.NewRecorder()
-			req := stage1Request(tc.method, path, cookie, nil, app.EntryPublic, "")
+			req := accountsRequest(tc.method, path, cookie, nil, app.EntryPublic, "")
 			if tc.method == http.MethodPut {
-				req = stage1Request(tc.method, path, cookie, map[string]string{
+				req = accountsRequest(tc.method, path, cookie, map[string]string{
 					"clientId": "x", "clientSecret": "y", "redirectUri": "https://cb.example",
 				}, app.EntryPublic, "")
 			}
 			if tc.method == http.MethodPost {
-				req = stage1Request(tc.method, path+"/test", cookie, nil, app.EntryPublic, "")
+				req = accountsRequest(tc.method, path+"/test", cookie, nil, app.EntryPublic, "")
 			}
 			req = req.WithContext(auth.WithPrincipal(req.Context(), auth.Principal{Kind: "account", UserID: "user-1"}))
 			tc.serve(rec, req)
@@ -60,7 +60,7 @@ func TestStage1KrogerAppRoutesNilHandlerReturns404(t *testing.T) {
 	}
 }
 
-func ensureStage1Account(t *testing.T, svc *auth.Service, handler http.Handler, site app.RuntimeConfig, setupDir string) {
+func ensureAccountsAccount(t *testing.T, svc *auth.Service, handler http.Handler, site app.RuntimeConfig, setupDir string) {
 	t.Helper()
 	if err := svc.Ensure(t.Context()); err != nil {
 		t.Fatal(err)
@@ -69,7 +69,7 @@ func ensureStage1Account(t *testing.T, svc *auth.Service, handler http.Handler, 
 	if err != nil {
 		t.Fatal(err)
 	}
-	setup := stage1Do(handler, http.MethodPost, "/setup", "", map[string]string{
+	setup := accountsDo(handler, http.MethodPost, "/setup", "", map[string]string{
 		"setupCode": code, "name": "Owner", "email": "owner@pantry.test", "password": "correct horse",
 	}, app.EntryPublic, "")
 	if setup.Code != http.StatusOK {

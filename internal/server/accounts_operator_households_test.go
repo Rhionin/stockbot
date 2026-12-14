@@ -19,9 +19,9 @@ func TestOperatorHouseholdsAndRenameHousehold(t *testing.T) {
 	db := openMigratedDB(t, filepath.Join(t.TempDir(), "operator.db"))
 	setupDir := t.TempDir()
 	svc := auth.NewService(db, setupDir)
-	site := stage1Site(t)
-	handler, _ := setupOnDB(t, db, nil, WithStage1(svc, site))
-	c := &stage1Caller{t: t, h: handler}
+	site := accountsSite(t)
+	handler, _ := setupOnDB(t, db, nil, WithAccounts(svc, site))
+	c := &accountsCaller{t: t, h: handler}
 	ctx := context.Background()
 	if err := svc.Ensure(ctx); err != nil {
 		t.Fatal(err)

@@ -102,7 +102,7 @@ func newAPIMux(
 	registerProviderRoutes(apiMux, d)
 	registerPushRoutes(apiMux, d)
 	wireAccounts(d)
-	registerStage1(apiMux, cfg)
+	registerAccounts(apiMux, cfg)
 	startPushListener(d)
 
 	return apiMux, d.scanQueue, d.reg
@@ -283,8 +283,8 @@ func registerSystemRoutes(apiMux *http.ServeMux, d *apiDeps) {
 			scannerJSON, _ := json.Marshal(status)
 			response = fmt.Sprintf(`%s,"scanner":%s}`, response[:len(response)-1], scannerJSON)
 		}
-		if cfg.stage1svc != nil {
-			if code := cfg.stage1svc.SetupHealth(r.Context()); code != "" {
+		if cfg.accountsSvc != nil {
+			if code := cfg.accountsSvc.SetupHealth(r.Context()); code != "" {
 				response = fmt.Sprintf(`%s,"setupCode":%q}`, response[:len(response)-1], code)
 			}
 		}
@@ -292,8 +292,8 @@ func registerSystemRoutes(apiMux *http.ServeMux, d *apiDeps) {
 	})
 
 	eventsHandler := &EventsHandler{Broadcaster: d.broadcaster, Telemetry: d.reg, Shutdown: cfg.streamShutdown}
-	if cfg.stage1svc != nil {
-		eventsHandler.Streams = cfg.stage1svc.Streams()
+	if cfg.accountsSvc != nil {
+		eventsHandler.Streams = cfg.accountsSvc.Streams()
 	}
 	apiMux.HandleFunc("GET /api/events", eventsHandler.Handle)
 	// Caddy serves this exact path without the household password, beside
@@ -491,9 +491,9 @@ func registerShoppingRoutes(apiMux *http.ServeMux, d *apiDeps) {
 		Supply: supplySvc, Coalescer: coalescer, Shopping: shoppingList,
 		ConnectionDir: d.connDir, ProviderEnv: d.envFallback,
 	}
-	if d.cfg.stage1svc != nil {
-		shoppingListGetHandler.Auth = d.cfg.stage1svc
-		shoppingListSummaryHandler.Auth = d.cfg.stage1svc
+	if d.cfg.accountsSvc != nil {
+		shoppingListGetHandler.Auth = d.cfg.accountsSvc
+		shoppingListSummaryHandler.Auth = d.cfg.accountsSvc
 	}
 	shoppingListFillHandler := &ShoppingListFillHandler{
 		ShoppingList: shoppingList, Shopping: shoppingList, Coalescer: coalescer,
@@ -553,8 +553,8 @@ func registerStoreRoutes(apiMux *http.ServeMux, d *apiDeps) {
 		Env:      d.envFallback,
 		Vault:    d.credentialVault,
 	}
-	if d.cfg.stage1svc != nil {
-		storesHandler.Auth = d.cfg.stage1svc
+	if d.cfg.accountsSvc != nil {
+		storesHandler.Auth = d.cfg.accountsSvc
 	}
 	apiMux.HandleFunc("GET /api/stores", HandleJSON(storesHandler.HandleList))
 	apiMux.HandleFunc("POST /api/stores", HandleJSON(storesHandler.HandleCreate))
@@ -573,8 +573,8 @@ func registerProviderRoutes(apiMux *http.ServeMux, d *apiDeps) {
 		EnvFallback:   d.envFallback,
 		Kroger:        d.krogerAdapter,
 	}
-	if d.cfg.stage1svc != nil {
-		providersHandler.Auth = d.cfg.stage1svc
+	if d.cfg.accountsSvc != nil {
+		providersHandler.Auth = d.cfg.accountsSvc
 	}
 
 	listProvidersHandler := &ListProvidersHandler{ProvidersHandler: *providersHandler}
@@ -608,30 +608,30 @@ func registerPushRoutes(apiMux *http.ServeMux, d *apiDeps) {
 	apiMux.HandleFunc("DELETE /api/push/subscriptions", HandleJSON(pushHandler.Delete))
 }
 
-// wireAccounts builds the account gate that registerStage1 and NewHandler's
+// wireAccounts builds the account gate that registerAccounts and NewHandler's
 // middleware use, and connects the account service to live events, operator
 // push alerts and device scan ingest. It does nothing when accounts are off.
 func wireAccounts(d *apiDeps) {
 	cfg := d.cfg
-	if cfg.stage1svc == nil {
+	if cfg.accountsSvc == nil {
 		return
 	}
 	krogerApp := &KrogerAppHandler{
-		DB: d.db, Vault: d.credentialVault, Auth: cfg.stage1svc,
+		DB: d.db, Vault: d.credentialVault, Auth: cfg.accountsSvc,
 		Env: d.envFallback, Site: cfg.site, Kroger: d.krogerAdapter,
 		AfterCredentialSaveTestHook: cfg.krogerAppAfterSaveTestHook,
 	}
-	cfg.gate = &stage1{
-		svc:       cfg.stage1svc,
+	cfg.gate = &accounts{
+		svc:       cfg.accountsSvc,
 		site:      cfg.site,
 		stockIn:   d.scannerConfig.StockInBarcode,
 		stockOut:  d.scannerConfig.StockOutBarcode,
 		krogerApp: krogerApp,
 	}
-	cfg.stage1svc.SetHints(d.broadcaster)
-	cfg.stage1svc.SetLive(d.broadcaster)
+	cfg.accountsSvc.SetHints(d.broadcaster)
+	cfg.accountsSvc.SetLive(d.broadcaster)
 	sender := push.NewSender(d.pushSubscriptions, cfg.push)
-	cfg.stage1svc.SetOperatorPush(func(ctx context.Context, note auth.OperatorNote) {
+	cfg.accountsSvc.SetOperatorPush(func(ctx context.Context, note auth.OperatorNote) {
 		sender.NotifyOperators(ctx, push.Notice{
 			Title: note.Title,
 			Body:  note.Body,
@@ -639,7 +639,7 @@ func wireAccounts(d *apiDeps) {
 			URL:   "/",
 		})
 	})
-	devicingest.Attach(cfg.stage1svc, d.scanQueue, d.lookupService)
+	devicingest.Attach(cfg.accountsSvc, d.scanQueue, d.lookupService)
 }
 
 // startPushListener sends scan alerts for the primary household. It listens

@@ -12,7 +12,7 @@ type BoundaryPlanner func(ctx context.Context, householdID string, tripSeq int, 
 
 var boundaryPlanner BoundaryPlanner
 
-// SetBoundaryPlanner wires trip-advance boundary upserts (W3). Call from server startup.
+// SetBoundaryPlanner wires trip-advance boundary upserts (list replan). Call from server startup.
 func SetBoundaryPlanner(fn BoundaryPlanner) {
 	boundaryPlanner = fn
 }
