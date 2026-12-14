@@ -758,10 +758,18 @@ func (g *Groups) loadOpenSuggestions(ctx context.Context, scope tenant.Scope) ([
 }
 
 func (g *Groups) populateSuggestionMembers(ctx context.Context, scope tenant.Scope, out []Suggestion) error {
+	ids := make([]string, len(out))
 	for i := range out {
-		members, err := suggestionMembers(ctx, scope, g.db, out[i].ID)
-		if err != nil {
-			return err
+		ids[i] = out[i].ID
+	}
+	byID, err := suggestionMembersFor(ctx, scope, g.db, ids)
+	if err != nil {
+		return err
+	}
+	for i := range out {
+		members := byID[out[i].ID]
+		if members == nil {
+			members = []SuggestionMember{}
 		}
 		for j := range members {
 			members[j].Brand = memberBrand(members[j].Name, out[i].Title)
@@ -1807,29 +1815,56 @@ func loadSuggestion(ctx context.Context, scope tenant.Scope, q querier, id strin
 }
 
 func suggestionMembers(ctx context.Context, scope tenant.Scope, q querier, id string) ([]SuggestionMember, error) {
+	byID, err := suggestionMembersFor(ctx, scope, q, []string{id})
+	if err != nil {
+		return nil, err
+	}
+	if members := byID[id]; members != nil {
+		return members, nil
+	}
+	return []SuggestionMember{}, nil
+}
+
+// suggestionMembersFor loads the members of several suggestions in two
+// queries, so listing the cards does not cost round trips per card.
+func suggestionMembersFor(ctx context.Context, scope tenant.Scope, q querier, ids []string) (map[string][]SuggestionMember, error) {
 	if err := scope.Require(); err != nil {
 		return nil, err
 	}
+	out := make(map[string][]SuggestionMember, len(ids))
+	if len(ids) == 0 {
+		return out, nil
+	}
+	holders := make([]string, len(ids))
+	args := make([]any, 0, len(ids)+2)
+	args = append(args, scope.HouseholdID())
+	for i, id := range ids {
+		holders[i] = "?"
+		args = append(args, id)
+	}
+	args = append(args, scope.HouseholdID())
 	rows, err := q.QueryContext(ctx, `
-		SELECT m.product_id, COALESCE(`+product.DisplayNameSQL("p")+`, ''), m.included, m.caution,
+		SELECT m.suggestion_id, m.product_id, COALESCE(`+product.DisplayNameSQL("p")+`, ''), m.included, m.caution,
 		       COALESCE(p.image_url, ''), COALESCE(p.category, ''), COALESCE(p.unit_of_measure, ''),
 		       p.net_base_value, COALESCE(p.net_dimension, ''), p.pack_count
 		FROM group_suggestion_members m
 		LEFT JOIN products p ON p.id = m.product_id
-		WHERE m.suggestion_id = ? AND m.household_id = ?
-		ORDER BY m.product_id`, scope.HouseholdID(), id, scope.HouseholdID())
+		WHERE m.suggestion_id IN (`+strings.Join(holders, ",")+`) AND m.household_id = ?
+		ORDER BY m.suggestion_id, m.product_id`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("could not load suggestions: %w", err)
 	}
 	defer rows.Close()
-	members := []SuggestionMember{}
+	var members []SuggestionMember
+	var owners []string
 	for rows.Next() {
 		var m SuggestionMember
+		var owner string
 		var included int
 		var net sql.NullFloat64
 		var pack sql.NullInt64
 		var dimension string
-		if err := rows.Scan(&m.ProductID, &m.Name, &included, &m.Caution,
+		if err := rows.Scan(&owner, &m.ProductID, &m.Name, &included, &m.Caution,
 			&m.ImageURL, &m.Category, &m.UnitOfMeasure, &net, &dimension, &pack); err != nil {
 			return nil, fmt.Errorf("could not load suggestions: %w", err)
 		}
@@ -1845,6 +1880,7 @@ func suggestionMembers(ctx context.Context, scope tenant.Scope, q querier, id st
 			m.PackCount = &n
 		}
 		members = append(members, m)
+		owners = append(owners, owner)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("could not load suggestions: %w", err)
@@ -1852,7 +1888,10 @@ func suggestionMembers(ctx context.Context, scope tenant.Scope, q querier, id st
 	if err := attachBarcodes(ctx, scope, q, members); err != nil {
 		return nil, err
 	}
-	return members, nil
+	for i, m := range members {
+		out[owners[i]] = append(out[owners[i]], m)
+	}
+	return out, nil
 }
 
 func attachBarcodes(ctx context.Context, scope tenant.Scope, q querier, members []SuggestionMember) error {
@@ -1862,14 +1901,16 @@ func attachBarcodes(ctx context.Context, scope tenant.Scope, q querier, members 
 	if len(members) == 0 {
 		return nil
 	}
-	holders := make([]string, len(members))
+	holders := make([]string, 0, len(members))
 	args := make([]any, 0, len(members)+1)
 	args = append(args, scope.HouseholdID())
-	index := make(map[string]int, len(members))
+	index := make(map[string][]int, len(members))
 	for i, member := range members {
-		holders[i] = "?"
-		args = append(args, member.ProductID)
-		index[member.ProductID] = i
+		if _, seen := index[member.ProductID]; !seen {
+			holders = append(holders, "?")
+			args = append(args, member.ProductID)
+		}
+		index[member.ProductID] = append(index[member.ProductID], i)
 	}
 	rows, err := q.QueryContext(ctx, `
 		SELECT product_id, barcode FROM barcodes
@@ -1884,11 +1925,12 @@ func attachBarcodes(ctx context.Context, scope tenant.Scope, q querier, members 
 		if err := rows.Scan(&productID, &barcode); err != nil {
 			return fmt.Errorf("could not load suggestions: %w", err)
 		}
-		i, ok := index[productID]
-		if !ok || barcode == "" {
+		if barcode == "" {
 			continue
 		}
-		members[i].Barcodes = append(members[i].Barcodes, barcode)
+		for _, i := range index[productID] {
+			members[i].Barcodes = append(members[i].Barcodes, barcode)
+		}
 	}
 	if err := rows.Err(); err != nil {
 		return fmt.Errorf("could not load suggestions: %w", err)

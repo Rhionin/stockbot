@@ -66,19 +66,17 @@ func (r *Pantry) GetInventoryList(ctx context.Context, scope tenant.Scope, now t
 		return nil, err
 	}
 
-	result := make([]InventoryItem, 0, len(items))
+	instances, err := r.activeInstancesByItem(ctx, scope)
+	if err != nil {
+		return nil, err
+	}
 
+	result := make([]InventoryItem, 0, len(items))
 	for _, item := range items {
 		if query != "" && !matchesQuery(item, query) {
 			continue
 		}
-
-		invItem, err := r.aggregateItem(ctx, scope, item, now, warningDays)
-		if err != nil {
-			return nil, err
-		}
-
-		result = append(result, invItem)
+		result = append(result, aggregate(item, instances[item.ID], now, warningDays))
 	}
 
 	if err := r.attachGroups(ctx, scope, result); err != nil {
@@ -101,32 +99,53 @@ func (r *Pantry) GetInventoryItem(ctx context.Context, scope tenant.Scope, itemI
 		return nil, nil
 	}
 
-	invItem, err := r.aggregateItem(ctx, scope, *item, now, warningDays)
+	instances, err := r.ListItemInstances(ctx, scope, item.ID)
 	if err != nil {
 		return nil, err
 	}
-	rows := []InventoryItem{invItem}
+	rows := []InventoryItem{aggregate(*item, instances, now, warningDays)}
 	if err := r.attachGroups(ctx, scope, rows); err != nil {
 		return nil, err
 	}
 	return &rows[0], nil
 }
 
-// aggregateItem computes the InstanceCount, NearExpiryCount, ExpiredCount,
+// activeInstancesByItem loads every active instance in the household in one
+// query, so the list does not cost one round trip per item.
+func (r *Pantry) activeInstancesByItem(ctx context.Context, scope tenant.Scope) (map[string][]ItemInstance, error) {
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT id, item_id, stock_in_at, expires_at, removed_at, removal_reason, created_at
+		FROM item_instances
+		WHERE removed_at IS NULL AND household_id = ?`,
+		scope.HouseholdID(),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("could not load stock for inventory: %w", err)
+	}
+	defer rows.Close()
+	byItem := map[string][]ItemInstance{}
+	for rows.Next() {
+		instance, err := scanItemInstance(rows)
+		if err != nil {
+			return nil, fmt.Errorf("could not load stock for inventory: %w", err)
+		}
+		byItem[instance.ItemID] = append(byItem[instance.ItemID], *instance)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("could not load stock for inventory: %w", err)
+	}
+	return byItem, nil
+}
+
+// aggregate computes the InstanceCount, NearExpiryCount, ExpiredCount,
 // and NeedsAttention fields for a single item, shared by GetInventoryList
 // and GetInventoryItem so their behavior can never drift apart.
-func (r *Pantry) aggregateItem(ctx context.Context, scope tenant.Scope, item Item, now time.Time, warningDays int) (InventoryItem, error) {
-	instances, err := r.ListItemInstances(ctx, scope, item.ID)
-	if err != nil {
-		return InventoryItem{}, err
-	}
-
+func aggregate(item Item, instances []ItemInstance, now time.Time, warningDays int) InventoryItem {
 	invItem := InventoryItem{
 		Item:          item,
 		InstanceCount: len(instances),
 	}
 
-	// Compute expiry status for each instance
 	for _, instance := range instances {
 		status := ComputeExpiryStatus(instance.ExpiresAt, now, warningDays)
 		switch status {
@@ -137,10 +156,9 @@ func (r *Pantry) aggregateItem(ctx context.Context, scope tenant.Scope, item Ite
 		}
 	}
 
-	// Set needs attention flag if any instance is near expiry or expired
 	invItem.NeedsAttention = invItem.NearExpiryCount > 0 || invItem.ExpiredCount > 0
 
-	return invItem, nil
+	return invItem
 }
 
 // matchesQuery returns true if the item's product name or category contains

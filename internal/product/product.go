@@ -186,20 +186,28 @@ func (r *Catalog) ListProducts(ctx context.Context, scope tenant.Scope) ([]Produ
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("ListProducts rows: %w", err)
 	}
+	claims, err := r.userProductClaims(ctx, scope)
+	if err != nil {
+		return nil, err
+	}
+	names, err := r.overrideNames(ctx, scope)
+	if err != nil {
+		return nil, err
+	}
+	primary := -1
 	visible := make([]Product, 0, len(products))
 	for i := range products {
-		owned, err := r.ownsProduct(ctx, scope, &products[i])
-		if err != nil {
-			return nil, err
+		if products[i].Source == SourceUser {
+			counts := claims[products[i].ID]
+			owned, err := r.ownsByCounts(ctx, scope, counts[0], counts[1], &primary)
+			if err != nil {
+				return nil, err
+			}
+			if !owned {
+				continue
+			}
 		}
-		if !owned {
-			continue
-		}
-		name, overridden, err := r.overrideName(ctx, scope, products[i].ID)
-		if err != nil {
-			return nil, err
-		}
-		if overridden {
+		if name, overridden := names[products[i].ID]; overridden {
 			products[i].Name = name
 			products[i].NameOverridden = true
 		}
