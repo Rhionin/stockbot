@@ -673,6 +673,32 @@ func (s *Store) ItemGroups(ctx context.Context, scope tenant.Scope) (map[string]
 	return out, nil
 }
 
+// groupMembersQuery lists every group member with its live count and last stock-in; its parameters are all the household id.
+var groupMembersQuery = `
+		SELECT m.group_id, i.id, p.id, ` + product.DisplayNameSQL("p") + `,
+		       p.image_url, ` + product.BrandSQL("p") + `,
+		       p.net_base_value, p.net_dimension, p.pack_count,
+		       (SELECT COUNT(*) FROM items i3
+		         CROSS JOIN item_instances ii ON ii.item_id = i3.id AND ii.household_id = i3.household_id
+		         WHERE i3.product_id = m.product_id AND i3.household_id = ? AND ii.household_id = ? AND ii.removed_at IS NULL),
+		       (SELECT MAX(s.at) FROM stock_in_events s WHERE s.product_id = m.product_id AND s.household_id = ?)
+		FROM product_group_members m
+		JOIN product_groups g ON g.id = m.group_id AND g.household_id = m.household_id
+		JOIN items i ON i.product_id = m.product_id AND i.household_id = m.household_id
+		JOIN products p ON p.id = m.product_id
+		WHERE m.household_id = ?
+		ORDER BY ` + product.DisplayNameSQL("p") + `, i.id`
+
+const groupMembersParams = 7
+
+func repeatHousehold(id string, n int) []any {
+	out := make([]any, n)
+	for i := range out {
+		out[i] = id
+	}
+	return out
+}
+
 func (s *Store) fillGroupMembers(ctx context.Context, scope tenant.Scope, items []ShoppingListItem) ([]ShoppingListItem, error) {
 	if err := scope.Require(); err != nil {
 		return nil, err
@@ -688,21 +714,7 @@ func (s *Store) fillGroupMembers(ctx context.Context, scope tenant.Scope, items 
 		return items, nil
 	}
 	household := scope.HouseholdID()
-	rows, err := s.db.QueryContext(ctx, `
-		SELECT m.group_id, i.id, p.id, `+product.DisplayNameSQL("p")+`,
-		       p.image_url, `+product.BrandSQL("p")+`,
-		       p.net_base_value, p.net_dimension, p.pack_count,
-		       (SELECT COUNT(*) FROM items i3
-		         CROSS JOIN item_instances ii ON ii.item_id = i3.id AND ii.household_id = i3.household_id
-		         WHERE i3.product_id = m.product_id AND i3.household_id = ? AND ii.household_id = ? AND ii.removed_at IS NULL),
-		       (SELECT MAX(s.at) FROM stock_in_events s WHERE s.product_id = m.product_id AND s.household_id = ?)
-		FROM product_group_members m
-		JOIN product_groups g ON g.id = m.group_id AND g.household_id = m.household_id
-		JOIN items i ON i.product_id = m.product_id AND i.household_id = m.household_id
-		JOIN products p ON p.id = m.product_id
-		WHERE m.household_id = ?
-		ORDER BY `+product.DisplayNameSQL("p")+`, i.id`,
-		household, household, household, household, household, household, household)
+	rows, err := s.db.QueryContext(ctx, groupMembersQuery, repeatHousehold(household, groupMembersParams)...)
 	if err != nil {
 		return nil, fmt.Errorf("could not read product groups: %w", err)
 	}
