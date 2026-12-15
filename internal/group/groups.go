@@ -265,35 +265,42 @@ func ValidateTarget(in *TargetInput) error {
 	return nil
 }
 
-// List returns every group, with members.
+// List returns every group, with members. It reads the groups and all their
+// members in two queries however many groups there are.
 func (g *Groups) List(ctx context.Context, scope tenant.Scope) ([]Group, error) {
 	if err := scope.Require(); err != nil {
 		return nil, err
 	}
-	rows, err := g.db.QueryContext(ctx, `
-		SELECT id FROM product_groups WHERE household_id = ? ORDER BY name, id`, scope.HouseholdID())
+	rows, err := g.db.QueryContext(ctx, groupSelect+`
+		FROM product_groups WHERE household_id = ? ORDER BY name, id`, scope.HouseholdID())
 	if err != nil {
 		return nil, fmt.Errorf("could not load groups: %w", err)
 	}
 	defer rows.Close()
-	var ids []string
+	out := []Group{}
 	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
+		view, err := scanGroup(rows)
+		if err != nil {
 			return nil, fmt.Errorf("could not load groups: %w", err)
 		}
-		ids = append(ids, id)
+		out = append(out, view)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("could not load groups: %w", err)
 	}
-	out := make([]Group, 0, len(ids))
-	for _, id := range ids {
-		view, err := g.load(ctx, scope, g.db, id)
-		if err != nil {
-			return nil, err
+	if len(out) == 0 {
+		return out, nil
+	}
+	members, err := loadMembersByGroup(ctx, scope, g.db)
+	if err != nil {
+		return nil, err
+	}
+	for i := range out {
+		out[i].Members = members[out[i].ID]
+		if out[i].Members == nil {
+			out[i].Members = []Member{}
 		}
-		out = append(out, view)
+		out[i].describe()
 	}
 	return out, nil
 }
@@ -1397,24 +1404,18 @@ func unitFor(dim string) string {
 	return "oz"
 }
 
-func (g *Groups) load(ctx context.Context, scope tenant.Scope, q querier, id string) (Group, error) {
-	if err := scope.Require(); err != nil {
-		return Group{}, err
-	}
+const groupSelect = `SELECT id, name, rule, rule_confirmed, pinned_product_id, window_months, quantity_base_value, quantity_dimension, goal_items`
+
+type rowScanner interface{ Scan(dest ...any) error }
+
+func scanGroup(row rowScanner) (Group, error) {
 	var view Group
 	var pin, dim sql.NullString
 	var window, goalItems sql.NullInt64
 	var qty sql.NullFloat64
 	var confirmed int
-	err := q.QueryRowContext(ctx, `
-		SELECT id, name, rule, rule_confirmed, pinned_product_id, window_months, quantity_base_value, quantity_dimension, goal_items
-		FROM product_groups WHERE id = ? AND household_id = ?`, id, scope.HouseholdID()).Scan(
-		&view.ID, &view.Name, &view.Rule, &confirmed, &pin, &window, &qty, &dim, &goalItems)
-	if errors.Is(err, sql.ErrNoRows) {
-		return Group{}, missing("That group is not here.")
-	}
-	if err != nil {
-		return Group{}, fmt.Errorf("could not load the group: %w", err)
+	if err := row.Scan(&view.ID, &view.Name, &view.Rule, &confirmed, &pin, &window, &qty, &dim, &goalItems); err != nil {
+		return Group{}, err
 	}
 	view.RuleConfirmed = confirmed != 0
 	if pin.Valid {
@@ -1436,6 +1437,21 @@ func (g *Groups) load(ctx context.Context, scope tenant.Scope, q querier, id str
 		view.goalItems = int(goalItems.Int64)
 	}
 	view.Version = goalVersion(window, qty, dim, goalItems)
+	return view, nil
+}
+
+func (g *Groups) load(ctx context.Context, scope tenant.Scope, q querier, id string) (Group, error) {
+	if err := scope.Require(); err != nil {
+		return Group{}, err
+	}
+	view, err := scanGroup(q.QueryRowContext(ctx, groupSelect+`
+		FROM product_groups WHERE id = ? AND household_id = ?`, id, scope.HouseholdID()))
+	if errors.Is(err, sql.ErrNoRows) {
+		return Group{}, missing("That group is not here.")
+	}
+	if err != nil {
+		return Group{}, fmt.Errorf("could not load the group: %w", err)
+	}
 	members, err := loadMembers(ctx, scope, q, id)
 	if err != nil {
 		return Group{}, err
@@ -1453,12 +1469,30 @@ func goalVersion(window sql.NullInt64, qty sql.NullFloat64, dim sql.NullString, 
 }
 
 func loadMembers(ctx context.Context, scope tenant.Scope, q querier, groupID string) ([]Member, error) {
+	byGroup, err := queryMembers(ctx, scope, q, groupID)
+	if err != nil {
+		return nil, err
+	}
+	members := byGroup[groupID]
+	if members == nil {
+		members = []Member{}
+	}
+	return members, nil
+}
+
+// loadMembersByGroup reads every group's members for the household at once.
+func loadMembersByGroup(ctx context.Context, scope tenant.Scope, q querier) (map[string][]Member, error) {
+	return queryMembers(ctx, scope, q, "")
+}
+
+// queryMembers reads members of one group, or of every group when groupID is empty.
+func queryMembers(ctx context.Context, scope tenant.Scope, q querier, groupID string) (map[string][]Member, error) {
 	if err := scope.Require(); err != nil {
 		return nil, err
 	}
 	household := scope.HouseholdID()
 	rows, err := q.QueryContext(ctx, `
-		SELECT m.product_id, `+product.DisplayNameSQL("p")+`,
+		SELECT m.group_id, m.product_id, `+product.DisplayNameSQL("p")+`,
 		       (SELECT COUNT(*) FROM item_instances ii
 		         JOIN items i ON i.id = ii.item_id AND i.household_id = ii.household_id
 		         WHERE i.product_id = m.product_id AND i.household_id = ? AND ii.household_id = ? AND ii.removed_at IS NULL),
@@ -1476,21 +1510,22 @@ func loadMembers(ctx context.Context, scope tenant.Scope, q querier, groupID str
 		       ), 0)
 		FROM product_group_members m
 		JOIN products p ON p.id = m.product_id
-		WHERE m.group_id = ? AND m.household_id = ?
+		WHERE m.household_id = ? AND (? = '' OR m.group_id = ?)
 		ORDER BY `+product.DisplayNameSQL("p")+`, m.product_id`,
-		household, household, household, household, household, household, household, household, household, groupID, household, household)
+		household, household, household, household, household, household, household, household, household, household, groupID, groupID, household)
 	if err != nil {
 		return nil, fmt.Errorf("could not load the group: %w", err)
 	}
 	defer rows.Close()
-	members := []Member{}
+	out := map[string][]Member{}
 	for rows.Next() {
 		var m Member
+		var gid string
 		var itemID, dim sql.NullString
 		var net sql.NullFloat64
 		var consumed, stocked sql.NullString
 		var noRestock int
-		if err := rows.Scan(&m.ProductID, &m.Name, &m.OnHand, &itemID, &net, &dim, &consumed, &stocked, &noRestock); err != nil {
+		if err := rows.Scan(&gid, &m.ProductID, &m.Name, &m.OnHand, &itemID, &net, &dim, &consumed, &stocked, &noRestock); err != nil {
 			return nil, fmt.Errorf("could not load the group: %w", err)
 		}
 		m.NoRestock = noRestock != 0
@@ -1511,12 +1546,12 @@ func loadMembers(ctx context.Context, scope tenant.Scope, q querier, groupID str
 		if stocked.Valid {
 			m.LastStockedAt = parseDBTime(stocked.String)
 		}
-		members = append(members, m)
+		out[gid] = append(out[gid], m)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("could not load the group: %w", err)
 	}
-	return members, nil
+	return out, nil
 }
 
 func ensureGroup(ctx context.Context, scope tenant.Scope, q querier, id string) error {
