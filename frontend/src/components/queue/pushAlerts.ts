@@ -6,6 +6,9 @@ import type { ScanDirection } from '@stockbot/shared/types';
 
 const preferenceKey = 'pantry-scan-alerts';
 const deviceKey = 'pantry-push-device';
+// The endpoint (web) or device token (shell) this device last saved on the
+// server, so a reload that finds the same one has nothing to register.
+const registeredKey = 'pantry-push-registered';
 // One household, the same id the scan queue uses. The device id lives in this
 // origin's storage, so a later subscribe from this browser replaces its older
 // endpoints. A new hostname starts a new id; the server drops the previous host.
@@ -108,6 +111,30 @@ function pushDeviceId(): string {
   }
 }
 
+function storedRegistration(): string {
+  try {
+    return localStorage.getItem(registeredKey) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+function rememberRegistration(value: string): void {
+  try {
+    localStorage.setItem(registeredKey, value);
+  } catch {
+    // Without storage the next load registers again, which is harmless.
+  }
+}
+
+function forgetRegistration(): void {
+  try {
+    localStorage.removeItem(registeredKey);
+  } catch {
+    // Nothing stored to clear.
+  }
+}
+
 function applicationServerKey(publicKey: string): BufferSource {
   const padding = '='.repeat((4 - (publicKey.length % 4)) % 4);
   const base64 = (publicKey + padding).replace(/-/g, '+').replace(/_/g, '/');
@@ -142,6 +169,7 @@ function stopped(reason: 'unavailable' | 'denied' | 'not-granted'): PushSubscrib
 // releasePushSubscription removes this browser's push endpoint from the
 // browser and from the server. A missing subscription is success.
 export async function releasePushSubscription(): Promise<PushSubscribeFailure | null> {
+  forgetRegistration();
   if (shellPushAvailable()) return releaseShellPush();
   if (!('serviceWorker' in navigator)) return null;
   let registration: ServiceWorkerRegistration | undefined;
@@ -191,14 +219,25 @@ async function releaseShellPush(): Promise<PushSubscribeFailure | null> {
   return null;
 }
 
-async function ensureShellPush(): Promise<PushSubscribeResult> {
+async function shellCanReceive(): Promise<PushSubscribeResult | null> {
   let key: { publicKey: string; fcm?: boolean };
   try {
     key = await getVapidPublicKey();
   } catch (error) {
     return fail('empty-vapid', error);
   }
-  if (key.fcm !== true) return fail('empty-vapid');
+  return key.fcm === true ? null : fail('empty-vapid');
+}
+
+async function ensureShellPush(): Promise<PushSubscribeResult> {
+  // A stored token means this pantry already sent to the app, so a load only
+  // asks the app for its token. The check runs first otherwise, so an app the
+  // pantry cannot send to is never asked.
+  const checked = storedRegistration() === '';
+  if (checked) {
+    const refused = await shellCanReceive();
+    if (refused !== null) return refused;
+  }
   const reply = await askShell('push.enable');
   if (reply === null) return fail('no-push');
   if (reply.type === 'push.error') {
@@ -209,6 +248,14 @@ async function ensureShellPush(): Promise<PushSubscribeResult> {
     return fail(reply.reason === 'unavailable' ? 'no-push' : 'subscribe-rejected');
   }
   if (reply.type !== 'push.token') return fail('subscribe-rejected');
+  if (reply.token !== '' && reply.token === storedRegistration()) {
+    setBackgroundAlerts(true);
+    return { ok: true };
+  }
+  if (!checked) {
+    const refused = await shellCanReceive();
+    if (refused !== null) return refused;
+  }
   try {
     await savePushSubscription({
       kind: 'fcm',
@@ -224,6 +271,7 @@ async function ensureShellPush(): Promise<PushSubscribeResult> {
     await releasePushSubscription();
     return stopped('not-granted');
   }
+  rememberRegistration(reply.token);
   setBackgroundAlerts(true);
   return { ok: true };
 }
@@ -237,7 +285,16 @@ export async function disableScanAlerts(): Promise<PushSubscribeFailure | null> 
 // ensurePushSubscription registers /sw.js and stores the browser's push
 // endpoint. It does not ask for permission. Call it after this device has
 // scan alerts on and notification permission is already granted.
-export async function ensurePushSubscription(): Promise<PushSubscribeResult> {
+export function ensurePushSubscription(): Promise<PushSubscribeResult> {
+  inflight ??= ensureOnce().finally(() => {
+    inflight = null;
+  });
+  return inflight;
+}
+
+let inflight: Promise<PushSubscribeResult> | null = null;
+
+async function ensureOnce(): Promise<PushSubscribeResult> {
   if (!scanAlertsPreferred()) return stopped('not-granted');
   if (shellPushAvailable()) return ensureShellPush();
   if (typeof Notification === 'undefined') return stopped('unavailable');
@@ -313,6 +370,10 @@ export async function ensurePushSubscription(): Promise<PushSubscribeResult> {
   }
 
   const body = subscription.toJSON();
+  if (body.endpoint && body.endpoint === storedRegistration()) {
+    setBackgroundAlerts(true);
+    return { ok: true };
+  }
   const p256dh = body.keys?.['p256dh'];
   const auth = body.keys?.['auth'];
   if (!body.endpoint || !p256dh || !auth) {
@@ -333,6 +394,7 @@ export async function ensurePushSubscription(): Promise<PushSubscribeResult> {
     await releasePushSubscription();
     return stopped('not-granted');
   }
+  rememberRegistration(body.endpoint);
   setBackgroundAlerts(true);
   return { ok: true };
 }

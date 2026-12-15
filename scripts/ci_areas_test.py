@@ -64,6 +64,10 @@ class CiAreasTest(unittest.TestCase):
         ):
             self.assertIn("go", running(path), path)
 
+    def test_sentry_envelope_fixture_runs_go_and_vitest(self) -> None:
+        got = running("shared/fixtures/sentry-browser-transaction.envelope")
+        self.assertLessEqual({"go", "frontend"}, got)
+
     def test_go_and_vitest_read_the_api_contract_doc(self) -> None:
         self.assertEqual(running("docs/design/api-contract.md"), {"go", "frontend"})
 

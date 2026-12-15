@@ -106,8 +106,7 @@ func (h *sentryTunnel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeExemptError(w, http.StatusMethodNotAllowed, "Method not allowed.")
 		return
 	}
-	media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
-	if err != nil || media != sentryEnvelopeMediaType {
+	if !tunnelContentTypeAllowed(r.Header.Get("Content-Type")) {
 		writeExemptError(w, http.StatusBadRequest, "The envelope is not valid.")
 		return
 	}
@@ -169,6 +168,17 @@ func (h *sentryTunnel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		copyResponseHeader(w, resp, "X-Sentry-Rate-Limits")
 	}
 	w.WriteHeader(resp.StatusCode)
+}
+
+// tunnelContentTypeAllowed accepts what Sentry's SDKs send. The browser fetch
+// transport posts a string body with no content type, so fetch labels it
+// text/plain;charset=UTF-8.
+func tunnelContentTypeAllowed(header string) bool {
+	if strings.TrimSpace(header) == "" {
+		return true
+	}
+	media, _, err := mime.ParseMediaType(header)
+	return err == nil && (media == sentryEnvelopeMediaType || media == "text/plain")
 }
 
 func copyResponseHeader(w http.ResponseWriter, resp *http.Response, name string) {
