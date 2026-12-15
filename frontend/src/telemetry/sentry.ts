@@ -5,6 +5,7 @@
 import * as Sentry from '@sentry/react';
 import type { BrowserOptions } from '@sentry/react';
 import type { Event, EventHint, Breadcrumb, TransactionEvent } from '@sentry/core';
+import { useEffect } from 'react';
 import { createRoutesFromChildren, matchRoutes, useLocation, useNavigationType } from 'react-router-dom';
 import { shellInfo } from '../native/shell';
 
@@ -135,6 +136,15 @@ export function startBrowserSentry(config: BrowserSentryConfig | null, options: 
 
 export async function initBrowserSentry(fetchFn: typeof fetch = fetch): Promise<boolean> {
   return startBrowserSentry(await fetchClientConfig(fetchFn));
+}
+
+// The config route needs a session, so the first call on a signed-out page
+// finds no DSN. SignedInApp calls this again once a session exists.
+export function BrowserSentryStarter(): null {
+  useEffect(() => {
+    void initBrowserSentry();
+  }, []);
+  return null;
 }
 
 export async function resetBrowserSentryForTest(): Promise<void> {

@@ -4,9 +4,12 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/Rhionin/stockbot/internal/app"
+	"github.com/Rhionin/stockbot/internal/auth"
 	"github.com/Rhionin/stockbot/internal/product"
 	"github.com/getsentry/sentry-go"
 	"github.com/go-json-experiment/json"
@@ -55,6 +58,66 @@ func TestInventoryTransactionIsNamedByRouteTemplate(t *testing.T) {
 		for _, e := range txs {
 			names = append(names, e.Transaction)
 		}
+		t.Fatalf("transactions = %v", names)
+	}
+}
+
+// The session gate clones the request, so only a signed-in request locks
+// the route-template name: without it the transaction is "GET <unmatched>".
+func TestSignedInInventoryTransactionIsNamedByRouteTemplate(t *testing.T) {
+	prevRate := sentryTracesSampleRate
+	sentryTracesSampleRate = 1
+	t.Cleanup(func() { sentryTracesSampleRate = prevRate })
+	tr := &recordTransport{}
+	useSentryTransport(t, tr)
+	if err := InitSentry(SentrySettings{DSN: fakeSentryDSN, Environment: "test", IngestHost: "o1.ingest.example"}); err != nil {
+		t.Fatalf("init: %v", err)
+	}
+	db := openMigratedDB(t, filepath.Join(t.TempDir(), "pantry.db"))
+	setupDir := t.TempDir()
+	svc := auth.NewService(db, setupDir)
+	site, err := app.LoadRuntimeConfig(func(key string) string {
+		if key == "APP_BASE_URL" {
+			return "https://pantry.test"
+		}
+		return ""
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler, _ := setupOnDB(t, db, nil, WithAccounts(svc, site))
+	accountsDo(handler, http.MethodGet, "/setup", "", nil, app.EntryPublic, "")
+	code, err := auth.ReadSetupCode(setupDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rec := accountsDo(handler, http.MethodPost, "/setup", "", map[string]string{
+		"setupCode": code, "name": "Ada Lovelace", "email": "ada@pantry.test", "password": "correct horse",
+	}, app.EntryPublic, ""); rec.Code != http.StatusOK {
+		t.Fatalf("setup = %d %s", rec.Code, rec.Body.String())
+	}
+	login := accountsDo(handler, http.MethodPost, "/api/auth/login", "", map[string]string{
+		"email": "ada@pantry.test", "password": "correct horse",
+	}, app.EntryPublic, "")
+	if login.Code != http.StatusOK {
+		t.Fatalf("login = %d %s", login.Code, login.Body.String())
+	}
+	cookie := cookieFrom(t, login, site.SessionCookie().Name)
+	FlushSentry()
+	before := len(tr.snapshot())
+
+	rec := accountsDo(handler, http.MethodGet, "/api/inventory", cookie, nil, app.EntryPublic, "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("inventory = %d %s", rec.Code, rec.Body.String())
+	}
+	FlushSentry()
+	var names []string
+	for _, e := range tr.snapshot()[before:] {
+		if e.Type == "transaction" {
+			names = append(names, e.Transaction)
+		}
+	}
+	if len(names) != 1 || names[0] != "GET /api/inventory" {
 		t.Fatalf("transactions = %v", names)
 	}
 }

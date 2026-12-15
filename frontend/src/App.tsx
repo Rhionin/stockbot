@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { BrowserRouter, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { SentryRoutes } from './telemetry/sentry';
+import { BrowserSentryStarter, SentryRoutes } from './telemetry/sentry';
 import { Title } from '@stockbot/ui/primitives';
 import { useHouseholdSession } from './components/auth/householdSession';
 import { HouseholdGate } from './components/auth/HouseholdGate';
@@ -80,6 +80,7 @@ function SignedInApp() {
     <ListViewProvider>
     <CredentialsRevisionContext.Provider value={credentialsRevision}>
       <RouteTelemetry />
+      <BrowserSentryStarter />
       <ScanAlertHost />
       <div className="app-shell" data-ui="app-shell">
           <header className="app-shell-header" data-ui="app-shell-header">
