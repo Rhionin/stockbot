@@ -1,0 +1,3 @@
+{"event_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","sent_at":"2026-01-01T00:00:00.000Z","sdk":{"name":"sentry.javascript.react","version":"0.0.0"},"trace":{"trace_id":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","public_key":"public","sample_rate":"1","sampled":"true"},"dsn":"https://public@o1.ingest.example/123"}
+{"type":"transaction"}
+{"type":"transaction","transaction":"inventory.ready","event_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -45,7 +46,7 @@ func TestSentryTunnel(t *testing.T) {
 				t.Fatalf("body %q status = %d", body, rec.Code)
 			}
 		}
-		rec := postTunnel(handler, http.MethodPost, envelope(allowed), "text/plain")
+		rec := postTunnel(handler, http.MethodPost, envelope(allowed), "application/json")
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("content type status = %d", rec.Code)
 		}
@@ -794,3 +795,79 @@ func (h hostRewrite) RoundTrip(req *http.Request) (*http.Response, error) {
 type roundTripperFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripperFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestSentryTunnelForwardsBrowserTransactionEnvelope(t *testing.T) {
+	fixture, err := os.ReadFile("../../shared/fixtures/sentry-browser-transaction.envelope")
+	if err != nil {
+		t.Fatal(err)
+	}
+	type call struct {
+		path string
+		body string
+	}
+	newTunnel := func(t *testing.T, calls *[]call) http.Handler {
+		t.Helper()
+		upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			b, _ := io.ReadAll(r.Body)
+			*calls = append(*calls, call{r.URL.Path, string(b)})
+			w.WriteHeader(http.StatusOK)
+		}))
+		t.Cleanup(upstream.Close)
+		return newSentryTunnel(SentryTunnelConfig{
+			IngestHost: "o1.ingest.example",
+			ProjectIDs: map[string]struct{}{"123": {}},
+			Client:     &http.Client{Transport: rewriteHost(upstream.URL)},
+			PerIP:      100,
+			Global:     100,
+		})
+	}
+
+	for name, contentType := range map[string]string{
+		"fetch default text/plain": "text/plain;charset=UTF-8",
+		"bare text/plain":          "text/plain",
+		"no content type":          "",
+		"sentry media type":        sentryEnvelopeMediaType,
+	} {
+		t.Run(name, func(t *testing.T) {
+			var calls []call
+			req := httptest.NewRequest(http.MethodPost, sentryTunnelPath, strings.NewReader(string(fixture)))
+			if contentType == "" {
+				req.Header.Del("Content-Type")
+			} else {
+				req.Header.Set("Content-Type", contentType)
+			}
+			req.RemoteAddr = "203.0.113.8:1234"
+			rec := httptest.NewRecorder()
+			newTunnel(t, &calls).ServeHTTP(rec, req)
+			if rec.Code != http.StatusOK {
+				t.Fatalf("status = %d", rec.Code)
+			}
+			if len(calls) != 1 || calls[0].path != "/api/123/envelope/" || calls[0].body != string(fixture) {
+				t.Fatalf("ingest calls = %+v", calls)
+			}
+		})
+	}
+
+	t.Run("other content type is refused", func(t *testing.T) {
+		var calls []call
+		rec := postTunnel(newTunnel(t, &calls), http.MethodPost, string(fixture), "application/json")
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("status = %d", rec.Code)
+		}
+		if len(calls) != 0 {
+			t.Fatalf("refused envelope was forwarded: %+v", calls)
+		}
+	})
+
+	t.Run("wrong project is refused with text/plain", func(t *testing.T) {
+		var calls []call
+		other := strings.Replace(string(fixture), "/123", "/124", 1)
+		rec := postTunnel(newTunnel(t, &calls), http.MethodPost, other, "text/plain;charset=UTF-8")
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("status = %d", rec.Code)
+		}
+		if len(calls) != 0 {
+			t.Fatalf("wrong project was forwarded: %+v", calls)
+		}
+	})
+}
