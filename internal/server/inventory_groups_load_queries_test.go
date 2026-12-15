@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"reflect"
 	"testing"
 )
 
@@ -19,7 +20,7 @@ func TestGroupsAndRestockQueryCountDoesNotGrowWithGroups(t *testing.T) {
 	seed := func(groups int) {
 		for ; seeded < groups; seeded++ {
 			ids := []string{}
-			for m := 0; m < 3; m++ {
+			for m := 0; m < 2+seeded%3; m++ {
 				productID := fmt.Sprintf("prod-grp-%d-%d", seeded, m)
 				itemID := fmt.Sprintf("item-grp-%d-%d", seeded, m)
 				seedShelfItem(env, productID, fmt.Sprintf("Brand%d Food%d", m, seeded), itemID)
@@ -29,8 +30,23 @@ func TestGroupsAndRestockQueryCountDoesNotGrowWithGroups(t *testing.T) {
 					fmt.Sprintf("cons-grp-%d-%d", seeded, m), itemID)
 				ids = append(ids, productID)
 			}
-			body := fmt.Sprintf(`{"name":"Group %d","productIds":["%s","%s","%s"]}`, seeded, ids[0], ids[1], ids[2])
-			exchangeJSON(t, handler, http.MethodPost, "/api/groups", body, http.StatusCreated)
+			quoted, err := json.Marshal(ids)
+			if err != nil {
+				t.Fatal(err)
+			}
+			body := fmt.Sprintf(`{"name":"Group %d","productIds":%s}`, seeded, quoted)
+			var created struct {
+				ID string `json:"id"`
+			}
+			if err := json.Unmarshal(exchangeJSON(t, handler, http.MethodPost, "/api/groups", body, http.StatusCreated), &created); err != nil {
+				t.Fatal(err)
+			}
+			if seeded%2 == 0 {
+				exchangeJSON(t, handler, http.MethodPut, "/api/groups/"+created.ID+"/target", `{"kind":"items","value":2}`, http.StatusOK)
+			}
+			if seeded%3 == 0 {
+				exchangeJSON(t, handler, http.MethodPut, "/api/groups/"+created.ID+"/members/"+ids[0]+"/restock", `{"noRestock":true}`, http.StatusOK)
+			}
 		}
 	}
 	paths := []string{"/api/groups", "/api/restock"}
@@ -56,28 +72,52 @@ func TestGroupsAndRestockQueryCountDoesNotGrowWithGroups(t *testing.T) {
 		}
 	}
 
-	var groups []struct {
-		Name    string `json:"name"`
-		Members []struct {
-			Name   string `json:"name"`
-			OnHand int    `json:"onHand"`
-			ItemID string `json:"itemId"`
-		} `json:"members"`
-	}
+	var groups []json.RawMessage
 	if err := json.Unmarshal(exchangeJSON(t, handler, http.MethodGet, "/api/groups", "", http.StatusOK), &groups); err != nil {
 		t.Fatal(err)
 	}
 	if len(groups) != 24 {
 		t.Fatalf("listed %d groups, want 24", len(groups))
 	}
-	for _, g := range groups {
-		if len(g.Members) != 3 {
-			t.Fatalf("%s lists %d members, want 3", g.Name, len(g.Members))
+	sawGoal, sawNoRestock := false, false
+	for _, raw := range groups {
+		var g struct {
+			ID      string `json:"id"`
+			Name    string `json:"name"`
+			Target  any    `json:"target"`
+			Members []struct {
+				Name      string `json:"name"`
+				OnHand    int    `json:"onHand"`
+				ItemID    string `json:"itemId"`
+				NoRestock bool   `json:"noRestock"`
+			} `json:"members"`
 		}
+		if err := json.Unmarshal(raw, &g); err != nil {
+			t.Fatal(err)
+		}
+		sawGoal = sawGoal || g.Target != nil
 		for _, m := range g.Members {
+			sawNoRestock = sawNoRestock || m.NoRestock
 			if m.OnHand != 1 || m.ItemID == "" {
 				t.Errorf("%s member %s: onHand %d item %q, want 1 on hand and an item", g.Name, m.Name, m.OnHand, m.ItemID)
 			}
 		}
+		single := exchangeJSON(t, handler, http.MethodGet, "/api/groups/"+g.ID, "", http.StatusOK)
+		var want, got map[string]any
+		if err := json.Unmarshal(single, &want); err != nil {
+			t.Fatal(err)
+		}
+		for _, detailOnly := range []string{"usage", "defaultKind", "defaultMonths"} {
+			delete(want, detailOnly)
+		}
+		if err := json.Unmarshal(raw, &got); err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%s differs between the list and the single-group load:\nlist:   %s\nsingle: %s", g.Name, raw, single)
+		}
+	}
+	if !sawGoal || !sawNoRestock {
+		t.Errorf("fixture lacks coverage: goal %v, restock off %v", sawGoal, sawNoRestock)
 	}
 }
