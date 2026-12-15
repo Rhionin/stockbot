@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { BrowserRouter, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { SentryRoutes } from './telemetry/sentry';
 import { Title } from '@stockbot/ui/primitives';
 import { useHouseholdSession } from './components/auth/householdSession';
 import { HouseholdGate } from './components/auth/HouseholdGate';
@@ -101,7 +102,7 @@ function SignedInApp() {
           <main className="app-shell-main" data-ui="app-shell-main">
             {pathname !== '/' && <ServerNoticeBanner shell />}
             <div className="page-frame">
-              <Routes>
+              <TracedRoutes>
                 <Route path="/" element={<PaneHost showPane><ScanQueuePage /></PaneHost>} />
                 <Route path="/inventory" element={<InventoryPage key={auth?.activeHouseholdId ?? ''} />} />
                 <Route path="/inventory/categories/:id" element={<PaneHost showPane><CategoryPage /></PaneHost>} />
@@ -119,7 +120,7 @@ function SignedInApp() {
                 <Route path="/groups/suggestions" element={<Navigate to="/inventory?review=1" replace />} />
                 <Route path="/groups/:id" element={<PaneHost showPane><GroupDetailPage /></PaneHost>} />
                 <Route path="/groups/:groupId/history" element={<PaneHost showPane><HistoryPage /></PaneHost>} />
-              </Routes>
+              </TracedRoutes>
             </div>
           </main>
         </div>
@@ -127,6 +128,8 @@ function SignedInApp() {
     </ListViewProvider>
   );
 }
+
+const TracedRoutes = SentryRoutes(Routes);
 
 function PublicEntry() {
   const { pathname } = useLocation();

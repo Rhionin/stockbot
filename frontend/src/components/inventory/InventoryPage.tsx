@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { eventText } from '../../api/eventPayload';
 import { trackEventSource } from '../../telemetry/client';
+import { startInventoryTiming, type InventoryTiming } from '../../telemetry/inventoryTiming';
 import { Alert, Button, Drawer, Group, Stack, Text, TextInput, Title, UnstyledButton } from '@stockbot/ui/primitives';
 import {
   getInventoryList, getRestock, getSupplySettings,
@@ -94,11 +95,16 @@ const InventoryContent = () => {
     itemsRef.current = inventoryItems;
   }, [inventoryItems]);
 
+  const timingRef = useRef<InventoryTiming | null>(null);
+  const timedFirstLoad = useRef(false);
+
   const loadInventory = useCallback(async (quiet = false) => {
     if (!quiet) setLoading(true);
     setError('');
+    const timing = !quiet && !timedFirstLoad.current ? startInventoryTiming() : null;
+    if (timing !== null) timedFirstLoad.current = true;
     try {
-      const [items, settings, listed, cards, products, snapshot] = await Promise.all([
+      const request = () => Promise.all([
         getInventoryList(),
         getSupplySettings().catch(() => null),
         listGroups().catch(() => [] as ProductGroup[]),
@@ -106,6 +112,9 @@ const InventoryContent = () => {
         listProducts().catch(() => [] as Product[]),
         getRestock().catch(() => null),
       ]);
+      const [items, settings, listed, cards, products, snapshot] = await (timing?.callApis(request) ?? request());
+      timing?.dataArrived();
+      timingRef.current = timing;
       setInventoryItems(items);
       setRestock(snapshot);
       setOpening(settings?.opening === true);
@@ -116,6 +125,7 @@ const InventoryContent = () => {
       setOfflineLoad(false);
       setLoadedAt(Date.now());
     } catch (requestError) {
+      timing?.failed();
       const message = inlineFailure(requestError, 'Unable to load inventory.');
       setOfflineLoad(message === null);
       setError(message ?? '');
@@ -123,6 +133,16 @@ const InventoryContent = () => {
       if (!quiet) setLoading(false);
     }
   }, []);
+
+  useEffect(() => {
+    const timing = timingRef.current;
+    if (timing === null || loadedAt === null) return undefined;
+    const frame = requestAnimationFrame(() => {
+      timing.painted(inventoryItems.length);
+      timingRef.current = null;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [loadedAt, inventoryItems.length]);
 
   useEffect(() => {
     void Promise.resolve().then(() => loadInventory());
