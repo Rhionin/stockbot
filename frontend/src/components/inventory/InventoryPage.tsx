@@ -88,7 +88,9 @@ const InventoryContent = () => {
   const expandedLinkedItem = useRef(false);
   const reviewOpen = itemParam === null && (params.get('review') === '1' || params.get('suggestion') !== null);
   const suggestionId = itemParam === null ? params.get('suggestion') ?? undefined : undefined;
-  const [saved] = useState(() => readLastKnown(SAVED_NAME, isSavedInventory));
+  // Coming back to a saved scroll position keeps the placeholder flow, which
+  // restores the position once the real rows exist.
+  const [saved] = useState(() => (initialView === null ? readLastKnown(SAVED_NAME, isSavedInventory) : null));
   const savedAtStart = saved !== null;
   const [showingSaved, setShowingSaved] = useState(savedAtStart);
   const [inventoryItems, setInventoryItems] = useState<InventoryItem[]>(saved?.data.items ?? []);
