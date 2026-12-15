@@ -804,6 +804,7 @@ test.describe.serial('item detail sheet and list view', () => {
       }
       await route.continue().catch(() => {})
     }
+    await page.evaluate(() => { localStorage.clear() })
     await page.route('**/api/inventory', delayList)
     await page.goto(`/inventory?item=${items[1].itemId}`)
     await expect(page.locator('.item-detail-title-skeleton')).toBeVisible()
@@ -841,6 +842,7 @@ test.describe.serial('item detail sheet and list view', () => {
       }
       await route.continue().catch(() => {})
     })
+    await page.evaluate(() => { localStorage.clear() })
     const sections = page.getByRole('navigation', { name: 'Sections' })
     await sections.getByRole('link', { name: 'History' }).click()
     await sections.getByRole('link', { name: 'Inventory' }).click()
