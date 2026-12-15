@@ -231,6 +231,7 @@ describe('ensurePushSubscription', () => {
     });
 
     await ensurePushSubscription();
+    localStorage.removeItem('pantry-push-registered');
     await ensurePushSubscription();
     expect(posted).toHaveLength(2);
     expect(nth(posted, 0).userId).toBe('user-1');
