@@ -48,7 +48,7 @@ func (s *Store) ListDeals(ctx context.Context, scope tenant.Scope) ([]Deal, erro
 	if err := scope.Require(); err != nil {
 		return nil, err
 	}
-	rows, err := s.db.QueryContext(ctx,
+	rows, err := s.reader().QueryContext(ctx,
 		`SELECT item_id, price_cents, regular_price_cents, label, source, updated_at
 		 FROM item_deals
 		 WHERE household_id = ?

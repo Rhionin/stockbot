@@ -141,7 +141,7 @@ func newAPIDeps(
 		d.registry = cart.NewRegistry()
 	}
 	if d.ledger == nil {
-		d.ledger = cart.NewLedger(db)
+		d.ledger = cart.NewLedger(db).WithReader(d.readDB)
 	}
 
 	d.broadcaster = cfg.broadcaster
@@ -225,7 +225,7 @@ func (d *apiDeps) wireScannerMode() {
 }
 
 func (d *apiDeps) wireShopping() {
-	d.shoppingList = shopping.NewStore(d.db)
+	d.shoppingList = shopping.NewStore(d.db).WithReader(d.readDB)
 	d.shoppingList.SetHints(d.broadcaster)
 	d.shoppingList.SetTripBoundary(tripBoundaryForNewCart)
 	trip.SetBoundaryPlanner(func(ctx context.Context, householdID string, tripSeq int, tx *sql.Tx) ([]trip.BoundaryChange, error) {

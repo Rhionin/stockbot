@@ -256,7 +256,7 @@ func (r *Pantry) CountActiveInstances(ctx context.Context, scope tenant.Scope) (
 	if err := scope.Require(); err != nil {
 		return nil, err
 	}
-	rows, err := r.db.QueryContext(ctx, `
+	rows, err := r.reader().QueryContext(ctx, `
 		SELECT item_id, COUNT(*)
 		FROM item_instances
 		WHERE household_id = ? AND removed_at IS NULL

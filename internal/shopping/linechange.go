@@ -119,11 +119,11 @@ func (s *Store) ListLineChanges(ctx context.Context, scope tenant.Scope) (map[st
 		return nil, err
 	}
 	var exists int
-	if err := s.db.QueryRowContext(ctx, `
+	if err := s.reader().QueryRowContext(ctx, `
 		SELECT 1 FROM sqlite_master WHERE type='table' AND name='list_line_changes'`).Scan(&exists); err != nil || exists == 0 {
 		return map[string]LineChange{}, nil
 	}
-	rows, err := s.db.QueryContext(ctx, `
+	rows, err := s.reader().QueryContext(ctx, `
 		SELECT line_key, effect, COALESCE(reason,''), cause, from_qty, to_qty, n, actor_user_id, at, trip_seq
 		FROM list_line_changes WHERE household_id = ?`, scope.HouseholdID())
 	if err != nil {

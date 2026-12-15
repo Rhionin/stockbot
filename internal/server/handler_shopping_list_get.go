@@ -79,7 +79,7 @@ func (h *ShoppingListGetHandler) Handle(req Request[struct{}, struct{}]) (change
 		}
 		return changeView{Items: body, StatusEnvelope: true}, nil
 	}
-	view, err := viewChanges(req.Context, h.DB, scope.HouseholdID(), "list", since, "items", built.Items)
+	view, err := viewChanges(req.Context, readerOr(h.ReadDB, h.DB), scope.HouseholdID(), "list", since, "items", built.Items)
 	if err != nil {
 		return changeView{}, InternalError(err)
 	}
