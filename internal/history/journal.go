@@ -15,7 +15,18 @@ const trailLimit = 40
 
 // Journal reads and corrects stock moves.
 type Journal struct {
-	db *sql.DB
+	db   *sql.DB
+	read *sql.DB
+}
+
+// WithReader lets the household ledger read from a read-only pool when no
+// older rows need grouping. A ledger that does need the repair falls back to
+// the writer.
+func (j *Journal) WithReader(read *sql.DB) *Journal {
+	if read != j.db {
+		j.read = read
+	}
+	return j
 }
 
 // NewJournal returns the household history.

@@ -534,3 +534,42 @@ func TestPushSubscriptionsStayInTheirHousehold(t *testing.T) {
 		t.Fatalf("cedar subscription = %+v", cedarRows)
 	}
 }
+
+func TestSaveChangedWritesWhenKeysOrDeviceChange(t *testing.T) {
+	subs := newTestSubscriptions(t)
+	ctx := context.Background()
+	scope := testScope(t, subs)
+	first := sampleSub("https://push.example/device")
+	first.DeviceID = "phone-a"
+
+	steps := []struct {
+		name    string
+		mutate  func(*Subscription)
+		changed bool
+	}{
+		{"first save", func(*Subscription) {}, true},
+		{"identical resave", func(*Subscription) {}, false},
+		{"rotated auth", func(s *Subscription) { s.Auth = "auth-rotated" }, true},
+		{"same rotated auth again", func(*Subscription) {}, false},
+		{"rotated p256dh", func(s *Subscription) { s.P256dh = "p256dh-rotated" }, true},
+		{"new device id", func(s *Subscription) { s.DeviceID = "phone-b" }, true},
+	}
+	sub := first
+	for _, step := range steps {
+		step.mutate(&sub)
+		changed, err := subs.SaveChanged(ctx, scope, sub)
+		if err != nil {
+			t.Fatalf("%s: %v", step.name, err)
+		}
+		if changed != step.changed {
+			t.Fatalf("%s: changed = %v, want %v", step.name, changed, step.changed)
+		}
+		got, err := subs.List(ctx, scope)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(got) != 1 || got[0].Auth != sub.Auth || got[0].P256dh != sub.P256dh || got[0].DeviceID != sub.DeviceID {
+			t.Fatalf("%s: stored = %#v, want keys %q/%q device %q", step.name, got, sub.P256dh, sub.Auth, sub.DeviceID)
+		}
+	}
+}

@@ -103,7 +103,8 @@ func NewEntryFromLookup(userID, barcode string, lookup product.LookupResult, dir
 
 // Queue provides database operations for scan entries.
 type Queue struct {
-	db *sql.DB
+	db   *sql.DB
+	read *sql.DB
 
 	// Ledger resets the fulfillment ledger for items when stock-in occurs.
 	// Only required when providers are configured and the ledger needs
@@ -136,6 +137,21 @@ type Queue struct {
 	// Now is the clock CommitStockIn stores in committed_at.
 	// Nil means time.Now().UTC, which drops a monotonic reading.
 	Now func() time.Time
+}
+
+// WithReader sends the queue listing to a read-only pool.
+func (r *Queue) WithReader(read *sql.DB) *Queue {
+	if read != r.db {
+		r.read = read
+	}
+	return r
+}
+
+func (r *Queue) reader() *sql.DB {
+	if r.read != nil {
+		return r.read
+	}
+	return r.db
 }
 
 // NewQueue creates a new Queue with the given database connection.
@@ -314,7 +330,7 @@ func (r *Queue) ListScanEntries(ctx context.Context, scope tenant.Scope, status 
 
 	query += ` ORDER BY se.scanned_at ASC`
 
-	rows, err := r.db.QueryContext(ctx, query, args...)
+	rows, err := r.reader().QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("ListScanEntries: %w", err)
 	}

@@ -2,10 +2,13 @@ package server
 
 import (
 	"errors"
+	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/Rhionin/stockbot/internal/auth"
 	"github.com/Rhionin/stockbot/internal/push"
+	"github.com/getsentry/sentry-go"
 )
 
 // errPushUnavailable is the log detail when these routes have no database.
@@ -92,9 +95,11 @@ func (h *PushHandler) Save(req Request[pushSubscriptionBody, struct{}]) (pushEnd
 		}
 		return pushEndpointResponse{}, BadRequest("This address no longer sends scan alerts. Open the current site and allow notifications again.")
 	}
-	if err := h.Subscriptions.Save(req.Context, scope, sub); err != nil {
+	changed, err := h.Subscriptions.SaveChanged(req.Context, scope, sub)
+	if err != nil {
 		return pushEndpointResponse{}, InternalError(err)
 	}
+	tagPushRequest(req.RawRequest, fcm, changed)
 	return pushEndpointResponse{Endpoint: sub.Endpoint}, nil
 }
 
@@ -117,4 +122,28 @@ func (h *PushHandler) Delete(req Request[pushSubscriptionBody, struct{}]) (NoCon
 		return NoContent{}, InternalError(err)
 	}
 	return NoContent{}, nil
+}
+
+// tagPushRequest marks the trace with who registered and whether it wrote,
+// so repeated registrations can be traced to their source.
+func tagPushRequest(r *http.Request, fcm, changed bool) {
+	if r == nil {
+		return
+	}
+	span := sentry.SpanFromContext(r.Context())
+	if span == nil {
+		return
+	}
+	client := "web"
+	if fcm || strings.Contains(r.UserAgent(), "; wv)") {
+		client = "android-webview"
+	}
+	changedTag := strconv.FormatBool(changed)
+	span.SetTag("client", client)
+	span.SetTag("push.changed", changedTag)
+	// The transaction event takes its tags from the request's hub scope.
+	if hub := sentry.GetHubFromContext(r.Context()); hub != nil {
+		hub.Scope().SetTag("client", client)
+		hub.Scope().SetTag("push.changed", changedTag)
+	}
 }

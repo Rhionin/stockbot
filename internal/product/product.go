@@ -61,7 +61,23 @@ type ProductSummary struct {
 
 // Catalog provides database operations for products and barcodes.
 type Catalog struct {
-	db *sql.DB
+	db   *sql.DB
+	read *sql.DB
+}
+
+// WithReader sends the product list reads to a read-only pool.
+func (r *Catalog) WithReader(read *sql.DB) *Catalog {
+	if read != r.db {
+		r.read = read
+	}
+	return r
+}
+
+func (r *Catalog) reader() *sql.DB {
+	if r.read != nil {
+		return r.read
+	}
+	return r.db
 }
 
 // NewCatalog creates a new Catalog with the given database connection.
@@ -164,7 +180,7 @@ func (r *Catalog) ListProducts(ctx context.Context, scope tenant.Scope) ([]Produ
 	if err := scope.Require(); err != nil {
 		return nil, err
 	}
-	rows, err := r.db.QueryContext(ctx, `
+	rows, err := r.reader().QueryContext(ctx, `
 		SELECT `+productSelectColumns+` FROM products
 		WHERE id NOT IN (
 			SELECT product_id FROM items WHERE household_id = ? AND shelved = 1
