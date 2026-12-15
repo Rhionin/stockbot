@@ -1217,8 +1217,8 @@ func productMembers(ctx context.Context, scope tenant.Scope, q querier, ids []st
 	}
 	rows, err := q.QueryContext(ctx, `
 		SELECT p.id, `+product.DisplayNameSQL("p")+`, p.net_base_value, COALESCE(p.net_dimension, ''),
-		       (SELECT COUNT(*) FROM item_instances ii
-		         JOIN items i ON i.id = ii.item_id AND i.household_id = ii.household_id
+		       (SELECT COUNT(*) FROM items i
+		         CROSS JOIN item_instances ii ON ii.item_id = i.id AND ii.household_id = i.household_id
 		         WHERE i.product_id = p.id AND i.household_id = ? AND ii.household_id = ? AND ii.removed_at IS NULL),
 		       COALESCE((
 		         SELECT 1 FROM item_targets t
@@ -1502,16 +1502,11 @@ func loadMembersByGroup(ctx context.Context, scope tenant.Scope, q querier) (map
 	return queryMembers(ctx, scope, q, "")
 }
 
-// queryMembers reads members of one group, or of every group when groupID is empty.
-func queryMembers(ctx context.Context, scope tenant.Scope, q querier, groupID string) (map[string][]Member, error) {
-	if err := scope.Require(); err != nil {
-		return nil, err
-	}
-	household := scope.HouseholdID()
-	rows, err := q.QueryContext(ctx, `
-		SELECT m.group_id, m.product_id, `+product.DisplayNameSQL("p")+`,
-		       (SELECT COUNT(*) FROM item_instances ii
-		         JOIN items i ON i.id = ii.item_id AND i.household_id = ii.household_id
+// membersQuery loads group members with their stock facts; membersArgs supplies its parameters.
+var membersQuery = `
+		SELECT m.group_id, m.product_id, ` + product.DisplayNameSQL("p") + `,
+		       (SELECT COUNT(*) FROM items i
+		         CROSS JOIN item_instances ii ON ii.item_id = i.id AND ii.household_id = i.household_id
 		         WHERE i.product_id = m.product_id AND i.household_id = ? AND ii.household_id = ? AND ii.removed_at IS NULL),
 		       (SELECT i2.id FROM items i2 WHERE i2.product_id = m.product_id AND i2.household_id = ? LIMIT 1),
 		       p.net_base_value, p.net_dimension,
@@ -1528,8 +1523,19 @@ func queryMembers(ctx context.Context, scope tenant.Scope, q querier, groupID st
 		FROM product_group_members m
 		JOIN products p ON p.id = m.product_id
 		WHERE m.household_id = ? AND (? = '' OR m.group_id = ?)
-		ORDER BY `+product.DisplayNameSQL("p")+`, m.product_id`,
-		household, household, household, household, household, household, household, household, household, household, groupID, groupID, household)
+		ORDER BY ` + product.DisplayNameSQL("p") + `, m.product_id`
+
+func membersArgs(household, groupID string) []any {
+	return []any{household, household, household, household, household, household, household, household, household, household, groupID, groupID, household}
+}
+
+// queryMembers reads members of one group, or of every group when groupID is empty.
+func queryMembers(ctx context.Context, scope tenant.Scope, q querier, groupID string) (map[string][]Member, error) {
+	if err := scope.Require(); err != nil {
+		return nil, err
+	}
+	household := scope.HouseholdID()
+	rows, err := q.QueryContext(ctx, membersQuery, membersArgs(household, groupID)...)
 	if err != nil {
 		return nil, fmt.Errorf("could not load the group: %w", err)
 	}
