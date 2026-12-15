@@ -139,7 +139,6 @@ type Queue struct {
 	Now func() time.Time
 }
 
-// NewQueue creates a new Queue with the given database connection.
 // WithReader sends the queue listing to a read-only pool.
 func (r *Queue) WithReader(read *sql.DB) *Queue {
 	if read != r.db {
@@ -155,6 +154,7 @@ func (r *Queue) reader() *sql.DB {
 	return r.db
 }
 
+// NewQueue creates a new Queue with the given database connection.
 func NewQueue(db *sql.DB) *Queue {
 	return &Queue{db: db}
 }
