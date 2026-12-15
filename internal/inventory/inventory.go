@@ -58,13 +58,30 @@ type ItemInstance struct {
 
 // Pantry provides database operations for items and item instances.
 type Pantry struct {
-	db *sql.DB
+	db   *sql.DB
+	read *sql.DB
 
 	// Broadcaster publishes an Inventory_Event after each successful
 	// mutation. Nil in every existing test; publish calls are skipped when nil.
 	Broadcaster interface {
 		PublishInventoryEvent(householdID string, item InventoryItem)
 	}
+}
+
+// WithReader sends the aggregate reads behind the inventory list to a
+// read-only pool. Writes stay on the writer.
+func (r *Pantry) WithReader(read *sql.DB) *Pantry {
+	if read != r.db {
+		r.read = read
+	}
+	return r
+}
+
+func (r *Pantry) reader() *sql.DB {
+	if r.read != nil {
+		return r.read
+	}
+	return r.db
 }
 
 // NewPantry creates a new Pantry with the given database connection.
@@ -173,7 +190,7 @@ func (r *Pantry) ListItems(ctx context.Context, scope tenant.Scope) ([]Item, err
 	if err := scope.Require(); err != nil {
 		return nil, err
 	}
-	rows, err := r.db.QueryContext(ctx, `
+	rows, err := r.reader().QueryContext(ctx, `
 		SELECT 
 			i.id, i.user_id, i.product_id, i.target_quantity, i.created_at, i.replenishment_mode,
 			p.id, `+product.DisplayNameSQL("p")+`, COALESCE(p.category, ''), COALESCE(p.unit_of_measure, ''), COALESCE(p.image_url, ''), COALESCE(p.external_source, '')

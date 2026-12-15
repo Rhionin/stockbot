@@ -27,7 +27,24 @@ type Queryer interface {
 
 // Targets stores household restock targets and categories.
 type Targets struct {
-	db *sql.DB
+	db   *sql.DB
+	read *sql.DB
+}
+
+// WithReader sends the snapshot's reads to a read-only pool so they do not
+// queue behind the single writer. Writes stay on the writer.
+func (t *Targets) WithReader(read *sql.DB) *Targets {
+	if read != t.db {
+		t.read = read
+	}
+	return t
+}
+
+func (t *Targets) reader() *sql.DB {
+	if t.read != nil {
+		return t.read
+	}
+	return t.db
 }
 
 // NewTargets returns the household restock store.
@@ -107,8 +124,10 @@ func Load(ctx context.Context, scope tenant.Scope, q Queryer) (Snapshot, error) 
 	if err := scope.Require(); err != nil {
 		return Snapshot{}, err
 	}
+	endLoad := phase(ctx, "restock.load")
 	home, err := readHousehold(ctx, scope, q)
 	if err != nil {
+		endLoad()
 		return Snapshot{}, err
 	}
 	items, err := loadItems(ctx, scope, q)
@@ -122,9 +141,11 @@ func Load(ctx context.Context, scope tenant.Scope, q Queryer) (Snapshot, error) 
 		return Snapshot{}, err
 	}
 	statuses, err := groupGoalStatuses(ctx, scope, q, items)
+	endLoad()
 	if err != nil {
 		return Snapshot{}, err
 	}
+	endPlan := phase(ctx, "restock.plan")
 
 	snap := Snapshot{
 		Household:      home,
@@ -208,7 +229,10 @@ func Load(ctx context.Context, scope tenant.Scope, q Queryer) (Snapshot, error) 
 	})
 	snap.AppliesTo = applies
 	snap.ItemCount = len(snap.Items)
+	endPlan()
 
+	endAssemble := phase(ctx, "restock.assemble")
+	defer endAssemble()
 	categories, err := loadCategoryRows(ctx, scope, q)
 	if err != nil {
 		return Snapshot{}, err
@@ -251,7 +275,7 @@ func (t *Targets) Snapshot(ctx context.Context, scope tenant.Scope) (Snapshot, e
 	if err := t.ensureStarters(ctx, scope); err != nil {
 		return Snapshot{}, err
 	}
-	snap, err := Load(ctx, scope, t.db)
+	snap, err := Load(ctx, scope, t.reader())
 	if err != nil {
 		return Snapshot{}, err
 	}
@@ -270,7 +294,7 @@ func (t *Targets) ensureStarters(ctx context.Context, scope tenant.Scope) error 
 		return err
 	}
 	var count int
-	if err := t.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM categories WHERE household_id = ?`, scope.HouseholdID()).Scan(&count); err != nil {
+	if err := t.reader().QueryRowContext(ctx, `SELECT COUNT(*) FROM categories WHERE household_id = ?`, scope.HouseholdID()).Scan(&count); err != nil {
 		return fmt.Errorf("could not read categories: %w", err)
 	}
 	if count > 0 {
@@ -514,7 +538,7 @@ func (t *Targets) PreviewCategory(ctx context.Context, scope tenant.Scope, categ
 	if err != nil {
 		return Preview{}, err
 	}
-	snap, err := Load(ctx, scope, t.db)
+	snap, err := Load(ctx, scope, t.reader())
 	if err != nil {
 		return Preview{}, err
 	}
@@ -549,7 +573,7 @@ func (t *Targets) PreviewGroup(ctx context.Context, scope tenant.Scope, groupID 
 	if err != nil {
 		return Preview{}, fmt.Errorf("could not read the group: %w", err)
 	}
-	snap, err := Load(ctx, scope, t.db)
+	snap, err := Load(ctx, scope, t.reader())
 	if err != nil {
 		return Preview{}, err
 	}
@@ -773,7 +797,7 @@ func (t *Targets) Suggestions(ctx context.Context, scope tenant.Scope) ([]Sugges
 	if err := scope.Require(); err != nil {
 		return nil, err
 	}
-	snap, err := Load(ctx, scope, t.db)
+	snap, err := Load(ctx, scope, t.reader())
 	if err != nil {
 		return nil, err
 	}
@@ -792,7 +816,7 @@ func (t *Targets) ApplySuggestions(ctx context.Context, scope tenant.Scope, cate
 	if err != nil {
 		return err
 	}
-	snap, err := Load(ctx, scope, t.db)
+	snap, err := Load(ctx, scope, t.reader())
 	if err != nil {
 		return err
 	}

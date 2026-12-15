@@ -3,6 +3,7 @@ package push
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"net/url"
 	"strings"
@@ -102,6 +103,54 @@ type Subscriptions struct {
 // NewSubscriptions uses the pantry database.
 func NewSubscriptions(db *sql.DB) *Subscriptions {
 	return &Subscriptions{db: db}
+}
+
+// SaveChanged is Save that skips the write when the stored row already holds
+// this subscription, so a client that registers on every page load does not
+// queue behind the single writer. It reports whether it wrote.
+func (s *Subscriptions) SaveChanged(ctx context.Context, scope tenant.Scope, sub Subscription) (bool, error) {
+	if err := scope.Require(); err != nil {
+		return false, err
+	}
+	sub.Endpoint = strings.TrimSpace(sub.Endpoint)
+	sub.P256dh = strings.TrimSpace(sub.P256dh)
+	sub.Auth = strings.TrimSpace(sub.Auth)
+	sub.Origin = canonicalHost(sub.Origin)
+	sub.DeviceID = strings.TrimSpace(sub.DeviceID)
+	sub.UserID = strings.TrimSpace(sub.UserID)
+	if sub.Kind == "" {
+		sub.Kind = KindWebPush
+	}
+	var user any
+	if sub.UserID != "" {
+		user = sub.UserID
+	}
+	var same int
+	err := s.db.QueryRowContext(ctx, `
+		SELECT 1 FROM push_subscriptions
+		WHERE household_id = ? AND endpoint = ? AND p256dh = ? AND auth = ? AND kind = ?
+			AND (? = '' OR origin = ?)
+			AND (? IS NULL OR user_id = ?)
+			AND (? = '' OR device_id = ?)
+			AND (? = '' OR NOT EXISTS (
+				SELECT 1 FROM push_subscriptions other
+				WHERE other.household_id = ? AND other.endpoint != ? AND other.device_id = ?))`,
+		scope.HouseholdID(), sub.Endpoint, sub.P256dh, sub.Auth, sub.Kind,
+		sub.Origin, sub.Origin,
+		user, user,
+		sub.DeviceID, sub.DeviceID,
+		sub.DeviceID, scope.HouseholdID(), sub.Endpoint, sub.DeviceID,
+	).Scan(&same)
+	if err == nil {
+		return false, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return false, fmt.Errorf("save push subscription: %w", err)
+	}
+	if err := s.Save(ctx, scope, sub); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 // Save inserts or replaces the keys for an endpoint. A browser refreshes

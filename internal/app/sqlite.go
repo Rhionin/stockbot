@@ -3,6 +3,7 @@ package app
 import (
 	"database/sql"
 	"fmt"
+	"os"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -44,10 +45,10 @@ const sqliteBusyTimeoutMS = 2000
 var memorySeq atomic.Uint64
 
 func OpenSQLite(dsn string) (*sql.DB, error) {
-	return openSQLiteWithDriver("sqlite", dsn)
+	return openSQLiteWith(dsn, func(dsn string) (*sql.DB, error) { return sql.Open("sqlite", dsn) })
 }
 
-func openSQLiteWithDriver(driverName, dsn string) (*sql.DB, error) {
+func openSQLiteWith(dsn string, open func(string) (*sql.DB, error)) (*sql.DB, error) {
 	dsn = withUTCTimezone(withSQLiteDurability(withSQLiteLocking(dsn)))
 	mem := memoryDSN(dsn)
 	if mem {
@@ -56,7 +57,7 @@ func openSQLiteWithDriver(driverName, dsn string) (*sql.DB, error) {
 		// after a cancelled transaction reports missing tables.
 		dsn = sharedMemoryDSN(dsn)
 	}
-	db, err := sql.Open(driverName, dsn)
+	db, err := open(dsn)
 	if err != nil {
 		return nil, err
 	}
@@ -108,18 +109,18 @@ func queryValue(dsn, key string) string {
 // OpenPantry opens the writer and a read-only pool on one pantry file.
 // The writer is one connection in WAL with synchronous=NORMAL, so two
 // requests from this process do not wait on each other for a second writer
-// and a reader does not block that writer. Two readers can run while the
+// and a reader does not block that writer. Several readers (PANTRY_READ_CONNS, default 4) run while the
 // writer is busy. The read pool is query-only and keeps a deferred lock.
 func OpenPantry(path string) (writer, reader *sql.DB, err error) {
 	if path == "" || path == ":memory:" || strings.Contains(path, "?") || strings.Contains(path, "\x00") {
 		return nil, nil, fmt.Errorf("the pantry needs a file path")
 	}
-	writer, err = OpenSQLite(path + "?_pragma=journal_mode(WAL)")
+	writer, err = openTracedSQLite(path+"?_pragma=journal_mode(WAL)", PoolWriter)
 	if err != nil {
 		return nil, nil, err
 	}
 	writer.SetMaxOpenConns(1)
-	reader, err = OpenSQLiteReader(path)
+	reader, err = OpenSQLiteReaderN(path, ReadConns(os.Getenv("PANTRY_READ_CONNS")))
 	if err != nil {
 		writer.Close()
 		return nil, nil, err
@@ -127,19 +128,38 @@ func OpenPantry(path string) (writer, reader *sql.DB, err error) {
 	return writer, reader, nil
 }
 
+// DefaultReadConns is the reader pool size: one per core on the Pi.
+const DefaultReadConns = 4
+
+// ReadConns parses PANTRY_READ_CONNS. A missing or unusable value gives
+// DefaultReadConns; a number outside 1 to 16 is clamped.
+func ReadConns(raw string) int {
+	n, err := strconv.Atoi(strings.TrimSpace(raw))
+	if err != nil {
+		return DefaultReadConns
+	}
+	return min(max(n, 1), 16)
+}
+
 // OpenSQLiteReader opens a query-only pool of two connections. path is a
 // filesystem path with no query string. The file must already exist; the
 // writer creates it.
 func OpenSQLiteReader(path string) (*sql.DB, error) {
+	return OpenSQLiteReaderN(path, 2)
+}
+
+// OpenSQLiteReaderN is OpenSQLiteReader with a chosen pool size. Its
+// statements are traced with db.pool=reader.
+func OpenSQLiteReaderN(path string, conns int) (*sql.DB, error) {
 	if path == "" || path == ":memory:" || strings.Contains(path, "?") || strings.Contains(path, "\x00") {
 		return nil, fmt.Errorf("the read-only pantry needs a file path")
 	}
 	dsn := "file:" + path + "?mode=ro&_txlock=deferred&_pragma=query_only(1)&_pragma=busy_timeout(" + strconv.Itoa(sqliteBusyTimeoutMS) + ")"
-	db, err := OpenSQLite(dsn)
+	db, err := openTracedSQLite(dsn, PoolReader)
 	if err != nil {
 		return nil, err
 	}
-	db.SetMaxOpenConns(2)
+	db.SetMaxOpenConns(conns)
 	return db, nil
 }
 

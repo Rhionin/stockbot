@@ -20,6 +20,15 @@ func (g *Groups) RefreshSuggestions(ctx context.Context, scope tenant.Scope) err
 	if err := scope.Require(); err != nil {
 		return err
 	}
+	if g.read != nil {
+		err := g.onReader(ctx, func(tx *sql.Tx) error { return refreshSuggestions(ctx, scope, tx) })
+		if err == nil {
+			return nil
+		}
+		if !isReadOnlyErr(err) {
+			return diagnostic.Start(ctx, diagnostic.GroupSuggestionsSeed).End(err)
+		}
+	}
 	begin := diagnostic.Start(ctx, diagnostic.GroupSuggestionsBegin)
 	tx, err := g.db.BeginTx(ctx, nil)
 	if err := begin.End(err); err != nil {
@@ -43,6 +52,24 @@ func refreshSuggestions(ctx context.Context, scope tenant.Scope, tx *sql.Tx) err
 	}
 	_, err := seedSuggestions(ctx, scope, tx)
 	return err
+}
+
+// onReader runs fn in a read-only transaction. A step that needs to write
+// fails with a read-only error, which tells the caller to retry on the writer.
+func (g *Groups) onReader(ctx context.Context, fn func(*sql.Tx) error) error {
+	tx, err := g.read.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := fn(tx); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func isReadOnlyErr(err error) bool {
+	return err != nil && strings.Contains(strings.ToLower(err.Error()), "readonly")
 }
 
 // Rescan runs the same suggestion pass as a refresh and returns only the cards

@@ -113,7 +113,7 @@ func (r *Pantry) GetInventoryItem(ctx context.Context, scope tenant.Scope, itemI
 // activeInstancesByItem loads every active instance in the household in one
 // query, so the list does not cost one round trip per item.
 func (r *Pantry) activeInstancesByItem(ctx context.Context, scope tenant.Scope) (map[string][]ItemInstance, error) {
-	rows, err := r.db.QueryContext(ctx, `
+	rows, err := r.reader().QueryContext(ctx, `
 		SELECT id, item_id, stock_in_at, expires_at, removed_at, removal_reason, created_at
 		FROM item_instances
 		WHERE removed_at IS NULL AND household_id = ?`,
@@ -195,7 +195,7 @@ func (r *Pantry) groupSummaries(ctx context.Context, scope tenant.Scope) (map[st
 		return nil, err
 	}
 	householdID := scope.HouseholdID()
-	rows, err := r.db.QueryContext(ctx, `
+	rows, err := r.reader().QueryContext(ctx, `
 		SELECT g.id, g.name, g.rule, g.rule_confirmed, g.pinned_product_id,
 		       g.window_months, g.quantity_base_value, g.quantity_dimension,
 		       p.id, `+product.DisplayNameSQL("p")+`,
@@ -287,7 +287,7 @@ func (r *Pantry) attachBarcodes(ctx context.Context, scope tenant.Scope, groups 
 		return nil
 	}
 	householdID := scope.HouseholdID()
-	rows, err := r.db.QueryContext(ctx, `
+	rows, err := r.reader().QueryContext(ctx, `
 		SELECT b.product_id, b.barcode, b.source
 		FROM barcodes b
 		JOIN product_group_members m ON m.product_id = b.product_id AND m.household_id = ?

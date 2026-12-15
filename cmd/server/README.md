@@ -25,6 +25,7 @@ go run ./cmd/server
 | `EMAIL_FROM` | empty | Sender address. Empty until a mailer exists |
 | `EXPO_MIN_VERSION` | `1.0.0` | Oldest Expo version. `expo/<version>` below it is `426 upgrade_required` |
 | `DB_PATH` | `pantry.db` | SQLite database path |
+| `PANTRY_READ_CONNS` | `4` | Read-only SQLite connections for GET handlers (1 to 16, clamped). Writes always use one connection. With Sentry on, each statement is a `db.sql.query` span tagged `db.pool=writer` or `reader`, and a `db.pool.wait` span shows time spent waiting for a connection |
 | `PRODUCT_CACHE_TTL` | `720h` | Product cache TTL before refresh |
 | `PRODUCT_MISS_TTL` | `168h` | Miss cache TTL before retry |
 | `DISABLE_EXTERNAL_PRODUCT_LOOKUP` | `false` | Disable external API calls. Also keeps product contribution local |
@@ -40,8 +41,8 @@ go run ./cmd/server
 | `SENTRY_TUNNEL_PROJECT_IDS` | empty | Comma-separated project ids the browser tunnel may forward. Empty hides `POST /api/sentry-tunnel` |
 | `SENTRY_TUNNEL_PUBLIC_KEYS` | empty | Optional comma-separated DSN public keys for that tunnel. Empty does not check the key |
 | `SENTRY_BROWSER_DSN` | empty | DSN the web page (and the Android WebView) uses for page timing. Empty uses `SENTRY_DSN`. Served by `GET /api/client-config`. Nothing goes to the browser when both are empty |
-| `SENTRY_TRACES_SAMPLE_RATE` | `0.1`, or `1` when `SENTRY_ENVIRONMENT` is `development` | Fraction of server requests traced when the request has no sampling decision from the page. A request the page already sampled is always traced; one it dropped never is |
-| `SENTRY_BROWSER_TRACES_SAMPLE_RATE` | `0.2`, or `1` in development | Fraction of page loads and navigations traced by the browser |
+| `SENTRY_TRACES_SAMPLE_RATE` | `1` | Fraction of server requests traced when the request has no sampling decision from the page. A request the page already sampled is always traced; one it dropped never is |
+| `SENTRY_BROWSER_TRACES_SAMPLE_RATE` | `1` | Fraction of page loads and navigations traced by the browser |
 
 ## Headless Scanner Input
 
