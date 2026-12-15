@@ -301,6 +301,8 @@ func registerSystemRoutes(apiMux *http.ServeMux, d *apiDeps) {
 	// An agent compares commit with master to see that a deploy landed.
 	apiMux.HandleFunc("GET /api/build", HandleJSON(handleBuildInfo))
 
+	apiMux.HandleFunc("GET /api/client-config", HandleJSON(clientConfigHandler(cfg.sentryBrowser)))
+
 	telemetryHandler := &TelemetryHandler{Registry: d.reg}
 	apiMux.HandleFunc("GET /api/telemetry", telemetryHandler.Get)
 	apiMux.HandleFunc("POST /api/telemetry/client", telemetryHandler.PostClient)

@@ -322,6 +322,7 @@ func start(stop <-chan struct{}) error {
 	opts := []server.Option{
 		server.WithBroadcaster(broadcaster),
 		server.WithSentryTunnel(sentrySettings.TunnelConfig()),
+		server.WithSentryBrowser(sentrySettings.BrowserConfig()),
 		server.WithStreamShutdown(streams),
 		server.WithScannerConfig(server.ScannerConfig{
 			StockInBarcode:  stockInBarcode,

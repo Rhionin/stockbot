@@ -5,7 +5,9 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -41,6 +43,13 @@ type SentrySettings struct {
 	// Rejected is true when SENTRY_DSN was set but could not be parsed.
 	// The value itself is never kept.
 	Rejected bool
+	// BrowserDSN is what the page uses; SENTRY_BROWSER_DSN, else DSN.
+	BrowserDSN string
+	// BrowserTracesSampleRate is the page's trace rate.
+	BrowserTracesSampleRate float64
+	// TracesSampleRate is the server's rate for requests with no parent.
+	TracesSampleRate float64
+	rateSet          bool
 }
 
 // LoadSentrySettings reads Sentry configuration from the environment.
@@ -56,6 +65,10 @@ func LoadSentrySettings(getenv func(string) string) SentrySettings {
 		ProjectIDs:  parseProjectIDs(getenv("SENTRY_TUNNEL_PROJECT_IDS")),
 		PublicKeys:  parsePublicKeys(getenv("SENTRY_TUNNEL_PUBLIC_KEYS")),
 	}
+	development := strings.EqualFold(settings.Environment, "development")
+	settings.rateSet = true
+	settings.TracesSampleRate = parseRate(getenv("SENTRY_TRACES_SAMPLE_RATE"), defaultRate(development, 0.1))
+	settings.BrowserTracesSampleRate = parseRate(getenv("SENTRY_BROWSER_TRACES_SAMPLE_RATE"), defaultRate(development, 0.2))
 	if rawDSN == "" {
 		return settings
 	}
@@ -69,7 +82,28 @@ func LoadSentrySettings(getenv func(string) string) SentrySettings {
 	if settings.Environment == "" {
 		settings.Environment = "production"
 	}
+	settings.BrowserDSN = rawDSN
+	if browser := strings.TrimSpace(getenv("SENTRY_BROWSER_DSN")); browser != "" {
+		if _, err := ingestHost(browser); err == nil {
+			settings.BrowserDSN = browser
+		}
+	}
 	return settings
+}
+
+func defaultRate(development bool, production float64) float64 {
+	if development {
+		return 1
+	}
+	return production
+}
+
+func parseRate(raw string, fallback float64) float64 {
+	rate, err := strconv.ParseFloat(strings.TrimSpace(raw), 64)
+	if err != nil || rate < 0 || rate > 1 {
+		return fallback
+	}
+	return rate
 }
 
 // TunnelConfig is the browser tunnel derived from the same DSN host.
@@ -87,6 +121,9 @@ func InitSentry(settings SentrySettings) error {
 	if settings.DSN == "" {
 		sentryEnabled.Store(false)
 		return nil
+	}
+	if settings.rateSet {
+		sentryTracesSampleRate = settings.TracesSampleRate
 	}
 	options := sentry.ClientOptions{
 		Dsn:              settings.DSN,
@@ -133,16 +170,78 @@ func withSentry(next http.Handler) http.Handler {
 	if next == nil || !sentryEnabled.Load() {
 		return next
 	}
-	// The mux sets r.Pattern while next runs. Rename before sentryhttp
-	// finishes the transaction, so the name is the route and not the raw path.
+	// Middleware between here and the mux clones the request, so the matched
+	// pattern is carried back in a holder the inner mux fills in.
 	wrapped := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		defer nameSentryTransaction(r)
+		holder := &sentryPatternHolder{}
+		r = r.WithContext(context.WithValue(r.Context(), sentryPatternKey{}, holder))
+		defer func() { nameSentryTransaction(r, holder.get()) }()
 		next.ServeHTTP(w, r)
 	})
-	return sentryhttp.New(sentryhttp.Options{Repanic: true}).Handle(wrapped)
+	traced := sentryhttp.New(sentryhttp.Options{Repanic: true}).Handle(wrapped)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		traced.ServeHTTP(w, withSentryTraceFromTraceparent(r))
+	})
 }
 
-func nameSentryTransaction(r *http.Request) {
+type sentryPatternKey struct{}
+
+type sentryPatternHolder struct {
+	mu      sync.Mutex
+	pattern string
+}
+
+func (h *sentryPatternHolder) set(p string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.pattern == "" {
+		h.pattern = p
+	}
+}
+
+func (h *sentryPatternHolder) get() string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.pattern
+}
+
+// recordRoutePattern wraps the mux that matches routes so the outer Sentry
+// middleware can name the transaction by route template.
+func recordRoutePattern(mux http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer func() {
+			if holder, ok := r.Context().Value(sentryPatternKey{}).(*sentryPatternHolder); ok && r.Pattern != "" {
+				holder.set(r.Pattern)
+			}
+		}()
+		mux.ServeHTTP(w, r)
+	})
+}
+
+// withSentryTraceFromTraceparent lets sentryhttp continue a W3C trace: it only
+// reads sentry-trace, so a traceparent alone is translated into one.
+func withSentryTraceFromTraceparent(r *http.Request) *http.Request {
+	if r.Header.Get(sentry.SentryTraceHeader) != "" {
+		return r
+	}
+	parts := strings.Split(strings.TrimSpace(r.Header.Get(sentry.TraceparentHeader)), "-")
+	if len(parts) < 4 || len(parts[1]) != 32 || len(parts[2]) != 16 || len(parts[3]) != 2 {
+		return r
+	}
+	flags, err := strconv.ParseUint(parts[3], 16, 8)
+	if err != nil {
+		return r
+	}
+	sampled := "0"
+	if flags&1 == 1 {
+		sampled = "1"
+	}
+	clone := r.Clone(r.Context())
+	clone.Header.Set(sentry.SentryTraceHeader, parts[1]+"-"+parts[2]+"-"+sampled)
+	return clone
+}
+
+func nameSentryTransaction(r *http.Request, matched string) {
 	if r == nil {
 		return
 	}
@@ -150,12 +249,16 @@ func nameSentryTransaction(r *http.Request) {
 	if span == nil {
 		return
 	}
-	if r.Pattern == "" {
+	pattern := matched
+	if pattern == "" {
+		pattern = r.Pattern
+	}
+	if pattern == "" {
 		span.Name = r.Method + " <unmatched>"
 		span.Source = sentry.SourceCustom
 		return
 	}
-	name := r.Pattern
+	name := pattern
 	if !strings.Contains(name, " ") {
 		name = r.Method + " " + name
 	}
@@ -165,6 +268,12 @@ func nameSentryTransaction(r *http.Request) {
 
 func sentryTracesSampler(ctx sentry.SamplingContext) float64 {
 	if ctx.Span == nil || traceExcluded(ctx.Span.Name) {
+		return 0
+	}
+	switch ctx.ParentSampled {
+	case sentry.SampledTrue:
+		return 1
+	case sentry.SampledFalse:
 		return 0
 	}
 	return sentryTracesSampleRate

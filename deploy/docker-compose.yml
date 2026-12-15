@@ -58,6 +58,9 @@ services:
       SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-}
       SENTRY_TUNNEL_PROJECT_IDS: ${SENTRY_TUNNEL_PROJECT_IDS:-}
       SENTRY_TUNNEL_PUBLIC_KEYS: ${SENTRY_TUNNEL_PUBLIC_KEYS:-}
+      SENTRY_BROWSER_DSN: ${SENTRY_BROWSER_DSN:-}
+      SENTRY_TRACES_SAMPLE_RATE: ${SENTRY_TRACES_SAMPLE_RATE:-}
+      SENTRY_BROWSER_TRACES_SAMPLE_RATE: ${SENTRY_BROWSER_TRACES_SAMPLE_RATE:-}
       # Alerts go to browsers registered on PUBLIC_HOST. A subscription from
       # LEGACY_PUBLIC_HOST is dropped. Empty PUBLIC_HOST keeps every other
       # subscription, including rows stored before origins existed.
