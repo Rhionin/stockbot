@@ -48,6 +48,7 @@ type config struct {
 	listCoalescer              *shopping.ListCoalescer
 	push                       push.Config
 	sentryTunnel               SentryTunnelConfig
+	sentryBrowser              SentryBrowserConfig
 	streamShutdown             *StreamShutdown
 	accountsSvc                *auth.Service
 	site                       app.RuntimeConfig
@@ -214,10 +215,12 @@ func NewHandler(
 
 	// Create root mux that composes API routes with web UI
 	root := http.NewServeMux()
-	root.Handle("/api", apiErrors(apiMux))
-	root.Handle("/api/", apiErrors(apiMux))
-	root.Handle("/health", apiMux)
-	root.Handle("/health/", apiMux)
+	jsonAPI := recordRoutePattern(apiErrors(apiMux))
+	rawAPI := recordRoutePattern(apiMux)
+	root.Handle("/api", jsonAPI)
+	root.Handle("/api/", jsonAPI)
+	root.Handle("/health", rawAPI)
+	root.Handle("/health/", rawAPI)
 	// Exact public URLs. Registered before the SPA catch-all so /terms and
 	// /privacy are these pages, not the app shell.
 	brand.Register(root)

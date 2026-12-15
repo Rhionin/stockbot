@@ -121,6 +121,11 @@ var isolationCases = map[string]isolationCase{
 		reason: "another household's product id cannot be forced into this shelf",
 		check:  checkEnsureItemRejectsForeignProduct,
 	},
+	"GET /api/client-config": {
+		kind:   kindListLeak,
+		reason: "the page's Sentry settings come from process env, so no household's data is in the body",
+		check:  checkClientConfigCarriesNoHouseholdData,
+	},
 	"GET /api/stores":                      {kind: kindListLeak, reason: "household-scoped store list", check: checkStoresListScoped},
 	"GET /api/stores/{id}/removal-preview": {kind: kindForeignID, reason: "another household's store id is 404", check: checkStoreForeignID},
 	"PATCH /api/stores/{id}":               {kind: kindForeignID, reason: "another household's store id is 404", check: checkStoreForeignID},
@@ -659,4 +664,17 @@ var quarantine = map[string]isolationCase{
 	"POST /api/push/subscriptions":                          {kind: kindWriteScope, reason: waitsOnHouseholdScope},
 	"DELETE /api/push/subscriptions":                        {kind: kindWriteScope, reason: waitsOnHouseholdScope},
 	"POST /api/shopping-list/items/{id}/unknown-resolution": {kind: kindForeignID, reason: waitsOnHouseholdScope},
+}
+
+func checkClientConfigCarriesNoHouseholdData(t *testing.T, fx *twoHouseholds) {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodGet, "/api/client-config", nil)
+	fx.principalFor(fx.Alder).Apply(req)
+	rec := httptest.NewRecorder()
+	fx.Handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d body %s", rec.Code, rec.Body.String())
+	}
+	assertNoLeak(t, rec.Body.Bytes(), fx.Alder)
+	assertNoLeak(t, rec.Body.Bytes(), fx.Birch)
 }
