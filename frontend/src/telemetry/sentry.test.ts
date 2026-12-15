@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fetchClientConfig, parseClientConfig, scrubUrl, startBrowserSentry } from './sentry';
+import type { TransactionEvent } from '@sentry/core';
+import { addServerTiming, fetchClientConfig, parseClientConfig, scrubUrl, startBrowserSentry } from './sentry';
 import { itemCountBucket } from './inventoryTiming';
 
 afterEach(() => { vi.restoreAllMocks(); });
@@ -33,5 +34,38 @@ describe('scrubUrl', () => {
 describe('itemCountBucket', () => {
   it('buckets counts', () => {
     expect([0, 1, 25, 26, 100, 101, 300, 301].map(itemCountBucket)).toEqual(['0', '1-25', '1-25', '26-100', '26-100', '101-300', '101-300', '300+']);
+  });
+});
+
+describe('addServerTiming', () => {
+  const origin = window.location.origin;
+  const entry = (over: Partial<Record<string, unknown>>): PerformanceResourceTiming => ({
+    name: `${origin}/api/inventory`,
+    startTime: 0,
+    requestStart: 100,
+    responseStart: 5100,
+    serverTiming: [{ name: 'app', duration: 40, description: '' }],
+    ...over,
+  }) as unknown as PerformanceResourceTiming;
+  const eventWith = (url: string): TransactionEvent => ({
+    type: 'transaction',
+    spans: [{ op: 'http.client', data: { url }, start_timestamp: performance.timeOrigin / 1000, span_id: 'a', trace_id: 'b' }],
+  }) as unknown as TransactionEvent;
+
+  it('adds the app time and the time outside the app to an /api/ http.client span', () => {
+    const event = eventWith(`${origin}/api/inventory`);
+    addServerTiming(event, [entry({})]);
+    expect(event.spans?.[0]?.data).toMatchObject({ 'server.app_ms': 40, 'net.outside_app_ms': 4960 });
+  });
+
+  it('leaves the span alone with no matching entry or no app timing', () => {
+    const noMatch = eventWith(`${origin}/api/inventory`);
+    expect(() => { addServerTiming(noMatch, []); addServerTiming(noMatch, [entry({ name: `${origin}/api/other` })]); }).not.toThrow();
+    const noApp = eventWith(`${origin}/api/inventory`);
+    addServerTiming(noApp, [entry({ serverTiming: [] })]);
+    for (const e of [noMatch, noApp]) {
+      expect(e.spans?.[0]?.data).not.toHaveProperty('server.app_ms');
+      expect(e.spans?.[0]?.data).not.toHaveProperty('net.outside_app_ms');
+    }
   });
 });

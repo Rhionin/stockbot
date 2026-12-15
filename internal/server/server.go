@@ -244,7 +244,7 @@ func NewHandler(
 	// refused before session checks, while snapshot/event reads set
 	// syncAuthKey and bypass the gate above.
 	handler = syncGate(syncToken, handler)
-	return withSentry(observeHTTP(reg, secureHeaders(withPoolWait(poolsFor(db, readDB), handler)))), scanQueue
+	return withServerTiming(withSentry(observeHTTP(reg, secureHeaders(withPoolWait(poolsFor(db, readDB), handler))))), scanQueue
 }
 
 type deviceProductResolver struct {
