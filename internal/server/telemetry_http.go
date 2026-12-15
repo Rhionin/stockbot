@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"net/http"
 	"strings"
 	"time"
@@ -36,6 +37,13 @@ func observeHTTP(reg *telemetry.Registry, next http.Handler) http.Handler {
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
+		// Middleware clones the request, so the mux's pattern comes back in
+		// the holder recordRoutePattern fills. withSentry may have set one up.
+		holder, ok := r.Context().Value(sentryPatternKey{}).(*sentryPatternHolder)
+		if !ok {
+			holder = &sentryPatternHolder{}
+			r = r.WithContext(context.WithValue(r.Context(), sentryPatternKey{}, holder))
+		}
 		rec := &recordingResponseWriter{ResponseWriter: w, status: http.StatusOK}
 		rec.onHeader = func(status int, at time.Time) {
 			if r.Pattern == "GET /api/events" && status == http.StatusOK {
@@ -47,16 +55,20 @@ func observeHTTP(reg *telemetry.Registry, next http.Handler) http.Handler {
 			reg.ObserveStreamClose()
 			return
 		}
-		reg.ObserveHTTP(routeKey(r), rec.status, time.Since(start))
+		reg.ObserveHTTP(routeKey(r, holder.get()), rec.status, time.Since(start))
 	})
 }
 
-func routeKey(r *http.Request) string {
-	if r.Pattern != "" {
-		if strings.Contains(r.Pattern, " ") {
-			return r.Pattern
+func routeKey(r *http.Request, matched string) string {
+	pattern := r.Pattern
+	if pattern == "" {
+		pattern = matched
+	}
+	if pattern != "" {
+		if strings.Contains(pattern, " ") {
+			return pattern
 		}
-		return r.Method + " " + r.Pattern
+		return r.Method + " " + pattern
 	}
 	return r.Method + " unmatched"
 }
