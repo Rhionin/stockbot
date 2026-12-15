@@ -219,7 +219,25 @@ async function releaseShellPush(): Promise<PushSubscribeFailure | null> {
   return null;
 }
 
+async function shellCanReceive(): Promise<PushSubscribeResult | null> {
+  let key: { publicKey: string; fcm?: boolean };
+  try {
+    key = await getVapidPublicKey();
+  } catch (error) {
+    return fail('empty-vapid', error);
+  }
+  return key.fcm === true ? null : fail('empty-vapid');
+}
+
 async function ensureShellPush(): Promise<PushSubscribeResult> {
+  // A stored token means this pantry already sent to the app, so a load only
+  // asks the app for its token. The check runs first otherwise, so an app the
+  // pantry cannot send to is never asked.
+  const checked = storedRegistration() === '';
+  if (checked) {
+    const refused = await shellCanReceive();
+    if (refused !== null) return refused;
+  }
   const reply = await askShell('push.enable');
   if (reply === null) return fail('no-push');
   if (reply.type === 'push.error') {
@@ -234,13 +252,10 @@ async function ensureShellPush(): Promise<PushSubscribeResult> {
     setBackgroundAlerts(true);
     return { ok: true };
   }
-  let key: { publicKey: string; fcm?: boolean };
-  try {
-    key = await getVapidPublicKey();
-  } catch (error) {
-    return fail('empty-vapid', error);
+  if (!checked) {
+    const refused = await shellCanReceive();
+    if (refused !== null) return refused;
   }
-  if (key.fcm !== true) return fail('empty-vapid');
   try {
     await savePushSubscription({
       kind: 'fcm',
