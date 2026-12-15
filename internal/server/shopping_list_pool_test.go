@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
@@ -134,6 +135,20 @@ func TestShoppingListSinceCursorSeesWriteThroughReader(t *testing.T) {
 	}
 }
 
+type releaseOnRead struct {
+	io.Reader
+	release  func()
+	released bool
+}
+
+func (r *releaseOnRead) Read(p []byte) (int, error) {
+	if !r.released {
+		r.released = true
+		r.release()
+	}
+	return r.Reader.Read(p)
+}
+
 // Only the request that ran statements on a pool is told it waited there.
 func TestPoolWaitSpanOnlyForRequestsThatUsedThePool(t *testing.T) {
 	handler, tr, writer, _ := tracedPantry(t, 4)
@@ -153,14 +168,27 @@ func TestPoolWaitSpanOnlyForRequestsThatUsedThePool(t *testing.T) {
 		runtime.Gosched()
 	}
 
-	post := httptest.NewRequest(http.MethodPost, "/api/telemetry/client", strings.NewReader(`{"kind":"js_error","page":"/x","message":"boom","session":"s"}`))
+	// The writer wait must finish while the telemetry request is in flight, so
+	// the pool-wide wait delta is non-zero and only the usage guard keeps the span off.
+	body := &releaseOnRead{
+		Reader: strings.NewReader(`{"kind":"js_error","page":"/x","message":"boom","session":"s"}`),
+		release: func() {
+			held.Close()
+			for writer.Stats().WaitDuration == 0 {
+				runtime.Gosched()
+			}
+		},
+	}
+	post := httptest.NewRequest(http.MethodPost, "/api/telemetry/client", body)
 	post.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, post)
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("telemetry = %d", rec.Code)
 	}
-	held.Close()
+	if !body.released {
+		t.Fatal("telemetry handler never read its body, so the writer wait did not overlap it")
+	}
 	wg.Wait()
 
 	poolWaits := func(name string) []string {
