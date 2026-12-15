@@ -190,25 +190,37 @@ func (r *Pantry) attachGroups(ctx context.Context, scope tenant.Scope, items []I
 	return nil
 }
 
-func (r *Pantry) groupSummaries(ctx context.Context, scope tenant.Scope) (map[string]*GroupSummary, error) {
-	if err := scope.Require(); err != nil {
-		return nil, err
-	}
-	householdID := scope.HouseholdID()
-	rows, err := r.reader().QueryContext(ctx, `
+// groupSummariesQuery lists every group member with its live count; its parameters are all the household id.
+var groupSummariesQuery = `
 		SELECT g.id, g.name, g.rule, g.rule_confirmed, g.pinned_product_id,
 		       g.window_months, g.quantity_base_value, g.quantity_dimension,
-		       p.id, `+product.DisplayNameSQL("p")+`,
+		       p.id, ` + product.DisplayNameSQL("p") + `,
 		       COALESCE((SELECT i.id FROM items i WHERE i.product_id = p.id AND i.household_id = ? LIMIT 1), ''),
-		       COALESCE((SELECT COUNT(*) FROM item_instances ii
-		                  JOIN items i ON i.id = ii.item_id AND i.household_id = ii.household_id
+		       COALESCE((SELECT COUNT(*) FROM items i
+		                  CROSS JOIN item_instances ii ON ii.item_id = i.id AND ii.household_id = i.household_id
 		                  WHERE i.product_id = p.id AND i.household_id = ? AND ii.household_id = ? AND ii.removed_at IS NULL), 0)
 		FROM product_group_members m
 		JOIN product_groups g ON g.id = m.group_id AND g.household_id = m.household_id
 		JOIN products p ON p.id = m.product_id
 		WHERE g.household_id = ? AND m.household_id = ?
-		ORDER BY g.name, `+product.DisplayNameSQL("p")+`, p.id`,
-		householdID, householdID, householdID, householdID, householdID, householdID, householdID)
+		ORDER BY g.name, ` + product.DisplayNameSQL("p") + `, p.id`
+
+const groupSummariesParams = 7
+
+func repeatArg(v string, n int) []any {
+	out := make([]any, n)
+	for i := range out {
+		out[i] = v
+	}
+	return out
+}
+
+func (r *Pantry) groupSummaries(ctx context.Context, scope tenant.Scope) (map[string]*GroupSummary, error) {
+	if err := scope.Require(); err != nil {
+		return nil, err
+	}
+	householdID := scope.HouseholdID()
+	rows, err := r.reader().QueryContext(ctx, groupSummariesQuery, repeatArg(householdID, groupSummariesParams)...)
 	if err != nil {
 		return nil, fmt.Errorf("could not load groups for inventory: %w", err)
 	}

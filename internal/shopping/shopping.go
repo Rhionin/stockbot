@@ -692,8 +692,8 @@ func (s *Store) fillGroupMembers(ctx context.Context, scope tenant.Scope, items 
 		SELECT m.group_id, i.id, p.id, `+product.DisplayNameSQL("p")+`,
 		       p.image_url, `+product.BrandSQL("p")+`,
 		       p.net_base_value, p.net_dimension, p.pack_count,
-		       (SELECT COUNT(*) FROM item_instances ii
-		         JOIN items i3 ON i3.id = ii.item_id AND i3.household_id = ii.household_id
+		       (SELECT COUNT(*) FROM items i3
+		         CROSS JOIN item_instances ii ON ii.item_id = i3.id AND ii.household_id = i3.household_id
 		         WHERE i3.product_id = m.product_id AND i3.household_id = ? AND ii.household_id = ? AND ii.removed_at IS NULL),
 		       (SELECT MAX(s.at) FROM stock_in_events s WHERE s.product_id = m.product_id AND s.household_id = ?)
 		FROM product_group_members m
