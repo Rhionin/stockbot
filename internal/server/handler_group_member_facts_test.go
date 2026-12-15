@@ -18,7 +18,9 @@ func seedMemberFacts(env testEnv) {
 		('b1', 'item-p2', '2026-01-03T00:00:00Z'),
 		('o1', 'item-other', '2026-01-04T00:00:00Z'),
 		('o2', 'item-other', '2026-01-04T00:00:00Z'),
-		('o3', 'item-other', '2026-01-04T00:00:00Z')`)
+		('o3', 'item-other', '2026-01-04T00:00:00Z'),
+		('o4', 'item-other', '2026-01-04T00:00:00Z'),
+		('o5', 'item-other', '2026-01-04T00:00:00Z')`)
 	mustExec(env, `INSERT INTO item_instances (id, item_id, stock_in_at, removed_at) VALUES
 		('a3', 'item-p1', '2026-01-01T00:00:00Z', '2026-02-01T00:00:00Z'),
 		('b2', 'item-p2', '2026-01-01T00:00:00Z', '2026-02-01T00:00:00Z')`)

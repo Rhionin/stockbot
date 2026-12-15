@@ -22,6 +22,9 @@ func TestGroupSummariesQueryPlanHasNoScanOfStockTables(t *testing.T) {
 		if err := rows.Scan(&id, &parent, &unused, &detail); err != nil {
 			t.Fatal(err)
 		}
+		if strings.HasPrefix(detail, "SEARCH ") && !strings.Contains(detail, "product_group_members") && strings.HasSuffix(detail, "(household_id=?)") {
+			t.Errorf("groups query searches a whole household: %s", detail)
+		}
 		if strings.HasPrefix(detail, "SCAN ") {
 			t.Errorf("groups query scans a table: %s", detail)
 		}

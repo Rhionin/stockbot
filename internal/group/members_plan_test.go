@@ -23,6 +23,9 @@ func TestMembersQueryPlanHasNoScanOfStockTables(t *testing.T) {
 			t.Errorf("instance lookup is not keyed by item: %s", detail)
 		}
 		sawInstanceIndex = sawInstanceIndex || strings.Contains(detail, "item_instances_live_item (household_id=? AND item_id=?)")
+		if strings.HasPrefix(detail, "SEARCH ") && !strings.Contains(detail, "product_group_members") && strings.HasSuffix(detail, "(household_id=?)") {
+			t.Errorf("members query searches a whole household: %s", detail)
+		}
 		if strings.HasPrefix(detail, "SCAN ") {
 			t.Errorf("members query scans a table: %s", detail)
 		}
