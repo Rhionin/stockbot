@@ -104,6 +104,8 @@ type Registry struct {
 	jsAssets     assetMax
 	cssAssets    assetMax
 
+	tunnel tunnelStats
+
 	clientAPI     map[string]*apiRouteStats
 	firstPaintAPI map[string]*apiRouteStats
 }
@@ -382,6 +384,7 @@ type Snapshot struct {
 	ScanSync      ScanSyncSnapshot `json:"scanSync"`
 	Client        ClientSnapshot   `json:"client"`
 	PageLoad      PageLoadSnapshot `json:"pageLoad"`
+	SentryTunnel  TunnelSnapshot   `json:"sentryTunnel"`
 }
 
 // NewRegistry returns an empty registry stamped with the current time.
@@ -753,7 +756,8 @@ func (r *Registry) Snapshot() Snapshot {
 			SSEGaps:      r.client.sseGaps,
 			Recent:       recent,
 		},
-		PageLoad: r.pageLoadSnapshot(routes),
+		PageLoad:     r.pageLoadSnapshot(routes),
+		SentryTunnel: r.tunnel.snapshot(),
 	}
 }
 
