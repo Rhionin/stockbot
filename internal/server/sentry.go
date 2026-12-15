@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"net/http"
 	"net/url"
@@ -23,7 +24,7 @@ const sentryFlushTimeout = 2 * time.Second
 // sentryTracesSampleRate is the fraction of ordinary requests traced.
 // The Pi is a small host, and /health and the event stream are not traced.
 // Tests set this to 1 and restore it.
-var sentryTracesSampleRate = 0.1
+var sentryTracesSampleRate = 1.0
 
 // sentryEnabled is set only after InitSentry accepts a DSN. An empty DSN
 // leaves the SDK uninitialized so the process makes no Sentry calls.
@@ -67,8 +68,8 @@ func LoadSentrySettings(getenv func(string) string) SentrySettings {
 	}
 	development := strings.EqualFold(settings.Environment, "development")
 	settings.rateSet = true
-	settings.TracesSampleRate = parseRate(getenv("SENTRY_TRACES_SAMPLE_RATE"), defaultRate(development, 0.1))
-	settings.BrowserTracesSampleRate = parseRate(getenv("SENTRY_BROWSER_TRACES_SAMPLE_RATE"), defaultRate(development, 0.2))
+	settings.TracesSampleRate = parseRate(getenv("SENTRY_TRACES_SAMPLE_RATE"), defaultRate(development, 1))
+	settings.BrowserTracesSampleRate = parseRate(getenv("SENTRY_BROWSER_TRACES_SAMPLE_RATE"), defaultRate(development, 1))
 	if rawDSN == "" {
 		return settings
 	}
@@ -366,4 +367,44 @@ func parsePublicKeys(raw string) map[string]struct{} {
 		}
 	}
 	return out
+}
+
+// withPoolWait adds a db.pool.wait span to a traced request when a connection
+// pool made callers wait while it ran. database/sql counts the wait per pool,
+// not per request, so the span is the pool's wait over the request's lifetime;
+// with one slow neighbour it shows the shared queue the request sat in.
+func withPoolWait(pools map[string]*sql.DB, next http.Handler) http.Handler {
+	if next == nil || !sentryEnabled.Load() {
+		return next
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		parent := sentry.SpanFromContext(r.Context())
+		if parent == nil {
+			next.ServeHTTP(w, r)
+			return
+		}
+		before := make(map[string]sql.DBStats, len(pools))
+		for name, db := range pools {
+			if db != nil {
+				before[name] = db.Stats()
+			}
+		}
+		defer func() {
+			for name, db := range pools {
+				if db == nil {
+					continue
+				}
+				waited := db.Stats().WaitDuration - before[name].WaitDuration
+				if waited <= 0 {
+					continue
+				}
+				span := parent.StartChild("db.pool.wait", sentry.WithDescription(name+" pool"))
+				span.StartTime = time.Now().Add(-waited)
+				span.SetData("db.pool", name)
+				span.SetData("db.pool.wait_ms", float64(waited)/float64(time.Millisecond))
+				span.Finish()
+			}
+		}()
+		next.ServeHTTP(w, r)
+	})
 }

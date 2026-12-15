@@ -37,7 +37,7 @@ func (g *Groups) Hints(ctx context.Context, scope tenant.Scope, names map[string
 	if len(names) == 0 {
 		return map[string]Hint{}, nil
 	}
-	return hintsFor(ctx, scope, g.db, names)
+	return hintsFor(ctx, scope, g.reader(), names)
 }
 
 func hintsFor(ctx context.Context, scope tenant.Scope, q querier, names map[string]string) (map[string]Hint, error) {

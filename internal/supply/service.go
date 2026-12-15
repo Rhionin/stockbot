@@ -207,7 +207,15 @@ type Settings struct {
 
 // Service is the only public API. plan, derive, and SQL are unexported
 // in this package, so a handler cannot import them.
-type Service struct{ db *sql.DB }
+type Service struct{ db, read *sql.DB }
+
+// WithReader sends Settings to a read-only pool. Writes stay on the writer.
+func (s *Service) WithReader(read *sql.DB) *Service {
+	if read != s.db {
+		s.read = read
+	}
+	return s
+}
 
 // Open is the only exported constructor.
 func Open(db *sql.DB) *Service {
@@ -324,7 +332,11 @@ func (s *Service) Settings(ctx context.Context, scope tenant.Scope) (Settings, e
 	if err := scope.Require(); err != nil {
 		return Settings{}, err
 	}
-	return readSettings(ctx, scope, s.db)
+	q := s.db
+	if s.read != nil {
+		q = s.read
+	}
+	return readSettings(ctx, scope, q)
 }
 
 // OpeningTx reports whether the household is still taking the opening snapshot.

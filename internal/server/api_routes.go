@@ -130,6 +130,9 @@ func newAPIDeps(
 	}
 	if cfg.readDB != nil {
 		d.readDB = cfg.readDB
+		if catalog != nil {
+			catalog.WithReader(cfg.readDB)
+		}
 	}
 	if cfg.contributor != nil {
 		d.contributor = cfg.contributor
@@ -159,20 +162,20 @@ func newAPIDeps(
 
 	d.wireScannerMode()
 
-	d.supplySvc = supply.Open(db)
-	d.scanQueue = scan.NewQueue(db)
+	d.supplySvc = supply.Open(db).WithReader(d.readDB)
+	d.scanQueue = scan.NewQueue(db).WithReader(d.readDB)
 	d.scanQueue.Broadcaster = d.broadcaster
 	d.scanQueue.Ledger = providerLedgerReset{ledger: d.ledger, registry: d.registry}
 	d.scanQueue.Supply = d.supplySvc
 
 	// The broadcaster is set before the engine copies the pantry below.
-	d.pantry = inventory.NewPantry(db)
+	d.pantry = inventory.NewPantry(db).WithReader(d.readDB)
 	d.pantry.Broadcaster = d.broadcaster
 	d.scanQueue.Pantry = d.pantry
 
-	d.groups = group.NewGroups(db)
+	d.groups = group.NewGroups(db).WithReader(d.readDB)
 	d.groups.SetHints(d.broadcaster)
-	d.restockTargets = restock.NewTargets(db)
+	d.restockTargets = restock.NewTargets(db).WithReader(d.readDB)
 
 	d.wireShopping()
 	d.wireCart()
@@ -371,7 +374,7 @@ func registerScanRoutes(apiMux *http.ServeMux, d *apiDeps) {
 		Mode:          d.mode,
 		Modes:         d.modes,
 	}
-	scanListHandler := &ScanListHandler{Queue: scanQueue, DB: d.db, Groups: d.groups}
+	scanListHandler := &ScanListHandler{Queue: scanQueue, DB: d.readDB, Groups: d.groups}
 	scanHistoryHandler := &ScanHistoryHandler{Queue: scanQueue}
 	scanUpdateHandler := &ScanUpdateHandler{Queue: scanQueue}
 	scanCommitHandler := &ScanCommitHandler{Queue: scanQueue, AfterCommit: d.afterCommit}
@@ -389,7 +392,7 @@ func registerScanRoutes(apiMux *http.ServeMux, d *apiDeps) {
 
 func registerInventoryRoutes(apiMux *http.ServeMux, d *apiDeps) {
 	pantry, scanQueue, supplySvc := d.pantry, d.scanQueue, d.supplySvc
-	inventoryListHandler := &InventoryListHandler{Pantry: pantry, DB: d.db}
+	inventoryListHandler := &InventoryListHandler{Pantry: pantry, DB: d.readDB}
 	inventoryInstancesListHandler := &InventoryInstancesListHandler{Pantry: pantry}
 	inventoryInstanceCreateHandler := &InventoryInstanceCreateHandler{Queue: scanQueue}
 	inventoryInstanceDeleteHandler := &InventoryInstanceDeleteHandler{Queue: scanQueue}
@@ -422,7 +425,7 @@ func registerInventoryRoutes(apiMux *http.ServeMux, d *apiDeps) {
 }
 
 func registerHistoryRoutes(apiMux *http.ServeMux, d *apiDeps) {
-	historyHandler := &HistoryHandler{Journal: history.NewJournal(d.db), Pantry: d.pantry, Events: d.broadcaster}
+	historyHandler := &HistoryHandler{Journal: history.NewJournal(d.db).WithReader(d.readDB), Pantry: d.pantry, Events: d.broadcaster}
 	apiMux.HandleFunc("GET /api/history", HandleJSON(historyHandler.Household))
 	apiMux.HandleFunc("GET /api/items/{itemId}/history", HandleJSON(historyHandler.Product))
 	apiMux.HandleFunc("GET /api/groups/{groupId}/history", HandleJSON(historyHandler.Group))

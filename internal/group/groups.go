@@ -183,7 +183,24 @@ type stockHinter interface {
 // Groups is the household's product groups.
 type Groups struct {
 	db    *sql.DB
+	read  *sql.DB
 	hints stockHinter
+}
+
+// WithReader sends the list, hint and suggestion-card reads to a read-only
+// pool. Every write, and the suggestion refresh, stays on the writer.
+func (g *Groups) WithReader(read *sql.DB) *Groups {
+	if read != g.db {
+		g.read = read
+	}
+	return g
+}
+
+func (g *Groups) reader() *sql.DB {
+	if g.read != nil {
+		return g.read
+	}
+	return g.db
 }
 
 // NewGroups returns a group store for db.
@@ -271,7 +288,7 @@ func (g *Groups) List(ctx context.Context, scope tenant.Scope) ([]Group, error) 
 	if err := scope.Require(); err != nil {
 		return nil, err
 	}
-	rows, err := g.db.QueryContext(ctx, groupSelect+`
+	rows, err := g.reader().QueryContext(ctx, groupSelect+`
 		FROM product_groups WHERE household_id = ? ORDER BY name, id`, scope.HouseholdID())
 	if err != nil {
 		return nil, fmt.Errorf("could not load groups: %w", err)
@@ -291,7 +308,7 @@ func (g *Groups) List(ctx context.Context, scope tenant.Scope) ([]Group, error) 
 	if len(out) == 0 {
 		return out, nil
 	}
-	members, err := loadMembersByGroup(ctx, scope, g.db)
+	members, err := loadMembersByGroup(ctx, scope, g.reader())
 	if err != nil {
 		return nil, err
 	}
@@ -722,7 +739,7 @@ func (g *Groups) listOpenSuggestions(ctx context.Context, scope tenant.Scope) ([
 		return nil, err
 	}
 	reconcile := diagnostic.Start(ctx, diagnostic.GroupSuggestionsReconcile)
-	if err := reconcile.End(g.reconcileOpenSuggestions(ctx, scope, g.db)); err != nil {
+	if err := reconcile.End(g.reconcile(ctx, scope)); err != nil {
 		return nil, err
 	}
 	load := diagnostic.Start(ctx, diagnostic.GroupSuggestionsLoad)
@@ -738,7 +755,7 @@ func (g *Groups) listOpenSuggestions(ctx context.Context, scope tenant.Scope) ([
 }
 
 func (g *Groups) loadOpenSuggestions(ctx context.Context, scope tenant.Scope) ([]Suggestion, error) {
-	rows, err := g.db.QueryContext(ctx, `
+	rows, err := g.reader().QueryContext(ctx, `
 		SELECT id, kind, title, proposed_rule, pinned_product_id, existing_group_id, status
 		FROM group_suggestions
 		WHERE household_id = ? AND status = 'open'
@@ -769,7 +786,7 @@ func (g *Groups) populateSuggestionMembers(ctx context.Context, scope tenant.Sco
 	for i := range out {
 		ids[i] = out[i].ID
 	}
-	byID, err := suggestionMembersFor(ctx, scope, g.db, ids)
+	byID, err := suggestionMembersFor(ctx, scope, g.reader(), ids)
 	if err != nil {
 		return err
 	}
@@ -1971,4 +1988,16 @@ func attachBarcodes(ctx context.Context, scope tenant.Scope, q querier, members 
 		return fmt.Errorf("could not load suggestions: %w", err)
 	}
 	return nil
+}
+
+// reconcile closes cards that no longer apply. It runs on the read pool first
+// and reaches the writer only when a card has to change.
+func (g *Groups) reconcile(ctx context.Context, scope tenant.Scope) error {
+	if g.read != nil {
+		err := g.onReader(ctx, func(tx *sql.Tx) error { return g.reconcileOpenSuggestions(ctx, scope, tx) })
+		if err == nil || !isReadOnlyErr(err) {
+			return err
+		}
+	}
+	return g.reconcileOpenSuggestions(ctx, scope, g.db)
 }

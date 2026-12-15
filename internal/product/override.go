@@ -283,7 +283,7 @@ func (r *Catalog) ownsByCounts(ctx context.Context, scope tenant.Scope, mine, ot
 		*primary = -1
 	}
 	if *primary < 0 {
-		if err := r.db.QueryRowContext(ctx, `SELECT is_primary FROM households WHERE id = ?`, scope.HouseholdID()).Scan(primary); err != nil {
+		if err := r.reader().QueryRowContext(ctx, `SELECT is_primary FROM households WHERE id = ?`, scope.HouseholdID()).Scan(primary); err != nil {
 			return false, fmt.Errorf("could not read the product: %w", err)
 		}
 	}
@@ -294,7 +294,7 @@ func (r *Catalog) ownsByCounts(ctx context.Context, scope tenant.Scope, mine, ot
 // in other households that name it: the same counts ownsProduct reads one
 // product at a time.
 func (r *Catalog) userProductClaims(ctx context.Context, scope tenant.Scope) (map[string][2]int, error) {
-	rows, err := r.db.QueryContext(ctx, `
+	rows, err := r.reader().QueryContext(ctx, `
 		SELECT c.product_id,
 		       COALESCE(SUM(c.household_id = ?), 0),
 		       COALESCE(SUM(c.household_id != ?), 0)
@@ -327,7 +327,7 @@ func (r *Catalog) userProductClaims(ctx context.Context, scope tenant.Scope) (ma
 
 // overrideNames returns this household's product name overrides by product id.
 func (r *Catalog) overrideNames(ctx context.Context, scope tenant.Scope) (map[string]string, error) {
-	rows, err := r.db.QueryContext(ctx, `
+	rows, err := r.reader().QueryContext(ctx, `
 		SELECT product_id, display_name FROM household_product_overrides
 		WHERE household_id = ?`, scope.HouseholdID())
 	if err != nil {

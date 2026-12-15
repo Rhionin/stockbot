@@ -244,7 +244,7 @@ func NewHandler(
 	// refused before session checks, while snapshot/event reads set
 	// syncAuthKey and bypass the gate above.
 	handler = syncGate(syncToken, handler)
-	return withSentry(observeHTTP(reg, secureHeaders(handler))), scanQueue
+	return withSentry(observeHTTP(reg, secureHeaders(withPoolWait(poolsFor(db, readDB), handler)))), scanQueue
 }
 
 type deviceProductResolver struct {
@@ -264,4 +264,12 @@ func (r deviceProductResolver) Lookup(ctx context.Context, scope tenant.Scope, b
 		ProductID: res.Product.ID,
 		Name:      res.Product.Name,
 	}, nil
+}
+
+func poolsFor(writer, reader *sql.DB) map[string]*sql.DB {
+	pools := map[string]*sql.DB{app.PoolWriter: writer}
+	if reader != writer {
+		pools[app.PoolReader] = reader
+	}
+	return pools
 }
