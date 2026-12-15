@@ -57,6 +57,7 @@ afterEach(() => {
   for (const timer of rafTimers.values()) clearTimeout(timer);
   rafTimers.clear();
   resetStage1Client();
+  localStorage.clear();
   clearServerNotice();
   cleanToasts();
   cleanup();

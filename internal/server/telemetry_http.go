@@ -45,7 +45,9 @@ func observeHTTP(reg *telemetry.Registry, next http.Handler) http.Handler {
 			r = r.WithContext(context.WithValue(r.Context(), sentryPatternKey{}, holder))
 		}
 		rec := &recordingResponseWriter{ResponseWriter: w, status: http.StatusOK}
+		var firstByte time.Duration
 		rec.onHeader = func(status int, at time.Time) {
+			firstByte = at.Sub(start)
 			if r.Pattern == "GET /api/events" && status == http.StatusOK {
 				reg.ObserveStreamOpen(at.Sub(start))
 			}
@@ -55,7 +57,7 @@ func observeHTTP(reg *telemetry.Registry, next http.Handler) http.Handler {
 			reg.ObserveStreamClose()
 			return
 		}
-		reg.ObserveHTTP(routeKey(r, holder.get()), rec.status, time.Since(start))
+		reg.ObserveHTTPFirstByte(routeKey(r, holder.get()), rec.status, time.Since(start), firstByte)
 	})
 }
 

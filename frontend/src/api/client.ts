@@ -53,6 +53,7 @@ import type {
   StoresListResponse,
 } from '@stockbot/shared/types';
 import { parseApiErrorBody } from './apiErrorExtras';
+import { clearAllLastKnown, clearLastKnown, resetLastKnownScope, scopeKeyFor, setLastKnownScope } from './lastKnown';
 import { normalizeProductGroup } from '../components/groups/groupGoalModel';
 import type { ProviderListEntry } from '@stockbot/shared/providerList';
 import {
@@ -90,10 +91,12 @@ export function stage1AuthActive(): boolean {
 export function resetStage1Client(): void {
   stagedAuth = null;
   stage1Known = false;
+  resetLastKnownScope();
 }
 
 function rememberAuth(session: AuthSession | null): void {
   stagedAuth = session;
+  setLastKnownScope(scopeKeyFor(session?.user?.id, session?.activeHouseholdId));
   if (session !== null) stage1Known = true;
 }
 
@@ -196,6 +199,13 @@ export class ApiError extends Error {
   }
 }
 
+let lastApiCallAt: number | null = null;
+
+// Milliseconds since the last API call began, null before any call.
+export function msSinceLastApiCall(): number | null {
+  return lastApiCallAt === null ? null : performance.now() - lastApiCallAt;
+}
+
 async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
   const scoped = dropUserId(path, options);
   const headers = new Headers(scoped.init?.headers);
@@ -204,8 +214,11 @@ async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
   }
   withHouseholdHeader(scoped.path, headers);
 
-  const started = performance.now();
   const route = scoped.path.split('?')[0] ?? scoped.path;
+  const method = (scoped.init?.method ?? 'GET').toUpperCase();
+  if (method !== 'GET' && method !== 'HEAD' && route !== TELEMETRY_PATH) clearLastKnown();
+  const started = performance.now();
+  lastApiCallAt = started;
   let res: Response;
   try {
     res = await fetch(`${BASE_URL}${scoped.path}`, { ...scoped.init, headers, credentials: 'same-origin' });
@@ -934,6 +947,7 @@ export async function logout(): Promise<void> {
     const failure = classifiedError(res.status, 'Could not sign out.', code);
     throw failure;
   }
+  clearAllLastKnown();
   notifyApiSuccess();
 }
 

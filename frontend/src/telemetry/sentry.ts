@@ -122,6 +122,7 @@ export function startBrowserSentry(config: BrowserSentryConfig | null, options: 
         useNavigationType,
         createRoutesFromChildren,
         matchRoutes,
+        enableHTTPTimings: true,
       }),
     ],
     initialScope: { tags: { client: clientTag() } },
