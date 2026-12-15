@@ -82,7 +82,7 @@ func (s *Store) hasRunStoreColumn(ctx context.Context) bool {
 	}
 	s.runStoreOnce.Do(func() {
 		var name string
-		err := s.db.QueryRowContext(ctx, `
+		err := s.reader().QueryRowContext(ctx, `
 			SELECT name FROM pragma_table_info('shopping_list_items') WHERE name = 'run_store_id'`).Scan(&name)
 		s.runStoreColumn = err == nil
 	})
@@ -100,6 +100,7 @@ type TripBoundaryFn func(ctx context.Context, scope tenant.Scope, tripSeq int, t
 // Store provides data access for shopping list items.
 type Store struct {
 	db             *sql.DB
+	read           *sql.DB
 	hints          listHinter
 	tripBoundary   TripBoundaryFn
 	runStoreOnce   sync.Once
@@ -116,6 +117,21 @@ func (s *Store) SetTripBoundary(fn TripBoundaryFn) {
 // NewStore creates a new Store with the given database connection.
 func NewStore(db *sql.DB) *Store {
 	return &Store{db: db}
+}
+
+// WithReader sends the list's read-only queries to the WAL read pool.
+func (s *Store) WithReader(read *sql.DB) *Store {
+	if read != s.db {
+		s.read = read
+	}
+	return s
+}
+
+func (s *Store) reader() *sql.DB {
+	if s.read != nil {
+		return s.read
+	}
+	return s.db
 }
 
 // SetHints publishes a list hint after a shopping-list write commits.
@@ -278,7 +294,7 @@ func (s *Store) ListManualItems(ctx context.Context, scope tenant.Scope) ([]Shop
 		return nil, err
 	}
 	withRunStore := s.hasRunStoreColumn(ctx)
-	rows, err := s.db.QueryContext(ctx,
+	rows, err := s.reader().QueryContext(ctx,
 		s.shoppingListSelect(ctx)+`
 		 AND s.source = 'manual' AND s.purchased_at IS NULL
 		 ORDER BY s.created_at ASC`,
@@ -312,7 +328,7 @@ func (s *Store) ListPurchasedAuto(ctx context.Context, scope tenant.Scope) ([]Sh
 		return nil, err
 	}
 	withRunStore := s.hasRunStoreColumn(ctx)
-	rows, err := s.db.QueryContext(ctx,
+	rows, err := s.reader().QueryContext(ctx,
 		s.shoppingListSelect(ctx)+`
 		 AND s.source = 'auto' AND s.purchased_at IS NOT NULL
 		 ORDER BY s.created_at ASC`,
@@ -344,7 +360,7 @@ func (s *Store) ListUnpurchased(ctx context.Context, scope tenant.Scope) ([]Shop
 		return nil, err
 	}
 	withRunStore := s.hasRunStoreColumn(ctx)
-	rows, err := s.db.QueryContext(ctx,
+	rows, err := s.reader().QueryContext(ctx,
 		s.shoppingListSelect(ctx)+`
 		 AND s.purchased_at IS NULL
 		 ORDER BY s.created_at ASC`,
@@ -533,7 +549,7 @@ func (s *Store) GetAdjustment(ctx context.Context, scope tenant.Scope, entryID, 
 	var actor sql.NullString
 	var setAt sql.NullString
 	var expires sql.NullInt64
-	err := s.db.QueryRowContext(ctx, `
+	err := s.reader().QueryRowContext(ctx, `
 		SELECT a.entry_id, a.provider_id, a.quantity, a.updated_at,
 		       a.actor_user_id, a.set_at, a.expires_trip
 		FROM shopping_list_entry_adjustments a
@@ -714,7 +730,7 @@ func (s *Store) fillGroupMembers(ctx context.Context, scope tenant.Scope, items 
 		return items, nil
 	}
 	household := scope.HouseholdID()
-	rows, err := s.db.QueryContext(ctx, groupMembersQuery, repeatHousehold(household, groupMembersParams)...)
+	rows, err := s.reader().QueryContext(ctx, groupMembersQuery, repeatHousehold(household, groupMembersParams)...)
 	if err != nil {
 		return nil, fmt.Errorf("could not read product groups: %w", err)
 	}
