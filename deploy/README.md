@@ -575,9 +575,6 @@ All configuration is handled through environment variables in `/opt/pantry/.env`
 | `SENTRY_ENVIRONMENT` | empty | Optional label sent with errors. Empty means `production` when `SENTRY_DSN` is set |
 | `SENTRY_TUNNEL_PROJECT_IDS` | empty | Comma-separated project ids `POST /api/sentry-tunnel` may forward. Empty leaves that route hidden |
 | `SENTRY_TUNNEL_PUBLIC_KEYS` | empty | Optional comma-separated DSN public keys the tunnel accepts. Empty does not check the key. Set this in `/opt/pantry/.env` only |
-| `SENTRY_BROWSER_DSN` | empty | DSN the web page (and the Android WebView) uses for page timing. Empty uses `SENTRY_DSN`. Served by `GET /api/client-config`. Nothing goes to the browser when both are empty |
-| `SENTRY_TRACES_SAMPLE_RATE` | `0.1`, or `1` when `SENTRY_ENVIRONMENT` is `development` | Fraction of server requests traced when the request has no sampling decision from the page. A request the page already sampled is always traced; one it dropped never is |
-| `SENTRY_BROWSER_TRACES_SAMPLE_RATE` | `0.2`, or `1` in development | Fraction of page loads and navigations traced by the browser |
 | `PRODUCT_CACHE_TTL` | `720h` | How long to cache product lookups (720h = 30 days) |
 | `PRODUCT_MISS_TTL` | `168h` | How long to cache "not found" results (168h = 7 days) |
 | `DISABLE_EXTERNAL_PRODUCT_LOOKUP` | `false` | Set to `true` to disable external API calls for product information. This also keeps product contribution local |
