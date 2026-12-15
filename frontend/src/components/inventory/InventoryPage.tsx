@@ -354,11 +354,11 @@ const InventoryContent = () => {
   usePaneSequence(rows.flatMap((row) => row.kind === 'item'
     ? [{ itemId: row.item.item.id, name: row.item.item.product.name }]
     : expandedGroupId === row.id ? row.members.map((member) => ({ itemId: member.itemId, name: member.name })) : []),
-  inventoryItems.map((entry) => entry.item.id), !loading && (itemParam !== initialLinkedItem || !linkedGroup || expandedGroupId === linkedGroup.id));
+  inventoryItems.map((entry) => entry.item.id), !loading && !showingSaved && (itemParam !== initialLinkedItem || !linkedGroup || expandedGroupId === linkedGroup.id));
 
   useEffect(() => {
     const linked = initialLinkedItem;
-    if (loading || expandedLinkedItem.current || !linked || itemParam !== linked) return undefined;
+    if (loading || showingSaved || expandedLinkedItem.current || !linked || itemParam !== linked) return undefined;
     const group = rows.find((row) => row.kind === 'group' && row.members.some((member) => member.itemId === linked));
     expandedLinkedItem.current = true;
     if (!group || group.kind !== 'group') return undefined;
@@ -372,7 +372,7 @@ const InventoryContent = () => {
       });
     });
     return () => { active = false; window.cancelAnimationFrame(frame); };
-  }, [loading, rows, itemParam, initialLinkedItem]);
+  }, [loading, showingSaved, rows, itemParam, initialLinkedItem]);
 
   const setFilter = (next: ShelfFilter) => {
     const updated = new URLSearchParams(params);
