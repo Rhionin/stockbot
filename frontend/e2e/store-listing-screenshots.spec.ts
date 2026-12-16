@@ -118,8 +118,8 @@ test.describe.serial('store listing screenshots', () => {
     await page.goto('/shopping')
     await page.getByRole('button', { name: 'Update the list' }).click()
     await settle(page)
-    await page.getByRole('table', { name: 'Shopping plan entries' }).evaluate((table) => {
-      const firstRow = table.querySelector('tbody tr')
+    await page.getByRole('region', { name: 'Shopping plan entries' }).evaluate((region) => {
+      const firstRow = region.querySelector('[data-ui~="shopping-row"]')
       if (!(firstRow instanceof HTMLElement)) throw new Error('shopping list is empty')
       firstRow.style.scrollMarginTop = '170px'
       firstRow.scrollIntoView({ block: 'start' })

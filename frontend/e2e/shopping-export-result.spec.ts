@@ -270,7 +270,7 @@ async function installShoppingMocks(page: Page, options: MockOptions) {
 
 async function openShoppingAndSend(page: Page, sendLabel = 'Send to Kroger') {
   await page.goto('/shopping')
-  await expect(page.getByRole('heading', { name: 'Shopping plan' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Shopping list' })).toBeVisible()
   await page.getByRole('button', { name: sendLabel }).click()
 }
 

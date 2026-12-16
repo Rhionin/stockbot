@@ -235,6 +235,12 @@ func (d *apiDeps) wireShopping() {
 		}
 		return tripBoundaryForNewCart(ctx, scope, tripSeq, tx)
 	})
+	trip.SetPutAwayHook(func(ctx context.Context, scope tenant.Scope, tx *sql.Tx, now time.Time) error {
+		if err := cart.NewLedger(d.db).ResetAllProvidersTx(ctx, scope, tx, cart.RestartPutAway, now); err != nil {
+			return err
+		}
+		return shopping.DropCheckedAutoRowsTx(ctx, scope, tx)
+	})
 	d.listCoalescer = shopping.NewListCoalescer(d.db, d.readDB, supplyPlanSnapshot(supply.Open(d.readDB), d.pantry, d.shoppingList), d.shoppingList)
 	if d.cfg.listCoalescer != nil {
 		d.listCoalescer = d.cfg.listCoalescer

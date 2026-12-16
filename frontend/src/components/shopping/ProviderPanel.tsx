@@ -1,9 +1,6 @@
 import { useState } from 'react';
 import { Badge, Button, Group, Stack, Text } from '@stockbot/ui/primitives';
-import {
-  authorizeProvider,
-  resetProviderLedger,
-} from '../../api/client';
+import { authorizeProvider } from '../../api/client';
 import type { ProviderListEntry } from '@stockbot/shared/providerList';
 import { providerListEntries } from '@stockbot/shared/providerList';
 import type { ProviderInfo } from '@stockbot/shared/types';
@@ -13,7 +10,6 @@ import { askAdminReconnect } from '@stockbot/shared/listCopy';
 
 export interface ProviderPanelProps {
   providers: ProviderListEntry[];
-  onChanged: () => void;
   canConnect?: boolean;
   connectNoticeCtx?: StoreNameContext;
   /** The Needs attention section already shows the connection problem and its fix, so the panel keeps only its badge. */
@@ -29,7 +25,6 @@ const stateLabel: Record<ProviderInfo['connectionState'], string> = {
 
 export const ProviderPanel = ({
   providers,
-  onChanged,
   canConnect = true,
   connectNoticeCtx,
   connectionShownInSection = false,
@@ -55,19 +50,6 @@ export const ProviderPanel = ({
     }
   };
 
-  const resetLedger = async (provider: ProviderInfo) => {
-    setPending(`${provider.id}-ledger`);
-    setError('');
-    try {
-      await resetProviderLedger(provider.id);
-      onChanged();
-    } catch (requestError) {
-      setError(inlineFailure(requestError, 'Unable to forget what was already sent.') ?? '');
-    } finally {
-      setPending('');
-    }
-  };
-
   return (
     <Stack webHook="page-cluster" gap="xs" aria-label="Grocery providers">
       {rows.map((provider) => (
@@ -79,7 +61,6 @@ export const ProviderPanel = ({
           connectNoticeCtx={noticeCtx}
           connectionShownInSection={connectionShownInSection}
           onConnect={() => void connect(provider)}
-          onResetLedger={() => void resetLedger(provider)}
         />
       ))}
       {error !== '' && <Text role="alert" c="red" size="sm">{error}</Text>}
@@ -94,7 +75,6 @@ const ProviderRow = ({
   connectNoticeCtx,
   connectionShownInSection,
   onConnect,
-  onResetLedger,
 }: {
   provider: ProviderInfo;
   pending: string;
@@ -102,9 +82,8 @@ const ProviderRow = ({
   connectionShownInSection: boolean;
   connectNoticeCtx: StoreNameContext;
   onConnect: () => void;
-  onResetLedger: () => void;
 }) => {
-  const busy = pending === provider.id || pending === `${provider.id}-ledger`;
+  const busy = pending === provider.id;
   const showConnect = provider.credentialsConfigured && provider.connectionState === 'disconnected';
   const showReconnect = provider.credentialsConfigured && provider.connectionState === 'reauth_required';
   const adminConnectNotice = !connectionShownInSection && !canConnect && (showConnect || showReconnect)
@@ -134,20 +113,6 @@ const ProviderRow = ({
           )}
           {adminConnectNotice !== '' && (
             <Text size="sm">{adminConnectNotice}</Text>
-          )}
-          {provider.credentialsConfigured && (provider.connectionState === 'connected' || provider.connectionState === 'not_required') && (
-            <Stack gap={2} align="flex-end">
-              <Button
-                size="xs"
-                variant="light"
-                webHook="provider-start-new-cart"
-                loading={pending === `${provider.id}-ledger`}
-                onPress={onResetLedger}
-              >
-                Start a new cart
-              </Button>
-              <Text size="xs" c="dimmed" webHook="cart-reset-note">This forgets what was already sent and clears checked-off lines.</Text>
-            </Stack>
           )}
         </Group>
         {provider.connectionState === 'reauth_required' && (

@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"fmt"
 	"time"
+
+	"github.com/Rhionin/stockbot/internal/tenant"
 )
 
 // BoundaryPlanner supplies list_line_changes rows after trip_seq advances inside an open writer txn.
@@ -15,6 +17,17 @@ var boundaryPlanner BoundaryPlanner
 // SetBoundaryPlanner wires trip-advance boundary upserts (list replan). Call from server startup.
 func SetBoundaryPlanner(fn BoundaryPlanner) {
 	boundaryPlanner = fn
+}
+
+// PutAwayHook runs in the writer txn when a put-away cluster has just been
+// recorded, whether or not trip_seq advanced.
+type PutAwayHook func(ctx context.Context, scope tenant.Scope, tx *sql.Tx, now time.Time) error
+
+var putAwayHook PutAwayHook
+
+// SetPutAwayHook wires the cart restart that follows a recorded put-away cluster. Call from server startup.
+func SetPutAwayHook(fn PutAwayHook) {
+	putAwayHook = fn
 }
 
 func writePlannedBoundaryChanges(ctx context.Context, householdID string, tx *sql.Tx, now time.Time) error {

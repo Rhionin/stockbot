@@ -325,7 +325,7 @@ async function prepareReducedMotion(page: import('@playwright/test').Page) {
 
 async function skipToZero(page: import('@playwright/test').Page, label: string) {
   await page.goto('/shopping');
-  await expect(page.getByRole('heading', { name: 'Shopping plan' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Shopping list' })).toBeVisible();
   const amount = page.getByLabel(label);
   await amount.fill('0');
   await amount.blur();
@@ -347,7 +347,7 @@ async function openOffList(page: import('@playwright/test').Page) {
       }
     `,
   });
-  const toggle = page.getByRole('button', { name: /Not on the list/ });
+  const toggle = page.getByRole('button', { name: /Skipped this trip/ });
   await toggle.click();
   const statusRow = page.locator('.shopping-not-on-list-row').first();
   await expect(statusRow.getByText("Don't want")).toBeVisible();
@@ -387,7 +387,7 @@ test.describe('zero for trip inline nudge', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await skipToZero(page, 'Change amount for Synth Tea');
     await page.reload();
-    await expect(page.getByRole('heading', { name: 'Shopping plan' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Shopping list' })).toBeVisible();
     await expect(page.getByLabel('Change amount for Synth Tea')).toHaveValue('0');
     await expect(page.getByText('Skipped for this trip. It comes back next trip.')).toBeVisible();
     await expect(page.getByText("Don't want it back next trip?")).toBeVisible();

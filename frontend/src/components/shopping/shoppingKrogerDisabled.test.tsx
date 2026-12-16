@@ -81,7 +81,7 @@ describe('shopping list with Kroger disabled on providers', () => {
       </>,
     );
 
-    const table = await screen.findByRole('table', { name: 'Shopping plan entries' });
+    const table = await screen.findByRole('region', { name: 'Shopping plan entries' });
     expect(within(table).getByText('Green Tea')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /connect/i })).not.toBeInTheDocument();
     expect(screen.queryByText(/unconfigured|not configured|set up/i)).not.toBeInTheDocument();

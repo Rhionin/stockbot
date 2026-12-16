@@ -1,7 +1,7 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Button, Loader, Stack, Text, Title } from '@stockbot/ui/primitives';
 import { authorizeProvider, exportShoppingList, resolveUnknownProvision, currentAuthSession } from '../../api/client';
-import type { ProviderInfo, ProvisionReport, ShoppingListEntry } from '@stockbot/shared/types';
+import type { CartState, ProviderInfo, ProvisionReport, ShoppingListEntry } from '@stockbot/shared/types';
 import { inlineFailure } from '@stockbot/shared/contract';
 import {
   exportWholeRequestErrorFromApi,
@@ -15,6 +15,7 @@ import {
 import type { StoreNameContext } from '@stockbot/shared/krogerAppCopy';
 import { provisionQuantity } from './outcome';
 import { ProvisionResultPanel } from './ProvisionResultPanel';
+import { itemsPhrase } from './shoppingCopy';
 
 const headingWeight = { fontWeight: '600' } as const;
 
@@ -27,6 +28,12 @@ export interface ProvisionButtonProps {
   householdAdmin?: boolean;
   canConnect?: boolean;
   connectNoticeCtx?: StoreNameContext;
+  /** Whether the next send starts a new cart; omit to show the plain hint. */
+  cart?: CartState;
+  /** Shown in Send's place while the provider needs connecting. */
+  connectPanel?: ReactNode;
+  /** Places the send bar and the notices separately; omit to render them together. */
+  children?: (parts: { bar: ReactNode; notices: ReactNode }) => ReactNode;
 }
 
 const storeIsReady = (provider: ProviderInfo | null) => (
@@ -61,6 +68,9 @@ export const ProvisionButton = ({
   householdAdmin,
   canConnect,
   connectNoticeCtx,
+  cart,
+  connectPanel,
+  children,
 }: ProvisionButtonProps) => {
   const [inFlight, setInFlight] = useState(false);
   const [report, setReport] = useState<ProvisionReport | null>(null);
@@ -76,7 +86,7 @@ export const ProvisionButton = ({
   const sendLabel = provisionSendButtonLabel(storeLabel);
   const admin = householdAdmin ?? activeHouseholdAdmin();
 
-  const provision = async () => {
+  const provision = async (fresh = false) => {
     setInFlight(true);
     // Commit pending cart checks before the export, so the server ledger sees them first.
     const flush = flushRef.current;
@@ -92,7 +102,7 @@ export const ProvisionButton = ({
     setCartUrl(undefined);
     try {
       const providerId = provider !== null && provider.credentialsConfigured ? provider.id : undefined;
-      const result = await exportShoppingList(providerId);
+      const result = await exportShoppingList(providerId, fresh ? { fresh: true } : undefined);
       setReport(result);
       const handoff = (result as ProvisionReport & { handoff?: { url?: string } }).handoff;
       if (handoff?.url) {
@@ -142,21 +152,45 @@ export const ProvisionButton = ({
   const showHttpError = requestError !== '';
   const hasNotices = showEmpty || showUnconfigured || showResultPanel || showHttpError;
 
-  return (
-    <div className="provision-control">
-      <Button
-        webHook="shopping-send"
-        leftSection={inFlight ? <Loader size="xs" ink="currentColor" /> : undefined}
-        aria-busy={inFlight || undefined}
-        aria-label={inFlight ? 'Sending…' : sendLabel}
-        disabled={!enabled || inFlight}
-        onPress={() => void provision()}
-      >
-        {inFlight ? 'Sending…' : sendLabel}
-      </Button>
-      <Text webHook="shopping-send-hint" size="sm" c="dimmed">
-        {provisionSendHint(storeLabel)}
-      </Text>
+  const toSend = entries.reduce((sum, entry) => sum + (provisionQuantity(entry) >= 1 ? 1 : 0), 0);
+  const needsConnect = connectPanel !== undefined && provider !== null && provider.credentialsConfigured && !storeIsReady(provider);
+  const cartLine = cart === undefined
+    ? provisionSendHint(storeLabel)
+    : cart.state === 'new'
+      ? `Starts a new ${storeLabel} cart`
+      : 'Adds to your open cart';
+  const sentReport = report !== null && showResultPanel ? report : null;
+  const sentCount = sentReport === null ? 0 : sentReport.exported;
+
+  const bar = (
+    <div className="provision-control shopping-send-bar" data-ui="shopping-send-bar">
+      {needsConnect ? connectPanel : (
+        <>
+          <div className="shopping-send-summary">
+            {cart !== undefined && (
+              <Text webHook="shopping-send-count" size="sm" fw={600}>
+                {toSend === 1 ? '1 line to send' : `${toSend} lines to send`}
+              </Text>
+            )}
+            <Text webHook="shopping-send-hint" size="sm" c="dimmed">{cartLine}</Text>
+          </div>
+          <Button
+            webHook="shopping-send"
+            leftSection={inFlight ? <Loader size="xs" ink="currentColor" /> : undefined}
+            aria-busy={inFlight || undefined}
+            aria-label={inFlight ? 'Sending…' : sendLabel}
+            disabled={!enabled || inFlight}
+            onPress={() => void provision()}
+          >
+            {inFlight ? 'Sending…' : sendLabel}
+          </Button>
+        </>
+      )}
+    </div>
+  );
+
+  const notices = (
+    <>
       {blockedSendHint !== '' && (
         <Text webHook="provision-blocked-send-hint" size="sm" c="red" role="alert">
           {blockedSendHint}
@@ -164,6 +198,20 @@ export const ProvisionButton = ({
       )}
       {hasNotices && (
         <Stack webHook="provision-notices" gap="sm">
+          {sentReport !== null && cart !== undefined && sentReport.exported > 0 && (
+            <div className="shopping-send-confirmation" role="status">
+              <Text fw={600}>
+                {sentReport.startedNewCart === true
+                  ? `Started a new ${storeLabel} cart with ${itemsPhrase(sentCount)}`
+                  : `Added ${itemsPhrase(sentCount)} to your open cart`}
+              </Text>
+              {sentReport.startedNewCart !== true && (
+                <Button size="xs" variant="subtle" onPress={() => void provision(true)}>
+                  Already checked out? Send the whole list
+                </Button>
+              )}
+            </div>
+          )}
           {showEmpty && (
             <Text size="sm">{provisionEmptyListNote(storeLabel)}</Text>
           )}
@@ -207,6 +255,14 @@ export const ProvisionButton = ({
           )}
         </Stack>
       )}
+    </>
+  );
+
+  if (children !== undefined) return <>{children({ bar, notices })}</>;
+  return (
+    <div className="provision-control-wrap">
+      {bar}
+      {notices}
     </div>
   );
 };

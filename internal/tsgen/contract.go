@@ -84,6 +84,7 @@ func Contract() Config {
 			DeclOf[server.AttentionGroupResponse]("AttentionGroup", "Batched rows sharing one (reason, detail) on GET ?status=1."),
 			DeclOf[server.StoreDisabledResponse]("StoreDisabled", ""),
 			DeclOf[server.ShoppingListStatusEntryResponse]("ShoppingListStatusEntry", "GET ?status=1 items[] row: the list entry plus the server's name and needsAttention."),
+			DeclOf[server.CartStateResponse]("CartState", "Whether the next send to a provider starts a new cart or adds to the open one."),
 			DeclOf[server.ShoppingListStatusResponse]("ShoppingListStatusResponse", "GET ?status=1 response body."),
 			DeclOf[server.ShoppingListEntryResponse]("ShoppingListEntry", "One items[] row of GET /api/shopping-list. Auto-derived rows have an empty id."),
 			DeclOf[history.Pace]("HistoryPace", "Uses seen since setup. A pace is known after usesNeeded of them."),

@@ -142,6 +142,7 @@ export type {
   ShoppingListGroupMember,
   ShoppingListPlanBasis,
   ShoppingListStatusEntry,
+  CartState,
   ShoppingListStatusResponse,
   ShoppingListSendResultRow,
   ShoppingListStore,
@@ -340,6 +341,8 @@ export interface ProvisionReport {
   unknownItems?: string[];
   entries?: ProvisionEntryResult[];
   results?: ShoppingListExportResultEntry[];
+  startedNewCart?: boolean;
+  restartReason?: 'put_away' | 'stale';
 }
 
 // Result of a three-tier product lookup (user override -> global DB -> external API).

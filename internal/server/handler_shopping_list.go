@@ -140,6 +140,16 @@ type ShoppingListStatusResponse struct {
 	StoreDisabled   *StoreDisabledResponse            `json:"storeDisabled"`
 	LastTripEndedAt *string                           `json:"lastTripEndedAt"`
 	LastTripEndedBy *string                           `json:"lastTripEndedBy" tstype:"'new_cart' | 'put_away' | null"`
+	Cart            map[string]CartStateResponse      `json:"cart"`
+}
+
+// CartStateResponse says whether the next send to a provider starts a new cart
+// or adds to the open one. Keyed by provider id in the status response.
+type CartStateResponse struct {
+	State         string `json:"state" tstype:"'new' | 'open'"`
+	OpenSince     string `json:"openSince,omitempty"`
+	SentLines     int    `json:"sentLines"`
+	RestartReason string `json:"restartReason,omitempty" tstype:"'put_away' | 'stale'"`
 }
 
 // ListEditResponse says who changed a list line this trip. Both actor

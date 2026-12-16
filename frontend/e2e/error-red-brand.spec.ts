@@ -60,7 +60,7 @@ async function stubShopping(page: Page) {
         mutation: 'add_only',
         identity: 'derived',
       },
-      connectionState: 'connected',
+      connectionState: 'disconnected',
       credentialsConfigured: true,
       credentials: {
         clientId: 'fixture-client',
@@ -83,19 +83,19 @@ async function openThemed(page: Page, scheme: 'light' | 'dark') {
 }
 
 async function showProviderPanelError(page: Page) {
-  await page.route('**/api/providers/kroger/ledger/reset', async (route) => {
+  await page.route('**/api/providers/kroger/authorize**', async (route) => {
     if (route.request().method() !== 'POST') return route.continue()
     await route.fulfill({
       status: 500,
       contentType: 'application/json',
-      body: JSON.stringify({ error: 'Unable to forget what was already sent.', code: 'internal' }),
+      body: JSON.stringify({ error: 'Unable to start the connection.', code: 'internal' }),
     })
   })
-  await expect(page.getByRole('button', { name: 'Start a new cart' })).toBeVisible()
-  await page.getByRole('button', { name: 'Start a new cart' }).click()
+  await expect(page.getByRole('button', { name: 'Connect' })).toBeVisible()
+  await page.getByRole('button', { name: 'Connect' }).click()
   const alert = page.getByRole('alert')
   await expect(alert).toBeVisible()
-  await expect(alert).toHaveText('Unable to forget what was already sent.')
+  await expect(alert).toHaveText('Unable to start the connection.')
   return alert
 }
 

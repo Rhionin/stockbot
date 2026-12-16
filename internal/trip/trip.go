@@ -100,6 +100,7 @@ func closeReadyPutAwayClusters(ctx context.Context, scope tenant.Scope, tx *sql.
 	}
 	clusters := allClusters(points)
 	advancedRun := false
+	recorded := false
 	for _, c := range clusters {
 		if len(c.products) < k {
 			continue
@@ -150,6 +151,12 @@ func closeReadyPutAwayClusters(ctx context.Context, scope tenant.Scope, tx *sql.
 			household, started, closedAt, len(c.products), k, tripSeq,
 		); err != nil {
 			return fmt.Errorf("could not record stock-in cluster: %w", err)
+		}
+		recorded = true
+	}
+	if recorded && putAwayHook != nil {
+		if err := putAwayHook(ctx, scope, tx, now); err != nil {
+			return fmt.Errorf("could not restart the cart after put-away: %w", err)
 		}
 	}
 	return nil
