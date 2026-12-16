@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useListView, useRememberedHostState } from '../inventory/listViewContext';
 import { ProductLink } from '../inventory/ProductLink';
 import { usePaneSequence } from '../inventory/paneContext';
-import { Alert, Anchor, Loader, Stack } from '@stockbot/ui/primitives';
+import { Alert, Anchor, Loader, Stack, Text } from '@stockbot/ui/primitives';
 import { getGroupHistory, getItemHistory } from '../../api/client';
+import { lastKnownStamp, readLastKnown, writeLastKnown } from '../../api/lastKnown';
+import { startHistoryTiming, type HistoryTiming } from '../../telemetry/historyTiming';
+import { ServerNoticeBanner } from '../shell/ServerNoticeBanner';
 import type { HistoryView } from '@stockbot/shared/types';
 import {
   deltaName, deltaText, formatMoveWhen, formatPaceNumber, learningLabel, moveCountState, moveTitle,
@@ -18,6 +21,18 @@ import './history.css';
 
 /** The item history read returns at most this many moves, newest first. */
 export const ITEM_HISTORY_LIMIT = 40;
+
+const UPDATING_TEXT = 'Updating…';
+
+const isSavedHistory = (data: unknown): data is HistoryView => {
+  if (typeof data !== 'object' || data === null) return false;
+  const record = data as Record<string, unknown>;
+  return Array.isArray(record['moves']) && typeof record['pace'] === 'object' && record['pace'] !== null
+    && typeof record['name'] === 'string';
+};
+
+const formatKnownAt = (timestamp: number): string =>
+  new Date(timestamp).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 
 type Filter = 'recent' | 'in' | 'out';
 
@@ -82,27 +97,54 @@ export function HistoryPage({ inlineItemId, unit, onChanged, onView, onFailed, r
   const { itemId, groupId } = useParams();
   const subjectId = inlineItemId ?? itemId ?? groupId ?? '';
   const grouped = inlineItemId === undefined && groupId !== undefined;
-  const [view, setView] = useState<HistoryView | null>(null);
+  const savedName = `history:${grouped ? 'group' : 'item'}:${subjectId}`;
+  // Re-read only when the subject changes, so a copy saved by a later load
+  // does not swap in under rows the user is already looking at.
+  const saved = useMemo(() => readLastKnown(savedName, isSavedHistory), [savedName]);
+  const [fresh, setFresh] = useState<{ name: string; view: HistoryView; at: number } | null>(null);
+  const freshHere = fresh?.name === savedName ? fresh : null;
+  const showingSaved = freshHere === null && saved !== null;
+  const view = freshHere?.view ?? saved?.data ?? null;
+  const timing = useRef<HistoryTiming | null>(null);
+  const timedName = useRef('');
   const [filter, setFilter] = useRememberedHostState<Filter>(`group-history:${subjectId}:filter`, 'recent', grouped);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [offlineLoad, setOfflineLoad] = useState(false);
 
   const load = useCallback(async () => {
     setError('');
+    setOfflineLoad(false);
+    const stamp = lastKnownStamp();
+    if (timedName.current !== savedName) {
+      timedName.current = savedName;
+      timing.current = startHistoryTiming(readLastKnown(savedName, isSavedHistory) === null ? 'network' : 'cached');
+    }
     try {
       const next = grouped ? await getGroupHistory(subjectId) : await getItemHistory(subjectId);
-      setView(next);
+      writeLastKnown(savedName, { ...next, moves: next.moves.slice(0, ITEM_HISTORY_LIMIT) }, stamp);
+      setFresh({ name: savedName, view: next, at: Date.now() });
     } catch (requestError) {
-      setError(inlineFailure(requestError, 'Unable to load history.') ?? '');
+      const message = inlineFailure(requestError, 'Unable to load history.');
+      setOfflineLoad(message === null);
+      setError(message ?? '');
+      timing.current?.failed();
       onFailed?.();
     } finally {
       setLoading(false);
     }
-  }, [grouped, subjectId, onFailed]);
+  }, [grouped, subjectId, savedName, onFailed]);
 
   useEffect(() => {
     if (view) onView?.(view);
   }, [view, onView]);
+
+  const painted = view !== null;
+  useEffect(() => {
+    if (!painted) return undefined;
+    const frame = requestAnimationFrame(() => timing.current?.painted());
+    return () => cancelAnimationFrame(frame);
+  }, [painted]);
 
   useEffect(() => {
     void Promise.resolve().then(load);
@@ -124,6 +166,7 @@ export function HistoryPage({ inlineItemId, unit, onChanged, onView, onFailed, r
   const correction = useMoveCorrection({
     moves: orderedMoves,
     paneOverlay: inline,
+    disabled: showingSaved,
     onCorrected: async () => {
       await load();
       onChanged?.();
@@ -136,7 +179,11 @@ export function HistoryPage({ inlineItemId, unit, onChanged, onView, onFailed, r
       {inlineItemId === undefined && <Anchor webHook="history-back" to={grouped ? `/groups/${subjectId}` : listView.rememberedUrl('/inventory')}>
         {grouped ? 'Group' : 'Inventory'}
       </Anchor>}
-      {loading && <Loader aria-label="Loading history" />}
+      {loading && !showingSaved && <Loader aria-label="Loading history" />}
+      {showingSaved && !offlineLoad && error === '' && <ServerNoticeBanner text={UPDATING_TEXT} inset />}
+      {showingSaved && (offlineLoad || error !== '') && (
+        <Text c="dimmed">{`Couldn't refresh. Showing what we knew at ${formatKnownAt(saved.savedAt)}.`}</Text>
+      )}
       {error !== '' && <Alert color="red">{error}</Alert>}
       {view && (
         <>

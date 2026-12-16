@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { trackEventSource } from '../../telemetry/client';
 import { Alert, Badge, Button, Checkbox, Group, Loader, showToast, Stack, Tabs, Text, Title } from '@stockbot/ui/primitives';
+import { readLastKnownPref, writeLastKnownPref } from '../../api/lastKnown';
 import { createScanEntry, getInventoryList, getScannerConfig, listScanEntries, setScannerMode, stage1AuthActive } from '../../api/client';
 import { usePaneSequence } from '../inventory/paneContext';
 import { eventText } from '../../api/eventPayload';
@@ -65,6 +66,13 @@ const queueColumn = { display: 'flex', flexDirection: 'column', gap: 8 } as cons
 
 export type QueueView = 'stock_in' | 'stock_out';
 
+const MODE_PREF = 'scan-mode';
+
+function readSavedMode(): QueueView | null {
+  const saved = readLastKnownPref(MODE_PREF);
+  return saved === 'stock_in' || saved === 'stock_out' ? saved : null;
+}
+
 export interface ScanQueuePageProps {
   userId?: string;
 }
@@ -75,7 +83,9 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
   const [inventoryReady, setInventoryReady] = useState(false);
   const [pinnedNone, setPinnedNone] = useState<Map<string, NothingPin>>(() => new Map());
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [scannerMode, setScannerModeState] = useState<QueueView>('stock_in');
+  const [savedMode] = useState(readSavedMode);
+  const [scannerMode, setScannerModeState] = useState<QueueView>(savedMode ?? 'stock_in');
+  const [modeKnown, setModeKnown] = useState(savedMode !== null);
   const [scannerConfig, setScannerConfig] = useState<ScannerConfig | null>(null);
   const [scannerConnected, setScannerConnected] = useState<boolean | null>(null);
   const [processing, setProcessing] = useState<ProcessingNotice[]>([]);
@@ -94,7 +104,8 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
   // The id-set key changes when one scan commits and would remount the cards
   // that are still open. Each scan keeps the key it first joined.
   const [sessionTokens, setSessionTokens] = useState<Map<string, string>>(() => new Map());
-  const scannerModeRef = useRef<QueueView>('stock_in');
+  const scannerModeRef = useRef<QueueView>(savedMode ?? 'stock_in');
+  const modeKnownRef = useRef(savedMode !== null);
   const entriesRef = useRef(entries);
   const inventoryReadyRef = useRef(false);
   const onHandRef = useRef<Map<string, number>>(new Map());
@@ -112,25 +123,33 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
 
   // The selected tab is the scan direction. A refresh that reports the same
   // direction leaves the queue the user is reviewing in place.
+  const confirmMode = useCallback((mode: QueueView) => {
+    modeKnownRef.current = true;
+    setModeKnown(true);
+    writeLastKnownPref(MODE_PREF, mode);
+  }, []);
+
   const acceptRemoteMode = useCallback((mode: QueueView) => {
     if (mode !== 'stock_in' && mode !== 'stock_out') return;
     const changed = scannerModeRef.current !== mode;
     scannerModeRef.current = mode;
     setScannerModeState(mode);
+    confirmMode(mode);
     if (changed) {
       setSelectedIds([]);
       setPartialLine(null);
       setBatchTakenOut(0);
     }
-  }, []);
+  }, [confirmMode]);
 
   const holdLocalMode = useCallback((mode: QueueView) => {
     modeEpoch.current += 1;
     scannerModeRef.current = mode;
     setScannerModeState(mode);
+    confirmMode(mode);
     setPartialLine(null);
     setBatchTakenOut(0);
-  }, []);
+  }, [confirmMode]);
 
   const stockInCount = useMemo(() => getEntriesForView(entries, 'stock_in').length, [entries]);
   const stockOutCount = useMemo(() => getEntriesForView(entries, 'stock_out').length, [entries]);
@@ -257,10 +276,18 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
         }
         if (config.currentMode === 'stock_in' || config.currentMode === 'stock_out') {
           acceptRemoteMode(config.currentMode);
+        } else if (!modeKnownRef.current) {
+          modeKnownRef.current = true;
+          setModeKnown(true);
         }
       })
       .catch(() => {
-        if (!cancelled) setScannerConfig(null);
+        if (cancelled) return;
+        setScannerConfig(null);
+        if (!modeKnownRef.current && modeEpoch.current === epoch) {
+          modeKnownRef.current = true;
+          setModeKnown(true);
+        }
       });
     return () => {
       cancelled = true;
@@ -458,7 +485,7 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
   // share. A repeat of the current direction is not a change.
   const applyScannerMode = useCallback(async (mode: QueueView) => {
     if (mode !== 'stock_in' && mode !== 'stock_out') return;
-    if (scannerModeRef.current === mode) return;
+    if (modeKnownRef.current && scannerModeRef.current === mode) return;
     holdLocalMode(mode);
     try {
       await setScannerMode(mode);
@@ -496,7 +523,7 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
 
   const handleViewChange = (value: string | null) => {
     if (value !== 'stock_in' && value !== 'stock_out') return;
-    if (value === scannerModeRef.current) return;
+    if (modeKnownRef.current && value === scannerModeRef.current) return;
     setSelectedIds([]);
     void applyScannerMode(value);
   };
@@ -636,11 +663,11 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
             webHook={`scan-direction-hint scan-direction-hint--${scannerMode}`}
             role="status"
           >
-            {scannerMode === 'stock_in' ? 'Scans add to stock' : 'Scans remove from stock'}
+            {!modeKnown ? '\u00a0' : scannerMode === 'stock_in' ? 'Scans add to stock' : 'Scans remove from stock'}
           </Text>
           {/* "Mode: stock_…" stays in the DOM for the queue banner matcher. */}
           <div role="alert" className={`scan-mode-switch scan-mode-switch--${scannerMode}`}>
-            <span className="scan-mode-chip-key" aria-hidden="true">Mode: {scannerMode}</span>
+            <span className="scan-mode-chip-key" aria-hidden="true">Mode: {modeKnown ? scannerMode : ''}</span>
           </div>
           <CameraScanner
             onScan={noteCameraCapture}
@@ -678,7 +705,7 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
           </Text>
         )}
         <Tabs
-          value={scannerMode}
+          value={modeKnown ? scannerMode : ''}
           onChange={handleViewChange}
           color={scannerMode === 'stock_in' ? 'blue' : 'orange'}
           grow
@@ -762,10 +789,10 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
             {error}
           </Alert>
         )}
-        {queueLoaded && !showInitialLoader && error === '' && viewEntries.length === 0 && processingForView.length === 0 && (
+        {modeKnown && queueLoaded && !showInitialLoader && error === '' && viewEntries.length === 0 && processingForView.length === 0 && (
           <Text c="dimmed" size="sm">No pending scans.</Text>
         )}
-        {qrEntries.map((entry) => (
+        {modeKnown && qrEntries.map((entry) => (
           <QrScanCard
             key={entry.id}
             entry={entry}
@@ -774,14 +801,14 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
             onChanged={() => void loadQueue()}
           />
         ))}
-        {processingForView.map((notice) => (
+        {modeKnown && processingForView.map((notice) => (
           <ProcessingScanCard
             key={notice.id}
             notice={notice}
             justCaptured={capturedBarcode !== '' && notice.barcode === capturedBarcode}
           />
         ))}
-        {batches.map((batch, index) => {
+        {modeKnown && batches.map((batch, index) => {
           const key = sessionKeys[index] ?? '';
           const expanded = sessionExpansion[key] ?? index === 0;
           return (
