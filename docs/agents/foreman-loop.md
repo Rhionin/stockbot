@@ -56,8 +56,8 @@ A `foreman:review` PR whose latest review run (started after the label) has comp
 
 It also catches builder PRs that fell out of the loop. An open, non-draft PR from a `claude/<issue>-…` branch opened by the Claude App, with no `foreman:` label, and no builder run for the PR or its issue active or touched in the last 30 minutes, is judged by CI on its head commit:
 
-- green: the janitor labels it `foreman:review` and comments `**[janitor]** Handed to review (builder ended without a hand-off).`;
-- red: it labels it `foreman:changes`;
+- green: the janitor labels it `foreman:review`, dispatches the reviewer and comments `**[janitor]** Handed to review (builder ended without a hand-off).`;
+- red: it labels it `foreman:changes` and dispatches the fixer (counted against the 3-builder cap);
 - still running (or no checks yet): it leaves the PR alone until the next run.
 
 These comments count toward the two-dispatches-in-24-hours limit below. The builder workflow itself has no post-step for this; the janitor is the only backstop.

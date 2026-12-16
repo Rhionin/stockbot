@@ -300,11 +300,17 @@ class OrphanBuilderPrTest(unittest.TestCase):
         _, client = run_all([orphan(ci="success")])
         self.assertEqual(self.labels_added(client), [("add_labels", 960, ["foreman:review"])])
         self.assertIn(("comment", 960, j.ORPHAN_REVIEW_COMMENT), client.calls)
-        self.assertEqual(dispatches(client), [])
+        self.assertEqual(dispatches(client), [("dispatch", j.REVIEW_WORKFLOW, {"pr": "960"})])
 
     def test_red_ci_goes_to_the_fixer(self):
         _, client = run_all([orphan(ci="failure")])
         self.assertEqual(self.labels_added(client), [("add_labels", 960, ["foreman:changes"])])
+        self.assertEqual(dispatches(client), [("dispatch", j.BUILD_WORKFLOW, {"number": "960", "mode": "fix"})])
+
+    def test_red_orphan_waits_when_three_builders_are_active(self):
+        busy = [run(f"Builder #{n}", status="in_progress", age=dt.timedelta(minutes=5)) for n in (1, 2, 3)]
+        _, client = run_all([orphan(ci="failure")], build_runs=busy)
+        self.assertEqual(client.calls, [])
 
     def test_pending_ci_is_left_alone(self):
         _, client = run_all([orphan(ci="pending")])

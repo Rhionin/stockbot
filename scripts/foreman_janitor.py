@@ -211,8 +211,10 @@ def orphan_rule(item, build_runs, now):
                 "comment": GAVE_UP_COMMENT}, None
     if state == "success":
         return {"action": "label", "label": "foreman:review", "comment": ORPHAN_REVIEW_COMMENT,
+                "workflow": REVIEW_WORKFLOW, "inputs": {"pr": str(item["number"])},
                 "reason": "green CI and no hand-off"}, None
     return {"action": "label", "label": "foreman:changes", "comment": ORPHAN_CHANGES_COMMENT,
+            "workflow": BUILD_WORKFLOW, "inputs": {"number": str(item["number"]), "mode": "fix"},
             "reason": "red CI and no hand-off"}, None
 
 
@@ -229,7 +231,12 @@ def plan(items, build_runs, review_runs, now):
             found, why = orphan_rule(item, build_runs, now)
             if found is None:
                 decisions.append({"number": number, "action": "skip", "reason": why})
+            elif found.get("workflow") == BUILD_WORKFLOW and active_builders >= MAX_BUILDERS:
+                decisions.append({"number": number, "action": "skip",
+                                  "reason": f"{MAX_BUILDERS} builders already active; waiting for the next run"})
             else:
+                if found.get("workflow") == BUILD_WORKFLOW:
+                    active_builders += 1
                 decisions.append({"number": number, **found})
             continue
         rule, reason = rule_for(item, now, build_runs, review_runs)
@@ -277,6 +284,7 @@ def apply_decisions(decisions, client, dry_run):
             labelled += 1
             if not dry_run:
                 client.add_labels(n, [d["label"]])
+                client.dispatch(d["workflow"], d["inputs"])
                 client.comment(n, d["comment"])
         else:
             print(f"#{n}: dispatch {d['workflow']} {json.dumps(d['inputs'], sort_keys=True)} ({d['reason']})")
