@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Check that the Fly and Cloudflare repo secrets work before the cutover, with
-# read-only calls: a Fly listing, the Cloudflare token's own status, the
-# rhionin.com zone, and its DNS records. Prints a line per check and ends with
+# read-only calls: the Cloudflare token's own status, the rhionin.com zone, its
+# stockbot DNS record, then a Fly listing. Prints a line per check and ends with
 # "preflight ok: fly, cloudflare-dns".
 #
 # Needs FLY_API_TOKEN and CLOUDFLARE_DNS_API_TOKEN in the environment, flyctl,
@@ -41,12 +41,6 @@ cf_errors() {
   printf '%s' "$1" | jq -r '[.errors[]?.message] | join("; ")' 2>/dev/null || true
 }
 
-if flyctl apps list >/dev/null 2>&1 || flyctl orgs list >/dev/null 2>&1; then
-  echo "fly: the token can list apps"
-else
-  fail "FLY_API_TOKEN was rejected by Fly.io. Create a new org deploy token and update the repo secret."
-fi
-
 body="$(cf_get /user/tokens/verify)" || fail "Could not reach the Cloudflare API."
 if ! printf '%s' "$body" | jq -e '.success == true and .result.status == "active"' >/dev/null 2>&1; then
   fail "CLOUDFLARE_DNS_API_TOKEN is not an active token ($(cf_errors "$body")). Create a new token and update the repo secret."
@@ -74,6 +68,21 @@ if [ -n "$record" ]; then
   echo "CLOUDFLARE_STOCKBOT_RECORD_ID=${record%% *}"
 else
   echo "::warning::No single CNAME record named ${record_name}; CLOUDFLARE_STOCKBOT_RECORD_ID is not shown."
+fi
+
+# Fly runs last, so a Fly problem still shows the Cloudflare record id above.
+# flyctl's own error is shown, with the token scrubbed in case it echoes it.
+fly_err=""
+if flyctl apps list >/dev/null 2>"${RUNNER_TEMP:-/tmp}/fly-apps.err"; then
+  echo "fly: the token can list apps"
+elif flyctl orgs list >/dev/null 2>"${RUNNER_TEMP:-/tmp}/fly-orgs.err"; then
+  echo "fly: the token can list orgs"
+else
+  for f in fly-apps fly-orgs; do
+    line="$(tail -n 3 "${RUNNER_TEMP:-/tmp}/${f}.err" 2>/dev/null | tr '\n' ' ')"
+    fly_err+="${f#fly-} list: ${line//"$FLY_API_TOKEN"/[token]} "
+  done
+  fail "FLY_API_TOKEN was rejected by Fly.io. flyctl said: ${fly_err}"
 fi
 
 echo "preflight ok: fly, cloudflare-dns"
