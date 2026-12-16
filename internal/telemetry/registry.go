@@ -172,6 +172,10 @@ type Problem struct {
 	Route      string  `json:"route"`
 	Status     int     `json:"status"`
 	DurationMs float64 `json:"durationMs"`
+	// FirstByteMs is when the server sent the response headers, for slow
+	// requests. Close to DurationMs means the handler was slow; far below it
+	// means the body or the connection was.
+	FirstByteMs float64 `json:"firstByteMs,omitempty"`
 }
 
 // InboundReport is the JSON body posted by the browser. Fields that could
@@ -415,6 +419,12 @@ func (r *Registry) SetSubscriberCount(fn func() int) {
 
 // ObserveHTTP records one finished request that was not an open event stream.
 func (r *Registry) ObserveHTTP(route string, status int, d time.Duration) {
+	r.ObserveHTTPFirstByte(route, status, d, 0)
+}
+
+// ObserveHTTPFirstByte is ObserveHTTP with the time from request start to the
+// response headers; zero means unknown.
+func (r *Registry) ObserveHTTPFirstByte(route string, status int, d, firstByte time.Duration) {
 	if route == "" {
 		route = "unmatched"
 	}
@@ -440,12 +450,16 @@ func (r *Registry) ObserveHTTP(route string, status int, d time.Duration) {
 	}
 
 	if status >= 500 || d >= slowRequest {
-		r.problems = append(r.problems, Problem{
+		problem := Problem{
 			At:         now.UTC().Format(time.RFC3339),
 			Route:      route,
 			Status:     status,
 			DurationMs: round1(ms),
-		})
+		}
+		if firstByte > 0 {
+			problem.FirstByteMs = round1(durationMs(firstByte))
+		}
+		r.problems = append(r.problems, problem)
 		if len(r.problems) > maxRecentProblems {
 			r.problems = r.problems[len(r.problems)-maxRecentProblems:]
 		}

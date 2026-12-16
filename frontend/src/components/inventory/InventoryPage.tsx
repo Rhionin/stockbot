@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { eventText } from '../../api/eventPayload';
 import { trackEventSource } from '../../telemetry/client';
+import { lastKnownStamp, readLastKnown, writeLastKnown } from '../../api/lastKnown';
 import { startInventoryTiming, type InventoryTiming } from '../../telemetry/inventoryTiming';
 import { Alert, Button, Drawer, Group, Stack, Text, TextInput, Title, UnstyledButton } from '@stockbot/ui/primitives';
 import {
@@ -9,10 +10,11 @@ import {
   listGroups, listProducts, listSuggestions, rescanSuggestions, stage1AuthActive,
 } from '../../api/client';
 import { inlineFailure, offlineBannerActive, subscribeOfflineBanner } from '@stockbot/shared/contract';
-import type { GroupSuggestion, InventoryItem, Product, ProductGroup } from '@stockbot/shared/types';
+import type { GroupSuggestion, InventoryItem, Product, ProductGroup, SupplySettings } from '@stockbot/shared/types';
 import { HOUSEHOLD_SWITCH_EVENT } from '../household/liveHints';
 import { InboxPage } from '../groups/InboxPage';
 import { AddItemSheet } from './AddItemSheet';
+import { ServerNoticeBanner } from '../shell/ServerNoticeBanner';
 import { ADD_ITEM_BUTTON, addedItemToast } from './noBarcodeCopy';
 import { GroupRow } from './GroupRow';
 import { GroupSelectBar } from './GroupSelectBar';
@@ -50,6 +52,25 @@ const chips: { id: ShelfFilter; label: string }[] = [
   { id: 'restock', label: 'Not restocked' },
 ];
 
+interface SavedInventory {
+  items: InventoryItem[];
+  settings: SupplySettings | null;
+  groups: ProductGroup[];
+  suggestions: GroupSuggestion[];
+  products: Product[];
+  restock: RestockSnapshot | null;
+}
+
+const SAVED_NAME = 'inventory';
+const UPDATING_TEXT = 'Updating…';
+
+const isSavedInventory = (data: unknown): data is SavedInventory => {
+  if (typeof data !== 'object' || data === null) return false;
+  const record = data as Record<string, unknown>;
+  return Array.isArray(record['items']) && Array.isArray(record['groups'])
+    && Array.isArray(record['suggestions']) && Array.isArray(record['products']);
+};
+
 export const InventoryPage = () => <PaneHost showPane><InventoryContent /></PaneHost>;
 
 const InventoryContent = () => {
@@ -67,27 +88,32 @@ const InventoryContent = () => {
   const expandedLinkedItem = useRef(false);
   const reviewOpen = itemParam === null && (params.get('review') === '1' || params.get('suggestion') !== null);
   const suggestionId = itemParam === null ? params.get('suggestion') ?? undefined : undefined;
-  const [inventoryItems, setInventoryItems] = useState<InventoryItem[]>([]);
-  const [groups, setGroups] = useState<ProductGroup[]>([]);
-  const [suggestions, setSuggestions] = useState<GroupSuggestion[]>([]);
-  const [catalog, setCatalog] = useState<Product[]>([]);
-  const [householdMonths, setHouseholdMonths] = useState<number | undefined>();
-  const [restock, setRestock] = useState<RestockSnapshot | null>(null);
+  // Coming back to a saved scroll position keeps the placeholder flow, which
+  // restores the position once the real rows exist.
+  const [saved] = useState(() => (initialView === null ? readLastKnown(SAVED_NAME, isSavedInventory) : null));
+  const savedAtStart = saved !== null;
+  const [showingSaved, setShowingSaved] = useState(savedAtStart);
+  const [inventoryItems, setInventoryItems] = useState<InventoryItem[]>(saved?.data.items ?? []);
+  const [groups, setGroups] = useState<ProductGroup[]>(saved === null ? [] : groupsForShelf(saved.data.groups, saved.data.items));
+  const [suggestions, setSuggestions] = useState<GroupSuggestion[]>(saved === null ? [] : asSuggestions(saved.data.suggestions));
+  const [catalog, setCatalog] = useState<Product[]>(saved === null ? [] : asCatalog(saved.data.products));
+  const [householdMonths, setHouseholdMonths] = useState<number | undefined>(saved?.data.settings?.months);
+  const [restock, setRestock] = useState<RestockSnapshot | null>(saved?.data.restock ?? null);
   const [searchQuery, setSearchQuery] = useState(initialView?.search ?? '');
   const [expandedGroupId, setExpandedGroupId] = useState<string | null>(initialView?.expandedGroupId ?? null);
   const [placeholderHeight, setPlaceholderHeight] = useState(initialView?.listHeight ?? 0);
-  const [loadedAt, setLoadedAt] = useState<number | null>(null);
+  const [loadedAt, setLoadedAt] = useState<number | null>(saved?.savedAt ?? null);
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const [offlineNow, setOfflineNow] = useState(() => offlineBannerActive());
   const [browserOffline, setBrowserOffline] = useState(() => typeof navigator !== 'undefined' && !navigator.onLine);
   const [selecting, setSelecting] = useState(false);
   const [checked, setChecked] = useState<string[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!savedAtStart);
   const [offlineLoad, setOfflineLoad] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
-  const [opening, setOpening] = useState(false);
+  const [opening, setOpening] = useState(saved?.data.settings?.opening === true);
   const [addItemOpen, setAddItemOpen] = useState(false);
   const itemsRef = useRef<InventoryItem[]>([]);
   const rescanned = useRef(false);
@@ -98,11 +124,16 @@ const InventoryContent = () => {
   const timingRef = useRef<InventoryTiming | null>(null);
   const timedFirstLoad = useRef(false);
 
-  const loadInventory = useCallback(async (quiet = false) => {
+  const loadInventory = useCallback(async (quiet = false, firstLoad = false) => {
     if (!quiet) setLoading(true);
     setError('');
-    const timing = !quiet && !timedFirstLoad.current ? startInventoryTiming() : null;
+    const timed = !timedFirstLoad.current && (firstLoad || !quiet);
+    const timing = timed ? startInventoryTiming(savedAtStart && firstLoad ? 'cached' : 'network') : null;
     if (timing !== null) timedFirstLoad.current = true;
+    if (timing !== null && savedAtStart && firstLoad) {
+      requestAnimationFrame(() => timing.cachedPainted(itemsRef.current.length));
+    }
+    const stamp = lastKnownStamp();
     try {
       const request = () => Promise.all([
         getInventoryList(),
@@ -115,6 +146,8 @@ const InventoryContent = () => {
       const [items, settings, listed, cards, products, snapshot] = await (timing?.callApis(request) ?? request());
       timing?.dataArrived();
       timingRef.current = timing;
+      writeLastKnown(SAVED_NAME, { items, settings, groups: listed, suggestions: cards, products, restock: snapshot } satisfies SavedInventory, stamp);
+      setShowingSaved(false);
       setInventoryItems(items);
       setRestock(snapshot);
       setOpening(settings?.opening === true);
@@ -132,7 +165,7 @@ const InventoryContent = () => {
     } finally {
       if (!quiet) setLoading(false);
     }
-  }, []);
+  }, [savedAtStart]);
 
   useEffect(() => {
     const timing = timingRef.current;
@@ -145,8 +178,8 @@ const InventoryContent = () => {
   }, [loadedAt, inventoryItems.length]);
 
   useEffect(() => {
-    void Promise.resolve().then(() => loadInventory());
-  }, [loadInventory]);
+    void Promise.resolve().then(() => loadInventory(savedAtStart, true));
+  }, [loadInventory, savedAtStart]);
 
   useEffect(() => {
     const refresh = () => { void loadInventory(true); };
@@ -323,11 +356,11 @@ const InventoryContent = () => {
   usePaneSequence(rows.flatMap((row) => row.kind === 'item'
     ? [{ itemId: row.item.item.id, name: row.item.item.product.name }]
     : expandedGroupId === row.id ? row.members.map((member) => ({ itemId: member.itemId, name: member.name })) : []),
-  inventoryItems.map((entry) => entry.item.id), !loading && (itemParam !== initialLinkedItem || !linkedGroup || expandedGroupId === linkedGroup.id));
+  inventoryItems.map((entry) => entry.item.id), !loading && !showingSaved && (itemParam !== initialLinkedItem || !linkedGroup || expandedGroupId === linkedGroup.id));
 
   useEffect(() => {
     const linked = initialLinkedItem;
-    if (loading || expandedLinkedItem.current || !linked || itemParam !== linked) return undefined;
+    if (loading || showingSaved || expandedLinkedItem.current || !linked || itemParam !== linked) return undefined;
     const group = rows.find((row) => row.kind === 'group' && row.members.some((member) => member.itemId === linked));
     expandedLinkedItem.current = true;
     if (!group || group.kind !== 'group') return undefined;
@@ -341,7 +374,7 @@ const InventoryContent = () => {
       });
     });
     return () => { active = false; window.cancelAnimationFrame(frame); };
-  }, [loading, rows, itemParam, initialLinkedItem]);
+  }, [loading, showingSaved, rows, itemParam, initialLinkedItem]);
 
   const setFilter = (next: ShelfFilter) => {
     const updated = new URLSearchParams(params);
@@ -378,6 +411,7 @@ const InventoryContent = () => {
   const childOverlay = itemParam !== null ? navState?.overlay ?? null : null;
   const lastItemRef = useRef<string | null>(initialView?.lastItemId ?? null);
   const itemWas = useRef<string | null>(itemParam);
+  const savedLoadFailed = offlineLoad || error !== '';
   const empty = !loading && !offlineLoad && error === '' && inventoryItems.length === 0 && groups.length === 0;
 
   const live = useRef({
@@ -526,7 +560,7 @@ const InventoryContent = () => {
     <Stack gap="sm" webHook="page-wide bin-page shelf-page">
       <Group webHook="page-cluster" justify="space-between" align="center" wrap="nowrap">
         <Title id="inventory-heading" order={1} size="h3" focusable>Inventory</Title>
-        <Button size="xs" variant="default" onPress={() => setAddItemOpen(true)}>
+        <Button size="xs" variant="default" disabled={showingSaved} onPress={() => setAddItemOpen(true)}>
           {ADD_ITEM_BUTTON}
         </Button>
       </Group>
@@ -540,7 +574,7 @@ const InventoryContent = () => {
           onChangeText={setSearchQuery}
           style={{ flex: 1 }}
         />
-        <Button size="xs" variant="default" webHook="shelf-select" onPress={() => {
+        <Button size="xs" variant="default" webHook="shelf-select" disabled={showingSaved} onPress={() => {
           if (selecting) {
             setSelecting(false);
             setChecked([]);
@@ -574,6 +608,10 @@ const InventoryContent = () => {
         <Button size="sm" variant="default" webHook="suggestion-rescan" loading={scanning} onPress={() => void rescan()}>
           Look for more groups
         </Button>
+      )}
+      {showingSaved && !savedLoadFailed && <ServerNoticeBanner text={UPDATING_TEXT} inset />}
+      {showingSaved && savedLoadFailed && loadedAt !== null && (
+        <Text c="dimmed">{`Couldn't refresh. Showing what we knew at ${formatKnownAt(loadedAt)}.`}</Text>
       )}
       {notice !== '' && <p className="shelf-notice">{notice}</p>}
       <div role="status" aria-live="polite" className="shelf-sr">{loading ? 'Loading inventory' : ''}</div>
@@ -627,7 +665,7 @@ const InventoryContent = () => {
                 selecting={selecting}
                 checked={checked.includes(inventoryItem.item.productId)}
                 onChecked={(next) => toggleChecked(inventoryItem.item.productId, next)}
-                onLongPress={() => startSelecting(inventoryItem.item.productId)}
+                onLongPress={showingSaved ? undefined : () => startSelecting(inventoryItem.item.productId)}
                 highlighted={(itemParam ?? highlightId) === inventoryItem.item.id}
               />
             );
