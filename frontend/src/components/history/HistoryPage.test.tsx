@@ -82,6 +82,7 @@ const renderHistory = (path = '/inventory/item-1/history') => render(
 
 describe('HistoryPage', () => {
   beforeEach(() => {
+    localStorage.clear();
     getItemHistory.mockReset();
     getGroupHistory.mockReset();
     setMoveQuantity.mockReset();

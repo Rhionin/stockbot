@@ -19,6 +19,8 @@ export interface MoveCorrectionOptions {
   onCorrected: () => Promise<void> | void;
   /** Inside the item pane each dialog is a pane overlay, so Back closes only the dialog. */
   paneOverlay?: boolean;
+  /** Greys out the row menu, such as while the page shows a saved copy. */
+  disabled?: boolean;
 }
 
 export interface MoveCorrection {
@@ -31,7 +33,7 @@ export interface MoveCorrection {
  * page and an item's recent activity: Change quantity, or Undo with its effect
  * on stock (and on a linked backfill pair) explained before confirming.
  */
-export function useMoveCorrection({ moves, onCorrected, paneOverlay = false }: MoveCorrectionOptions): MoveCorrection {
+export function useMoveCorrection({ moves, onCorrected, paneOverlay = false, disabled = false }: MoveCorrectionOptions): MoveCorrection {
   const pane = useContext(PaneContext);
   const inlinePane = paneOverlay && pane !== null;
   const [editing, setEditing] = useState<HistoryMove | null>(null);
@@ -105,7 +107,7 @@ export function useMoveCorrection({ moves, onCorrected, paneOverlay = false }: M
     <Menu
       position="bottom-end"
       target={(props) => (
-        <ActionIcon {...props} variant="subtle" size={44} webHook="history-menu" aria-label={label}>
+        <ActionIcon {...props} disabled={disabled} variant="subtle" size={44} webHook="history-menu" aria-label={label}>
           <KebabIcon />
         </ActionIcon>
       )}
