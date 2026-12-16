@@ -1,0 +1,34 @@
+name: Fly and Cloudflare preflight
+
+# Checks that the FLY_API_TOKEN and CLOUDFLARE_DNS_API_TOKEN repo secrets are
+# set and work, using read-only calls, before the cutover. Manual only, from
+# master. Each token reaches only the step that checks it. Success prints
+# "preflight ok: fly, cloudflare-dns" in the log. Agents cannot list repo
+# secrets, so run this instead.
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  preflight:
+    name: Preflight
+    if: github.repository == 'Rhionin/stockbot' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install flyctl
+        run: bash scripts/install-ci-tool.sh flyctl
+
+      - name: Check the Fly and Cloudflare tokens
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+          CLOUDFLARE_DNS_API_TOKEN: ${{ secrets.CLOUDFLARE_DNS_API_TOKEN }}
+        run: bash scripts/preflight-fly-cloudflare.sh

@@ -1,0 +1,70 @@
+name: DNS apply
+
+# Applies infra/cloudflare: points stockbot.rhionin.com at the Pi (target
+# tunnel) or at Fly.io (target fly). Manual only, from master. Pull requests
+# only get a plan (ci.yml, job infra-plan). The ids come from repo variables
+# (not secrets); the token is the CLOUDFLARE_DNS_API_TOKEN secret, in the apply
+# step alone. Cutover and rollback: docs/ops/fly-cutover.md.
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Where stockbot.rhionin.com points
+        required: true
+        type: choice
+        options: [tunnel, fly]
+
+permissions: {}
+
+jobs:
+  apply:
+    name: Apply DNS (${{ inputs.target }})
+    if: github.repository == 'Rhionin/stockbot' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    # No remote state, so two applies at once would race on the same records.
+    concurrency:
+      group: infra-apply
+      cancel-in-progress: false
+    env:
+      TF_VAR_target: ${{ inputs.target }}
+      TF_VAR_tunnel_id: ${{ vars.CLOUDFLARE_TUNNEL_ID }}
+      TF_VAR_stockbot_record_id: ${{ vars.CLOUDFLARE_STOCKBOT_RECORD_ID }}
+      TF_VAR_acme_challenge_target: ${{ vars.CLOUDFLARE_ACME_CHALLENGE_TARGET }}
+      TF_VAR_acme_challenge_record_id: ${{ vars.CLOUDFLARE_ACME_CHALLENGE_RECORD_ID }}
+    steps:
+      - name: Check the repo variables
+        run: |
+          missing=0
+          if [ -z "$TF_VAR_tunnel_id" ]; then
+            echo "::error::The repo variable CLOUDFLARE_TUNNEL_ID is empty or not set."
+            missing=1
+          fi
+          if [ -z "$TF_VAR_stockbot_record_id" ]; then
+            echo "::error::The repo variable CLOUDFLARE_STOCKBOT_RECORD_ID is empty or not set."
+            missing=1
+          fi
+          exit "$missing"
+
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install OpenTofu
+        run: bash scripts/install-ci-tool.sh tofu
+
+      - name: Initialize
+        working-directory: infra/cloudflare
+        run: tofu init -input=false -lockfile=readonly
+
+      - name: Plan and apply
+        working-directory: infra/cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DNS_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          tofu plan -input=false -no-color -out="$RUNNER_TEMP/dns.plan"
+          tofu apply -input=false -no-color "$RUNNER_TEMP/dns.plan"

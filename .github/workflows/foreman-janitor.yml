@@ -34,6 +34,9 @@ jobs:
     permissions:
       contents: read
       actions: write
+      # The script reads each builder PR's check runs. A public repo allows it
+      # anyway; a private one would see every PR as pending without this.
+      checks: read
       issues: write
       pull-requests: write
     steps:

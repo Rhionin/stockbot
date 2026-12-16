@@ -11,6 +11,9 @@
 | `render-brand-icons.mjs` | Regenerates every brand PNG (`internal/brand/logo.png`, the web icons in `frontend/public/`, the Android launcher icons in `android-shell/assets/`) from `mark.svg` and `favicon.svg` with Chromium. Run `node scripts/render-brand-icons.mjs` after editing either SVG; it needs `@playwright/test` from `frontend/` (or `NODE_PATH` pointing at a Playwright install). |
 | `check-stockbot-names.sh` | Fails on old product names outside the places that must stay `pantry`. |
 | `publish-moving-tags.sh` | Release only: moves the image's branch tags when the commit is still the tip. |
+| `install-ci-tool.sh flyctl\|tofu` | Installs flyctl or OpenTofu from its GitHub release, refusing any download that does not match the sha256 pinned in the script. Bump a tool by changing both lines. |
+| `fly-deploy.sh <sha>` | `flyctl deploy --image ghcr.io/rhionin/pantry:<sha>` for the Release deploy job and the rollback workflow; rejects anything but a full lowercase hex sha and prints `Fly deploy finished for <sha>`. |
+| `preflight-fly-cloudflare.sh` | The `Fly and Cloudflare preflight` workflow's checks: read-only Fly call, Cloudflare token status, the `rhionin.com` zone and its DNS records. Prints `preflight ok: fly, cloudflare-dns`; never prints a token. |
 | `firmware_rust_esp_ci.sh` | The ESP32-S3 build's detect, pin-loading and verification steps. |
 
 Contract checks run in CI's **Shell script linting** job:

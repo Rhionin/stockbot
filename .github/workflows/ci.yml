@@ -54,6 +54,7 @@ jobs:
       docker: ${{ steps.areas.outputs.docker }}
       watch_worker: ${{ steps.areas.outputs.watch_worker }}
       firmware: ${{ steps.areas.outputs.firmware }}
+      infra: ${{ steps.areas.outputs.infra }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -218,6 +219,7 @@ jobs:
           python3 scripts/check_workflow_path_filters_test.py
           python3 scripts/ci_areas_test.py
           python3 scripts/foreman_janitor_test.py
+          python3 scripts/fly_workflows_test.py
           python3 scripts/validate_e2e_image.py
           python3 scripts/validate_e2e_image_test.py
 
@@ -627,6 +629,10 @@ jobs:
     # Inside workflow_call, github.event_name is the caller's trigger (push from
     # release.yml), not the string workflow_call.
     if: inputs.publish_image != 'skip' && github.event_name == 'push'
+    # "true" only when this commit is still the tip of master and :latest moved
+    # to it; the Fly deploy job below reads it.
+    outputs:
+      publish: ${{ steps.moving.outputs.publish }}
     concurrency:
       group: ${{ github.ref == 'refs/heads/master' && 'deploy-master' || format('image-{0}', github.run_id) }}
       cancel-in-progress: false
@@ -726,3 +732,131 @@ jobs:
             echo "Deploy hook failed for https://stockbot.rhionin.com and https://pantry.rhionin.com."
             exit 1
           fi
+
+  # Fly.io deploy, beside the Pi hook above until the Pi is retired. Inert until
+  # the repo variable FLY_DEPLOY_ENABLED is "true" (set it at cutover). Runs
+  # only for a push to master of this repo, when this commit is still the tip
+  # and its image is published: never for a pull request or a fork. The token
+  # reaches only the deploy step. Rollback: fly-rollback.yml.
+  fly-deploy:
+    name: Deploy to Fly.io
+    needs: docker-publish
+    if: >-
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/master' &&
+      github.repository == 'Rhionin/stockbot' &&
+      vars.FLY_DEPLOY_ENABLED == 'true' &&
+      needs.docker-publish.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    concurrency:
+      group: fly-deploy
+      cancel-in-progress: false
+      queue: max
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install flyctl
+        run: bash scripts/install-ci-tool.sh flyctl
+
+      - name: Deploy the image to Fly.io
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: bash scripts/fly-deploy.sh "$GITHUB_SHA"
+
+  # OpenTofu fmt, validate and the mocked-provider tests for infra/cloudflare.
+  # No credentials.
+  infra:
+    name: Infra checks (OpenTofu)
+    needs: changes
+    if: needs.changes.outputs.infra == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install OpenTofu
+        run: bash scripts/install-ci-tool.sh tofu
+
+      - name: Check infra/cloudflare
+        run: bash scripts/infra-check.sh
+
+  # tofu plan for a pull request that touches infra/cloudflare, once per target
+  # so the cutover change shows up before anyone applies it. Never applies.
+  # The plan reads Cloudflare with the DNS token, so it runs only for branches
+  # of this repo: a fork's pull request gets no secrets, and this workflow is
+  # never pull_request_target. The token is in the plan step alone. Without the
+  # token or the id variables the plan is skipped with a notice.
+  infra-plan:
+    name: DNS plan (${{ matrix.target }})
+    needs: changes
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      needs.changes.outputs.infra == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [tunnel, fly]
+    env:
+      TF_VAR_target: ${{ matrix.target }}
+      TF_VAR_tunnel_id: ${{ vars.CLOUDFLARE_TUNNEL_ID }}
+      TF_VAR_stockbot_record_id: ${{ vars.CLOUDFLARE_STOCKBOT_RECORD_ID }}
+      TF_VAR_acme_challenge_target: ${{ vars.CLOUDFLARE_ACME_CHALLENGE_TARGET }}
+      TF_VAR_acme_challenge_record_id: ${{ vars.CLOUDFLARE_ACME_CHALLENGE_RECORD_ID }}
+    steps:
+      - name: Check plan inputs
+        id: inputs
+        env:
+          HAS_TOKEN: ${{ secrets.CLOUDFLARE_DNS_API_TOKEN != '' }}
+        run: |
+          if [ "$HAS_TOKEN" != "true" ] || [ -z "$TF_VAR_tunnel_id" ] || [ -z "$TF_VAR_stockbot_record_id" ]; then
+            echo "::notice::Skipping the DNS plan: it needs the CLOUDFLARE_DNS_API_TOKEN secret and the CLOUDFLARE_TUNNEL_ID and CLOUDFLARE_STOCKBOT_RECORD_ID repo variables."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout code
+        if: steps.inputs.outputs.ready == 'true'
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install OpenTofu
+        if: steps.inputs.outputs.ready == 'true'
+        run: bash scripts/install-ci-tool.sh tofu
+
+      - name: Initialize
+        if: steps.inputs.outputs.ready == 'true'
+        working-directory: infra/cloudflare
+        run: tofu init -input=false -lockfile=readonly
+
+      - name: Plan
+        if: steps.inputs.outputs.ready == 'true'
+        working-directory: infra/cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DNS_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          tofu plan -input=false -no-color | tee "$RUNNER_TEMP/plan.txt"
+          {
+            echo "### DNS plan for target ${TF_VAR_target}"
+            echo '```'
+            tail -n 80 "$RUNNER_TEMP/plan.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

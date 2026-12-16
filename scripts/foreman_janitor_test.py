@@ -363,6 +363,132 @@ class OrphanBuilderPrTest(unittest.TestCase):
         self.assertIsNone(j.builder_issue("feature/957-x"))
 
 
+def check(name, status="completed", conclusion="success"):
+    return {"name": name, "status": status, "conclusion": conclusion}
+
+
+class HandoffClient(FakeClient):
+    """A client whose PR and check runs the end-of-run step reads."""
+
+    def __init__(self, pr, checks, later_checks=(), comments=()):
+        super().__init__()
+        self.pr = pr
+        self.checks = [list(checks), *[list(c) for c in later_checks]]
+        self.posted = list(comments)
+
+    def pull(self, number):
+        return self.pr if number == self.pr["number"] else None
+
+    def open_pulls(self):
+        return [self.pr]
+
+    def check_runs(self, sha):
+        return self.checks.pop(0) if len(self.checks) > 1 else self.checks[0]
+
+    def comments(self, number, since):
+        return self.posted
+
+
+def builder_pr(number=960, branch="claude/957-thing", labels=(), draft=False, author="claude[bot]", state="open"):
+    return {"number": number, "state": state, "draft": draft, "head": {"ref": branch, "sha": "abc"},
+            "user": {"login": author}, "labels": [{"name": n} for n in labels]}
+
+
+class BuilderHandoffTest(unittest.TestCase):
+    """The builder workflow's end-of-run step for a PR the run left unlabelled."""
+
+    IGNORE = ["Builder", "Builder hand-off"]
+
+    def run_step(self, client, number=957, mode="build", ignore=None):
+        sleeps = []
+        with redirect_stdout(io.StringIO()):
+            j.handoff(client, number, mode, self.IGNORE if ignore is None else ignore, False, NOW,
+                      sleep=sleeps.append, wait=dt.timedelta(minutes=2), poll=dt.timedelta(seconds=30))
+        return sleeps
+
+    def labels(self, client):
+        return [c for c in client.calls if c[0] == "add_labels"]
+
+    def test_green_pr_without_a_label_goes_to_review_with_a_builder_comment(self):
+        client = HandoffClient(builder_pr(), [check("Go tests"), check("Builder", "in_progress", None)])
+        self.run_step(client)
+        self.assertEqual(self.labels(client), [("add_labels", 960, ["foreman:review"])])
+        self.assertEqual(dispatches(client), [("dispatch", j.REVIEW_WORKFLOW, {"pr": "960"})])
+        comment = next(c for c in client.calls if c[0] == "comment")
+        self.assertTrue(comment[2].startswith("**[builder]** Ready for review."))
+
+    def test_red_pr_goes_to_the_fixer(self):
+        client = HandoffClient(builder_pr(), [check("Go tests", conclusion="failure"), check("Builder", conclusion="failure")])
+        self.run_step(client)
+        self.assertEqual(self.labels(client), [("add_labels", 960, ["foreman:changes"])])
+        self.assertEqual(dispatches(client), [("dispatch", j.BUILD_WORKFLOW, {"number": "960", "mode": "fix"})])
+        comment = next(c for c in client.calls if c[0] == "comment")
+        self.assertTrue(comment[2].startswith("**[builder]** Stopped:"))
+
+    def test_the_builders_own_checks_do_not_count_toward_ci(self):
+        # Red only because the agent job failed: without the ignore list the PR would go to the fixer.
+        client = HandoffClient(builder_pr(), [check("Go tests"), check("Builder", conclusion="failure")])
+        self.run_step(client)
+        self.assertEqual(self.labels(client), [("add_labels", 960, ["foreman:review"])])
+        client = HandoffClient(builder_pr(), [check("Go tests"), check("Builder", conclusion="failure")])
+        self.run_step(client, ignore=[])
+        self.assertEqual(self.labels(client), [("add_labels", 960, ["foreman:changes"])])
+
+    def test_a_pr_the_builder_already_labelled_is_left_alone(self):
+        for label in ("foreman:review", "foreman:changes", "foreman:building", "foreman:blocked"):
+            client = HandoffClient(builder_pr(labels=[label]), [check("Go tests")])
+            self.run_step(client)
+            self.assertEqual(client.calls, [], label)
+
+    def test_waits_for_pending_ci_then_hands_off(self):
+        client = HandoffClient(builder_pr(), [check("Go tests", "in_progress", None)], later_checks=[[check("Go tests")]])
+        sleeps = self.run_step(client)
+        self.assertEqual(sleeps, [30.0])
+        self.assertEqual(self.labels(client), [("add_labels", 960, ["foreman:review"])])
+
+    def test_ci_that_never_settles_changes_nothing(self):
+        client = HandoffClient(builder_pr(), [check("Go tests", "in_progress", None)])
+        sleeps = self.run_step(client)
+        self.assertEqual(len(sleeps), 4)
+        self.assertEqual(client.calls, [])
+
+    def test_fix_mode_uses_the_pr_itself_and_build_mode_finds_it_by_branch(self):
+        client = HandoffClient(builder_pr(number=960), [check("Go tests")])
+        self.run_step(client, number=960, mode="fix")
+        self.assertEqual(self.labels(client), [("add_labels", 960, ["foreman:review"])])
+        client = HandoffClient(builder_pr(number=960, branch="claude/111-other"), [check("Go tests")])
+        self.run_step(client, number=957, mode="build")
+        self.assertEqual(client.calls, [])
+
+    def test_closed_draft_and_person_prs_are_left_alone(self):
+        for pr in (builder_pr(state="closed"), builder_pr(draft=True), builder_pr(author="someone")):
+            client = HandoffClient(pr, [check("Go tests")])
+            self.run_step(client, number=960, mode="fix")
+            self.assertEqual(client.calls, [])
+
+    def test_two_earlier_workflow_handoffs_block_instead_of_labelling_again(self):
+        earlier = [{"user": {"login": j.BOT_LOGIN}, "body": j.BUILDER_RED_COMMENT,
+                    "created_at": (NOW - dt.timedelta(hours=h)).strftime("%Y-%m-%dT%H:%M:%SZ")} for h in (3, 1)]
+        client = HandoffClient(builder_pr(), [check("Go tests", conclusion="failure")], comments=earlier)
+        self.run_step(client)
+        self.assertEqual(self.labels(client), [("add_labels", 960, ["foreman:blocked"])])
+        self.assertEqual(dispatches(client), [])
+
+    def test_main_runs_the_step_from_the_workflow_environment(self):
+        client = HandoffClient(builder_pr(), [check("Go tests")])
+        env = {"HANDOFF_NUMBER": "957", "HANDOFF_MODE": "build", "HANDOFF_IGNORE": "Builder, Builder hand-off"}
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(j.main(env=env, client=client, now=NOW), 0)
+        self.assertEqual(self.labels(client), [("add_labels", 960, ["foreman:review"])])
+
+    def test_dry_run_changes_nothing(self):
+        client = HandoffClient(builder_pr(), [check("Go tests")])
+        env = {"HANDOFF_NUMBER": "957", "DRY_RUN": "true"}
+        with redirect_stdout(io.StringIO()):
+            j.main(env=env, client=client, now=NOW)
+        self.assertEqual(client.calls, [])
+
+
 class RunNameContractTest(unittest.TestCase):
     """The workflows' run-name lines must render to names the janitor matches."""
 
@@ -395,6 +521,49 @@ class AgentWorkflowContractTest(unittest.TestCase):
             for allowed in lists:
                 bots = [b.strip().lower().removesuffix("[bot]") for b in allowed.split(",")]
                 self.assertIn("github-actions", bots, f"{workflow} would refuse the janitor's dispatch")
+
+    def workflow(self, name):
+        import yaml
+
+        root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".github", "workflows")
+        with open(os.path.join(root, name), encoding="utf-8") as f:
+            return yaml.safe_load(f)
+
+    def test_janitor_can_read_check_runs_without_relying_on_a_public_repo(self):
+        perms = self.workflow("foreman-janitor.yml")["jobs"]["janitor"]["permissions"]
+        self.assertEqual(perms.get("checks"), "read")
+        # What it already needed keeps working.
+        for scope in ("actions", "issues", "pull-requests"):
+            self.assertEqual(perms.get(scope), "write", scope)
+
+    def test_builder_ends_with_a_hand_off_step_that_holds_the_write_access(self):
+        doc = self.workflow("claude-build.yml")
+        agent, handoff = doc["jobs"]["build"], doc["jobs"]["handoff"]
+        # The agent keeps a read-only token; only the follow-up job can label and dispatch.
+        writes = [scope for scope, level in agent["permissions"].items() if level == "write" and scope != "id-token"]
+        self.assertEqual(writes, [])
+        self.assertEqual(handoff["needs"], "build")
+        self.assertEqual({k: handoff["permissions"][k] for k in ("pull-requests", "issues", "actions", "checks")},
+                         {"pull-requests": "write", "issues": "write", "actions": "write", "checks": "read"})
+
+    def test_hand_off_runs_after_a_failed_or_cancelled_agent_but_not_without_credentials(self):
+        doc = self.workflow("claude-build.yml")
+        cond = doc["jobs"]["handoff"]["if"]
+        self.assertIn("always()", cond)
+        self.assertIn("needs.build.outputs.creds == 'true'", cond)
+        self.assertEqual(doc["jobs"]["build"]["outputs"]["creds"], "${{ steps.creds.outputs.ok }}")
+
+    def test_hand_off_runs_the_janitor_script_from_master_never_pr_code(self):
+        job = self.workflow("claude-build.yml")["jobs"]["handoff"]
+        checkout = next(s for s in job["steps"] if s.get("uses", "").startswith("actions/checkout"))
+        self.assertEqual(checkout["with"]["ref"], "master")
+        step = next(s for s in job["steps"] if "foreman_janitor.py" in s.get("run", ""))
+        self.assertEqual(step["run"], "python3 scripts/foreman_janitor.py")
+        self.assertTrue(step["env"]["HANDOFF_NUMBER"])
+        # The agent's own check and this job's check are not CI, or the PR would wait on itself.
+        ignored = [n.strip() for n in step["env"]["HANDOFF_IGNORE"].split(",")]
+        agent = self.workflow("claude-build.yml")["jobs"]["build"]
+        self.assertEqual(sorted(ignored), sorted([agent["name"], job["name"]]))
 
     def test_agents_wait_for_ci_without_waiting_on_themselves(self):
         import json

@@ -9,6 +9,13 @@ export APP=stockbot REGION=sjc IMAGE=ghcr.io/rhionin/pantry:<sha>   # sha of the
 test -n "$FLY_API_TOKEN" && echo "token present"                     # prints only that line
 ```
 
+## 0. GitHub Actions
+
+- Run **Fly and Cloudflare preflight** (Actions tab, master) first. It must print `preflight ok: fly, cloudflare-dns`.
+- Release deploys to Fly after the image publishes on master, only while the repo variable `FLY_DEPLOY_ENABLED` is `true` (leave it unset until the cutover step that needs it). The Pi deploy hook keeps running beside it. The log line `Fly deploy finished for <sha>` marks a finished deploy.
+- Roll the app back with **Fly rollback**: run it from master with the full sha of an earlier image (`ghcr.io/rhionin/pantry:<sha>`). Rolling DNS back is **DNS apply** with `target` = `tunnel`.
+- **DNS apply** with `target` = `fly` is the "DNS switch" in section 3. It reads the repo variables listed in `infra/cloudflare/README.md`.
+
 ## 1. One-time setup
 
 ```bash

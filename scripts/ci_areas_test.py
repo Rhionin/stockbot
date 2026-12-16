@@ -88,12 +88,22 @@ class CiAreasTest(unittest.TestCase):
         # The Go header test parses Caddyfile.tunnel; the image copies entrypoint.sh.
         self.assertIn("go", running("deploy/Caddyfile.tunnel"))
         self.assertEqual(running("deploy/entrypoint.sh"), {"go", "deploy_tests", "docker"})
-        self.assertIn("go", running("fly.toml"))
+
+    def test_fly_toml_runs_only_the_go_test_that_reads_it(self) -> None:
+        # internal/server/hosting_test.go parses it; no other job reads it, and
+        # the OpenTofu checks have nothing to do with the Fly app config.
+        self.assertEqual(running("fly.toml"), {"go"})
+        self.assertEqual(running("docs/ops/fly-cutover.md"), set())
 
     def test_infra_changes_run_only_the_infra_check(self) -> None:
         self.assertEqual(running("infra/cloudflare/main.tf", "infra/cloudflare/README.md"), {"infra"})
+        self.assertEqual(running("infra/cloudflare/modules/dns/tests/dns.tftest.hcl"), {"infra"})
         self.assertIn("infra", running("scripts/infra-check.sh"))
         self.assertNotIn("infra", running("internal/server/app.go"))
+        self.assertNotIn("infra", running("fly.toml"))
+
+    def test_the_pinned_tool_installer_runs_the_infra_jobs_that_use_it(self) -> None:
+        self.assertIn("infra", running("scripts/install-ci-tool.sh"))
 
     def test_watch_worker_is_self_contained(self) -> None:
         self.assertEqual(running("deploy/watch-worker/src/index.ts"), {"watch_worker", "deploy_tests"})
