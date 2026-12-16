@@ -7,7 +7,10 @@ class FakeEventSource {
   static instances: FakeEventSource[] = [];
   private readonly listeners = new Map<string, Array<(event: MessageEvent) => void>>();
 
-  constructor(readonly url: string) {
+  readonly url: string;
+
+  constructor(url: string) {
+    this.url = url;
     FakeEventSource.instances.push(this);
   }
 
