@@ -40,6 +40,11 @@ export const groupGoalCopy = {
   g1: 'Changed for this trip',
 } as const;
 
+export function usageRate(perMonth: number, unit: string): string {
+  const rounded = Math.round(perMonth * 10) / 10;
+  return `at ${rounded} ${unit} / mo`;
+}
+
 export function d2a(n: number): string {
   return n === 1 ? 'The group keeps 1 item on hand.' : `The group keeps ${n} items on hand.`;
 }
