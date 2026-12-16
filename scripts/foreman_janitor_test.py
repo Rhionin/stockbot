@@ -284,6 +284,85 @@ class JanitorTest(unittest.TestCase):
         self.assertFalse(j.run_belongs({"display_title": ""}, 5, ""))
 
 
+def orphan(number=960, issue=957, ci="success", author="claude[bot]", labels=(), draft=False, janitor=()):
+    return {
+        "number": number, "title": "Backstop", "is_pr": True, "orphan": True, "issue_number": issue,
+        "author": author, "draft": draft, "labels": list(labels), "ci": ci,
+        "janitor_comment_times": list(janitor),
+    }
+
+
+class OrphanBuilderPrTest(unittest.TestCase):
+    def labels_added(self, client):
+        return [c for c in client.calls if c[0] == "add_labels"]
+
+    def test_green_ci_is_handed_to_review(self):
+        _, client = run_all([orphan(ci="success")])
+        self.assertEqual(self.labels_added(client), [("add_labels", 960, ["foreman:review"])])
+        self.assertIn(("comment", 960, j.ORPHAN_REVIEW_COMMENT), client.calls)
+        self.assertEqual(dispatches(client), [("dispatch", j.REVIEW_WORKFLOW, {"pr": "960"})])
+
+    def test_red_ci_goes_to_the_fixer(self):
+        _, client = run_all([orphan(ci="failure")])
+        self.assertEqual(self.labels_added(client), [("add_labels", 960, ["foreman:changes"])])
+        self.assertEqual(dispatches(client), [("dispatch", j.BUILD_WORKFLOW, {"number": "960", "mode": "fix"})])
+
+    def test_red_orphan_waits_when_three_builders_are_active(self):
+        busy = [run(f"Builder #{n}", status="in_progress", age=dt.timedelta(minutes=5)) for n in (1, 2, 3)]
+        _, client = run_all([orphan(ci="failure")], build_runs=busy)
+        self.assertEqual(client.calls, [])
+
+    def test_pending_ci_is_left_alone(self):
+        _, client = run_all([orphan(ci="pending")])
+        self.assertEqual(client.calls, [])
+
+    def test_prs_from_people_and_bots_are_ignored(self):
+        for author in ("someone", "dependabot[bot]"):
+            _, client = run_all([orphan(author=author)])
+            self.assertEqual(client.calls, [], author)
+
+    def test_blocked_pr_is_ignored(self):
+        _, client = run_all([orphan(labels=["foreman:blocked"])])
+        self.assertEqual(client.calls, [])
+
+    def test_draft_is_ignored(self):
+        _, client = run_all([orphan(draft=True)])
+        self.assertEqual(client.calls, [])
+
+    def test_recent_builder_run_for_the_issue_or_pr_waits(self):
+        for title in ("Builder #957", "Builder #960"):
+            for build in (run(title, age=dt.timedelta(minutes=50), finished_ago=dt.timedelta(minutes=10)),
+                          run(title, status="in_progress", age=dt.timedelta(hours=1))):
+                _, client = run_all([orphan()], build_runs=[build])
+                self.assertEqual(client.calls, [], title)
+
+    def test_old_or_unrelated_builder_run_does_not_block(self):
+        old = run("Builder #957", age=dt.timedelta(hours=3), finished_ago=dt.timedelta(minutes=45))
+        other = run("Builder #111", age=dt.timedelta(minutes=5))
+        _, client = run_all([orphan()], build_runs=[old, other])
+        self.assertEqual(self.labels_added(client), [("add_labels", 960, ["foreman:review"])])
+
+    def test_two_earlier_handoffs_block_instead(self):
+        _, client = run_all([orphan(janitor=[ago(hours=3), ago(hours=1)])])
+        self.assertEqual(self.labels_added(client), [("add_labels", 960, ["foreman:blocked"])])
+        self.assertNotIn("foreman:review", str(client.calls))
+
+    def test_dry_run_changes_nothing(self):
+        _, client = run_all([orphan()], dry_run=True)
+        self.assertEqual(client.calls, [])
+
+    def test_ci_state(self):
+        done = {"status": "completed", "conclusion": "success"}
+        self.assertEqual(j.ci_state([]), "pending")
+        self.assertEqual(j.ci_state([done, {"status": "in_progress"}]), "pending")
+        self.assertEqual(j.ci_state([done, {"status": "completed", "conclusion": "skipped"}]), "success")
+        self.assertEqual(j.ci_state([done, {"status": "completed", "conclusion": "failure"}]), "failure")
+
+    def test_builder_issue_from_branch(self):
+        self.assertEqual(j.builder_issue("claude/957-janitor"), 957)
+        self.assertIsNone(j.builder_issue("feature/957-x"))
+
+
 class RunNameContractTest(unittest.TestCase):
     """The workflows' run-name lines must render to names the janitor matches."""
 

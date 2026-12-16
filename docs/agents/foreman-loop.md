@@ -54,6 +54,14 @@ A `foreman:review` PR whose latest review run (started after the label) has comp
 - none besides `Reviewing.`, and the run ended more than a minute ago: it re-dispatches the reviewer ("ended without a verdict");
 - any other outcome (`Merged.`, `Changes requested.`): it leaves the PR alone.
 
+It also catches builder PRs that fell out of the loop. An open, non-draft PR from a `claude/<issue>-…` branch opened by the Claude App, with no `foreman:` label, and no builder run for the PR or its issue active or touched in the last 30 minutes, is judged by CI on its head commit:
+
+- green: the janitor labels it `foreman:review`, dispatches the reviewer and comments `**[janitor]** Handed to review (builder ended without a hand-off).`;
+- red: it labels it `foreman:changes` and dispatches the fixer (counted against the 3-builder cap);
+- still running (or no checks yet): it leaves the PR alone until the next run.
+
+These comments count toward the two-dispatches-in-24-hours limit below. The builder workflow itself has no post-step for this; the janitor is the only backstop.
+
 It never lets active builders exceed 3 (reviewers don't count), skips drafts and `foreman:blocked` items, and comments `**[janitor]**` on each dispatch. After two dispatches in 24 hours it swaps the label for `foreman:blocked` and leaves a comment for a person.
 
 Pause it by setting the repo variable `FOREMAN_JANITOR` to `off`. "Run workflow" with `dry_run` logs decisions without acting.

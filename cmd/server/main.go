@@ -319,7 +319,9 @@ func start(stop <-chan struct{}) error {
 
 	pushCfg := loadPushConfig()
 	pushCfg.AppName = site.AppName
+	hosting := server.HostingFromEnv(os.Getenv)
 	opts := []server.Option{
+		server.WithHosting(hosting),
 		server.WithBroadcaster(broadcaster),
 		server.WithSentryTunnel(sentrySettings.TunnelConfig()),
 		server.WithSentryBrowser(sentrySettings.BrowserConfig()),
@@ -375,7 +377,9 @@ func start(stop <-chan struct{}) error {
 	go cart.NewResultRecorder(sqlDB).RunSendResultRetention(sweepCtx, 24*time.Hour)
 	gate.use(handler)
 
-	if listenerOK {
+	if listenerOK && hosting.ReadOnly {
+		log.Print("read-only: the USB scan listener is paused")
+	} else if listenerOK {
 		listener.Queue = scanQueue
 		listener.LookupService = lookupService
 		listener.Mode = scannerMode

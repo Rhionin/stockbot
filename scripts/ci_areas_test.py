@@ -84,6 +84,12 @@ class CiAreasTest(unittest.TestCase):
         self.assertEqual(got, {"go", "deploy_tests", "docker"})
         self.assertEqual(running("deploy/README.md"), {"go", "deploy_tests"})
 
+    def test_caddyfile_and_entrypoint_reach_their_tests(self) -> None:
+        # The Go header test parses Caddyfile.tunnel; the image copies entrypoint.sh.
+        self.assertIn("go", running("deploy/Caddyfile.tunnel"))
+        self.assertEqual(running("deploy/entrypoint.sh"), {"go", "deploy_tests", "docker"})
+        self.assertIn("go", running("fly.toml"))
+
     def test_infra_changes_run_only_the_infra_check(self) -> None:
         self.assertEqual(running("infra/cloudflare/main.tf", "infra/cloudflare/README.md"), {"infra"})
         self.assertIn("infra", running("scripts/infra-check.sh"))

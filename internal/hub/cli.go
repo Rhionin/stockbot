@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/Rhionin/stockbot/internal/auth"
+	"github.com/Rhionin/stockbot/internal/scanlistener"
 )
 
 const (
@@ -43,6 +44,7 @@ func mainWith(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	version := fs.String("version", envOr("HUB_VERSION", "s12"), "hub version")
 	pub := fs.String("pubkey", envOr("HUB_RELEASE_PUBKEY", ""), "Ed25519 release public key, or a file containing it")
 	releases := fs.String("releases", envOr("HUB_RELEASE_ROOT", defaultReleaseRoot), "directory for signed updates")
+	scanner := fs.String("scanner", envOr("HUB_SCANNER_DEVICE", ""), "evdev barcode scanner to read instead of standard input")
 	selfCheck := fs.Bool("self-check", false, "exit after a health check")
 	watchdog := fs.Bool("watchdog", false, "roll back a staged update that missed its deadline")
 	pairOnly := fs.Bool("pair-only", false, "pair and exit")
@@ -71,6 +73,16 @@ func mainWith(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			return 2
 		}
 	}
+	input := stdin
+	if *scanner != "" && !*pairOnly && !*watchdog {
+		lines, err := scanlistener.OpenLines(*scanner)
+		if err != nil {
+			fmt.Fprintln(stderr, "The scanner could not be opened. Check that it is plugged in.")
+			return 1
+		}
+		defer lines.Close()
+		input = lines
+	}
 	h, err := Open(Options{
 		ServerURL:   *server,
 		StatePath:   *statePath,
@@ -79,7 +91,7 @@ func mainWith(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		Name:        *name,
 		Version:     FormatVersion(*version),
 		PublicKey:   key,
-		Stdin:       stdin,
+		Stdin:       input,
 		Now:         time.Now,
 		OnRestart:   restartInto,
 	})

@@ -1,0 +1,38 @@
+# Stockbot on Fly.io. Deploy with the image the workflow built:
+#   fly deploy --image ghcr.io/rhionin/pantry:<sha>
+# so there is no [build] section. Steps: docs/ops/fly-cutover.md.
+
+app = "stockbot"
+primary_region = "sjc"
+
+# One machine: the database is a single SQLite file on one volume.
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"
+
+[mounts]
+  source = "pantry_data"
+  destination = "/data"
+
+[env]
+  PANTRY_HOST = "fly"
+  ADDR = ":8080"
+  DB_PATH = "/data/pantry.db"
+  SETUP_DIR = "/data"
+  APP_BASE_URL = "https://stockbot.rhionin.com"
+  PUBLIC_HOST = "stockbot.rhionin.com"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # The server holds the live event streams and the replica, so it must not sleep.
+  auto_stop_machines = "off"
+  auto_start_machines = false
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/health"
+    interval = "15s"
+    timeout = "5s"
+    grace_period = "30s"

@@ -22,6 +22,7 @@ internal/webui/assets/*
 !internal/webui/assets/index.html
 deploy/*
 !deploy/build-host-bundle.sh
+!deploy/entrypoint.sh
 !deploy/publish-mode.sh
 !deploy/runtime-setup.sh
 !deploy/vapid-env.sh
