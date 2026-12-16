@@ -22,3 +22,6 @@ const Generic = "Something went wrong. Try again."
 // AuthNotConfigured is the sentence for HTTP 503 when sign-in is required
 // and no household password is configured.
 const AuthNotConfigured = "Sign-in isn't set up yet."
+
+// ReadOnly is the sentence for HTTP 503 while the server is frozen for a move.
+const ReadOnly = "Stockbot is moving to a new home. Changes are paused for a few minutes."

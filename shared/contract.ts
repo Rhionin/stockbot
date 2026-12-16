@@ -887,6 +887,7 @@ export type HostedErrorCode =
   | 'reconnect_required'
   | 'provider_unavailable'
   | 'list_stale'
+  | 'read_only'
   ;
 
 export interface HostedErrorBody {
@@ -1737,6 +1738,7 @@ export const HOSTED_ERROR_SENTENCES: Record<HostedErrorCode, string> = {
   reconnect_required: "Couldn't connect to your store account. Nothing was sent.",
   provider_unavailable: "Your store isn't responding. Try again later.",
   list_stale: 'The shopping list is still updating. Try again in a moment.',
+  read_only: 'Stockbot is moving to a new home. Changes are paused for a few minutes.',
 };
 
 export function hostedErrorSentence(code: string): string {
