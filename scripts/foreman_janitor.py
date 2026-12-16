@@ -26,6 +26,11 @@ MAX_JANITOR_COMMENTS = 2
 MAX_BUILDERS = 3
 # A reviewer run that ended this recently may still have its comment in flight.
 REVIEW_FINISH_GRACE = dt.timedelta(minutes=1)
+# A builder that ended this recently may still be about to hand off.
+BUILDER_QUIET = dt.timedelta(minutes=30)
+BUILDER_BRANCH = re.compile(r"^claude/(\d+)-")
+BUILDER_PR_AUTHOR = "claude[bot]"
+FAILED_CONCLUSIONS = {"failure", "timed_out", "cancelled", "action_required", "startup_failure", "stale"}
 
 BUILD_WORKFLOW = "claude-build.yml"
 REVIEW_WORKFLOW = "claude-review.yml"
@@ -40,6 +45,8 @@ REVIEWER_STOPPED_PREFIX = f"{REVIEWER_PREFIX} Stopped"
 STOPPED_COMMENT = f"{COMMENT_PREFIX} The reviewer stopped (see its comment above); needs a person."
 NO_VERDICT_COMMENT = f"{COMMENT_PREFIX} Re-dispatched the reviewer: its last run ended without a verdict."
 HANDOFF_COMMENT = "{prefix} Re-dispatched the {role}: its hand-off didn't start a job."
+ORPHAN_REVIEW_COMMENT = f"{COMMENT_PREFIX} Handed to review (builder ended without a hand-off)."
+ORPHAN_CHANGES_COMMENT = f"{COMMENT_PREFIX} CI is red and the builder ended without a hand-off; sent to the fixer."
 GAVE_UP_COMMENT = f"{COMMENT_PREFIX} Re-dispatched twice in 24 hours without progress; needs a person."
 
 
@@ -155,6 +162,60 @@ def rule_for(item, now, build_runs, review_runs):
     return None, "no foreman label to act on"
 
 
+def builder_issue(head_ref):
+    m = BUILDER_BRANCH.match(head_ref or "")
+    return int(m.group(1)) if m else None
+
+
+def ci_state(check_runs):
+    """Reduce a head commit's check runs to "success", "failure" or "pending"."""
+    if not check_runs:
+        return "pending"
+    if any(c.get("status") != "completed" for c in check_runs):
+        return "pending"
+    if any(c.get("conclusion") in FAILED_CONCLUSIONS for c in check_runs):
+        return "failure"
+    return "success"
+
+
+def builder_recently_active(item, build_runs, now):
+    """A builder run for the PR or its issue is active or touched the run list recently."""
+    numbers = {item["number"]}
+    if item.get("issue_number"):
+        numbers.add(item["issue_number"])
+    for r in build_runs:
+        m = RUN_NAME.match(run_title(r))
+        if not m or int(m.group(1)) not in numbers:
+            continue
+        if is_active(r):
+            return True
+        latest = parse_time(r.get("updated_at") or r["created_at"])
+        if now - latest < BUILDER_QUIET:
+            return True
+    return False
+
+
+def orphan_rule(item, build_runs, now):
+    """Backstop for a builder PR that carries no foreman label: (action dict) or (None, reason)."""
+    if item.get("author") != BUILDER_PR_AUTHOR or not item.get("issue_number"):
+        return None, "not a builder PR"
+    if item.get("draft"):
+        return None, "draft PR"
+    if builder_recently_active(item, build_runs, now):
+        return None, "builder ran in the last 30 minutes"
+    state = item.get("ci", "pending")
+    if state == "pending":
+        return None, "CI still running"
+    if retries_in_window(item, now) >= MAX_JANITOR_COMMENTS:
+        return {"action": "block", "label": None, "reason": "re-dispatched twice in 24 hours",
+                "comment": GAVE_UP_COMMENT}, None
+    if state == "success":
+        return {"action": "label", "label": "foreman:review", "comment": ORPHAN_REVIEW_COMMENT,
+                "reason": "green CI and no hand-off"}, None
+    return {"action": "label", "label": "foreman:changes", "comment": ORPHAN_CHANGES_COMMENT,
+            "reason": "red CI and no hand-off"}, None
+
+
 def plan(items, build_runs, review_runs, now):
     """Decide what to do for each item. Returns a list of decision dicts."""
     active_builders = sum(1 for r in build_runs if is_active(r))
@@ -163,6 +224,13 @@ def plan(items, build_runs, review_runs, now):
         number = item["number"]
         if "foreman:blocked" in item["labels"]:
             decisions.append({"number": number, "action": "skip", "reason": "labelled foreman:blocked"})
+            continue
+        if item.get("orphan"):
+            found, why = orphan_rule(item, build_runs, now)
+            if found is None:
+                decisions.append({"number": number, "action": "skip", "reason": why})
+            else:
+                decisions.append({"number": number, **found})
             continue
         rule, reason = rule_for(item, now, build_runs, review_runs)
         if rule is None:
@@ -191,7 +259,7 @@ def plan(items, build_runs, review_runs, now):
 
 
 def apply_decisions(decisions, client, dry_run):
-    dispatched = blocked = 0
+    dispatched = blocked = labelled = 0
     for d in decisions:
         n = d["number"]
         if d["action"] == "skip":
@@ -200,8 +268,15 @@ def apply_decisions(decisions, client, dry_run):
             print(f"#{n}: block ({d['reason']})")
             blocked += 1
             if not dry_run:
-                client.remove_label(n, d["label"])
+                if d["label"]:
+                    client.remove_label(n, d["label"])
                 client.add_labels(n, ["foreman:blocked"])
+                client.comment(n, d["comment"])
+        elif d["action"] == "label":
+            print(f"#{n}: label {d['label']} ({d['reason']})")
+            labelled += 1
+            if not dry_run:
+                client.add_labels(n, [d["label"]])
                 client.comment(n, d["comment"])
         else:
             print(f"#{n}: dispatch {d['workflow']} {json.dumps(d['inputs'], sort_keys=True)} ({d['reason']})")
@@ -210,7 +285,7 @@ def apply_decisions(decisions, client, dry_run):
                 client.dispatch(d["workflow"], d["inputs"])
                 client.comment(n, d["comment"])
     suffix = " (dry run, nothing changed)" if dry_run else ""
-    print(f"Janitor summary: {len(decisions)} items, {dispatched} dispatched, {blocked} blocked{suffix}")
+    print(f"Janitor summary: {len(decisions)} items, {dispatched} dispatched, {labelled} handed off, {blocked} blocked{suffix}")
 
 
 class JanitorClient:
@@ -260,6 +335,19 @@ class JanitorClient:
     def comments(self, number, since):
         q = urllib.parse.urlencode({"per_page": 100, "since": since.strftime("%Y-%m-%dT%H:%M:%SZ")})
         return self.get_all(f"/issues/{number}/comments?{q}")
+
+    def open_pulls(self):
+        return self.get_all("/pulls?state=open&per_page=100")
+
+    def check_runs(self, sha):
+        runs = []
+        url = f"/commits/{sha}/check-runs?per_page=100"
+        while url:
+            data, link = self._request("GET", url)
+            runs.extend((data or {}).get("check_runs", []))
+            match = re.search(r'<([^>]+)>;\s*rel="next"', link)
+            url = match.group(1) if match else None
+        return runs
 
     def workflow_runs(self, workflow):
         return self.get_all(f"/actions/workflows/{workflow}/runs?per_page=100")
@@ -324,13 +412,40 @@ def gather_items(client, now):
     return items
 
 
+def gather_orphans(client, now):
+    """Open builder PRs with no foreman label, with the facts orphan_rule() needs."""
+    items = []
+    for pr in client.open_pulls():
+        labels = [lb["name"] for lb in pr.get("labels", [])]
+        issue = builder_issue(pr.get("head", {}).get("ref"))
+        if issue is None or any(name.startswith("foreman:") for name in labels):
+            continue
+        comments = client.comments(pr["number"], now - RETRY_WINDOW)
+        items.append({
+            "number": pr["number"],
+            "title": pr.get("title", ""),
+            "is_pr": True,
+            "orphan": True,
+            "issue_number": issue,
+            "author": (pr.get("user") or {}).get("login"),
+            "draft": bool(pr.get("draft")),
+            "labels": labels,
+            "ci": ci_state(client.check_runs(pr["head"]["sha"])),
+            "janitor_comment_times": [
+                parse_time(c["created_at"]) for c in comments
+                if c.get("user", {}).get("login") == BOT_LOGIN and c.get("body", "").startswith(COMMENT_PREFIX)
+            ],
+        })
+    return items
+
+
 def main(env=None, client=None, now=None):
     env = os.environ if env is None else env
     dry_run = env.get("DRY_RUN", "").lower() == "true"
     now = now or dt.datetime.now(dt.timezone.utc)
     client = client or JanitorClient(env["REPO"], env["GH_TOKEN"])
     try:
-        items = gather_items(client, now)
+        items = gather_items(client, now) + gather_orphans(client, now)
         build_runs = client.workflow_runs(BUILD_WORKFLOW)
         review_runs = client.workflow_runs(REVIEW_WORKFLOW)
         apply_decisions(plan(items, build_runs, review_runs, now), client, dry_run)
