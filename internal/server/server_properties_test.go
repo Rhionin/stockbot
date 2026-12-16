@@ -599,6 +599,7 @@ func TestMountingWebUIPerturbsNoRoute(t *testing.T) {
 			"Content-Security-Policy",
 			"Permissions-Policy",
 			"Referrer-Policy",
+			"Server-Timing",
 			"X-Content-Type-Options",
 			"X-Frame-Options",
 		} {
