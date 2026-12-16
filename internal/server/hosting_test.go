@@ -65,7 +65,7 @@ func serve(handler http.Handler, req *http.Request) *httptest.ResponseRecorder {
 
 func TestFlyHealthIsPublicAndInventoryIsNot(t *testing.T) {
 	handler := hostedHandler(t, Hosting{Fly: true})
-	health := serve(handler, flyRequest(http.MethodGet, "/health", "198.51.100.7", nil))
+	health := serve(handler, flyRequest(http.MethodGet, flyHealthPath, "198.51.100.7", nil))
 	if health.Code != http.StatusOK {
 		t.Fatalf("health = %d %s", health.Code, health.Body.String())
 	}
@@ -221,5 +221,33 @@ func TestReadOnlyRefusesWritesAndKeepsReads(t *testing.T) {
 	}
 	if rec := post("/api/deploy-hook", `{}`); strings.Contains(rec.Body.String(), "read_only") {
 		t.Fatalf("deploy hook was paused: %s", rec.Body.String())
+	}
+}
+
+// flyHealthPath is the route fly.toml checks. TestFlyHealthIsPublicAndInventoryIsNot
+// proves it answers without credentials.
+const flyHealthPath = "/health"
+
+func TestFlyTomlKeepsThePlansContract(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "..", "fly.toml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(raw)
+	want := map[string]string{
+		`primary_region`:       `"sjc"`,
+		`memory`:               `"256mb"`,
+		`destination`:          `"/data"`,
+		`auto_stop_machines`:   `"off"`,
+		`min_machines_running`: `1`,
+		`internal_port`:        `8080`,
+		`force_https`:          `true`,
+		`path`:                 `"` + flyHealthPath + `"`,
+	}
+	for key, value := range want {
+		re := regexp.MustCompile(`(?m)^\s*` + key + `\s*=\s*` + regexp.QuoteMeta(value) + `\s*(#.*)?$`)
+		if !re.MatchString(text) {
+			t.Errorf("fly.toml must set %s = %s", key, value)
+		}
 	}
 }

@@ -794,6 +794,26 @@ When `PUBLIC_HOST` is set, the update script also refreshes the public HTTPS pro
 
 When an update recreates the container, the scanner session is dropped, but the listener reconnects on its own within 30 seconds. While iterating, run `sudo ./setup.sh freeze` to mask the update timer so an update doesn't change the target mid-experiment; run `sudo ./setup.sh thaw` to restore it.
 
+## Hub mode
+
+After the server moves to Fly.io (see [docs/ops/fly-cutover.md](../docs/ops/fly-cutover.md)), the Pi only reads the USB scanner and forwards scans to the server. `docker-compose.hub.yml` runs the hub binary from the same image with no server, Caddy or cloudflared. `HUB_SERVER_URL` defaults to `https://stockbot.rhionin.com`; `SCANNER_DEVICE` and `SCANNER_GID` are the same as for the server (the udev rule in step 3 of first-time setup applies).
+
+Pair it once. In the app, open the device pairing screen and create a pairing code (the same `/api/devices/pair/...` flow every device uses), then:
+
+```bash
+cd /opt/pantry
+docker compose -f docker-compose.hub.yml run --rm hub --code <PAIRING-CODE> --pair-only
+docker compose -f docker-compose.hub.yml up -d
+```
+
+The device token is kept in the `hub-data` volume. Scans made while the server is unreachable are buffered there and sent when it returns. If the scanner is unplugged, the hub exits and Docker restarts it until the scanner is back. Do not run it beside the server container on the same scanner: both would read the device.
+
+## Continuous replication (Litestream)
+
+The image's entrypoint (`deploy/entrypoint.sh`) starts the server as before unless `LITESTREAM_REPLICA_URL` is set. When it is set, a missing `/data/pantry.db` is restored from the replica, and the server runs under `litestream replicate`. For R2 use `s3://<bucket>/litestream/pantry`; credentials come from `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` and `R2_ACCOUNT_ID` (the names the nightly backup uses), or `LITESTREAM_ACCESS_KEY_ID`, `LITESTREAM_SECRET_ACCESS_KEY` and `LITESTREAM_ENDPOINT`. The Pi leaves it unset. The Litestream version and checksums are pinned in the Dockerfile. The nightly encrypted backup is unchanged.
+
+Two environment switches for Fly: `PANTRY_HOST=fly` (or Fly's own `FLY_APP_NAME`) makes the server do what Caddy does on the Pi (security headers including HSTS, a 1 MB body cap, and the client address from Fly and Cloudflare), and `PANTRY_READ_ONLY=1` answers every write with a 503 during the move.
+
 ## Data Management
 
 ### Database Location
