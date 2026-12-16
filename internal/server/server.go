@@ -54,6 +54,7 @@ type config struct {
 	site                       app.RuntimeConfig
 	gate                       *accounts
 	krogerAppAfterSaveTestHook func() error
+	hosting                    Hosting
 }
 
 // Option is a functional option for NewHandler.
@@ -244,7 +245,8 @@ func NewHandler(
 	// refused before session checks, while snapshot/event reads set
 	// syncAuthKey and bypass the gate above.
 	handler = syncGate(syncToken, handler)
-	return withServerTiming(withSentry(observeHTTP(reg, secureHeaders(withPoolWait(poolsFor(db, readDB), handler))))), scanQueue
+	inner := withServerTiming(withSentry(observeHTTP(reg, secureHeaders(withPoolWait(poolsFor(db, readDB), handler)))))
+	return cfg.hosting.wrap(inner), scanQueue
 }
 
 type deviceProductResolver struct {

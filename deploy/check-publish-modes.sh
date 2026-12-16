@@ -404,4 +404,7 @@ lack "$tunnel_json" "no-cache, no-transform" "tunnel adapt must not set the work
 
 rm -rf "$adapt_dir"
 
+bash "$ROOT/deploy/hub_compose_test.sh"
+bash "$ROOT/deploy/entrypoint_test.sh"
+
 echo "check-publish-modes ok"

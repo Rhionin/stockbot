@@ -150,6 +150,7 @@ STATIC_AREAS: dict[str, list[str]] = {
         "!ui/**/*.test.tsx",
         "!deploy/**",
         "deploy/build-host-bundle.sh",
+        "deploy/entrypoint.sh",
         "deploy/publish-mode.sh",
         "deploy/runtime-setup.sh",
         "deploy/vapid-env.sh",

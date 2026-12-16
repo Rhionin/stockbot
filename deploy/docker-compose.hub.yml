@@ -1,0 +1,36 @@
+# Scan-only hub for the Pi after the server moves to Fly.io. It reads the USB
+# scanner and forwards scans to the server at HUB_SERVER_URL. There is no
+# server, Caddy or cloudflared here. Run it on its own:
+#   docker compose -f docker-compose.hub.yml up -d
+# Pair it once with the steps in deploy/README.md ("Hub mode").
+
+services:
+  hub:
+    image: ghcr.io/rhionin/pantry:${PANTRY_IMAGE_TAG:-latest}
+    container_name: pantry-hub
+    restart: unless-stopped
+    entrypoint: ["/usr/local/bin/stockbot-hub"]
+    command: ["--scanner", "${SCANNER_DEVICE:-/dev/input/pantry-scanner}"]
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777,noexec,nosuid,size=16m
+    pids_limit: 128
+    environment:
+      APP_BASE_URL: ${HUB_SERVER_URL:-https://stockbot.rhionin.com}
+      HUB_STATE: /var/lib/stockbot-hub/state.json
+      HUB_BUFFER: /var/lib/stockbot-hub/buffer.sqlite
+      HUB_NAME: ${HUB_NAME:-Pantry Pi}
+    volumes:
+      - hub-data:/var/lib/stockbot-hub
+      - /dev/input:/dev/input:ro
+    device_cgroup_rules:
+      - 'c 13:* r'
+    group_add:
+      - "${SCANNER_GID:-65532}"
+
+volumes:
+  hub-data:

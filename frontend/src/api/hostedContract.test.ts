@@ -73,6 +73,7 @@ const existingSentences: Record<string, string> = {
   reconnect_required: "Couldn't connect to your store account. Nothing was sent.",
   provider_unavailable: "Your store isn't responding. Try again later.",
   list_stale: 'The shopping list is still updating. Try again in a moment.',
+  read_only: 'Stockbot is moving to a new home. Changes are paused for a few minutes.',
 };
 
 interface RegistryRow {
