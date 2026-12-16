@@ -81,7 +81,7 @@ func (a *listAssembler) assembleShoppingListReplan(req Request[struct{}, struct{
 		}
 		provision.Rows = append(provision.Rows, purchased...)
 	}
-	lineCtx, err := loadLineStoreContext(req.Context, a.DB, scope)
+	lineCtx, err := loadLineStoreContext(req.Context, a.reader(), scope)
 	if err != nil {
 		return out, err
 	}
@@ -115,7 +115,7 @@ func (a *listAssembler) assembleShoppingListReplan(req Request[struct{}, struct{
 	if err != nil {
 		return out, InternalError(err)
 	}
-	touched, err := batchTouched(req.Context, a.DB, scope)
+	touched, err := batchTouched(req.Context, a.reader(), scope)
 	if err != nil {
 		return out, err
 	}
@@ -125,30 +125,30 @@ func (a *listAssembler) assembleShoppingListReplan(req Request[struct{}, struct{
 	}
 	out.Items = items
 	if statusMode {
-		tripSeq, err := householdTripMeta(req.Context, a.DB, scope)
+		tripSeq, err := householdTripMeta(req.Context, a.reader(), scope)
 		if err != nil {
 			return out, InternalError(err)
 		}
-		marks, err := attention.LoadMarks(req.Context, a.DB, scope)
+		marks, err := attention.LoadMarks(req.Context, a.reader(), scope)
 		if err != nil {
 			return out, InternalError(err)
 		}
-		activeZero, err := attention.LoadActiveZero(req.Context, a.DB, scope)
+		activeZero, err := attention.LoadActiveZero(req.Context, a.reader(), scope)
 		if err != nil {
 			return out, InternalError(err)
 		}
-		skips, err := batchActiveSkips(req.Context, a.DB, scope)
+		skips, err := batchActiveSkips(req.Context, a.reader(), scope)
 		if err != nil {
 			return out, InternalError(err)
 		}
 		cutoff := attention.CutoffForSendRetention(now)
-		sendRows, err := attention.LoadSendResults(req.Context, a.DB, scope, providerID, cutoff)
+		sendRows, err := attention.LoadSendResults(req.Context, a.reader(), scope, providerID, cutoff)
 		if err != nil {
 			return out, InternalError(err)
 		}
 		stagedByItem, unpurchasedStaged := unpurchasedStagedMaps(provision.Rows)
 		itemIDs := sendItemIDs(sendRows)
-		itemGroups, err := attention.LoadItemProductGroups(req.Context, a.DB, scope, itemIDs)
+		itemGroups, err := attention.LoadItemProductGroups(req.Context, a.reader(), scope, itemIDs)
 		if err != nil {
 			return out, InternalError(err)
 		}
@@ -200,16 +200,16 @@ func (a *listAssembler) assembleShoppingListReplan(req Request[struct{}, struct{
 			PlanViewEntryByKey: entryByKey,
 			ConnectionBlock:    connBlock, Sendable: sendable, ViewerIsOwner: viewerIsOwner,
 		})
-		productNames, err := batchOffListProductNames(req.Context, a.DB, scope, planViews)
+		productNames, err := batchOffListProductNames(req.Context, a.reader(), scope, planViews)
 		if err != nil {
 			return out, InternalError(err)
 		}
-		groupNames, err := batchOffListGroupNames(req.Context, a.DB, scope, planViews)
+		groupNames, err := batchOffListGroupNames(req.Context, a.reader(), scope, planViews)
 		if err != nil {
 			return out, InternalError(err)
 		}
 		off, wireGroups := buildOffListAndGroups(planViews, changes, provision, perLine, groups, skips, opening, lineCtx, ledger, providerID, productNames, groupNames)
-		out.Items, off, err = applyZeroForTrip(req.Context, a.DB, out.Items, off, skips, planViews, productNames, groupNames, providerID, a.Adjustments, scope, &zftWork)
+		out.Items, off, err = applyZeroForTrip(req.Context, a.reader(), out.Items, off, skips, planViews, productNames, groupNames, providerID, a.Adjustments, scope, &zftWork)
 		if err != nil {
 			return out, InternalError(err)
 		}
@@ -221,7 +221,7 @@ func (a *listAssembler) assembleShoppingListReplan(req Request[struct{}, struct{
 		}
 		out.Stores = listStoreInfos(lineCtx)
 	}
-	cur, err := changesCursor(req.Context, a.DB, household)
+	cur, err := changesCursor(req.Context, a.reader(), household)
 	if err != nil {
 		return out, err
 	}
@@ -906,4 +906,14 @@ func sendableLineKeys(lineCtx *store.LineStoreContext, provision shoppingProvisi
 		}
 	}
 	return out
+}
+
+func (a *listAssembler) reader() *sql.DB { return readerOr(a.ReadDB, a.DB) }
+
+// readerOr picks the WAL read pool when one is configured.
+func readerOr(read, write *sql.DB) *sql.DB {
+	if read != nil {
+		return read
+	}
+	return write
 }

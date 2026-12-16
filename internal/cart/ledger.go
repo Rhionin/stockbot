@@ -11,7 +11,23 @@ import (
 // Ledger is the data-access type for the fulfillment ledger.
 // Named for the domain concept per AGENTS.md — not a `Repo`, not a bare `Store`.
 type Ledger struct {
-	db *sql.DB
+	db   *sql.DB
+	read *sql.DB
+}
+
+// WithReader sends ListForProvider to the WAL read pool.
+func (l *Ledger) WithReader(read *sql.DB) *Ledger {
+	if read != l.db {
+		l.read = read
+	}
+	return l
+}
+
+func (l *Ledger) reader() *sql.DB {
+	if l.read != nil {
+		return l.read
+	}
+	return l.db
 }
 
 // NewLedger creates a new Ledger backed by the given database.
@@ -28,7 +44,7 @@ func (l *Ledger) ListForProvider(ctx context.Context, scope tenant.Scope, p Prov
 	if err := scope.Require(); err != nil {
 		return nil, err
 	}
-	rows, err := l.db.QueryContext(ctx,
+	rows, err := l.reader().QueryContext(ctx,
 		`SELECT item_id, requested_quantity, ledger_boundary
 		 FROM fulfillment_ledger
 		 WHERE household_id = ? AND provider_id = ?

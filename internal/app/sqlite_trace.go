@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"database/sql/driver"
 	"strings"
+	"sync"
 
 	"github.com/getsentry/sentry-go"
 	"modernc.org/sqlite"
@@ -50,6 +51,9 @@ type tracedConn struct {
 // startQuery opens the span for one statement. It returns nil when the
 // context has no span, so untraced work costs one context lookup.
 func (c *tracedConn) startQuery(ctx context.Context, query string) *sentry.Span {
+	if u, ok := ctx.Value(poolUsageKey{}).(*PoolUsage); ok {
+		u.mark(c.pool, query)
+	}
 	if sentry.SpanFromContext(ctx) == nil {
 		return nil
 	}
@@ -134,4 +138,61 @@ func (s *tracedStmt) ExecContext(ctx context.Context, args []driver.NamedValue) 
 		defer span.Finish()
 	}
 	return s.Stmt.(driver.StmtExecContext).ExecContext(ctx, args)
+}
+
+type poolUsageKey struct{}
+
+// PoolUsage records which connection pools a request ran statements on.
+type PoolUsage struct {
+	mu         sync.Mutex
+	used       map[string]bool
+	statements []PoolStatement
+	record     bool
+}
+
+// PoolStatement is one statement and the pool that ran it.
+type PoolStatement struct {
+	Pool string
+	SQL  string
+}
+
+// WithPoolUsage returns a context whose traced statements are recorded on the
+// returned PoolUsage. A context that already has one keeps it.
+func WithPoolUsage(ctx context.Context) (context.Context, *PoolUsage) {
+	if u, ok := ctx.Value(poolUsageKey{}).(*PoolUsage); ok {
+		return ctx, u
+	}
+	u := &PoolUsage{used: map[string]bool{}}
+	return context.WithValue(ctx, poolUsageKey{}, u), u
+}
+
+// RecordStatements makes the usage keep each statement's full SQL text, for
+// tests that check what a request ran.
+func (u *PoolUsage) RecordStatements() {
+	u.mu.Lock()
+	u.record = true
+	u.mu.Unlock()
+}
+
+// Statements returns the statements recorded since RecordStatements.
+func (u *PoolUsage) Statements() []PoolStatement {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	return append([]PoolStatement(nil), u.statements...)
+}
+
+func (u *PoolUsage) mark(pool, query string) {
+	u.mu.Lock()
+	u.used[pool] = true
+	if u.record {
+		u.statements = append(u.statements, PoolStatement{Pool: pool, SQL: query})
+	}
+	u.mu.Unlock()
+}
+
+// Used reports whether a statement ran on the named pool.
+func (u *PoolUsage) Used(pool string) bool {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	return u.used[pool]
 }
