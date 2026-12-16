@@ -97,7 +97,7 @@ run "acme_value_creates_challenge_record" {
 }
 
 run "fly_with_challenge" {
-  command = plan
+  command = apply
 
   variables {
     target                = "fly"
@@ -111,20 +111,22 @@ run "fly_with_challenge" {
 }
 
 run "rollback_to_tunnel_leaves_other_records_unchanged" {
-  command = plan
+  command = apply
 
   variables {
     target                = "tunnel"
     acme_challenge_target = "chal.flydns.net"
+    fly_challenge         = run.fly_with_challenge.acme_challenge_records
+    fly_stockbot          = run.fly_with_challenge.stockbot_record
   }
 
   assert {
-    condition     = output.acme_challenge_records == run.fly_with_challenge.acme_challenge_records
+    condition     = output.acme_challenge_records == var.fly_challenge
     error_message = "rollback must not change the challenge record"
   }
 
   assert {
-    condition     = output.stockbot_record == run.fly_with_challenge.stockbot_record
+    condition     = output.stockbot_record == var.fly_stockbot
     error_message = "rollback may only change the stockbot record's content"
   }
 }
