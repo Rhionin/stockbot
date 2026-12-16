@@ -83,21 +83,33 @@ type recordingResponseWriter struct {
 	status      int
 	wroteHeader bool
 	onHeader    func(status int, at time.Time)
+	// beforeHeader runs just before the header is first written, while
+	// response headers can still be set.
+	beforeHeader func()
 }
 
 func (w *recordingResponseWriter) WriteHeader(code int) {
+	if !w.wroteHeader && w.beforeHeader != nil {
+		w.beforeHeader()
+	}
 	w.note(code)
 	w.ResponseWriter.WriteHeader(code)
 }
 
 func (w *recordingResponseWriter) Write(b []byte) (int, error) {
 	if !w.wroteHeader {
+		if w.beforeHeader != nil {
+			w.beforeHeader()
+		}
 		w.note(http.StatusOK)
 	}
 	return w.ResponseWriter.Write(b)
 }
 
 func (w *recordingResponseWriter) Flush() {
+	if !w.wroteHeader && w.beforeHeader != nil {
+		w.beforeHeader()
+	}
 	if f, ok := w.ResponseWriter.(http.Flusher); ok {
 		f.Flush()
 	}

@@ -1,64 +1,94 @@
 package server
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
-	"regexp"
+	"strconv"
+	"strings"
 	"testing"
+	"time"
 )
 
-func TestServerTimingHeader(t *testing.T) {
-	inner := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/plain")
-		w.WriteHeader(http.StatusOK)
+func serverTimingMillis(t *testing.T, h http.Header) float64 {
+	t.Helper()
+	v := h.Get("Server-Timing")
+	rest, ok := strings.CutPrefix(v, "app;dur=")
+	if !ok {
+		t.Fatalf("Server-Timing = %q, want app;dur=<ms>", v)
+	}
+	ms, err := strconv.ParseFloat(rest, 64)
+	if err != nil || ms < 0 {
+		t.Fatalf("Server-Timing duration %q is not a non-negative number", rest)
+	}
+	return ms
+}
+
+func TestServerTimingOnAPIResponses(t *testing.T) {
+	slow := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		time.Sleep(20 * time.Millisecond)
 		_, _ = w.Write([]byte("ok"))
 	})
-	handler := withServerTiming(inner)
-	pattern := regexp.MustCompile(`^app;dur=\d+\.\d$`)
+	rec := httptest.NewRecorder()
+	withServerTiming(slow).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/inventory", nil))
+	if ms := serverTimingMillis(t, rec.Header()); ms < 20 {
+		t.Fatalf("app;dur=%v, want at least the handler's 20ms sleep", ms)
+	}
+	if rec.Body.String() != "ok" {
+		t.Fatalf("body = %q", rec.Body.String())
+	}
 
-	for _, tc := range []struct {
-		path string
-		want bool
-	}{
-		{"/api/inventory", true},
-		{"/api/shopping-list", true},
-		{"/api/events", false},
-		{"/health", false},
-		{"/", false},
-	} {
-		rec := httptest.NewRecorder()
-		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, tc.path, nil))
-		got := rec.Header().Get("Server-Timing")
-		if tc.want && !pattern.MatchString(got) {
-			t.Errorf("%s: Server-Timing = %q, want app;dur=<ms>", tc.path, got)
-		}
-		if !tc.want && got != "" {
-			t.Errorf("%s: Server-Timing = %q, want none", tc.path, got)
-		}
+	errH := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNotFound) })
+	rec = httptest.NewRecorder()
+	withServerTiming(errH).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/missing", nil))
+	serverTimingMillis(t, rec.Header())
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("status = %d", rec.Code)
 	}
 }
 
-func TestComposedHandlerStampsServerTimingOnAPIResponses(t *testing.T) {
-	composed, _ := buildComposedAndAPIHandlers(t, func(testEnv) {})
-	status, header, _ := doRequest(composed, registeredRequest{http.MethodGet, "/api/build", ""})
-	if got := header.Get("Server-Timing"); !regexp.MustCompile(`^app;dur=\d+\.\d$`).MatchString(got) {
-		t.Fatalf("GET /api/build (status %d): Server-Timing = %q, want app;dur=<ms>", status, got)
+func TestServerTimingSkipsStreamTunnelAndPages(t *testing.T) {
+	h := withServerTiming(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		w.WriteHeader(http.StatusOK)
+		w.(http.Flusher).Flush()
+		_, _ = w.Write([]byte(": hi\n\n"))
+	}))
+	for _, path := range []string{"/api/events", sentryTunnelPath, "/", "/health"} {
+		sr := newStreamRecorder()
+		h.ServeHTTP(sr, httptest.NewRequest(http.MethodGet, path, nil))
+		if got := sr.Header().Get("Server-Timing"); got != "" {
+			t.Errorf("%s: Server-Timing = %q, want none", path, got)
+		}
+		if !strings.Contains(sr.Body(), ": hi") {
+			t.Errorf("%s: body %q lost the streamed frame", path, sr.Body())
+		}
 	}
-	_, header, _ = doRequest(composed, registeredRequest{http.MethodGet, "/health", ""})
-	if got := header.Get("Server-Timing"); got != "" {
-		t.Fatalf("GET /health: Server-Timing = %q, want none", got)
+
+	sr := newStreamRecorder()
+	h.ServeHTTP(sr, httptest.NewRequest(http.MethodGet, "/api/other", nil))
+	serverTimingMillis(t, sr.Header())
+	if !strings.Contains(sr.Body(), ": hi") {
+		t.Errorf("flush through the wrapper lost the body: %q", sr.Body())
 	}
 }
 
-func TestServerTimingOnFlushedAndImplicitResponses(t *testing.T) {
-	for name, inner := range map[string]http.HandlerFunc{
-		"write only": func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("x")) },
-		"flush only": func(w http.ResponseWriter, _ *http.Request) { w.(http.Flusher).Flush() },
-	} {
+func TestNewHandlerAddsServerTimingToAPIRoutesOnly(t *testing.T) {
+	handler, _ := NewHandler(nil, nil, nil, setupTestDB(t))
+
+	api := callAPI(handler, http.MethodGet, "/api/inventory", "")
+	if api.Code == http.StatusNotFound {
+		t.Fatalf("GET /api/inventory = 404, want a routed response")
+	}
+	serverTimingMillis(t, api.Header())
+
+	for _, path := range []string{"/api/events", "/health"} {
+		ctx, cancel := context.WithCancel(t.Context())
+		cancel()
 		rec := httptest.NewRecorder()
-		withServerTiming(inner).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/build", nil))
-		if rec.Header().Get("Server-Timing") == "" {
-			t.Errorf("%s: missing Server-Timing", name)
+		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil).WithContext(ctx))
+		if got := rec.Header().Get("Server-Timing"); got != "" {
+			t.Errorf("%s: Server-Timing = %q, want none", path, got)
 		}
 	}
 }
