@@ -48,7 +48,15 @@ describe('group goal usage pill', () => {
     expect(screen.getByText('at 12 oz / mo')).toBeInTheDocument();
   });
 
-  it.each([null, { perMonth: 0, unit: 'items' as const }])('still says usage is unknown for %j', (usage) => {
+  it.each([
+    [2.34, 'at 2.3 items / mo'],
+    [2.04, 'at 2 items / mo'],
+  ])('rounds a rate of %d to one decimal without a trailing .0', (perMonth, text) => {
+    renderPills(groupWith(null, { perMonth, unit: 'items' }));
+    expect(screen.getByText(text)).toBeInTheDocument();
+  });
+
+  it.each([null,{ perMonth: 0, unit: 'items' as const }])('still says usage is unknown for %j', (usage) => {
     renderPills(groupWith(null, usage));
     expect(screen.getByText(fill)).toBeInTheDocument();
   });
