@@ -35,7 +35,7 @@ function lintWithRealConfig(tree: keyof typeof treeRoots, sources: string[]): Li
     path.join(fixtureDirs[tree], `listKeyLint.scratch${index}.fixture.tsx`),
   );
   try {
-    sources.forEach((source, index) => writeFileSync(filePaths[index], source));
+    filePaths.forEach((filePath, index) => writeFileSync(filePath, sources[index] ?? ''));
     const run = spawnSync(
       process.execPath,
       [eslintCli, '--format', 'json', '--no-cache', ...filePaths],
