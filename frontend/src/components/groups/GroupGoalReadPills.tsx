@@ -1,7 +1,7 @@
 import type { Ref, ReactNode } from 'react';
 import type { ProductGroup } from '@stockbot/shared/types';
 import { formatDuration } from './seesaw';
-import { goalPillLabel, groupGoalCopy } from './groupGoalCopy';
+import { goalPillLabel, groupGoalCopy, usageRate } from './groupGoalCopy';
 import type { ResolvedGroupGoal } from './groupGoalModel';
 
 function PinIcon() {
@@ -71,20 +71,16 @@ export function GroupGoalReadPills({
     : `Keep on hand time, pinned, ${resolved.defaultMonths} months, household default`;
 
   let secondary: string = groupGoalCopy.fillOnceKnown;
-  if (usage && usage.perMonth > 0 && target) {
-    const goalUnit = target.unit ?? '';
-    if (
-      (target.kind === 'items' && usage.unit === 'items')
-      || (target.kind === 'months' && (usage.unit === 'oz' || usage.unit === 'fl oz'))
-      || (target.kind === 'amount' && usage.unit === goalUnit)
-    ) {
-      if (target.kind === 'months' || (target.kind === 'amount' && usage.unit === goalUnit)) {
-        const months = target.kind === 'months' ? target.value : target.value / usage.perMonth;
-        const est = formatDuration(months);
+  if (usage && usage.perMonth > 0) {
+    secondary = usageRate(usage.perMonth, usage.unit);
+    if (target) {
+      const goalUnit = target.unit ?? '';
+      if (target.kind === 'months' && (usage.unit === 'oz' || usage.unit === 'fl oz')) {
+        const est = formatDuration(target.value);
         if (est !== '') secondary = `≈ ${est}`;
-      }
-      if (target.kind === 'items') {
-        secondary = `at ${usage.perMonth} items / mo`;
+      } else if (target.kind === 'amount' && usage.unit === goalUnit) {
+        const est = formatDuration(target.value / usage.perMonth);
+        if (est !== '') secondary = `≈ ${est}`;
       }
     }
   }
