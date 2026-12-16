@@ -38,6 +38,18 @@ func TestServerTimingHeader(t *testing.T) {
 	}
 }
 
+func TestComposedHandlerStampsServerTimingOnAPIResponses(t *testing.T) {
+	composed, _ := buildComposedAndAPIHandlers(t, func(testEnv) {})
+	status, header, _ := doRequest(composed, registeredRequest{http.MethodGet, "/api/build", ""})
+	if got := header.Get("Server-Timing"); !regexp.MustCompile(`^app;dur=\d+\.\d$`).MatchString(got) {
+		t.Fatalf("GET /api/build (status %d): Server-Timing = %q, want app;dur=<ms>", status, got)
+	}
+	_, header, _ = doRequest(composed, registeredRequest{http.MethodGet, "/health", ""})
+	if got := header.Get("Server-Timing"); got != "" {
+		t.Fatalf("GET /health: Server-Timing = %q, want none", got)
+	}
+}
+
 func TestServerTimingOnFlushedAndImplicitResponses(t *testing.T) {
 	for name, inner := range map[string]http.HandlerFunc{
 		"write only": func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("x")) },
