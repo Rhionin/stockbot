@@ -2,7 +2,7 @@
 #   fly deploy --image ghcr.io/rhionin/pantry:<sha>
 # so there is no [build] section. Steps: docs/ops/fly-cutover.md.
 
-app = "stockbot"
+app = "stockbot-inventory"
 primary_region = "sjc"
 
 # One machine: the database is a single SQLite file on one volume.

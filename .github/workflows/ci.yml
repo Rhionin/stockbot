@@ -674,7 +674,8 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: .
-          platforms: linux/arm64
+          # amd64 for Fly.io machines, arm64 for the Pi; one manifest list per tag.
+          platforms: linux/amd64,linux/arm64
           push: true
           provenance: false
           cache-from: type=gha,scope=pantry

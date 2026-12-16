@@ -8,7 +8,7 @@ reviewed change to `target`.
 
 - `stockbot.rhionin.com`: a proxied CNAME. `target = "tunnel"` points it at
   `<tunnel_id>.cfargotunnel.com`; `target = "fly"` points it at
-  `stockbot.fly.dev`.
+  `stockbot-inventory.fly.dev`.
 - `_acme-challenge.stockbot.rhionin.com`: a CNAME to the value
   `fly certs add stockbot.rhionin.com` prints. With the proxy on, Fly needs it
   to issue the certificate. An empty `acme_challenge_target` creates no record.
@@ -45,7 +45,7 @@ mode below is a manual step.
 | `stockbot_record_id` | none | Id of the existing `stockbot` record (not secret). |
 | `acme_challenge_target` | `""` | Value from `fly certs add`; empty creates no challenge record. |
 | `acme_challenge_record_id` | `""` | Id of the existing challenge record; set once it exists. Needs `acme_challenge_target`. |
-| `fly_hostname` | `stockbot.fly.dev` | Fly hostname for `target = "fly"`. |
+| `fly_hostname` | `stockbot-inventory.fly.dev` | Fly hostname for `target = "fly"`. |
 | `zone_name` | `rhionin.com` | Zone to look up. |
 
 ## Cutover and rollback
