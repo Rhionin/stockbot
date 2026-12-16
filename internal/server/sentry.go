@@ -12,6 +12,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/Rhionin/stockbot/internal/app"
 	"github.com/Rhionin/stockbot/internal/buildinfo"
 	"github.com/Rhionin/stockbot/internal/clientmsg"
 	"github.com/Rhionin/stockbot/internal/diagnostic"
@@ -372,7 +373,8 @@ func parsePublicKeys(raw string) map[string]struct{} {
 // withPoolWait adds a db.pool.wait span to a traced request when a connection
 // pool made callers wait while it ran. database/sql counts the wait per pool,
 // not per request, so the span is the pool's wait over the request's lifetime;
-// with one slow neighbour it shows the shared queue the request sat in.
+// it is only added for pools this request ran a statement on, so routes that
+// never touch the database show none.
 func withPoolWait(pools map[string]*sql.DB, next http.Handler) http.Handler {
 	if next == nil || !sentryEnabled.Load() {
 		return next
@@ -383,6 +385,8 @@ func withPoolWait(pools map[string]*sql.DB, next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
+		ctx, usage := app.WithPoolUsage(r.Context())
+		r = r.WithContext(ctx)
 		before := make(map[string]sql.DBStats, len(pools))
 		for name, db := range pools {
 			if db != nil {
@@ -391,7 +395,7 @@ func withPoolWait(pools map[string]*sql.DB, next http.Handler) http.Handler {
 		}
 		defer func() {
 			for name, db := range pools {
-				if db == nil {
+				if db == nil || !usage.Used(name) {
 					continue
 				}
 				waited := db.Stats().WaitDuration - before[name].WaitDuration

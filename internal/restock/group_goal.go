@@ -74,9 +74,7 @@ func groupGoalStatuses(ctx context.Context, scope tenant.Scope, q Queryer, items
 	household := scope.HouseholdID()
 	rows, err := q.QueryContext(ctx, `
 		SELECT m.group_id, m.product_id, p.net_base_value, COALESCE(p.net_dimension, ''),
-		       (SELECT COUNT(*) FROM item_instances ii
-		         JOIN items i ON i.id = ii.item_id AND i.household_id = ii.household_id
-		         WHERE i.product_id = m.product_id AND i.household_id = ? AND ii.household_id = ? AND ii.removed_at IS NULL),
+		       COALESCE(live.n, 0),
 		       COALESCE((
 		         SELECT 1 FROM item_targets t
 		         JOIN items it ON it.id = t.item_id AND it.household_id = t.household_id
@@ -85,7 +83,14 @@ func groupGoalStatuses(ctx context.Context, scope tenant.Scope, q Queryer, items
 		       ), 0)
 		FROM product_group_members m
 		JOIN products p ON p.id = m.product_id
-		WHERE m.household_id = ?`, household, household, household, household, household)
+		LEFT JOIN (
+		  SELECT i2.product_id AS product_id, COUNT(*) AS n
+		  FROM item_instances ii
+		  JOIN items i2 ON i2.id = ii.item_id AND i2.household_id = ii.household_id
+		  WHERE ii.household_id = ? AND ii.removed_at IS NULL
+		  GROUP BY i2.product_id
+		) live ON live.product_id = m.product_id
+		WHERE m.household_id = ?`, household, household, household, household)
 	if err != nil {
 		return nil, fmt.Errorf("could not read group sizes: %w", err)
 	}
