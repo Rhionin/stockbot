@@ -86,6 +86,10 @@ export function clearLastKnown(): void {
 
 export function clearAllLastKnown(): void {
   removeWhere(() => true);
+  const store = storage();
+  if (store !== null) {
+    for (const key of Object.keys(store)) if (key.startsWith(PREF_PREFIX)) store.removeItem(key);
+  }
   bumpStamp();
 }
 
@@ -121,4 +125,25 @@ export function writeLastKnown(name: string, data: unknown, stamp: string): numb
     return null;
   }
   return savedAt;
+}
+
+// A small per-scope preference that, unlike page data, survives writes: the
+// scan queue's direction is itself changed by writes, and a stale guess is
+// corrected by the first server answer. Sign-out clears it with the rest.
+const PREF_PREFIX = 'stockbot:last-known-pref:';
+
+export function readLastKnownPref(name: string): string | null {
+  try {
+    return storage()?.getItem(`${PREF_PREFIX}${scope}:${name}`) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function writeLastKnownPref(name: string, value: string): void {
+  try {
+    storage()?.setItem(`${PREF_PREFIX}${scope}:${name}`, value);
+  } catch {
+    // Storage full or blocked: the next load just starts without a guess.
+  }
 }

@@ -12,6 +12,7 @@ export interface TabItem {
 
 export interface TabsProps {
   data: ReadonlyArray<TabItem>;
+  /** An empty string selects no tab, for a choice that is not known yet. */
   value: string;
   onChange: (value: string) => void;
   /** The active tab's underline; defaults to the primary color. */
@@ -36,7 +37,7 @@ export function Tabs({ data, value, onChange, color, grow = false, 'aria-label':
   const theme = useTheme();
   const host = useRef<ComponentRef<typeof View>>(null);
   const [hovered, setHovered] = useState<string | null>(null);
-  const current = data.some((tab) => tab.value === value) ? value : data[0]?.value;
+  const current = data.some((tab) => tab.value === value) ? value : value === '' ? undefined : data[0]?.value;
   const fontSize = theme.length('--stock-font-size-sm');
   const regular = String(theme.number('--stock-font-weight-regular'));
   const accent = theme.color(color ? `--stock-color-${color}-filled` : '--stock-primary-color-filled');
@@ -86,7 +87,7 @@ export function Tabs({ data, value, onChange, color, grow = false, 'aria-label':
             }}
             onHoverIn={() => setHovered(tab.value)}
             onHoverOut={() => setHovered((last) => (last === tab.value ? null : last))}
-            {...webProps({ tabIndex: active ? 0 : -1 })}
+            {...webProps({ tabIndex: active || (current === undefined && tab === data[0]) ? 0 : -1 })}
             {...focusRingProps({ ui: 'tab', value: tab.value, active: active ? '' : undefined })}
             style={[
               tabBase,
