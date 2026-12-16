@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { rmSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -29,10 +29,16 @@ type LintMessage = {
   fatal?: boolean;
 };
 
-/** Lints every source in one eslint process; returns messages in the same order as `sources`. */
+const placeholder = '/** Overwritten by listKeyLint.test.ts; restored to export {} after each lint. */\nexport {};\n';
+
+/**
+ * Lints every source in one eslint process; returns messages in the same order as `sources`.
+ * The fixture files are tracked and rewritten in place, never deleted: other tests walk these
+ * trees in parallel, and a file vanishing between their listing and read would fail them.
+ */
 function lintWithRealConfig(tree: keyof typeof treeRoots, sources: string[]): LintMessage[][] {
   const filePaths = sources.map((_, index) =>
-    path.join(fixtureDirs[tree], `listKeyLint.scratch${index}.fixture.tsx`),
+    path.join(fixtureDirs[tree], `listKeyLint.runtime${index}.fixture.tsx`),
   );
   try {
     filePaths.forEach((filePath, index) => writeFileSync(filePath, sources[index] ?? ''));
@@ -51,7 +57,7 @@ function lintWithRealConfig(tree: keyof typeof treeRoots, sources: string[]): Li
       return messages;
     });
   } finally {
-    for (const filePath of filePaths) rmSync(filePath, { force: true });
+    for (const filePath of filePaths) writeFileSync(filePath, placeholder);
   }
 }
 
