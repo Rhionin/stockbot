@@ -32,3 +32,14 @@ variable "acme_challenge_target" {
   description = "Value `fly certs add` prints for the _acme-challenge CNAME. Empty creates no record."
   type        = string
 }
+
+variable "acme_challenge_record_id" {
+  description = "Id of the existing _acme-challenge record, imported by the root config. Empty when it does not exist yet."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.acme_challenge_record_id == "" || var.acme_challenge_target != ""
+    error_message = "acme_challenge_record_id needs acme_challenge_target, because there is no challenge record to import it into."
+  }
+}

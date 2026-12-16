@@ -128,3 +128,30 @@ run "rollback_to_tunnel_leaves_other_records_unchanged" {
     error_message = "rollback may only change the stockbot record's content"
   }
 }
+
+run "challenge_record_id_without_target_is_rejected" {
+  command = plan
+
+  variables {
+    target                   = "fly"
+    acme_challenge_target    = ""
+    acme_challenge_record_id = "rec123"
+  }
+
+  expect_failures = [var.acme_challenge_record_id]
+}
+
+run "challenge_record_id_with_target_is_accepted" {
+  command = plan
+
+  variables {
+    target                   = "fly"
+    acme_challenge_target    = "chal.flydns.net"
+    acme_challenge_record_id = "rec123"
+  }
+
+  assert {
+    condition     = length(output.acme_challenge_records) == 1
+    error_message = "the challenge record must exist for its id to be imported"
+  }
+}

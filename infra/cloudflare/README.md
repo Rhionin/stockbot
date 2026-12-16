@@ -21,9 +21,10 @@ follow-up.
 
 The `stockbot` record already exists, so each run imports it with an `import`
 block (zone id from the zone lookup, record id from `stockbot_record_id`) and
-then plans and applies. With no state backend there are no extra credentials to
-hold, and the config only ever manages these records, so losing state costs
-nothing: the next run imports again.
+then plans and applies. The challenge record is imported the same way once you
+set `acme_challenge_record_id`. With no state backend there are no extra
+credentials to hold, and the config only ever manages these records, so losing
+state costs nothing as long as both ids are set: the next run imports again.
 
 ## API token
 
@@ -43,6 +44,7 @@ mode below is a manual step.
 | `tunnel_id` | none | Tunnel id (not secret). |
 | `stockbot_record_id` | none | Id of the existing `stockbot` record (not secret). |
 | `acme_challenge_target` | `""` | Value from `fly certs add`; empty creates no challenge record. |
+| `acme_challenge_record_id` | `""` | Id of the existing challenge record; set once it exists. Needs `acme_challenge_target`. |
 | `fly_hostname` | `stockbot.fly.dev` | Fly hostname for `target = "fly"`. |
 | `zone_name` | `rhionin.com` | Zone to look up. |
 
@@ -50,7 +52,10 @@ mode below is a manual step.
 
 1. Run `fly certs add stockbot.rhionin.com` and set `acme_challenge_target` to
    the CNAME value it prints. Apply with `target = "tunnel"` so the challenge
-   record exists before the flip.
+   record exists before the flip. Then record the challenge record's id (the
+   dashboard, or `GET /zones/:id/dns_records?name=_acme-challenge.stockbot.rhionin.com`)
+   and set `acme_challenge_record_id`, so later runs import it instead of
+   trying to create it again.
 2. Set the Cloudflare SSL/TLS mode to **Full (strict)** in the dashboard. Fly
    serves a valid certificate, so strict works once it is issued; the token
    cannot change this. Check the current mode first; if it is already Full
@@ -63,7 +68,8 @@ mode below is a manual step.
 
 `scripts/infra-check.sh` runs `tofu fmt -check`, `tofu validate` and
 `tofu test` (a mocked Cloudflare provider, no credentials) for the module in
-`modules/dns`. The import block sits in the root config because the mock
-provider cannot import. `scripts/ci_areas.py` defines an `infra` area for it, but no CI job runs
-the script yet, so these tests do not gate merges today. The workflow job
-comes in a later PR, along with plan and apply.
+`modules/dns`. The import blocks sit in the root config because the mock
+provider cannot import; `tofu validate` covers the root. `scripts/ci_areas.py`
+defines an `infra` area for it, but no CI job runs the script yet, so these
+tests do not gate merges today. The workflow job comes in a later PR, along
+with plan and apply.

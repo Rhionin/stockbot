@@ -30,3 +30,9 @@ variable "acme_challenge_target" {
   type        = string
   default     = ""
 }
+
+variable "acme_challenge_record_id" {
+  description = "Id of the existing _acme-challenge record. Set it once the record exists so each run imports it instead of creating it again."
+  type        = string
+  default     = ""
+}
