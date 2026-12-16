@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -69,5 +70,25 @@ func TestServerTimingSkipsStreamTunnelAndPages(t *testing.T) {
 	serverTimingMillis(t, sr.Header())
 	if !strings.Contains(sr.Body(), ": hi") {
 		t.Errorf("flush through the wrapper lost the body: %q", sr.Body())
+	}
+}
+
+func TestNewHandlerAddsServerTimingToAPIRoutesOnly(t *testing.T) {
+	handler, _ := NewHandler(nil, nil, nil, setupTestDB(t))
+
+	api := callAPI(handler, http.MethodGet, "/api/inventory", "")
+	if api.Code == http.StatusNotFound {
+		t.Fatalf("GET /api/inventory = 404, want a routed response")
+	}
+	serverTimingMillis(t, api.Header())
+
+	for _, path := range []string{"/api/events", "/health"} {
+		ctx, cancel := context.WithCancel(t.Context())
+		cancel()
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil).WithContext(ctx))
+		if got := rec.Header().Get("Server-Timing"); got != "" {
+			t.Errorf("%s: Server-Timing = %q, want none", path, got)
+		}
 	}
 }
