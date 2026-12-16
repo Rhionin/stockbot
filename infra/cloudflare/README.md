@@ -76,15 +76,15 @@ the script when a pull request touches the `infra` area of `scripts/ci_areas.py`
 
 ## Plan and apply in GitHub Actions
 
-- **Pull requests** that touch this folder also run `DNS plan (tunnel)` and
-  `DNS plan (fly)` (job `infra-plan` in `ci.yml`): `tofu plan` only, never
-  apply. Fork pull requests get no plan, because the plan reads Cloudflare with
-  the token. A plan with no token or ids set is skipped with a notice.
+- **Pull requests** get no plan. A pull request runs its branch's own workflow
+  file, so any branch could read a token handed to it. The `infra` job's
+  `tofu test` and validate need no token.
 - **Apply** is the `DNS apply` workflow (`infra-apply.yml`), started by hand
-  from master with `target` = `tunnel` or `fly`. It plans, then applies that
-  saved plan.
-- Both read the secret `CLOUDFLARE_DNS_API_TOKEN` (as `CLOUDFLARE_API_TOKEN`,
-  in the plan or apply step only) and these repo **variables** (not secrets):
+  from master with `target` = `tunnel` or `fly`. It always plans and shows the
+  plan in the run summary; it applies that saved plan only when `apply` is
+  ticked. Run it unticked first to review the change.
+- It reads the secret `CLOUDFLARE_DNS_API_TOKEN` (as `CLOUDFLARE_API_TOKEN`,
+  in the plan-and-apply step only) and these repo **variables** (not secrets):
   `CLOUDFLARE_TUNNEL_ID`, `CLOUDFLARE_STOCKBOT_RECORD_ID`, and optionally
   `CLOUDFLARE_ACME_CHALLENGE_TARGET` and `CLOUDFLARE_ACME_CHALLENGE_RECORD_ID`.
 - `Fly and Cloudflare preflight` (`fly-cloudflare-preflight.yml`) checks that

@@ -208,13 +208,6 @@ class FlyRollbackWorkflowTest(unittest.TestCase):
 class DnsWorkflowTest(unittest.TestCase):
     ci = load("ci.yml")
     apply = load("infra-apply.yml")
-    plan = ci["jobs"]["infra-plan"]
-    base_pr = {
-        "github__event_name": "pull_request",
-        "github__repository": "Rhionin/stockbot",
-        "github__event__pull_request__head__repo__full_name": "Rhionin/stockbot",
-        "needs__changes__outputs__infra": "true",
-    }
 
     def test_apply_has_no_pull_request_trigger_and_is_manual_only(self) -> None:
         self.assertEqual(triggers(self.apply), {"workflow_dispatch"})
@@ -251,27 +244,20 @@ class DnsWorkflowTest(unittest.TestCase):
         for job_id, job in self.ci["jobs"].items():
             self.assertNotRegex(run_text(job), r"tofu\s+apply|terraform\s+apply", job_id)
 
-    def test_plan_runs_only_for_pull_requests_that_touch_infra(self) -> None:
-        self.assertTrue(evaluate(self.plan["if"], **self.base_pr))
-        self.assertFalse(evaluate(self.plan["if"], **{**self.base_pr, "needs__changes__outputs__infra": "false"}))
-        for event in ("push", "workflow_dispatch"):
-            self.assertFalse(evaluate(self.plan["if"], **{**self.base_pr, "github__event_name": event}), event)
+    def test_no_ci_job_receives_the_dns_token(self) -> None:
+        # Pull request runs use the branch's own workflow file, so a token there
+        # could be read by any same-repo branch. Plans run from master only.
+        self.assertEqual(secret_sites(self.ci, CF_SECRET), set())
 
-    def test_plan_never_runs_for_a_fork_so_the_token_never_reaches_one(self) -> None:
-        fork = {**self.base_pr, "github__event__pull_request__head__repo__full_name": "someone/stockbot"}
-        self.assertFalse(evaluate(self.plan["if"], **fork))
-
-    def test_plan_gets_the_token_only_in_the_plan_step_and_plans_both_targets(self) -> None:
-        self.assertEqual(
-            secret_sites(self.ci, CF_SECRET),
-            {("infra-plan", "Plan", "env.CLOUDFLARE_API_TOKEN"),
-             ("infra-plan", "Check plan inputs", "env.HAS_TOKEN")},
-        )
-        # The inputs step only compares the secret to '' and never holds its value.
-        has_token = step_named(self.plan, "Check plan inputs")["env"]["HAS_TOKEN"]
-        self.assertEqual(has_token, "${{ secrets.%s != '' }}" % CF_SECRET)
-        self.assertEqual(self.plan["strategy"]["matrix"]["target"], ["tunnel", "fly"])
-        self.assertIn("tofu plan", step_named(self.plan, "Plan")["run"])
+    def test_apply_plans_only_unless_apply_is_ticked(self) -> None:
+        inputs = self.apply.get("on", self.apply.get(True))["workflow_dispatch"]["inputs"]
+        self.assertEqual(inputs["apply"]["type"], "boolean")
+        self.assertIs(inputs["apply"]["default"], False)
+        self.assertEqual(self.apply["jobs"]["apply"]["env"]["APPLY"], "${{ inputs.apply }}")
+        script = step_named(self.apply["jobs"]["apply"], "Plan and apply")["run"]
+        guard = script.index('if [ "$APPLY" != "true" ]')
+        self.assertLess(script.index("tofu plan"), guard)
+        self.assertLess(guard, script.index("tofu apply"))
 
     def test_infra_checks_run_the_repo_script_for_the_infra_area_only(self) -> None:
         job = self.ci["jobs"]["infra"]
@@ -309,11 +295,11 @@ class LeastPrivilegeTest(unittest.TestCase):
                 self.assertEqual(job["permissions"], {"contents": "read"}, f"{name}:{job_id}")
 
     def test_new_ci_jobs_grant_only_contents_read(self) -> None:
-        for job_id in ("fly-deploy", "infra", "infra-plan"):
+        for job_id in ("fly-deploy", "infra"):
             self.assertEqual(load("ci.yml")["jobs"][job_id]["permissions"], {"contents": "read"}, job_id)
 
     def test_new_jobs_use_no_third_party_action_and_no_unpinned_download(self) -> None:
-        jobs = [load("ci.yml")["jobs"][j] for j in ("fly-deploy", "infra", "infra-plan")]
+        jobs = [load("ci.yml")["jobs"][j] for j in ("fly-deploy", "infra")]
         jobs += [job for name in self.NEW for job in load(name)["jobs"].values()]
         for job in jobs:
             for step in job["steps"]:
