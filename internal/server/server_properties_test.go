@@ -601,6 +601,7 @@ func TestMountingWebUIPerturbsNoRoute(t *testing.T) {
 			"Referrer-Policy",
 			"X-Content-Type-Options",
 			"X-Frame-Options",
+			"Server-Timing",
 		} {
 			composedHeader.Del(name)
 			apiHeader.Del(name)

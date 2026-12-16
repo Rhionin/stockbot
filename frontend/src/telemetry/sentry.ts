@@ -71,6 +71,54 @@ function scrubRecord(data: Record<string, unknown> | undefined): void {
   }
 }
 
+function resourceEntries(): PerformanceResourceTiming[] {
+  if (typeof performance.getEntriesByType !== 'function') return [];
+  return performance.getEntriesByType('resource') as PerformanceResourceTiming[];
+}
+
+function spanUrl(data: Record<string, unknown> | undefined): string | undefined {
+  const raw = data?.['url'] ?? data?.['http.url'] ?? data?.['url.full'];
+  return typeof raw === 'string' ? raw : undefined;
+}
+
+// addServerTiming sets server.app_ms (the server's Server-Timing app entry)
+// and net.outside_app_ms (time between sending the request and the first
+// response byte that the app does not account for) on /api/ http.client
+// spans. Spans with no matching resource entry are left alone.
+export function addServerTiming(event: TransactionEvent, entries: PerformanceResourceTiming[] = resourceEntries()): void {
+  if (entries.length === 0) return;
+  for (const span of event.spans ?? []) {
+    if (span.op !== 'http.client') continue;
+    const data = span.data;
+    const raw = spanUrl(data);
+    if (raw === undefined) continue;
+    let absolute: string;
+    try {
+      absolute = new URL(raw, window.location.origin).href;
+    } catch {
+      continue;
+    }
+    if (!new URL(absolute).pathname.startsWith('/api/')) continue;
+    const spanStartMs = span.start_timestamp * 1000;
+    const origin = performance.timeOrigin;
+    let best: PerformanceResourceTiming | undefined;
+    let bestGap = Infinity;
+    for (const entry of entries) {
+      if (entry.name !== absolute) continue;
+      const gap = Math.abs(origin + entry.startTime - spanStartMs);
+      if (gap < bestGap) {
+        best = entry;
+        bestGap = gap;
+      }
+    }
+    const app = best?.serverTiming.find((t) => t.name === 'app');
+    if (best === undefined || app === undefined) continue;
+    if (best.requestStart <= 0 || best.responseStart < best.requestStart) continue;
+    span.data['server.app_ms'] = app.duration;
+    span.data['net.outside_app_ms'] = best.responseStart - best.requestStart - app.duration;
+  }
+}
+
 export function scrubTransaction<E extends Event>(event: E): E {
   delete event.user;
   delete event.request;
@@ -127,7 +175,10 @@ export function startBrowserSentry(config: BrowserSentryConfig | null, options: 
     initialScope: { tags: { client: clientTag() } },
     beforeSend: (_event: Event, _hint: EventHint) => null,
     // eslint-disable-next-line @typescript-eslint/no-deprecated -- the tunnel forwards transactions, not streamed spans, so the lifecycle is 'static' and this is the hook that runs
-    beforeSendTransaction: (event: TransactionEvent) => scrubTransaction(event),
+    beforeSendTransaction: (event: TransactionEvent) => {
+      addServerTiming(event);
+      return scrubTransaction(event);
+    },
     beforeBreadcrumb: scrubBreadcrumb,
     ...(options.transport === undefined ? {} : { transport: options.transport }),
   });
