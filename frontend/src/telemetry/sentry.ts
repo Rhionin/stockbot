@@ -8,6 +8,7 @@ import type { Event, EventHint, Breadcrumb, TransactionEvent } from '@sentry/cor
 import { useEffect } from 'react';
 import { createRoutesFromChildren, matchRoutes, useLocation, useNavigationType } from 'react-router-dom';
 import { shellInfo } from '../native/shell';
+import { annotateServerTiming } from './serverTiming';
 
 export interface BrowserSentryConfig {
   dsn: string;
@@ -123,6 +124,7 @@ export function startBrowserSentry(config: BrowserSentryConfig | null, options: 
         createRoutesFromChildren,
         matchRoutes,
         enableHTTPTimings: true,
+        onRequestSpanEnd: (span) => { annotateServerTiming(span); },
       }),
     ],
     initialScope: { tags: { client: clientTag() } },
