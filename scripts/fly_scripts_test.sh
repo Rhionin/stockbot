@@ -23,8 +23,8 @@ cat > "$bin/flyctl" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$FAKE_LOG/flyctl.log"
 case "$1" in
-  apps) exit "${FLY_APPS_EXIT:-0}" ;;
-  orgs) exit "${FLY_ORGS_EXIT:-0}" ;;
+  apps) [ "${FLY_APPS_EXIT:-0}" = 0 ] || echo "Error: unauthorized for ${FLY_API_TOKEN}" >&2; exit "${FLY_APPS_EXIT:-0}" ;;
+  orgs) [ "${FLY_ORGS_EXIT:-0}" = 0 ] || echo "Error: orgs refused" >&2; exit "${FLY_ORGS_EXIT:-0}" ;;
   deploy) exit "${FLY_DEPLOY_EXIT:-0}" ;;
 esac
 EOF
@@ -206,6 +206,11 @@ CLOUDFLARE_DNS_API_TOKEN='' expect_fail empty-cloudflare-secret 'CLOUDFLARE_DNS_
 FLY_API_TOKEN='' CLOUDFLARE_DNS_API_TOKEN='' expect_fail both-empty 'FLY_API_TOKEN is empty'
 
 FLY_APPS_EXIT=1 FLY_ORGS_EXIT=1 expect_fail fly-rejects-token 'FLY_API_TOKEN was rejected'
+new_log pf-fly-detail
+out=$(FLY_APPS_EXIT=1 FLY_ORGS_EXIT=1 CF_DNS="{\"success\":true,\"result\":[{\"id\":\"${record_id}\",\"type\":\"CNAME\",\"name\":\"stockbot.rhionin.com\",\"content\":\"x.cfargotunnel.com\"}]}" preflight) && fail "preflight fly-detail: passed with a refused Fly token"
+grep -q 'Error: unauthorized for \[token\]' <<<"$out" || fail "preflight fly-detail: flyctl's error is not shown, scrubbed: $out"
+grep -q 'Error: orgs refused' <<<"$out" || fail "preflight fly-detail: the orgs error is not shown: $out"
+grep -qxF "CLOUDFLARE_STOCKBOT_RECORD_ID=${record_id}" <<<"$out" || fail "preflight fly-detail: a Fly failure hid the record id: $out"
 CF_VERIFY='{"success":true,"result":{"status":"disabled"}}' expect_fail inactive-token 'not an active token'
 CF_VERIFY='{"success":false,"errors":[{"message":"Invalid API Token"}]}' expect_fail rejected-token 'Invalid API Token'
 CF_EXPECT_TOKEN=some-other-token expect_fail token-not-sent 'not an active token'
