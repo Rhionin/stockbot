@@ -69,7 +69,23 @@ mode below is a manual step.
 `scripts/infra-check.sh` runs `tofu fmt -check`, `tofu validate` and
 `tofu test` (a mocked Cloudflare provider, no credentials) for the module in
 `modules/dns`. The import blocks sit in the root config because the mock
-provider cannot import; `tofu validate` covers the root. `scripts/ci_areas.py`
-defines an `infra` area for it, but no CI job runs the script yet, so these
-tests do not gate merges today. The workflow job comes in a later PR, along
-with plan and apply.
+provider cannot import; `tofu validate` covers the root. CI's `infra` job runs
+the script when a pull request touches the `infra` area of `scripts/ci_areas.py`
+(and on every master push), with OpenTofu installed by
+`scripts/install-ci-tool.sh` at a version pinned by checksum.
+
+## Plan and apply in GitHub Actions
+
+- **Pull requests** get no plan. A pull request runs its branch's own workflow
+  file, so any branch could read a token handed to it. The `infra` job's
+  `tofu test` and validate need no token.
+- **Apply** is the `DNS apply` workflow (`infra-apply.yml`), started by hand
+  from master with `target` = `tunnel` or `fly`. It always plans and shows the
+  plan in the run summary; it applies that saved plan only when `apply` is
+  ticked. Run it unticked first to review the change.
+- It reads the secret `CLOUDFLARE_DNS_API_TOKEN` (as `CLOUDFLARE_API_TOKEN`,
+  in the plan-and-apply step only) and these repo **variables** (not secrets):
+  `CLOUDFLARE_TUNNEL_ID`, `CLOUDFLARE_STOCKBOT_RECORD_ID`, and optionally
+  `CLOUDFLARE_ACME_CHALLENGE_TARGET` and `CLOUDFLARE_ACME_CHALLENGE_RECORD_ID`.
+- `Fly and Cloudflare preflight` (`fly-cloudflare-preflight.yml`) checks that
+  both tokens work before any of this.

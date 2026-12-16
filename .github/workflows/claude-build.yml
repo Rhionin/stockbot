@@ -51,6 +51,8 @@ jobs:
       cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    outputs:
+      creds: ${{ steps.creds.outputs.ok }}
     # Claude commits, pushes, opens PRs and labels with the Claude GitHub App
     # token, so its pushes start CI and its labels start the reviewer.
     # GITHUB_TOKEN stays read-only.
@@ -137,8 +139,50 @@ jobs:
 
             Build mode, new PR: `gh pr create --base master --head <branch> --title ... --body ...`. Body: what changed, tests, "Closes #N" when the PR finishes the issue ("Part of #N" otherwise), a "Not covered by automation" line only if something truly cannot be tested automatically (no checklist for the owner), "Wording for CJ" listing new user-visible strings, ending with a blank line and `🤖 Generated with [Claude Code](https://claude.com/claude-code)`. Remove `foreman:building` from the issue and comment `**[builder]** Opened #<pr>.` on it.
 
-            Then wait for CI with `wait-for-checks.sh <pr>`, not `gh pr checks --watch` (that reprints every check on each refresh). Run it in the foreground and wait for it to return; never start a command in the background and end your turn, because the run ends with your turn. It prints one summary and, for each failing check, a `gh run view <id> --log-failed | tail -n 150` command; read only those tails, and fix failures you caused. When CI is green, hand off to the reviewer: remove `foreman:building` and, if present, `foreman:review` from the PR in one `gh pr edit`, then add `foreman:review` in a separate `gh pr edit` (the label must be newly added to start the reviewer), and comment `**[builder]** Ready for review.`
+            Then wait for CI with `wait-for-checks.sh <pr>`, not `gh pr checks --watch` (that reprints every check on each refresh). Run it in the foreground and wait for it to return; never start a command in the background and end your turn, because the run ends with your turn. It prints one summary and, for each failing check, a `gh run view <id> --log-failed | tail -n 150` command; read only those tails, and fix failures you caused. Never push an empty commit or any commit made only to restart CI; a failure you didn't cause goes in your `[builder]` comment with the test's name. When CI is green, hand off to the reviewer: remove `foreman:building` and, if present, `foreman:review` from the PR in one `gh pr edit`, then add `foreman:review` in a separate `gh pr edit` (the label must be newly added to start the reviewer), and comment `**[builder]** Ready for review.`
 
             If a design decision blocks you, stop, comment the options on the issue, and label it `foreman:blocked` (removing `foreman:building`). End with a short summary.
 
             Every run must end with exactly one comment starting `**[builder]**` (on the PR if there is one, else on the issue) whose first line is `Ready for review.`, `Blocked: <reason>.` or `Stopped: <reason>.`. Post it even when you stop early, run out of turns or a command fails; this run's output is hidden, so that comment is the only record of what happened. Before a `Stopped` or `Blocked` comment, commit and push any useful work in progress to your branch so the next run can continue it.
+
+  # Safety net for a run that ends (out of turns, a crash) with a PR but no
+  # hand-off: label it foreman:review when CI is green or foreman:changes when
+  # it is red, dispatch the next agent and post the [builder] comment. The
+  # agent job above keeps a read-only token; this job holds the write
+  # permissions and runs only scripts from master, never PR code. Labels added
+  # with GITHUB_TOKEN start no workflow, so the script dispatches it by hand,
+  # as the janitor does. The hourly janitor stays as the backstop when CI is
+  # still running after the wait.
+  handoff:
+    name: Builder hand-off
+    needs: build
+    if: always() && needs.build.outputs.creds == 'true'
+    concurrency:
+      group: claude-handoff-${{ github.event.issue.number || github.event.pull_request.number || inputs.number }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      actions: write
+      checks: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          # On a pull_request event the default ref is the PR's merge commit.
+          ref: master
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Hand off a PR the builder left without a foreman label
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HANDOFF_NUMBER: ${{ github.event.issue.number || github.event.pull_request.number || inputs.number }}
+          HANDOFF_MODE: ${{ inputs.mode || (github.event_name == 'issues' && 'build') || 'fix' }}
+          # This job and the agent's own check are not CI.
+          HANDOFF_IGNORE: Builder,Builder hand-off
+        run: python3 scripts/foreman_janitor.py

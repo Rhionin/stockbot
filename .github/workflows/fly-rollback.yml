@@ -1,0 +1,56 @@
+name: Fly rollback
+
+# Redeploys an image that is already in the registry to Fly.io: "Run workflow"
+# with the full commit sha of the image to run (the tag of
+# ghcr.io/rhionin/pantry:<sha>, the same sha the Release workflow deployed).
+# Manual only, from master, and inert until the repo variable FLY_DEPLOY_ENABLED
+# is "true", like the deploy job in ci.yml. Cutting DNS back to the Pi is
+# infra-apply.yml with target tunnel; see docs/ops/fly-cutover.md.
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Full 40-character commit sha of the image to run (lowercase hex)
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  rollback:
+    name: Roll back Fly.io
+    if: >-
+      github.repository == 'Rhionin/stockbot' &&
+      github.ref == 'refs/heads/master' &&
+      vars.FLY_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    # Shares the queue with the deploy job in ci.yml so the two never overlap.
+    concurrency:
+      group: fly-deploy
+      cancel-in-progress: false
+    steps:
+      - name: Check the sha
+        env:
+          SHA: ${{ inputs.sha }}
+        run: |
+          if ! [[ "$SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::sha must be the full 40-character lowercase hex commit sha of a published image."
+            exit 1
+          fi
+
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install flyctl
+        run: bash scripts/install-ci-tool.sh flyctl
+
+      - name: Deploy the image to Fly.io
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+          SHA: ${{ inputs.sha }}
+        run: bash scripts/fly-deploy.sh "$SHA"

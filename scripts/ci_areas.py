@@ -12,6 +12,9 @@ docs/design/api-contract.md and firmware vectors; Vitest reads a firmware
 source file), so add an exclusion only after searching the area's tests for
 reads of that path, and re-include the exceptions after it.
 
+fly.toml is read only by the Go hosting test (internal/server/hosting_test.go), so
+go keeps it and the other lists that start from "**" exclude it.
+
 firmware, watch_worker and infra are self-contained trees and list what they read.
 The firmware list is firmware-rust.yml's own pull_request paths, which
 check_workflow_path_filters.py keeps in step with the fixtures its tests read.
@@ -76,6 +79,7 @@ STATIC_AREAS: dict[str, list[str]] = {
     "frontend": [
         "**",
         "!infra/**",
+        "!fly.toml",
         "!**/*.go",
         "!go.mod",
         "!go.sum",
@@ -98,6 +102,7 @@ STATIC_AREAS: dict[str, list[str]] = {
     "e2e": [
         "**",
         "!infra/**",
+        "!fly.toml",
         "!docs/**",
         "!deploy/**",
         "!scripts/**",
@@ -122,6 +127,7 @@ STATIC_AREAS: dict[str, list[str]] = {
     "deploy_tests": [
         "**",
         "!infra/**",
+        "!fly.toml",
         "!docs/**",
         "!frontend/**",
         "!shared/**",
@@ -137,6 +143,7 @@ STATIC_AREAS: dict[str, list[str]] = {
     "docker": [
         "**",
         "!infra/**",
+        "!fly.toml",
         "!docs/**",
         "!firmware/**",
         "!scripts/**",
@@ -160,8 +167,9 @@ STATIC_AREAS: dict[str, list[str]] = {
         *AGENT_CONFIG,
     ],
     "watch_worker": ["deploy/watch-worker/**", "frontend/.nvmrc"],
-    # OpenTofu config for Cloudflare DNS; nothing else reads infra/.
-    "infra": ["infra/**", "scripts/infra-check.sh"],
+    # OpenTofu config for Cloudflare DNS; nothing else reads infra/. The install
+    # script is how the infra jobs get a pinned tofu.
+    "infra": ["infra/**", "scripts/infra-check.sh", "scripts/install-ci-tool.sh"],
 }
 
 

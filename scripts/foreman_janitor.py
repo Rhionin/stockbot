@@ -15,6 +15,7 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -48,6 +49,21 @@ HANDOFF_COMMENT = "{prefix} Re-dispatched the {role}: its hand-off didn't start 
 ORPHAN_REVIEW_COMMENT = f"{COMMENT_PREFIX} Handed to review (builder ended without a hand-off)."
 ORPHAN_CHANGES_COMMENT = f"{COMMENT_PREFIX} CI is red and the builder ended without a hand-off; sent to the fixer."
 GAVE_UP_COMMENT = f"{COMMENT_PREFIX} Re-dispatched twice in 24 hours without progress; needs a person."
+# The builder workflow's own end-of-run step posts as the builder would, and
+# marks its comments so a later run can count them.
+BUILDER_PREFIX = "**[builder]**"
+WORKFLOW_HANDOFF_MARK = "(hand-off by the workflow)"
+BUILDER_READY_COMMENT = (
+    f"{BUILDER_PREFIX} Ready for review. The run ended without handing off and CI is green, "
+    f"so it was labelled foreman:review {WORKFLOW_HANDOFF_MARK}."
+)
+BUILDER_RED_COMMENT = (
+    f"{BUILDER_PREFIX} Stopped: the run ended without handing off and CI is red, "
+    f"so it was labelled foreman:changes for the fixer {WORKFLOW_HANDOFF_MARK}."
+)
+# How long the end-of-run step waits for the rest of CI to settle.
+HANDOFF_CI_WAIT = dt.timedelta(minutes=30)
+HANDOFF_POLL = dt.timedelta(seconds=30)
 
 
 def parse_time(value):
@@ -167,8 +183,13 @@ def builder_issue(head_ref):
     return int(m.group(1)) if m else None
 
 
-def ci_state(check_runs):
-    """Reduce a head commit's check runs to "success", "failure" or "pending"."""
+def ci_state(check_runs, ignore=()):
+    """Reduce a head commit's check runs to "success", "failure" or "pending".
+
+    Runs named in ignore (the builder's own job) are left out, since they are
+    still running or red because of the very run that is asking.
+    """
+    check_runs = [c for c in check_runs if c.get("name") not in ignore]
     if not check_runs:
         return "pending"
     if any(c.get("status") != "completed" for c in check_runs):
@@ -209,13 +230,74 @@ def orphan_rule(item, build_runs, now):
     if retries_in_window(item, now) >= MAX_JANITOR_COMMENTS:
         return {"action": "block", "label": None, "reason": "re-dispatched twice in 24 hours",
                 "comment": GAVE_UP_COMMENT}, None
+    return ci_handoff(item["number"], state, ORPHAN_REVIEW_COMMENT, ORPHAN_CHANGES_COMMENT), None
+
+
+def ci_handoff(number, state, review_comment, changes_comment):
+    """The label, dispatch and comment that hand a PR on once CI has settled."""
     if state == "success":
-        return {"action": "label", "label": "foreman:review", "comment": ORPHAN_REVIEW_COMMENT,
-                "workflow": REVIEW_WORKFLOW, "inputs": {"pr": str(item["number"])},
-                "reason": "green CI and no hand-off"}, None
-    return {"action": "label", "label": "foreman:changes", "comment": ORPHAN_CHANGES_COMMENT,
-            "workflow": BUILD_WORKFLOW, "inputs": {"number": str(item["number"]), "mode": "fix"},
-            "reason": "red CI and no hand-off"}, None
+        return {"action": "label", "label": "foreman:review", "comment": review_comment,
+                "workflow": REVIEW_WORKFLOW, "inputs": {"pr": str(number)},
+                "reason": "green CI and no hand-off"}
+    return {"action": "label", "label": "foreman:changes", "comment": changes_comment,
+            "workflow": BUILD_WORKFLOW, "inputs": {"number": str(number), "mode": "fix"},
+            "reason": "red CI and no hand-off"}
+
+
+def handoff_decision(pr, state, handoff_times, now):
+    """What the builder's end-of-run step does for the PR its run left behind."""
+    number = pr["number"]
+    labels = [lb["name"] for lb in pr.get("labels", [])]
+    if (pr.get("user") or {}).get("login") != BUILDER_PR_AUTHOR:
+        return {"number": number, "action": "skip", "reason": "not a builder PR"}
+    if pr.get("draft"):
+        return {"number": number, "action": "skip", "reason": "draft PR"}
+    if any(name.startswith("foreman:") for name in labels):
+        return {"number": number, "action": "skip", "reason": "the builder already handed off"}
+    if state == "pending":
+        return {"number": number, "action": "skip",
+                "reason": "CI is still running; the hourly janitor hands it off when it settles"}
+    if sum(1 for t in handoff_times if now - t < RETRY_WINDOW) >= MAX_JANITOR_COMMENTS:
+        return {"number": number, "action": "block", "label": None,
+                "reason": "handed off twice in 24 hours", "comment": GAVE_UP_COMMENT}
+    return {"number": number, **ci_handoff(number, state, BUILDER_READY_COMMENT, BUILDER_RED_COMMENT)}
+
+
+def find_handoff_pr(client, number, mode):
+    """The open PR a builder run for this issue (build) or PR (fix) worked on."""
+    if mode == "fix":
+        pr = client.pull(number)
+    else:
+        mine = [p for p in client.open_pulls() if builder_issue((p.get("head") or {}).get("ref")) == number]
+        pr = max(mine, key=lambda p: p["number"], default=None)
+    if not pr or pr.get("state", "open") != "open":
+        return None
+    return pr
+
+
+def handoff(client, number, mode, ignore, dry_run, now, sleep=time.sleep, wait=HANDOFF_CI_WAIT,
+            poll=HANDOFF_POLL):
+    """End-of-run step for the builder: label a PR it left without a foreman label."""
+    pr = find_handoff_pr(client, number, mode)
+    if pr is None:
+        print(f"#{number}: no open builder PR to hand off")
+        return
+    labels = [lb["name"] for lb in pr.get("labels", [])]
+    if any(name.startswith("foreman:") for name in labels):
+        print(f"#{pr['number']}: skip (the builder already handed off)")
+        return
+    waited = dt.timedelta()
+    state = ci_state(client.check_runs(pr["head"]["sha"]), ignore)
+    while state == "pending" and waited < wait:
+        sleep(poll.total_seconds())
+        waited += poll
+        state = ci_state(client.check_runs(pr["head"]["sha"]), ignore)
+    comments = client.comments(pr["number"], now - RETRY_WINDOW)
+    times = [
+        parse_time(c["created_at"]) for c in comments
+        if c.get("user", {}).get("login") == BOT_LOGIN and WORKFLOW_HANDOFF_MARK in c.get("body", "")
+    ]
+    apply_decisions([handoff_decision(pr, state, times, now)], client, dry_run)
 
 
 def plan(items, build_runs, review_runs, now):
@@ -453,6 +535,10 @@ def main(env=None, client=None, now=None):
     now = now or dt.datetime.now(dt.timezone.utc)
     client = client or JanitorClient(env["REPO"], env["GH_TOKEN"])
     try:
+        if env.get("HANDOFF_NUMBER"):
+            ignore = [n.strip() for n in env.get("HANDOFF_IGNORE", "").split(",") if n.strip()]
+            handoff(client, int(env["HANDOFF_NUMBER"]), env.get("HANDOFF_MODE", "build"), ignore, dry_run, now)
+            return 0
         items = gather_items(client, now) + gather_orphans(client, now)
         build_runs = client.workflow_runs(BUILD_WORKFLOW)
         review_runs = client.workflow_runs(REVIEW_WORKFLOW)

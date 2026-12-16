@@ -60,7 +60,7 @@ It also catches builder PRs that fell out of the loop. An open, non-draft PR fro
 - red: it labels it `foreman:changes` and dispatches the fixer (counted against the 3-builder cap);
 - still running (or no checks yet): it leaves the PR alone until the next run.
 
-These comments count toward the two-dispatches-in-24-hours limit below. The builder workflow itself has no post-step for this; the janitor is the only backstop.
+The builder workflow runs the same rule itself the moment its agent job ends (the `Builder hand-off` job in `claude-build.yml`, which runs even when the agent failed or ran out of turns): for the PR that run worked on, if it carries no `foreman:` label, it waits up to 30 minutes for CI to settle (ignoring the `Builder` and `Builder hand-off` checks), then labels `foreman:review` (green) or `foreman:changes` (red), dispatches the next agent and comments `**[builder]** Ready for review.` or `**[builder]** Stopped: ...` marked `(hand-off by the workflow)`. That job holds the write permissions and runs `scripts/foreman_janitor.py` from master, never PR code; the agent job stays read-only. If CI is still running when the wait ends, it leaves the PR for the janitor. These comments count toward the two-dispatches-in-24-hours limit below.
 
 It never lets active builders exceed 3 (reviewers don't count), skips drafts and `foreman:blocked` items, and comments `**[janitor]**` on each dispatch. After two dispatches in 24 hours it swaps the label for `foreman:blocked` and leaves a comment for a person.
 
