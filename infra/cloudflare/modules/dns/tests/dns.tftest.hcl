@@ -89,6 +89,25 @@ run "acme_value_creates_challenge_record" {
     condition     = cloudflare_dns_record.acme_challenge[0].content == "stockbot.rhionin.com.abc.flydns.net"
     error_message = "challenge record content is wrong"
   }
+
+  assert {
+    condition     = cloudflare_dns_record.acme_challenge[0].proxied == false
+    error_message = "the challenge record must be unproxied so Fly can validate it"
+  }
+}
+
+run "fly_with_challenge" {
+  command = plan
+
+  variables {
+    target                = "fly"
+    acme_challenge_target = "chal.flydns.net"
+  }
+
+  assert {
+    condition     = length(output.acme_challenge_records) == 1 && output.acme_challenge_records[0].proxied == false
+    error_message = "the challenge record must be unproxied so Fly can validate it"
+  }
 }
 
 run "rollback_to_tunnel_leaves_other_records_unchanged" {
@@ -100,13 +119,12 @@ run "rollback_to_tunnel_leaves_other_records_unchanged" {
   }
 
   assert {
-    condition = (
-      cloudflare_dns_record.acme_challenge[0].content == "chal.flydns.net"
-      && cloudflare_dns_record.acme_challenge[0].proxied == false
-      && cloudflare_dns_record.stockbot.name == "stockbot.rhionin.com"
-      && cloudflare_dns_record.stockbot.type == "CNAME"
-      && cloudflare_dns_record.stockbot.ttl == 1
-    )
-    error_message = "rollback must leave every other attribute and record unchanged"
+    condition     = output.acme_challenge_records == run.fly_with_challenge.acme_challenge_records
+    error_message = "rollback must not change the challenge record"
+  }
+
+  assert {
+    condition     = output.stockbot_record == run.fly_with_challenge.stockbot_record
+    error_message = "rollback may only change the stockbot record's content"
   }
 }

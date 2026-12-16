@@ -64,6 +64,6 @@ mode below is a manual step.
 `scripts/infra-check.sh` runs `tofu fmt -check`, `tofu validate` and
 `tofu test` (a mocked Cloudflare provider, no credentials) for the module in
 `modules/dns`. The import block sits in the root config because the mock
-provider cannot import. CI calls it from the `infra` area of
-`scripts/ci_areas.py`; the workflow job comes in a later PR, along with plan
-and apply.
+provider cannot import. `scripts/ci_areas.py` defines an `infra` area for it, but no CI job runs
+the script yet, so these tests do not gate merges today. The workflow job
+comes in a later PR, along with plan and apply.
