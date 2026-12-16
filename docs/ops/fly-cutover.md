@@ -5,7 +5,7 @@ Plan: "Stockbot: moving the server off the Pi". The Pi keeps scanning (hub mode)
 Run every step on the Pi as the deploy user, in `/opt/pantry`. No step prints a secret: never `cat`, `echo` or `set -x` the `.env` file or the token, and keep commands that read them out of chat.
 
 ```bash
-export APP=stockbot REGION=sjc IMAGE=ghcr.io/rhionin/pantry:<sha>   # sha of the image to run
+export APP=stockbot-inventory REGION=sjc IMAGE=ghcr.io/rhionin/pantry:<sha>   # sha of the image to run
 test -n "$FLY_API_TOKEN" && echo "token present"                     # prints only that line
 ```
 
@@ -42,7 +42,7 @@ KEEP='^(PANTRY_SESSION_SECRET|DEPLOY_HOOK_SECRET|PANTRY_SYNC_TOKEN|PANTRY_RETAIL
 Uses a throwaway app, a copy of last night's backup, and its own replica prefix, so nothing touches production data or the production replica.
 
 ```bash
-export REH=stockbot-rehearsal
+export REH=stockbot-inventory-rehearsal
 mkdir -p /tmp/rehearsal && cd /tmp/rehearsal
 ```
 

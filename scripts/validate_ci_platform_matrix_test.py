@@ -114,6 +114,22 @@ class MutationTests(unittest.TestCase):
             with self.assertRaises(WorkflowValidationError):
                 validate_files(ci_p, rel_p)
 
+    def _publish_step(self, d: dict) -> dict:
+        for step in d["jobs"]["docker-publish"]["steps"]:
+            if step.get("name") == "Build and push container image":
+                return step
+        raise AssertionError("publish step missing")
+
+    def test_publish_must_include_amd64_for_fly(self) -> None:
+        self._assert_mutation_fails(
+            lambda d: self._publish_step(d)["with"].update(platforms="linux/arm64")
+        )
+
+    def test_publish_must_include_arm64_for_the_pi(self) -> None:
+        self._assert_mutation_fails(
+            lambda d: self._publish_step(d)["with"].update(platforms="linux/amd64")
+        )
+
     def _publish_base(self, d: dict) -> str:
         return _folded_if(d["jobs"]["docker-publish"]["if"])
 

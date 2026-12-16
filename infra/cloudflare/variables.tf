@@ -17,7 +17,7 @@ variable "tunnel_id" {
 variable "fly_hostname" {
   description = "Fly.io hostname the record points at when target is \"fly\"."
   type        = string
-  default     = "stockbot.fly.dev"
+  default     = "stockbot-inventory.fly.dev"
 }
 
 variable "stockbot_record_id" {
