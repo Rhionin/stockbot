@@ -190,6 +190,15 @@ expect_fail() {
 expect_pass all-good
 FLY_APPS_EXIT=1 expect_pass fly-falls-back-to-orgs
 
+record_id=fedcba9876543210fedcba9876543210
+new_log pf-record-id
+out=$(CF_DNS="{\"success\":true,\"result\":[{\"id\":\"${record_id}\",\"type\":\"CNAME\",\"name\":\"stockbot.rhionin.com\",\"content\":\"9e158cce-4d31-4881-82f3-d905af6164e7.cfargotunnel.com\"}]}" preflight) || fail "preflight record-id: failed: $out"
+grep -qxF "CLOUDFLARE_STOCKBOT_RECORD_ID=${record_id}" <<<"$out" || fail "preflight record-id: the record id was not printed: $out"
+grep -q 'dns_records?name=stockbot.rhionin.com' "$FAKE_LOG/curl.log" || fail "preflight record-id: did not look up the stockbot record"
+new_log pf-no-record
+out=$(preflight) || fail "preflight no-record: failed: $out"
+if grep -q 'CLOUDFLARE_STOCKBOT_RECORD_ID=' <<<"$out"; then fail "preflight no-record: printed an id with no record: $out"; fi
+
 FLY_API_TOKEN='' expect_fail empty-fly-secret 'FLY_API_TOKEN is empty'
 [ ! -e "$FAKE_LOG/curl.log" ] || fail "an empty Fly secret still called Cloudflare"
 CLOUDFLARE_DNS_API_TOKEN='' expect_fail empty-cloudflare-secret 'CLOUDFLARE_DNS_API_TOKEN is empty'

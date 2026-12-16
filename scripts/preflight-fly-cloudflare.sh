@@ -61,10 +61,19 @@ if ! [[ "$zone_id" =~ ^[0-9a-f]{32}$ ]]; then
 fi
 echo "cloudflare-dns: the ${zone_name} zone is readable"
 
-body="$(cf_get "/zones/${zone_id}/dns_records?per_page=1")" || fail "Could not reach the Cloudflare API."
+record_name="stockbot.${zone_name}"
+body="$(cf_get "/zones/${zone_id}/dns_records?name=${record_name}")" || fail "Could not reach the Cloudflare API."
 if ! printf '%s' "$body" | jq -e '.success == true' >/dev/null 2>&1; then
   fail "The token cannot list DNS records for ${zone_name} ($(cf_errors "$body")). It needs Zone DNS Edit on that zone."
 fi
 echo "cloudflare-dns: DNS records are listable"
+# Record ids are not secret; printing it saves a trip to the Cloudflare API.
+record="$(printf '%s' "$body" | jq -r '[.result[]? | select(.type == "CNAME")] | if length == 1 then "\(.[0].id) \(.[0].content)" else empty end' 2>/dev/null || true)"
+if [ -n "$record" ]; then
+  echo "cloudflare-dns: ${record_name} is a CNAME to ${record#* }"
+  echo "CLOUDFLARE_STOCKBOT_RECORD_ID=${record%% *}"
+else
+  echo "::warning::No single CNAME record named ${record_name}; CLOUDFLARE_STOCKBOT_RECORD_ID is not shown."
+fi
 
 echo "preflight ok: fly, cloudflare-dns"
