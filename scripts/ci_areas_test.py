@@ -19,8 +19,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ci_areas  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-ALL = {"go", "frontend", "e2e", "deploy_tests", "docker", "watch_worker", "firmware"}
-UNLISTED = ALL - {"watch_worker", "firmware"}
+ALL = {"go", "frontend", "e2e", "deploy_tests", "docker", "watch_worker", "firmware", "infra"}
+UNLISTED = ALL - {"watch_worker", "firmware", "infra"}
 
 
 def running(*files: str) -> set[str]:
@@ -89,6 +89,11 @@ class CiAreasTest(unittest.TestCase):
         self.assertIn("go", running("deploy/Caddyfile.tunnel"))
         self.assertEqual(running("deploy/entrypoint.sh"), {"go", "deploy_tests", "docker"})
         self.assertIn("go", running("fly.toml"))
+
+    def test_infra_changes_run_only_the_infra_check(self) -> None:
+        self.assertEqual(running("infra/cloudflare/main.tf", "infra/cloudflare/README.md"), {"infra"})
+        self.assertIn("infra", running("scripts/infra-check.sh"))
+        self.assertNotIn("infra", running("internal/server/app.go"))
 
     def test_watch_worker_is_self_contained(self) -> None:
         self.assertEqual(running("deploy/watch-worker/src/index.ts"), {"watch_worker", "deploy_tests"})

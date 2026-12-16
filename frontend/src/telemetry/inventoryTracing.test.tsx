@@ -84,7 +84,9 @@ describe('Inventory tracing', () => {
     expect(children).toContain('inventory.api_wait');
     expect(children).toContain('inventory.render');
     const customData = Object.keys(ready[0]!['data'] as Record<string, unknown>).filter((key) => !key.startsWith('sentry.'));
-    expect(customData).toEqual(['inventory.item_count_bucket']);
+    expect(customData.sort()).toEqual(['api.idle_bucket', 'inventory.item_count_bucket', 'inventory.source', 'page.resumed']);
+    expect((ready[0]!['data'] as Record<string, unknown>)['inventory.source']).toBe('network');
+    expect((ready[0]!['data'] as Record<string, unknown>)['page.resumed']).toBe(false);
     expect((ready[0]!['data'] as Record<string, unknown>)['inventory.item_count_bucket']).toBe('1-25');
 
     const wire = JSON.stringify(captured.envelopes);

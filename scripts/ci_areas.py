@@ -5,14 +5,14 @@ Each area is an ordered list of GitHub paths globs. A leading "!" excludes,
 and the last pattern that matches a file wins, like a workflow paths filter.
 An area runs when any changed file ends up included.
 
-Every list but firmware and watch_worker starts from "**", so a file nobody
+Every list but firmware, watch_worker and infra starts from "**", so a file nobody
 listed runs the area. An exclusion is a claim that nothing the area runs reads
 that path. Tests here read across trees (Go reads deploy/, shared/contract.ts,
 docs/design/api-contract.md and firmware vectors; Vitest reads a firmware
 source file), so add an exclusion only after searching the area's tests for
 reads of that path, and re-include the exceptions after it.
 
-firmware and watch_worker are self-contained trees and list what they read.
+firmware, watch_worker and infra are self-contained trees and list what they read.
 The firmware list is firmware-rust.yml's own pull_request paths, which
 check_workflow_path_filters.py keeps in step with the fixtures its tests read.
 
@@ -53,6 +53,7 @@ STATIC_AREAS: dict[str, list[str]] = {
     # Go tests, coverage, and the Denver Go tests.
     "go": [
         "**",
+        "!infra/**",
         "!docs/**",
         "docs/design/api-contract.md",
         "!firmware/rust/**",
@@ -74,6 +75,7 @@ STATIC_AREAS: dict[str, list[str]] = {
     # Frontend typecheck, lint, and Vitest (UTC and Denver).
     "frontend": [
         "**",
+        "!infra/**",
         "!**/*.go",
         "!go.mod",
         "!go.sum",
@@ -95,6 +97,7 @@ STATIC_AREAS: dict[str, list[str]] = {
     # Playwright against the real server binary and the Vite app.
     "e2e": [
         "**",
+        "!infra/**",
         "!docs/**",
         "!deploy/**",
         "!scripts/**",
@@ -118,6 +121,7 @@ STATIC_AREAS: dict[str, list[str]] = {
     # cmd/backup, so Go changes count.
     "deploy_tests": [
         "**",
+        "!infra/**",
         "!docs/**",
         "!frontend/**",
         "!shared/**",
@@ -132,6 +136,7 @@ STATIC_AREAS: dict[str, list[str]] = {
     # tests included, so only shared/ui tests and e2e drop out.
     "docker": [
         "**",
+        "!infra/**",
         "!docs/**",
         "!firmware/**",
         "!scripts/**",
@@ -155,6 +160,8 @@ STATIC_AREAS: dict[str, list[str]] = {
         *AGENT_CONFIG,
     ],
     "watch_worker": ["deploy/watch-worker/**", "frontend/.nvmrc"],
+    # OpenTofu config for Cloudflare DNS; nothing else reads infra/.
+    "infra": ["infra/**", "scripts/infra-check.sh"],
 }
 
 
