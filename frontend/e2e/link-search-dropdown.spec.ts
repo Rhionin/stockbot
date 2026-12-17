@@ -79,6 +79,7 @@ test('link search shows at least five rows at 390px when the field is at the bot
   const card = page.getByRole('article', { name: `Scan ${mystery.barcode}`, exact: true })
   await card.scrollIntoViewIfNeeded()
   await card.getByRole('button', { name: 'Confirm', exact: true }).click()
+  await card.getByRole('button', { name: "It's an item I already have" }).click()
   const search = card.getByLabel('Search products')
   await expect(search).toBeVisible()
   await search.evaluate((element) => {
@@ -133,6 +134,7 @@ test('typing part of a stocked item name in link search lists that item', async 
 
   const card = page.getByRole('article', { name: `Scan ${unknown.barcode}`, exact: true })
   await card.getByRole('button', { name: 'Confirm', exact: true }).click()
+  await card.getByRole('button', { name: "It's an item I already have" }).click()
   const search = card.getByLabel('Search products')
   await search.fill('Quinoa')
   await expect(card.getByRole('option', { name: /Quinoa Flakes/ })).toBeVisible()
