@@ -64,7 +64,7 @@ move_tags() {
 }
 
 # Sidecar first. A failure on the pantry move then leaves pantry on the previous tip.
-move_tags pantry-grocy-sync
+move_tags pantry-grocy-sync  # moves pantry-grocy-sync:latest and :master
 move_tags pantry
 
 echo "publish=true" >> "$output"
