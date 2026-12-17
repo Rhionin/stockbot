@@ -69,7 +69,7 @@ func (s *Store) ScopedSavePlannedLines(ctx context.Context, scope tenant.Scope, 
 	if err != nil {
 		return err
 	}
-	skipped, skippedGroups, err := listSkippedItems(ctx, scope, tx)
+	skipped, skippedGroups, err := s.listSkippedItems(ctx, scope, tx)
 	if err != nil {
 		return err
 	}
@@ -293,7 +293,7 @@ func (s *Store) SavePlannedLinesWithChanges(ctx context.Context, scope tenant.Sc
 	if err != nil {
 		return err
 	}
-	skipped, skippedGroups, err := listSkippedItems(ctx, scope, tx)
+	skipped, skippedGroups, err := s.listSkippedItems(ctx, scope, tx)
 	if err != nil {
 		return err
 	}

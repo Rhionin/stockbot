@@ -54,21 +54,19 @@ func putAwayFixture(t *testing.T, products int) (*sql.DB, tenant.Scope, time.Tim
 	return conn, scope, base
 }
 
-func installLedgerReset(t *testing.T, conn *sql.DB) {
-	t.Helper()
-	t.Cleanup(func() { trip.SetPutAwayHook(nil) })
-	trip.SetPutAwayHook(func(ctx context.Context, scope tenant.Scope, tx *sql.Tx, now time.Time) error {
+func ledgerReset(conn *sql.DB) *trip.Maintainer {
+	return &trip.Maintainer{PutAway: func(ctx context.Context, scope tenant.Scope, tx *sql.Tx, now time.Time) error {
 		return cart.NewLedger(conn).ResetAllProvidersTx(ctx, scope, tx, cart.RestartPutAway, now)
-	})
+	}}
 }
 
-func maintain(t *testing.T, conn *sql.DB, scope tenant.Scope, now time.Time) {
+func maintain(t *testing.T, m *trip.Maintainer, conn *sql.DB, scope tenant.Scope, now time.Time) {
 	t.Helper()
 	tx, err := conn.Begin()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := trip.MaintainSkips(context.Background(), scope, tx, now); err != nil {
+	if err := m.MaintainSkips(context.Background(), scope, tx, now); err != nil {
 		t.Fatal(err)
 	}
 	if err := tx.Commit(); err != nil {
@@ -87,8 +85,8 @@ func ledgerQty(t *testing.T, conn *sql.DB) int {
 
 func TestPutAwayClusterResetsLedger(t *testing.T) {
 	conn, scope, base := putAwayFixture(t, 5)
-	installLedgerReset(t, conn)
-	maintain(t, conn, scope, base.Add(30*time.Minute))
+	m := ledgerReset(conn)
+	maintain(t, m, conn, scope, base.Add(30*time.Minute))
 	if got := ledgerQty(t, conn); got != 0 {
 		t.Fatalf("ledger should be reset after put-away, got %d", got)
 	}
@@ -100,8 +98,8 @@ func TestPutAwayClusterResetsLedger(t *testing.T) {
 
 func TestSmallBurstLeavesLedger(t *testing.T) {
 	conn, scope, base := putAwayFixture(t, 4)
-	installLedgerReset(t, conn)
-	maintain(t, conn, scope, base.Add(30*time.Minute))
+	m := ledgerReset(conn)
+	maintain(t, m, conn, scope, base.Add(30*time.Minute))
 	if got := ledgerQty(t, conn); got != 3 {
 		t.Fatalf("ledger must keep its sent count below the cluster minimum, got %d", got)
 	}
@@ -109,13 +107,13 @@ func TestSmallBurstLeavesLedger(t *testing.T) {
 
 func TestPutAwayResetsLedgerEvenWhenTripDoesNotAdvance(t *testing.T) {
 	conn, scope, base := putAwayFixture(t, 5)
-	installLedgerReset(t, conn)
+	m := ledgerReset(conn)
 	// A trip closed with no activity since makes the cluster skip the advance.
 	if _, err := conn.Exec(`UPDATE households SET trip_closed_at = ?, trip_closed_cause = 'new_cart' WHERE id = ?`,
 		base.Add(-time.Minute).Format(time.RFC3339Nano), scope.HouseholdID()); err != nil {
 		t.Fatal(err)
 	}
-	maintain(t, conn, scope, base.Add(30*time.Minute))
+	maintain(t, m, conn, scope, base.Add(30*time.Minute))
 	var seq int
 	if err := conn.QueryRow(`SELECT trip_seq FROM households WHERE id = ?`, scope.HouseholdID()).Scan(&seq); err != nil {
 		t.Fatal(err)

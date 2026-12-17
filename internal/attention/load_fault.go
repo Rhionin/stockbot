@@ -21,6 +21,9 @@ func invokeFault(fn func() error) error {
 func SetFaultAfterLoadMarksForTest(fn func() error) (restore func()) {
 	faultMu.Lock()
 	prev := faultAfterLoadMarks
+	if fn != nil && prev != nil {
+		panic("a test fault hook is already installed; restore it with t.Cleanup before installing another")
+	}
 	faultAfterLoadMarks = fn
 	faultMu.Unlock()
 	return func() {
@@ -34,6 +37,9 @@ func SetFaultAfterLoadMarksForTest(fn func() error) (restore func()) {
 func SetFaultAfterLoadActiveZeroForTest(fn func() error) (restore func()) {
 	faultMu.Lock()
 	prev := faultAfterLoadActiveZero
+	if fn != nil && prev != nil {
+		panic("a test fault hook is already installed; restore it with t.Cleanup before installing another")
+	}
 	faultAfterLoadActiveZero = fn
 	faultMu.Unlock()
 	return func() {
@@ -47,6 +53,9 @@ func SetFaultAfterLoadActiveZeroForTest(fn func() error) (restore func()) {
 func SetFaultAfterLoadSendResultsForTest(fn func() error) (restore func()) {
 	faultMu.Lock()
 	prev := faultAfterLoadSendResults
+	if fn != nil && prev != nil {
+		panic("a test fault hook is already installed; restore it with t.Cleanup before installing another")
+	}
 	faultAfterLoadSendResults = fn
 	faultMu.Unlock()
 	return func() {
@@ -60,6 +69,9 @@ func SetFaultAfterLoadSendResultsForTest(fn func() error) (restore func()) {
 func SetFaultAfterLoadItemProductGroupsForTest(fn func() error) (restore func()) {
 	faultMu.Lock()
 	prev := faultAfterLoadItemProductGroups
+	if fn != nil && prev != nil {
+		panic("a test fault hook is already installed; restore it with t.Cleanup before installing another")
+	}
 	faultAfterLoadItemProductGroups = fn
 	faultMu.Unlock()
 	return func() {

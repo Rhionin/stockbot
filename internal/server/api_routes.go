@@ -228,19 +228,26 @@ func (d *apiDeps) wireShopping() {
 	d.shoppingList = shopping.NewStore(d.db).WithReader(d.readDB)
 	d.shoppingList.SetHints(d.broadcaster)
 	d.shoppingList.SetTripBoundary(tripBoundaryForNewCart)
-	trip.SetBoundaryPlanner(func(ctx context.Context, householdID string, tripSeq int, tx *sql.Tx) ([]trip.BoundaryChange, error) {
-		scope, err := tenant.New(householdID)
-		if err != nil {
-			return nil, err
-		}
-		return tripBoundaryForNewCart(ctx, scope, tripSeq, tx)
-	})
-	trip.SetPutAwayHook(func(ctx context.Context, scope tenant.Scope, tx *sql.Tx, now time.Time) error {
-		if err := cart.NewLedger(d.db).ResetAllProvidersTx(ctx, scope, tx, cart.RestartPutAway, now); err != nil {
-			return err
-		}
-		return shopping.DropCheckedAutoRowsTx(ctx, scope, tx)
-	})
+	trips := &trip.Maintainer{
+		Planner: func(ctx context.Context, householdID string, tripSeq int, tx *sql.Tx) ([]trip.BoundaryChange, error) {
+			scope, err := tenant.New(householdID)
+			if err != nil {
+				return nil, err
+			}
+			return tripBoundaryForNewCart(ctx, scope, tripSeq, tx)
+		},
+		PutAway: func(ctx context.Context, scope tenant.Scope, tx *sql.Tx, now time.Time) error {
+			if err := cart.NewLedger(d.db).ResetAllProvidersTx(ctx, scope, tx, cart.RestartPutAway, now); err != nil {
+				return err
+			}
+			return shopping.DropCheckedAutoRowsTx(ctx, scope, tx)
+		},
+	}
+	if d.cfg.tripPlanner != nil {
+		trips.Planner = d.cfg.tripPlanner
+	}
+	d.shoppingList.SetTrips(trips)
+	d.scanQueue.Trips = trips
 	d.listCoalescer = shopping.NewListCoalescer(d.db, d.readDB, supplyPlanSnapshot(supply.Open(d.readDB), d.pantry, d.shoppingList), d.shoppingList)
 	if d.cfg.listCoalescer != nil {
 		d.listCoalescer = d.cfg.listCoalescer

@@ -103,6 +103,7 @@ type Store struct {
 	read           *sql.DB
 	hints          listHinter
 	tripBoundary   TripBoundaryFn
+	trips          *trip.Maintainer
 	runStoreOnce   sync.Once
 	runStoreColumn bool
 }
@@ -111,6 +112,13 @@ type Store struct {
 func (s *Store) SetTripBoundary(fn TripBoundaryFn) {
 	if s != nil {
 		s.tripBoundary = fn
+	}
+}
+
+// SetTrips supplies the trip hooks that skip maintenance and new carts run.
+func (s *Store) SetTrips(m *trip.Maintainer) {
+	if s != nil {
+		s.trips = m
 	}
 }
 
@@ -209,7 +217,7 @@ func (s *Store) RemoveItem(ctx context.Context, scope tenant.Scope, id string) e
 		return fmt.Errorf("failed to remove shopping list item: %w", err)
 	}
 	defer tx.Rollback()
-	if err := trip.MaintainSkips(ctx, scope, tx, time.Now().UTC()); err != nil {
+	if err := s.trips.MaintainSkips(ctx, scope, tx, time.Now().UTC()); err != nil {
 		return fmt.Errorf("failed to remove shopping list item: %w", err)
 	}
 	// Removing an open auto line keeps it off this trip. Clearing a bought

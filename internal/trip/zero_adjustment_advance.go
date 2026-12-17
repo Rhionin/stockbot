@@ -14,6 +14,9 @@ var faultAfterAdvanceSeq func() error
 // previous hook via t.Cleanup(restore).
 func SetFaultAfterAdvanceSeqForTest(fn func() error) (restore func()) {
 	prev := faultAfterAdvanceSeq
+	if fn != nil && prev != nil {
+		panic("a test fault hook is already installed; restore it with t.Cleanup before installing another")
+	}
 	faultAfterAdvanceSeq = fn
 	return func() { faultAfterAdvanceSeq = prev }
 }

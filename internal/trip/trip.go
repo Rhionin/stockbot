@@ -37,7 +37,7 @@ type cluster struct {
 
 // MaintainSkips purges expired skips and records any put-away clusters ready to close.
 // It may advance trip_seq when rules allow. Call from list maintenance paths and stock-in commit.
-func MaintainSkips(ctx context.Context, scope tenant.Scope, tx *sql.Tx, now time.Time) error {
+func (m *Maintainer) MaintainSkips(ctx context.Context, scope tenant.Scope, tx *sql.Tx, now time.Time) error {
 	if err := scope.Require(); err != nil {
 		return err
 	}
@@ -45,7 +45,7 @@ func MaintainSkips(ctx context.Context, scope tenant.Scope, tx *sql.Tx, now time
 	if err := PurgeExpiredSkips(ctx, tx, household); err != nil {
 		return err
 	}
-	return closeReadyPutAwayClusters(ctx, scope, tx, now)
+	return m.closeReadyPutAwayClusters(ctx, scope, tx, now)
 }
 
 // PurgeExpiredSkips deletes skips the household has outlived at the current trip_seq.
@@ -62,16 +62,16 @@ func PurgeExpiredSkips(ctx context.Context, tx *sql.Tx, householdID string) erro
 }
 
 // AdvanceTripForNewCart advances trip_seq after a new cart, subject to no-empty-trip rules.
-func AdvanceTripForNewCart(ctx context.Context, tx *sql.Tx, householdID string, now time.Time) error {
-	return advanceTripBoundary(ctx, tx, householdID, CloseCauseNewCart, now)
+func (m *Maintainer) AdvanceTripForNewCart(ctx context.Context, tx *sql.Tx, householdID string, now time.Time) error {
+	return m.advanceTripBoundary(ctx, tx, householdID, CloseCauseNewCart, now)
 }
 
 // MaybeCloseMassStockIn is kept for call-site compatibility; it runs full skip maintenance.
-func MaybeCloseMassStockIn(ctx context.Context, scope tenant.Scope, tx *sql.Tx, now time.Time) error {
-	return MaintainSkips(ctx, scope, tx, now)
+func (m *Maintainer) MaybeCloseMassStockIn(ctx context.Context, scope tenant.Scope, tx *sql.Tx, now time.Time) error {
+	return m.MaintainSkips(ctx, scope, tx, now)
 }
 
-func closeReadyPutAwayClusters(ctx context.Context, scope tenant.Scope, tx *sql.Tx, now time.Time) error {
+func (m *Maintainer) closeReadyPutAwayClusters(ctx context.Context, scope tenant.Scope, tx *sql.Tx, now time.Time) error {
 	household := scope.HouseholdID()
 	if err := scope.Require(); err != nil {
 		return err
@@ -129,7 +129,7 @@ func closeReadyPutAwayClusters(ctx context.Context, scope tenant.Scope, tx *sql.
 		staleBoundary := !tripClosedAt.IsZero() && !boundaryAt.After(tripClosedAt)
 		if !staleBoundary {
 			if !advancedRun {
-				advanced, err := tryAdvanceTrip(ctx, tx, household, CloseCausePutAway, boundaryAt)
+				advanced, err := m.tryAdvanceTrip(ctx, tx, household, CloseCausePutAway, boundaryAt)
 				if err != nil {
 					return err
 				}
@@ -154,20 +154,20 @@ func closeReadyPutAwayClusters(ctx context.Context, scope tenant.Scope, tx *sql.
 		}
 		recorded = true
 	}
-	if recorded && putAwayHook != nil {
-		if err := putAwayHook(ctx, scope, tx, now); err != nil {
+	if recorded && m != nil && m.PutAway != nil {
+		if err := m.PutAway(ctx, scope, tx, now); err != nil {
 			return fmt.Errorf("could not restart the cart after put-away: %w", err)
 		}
 	}
 	return nil
 }
 
-func advanceTripBoundary(ctx context.Context, tx *sql.Tx, householdID, cause string, now time.Time) error {
-	_, err := tryAdvanceTrip(ctx, tx, householdID, cause, now)
+func (m *Maintainer) advanceTripBoundary(ctx context.Context, tx *sql.Tx, householdID, cause string, now time.Time) error {
+	_, err := m.tryAdvanceTrip(ctx, tx, householdID, cause, now)
 	return err
 }
 
-func tryAdvanceTrip(ctx context.Context, tx *sql.Tx, householdID, cause string, boundaryAt time.Time) (bool, error) {
+func (m *Maintainer) tryAdvanceTrip(ctx context.Context, tx *sql.Tx, householdID, cause string, boundaryAt time.Time) (bool, error) {
 	if householdID == "" {
 		return false, fmt.Errorf("missing household")
 	}
@@ -198,7 +198,7 @@ func tryAdvanceTrip(ctx context.Context, tx *sql.Tx, householdID, cause string, 
 	if err := clearLapsedZeroAdjustments(ctx, tx, householdID, boundaryAt); err != nil {
 		return false, err
 	}
-	if err := writePlannedBoundaryChanges(ctx, householdID, tx, boundaryAt); err != nil {
+	if err := m.writePlannedBoundaryChanges(ctx, householdID, tx, boundaryAt); err != nil {
 		return false, err
 	}
 	return true, nil
@@ -454,4 +454,19 @@ func parseTime(raw string) (time.Time, error) {
 		}
 	}
 	return time.Time{}, fmt.Errorf("unrecognized time %q", raw)
+}
+
+// MaintainSkips runs skip maintenance without any hooks.
+func MaintainSkips(ctx context.Context, scope tenant.Scope, tx *sql.Tx, now time.Time) error {
+	return (*Maintainer)(nil).MaintainSkips(ctx, scope, tx, now)
+}
+
+// AdvanceTripForNewCart advances the trip without any hooks.
+func AdvanceTripForNewCart(ctx context.Context, tx *sql.Tx, householdID string, now time.Time) error {
+	return (*Maintainer)(nil).AdvanceTripForNewCart(ctx, tx, householdID, now)
+}
+
+// MaybeCloseMassStockIn runs skip maintenance without any hooks.
+func MaybeCloseMassStockIn(ctx context.Context, scope tenant.Scope, tx *sql.Tx, now time.Time) error {
+	return MaintainSkips(ctx, scope, tx, now)
 }

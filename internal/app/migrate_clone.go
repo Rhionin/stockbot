@@ -16,10 +16,11 @@ import (
 // Every clone has the same primary household id, where a replayed database
 // draws a new one. A test that needs two households creates the second one.
 
+// The copy is built from the shipped migrations under the default hooks, and a
+// failed build is not remembered: the next caller tries again.
 var migratedCopy struct {
-	once sync.Once
+	mu   sync.Mutex
 	data []byte
-	err  error
 }
 
 // memoryImage is what the SQLite driver's connection offers for copying a
@@ -63,8 +64,8 @@ func sameFunc(a, b any) bool {
 // migrated copy. It reports false, leaving db untouched, when the driver
 // cannot do that, and the caller then migrates as usual.
 func loadMigratedCopy(db *sql.DB) bool {
-	migratedCopy.once.Do(buildMigratedCopy)
-	if migratedCopy.err != nil {
+	data := sharedMigratedCopy()
+	if data == nil {
 		return false
 	}
 	conn, err := db.Conn(context.Background())
@@ -78,7 +79,7 @@ func loadMigratedCopy(db *sql.DB) bool {
 		if !ok {
 			return nil
 		}
-		if err := image.Deserialize(migratedCopy.data); err != nil {
+		if err := image.Deserialize(data); err != nil {
 			return err
 		}
 		loaded = true
@@ -87,30 +88,43 @@ func loadMigratedCopy(db *sql.DB) bool {
 	return err == nil && loaded
 }
 
-func buildMigratedCopy() {
+func sharedMigratedCopy() []byte {
+	migratedCopy.mu.Lock()
+	defer migratedCopy.mu.Unlock()
+	if migratedCopy.data == nil {
+		migratedCopy.data = buildMigratedCopy()
+	}
+	return migratedCopy.data
+}
+
+// buildMigratedCopy runs only after canLoadMigratedCopy has confirmed the
+// shipped hooks are in place.
+func buildMigratedCopy() []byte {
 	db, err := OpenSQLite(":memory:")
 	if err != nil {
-		migratedCopy.err = err
-		return
+		return nil
 	}
 	defer db.Close()
 	if err := applyMigrations(db, ""); err != nil {
-		migratedCopy.err = err
-		return
+		return nil
 	}
 	conn, err := db.Conn(context.Background())
 	if err != nil {
-		migratedCopy.err = err
-		return
+		return nil
 	}
 	defer conn.Close()
-	migratedCopy.err = conn.Raw(func(driverConn any) error {
+	var data []byte
+	err = conn.Raw(func(driverConn any) error {
 		image, ok := driverConn.(memoryImage)
 		if !ok {
 			return sql.ErrConnDone
 		}
-		data, err := image.Serialize()
-		migratedCopy.data = data
+		var err error
+		data, err = image.Serialize()
 		return err
 	})
+	if err != nil {
+		return nil
+	}
+	return data
 }
