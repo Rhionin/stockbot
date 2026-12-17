@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { BATCH_FAILURE_FALLBACK, BUSY_SENTENCE, NOTHING_ON_HAND_TITLE, NO_SPACE_SENTENCE, OFFLINE_SENTENCE } from '@stockbot/shared/contract';
 import { ScanQueuePage } from './ScanQueuePage';
 import type { ScanEntry } from '@stockbot/shared/types';
+import { openLinkOptions } from './openLinkOptions';
 
 class FakeEventSource {
   static instances: FakeEventSource[] = [];
@@ -354,7 +355,7 @@ describe('nothing on hand queue', () => {
     expect(within(card).queryByText('No inventory item is available for this product.')).not.toBeInTheDocument();
     expect(within(card).queryByText('Not in your pantry')).not.toBeInTheDocument();
     fireEvent.click(within(card).getByRole('button', { name: 'Confirm' }));
-    expect(await within(card).findByRole('region', { name: 'Which item is this?' })).toBeInTheDocument();
+    expect(await within(card).findByRole('region', { name: 'New item' })).toBeInTheDocument();
     expect(within(card).queryByText(NOTHING_ON_HAND_TITLE)).not.toBeInTheDocument();
     expect(within(card).queryByText('No inventory item is available for this product.')).not.toBeInTheDocument();
     expect(within(card).queryByText('Not in your pantry')).not.toBeInTheDocument();
@@ -1194,6 +1195,7 @@ describe('nothing on hand queue', () => {
     const card = screen.getByRole('article', { name: 'Scan 555' });
     expect((await screen.findByText(banner)).closest(":is(.scan-batch-banner, [data-ui~='scan-batch-banner'])")).not.toBeNull();
     fireEvent.click(within(card).getByRole('button', { name: 'Confirm' }));
+    await openLinkOptions(card);
     fireEvent.click(await within(card).findByRole('button', { name: 'Link Sliced Pears' }));
     if (linked) {
       await waitFor(() => expect(screen.queryByRole('article', { name: 'Scan 555' })).not.toBeInTheDocument());

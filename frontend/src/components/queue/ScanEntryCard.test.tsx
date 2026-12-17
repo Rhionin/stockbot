@@ -12,6 +12,7 @@ const authNotConfigured = JSON.parse(
 ) as { code: string };
 import type { ItemInstanceWithStatus, ScanEntry } from '@stockbot/shared/types';
 import { formatExpiryDate } from './queueUtils';
+import { openLinkOptions } from './openLinkOptions';
 
 const entry: ScanEntry = {
   id: 'scan-1',
@@ -1545,8 +1546,11 @@ describe('ScanEntryCard unmatched stock-out', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
 
-    const offer = await screen.findByRole('region', { name: 'Which item is this?' });
-    expect(offer).toHaveTextContent('Which item is this?');
+    const offer = await screen.findByRole('region', { name: 'New item' });
+    expect(offer).toHaveTextContent('New item');
+    expect(within(offer).queryByRole('button', { name: /^Link / })).not.toBeInTheDocument();
+    expect(within(offer).queryByLabelText('Search products')).not.toBeInTheDocument();
+    await openLinkOptions(offer);
     expect(within(offer).getByLabelText('Search products')).toBeInTheDocument();
     expect(within(offer).queryByText('barcode is not linked', { exact: false })).not.toBeInTheDocument();
     expect(within(offer).queryByText('Not in your pantry', { exact: false })).not.toBeInTheDocument();
@@ -1579,10 +1583,10 @@ describe('ScanEntryCard unmatched stock-out', () => {
     renderStockOut(onChanged);
 
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
-    const offer = await screen.findByRole('region', { name: 'Which item is this?' });
+    const offer = await screen.findByRole('region', { name: 'New item' });
     fireEvent.click(within(offer).getByRole('button', { name: 'Dismiss' }));
 
-    await waitFor(() => expect(screen.queryByRole('region', { name: 'Which item is this?' })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'New item' })).not.toBeInTheDocument());
     expect(onChanged).not.toHaveBeenCalled();
     expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/commit'))).toHaveLength(1);
     expect(screen.getByRole('article', { name: 'Scan 123' })).toBeInTheDocument();
@@ -1662,6 +1666,7 @@ describe('ScanEntryCard gone link target', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'More', expanded: false }));
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    await openLinkOptions();
     fireEvent.click(await screen.findByRole('button', { name: 'Link Stale Oats' }));
 
     await waitFor(() => {
