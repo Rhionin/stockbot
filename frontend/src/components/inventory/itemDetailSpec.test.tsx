@@ -86,13 +86,14 @@ const productBody = (id: string, name: string) => ({
 });
 
 function installFetch(items: InventoryItem[], options?: { restockMonths?: number; fail?: boolean; historyFails?: boolean }) {
-  let historyReads = 0;
+  let paneLoaded = false;
   const fetchMock = vi.fn((input: RequestInfo | URL) => {
     const url = String(input);
     if (options?.fail) return Promise.resolve(json({ error: 'Unable to load inventory.' }, 500));
     if (url === '/api/inventory') return Promise.resolve(json(items));
-    // The pane's own load reads history first; the History section's read is the one that fails.
-    if (options?.historyFails && /^\/api\/items\/[^/]+\/history$/.test(url) && (historyReads += 1) > 1) {
+    if (url.startsWith('/api/products/')) paneLoaded = true;
+    // The pane's own load reads history, then the product; once the product is requested, the History section's read is the one that fails.
+    if (options?.historyFails && paneLoaded && /^\/api\/items\/[^/]+\/history$/.test(url)) {
       return Promise.resolve(json({ error: 'Unable to load history.' }, 500));
     }
     if (/^\/api\/items\/[^/]+\/history$/.test(url)) {
@@ -317,6 +318,9 @@ describe('item detail sheet', () => {
   });
 
   it('still offers the restock target when the history cannot load', async () => {
+    // An earlier test's history read can finish after the global cleanup and leave a saved copy, which
+    // would give the pane a pace view and so a "Change target" button instead of the failure card.
+    localStorage.clear();
     installFetch([inventoryItem('bread', 'Sourdough')], { restockMonths: 3, historyFails: true });
     renderInventory('/inventory?item=bread');
     const dialog = await screen.findByRole('dialog', { name: 'Sourdough' });
