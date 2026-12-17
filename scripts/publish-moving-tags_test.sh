@@ -40,11 +40,37 @@ fi
 exit 0
 EOF
 
+# FAKE_DOCKER_MODE: ok, notfound (always), notfound2 (twice per image, then ok), other.
 cat > "$tmp/bin/docker" << 'EOF'
 #!/bin/bash
 printf '%s\n' "$*" >> "${DOCKER_LOG:?}"
+case "$*" in
+  *pantry-grocy-sync*) image=sync ;;
+  *) image=pantry ;;
+esac
+case "${FAKE_DOCKER_MODE:-ok}" in
+  notfound)
+    echo "ERROR: ghcr.io/rhionin/x: not found" >&2
+    exit 1
+    ;;
+  notfound2)
+    echo x >> "${DOCKER_LOG}.calls.${image}"
+    if [ "$(wc -l < "${DOCKER_LOG}.calls.${image}")" -le 2 ]; then
+      echo "ERROR: ghcr.io/rhionin/x: not found" >&2
+      exit 1
+    fi
+    ;;
+  other)
+    echo "ERROR: denied: permission_denied" >&2
+    exit 1
+    ;;
+esac
 EOF
-chmod +x "$tmp/bin/git" "$tmp/bin/docker"
+cat > "$tmp/bin/sleep" << 'EOF'
+#!/bin/bash
+printf '%s\n' "$1" >> "${DOCKER_LOG:?}.sleeps"
+EOF
+chmod +x "$tmp/bin/git" "$tmp/bin/docker" "$tmp/bin/sleep"
 
 SHA=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 OTHER=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
@@ -61,7 +87,8 @@ run_case() {
   : > "$GITHUB_STEP_SUMMARY"
   : > "$DOCKER_LOG"
   set +e
-  PATH="$tmp/bin:${PATH}" bash "$SCRIPT" > "$dir/stdout" 2> "$dir/stderr"
+  rm -f "$DOCKER_LOG".*
+  PATH="$tmp/bin:${PATH}" RETRY_SLEEP="$tmp/bin/sleep" bash "$SCRIPT" > "$dir/stdout" 2> "$dir/stderr"
   local code=$?
   set -e
   if [ "$code" -ne "$expect" ]; then
@@ -82,6 +109,7 @@ assert_no_docker() {
 export FAKE_LS_FAIL=0
 export FAKE_LS_STDOUT=
 export FAKE_TIP="$SHA"
+export FAKE_DOCKER_MODE=ok
 match=$(run_case match 0)
 grep -q '^publish=true$' "$match/output" || fail "tip match did not publish"
 grep -q '::notice::Moved :latest and :master to '"$SHA" "$match/stdout" || fail "tip match notice"
@@ -130,5 +158,38 @@ export FAKE_LS_FAIL=1
 export FAKE_LS_STDOUT="${SHA}"$'\t'"refs/heads/master"
 pipe=$(run_case pipefail 1)
 assert_no_docker "$pipe" pipefail
+
+export FAKE_TIP="$SHA"
+export FAKE_LS_FAIL=0
+export FAKE_LS_STDOUT=
+export FAKE_DOCKER_MODE=notfound2
+retry=$(run_case retry 0)
+grep -q '^publish=true$' "$retry/output" || fail "retry did not publish"
+[ "$(grep -c 'pantry-grocy-sync:latest' "$retry/docker")" = 3 ] || fail "sidecar was not retried twice"
+[ "$(grep -c 'rhionin/pantry:latest' "$retry/docker")" = 3 ] || fail "pantry was not retried twice"
+[ "$(tr '\n' ' ' < "$retry/docker.sleeps")" = "2 4 2 4 " ] || fail "backoff was not 2s then 4s"
+
+export FAKE_DOCKER_MODE=notfound
+gone=$(run_case gone 1)
+if grep -q '^publish=' "$gone/output"; then
+  fail "missing tag wrote a publish output"
+fi
+[ "$(wc -l < "$gone/docker")" = 5 ] || fail "want 5 attempts"
+if grep -q 'rhionin/pantry:latest' "$gone/docker"; then
+  fail "pantry tags moved after the sidecar failed"
+fi
+[ "$(tr '\n' ' ' < "$gone/docker.sleeps")" = "2 4 8 16 " ] || fail "backoff was not 2, 4, 8, 16"
+grep -q 'pantry-grocy-sync:'"$SHA" "$gone/stderr" || fail "failure did not name the tag"
+
+export FAKE_DOCKER_MODE=other
+denied=$(run_case denied 1)
+[ "$(wc -l < "$denied/docker")" = 1 ] || fail "other error was retried"
+if grep -q '^publish=' "$denied/output"; then
+  fail "other error wrote a publish output"
+fi
+if grep -q 'rhionin/pantry:latest' "$denied/docker"; then
+  fail "pantry tags moved after the sidecar failed"
+fi
+[ ! -e "$denied/docker.sleeps" ] || fail "other error slept"
 
 echo "publish-moving-tags_test ok"

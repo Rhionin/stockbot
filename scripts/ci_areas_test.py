@@ -119,6 +119,10 @@ class CiAreasTest(unittest.TestCase):
         # The image feeds the browser jobs alone; the other gated jobs never read ci/.
         self.assertEqual(running("ci/e2e-runner.Dockerfile"), {"e2e"})
 
+    def test_publish_script_runs_the_shell_script_tests(self) -> None:
+        self.assertIn("deploy_tests", running("scripts/publish-moving-tags.sh"))
+        self.assertIn("deploy_tests", running("scripts/publish-moving-tags_test.sh"))
+
     def test_coverage_script_runs_go(self) -> None:
         self.assertIn("go", running("scripts/test-coverage.sh"))
         self.assertNotIn("go", running("scripts/wait-for-checks.sh"))
