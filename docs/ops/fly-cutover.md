@@ -151,3 +151,10 @@ docker compose -f docker-compose.hub.yml up -d      # hub mode stays
 ```
 
 Keep the `pantry-data` volume for a month before removing it. The nightly backup must read from Fly after this point: that move is a separate change.
+
+Then remove the deploy hook in one pull request (CJ's decision, 2026-12-17). It only kept the Pi's rollback copy current, and since the cutover every release's first post lands on Fly and gets a 500. The hub keeps updating on the update timer alone.
+
+- `.github/workflows/ci.yml`: the "Ask the Stockbot host to deploy" step. This is a workflow change, so CJ merges it.
+- The server side: the `POST /api/deploy-hook` route, `internal/deployhook`, the `DEPLOY_HOOK_SECRET` and `DEPLOY_TRIGGER_PATH` settings, and their tests.
+- The Pi side: the deploy-trigger path unit and `deploy-trigger/` directory handling in `deploy/systemd/pantry-update.sh` and `deploy/setup.sh`, plus `deploy/check-deploy-hook.sh`.
+- The `DEPLOY_HOOK_SECRET` repo secret and Fly secret: CJ deletes these after the merge.
