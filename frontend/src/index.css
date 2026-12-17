@@ -975,9 +975,20 @@ code {
 .scan-link-new {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
+  align-items: stretch;
+  gap: 8px;
   margin-top: 8px;
+}
+
+.scan-link-new-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.scan-link-new-actions > :first-child {
+  flex: 1 1 12rem;
 }
 
 /* iOS sizes a <video> from its intrinsic frame and ignores max-height, which

@@ -255,7 +255,7 @@ test('unknown barcode, stock-out, add as a new item, backfill, toast, undo', asy
   const card = await scanBarcode(page, barcode)
   await card.getByRole('button', { name: 'Confirm', exact: true }).click()
 
-  await expect(card.getByRole('region', { name: 'Which item is this?' })).toBeVisible()
+  await expect(card.getByRole('region', { name: 'New item' })).toBeVisible()
   await expect(card.getByRole('button', { name: 'Add as a new item' })).toBeDisabled()
   await expect(card.getByRole('button', { name: 'Add it and take it out' })).toHaveCount(0)
   await expect(card.getByRole('textbox', { name: 'Product name' })).toHaveValue('')
@@ -268,7 +268,7 @@ test('unknown barcode, stock-out, add as a new item, backfill, toast, undo', asy
   await expect(card.getByText('The app shows none on hand. If you had one anyway, this adds it and takes it out in one step.')).toBeVisible()
   await expect(card.getByRole('button', { name: 'Increase unit count' })).toBeEnabled()
   await expect(card.getByText(sentence)).toBeVisible()
-  await expect(card.getByRole('region', { name: 'Which item is this?' })).toHaveCount(0)
+  await expect(card.getByRole('region', { name: 'New item' })).toHaveCount(0)
   await expect(card.getByText('Sour cream')).toBeVisible()
   expect(seen.product).toMatchObject({ name: 'Sour cream' })
   expect(seen.override).toEqual({ barcode, productId: 'prod-sour' })

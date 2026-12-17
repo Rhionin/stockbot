@@ -8,6 +8,7 @@ import { showUndo } from '../restock/undo';
 import { ScanQueuePage } from './ScanQueuePage';
 import { formatExpiryDate } from './queueUtils';
 import type { ItemInstanceWithStatus, ScanEntry } from '@stockbot/shared/types';
+import { openLinkOptions } from './openLinkOptions';
 
 class FakeEventSource {
   static instances: FakeEventSource[] = [];
@@ -395,7 +396,7 @@ const cases: OutcomeCase[] = [
     action: 'confirm-milk',
     pendingAfter: 'both',
     commit: { status: 409, body: { error: 'barcode is not linked', code: 'no_item', suggestions: [] } },
-    visible: ['Which item is this?', 'No close match found.'],
+    visible: ['New item', 'No close match found.'],
     absent: ['No close match. Search or add it as new.', 'No stocked item matches this barcode.', 'barcode is not linked'],
     pendingBarcodes: ['111', '222'],
     goneBarcodes: [],
@@ -415,7 +416,7 @@ const cases: OutcomeCase[] = [
         suggestions: [{ itemId: 'item-nearby', productId: 'prod-nearby', name: 'Rolled Oats Nearby', onHand: 1 }],
       },
     },
-    visible: ['Which item is this?', 'Rolled Oats Nearby'],
+    visible: ['New item', 'Rolled Oats Nearby'],
     absent: ['barcode is not linked', 'No close match found.'],
     pendingBarcodes: ['111', '222'],
     goneBarcodes: [],
@@ -629,7 +630,7 @@ const cases: OutcomeCase[] = [
       status: 400,
       body: { error: 'Choose which item this is first.', code: 'product_unresolved' },
     },
-    visible: ['Choose which item this is first.', 'Which item is this?'],
+    visible: ['Choose which item this is first.', 'New item'],
     absent: ['No close match found.'],
     pendingBarcodes: ['111', '222'],
     goneBarcodes: [],
@@ -647,7 +648,7 @@ const cases: OutcomeCase[] = [
       failedReasons: ['Choose which item this is first.', 'Nothing on hand to take out.'],
       failedCodes: ['product_unresolved', 'none_on_hand'],
     },
-    visible: ['Choose which item this is first.', 'Nothing on hand to take out.', 'Which item is this?'],
+    visible: ['Choose which item this is first.', 'Nothing on hand to take out.', 'New item'],
     absent: ['No close match found.'],
     pendingBarcodes: ['111', '222'],
     goneBarcodes: [],
@@ -667,7 +668,7 @@ const cases: OutcomeCase[] = [
       failedReasons: ['Nothing on hand to take out.'],
     },
     visible: ['Nothing on hand to take out.', fallback],
-    absent: ['Which item is this?', 'No close match found.'],
+    absent: ['New item', 'No close match found.'],
     once: [fallback],
     pendingBarcodes: ['222'],
     goneBarcodes: ['111'],
@@ -699,7 +700,7 @@ const cases: OutcomeCase[] = [
         code: 'link_target_gone',
       },
     },
-    visible: ["That item isn't available anymore. Pick another.", 'Kept Oats', 'Which item is this?'],
+    visible: ["That item isn't available anymore. Pick another.", 'Kept Oats', 'New item'],
     absent: ['Stale Oats', 'No close match found.', 'No inventory item is available'],
     pendingBarcodes: ['111', '222'],
     goneBarcodes: [],
@@ -732,7 +733,7 @@ const cases: OutcomeCase[] = [
         code: 'link_target_gone',
       },
     },
-    visible: ["That item isn't available anymore. Pick another.", 'No close match found.', 'Which item is this?'],
+    visible: ["That item isn't available anymore. Pick another.", 'No close match found.', 'New item'],
     absent: ['Stale Oats', 'No inventory item is available'],
     pendingBarcodes: ['111', '222'],
     goneBarcodes: [],
@@ -745,7 +746,7 @@ const cases: OutcomeCase[] = [
     action: 'confirm-milk',
     pendingAfter: 'both',
     commit: { status: 409, body: { error: 'barcode is not linked', code: 'no_item', suggestions: [] } },
-    visible: ['Which item is this?', 'No close match found.'],
+    visible: ['New item', 'No close match found.'],
     absent: ['No inventory item is available'],
     pendingBarcodes: ['111', '222'],
     goneBarcodes: [],
@@ -810,7 +811,7 @@ const cases: OutcomeCase[] = [
     household: searchHousehold,
     catalog: searchCatalog,
     searchLook: { query: '', present: ['Empty Oats', 'Plain Rice'], absent: ['Catalog Oats'] },
-    visible: ['Which item is this?'],
+    visible: ['New item'],
     absent: ['Catalog Oats', 'No inventory item is available'],
     pendingBarcodes: ['111', '222'],
     goneBarcodes: [],
@@ -823,7 +824,7 @@ const cases: OutcomeCase[] = [
     household: searchHousehold,
     catalog: searchCatalog,
     searchLook: { query: 'oats', present: ['Empty Oats'], absent: ['Plain Rice', 'Catalog Oats'] },
-    visible: ['Which item is this?'],
+    visible: ['New item'],
     absent: ['Catalog Oats'],
     pendingBarcodes: ['111', '222'],
     goneBarcodes: [],
@@ -850,7 +851,7 @@ const cases: OutcomeCase[] = [
     household: searchHousehold,
     catalog: searchCatalog,
     searchLook: { query: 'zzzz', present: [], absent: ['Empty Oats', 'Plain Rice', 'Catalog Oats'], unmatched: true },
-    visible: ['No matching products.', 'Which item is this?'],
+    visible: ['No matching products.', 'New item'],
     absent: [],
     pendingBarcodes: ['111', '222'],
     goneBarcodes: [],
@@ -863,7 +864,7 @@ const cases: OutcomeCase[] = [
     household: searchHousehold,
     catalog: searchCatalog,
     searchLook: { query: '', present: ['Empty Oats', 'Plain Rice'], absent: ['Catalog Oats'], toggle: true },
-    visible: ['Which item is this?'],
+    visible: ['New item'],
     absent: [],
     pendingBarcodes: ['111', '222'],
     goneBarcodes: [],
@@ -1445,10 +1446,12 @@ describe('scan commit outcomes', () => {
 
     if (row.relink && milkCard) {
       const beforeInventory = inventoryFetches;
+      await openLinkOptions(milkCard);
       fireEvent.click(await within(milkCard).findByRole('button', { name: `Link ${row.relink.name}` }));
       await waitFor(() => expect(inventoryFetches).toBeGreaterThan(beforeInventory));
     }
     if (row.searchLook && milkCard) {
+      await openLinkOptions(milkCard);
       const search = await within(milkCard).findByLabelText('Search products');
       if (row.searchLook.toggle) {
         fireEvent.focus(search);
@@ -1477,6 +1480,7 @@ describe('scan commit outcomes', () => {
       }
     }
     if (row.searchPick && milkCard) {
+      await openLinkOptions(milkCard);
       const search = await within(milkCard).findByLabelText('Search products');
       fireEvent.change(search, { target: { value: row.searchPick.query } });
       fireEvent.focus(search);
@@ -1488,6 +1492,9 @@ describe('scan commit outcomes', () => {
       fireEvent.click(within(milkCard).getByRole('option', { name: row.searchPick.option, hidden: true }));
     }
 
+    if (row.visible.some((text) => text === 'No close match found.' || text === 'Rolled Oats Nearby')) {
+      await openLinkOptions();
+    }
     await waitFor(() => {
       for (const barcode of row.goneBarcodes) {
         expect(screen.queryByRole('article', { name: scanName(barcode) })).not.toBeInTheDocument();
@@ -1628,7 +1635,8 @@ describe('scan commit outcomes', () => {
     }
     if (row.unlinked) {
       const card = screen.getByRole('article', { name: scanName('111') });
-      expect(within(card).getByRole('region', { name: 'Which item is this?' })).toBeInTheDocument();
+      expect(within(card).getByRole('region', { name: 'New item' })).toBeInTheDocument();
+      await openLinkOptions(card);
       expect(within(card).getByLabelText('Search products')).toBeInTheDocument();
       expect(within(card).queryByText('Not in your pantry', { exact: false })).not.toBeInTheDocument();
       expect(within(card).queryByText('Nothing on hand', { exact: false })).not.toBeInTheDocument();
@@ -1645,14 +1653,15 @@ describe('scan commit outcomes', () => {
     }
     for (const barcode of row.searchOn ?? []) {
       const card = screen.getByRole('article', { name: scanName(barcode) });
-      expect(within(card).getByRole('region', { name: 'Which item is this?' })).toBeInTheDocument();
+      expect(within(card).getByRole('region', { name: 'New item' })).toBeInTheDocument();
+      await openLinkOptions(card);
       expect(within(card).getByLabelText('Search products')).toBeInTheDocument();
       expect(within(card).queryByText('No close match found.')).not.toBeInTheDocument();
     }
     for (const barcode of row.noSearchOn ?? []) {
       const card = screen.getByRole('article', { name: scanName(barcode) });
       expect(within(card).queryByLabelText('Search products')).not.toBeInTheDocument();
-      expect(within(card).queryByRole('region', { name: 'Which item is this?' })).not.toBeInTheDocument();
+      expect(within(card).queryByRole('region', { name: 'New item' })).not.toBeInTheDocument();
     }
     if (row.relink) {
       const card = screen.getByRole('article', { name: scanName('111') });
@@ -1723,6 +1732,7 @@ describe('scan commit outcomes', () => {
     const milkCard = await screen.findByRole('article', { name: scanName('111') });
     const oatsCard = screen.getByRole('article', { name: scanName('222') });
     fireEvent.click(within(milkCard).getByRole('button', { name: 'Confirm' }));
+    await openLinkOptions(milkCard);
     const search = await within(milkCard).findByLabelText('Search products');
     fireEvent.change(search, { target: { value: 'Oats' } });
     expect(await within(milkCard).findByRole('option', { name: 'Empty Oats', hidden: true })).toBeInTheDocument();
@@ -1733,7 +1743,7 @@ describe('scan commit outcomes', () => {
       expect(screen.queryByRole('article', { name: scanName('222') })).not.toBeInTheDocument();
     });
     const stillOpen = screen.getByRole('article', { name: scanName('111') });
-    expect(within(stillOpen).getByRole('region', { name: 'Which item is this?' })).toBeInTheDocument();
+    expect(within(stillOpen).getByRole('region', { name: 'New item' })).toBeInTheDocument();
     const stillSearch = within(stillOpen).getByLabelText('Search products');
     expect(stillSearch).toHaveValue('Oats');
     fireEvent.focus(stillSearch);
