@@ -45,16 +45,6 @@ func manualDebounce(c *shopping.ListCoalescer) *fakeDebounce {
 	return fd
 }
 
-// immediateDebounce makes every debounce expire at once, for tests where a
-// requeued retry has to run without anyone calling Fire.
-func immediateDebounce(c *shopping.ListCoalescer) {
-	c.SetAfterFunc(func(_ time.Duration, f func()) shopping.StopTimer {
-		t := &manualTimer{f: f}
-		go f()
-		return t
-	})
-}
-
 // Fire runs every live timer to completion, as an expired debounce window would.
 func (fd *fakeDebounce) Fire() {
 	fd.mu.Lock()
@@ -467,7 +457,7 @@ func TestReplanCoalescerSaveErrorRequeues(t *testing.T) {
 	coalescer := shopping.NewListCoalescer(deps.db, deps.db, func(_ context.Context, _ tenant.Scope, _ time.Time) ([]shopping.PlannedLine, []shopping.ShelfMember, error) {
 		return []shopping.PlannedLine{{ItemID: itemID, Quantity: 2}}, nil, nil
 	}, deps.shopping)
-	immediateDebounce(coalescer)
+	fd := manualDebounce(coalescer)
 	coalescer.SaveTestHook = func() error {
 		if failOnce.Load() {
 			failOnce.Store(false)
@@ -476,6 +466,8 @@ func TestReplanCoalescerSaveErrorRequeues(t *testing.T) {
 		return nil
 	}
 	_ = coalescer.Enqueue(ctx, scope, shopping.CauseTakenOut, []string{key}, shopping.BurstMeta{N: 1, Direction: "taken_out"})
+	fd.Fire() // first run fails and requeues
+	fd.Fire() // retry succeeds
 	if !coalescer.Drain(ctx, scope.HouseholdID(), 3*time.Second) {
 		t.Fatal("drain timed out")
 	}
@@ -500,8 +492,10 @@ func TestReplanCoalescerPlanErrorRequeuesKeys(t *testing.T) {
 		}
 		return []shopping.PlannedLine{{ItemID: itemID, Quantity: 1}}, nil, nil
 	}, deps.shopping)
-	immediateDebounce(coalescer)
+	fd := manualDebounce(coalescer)
 	_ = coalescer.Enqueue(ctx, scope, shopping.CauseTakenOut, []string{key}, shopping.BurstMeta{N: 1, Direction: "taken_out"})
+	fd.Fire() // first run fails and requeues
+	fd.Fire() // retry succeeds
 	if !coalescer.Drain(ctx, scope.HouseholdID(), 3*time.Second) {
 		t.Fatal("drain timed out")
 	}
