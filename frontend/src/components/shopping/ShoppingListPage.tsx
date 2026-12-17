@@ -83,6 +83,10 @@ import {
   storeNameCtx,
 } from '../household/storeApp/krogerAppMessages';
 
+// Older servers and test doubles may omit cart, so read it as optional.
+const cartStateFor = (status: Partial<ShoppingListStatusResponse> | null, providerId: string) =>
+  status?.cart?.[providerId];
+
 const requestErrorMessage = (error: unknown, fallback: string) =>
   inlineFailure(error, fallback) ?? '';
 
@@ -486,7 +490,7 @@ export const ShoppingListPage = () => {
     }
   };
 
-  const cartState = targetProvider === null ? undefined : listStatus?.cart[targetProvider.id];
+  const cartState = targetProvider === null ? undefined : cartStateFor(listStatus, targetProvider.id);
   const inCart = (entry: ShoppingListEntry) => entry.sent > 0 && entry.quantity === 0 && entry.adjustment !== 0;
   const toSendEntries = entries.filter((entry) => !inCart(entry));
   const inCartEntries = entries.filter(inCart);

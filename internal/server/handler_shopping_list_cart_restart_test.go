@@ -67,8 +67,8 @@ func TestShoppingListExportCartRestart(t *testing.T) {
 				assertion{path: "$.entries[0].quantity", value: float64(2)}),
 			afterRequest: exchanges(
 				cartStatusExchange(
-					assertion{path: `$.cart["`+restartTestProvider+`"].state`, value: "open"},
-					assertion{path: `$.cart["`+restartTestProvider+`"].sentLines`, value: float64(1)}),
+					assertion{path: `$.cart["` + restartTestProvider + `"].state`, value: "open"},
+					assertion{path: `$.cart["` + restartTestProvider + `"].sentLines`, value: float64(1)}),
 				exportExchange(`{"provider":"`+restartTestProvider+`"}`,
 					assertion{path: "$.startedNewCart", value: false}),
 			),
