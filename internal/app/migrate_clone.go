@@ -97,15 +97,9 @@ func sharedMigratedCopy() []byte {
 	return migratedCopy.data
 }
 
-// buildMigratedCopy migrates a scratch database with the shipped hooks, so a
-// hook a test has swapped cannot end up in the copy every later test loads.
+// buildMigratedCopy runs only after canLoadMigratedCopy has confirmed the
+// shipped hooks are in place.
 func buildMigratedCopy() []byte {
-	origPrepare, origSeed, origProgress := prepareMigrationSQL, beforeHouseholdMigration, showMigrationProgress
-	prepareMigrationSQL, beforeHouseholdMigration, showMigrationProgress = defaultPrepareMigrationSQL, noHouseholdSeed, false
-	defer func() {
-		prepareMigrationSQL, beforeHouseholdMigration, showMigrationProgress = origPrepare, origSeed, origProgress
-	}()
-
 	db, err := OpenSQLite(":memory:")
 	if err != nil {
 		return nil
