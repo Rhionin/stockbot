@@ -372,7 +372,7 @@ func TestRunBuffersWhileServerIsDown(t *testing.T) {
 		_ = pw.Close()
 		_ = pr.Close()
 	})
-	wakes := make(chan chan time.Time, 8)
+	tick := make(chan time.Time, 1)
 	var restarted string
 	h, _ := newTestHub(t, api, func(o *Options) {
 		o.Now = func() time.Time {
@@ -386,14 +386,7 @@ func TestRunBuffersWhileServerIsDown(t *testing.T) {
 			t.Error("Run slept inside a retry")
 			return errors.New("run must not sleep")
 		}
-		o.After = func(time.Duration) <-chan time.Time {
-			ch := make(chan time.Time, 1)
-			select {
-			case wakes <- ch:
-			default:
-			}
-			return ch
-		}
+		o.After = func(time.Duration) <-chan time.Time { return tick }
 		o.OnRestart = func(path string) error {
 			restarted = path
 			return nil
@@ -442,15 +435,17 @@ func TestRunBuffersWhileServerIsDown(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	if len(api.beats) == 0 {
+	api.mu.Lock()
+	startupBeats := len(api.beats)
+	api.mu.Unlock()
+	if startupBeats == 0 {
 		t.Fatal("startup heartbeat did not run")
 	}
 
-	wake := latestWake(t, wakes)
 	clockMu.Lock()
 	now = start.Add(HeartbeatInterval)
 	clockMu.Unlock()
-	wake <- time.Now()
+	fireTick(tick)
 
 	deadline = time.Now().Add(5 * time.Second)
 	for {
@@ -476,8 +471,7 @@ func TestRunBuffersWhileServerIsDown(t *testing.T) {
 	clockMu.Lock()
 	now = now.Add(time.Minute)
 	clockMu.Unlock()
-	wake = latestWake(t, wakes)
-	wake <- time.Now()
+	fireTick(tick)
 
 	deadline = time.Now().Add(5 * time.Second)
 	for {
@@ -485,11 +479,7 @@ func TestRunBuffersWhileServerIsDown(t *testing.T) {
 		if depth == 0 && len(api.batches) > 0 {
 			break
 		}
-		select {
-		case extra := <-wakes:
-			extra <- time.Now()
-		default:
-		}
+		fireTick(tick)
 		if time.Now().After(deadline) {
 			t.Fatalf("queue %d batches %d after recovery", depth, len(api.batches))
 		}
@@ -524,26 +514,13 @@ func TestRunBuffersWhileServerIsDown(t *testing.T) {
 	}
 }
 
-func latestWake(t *testing.T, wakes <-chan chan time.Time) chan time.Time {
-	t.Helper()
-	timer := time.NewTimer(2 * time.Second)
-	defer timer.Stop()
-	var wake chan time.Time
-	for {
-		select {
-		case ch := <-wakes:
-			wake = ch
-		case <-timer.C:
-			t.Fatal("run did not schedule a wake")
-		}
-		for {
-			select {
-			case ch := <-wakes:
-				wake = ch
-			default:
-				return wake
-			}
-		}
+// fireTick wakes the Run loop through the one shared timer channel. The
+// loop reads it on its next select however many times it re-armed since, so
+// the wake can't land on a timer the loop already abandoned.
+func fireTick(tick chan time.Time) {
+	select {
+	case tick <- time.Now():
+	default:
 	}
 }
 

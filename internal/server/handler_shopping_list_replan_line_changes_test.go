@@ -261,7 +261,6 @@ func TestReplanPutAwayStockInToPar(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	time.Sleep(200 * time.Millisecond)
 	body := exchangeJSON(t, handler, http.MethodGet, "/api/shopping-list?status=1", "", http.StatusOK)
 	var rowCount int
 	if err := env.DB.QueryRow(`SELECT COUNT(*) FROM shopping_list_items WHERE household_id = ? AND item_id = ? AND source = 'auto'`,
@@ -593,7 +592,7 @@ func TestReplanPutAwayPreservesRowKinds(t *testing.T) {
 		_ = json.Unmarshal(created, &scan)
 		env.Refresher.Wait()
 		exchangeJSON(t, handler, http.MethodPost, "/api/scans/"+scan.ID+"/commit", ``, http.StatusOK)
-		time.Sleep(200 * time.Millisecond)
+		exchangeJSON(t, handler, http.MethodGet, "/api/shopping-list", "", http.StatusOK)
 		exchangeJSON(t, handler, http.MethodGet, "/api/shopping-list?status=1", "", http.StatusOK)
 		var afterQty int
 		var afterPurchased string
@@ -673,7 +672,7 @@ func TestReplanPutAwayPreservesRowKinds(t *testing.T) {
 		_ = json.Unmarshal(created, &scan)
 		env.Refresher.Wait()
 		exchangeJSON(t, handler, http.MethodPost, "/api/scans/"+scan.ID+"/commit", ``, http.StatusOK)
-		time.Sleep(200 * time.Millisecond)
+		exchangeJSON(t, handler, http.MethodGet, "/api/shopping-list", "", http.StatusOK)
 		exchangeJSON(t, handler, http.MethodGet, "/api/shopping-list?status=1", "", http.StatusOK)
 		var left int
 		if err := env.DB.QueryRow(`SELECT COUNT(*) FROM shopping_list_items WHERE id = ?`, lineID).Scan(&left); err != nil {
@@ -737,7 +736,7 @@ func TestReplanPutAwayPreservesRowKinds(t *testing.T) {
 		_ = json.Unmarshal(created, &scan)
 		env.Refresher.Wait()
 		exchangeJSON(t, handler, http.MethodPost, "/api/scans/"+scan.ID+"/commit", ``, http.StatusOK)
-		time.Sleep(200 * time.Millisecond)
+		exchangeJSON(t, handler, http.MethodGet, "/api/shopping-list", "", http.StatusOK)
 		var left int
 		if err := env.DB.QueryRow(`SELECT COUNT(*) FROM shopping_list_items WHERE id = ?`, lineID).Scan(&left); err != nil {
 			t.Fatal(err)
