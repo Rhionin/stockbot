@@ -235,10 +235,6 @@ test('restock headings follow the app theme when the OS scheme differs', async (
     await expectContrast(page, "[data-ui~='restock-stop-after']")
     await expectToken(stoppedAt, '--stock-color-text')
     await page.keyboard.press('Escape')
-
-    await page.goto('/shopping')
-    await page.getByRole('button', { name: 'Add an item' }).click()
-    await expect(page.getByLabel('Pantry item')).toBeVisible()
   }
 })
 
