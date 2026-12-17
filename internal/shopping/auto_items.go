@@ -484,6 +484,32 @@ func (s *Store) EndTrip(ctx context.Context, scope tenant.Scope) error {
 	if err := trip.MaintainSkips(ctx, scope, tx, time.Now().UTC()); err != nil {
 		return fmt.Errorf("could not start a new cart: %w", err)
 	}
+	if err := DropCheckedAutoRowsTx(ctx, scope, tx); err != nil {
+		return err
+	}
+	now := time.Now().UTC()
+	if err := trip.AdvanceTripForNewCart(ctx, tx, scope.HouseholdID(), now); err != nil {
+		return fmt.Errorf("could not start a new cart: %w", err)
+	}
+	if err := trip.PurgeExpiredSkips(ctx, tx, scope.HouseholdID()); err != nil {
+		return fmt.Errorf("could not start a new cart: %w", err)
+	}
+	if err := changes.Bump(ctx, tx, scope.HouseholdID(), changes.ScopeList); err != nil {
+		return fmt.Errorf("could not start a new cart: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("could not start a new cart: %w", err)
+	}
+	s.noteList(scope.HouseholdID())
+	return nil
+}
+
+// DropCheckedAutoRowsTx deletes the auto rows already checked off, so they stop
+// blocking the next list. It does not advance the trip.
+func DropCheckedAutoRowsTx(ctx context.Context, scope tenant.Scope, tx *sql.Tx) error {
+	if err := scope.Require(); err != nil {
+		return err
+	}
 	rows, err := tx.QueryContext(ctx, `
 		SELECT id FROM shopping_list_items
 		WHERE household_id = ? AND source = 'auto' AND purchased_at IS NOT NULL`, scope.HouseholdID())
@@ -510,20 +536,6 @@ func (s *Store) EndTrip(ctx context.Context, scope tenant.Scope) error {
 			return err
 		}
 	}
-	now := time.Now().UTC()
-	if err := trip.AdvanceTripForNewCart(ctx, tx, scope.HouseholdID(), now); err != nil {
-		return fmt.Errorf("could not start a new cart: %w", err)
-	}
-	if err := trip.PurgeExpiredSkips(ctx, tx, scope.HouseholdID()); err != nil {
-		return fmt.Errorf("could not start a new cart: %w", err)
-	}
-	if err := changes.Bump(ctx, tx, scope.HouseholdID(), changes.ScopeList); err != nil {
-		return fmt.Errorf("could not start a new cart: %w", err)
-	}
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("could not start a new cart: %w", err)
-	}
-	s.noteList(scope.HouseholdID())
 	return nil
 }
 

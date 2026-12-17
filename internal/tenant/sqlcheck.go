@@ -55,6 +55,7 @@ var HouseholdTables = []string{
 	"scan_entries",
 	"shopping_list_entry_adjustments",
 	"shopping_list_items",
+	"provider_cart_state",
 	"staged_cart_skips",
 	"kroger_household_usage",
 	"store_availability",

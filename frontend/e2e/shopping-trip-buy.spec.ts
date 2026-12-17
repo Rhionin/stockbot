@@ -264,12 +264,12 @@ test.describe('shopping trip buy picker', () => {
     const state = await stubShoppingApis(page)
     await page.setViewportSize({ width: 1280, height: 800 })
     await page.goto('/shopping')
-    await expect(page.getByRole('table', { name: 'Shopping plan entries' })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Shopping plan entries' })).toBeVisible()
     const beforeLoads = state.listLoads
     await page.getByRole('radio', { name: 'Generic Canned Beans, 8 oz' }).click()
     await expect.poll(() => state.listLoads).toBeGreaterThan(beforeLoads)
     await expect(page.getByRole('radio', { name: 'Generic Canned Beans, 8 oz' })).toBeChecked()
-    await expect(page.getByRole('table', { name: 'Shopping plan entries' })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Shopping plan entries' })).toBeVisible()
     await expect(page.getByLabel('Loading shopping plan')).toBeHidden()
   })
 

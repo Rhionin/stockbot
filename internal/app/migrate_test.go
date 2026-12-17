@@ -117,6 +117,7 @@ func TestMigrationApplies(t *testing.T) {
 		"store_trips",
 		"stores",
 		"product_stores",
+		"provider_cart_state",
 		"kroger_household_usage",
 		"kroger_api_window",
 		"supply_overrides",
@@ -158,8 +159,8 @@ func TestMigrationIsIdempotent(t *testing.T) {
 	if err := conn.QueryRow(`SELECT COUNT(*) FROM schema_migrations`).Scan(&count); err != nil {
 		t.Fatalf("count schema_migrations: %v", err)
 	}
-	if count != 44 {
-		t.Errorf("schema_migrations should have 44 rows after two runs, got %d", count)
+	if count != 45 {
+		t.Errorf("schema_migrations should have 45 rows after two runs, got %d", count)
 	}
 }
 

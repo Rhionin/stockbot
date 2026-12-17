@@ -76,6 +76,7 @@ func (h *ShoppingListGetHandler) Handle(req Request[struct{}, struct{}]) (change
 			Cursor: built.Cursor, ListStale: built.ListStale, Items: items,
 			OffList: built.OffList, Stores: built.Stores, AttentionGroups: built.AttentionGroups,
 			StoreDisabled: built.StoreDisabled, LastTripEndedAt: built.LastTripEndedAt, LastTripEndedBy: built.LastTripEndedBy,
+			Cart: built.Cart,
 		}
 		return changeView{Items: body, StatusEnvelope: true}, nil
 	}
@@ -92,6 +93,7 @@ func (h *ShoppingListGetHandler) Handle(req Request[struct{}, struct{}]) (change
 			Cursor: built.Cursor, ListStale: built.ListStale, Items: items,
 			OffList: built.OffList, Stores: built.Stores, AttentionGroups: built.AttentionGroups,
 			StoreDisabled: built.StoreDisabled, LastTripEndedAt: built.LastTripEndedAt, LastTripEndedBy: built.LastTripEndedBy,
+			Cart: built.Cart,
 		}
 		view.Items = body
 		view.StatusEnvelope = true

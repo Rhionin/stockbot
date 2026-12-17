@@ -52,6 +52,7 @@ type assembledList struct {
 	StoreDisabled   *StoreDisabledResponse
 	LastTripEndedAt *string
 	LastTripEndedBy *string
+	Cart            map[string]CartStateResponse
 	Cursor          string
 	ListStale       bool
 }
@@ -220,6 +221,14 @@ func (a *listAssembler) assembleShoppingListReplan(req Request[struct{}, struct{
 			off[i].NeedsAttention = wireNeedsAttention(perLine[key])
 		}
 		out.Stores = listStoreInfos(lineCtx)
+		out.Cart = map[string]CartStateResponse{}
+		if providerID != "" {
+			cs, err := a.cartState(req.Context, scope, providerID, ledger, now)
+			if err != nil {
+				return out, InternalError(err)
+			}
+			out.Cart[providerID] = cs
+		}
 	}
 	cur, err := changesCursor(req.Context, a.reader(), household)
 	if err != nil {
@@ -916,4 +925,24 @@ func readerOr(read, write *sql.DB) *sql.DB {
 		return read
 	}
 	return write
+}
+
+// cartState says whether the next send starts a new cart or adds to an open one.
+func (a *listAssembler) cartState(ctx context.Context, scope tenant.Scope, providerID string, ledger map[string]cart.LedgerEntry, now time.Time) (CartStateResponse, error) {
+	state, err := cart.ReadCartState(ctx, a.reader(), scope, cart.ProviderID(providerID))
+	if err != nil {
+		return CartStateResponse{}, err
+	}
+	if state.Stale(now, cartRestartAfter) {
+		return CartStateResponse{State: "new", RestartReason: cart.RestartStale}, nil
+	}
+	sent := cart.LedgerSentLines(ledger)
+	if sent == 0 {
+		return CartStateResponse{State: "new", RestartReason: state.RestartReason}, nil
+	}
+	resp := CartStateResponse{State: "open", SentLines: sent}
+	if !state.OpenSince.IsZero() {
+		resp.OpenSince = state.OpenSince.UTC().Format(time.RFC3339)
+	}
+	return resp, nil
 }

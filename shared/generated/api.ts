@@ -430,6 +430,14 @@ export interface ShoppingListStatusEntry {
   needsAttention: NeedsAttention | null;
 }
 
+/** Whether the next send to a provider starts a new cart or adds to the open one. Go: server.CartStateResponse */
+export interface CartState {
+  state: 'new' | 'open';
+  openSince?: string;
+  sentLines: number;
+  restartReason?: 'put_away' | 'stale';
+}
+
 /** GET ?status=1 response body. Go: server.ShoppingListStatusResponse */
 export interface ShoppingListStatusResponse {
   cursor: string;
@@ -441,6 +449,7 @@ export interface ShoppingListStatusResponse {
   storeDisabled: StoreDisabled | null;
   lastTripEndedAt: string | null;
   lastTripEndedBy: 'new_cart' | 'put_away' | null;
+  cart: Record<string, CartState>;
 }
 
 /** One items[] row of GET /api/shopping-list. Auto-derived rows have an empty id. Go: server.ShoppingListEntryResponse */

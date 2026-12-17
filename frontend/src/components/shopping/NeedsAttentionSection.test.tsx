@@ -72,6 +72,7 @@ const statusOf = (
     lastTripEndedAt: null,
     lastTripEndedBy: null,
     storeDisabled: null,
+    cart: {},
     ...extra,
   };
 };

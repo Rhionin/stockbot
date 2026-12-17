@@ -325,7 +325,7 @@ async function prepareReducedMotion(page: import('@playwright/test').Page) {
 
 async function skipToZero(page: import('@playwright/test').Page, label: string) {
   await page.goto('/shopping');
-  await expect(page.getByRole('heading', { name: 'Shopping plan' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Shopping list' })).toBeVisible();
   const amount = page.getByLabel(label);
   await amount.fill('0');
   await amount.blur();
@@ -347,7 +347,7 @@ async function openOffList(page: import('@playwright/test').Page) {
       }
     `,
   });
-  const toggle = page.getByRole('button', { name: /Not on the list/ });
+  const toggle = page.getByRole('button', { name: /Skipped this trip/ });
   await toggle.click();
   const statusRow = page.locator('.shopping-not-on-list-row').first();
   await expect(statusRow.getByText("Don't want")).toBeVisible();
@@ -387,7 +387,7 @@ test.describe('zero for trip inline nudge', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await skipToZero(page, 'Change amount for Synth Tea');
     await page.reload();
-    await expect(page.getByRole('heading', { name: 'Shopping plan' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Shopping list' })).toBeVisible();
     await expect(page.getByLabel('Change amount for Synth Tea')).toHaveValue('0');
     await expect(page.getByText('Skipped for this trip. It comes back next trip.')).toBeVisible();
     await expect(page.getByText("Don't want it back next trip?")).toBeVisible();
@@ -427,7 +427,7 @@ test.describe('zero for trip screenshots (synthetic)', () => {
         if (theme === 'dark') await page.emulateMedia({ colorScheme: 'dark' });
         await page.setViewportSize({ width: viewport.width, height: viewport.height });
         await skipToZero(page, 'Change amount for Synth Tea');
-        const row = page.getByRole('row').filter({ hasText: 'Synth Tea' });
+        const row = page.getByRole('group', { name: 'Synth Tea', exact: true });
         await row.screenshot({ path: join(shotDir, `679-inline-nudge${suffix}.png`) });
       });
 
@@ -446,7 +446,7 @@ test.describe('zero for trip screenshots (synthetic)', () => {
         if (theme === 'dark') await page.emulateMedia({ colorScheme: 'dark' });
         await page.setViewportSize({ width: viewport.width, height: viewport.height });
         await skipToZero(page, 'Change amount for Synth Tea');
-        const row = page.getByRole('row').filter({ hasText: 'Synth Tea' });
+        const row = page.getByRole('group', { name: 'Synth Tea', exact: true });
         const button = page.getByRole('button', { name: "Don't restock Synth Tea" });
         const beforeWidth = (await button.boundingBox())!.width;
         await button.click();
@@ -462,7 +462,7 @@ test.describe('zero for trip screenshots (synthetic)', () => {
         if (theme === 'dark') await page.emulateMedia({ colorScheme: 'dark' });
         await page.setViewportSize({ width: viewport.width, height: viewport.height });
         await skipToZero(page, 'Change amount for Synth Tea');
-        const row = page.getByRole('row').filter({ hasText: 'Synth Tea' });
+        const row = page.getByRole('group', { name: 'Synth Tea', exact: true });
         await page.getByRole('button', { name: "Don't restock Synth Tea" }).click();
         await expect(page.getByText("Couldn't change the restock target. Try again.")).toBeVisible();
         await row.screenshot({ path: join(shotDir, `679-nudge-error${suffix}.png`) });
@@ -477,7 +477,7 @@ test.describe('zero for trip screenshots (synthetic)', () => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       await skipToZero(page, 'Change amount for Synth Cracker');
       await expect(page.getByText("Don't want the Synth Snacks group back next trip?")).toBeVisible();
-      const row = page.getByRole('row').filter({ hasText: 'Synth Snacks' });
+      const row = page.getByRole('group', { name: 'Synth Cracker', exact: true });
       await row.screenshot({ path: join(shotDir, `679-inline-nudge-group-${viewport.label}.png`) });
     });
   }

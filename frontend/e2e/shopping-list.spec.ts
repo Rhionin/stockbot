@@ -12,7 +12,7 @@ test.afterEach(async ({ request }) => {
   await resetSharedState(request)
 })
 
-test('inventory gap is derived, purchased, and leaves inventory unchanged', async ({ page, request }) => {
+test('inventory gap is derived, has no purchase button, and leaves inventory unchanged', async ({ page, request }) => {
   await createKnownProduct(request, {
     barcode,
     name: productName,
@@ -46,31 +46,26 @@ test('inventory gap is derived, purchased, and leaves inventory unchanged', asyn
   await commitSelectedScan(page, await scanBarcode(page, barcode))
 
   // The stock-out coalescer may stage the derived line before this page's GET.
-  // The fill button is then "Update the list", not "Build the list". Wait until
-  // that load finishes, then click whichever label is showing.
+  // Wait until that load finishes, then update the list.
   await page.getByRole('link', { name: 'Shopping List' }).click()
-  await expect(page.getByRole('heading', { name: 'Shopping plan' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Shopping list' })).toBeVisible()
   await expect(page.getByLabel('Loading shopping plan')).toBeHidden()
-  const fillList = page.getByRole('button', { name: /Build the list|Update the list/ })
+  const fillList = page.getByRole('button', { name: 'Update the list' })
   await expect(fillList).toBeEnabled()
   await fillList.click()
 
   const derivedRow = page
-    .getByRole('row')
+    .getByRole('group')
     .filter({ hasText: productName })
-    .filter({ has: page.getByText('Derived', { exact: true }) })
-  await expect(derivedRow.getByText('1 bag', { exact: true })).toBeVisible()
+  await expect(derivedRow.getByLabel(`Change amount for ${productName}`)).toHaveValue('1')
   await expect(derivedRow.getByText('replacing 1 you used')).toBeVisible()
-  await expect(derivedRow.getByText('Derived', { exact: true })).toBeVisible()
+  await expect(derivedRow.getByText('Derived', { exact: true })).toHaveCount(0)
 
-  // Marking the shortfall purchased dismisses it (purchased gaps stay hidden
-  // until the quantity changes) and must NOT change on-hand inventory.
-  await derivedRow.getByRole('button', { name: `Mark ${productName} purchased` }).click()
-  await expect(derivedRow).toHaveCount(0)
-  await expect(page.getByText('Build the list before sending it to Kroger.')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Send to Kroger' })).toBeDisabled()
+  // Lines are never ticked off: there is no purchase button, and the list
+  // does not change on-hand inventory.
+  await expect(page.getByRole('button', { name: /purchased/ })).toHaveCount(0)
 
-  // A purchase records intent; on-hand inventory is unchanged (still 1 bag).
+  // On-hand inventory is unchanged (still 1 bag).
   await page.getByRole('link', { name: 'Inventory' }).click()
   await expect(inventoryRow(page, productName).getByText('1 bag', { exact: true })).toBeVisible()
 })

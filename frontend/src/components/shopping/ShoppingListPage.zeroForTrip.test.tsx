@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import type { InventoryItem, ShoppingListEntry } from '@stockbot/shared/types';
@@ -38,7 +38,7 @@ const emptyStatus = () => ({
   attentionGroups: [],
   storeDisabled: null,
   lastTripEndedAt: null,
-  lastTripEndedBy: null,
+  lastTripEndedBy: null, cart: {},
 });
 
 const renderPage = (ui: ReactElement) => render(
@@ -133,9 +133,6 @@ describe('ShoppingListPage zero-for-trip inline confirm', () => {
     fireEvent.blur(input);
 
     await waitFor(() => expect(screen.getByLabelText('Change amount for Green Tea')).toHaveValue('0'));
-    await waitFor(() => expect(
-      within(screen.getByRole('table', { name: 'Shopping plan entries' })).getByText('0 boxes'),
-    ).toBeInTheDocument());
     expect(screen.getByText('Skipped for this trip. It comes back next trip.')).toBeInTheDocument();
     expect(screen.getByText("Don't want it back next trip?")).toBeInTheDocument();
   });

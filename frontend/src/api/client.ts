@@ -626,9 +626,13 @@ export function markShoppingListItemPurchased(id: string): Promise<ShoppingListE
   });
 }
 
-export function exportShoppingList(provider?: string): Promise<ProvisionReport> {
-  const body: { provider?: string } = {};
+export function exportShoppingList(
+  provider?: string,
+  options?: { fresh?: boolean },
+): Promise<ProvisionReport> {
+  const body: { provider?: string; fresh?: boolean } = {};
   if (provider) body.provider = provider;
+  if (options?.fresh) body.fresh = true;
   return apiFetch<ProvisionReport>('/api/shopping-list/export', {
     method: 'POST',
     body: Object.keys(body).length > 0 ? JSON.stringify(body) : undefined,

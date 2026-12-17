@@ -31,6 +31,74 @@ type ShoppingListExportHandler struct {
 	Credentials  *appcred.Vault
 	Env          ProviderEnv
 	DB           *sql.DB
+	Now          func() time.Time
+}
+
+// cartRestartAfter is how long an open Kroger cart can go without a send
+// before the next send starts a new one. By then the earlier lines have almost
+// certainly been checked out or expired, and topping up would send only the
+// difference to a cart that no longer holds them.
+const cartRestartAfter = 7 * 24 * time.Hour
+
+func (h *ShoppingListExportHandler) now() time.Time {
+	if h.Now != nil {
+		return h.Now()
+	}
+	return time.Now()
+}
+
+// prepareCart restarts the provider's cart when asked (fresh) or when the last
+// send is past cartRestartAfter, and says whether this send starts a new cart.
+func (h *ShoppingListExportHandler) prepareCart(ctx context.Context, scope tenant.Scope, providerID cart.ProviderID, fresh bool) (startedNew bool, reason string, err error) {
+	if h.DB == nil || h.Ledger == nil {
+		return false, "", nil
+	}
+	now := h.now()
+	state, err := cart.ReadCartState(ctx, h.DB, scope, providerID)
+	if err != nil {
+		return false, "", err
+	}
+	switch {
+	case fresh:
+	case state.Stale(now, cartRestartAfter):
+		reason = cart.RestartStale
+	default:
+		entries, err := h.Ledger.ListForProvider(ctx, scope, providerID)
+		if err != nil {
+			return false, "", err
+		}
+		if cart.LedgerSentLines(entries) == 0 {
+			return true, state.RestartReason, nil
+		}
+		return false, "", nil
+	}
+	tx, err := h.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return false, "", err
+	}
+	defer tx.Rollback()
+	if err := h.Ledger.ResetForProviderTx(ctx, scope, tx, providerID, reason, now); err != nil {
+		return false, "", err
+	}
+	if err := tx.Commit(); err != nil {
+		return false, "", err
+	}
+	return true, reason, nil
+}
+
+func (h *ShoppingListExportHandler) recordSend(ctx context.Context, scope tenant.Scope, providerID cart.ProviderID) error {
+	if h.DB == nil {
+		return nil
+	}
+	tx, err := h.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := cart.RecordSendTx(ctx, scope, tx, providerID, h.now()); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func (h *ShoppingListExportHandler) householdCredentialsConfigured(ctx context.Context, scope tenant.Scope, providerID cart.ProviderID) (bool, error) {
@@ -82,6 +150,7 @@ type shoppingListExportRequest struct {
 	Provider   string            `json:"provider"`
 	ItemIDs    []string          `json:"itemIds"`
 	UseItemIDs map[string]string `json:"useItemIds"`
+	Fresh      bool              `json:"fresh,omitempty"`
 }
 
 type exportedItemResponse struct {
@@ -115,6 +184,8 @@ type shoppingListExportResponse struct {
 	Results           []provisionResultEntry `json:"results"`
 	Handoff           *HandoffResponse       `json:"handoff,omitempty"`
 	Items             []exportedItemResponse `json:"items,omitempty"`
+	StartedNewCart    bool                   `json:"startedNewCart"`
+	RestartReason     string                 `json:"restartReason,omitempty" tstype:"'put_away' | 'stale'"`
 }
 
 type HandoffResponse struct {
@@ -262,6 +333,10 @@ func (h *ShoppingListExportHandler) Handle(req Request[shoppingListExportRequest
 			return lineCanSendToCart(lineCtx, row, productID, targetProvider, nil, gate)
 		},
 	})
+	startedNewCart, restartReason, err := h.prepareCart(req.Context, scope, providerID, req.Body.Fresh)
+	if err != nil {
+		return nil, InternalError(err)
+	}
 	report, err := h.Provisioner.Provision(exportCtx, scope, providerID)
 	if err != nil {
 		var conflict *cart.ProvisionConflict
@@ -286,6 +361,12 @@ func (h *ShoppingListExportHandler) Handle(req Request[shoppingListExportRequest
 
 	entries, results, failedItems, unknownItems, counts := buildProvisionExportViews(report.Entries, caps.Confirmation)
 
+	if counts.AddedCount+counts.SentCount > 0 {
+		if err := h.recordSend(req.Context, scope, providerID); err != nil {
+			return nil, InternalError(err)
+		}
+	}
+
 	var handoff *HandoffResponse
 	if report.Handoff != nil && report.Handoff.URL != "" {
 		handoff = &HandoffResponse{
@@ -309,6 +390,8 @@ func (h *ShoppingListExportHandler) Handle(req Request[shoppingListExportRequest
 		Results:           results,
 		Handoff:           handoff,
 		Items:             planned,
+		StartedNewCart:    startedNewCart,
+		RestartReason:     restartReason,
 	}, nil
 }
 
