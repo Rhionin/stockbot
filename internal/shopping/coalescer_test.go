@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -13,9 +14,75 @@ import (
 	"github.com/Rhionin/stockbot/internal/tenant"
 )
 
-// coalescerDrainOnlyDebounce disables the debounce timer in tests that assert one
-// coalesced Plan; Drain must run the writer without a mid-burst timer fire.
-const coalescerDrainOnlyDebounce = time.Hour
+type manualTimer struct {
+	d       time.Duration
+	f       func()
+	stopped bool
+}
+
+func (m *manualTimer) Stop() bool {
+	was := !m.stopped
+	m.stopped = true
+	return was
+}
+
+// fakeDebounce replaces the coalescer's timers; a debounce fires only when the
+// test calls Fire, so a burst never straddles a real timer expiry.
+type fakeDebounce struct {
+	mu     sync.Mutex
+	timers []*manualTimer
+}
+
+func manualDebounce(c *shopping.ListCoalescer) *fakeDebounce {
+	fd := &fakeDebounce{}
+	c.SetAfterFunc(func(d time.Duration, f func()) shopping.StopTimer {
+		fd.mu.Lock()
+		defer fd.mu.Unlock()
+		t := &manualTimer{d: d, f: f}
+		fd.timers = append(fd.timers, t)
+		return t
+	})
+	return fd
+}
+
+// immediateDebounce makes every debounce expire at once, for tests where a
+// requeued retry has to run without anyone calling Fire.
+func immediateDebounce(c *shopping.ListCoalescer) {
+	c.SetAfterFunc(func(_ time.Duration, f func()) shopping.StopTimer {
+		t := &manualTimer{f: f}
+		go f()
+		return t
+	})
+}
+
+// Fire runs every live timer to completion, as an expired debounce window would.
+func (fd *fakeDebounce) Fire() {
+	fd.mu.Lock()
+	var live []*manualTimer
+	for _, t := range fd.timers {
+		if !t.stopped {
+			t.stopped = true
+			live = append(live, t)
+		}
+	}
+	fd.mu.Unlock()
+	for _, t := range live {
+		t.f()
+	}
+}
+
+// Live counts timers that have neither fired nor been replaced.
+func (fd *fakeDebounce) Live() int {
+	fd.mu.Lock()
+	defer fd.mu.Unlock()
+	n := 0
+	for _, t := range fd.timers {
+		if !t.stopped {
+			n++
+		}
+	}
+	return n
+}
 
 // TestCoalescerRunsOnePlanPerBurst — debounced burst runs Plan once.
 func TestCoalescerRunsOnePlanPerBurst(t *testing.T) {
@@ -27,7 +94,7 @@ func TestCoalescerRunsOnePlanPerBurst(t *testing.T) {
 		planCalls.Add(1)
 		return nil, nil, nil
 	}, deps.shopping)
-	coalescer.SetDebounce(coalescerDrainOnlyDebounce)
+	manualDebounce(coalescer)
 
 	keys := make([]string, 12)
 	for i := range keys {
@@ -55,7 +122,7 @@ func TestCoalescerPutAwayBurst(t *testing.T) {
 	scope := scopeOf(t, deps.db)
 	ctx := context.Background()
 	coalescer := shopping.NewListCoalescer(deps.db, deps.db, emptyPlan(), deps.shopping)
-	coalescer.SetDebounce(coalescerDrainOnlyDebounce)
+	manualDebounce(coalescer)
 	for i := 0; i < 30; i++ {
 		key := shopping.ItemLineKey("item-571-p" + string(rune('a'+i%26)))
 		_ = coalescer.Enqueue(ctx, scope, shopping.CausePutAway, []string{key}, shopping.BurstMeta{N: 1, Direction: "put_away"})
@@ -126,7 +193,7 @@ func TestCoalescerBurstMetaUsesMaxCount(t *testing.T) {
 	coalescer := shopping.NewListCoalescer(deps.db, deps.db, func(_ context.Context, _ tenant.Scope, _ time.Time) ([]shopping.PlannedLine, []shopping.ShelfMember, error) {
 		return []shopping.PlannedLine{{ItemID: itemX, Quantity: 2}}, nil, nil
 	}, deps.shopping)
-	coalescer.SetDebounce(5 * time.Millisecond)
+	manualDebounce(coalescer)
 	_ = coalescer.Enqueue(ctx, scope, shopping.CauseTakenOut, []string{shopping.ItemLineKey(itemX)}, shopping.BurstMeta{N: 1, Direction: "taken_out"})
 	_ = coalescer.Enqueue(ctx, scope, shopping.CauseTakenOut, []string{shopping.ItemLineKey(itemX)}, shopping.BurstMeta{N: 3, Direction: "taken_out"})
 	if !coalescer.Drain(ctx, scope.HouseholdID(), 2*time.Second) {
@@ -151,7 +218,7 @@ func TestCoalescerStartupCatchupEmitsListUpdated(t *testing.T) {
 	coalescer := shopping.NewListCoalescer(deps.db, deps.db, func(_ context.Context, _ tenant.Scope, _ time.Time) ([]shopping.PlannedLine, []shopping.ShelfMember, error) {
 		return []shopping.PlannedLine{{ItemID: itemID, Quantity: 1}}, nil, nil
 	}, deps.shopping)
-	coalescer.SetDebounce(5 * time.Millisecond)
+	manualDebounce(coalescer)
 	coalescer.MarkDirty(scope.HouseholdID())
 	coalescer.StartupCatchup(ctx)
 	if !coalescer.Drain(ctx, scope.HouseholdID(), 2*time.Second) {
@@ -190,12 +257,11 @@ func TestReplanCoalescerCompletesAfterDrainTimeout(t *testing.T) {
 	coalescer := shopping.NewListCoalescer(deps.db, deps.db, func(_ context.Context, _ tenant.Scope, _ time.Time) ([]shopping.PlannedLine, []shopping.ShelfMember, error) {
 		return []shopping.PlannedLine{{ItemID: itemID, Quantity: 3}}, nil, nil
 	}, deps.shopping)
-	coalescer.SetDebounce(time.Millisecond)
+	manualDebounce(coalescer)
 	coalescer.DrainGate = func() { time.Sleep(300 * time.Millisecond) }
 	if err := coalescer.Enqueue(ctx, scope, shopping.CauseTakenOut, []string{key}, shopping.BurstMeta{N: 1, Direction: "taken_out"}); err != nil {
 		t.Fatal(err)
 	}
-	time.Sleep(5 * time.Millisecond)
 	if coalescer.Drain(ctx, scope.HouseholdID(), 50*time.Millisecond) {
 		t.Fatal("expected first drain to time out")
 	}
@@ -230,7 +296,7 @@ func TestPlanBasisOnlyChangeBumpsListVersion(t *testing.T) {
 	coalescer := shopping.NewListCoalescer(deps.db, deps.db, func(_ context.Context, _ tenant.Scope, _ time.Time) ([]shopping.PlannedLine, []shopping.ShelfMember, error) {
 		return []shopping.PlannedLine{{ItemID: itemID, Quantity: 1}}, nil, nil
 	}, deps.shopping)
-	coalescer.SetDebounce(time.Millisecond)
+	manualDebounce(coalescer)
 	_ = coalescer.Enqueue(ctx, scope, shopping.CauseListUpdated, []string{key}, shopping.BurstMeta{})
 	_ = coalescer.Drain(ctx, scope.HouseholdID(), time.Second)
 	v1, err := changes.Version(ctx, deps.db, scope.HouseholdID(), changes.ScopeList)
@@ -286,7 +352,7 @@ func TestCoalescerMarkDirtyStartupCatchup(t *testing.T) {
 		return nil, nil, nil
 	}, deps.shopping)
 	coalescer.MarkDirty(scope.HouseholdID())
-	coalescer.SetDebounce(time.Millisecond)
+	manualDebounce(coalescer)
 	coalescer.StartupCatchup(context.Background())
 	if !coalescer.Drain(context.Background(), scope.HouseholdID(), 2*time.Second) {
 		t.Fatal("drain failed")
@@ -313,7 +379,7 @@ func TestCoalescerWritesAllEffectKinds(t *testing.T) {
 		}
 	}
 	coalescer := shopping.NewListCoalescer(deps.db, deps.db, plan(2, 0), deps.shopping)
-	coalescer.SetDebounce(time.Millisecond)
+	manualDebounce(coalescer)
 	_ = coalescer.Enqueue(ctx, scope, shopping.CauseTakenOut, []string{keyA, keyB}, shopping.BurstMeta{N: 2, Direction: "taken_out"})
 	_ = coalescer.Drain(ctx, scope.HouseholdID(), 2*time.Second)
 	var effect string
@@ -322,7 +388,7 @@ func TestCoalescerWritesAllEffectKinds(t *testing.T) {
 		t.Fatalf("added row %q err %v", effect, err)
 	}
 	coalescer = shopping.NewListCoalescer(deps.db, deps.db, plan(5, 0), deps.shopping)
-	coalescer.SetDebounce(time.Millisecond)
+	manualDebounce(coalescer)
 	_ = coalescer.Enqueue(ctx, scope, shopping.CauseTakenOut, []string{keyA}, shopping.BurstMeta{N: 1, Direction: "taken_out"})
 	_ = coalescer.Drain(ctx, scope.HouseholdID(), 2*time.Second)
 	if err := deps.db.QueryRow(`SELECT effect FROM list_line_changes WHERE household_id = ? AND line_key = ?`,
@@ -330,7 +396,7 @@ func TestCoalescerWritesAllEffectKinds(t *testing.T) {
 		t.Fatalf("amount_up %q", effect)
 	}
 	coalescer = shopping.NewListCoalescer(deps.db, deps.db, plan(0, 0), deps.shopping)
-	coalescer.SetDebounce(time.Millisecond)
+	manualDebounce(coalescer)
 	_ = coalescer.Enqueue(ctx, scope, shopping.CauseTargetChanged, []string{keyA}, shopping.BurstMeta{})
 	_ = coalescer.Drain(ctx, scope.HouseholdID(), 2*time.Second)
 	if err := deps.db.QueryRow(`SELECT effect FROM list_line_changes WHERE household_id = ? AND line_key = ?`,
@@ -345,7 +411,7 @@ func TestCoalescerPlanErrorStillDrains(t *testing.T) {
 	coalescer := shopping.NewListCoalescer(deps.db, deps.db, func(context.Context, tenant.Scope, time.Time) ([]shopping.PlannedLine, []shopping.ShelfMember, error) {
 		return nil, nil, fmt.Errorf("plan failed")
 	}, deps.shopping)
-	coalescer.SetDebounce(time.Millisecond)
+	manualDebounce(coalescer)
 	_ = coalescer.Enqueue(context.Background(), scope, shopping.CauseListUpdated, nil, shopping.BurstMeta{})
 	if !coalescer.Drain(context.Background(), scope.HouseholdID(), 2*time.Second) {
 		t.Fatal("drain should finish after plan error")
@@ -370,7 +436,7 @@ func TestReplanCoalescerDrainCancelKeepsJob(t *testing.T) {
 		time.Sleep(300 * time.Millisecond)
 		return []shopping.PlannedLine{{ItemID: itemID, Quantity: 3}}, nil, nil
 	}, deps.shopping)
-	coalescer.SetDebounce(10 * time.Second)
+	manualDebounce(coalescer)
 	_ = coalescer.Enqueue(ctx, scope, shopping.CauseTakenOut, []string{key}, shopping.BurstMeta{N: 1, Direction: "taken_out"})
 	rctx, cancel := context.WithCancel(ctx)
 	if coalescer.Drain(rctx, scope.HouseholdID(), 250*time.Millisecond) {
@@ -401,7 +467,7 @@ func TestReplanCoalescerSaveErrorRequeues(t *testing.T) {
 	coalescer := shopping.NewListCoalescer(deps.db, deps.db, func(_ context.Context, _ tenant.Scope, _ time.Time) ([]shopping.PlannedLine, []shopping.ShelfMember, error) {
 		return []shopping.PlannedLine{{ItemID: itemID, Quantity: 2}}, nil, nil
 	}, deps.shopping)
-	coalescer.SetDebounce(time.Millisecond)
+	immediateDebounce(coalescer)
 	coalescer.SaveTestHook = func() error {
 		if failOnce.Load() {
 			failOnce.Store(false)
@@ -434,7 +500,7 @@ func TestReplanCoalescerPlanErrorRequeuesKeys(t *testing.T) {
 		}
 		return []shopping.PlannedLine{{ItemID: itemID, Quantity: 1}}, nil, nil
 	}, deps.shopping)
-	coalescer.SetDebounce(time.Millisecond)
+	immediateDebounce(coalescer)
 	_ = coalescer.Enqueue(ctx, scope, shopping.CauseTakenOut, []string{key}, shopping.BurstMeta{N: 1, Direction: "taken_out"})
 	if !coalescer.Drain(ctx, scope.HouseholdID(), 3*time.Second) {
 		t.Fatal("drain timed out")
@@ -459,7 +525,7 @@ func TestReplanCoalescerDrainDuringRunAppliesPendingKeys(t *testing.T) {
 	coalescer := shopping.NewListCoalescer(deps.db, deps.db, func(_ context.Context, _ tenant.Scope, _ time.Time) ([]shopping.PlannedLine, []shopping.ShelfMember, error) {
 		return []shopping.PlannedLine{{ItemID: itemA, Quantity: 2}, {ItemID: itemB, Quantity: 4}}, nil, nil
 	}, deps.shopping)
-	coalescer.SetDebounce(100 * time.Millisecond)
+	manualDebounce(coalescer)
 	coalescer.DrainGate = func() { time.Sleep(300 * time.Millisecond) }
 	_ = coalescer.Enqueue(ctx, scope, shopping.CauseTakenOut, []string{shopping.ItemLineKey(itemA)}, shopping.BurstMeta{N: 1, Direction: "taken_out"})
 	if coalescer.Drain(ctx, scope.HouseholdID(), 50*time.Millisecond) {
@@ -485,5 +551,37 @@ func mustExecShopping(t *testing.T, db *sql.DB, q string, args ...any) {
 	t.Helper()
 	if _, err := db.Exec(q, args...); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// TestCoalescerDebounceWindow — two enqueues inside one window plan once; a second window plans again.
+func TestCoalescerDebounceWindow(t *testing.T) {
+	deps := newTestStore(t)
+	scope := scopeOf(t, deps.db)
+	ctx := context.Background()
+	coalescer := shopping.NewListCoalescer(deps.db, deps.db, emptyPlan(), deps.shopping)
+	fd := manualDebounce(coalescer)
+	enqueue := func(key string) {
+		t.Helper()
+		if err := coalescer.Enqueue(ctx, scope, shopping.CauseTakenOut, []string{key}, shopping.BurstMeta{N: 1, Direction: "taken_out"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	enqueue(shopping.ItemLineKey("item-980-a"))
+	enqueue(shopping.ItemLineKey("item-980-b"))
+	if got := coalescer.PlanCallCount.Load(); got != 0 {
+		t.Fatalf("planned %d times inside the window, want 0", got)
+	}
+	if got := fd.Live(); got != 1 {
+		t.Fatalf("live timers = %d, want 1 (second enqueue restarts the window)", got)
+	}
+	fd.Fire()
+	if got := coalescer.PlanCallCount.Load(); got != 1 {
+		t.Fatalf("PlanCallCount = %d after one window, want 1", got)
+	}
+	enqueue(shopping.ItemLineKey("item-980-c"))
+	fd.Fire()
+	if got := coalescer.PlanCallCount.Load(); got != 2 {
+		t.Fatalf("PlanCallCount = %d after two windows, want 2", got)
 	}
 }
