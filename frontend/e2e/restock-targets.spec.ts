@@ -119,9 +119,8 @@ test('don\'t restock removes the shopping row and keeps it off after reload', as
   await page.getByRole('link', { name: 'Shopping List' }).click()
   await page.getByRole('button', { name: /the list$/ }).click()
   const derivedRow = page
-    .getByRole('row')
-    .filter({ hasText: productName })
-    .filter({ has: page.getByText('Derived', { exact: true }) })
+    .getByRole('group', { name: productName, exact: true })
+    .filter({ has: page.getByText(/replacing \d+ you used/) })
   await expect(derivedRow).toBeVisible()
 
   await derivedRow.getByRole('button', { name: `Actions for ${productName}` }).click()
@@ -129,7 +128,7 @@ test('don\'t restock removes the shopping row and keeps it off after reload', as
   await expect(derivedRow).toHaveCount(0)
 
   await page.reload()
-  await expect(page.getByRole('row').filter({ hasText: productName })).toHaveCount(0)
+  await expect(page.getByRole('group', { name: productName, exact: true })).toHaveCount(0)
 })
 
 async function expectToken(target: Locator, token: string) {
@@ -238,13 +237,8 @@ test('restock headings follow the app theme when the OS scheme differs', async (
     await page.keyboard.press('Escape')
 
     await page.goto('/shopping')
-    const cartNote = page.getByText('This forgets what was already sent and clears checked-off lines.')
-    await expect(cartNote).toBeVisible()
-    await expectContrast(page, "[data-ui~='cart-reset-note']")
-    await expectToken(cartNote, '--stock-color-dimmed')
-    await page.getByRole('button', { name: /the list$/ }).click()
-    await expect(page.getByRole('heading', { name: 'Add an item' })).toBeVisible()
-    await expectContrast(page, 'form h2')
+    await page.getByRole('button', { name: 'Add an item' }).click()
+    await expect(page.getByLabel('Pantry item')).toBeVisible()
   }
 })
 

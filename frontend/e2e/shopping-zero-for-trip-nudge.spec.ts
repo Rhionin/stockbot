@@ -427,7 +427,7 @@ test.describe('zero for trip screenshots (synthetic)', () => {
         if (theme === 'dark') await page.emulateMedia({ colorScheme: 'dark' });
         await page.setViewportSize({ width: viewport.width, height: viewport.height });
         await skipToZero(page, 'Change amount for Synth Tea');
-        const row = page.getByRole('row').filter({ hasText: 'Synth Tea' });
+        const row = page.getByRole('group', { name: 'Synth Tea', exact: true });
         await row.screenshot({ path: join(shotDir, `679-inline-nudge${suffix}.png`) });
       });
 
@@ -446,7 +446,7 @@ test.describe('zero for trip screenshots (synthetic)', () => {
         if (theme === 'dark') await page.emulateMedia({ colorScheme: 'dark' });
         await page.setViewportSize({ width: viewport.width, height: viewport.height });
         await skipToZero(page, 'Change amount for Synth Tea');
-        const row = page.getByRole('row').filter({ hasText: 'Synth Tea' });
+        const row = page.getByRole('group', { name: 'Synth Tea', exact: true });
         const button = page.getByRole('button', { name: "Don't restock Synth Tea" });
         const beforeWidth = (await button.boundingBox())!.width;
         await button.click();
@@ -462,7 +462,7 @@ test.describe('zero for trip screenshots (synthetic)', () => {
         if (theme === 'dark') await page.emulateMedia({ colorScheme: 'dark' });
         await page.setViewportSize({ width: viewport.width, height: viewport.height });
         await skipToZero(page, 'Change amount for Synth Tea');
-        const row = page.getByRole('row').filter({ hasText: 'Synth Tea' });
+        const row = page.getByRole('group', { name: 'Synth Tea', exact: true });
         await page.getByRole('button', { name: "Don't restock Synth Tea" }).click();
         await expect(page.getByText("Couldn't change the restock target. Try again.")).toBeVisible();
         await row.screenshot({ path: join(shotDir, `679-nudge-error${suffix}.png`) });
@@ -477,7 +477,7 @@ test.describe('zero for trip screenshots (synthetic)', () => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       await skipToZero(page, 'Change amount for Synth Cracker');
       await expect(page.getByText("Don't want the Synth Snacks group back next trip?")).toBeVisible();
-      const row = page.getByRole('row').filter({ hasText: 'Synth Snacks' });
+      const row = page.getByRole('group', { name: 'Synth Cracker', exact: true });
       await row.screenshot({ path: join(shotDir, `679-inline-nudge-group-${viewport.label}.png`) });
     });
   }
