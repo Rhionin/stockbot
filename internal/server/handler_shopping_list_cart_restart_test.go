@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"testing"
 	"time"
@@ -55,6 +56,113 @@ func ageLastSend(env testEnv, age time.Duration) {
 	if _, err := env.DB.Exec(`UPDATE provider_cart_state SET last_sent_at = ?, open_since = ? WHERE provider_id = ?`, at, at, restartTestProvider); err != nil {
 		env.T.Fatal(err)
 	}
+}
+
+// seedPutAwayBurst adds stock-in products beyond the cart item until the
+// household has `total` distinct ones, then dates them two hours back so the
+// cluster is old enough to close.
+func seedPutAwayBurst(env testEnv, total int) {
+	env.T.Helper()
+	createItemViaStockIn(env.T, env.DB, env.ProductStore, "user-1", "prod-auto", "Eggs", "item-auto")
+	for i := 2; i < total; i++ {
+		id := fmt.Sprintf("burst-%d", i)
+		createItemViaStockIn(env.T, env.DB, env.ProductStore, "user-1", "prod-"+id, id, "item-"+id)
+	}
+	base := time.Now().UTC().Add(-2 * time.Hour)
+	rows, err := env.DB.Query(`SELECT id FROM stock_moves WHERE direction = 'in' ORDER BY id`)
+	if err != nil {
+		env.T.Fatal(err)
+	}
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			env.T.Fatal(err)
+		}
+		ids = append(ids, id)
+	}
+	rows.Close()
+	for i, id := range ids {
+		at := base.Add(time.Duration(i) * time.Minute).Format(time.RFC3339Nano)
+		if _, err := env.DB.Exec(`UPDATE stock_moves SET at = ?, source = 'scan', tracked = 1 WHERE id = ?`, at, id); err != nil {
+			env.T.Fatal(err)
+		}
+	}
+	if _, err := env.DB.Exec(`INSERT INTO shopping_list_items (id, user_id, item_id, quantity, source, purchased_at)
+		VALUES ('sli-auto-bought', 'user-1', 'item-auto', 1, 'auto', ?)`, time.Now().UTC().Format(time.RFC3339)); err != nil {
+		env.T.Fatal(err)
+	}
+	insertManualShoppingItem(env.T, env.DB, "sli-trigger", "user-1", "item-rs", 1)
+}
+
+func countRows(env testEnv, query string) int {
+	env.T.Helper()
+	var n int
+	if err := env.DB.QueryRow(query).Scan(&n); err != nil {
+		env.T.Fatal(err)
+	}
+	return n
+}
+
+func TestPutAwayClusterRestartsCartThroughServerWiring(t *testing.T) {
+	cartKey := `$.cart["` + restartTestProvider + `"]`
+	// Any list mutation runs trip maintenance, which records the cluster and
+	// fires the hook that wireShopping installs.
+	maintain := httpExchange{
+		method: "DELETE", path: "/api/shopping-list/items/sli-trigger", expectedStatus: http.StatusOK,
+	}
+	boughtAutoRows := `SELECT COUNT(*) FROM shopping_list_items WHERE source = 'auto' AND purchased_at IS NOT NULL`
+	sentLines := `SELECT COUNT(*) FROM fulfillment_ledger WHERE requested_quantity > 0`
+	runHandlerTests(t, []handlerTestCase{
+		{
+			name: "a put-away cluster resets the ledger, drops checked-off auto rows and flips the cart to new",
+			setup: func(env testEnv) {
+				seedRestartCartItem(env, 2)
+				seedPutAwayBurst(env, 5)
+			},
+			httpExchange: exportExchange(`{"provider":"` + restartTestProvider + `"}`),
+			afterRequest: func(env testEnv) {
+				if countRows(env, sentLines) == 0 || countRows(env, boughtAutoRows) != 1 {
+					env.T.Fatal("fixture should start with a sent ledger line and a checked-off auto row")
+				}
+				exchanges(
+					cartStatusExchange(assertion{path: cartKey + `.state`, value: "open"}),
+					maintain,
+					cartStatusExchange(
+						assertion{path: cartKey + `.state`, value: "new"},
+						assertion{path: cartKey + `.restartReason`, value: "put_away"}),
+				)(env)
+				if got := countRows(env, sentLines); got != 0 {
+					env.T.Fatalf("ledger should be reset, %d sent lines remain", got)
+				}
+				if got := countRows(env, boughtAutoRows); got != 0 {
+					env.T.Fatalf("checked-off auto rows should be dropped, %d remain", got)
+				}
+			},
+		},
+		{
+			name: "a burst below the cluster minimum leaves the cart and checked-off rows alone",
+			setup: func(env testEnv) {
+				seedRestartCartItem(env, 2)
+				seedPutAwayBurst(env, 4)
+			},
+			httpExchange: exportExchange(`{"provider":"` + restartTestProvider + `"}`),
+			afterRequest: func(env testEnv) {
+				exchanges(
+					maintain,
+					cartStatusExchange(
+						assertion{path: cartKey + `.state`, value: "open"},
+						assertion{path: cartKey + `.restartReason`, absent: true}),
+				)(env)
+				if countRows(env, sentLines) == 0 {
+					env.T.Fatal("ledger must keep its sent lines below the cluster minimum")
+				}
+				if got := countRows(env, boughtAutoRows); got != 1 {
+					env.T.Fatalf("checked-off auto row should stay, %d found", got)
+				}
+			},
+		},
+	})
 }
 
 func TestShoppingListExportCartRestart(t *testing.T) {
