@@ -18,6 +18,7 @@ import (
 	"github.com/Rhionin/stockbot/internal/scanlistener"
 	"github.com/Rhionin/stockbot/internal/shopping"
 	"github.com/Rhionin/stockbot/internal/tenant"
+	"github.com/Rhionin/stockbot/internal/trip"
 	"github.com/Rhionin/stockbot/internal/webui"
 )
 
@@ -32,6 +33,7 @@ const (
 
 // config holds the optional configuration for NewHandler.
 type config struct {
+	tripPlanner                trip.BoundaryPlanner
 	broadcaster                *events.Broadcaster
 	statusFn                   func() scanlistener.Status
 	scannerConfig              ScannerConfig
@@ -129,6 +131,13 @@ func WithScannerMode(mode *scannerMode) Option {
 func WithListCoalescer(c *shopping.ListCoalescer) Option {
 	return func(cfg *config) {
 		cfg.listCoalescer = c
+	}
+}
+
+// WithTripPlanner replaces the trip-boundary planner for tests.
+func WithTripPlanner(p trip.BoundaryPlanner) Option {
+	return func(c *config) {
+		c.tripPlanner = p
 	}
 }
 

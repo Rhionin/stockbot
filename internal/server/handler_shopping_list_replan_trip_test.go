@@ -127,7 +127,7 @@ func TestReplanPutAwayTripAdvanceClearsOldChanges(t *testing.T) {
 		t.Fatal(err)
 	}
 	closeAt := base.Add(9 * time.Minute)
-	if err := trip.MaybeCloseMassStockIn(context.Background(), scope, tx, closeAt); err != nil {
+	if err := env.Trips.MaybeCloseMassStockIn(context.Background(), scope, tx, closeAt); err != nil {
 		t.Fatal(err)
 	}
 	if err := tx.Commit(); err != nil {
@@ -171,7 +171,19 @@ func TestReplanPutAwayTripAdvanceFaultRollback(t *testing.T) {
 
 func testReplanTripFaultRollback(t *testing.T, putAway bool) {
 	t.Helper()
-	handler, env := setupTestWithDB(t)
+	plannerEntered := make(chan struct{}, 1)
+	releasePlanner := make(chan struct{})
+	var releaseOnce sync.Once
+	release := func() { releaseOnce.Do(func() { close(releasePlanner) }) }
+	planner := func(context.Context, string, int, *sql.Tx) ([]trip.BoundaryChange, error) {
+		select {
+		case plannerEntered <- struct{}{}:
+		default:
+		}
+		<-releasePlanner
+		return nil, errors.New("injected fault after trip_seq delete")
+	}
+	handler, env := setupTestWithContributor(t, nil, WithTripPlanner(planner))
 	registerOpenAndKroger(env)
 	scope := primaryScope(t, env.DB)
 	hid := scope.HouseholdID()
@@ -197,22 +209,7 @@ func testReplanTripFaultRollback(t *testing.T, putAway bool) {
 	if err := env.DB.QueryRow(`SELECT trip_seq FROM households WHERE id = ?`, hid).Scan(&tripBefore); err != nil {
 		t.Fatal(err)
 	}
-	plannerEntered := make(chan struct{}, 1)
-	releasePlanner := make(chan struct{})
-	var releaseOnce sync.Once
-	release := func() { releaseOnce.Do(func() { close(releasePlanner) }) }
-	t.Cleanup(func() {
-		trip.SetBoundaryPlanner(nil)
-		release()
-	})
-	trip.SetBoundaryPlanner(func(context.Context, string, int, *sql.Tx) ([]trip.BoundaryChange, error) {
-		select {
-		case plannerEntered <- struct{}{}:
-		default:
-		}
-		<-releasePlanner
-		return nil, errors.New("injected fault after trip_seq delete")
-	})
+	t.Cleanup(release)
 	stopReads := make(chan struct{})
 	readsDone := make(chan struct{})
 	// The reads log through the default logger and report their 500s to
@@ -265,7 +262,7 @@ func testReplanTripFaultRollback(t *testing.T, putAway bool) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := trip.MaybeCloseMassStockIn(context.Background(), scope, tx, base.Add(9*time.Minute)); err == nil {
+		if err := env.Trips.MaybeCloseMassStockIn(context.Background(), scope, tx, base.Add(9*time.Minute)); err == nil {
 			t.Fatal("expected planner fault from mass stock-in close")
 		}
 		_ = tx.Rollback()

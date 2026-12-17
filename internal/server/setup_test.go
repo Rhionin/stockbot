@@ -204,7 +204,7 @@ func setupOnDB(t *testing.T, db *sql.DB, contributor product.UpstreamContributor
 		opts = append(opts, WithContributor(contributor))
 	}
 	opts = append(opts, extra...)
-	handler, _ := NewHandler(productRepo, lookupService, refresher, db, opts...)
+	handler, scanQueue := NewHandler(productRepo, lookupService, refresher, db, opts...)
 
 	// Get the Open Food Facts fake for backward compatibility
 	offFake := databases[product.ExternalSourceOpenFoodFacts]
@@ -222,6 +222,7 @@ func setupOnDB(t *testing.T, db *sql.DB, contributor product.UpstreamContributor
 		MissTTL:       missTTL,
 		Contributor:   contributor,
 		Registry:      registry,
+		Trips:         scanQueue.Trips,
 	}
 
 	return handler, env

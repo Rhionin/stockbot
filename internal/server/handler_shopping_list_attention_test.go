@@ -1620,7 +1620,7 @@ func TestStatusAttentionSupplyErrorsHTTP(t *testing.T) {
 		restore := SetFaultOnSupplySettingsSuccessForTest(func() error {
 			return errors.New("settings fault")
 		})
-		defer restore()
+		t.Cleanup(restore)
 		exchangeJSON(t, handler, http.MethodGet, "/api/shopping-list?status=1&provider=kroger", "", http.StatusInternalServerError)
 	})
 	t.Run("plan_view", func(t *testing.T) {
@@ -1629,7 +1629,7 @@ func TestStatusAttentionSupplyErrorsHTTP(t *testing.T) {
 		restore := SetFaultOnSupplyPlanViewSuccessForTest(func() error {
 			return errors.New("plan view fault")
 		})
-		defer restore()
+		t.Cleanup(restore)
 		_ = env
 		exchangeJSON(t, handler, http.MethodGet, "/api/shopping-list?status=1&provider=kroger", "", http.StatusInternalServerError)
 	})

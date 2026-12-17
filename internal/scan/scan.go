@@ -15,6 +15,7 @@ import (
 	"github.com/Rhionin/stockbot/internal/product"
 	"github.com/Rhionin/stockbot/internal/supply"
 	"github.com/Rhionin/stockbot/internal/tenant"
+	"github.com/Rhionin/stockbot/internal/trip"
 )
 
 // ScanDirection represents the direction of a scan (stock-in or stock-out).
@@ -112,6 +113,9 @@ type Queue struct {
 	Ledger interface {
 		ResetForItemTx(ctx context.Context, scope tenant.Scope, tx *sql.Tx, itemID string, at time.Time) error
 	}
+
+	// Trips supplies the put-away hooks a stock-in commit runs. Nil runs none.
+	Trips *trip.Maintainer
 
 	// Broadcaster publishes a Scan_Event (and, for commit paths, an
 	// Inventory_Event) after each successful mutation. Nil in every existing

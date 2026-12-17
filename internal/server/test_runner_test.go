@@ -12,6 +12,7 @@ import (
 
 	"github.com/Rhionin/stockbot/internal/cart"
 	"github.com/Rhionin/stockbot/internal/product"
+	"github.com/Rhionin/stockbot/internal/trip"
 	"github.com/steinfletcher/apitest"
 	jsonpath "github.com/steinfletcher/apitest-jsonpath"
 )
@@ -105,6 +106,7 @@ type testEnv struct {
 	Res           *http.Response // populated only inside afterRequest callbacks
 	Registry      *cart.Registry // the registry wired into the handler under test
 	Options       []Option
+	Trips         *trip.Maintainer // the hooks the handler under test runs
 }
 
 // runHandlerTests executes a table of handler test cases.
