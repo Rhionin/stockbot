@@ -349,7 +349,7 @@ func TestZeroAdjustmentMassStockInFaultRollback(t *testing.T) {
 		t.Fatal(err)
 	}
 	closeAt := base.Add(9 * time.Minute)
-	if err := trip.MaybeCloseMassStockIn(context.Background(), scope, tx, closeAt); err == nil {
+	if err := env.Trips.MaybeCloseMassStockIn(context.Background(), scope, tx, closeAt); err == nil {
 		t.Fatal("expected fault from mass stock-in")
 	}
 	_ = tx.Rollback()

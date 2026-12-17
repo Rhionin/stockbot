@@ -136,7 +136,7 @@ func TestMissingHouseholdIsRefused(t *testing.T) {
 		}
 	}
 	{
-		_, _, err := listSkippedItems(context.Background(), tenant.Scope{}, nil)
+		_, _, err := (&Store{}).listSkippedItems(context.Background(), tenant.Scope{}, nil)
 		if !errors.Is(err, tenant.ErrMissingHousehold) {
 			t.Fatalf("listSkippedItems: %v", err)
 		}

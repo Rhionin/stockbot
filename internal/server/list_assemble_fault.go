@@ -16,6 +16,9 @@ var (
 func SetFaultAfterConnectionReadForTest(fn func() error) (restore func()) {
 	listFaultMu.Lock()
 	prev := faultAfterConnectionRead
+	if fn != nil && prev != nil {
+		panic("a test fault hook is already installed; restore it with t.Cleanup before installing another")
+	}
 	faultAfterConnectionRead = fn
 	listFaultMu.Unlock()
 	return func() {
@@ -29,6 +32,9 @@ func SetFaultAfterConnectionReadForTest(fn func() error) (restore func()) {
 func SetFaultAfterHouseholdTripMetaForTest(fn func() error) (restore func()) {
 	listFaultMu.Lock()
 	prev := faultAfterHouseholdTripMeta
+	if fn != nil && prev != nil {
+		panic("a test fault hook is already installed; restore it with t.Cleanup before installing another")
+	}
 	faultAfterHouseholdTripMeta = fn
 	listFaultMu.Unlock()
 	return func() {
@@ -42,6 +48,9 @@ func SetFaultAfterHouseholdTripMetaForTest(fn func() error) (restore func()) {
 func SetFaultOnSupplySettingsSuccessForTest(fn func() error) (restore func()) {
 	listFaultMu.Lock()
 	prev := faultOnSupplySettingsSuccess
+	if fn != nil && prev != nil {
+		panic("a test fault hook is already installed; restore it with t.Cleanup before installing another")
+	}
 	faultOnSupplySettingsSuccess = fn
 	listFaultMu.Unlock()
 	return func() {
@@ -55,6 +64,9 @@ func SetFaultOnSupplySettingsSuccessForTest(fn func() error) (restore func()) {
 func SetFaultOnSupplyPlanViewSuccessForTest(fn func() error) (restore func()) {
 	listFaultMu.Lock()
 	prev := faultOnSupplyPlanViewSuccess
+	if fn != nil && prev != nil {
+		panic("a test fault hook is already installed; restore it with t.Cleanup before installing another")
+	}
 	faultOnSupplyPlanViewSuccess = fn
 	listFaultMu.Unlock()
 	return func() {
@@ -68,6 +80,9 @@ func SetFaultOnSupplyPlanViewSuccessForTest(fn func() error) (restore func()) {
 func SetFaultAfterBatchActiveSkipsForTest(fn func() error) (restore func()) {
 	listFaultMu.Lock()
 	prev := faultAfterBatchActiveSkips
+	if fn != nil && prev != nil {
+		panic("a test fault hook is already installed; restore it with t.Cleanup before installing another")
+	}
 	faultAfterBatchActiveSkips = fn
 	listFaultMu.Unlock()
 	return func() {

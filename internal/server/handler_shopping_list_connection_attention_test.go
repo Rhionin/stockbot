@@ -305,7 +305,7 @@ func TestStatusAttentionConnectionReadFault(t *testing.T) {
 		t.Fatalf("baseline %#v", got)
 	}
 	restore := SetFaultAfterConnectionReadForTest(func() error { return errors.New("connection read failed") })
-	defer restore()
+	t.Cleanup(restore)
 	for _, path := range []string{connStatusPath, connSummaryPath} {
 		rec := e.owner.authed(http.MethodGet, path, nil)
 		if rec.Code != http.StatusInternalServerError {

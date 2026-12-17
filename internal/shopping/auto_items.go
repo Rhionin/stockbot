@@ -60,7 +60,7 @@ func (s *Store) SavePlannedLines(ctx context.Context, scope tenant.Scope, lines 
 	if err != nil {
 		return err
 	}
-	skipped, skippedGroups, err := listSkippedItems(ctx, scope, tx)
+	skipped, skippedGroups, err := s.listSkippedItems(ctx, scope, tx)
 	if err != nil {
 		return err
 	}
@@ -269,11 +269,11 @@ func swappedItem(swapped map[string]string, groupKey, planned string) string {
 	return planned
 }
 
-func listSkippedItems(ctx context.Context, scope tenant.Scope, tx *sql.Tx) (map[string]struct{}, map[string]struct{}, error) {
+func (s *Store) listSkippedItems(ctx context.Context, scope tenant.Scope, tx *sql.Tx) (map[string]struct{}, map[string]struct{}, error) {
 	if err := scope.Require(); err != nil {
 		return nil, nil, err
 	}
-	if err := trip.MaintainSkips(ctx, scope, tx, time.Now().UTC()); err != nil {
+	if err := s.trips.MaintainSkips(ctx, scope, tx, time.Now().UTC()); err != nil {
 		return nil, nil, err
 	}
 	rows, err := tx.QueryContext(ctx, `
@@ -481,14 +481,14 @@ func (s *Store) EndTrip(ctx context.Context, scope tenant.Scope) error {
 		return fmt.Errorf("could not start a new cart: %w", err)
 	}
 	defer tx.Rollback()
-	if err := trip.MaintainSkips(ctx, scope, tx, time.Now().UTC()); err != nil {
+	if err := s.trips.MaintainSkips(ctx, scope, tx, time.Now().UTC()); err != nil {
 		return fmt.Errorf("could not start a new cart: %w", err)
 	}
 	if err := DropCheckedAutoRowsTx(ctx, scope, tx); err != nil {
 		return err
 	}
 	now := time.Now().UTC()
-	if err := trip.AdvanceTripForNewCart(ctx, tx, scope.HouseholdID(), now); err != nil {
+	if err := s.trips.AdvanceTripForNewCart(ctx, tx, scope.HouseholdID(), now); err != nil {
 		return fmt.Errorf("could not start a new cart: %w", err)
 	}
 	if err := trip.PurgeExpiredSkips(ctx, tx, scope.HouseholdID()); err != nil {
