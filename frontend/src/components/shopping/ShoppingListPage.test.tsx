@@ -291,8 +291,9 @@ describe('ShoppingListPage', () => {
 
     const table = await screen.findByRole('region', { name: 'Shopping plan entries' });
     expect(within(table).getByText('Cut green beans')).toBeInTheDocument();
-    expect(within(table).getByText('Great Value Cut Green Beans', { selector: 'p > span' })).toBeInTheDocument();
-    expect(within(table).getByText('Always my favorite')).toBeInTheDocument();
+    expect(within(table).queryByText('Always my favorite')).not.toBeInTheDocument();
+    expect(within(table).queryByText('Pick a rule')).not.toBeInTheDocument();
+    expect(within(table).queryByText('Great Value Cut Green Beans', { selector: 'p > span' })).not.toBeInTheDocument();
     expect(within(table).getByText('This is the one with the star.')).toBeInTheDocument();
     expect(screen.queryByLabelText('Preferred brand for cut green beans')).not.toBeInTheDocument();
     expect(screen.queryByRole('checkbox', { name: 'Always buy this brand of cut green beans' })).not.toBeInTheDocument();
@@ -701,13 +702,13 @@ describe('ShoppingListPage', () => {
     await getSession();
     renderPage();
 
-    const input = await screen.findByLabelText('Change amount for Green Tea');
+    const input = await screen.findByRole('textbox', { name: 'Amount for Green Tea' });
     expect(input).toHaveValue('2');
 
     fireEvent.click(screen.getByRole('button', { name: 'Update the list' }));
-    await waitFor(() => expect(screen.getByLabelText('Change amount for Green Tea')).toHaveValue('3'));
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Amount for Green Tea' })).toHaveValue('3'));
 
-    fireEvent.blur(screen.getByLabelText('Change amount for Green Tea'));
+    fireEvent.blur(screen.getByRole('textbox', { name: 'Amount for Green Tea' }));
     await waitFor(() => expect(adjustmentBody).toBe(JSON.stringify({ adjustment: 3 })));
     expect(adjustmentBody).not.toBe(JSON.stringify({ adjustment: 2 }));
   });
@@ -866,7 +867,7 @@ describe('ShoppingListPage', () => {
     renderPage();
     await screen.findByRole('region', { name: 'Shopping plan entries' });
     expect(screen.getByRole('button', { name: 'Actions for Cracker A' })).toBeInTheDocument();
-    const amount = screen.getByLabelText('Change amount for Cracker A');
+    const amount = screen.getByRole('textbox', { name: 'Amount for Cracker A' });
     fireEvent.change(amount, { target: { value: '0' } });
     fireEvent.blur(amount);
     await waitFor(() => expect(screen.getByText("Don't want the Synth Snacks group back next trip?")).toBeInTheDocument());
@@ -937,7 +938,7 @@ describe('ShoppingListPage', () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: /Skipped this trip/ }));
     const status = screen.getByRole('region', { name: 'Skipped this trip' });
-    const input = await within(status).findByLabelText('Change amount for Green Tea');
+    const input = await within(status).findByRole('textbox', { name: 'Amount for Green Tea' });
     expect(input).toHaveAttribute('id', 'change-amount-line-off');
     fireEvent.change(input, { target: { value: '2' } });
     fireEvent.blur(input);
@@ -1014,7 +1015,7 @@ describe('ShoppingListPage', () => {
     renderPage();
     await screen.findByText('Skipped for this trip. It comes back next trip.');
     expect(screen.queryByRole('region', { name: 'Skipped this trip' })).not.toBeInTheDocument();
-    expect(screen.getAllByRole('group', { name: /Green Tea/ })).toHaveLength(1);
+    expect(screen.getAllByRole('group', { name: 'Green Tea' })).toHaveLength(1);
   });
 
   it('disables the nudge offline with the approved offline sentence', async () => {

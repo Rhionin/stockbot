@@ -835,3 +835,31 @@ button.rule-badge-button {
   padding: var(--stock-spacing-sm) 0;
   border-top: 1px solid light-dark(var(--stock-color-gray-3), var(--stock-color-dark-4));
 }
+
+.shopping-row__main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--stock-spacing-sm);
+}
+
+.shopping-row__main > [data-ui~='zero-for-trip-change-amount-block'] {
+  flex: none;
+  max-width: 11rem;
+}
+
+.shopping-row__on-hand {
+  font-weight: 600;
+}
+
+.shopping-row__on-hand[data-stock-state='out'] {
+  color: var(--stock-out-ink);
+}
+
+.shopping-row__on-hand[data-stock-state='low'] {
+  color: var(--stock-low-ink);
+}
+
+.shopping-row__on-hand[data-stock-state='full'] {
+  font-weight: inherit;
+}

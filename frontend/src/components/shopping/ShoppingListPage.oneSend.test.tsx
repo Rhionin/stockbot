@@ -109,7 +109,7 @@ describe('Shopping list: one list, one send', () => {
     expect(within(inCart).getByText(/^Sent 2 on /)).toBeInTheDocument();
     expect(within(toSend).queryByText('Green Tea')).not.toBeInTheDocument();
     expect(within(toSend).getByText('Brown Rice')).toBeInTheDocument();
-    expect(within(toSend).getByLabelText('Change amount for Brown Rice')).toHaveValue('3');
+    expect(within(toSend).getByRole('textbox', { name: 'Amount for Brown Rice' })).toHaveValue('3');
   });
 
   it('has no Start a new cart, no Mark purchased and no check circles', async () => {
