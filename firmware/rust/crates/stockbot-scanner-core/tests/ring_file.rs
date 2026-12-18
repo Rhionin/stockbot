@@ -171,3 +171,33 @@ fn real_files_ignore_orphan_temp_and_preserve_queue_when_temp_cannot_open() {
     assert_eq!(ring.count(), 0);
     std::fs::remove_dir_all(directory).unwrap();
 }
+
+/// Reports its size as ESP-IDF's LittleFS does: only what has been synced.
+struct SyncedSizeOnly {
+    written: u64,
+    synced: u64,
+}
+
+impl stockbot_scanner_core::ring_file::SyncedFile for SyncedSizeOnly {
+    fn sync(&mut self) -> io::Result<()> {
+        self.synced = self.written;
+        Ok(())
+    }
+
+    fn stored_len(&mut self) -> io::Result<u64> {
+        Ok(self.synced)
+    }
+}
+
+#[test]
+fn a_file_is_synced_before_its_size_is_checked() {
+    use stockbot_scanner_core::ring_file::sync_and_verify;
+    let mut file = SyncedSizeOnly {
+        written: 72,
+        synced: 0,
+    };
+    sync_and_verify(&mut file, 72).unwrap();
+
+    file.written = 40;
+    assert!(sync_and_verify(&mut file, 72).is_err(), "short write");
+}

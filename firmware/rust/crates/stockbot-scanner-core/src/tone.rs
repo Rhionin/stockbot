@@ -67,27 +67,31 @@ pub fn cue_tones(cue: AudioCue) -> &'static [Tone] {
     }
 }
 
+/// Every cue that makes a sound.
+pub const ALL_CUES: [AudioCue; 13] = [
+    AudioCue::AscendingPairSuccess,
+    AudioCue::RisingTwoTone,
+    AudioCue::FallingTwoTone,
+    AudioCue::HighBeep,
+    AudioCue::MediumBeep,
+    AudioCue::DoubleBeep,
+    AudioCue::SoftDoublePulse,
+    AudioCue::QuestionTone,
+    AudioCue::ScanBeepLowTick,
+    AudioCue::TripleErrorBuzz,
+    AudioCue::ModeRevertChime,
+    AudioCue::DockTick,
+    AudioCue::OffDockChirp,
+];
+
+/// How long `cue` lasts.
+pub fn cue_ms(cue: AudioCue) -> u32 {
+    cue_tones(cue).iter().map(|t| u32::from(t.ms)).sum()
+}
+
 /// Length of the longest cue, so the firmware can size its audio buffer to hold a whole cue.
 pub fn longest_cue_ms() -> u32 {
-    [
-        AudioCue::AscendingPairSuccess,
-        AudioCue::RisingTwoTone,
-        AudioCue::FallingTwoTone,
-        AudioCue::HighBeep,
-        AudioCue::MediumBeep,
-        AudioCue::DoubleBeep,
-        AudioCue::SoftDoublePulse,
-        AudioCue::QuestionTone,
-        AudioCue::ScanBeepLowTick,
-        AudioCue::TripleErrorBuzz,
-        AudioCue::ModeRevertChime,
-        AudioCue::DockTick,
-        AudioCue::OffDockChirp,
-    ]
-    .into_iter()
-    .map(|cue| cue_tones(cue).iter().map(|t| u32::from(t.ms)).sum())
-    .max()
-    .unwrap_or(0)
+    ALL_CUES.into_iter().map(cue_ms).max().unwrap_or(0)
 }
 
 /// M5Unified's tone wave (unsigned 8-bit, 128 is the midpoint).

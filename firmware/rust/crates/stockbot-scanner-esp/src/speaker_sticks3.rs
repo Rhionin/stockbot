@@ -12,9 +12,9 @@
 //! slow network call stalls the loop right after it starts. The buffer clears itself to silence
 //! once played. A new cue starts after whatever is already in the buffer.
 //!
-//! The codec and amplifier start on the first `play` or `tick`, not in `begin`: the controller
-//! calls `feedback.begin()` before `power.begin()`, and the M5PM1 set-up switches the amplifier
-//! pin off.
+//! The codec starts on the first cue. The amplifier has power only while a cue can be heard
+//! (`stockbot_scanner_core::amp_gate`), because its enable pin sits on the power chip and stays
+//! set through an ESP32 reset (`firmware/FINDINGS.md`, H-2).
 //!
 //! UNVERIFIED on the bench: everything above is read from M5Unified.
 
@@ -28,8 +28,10 @@ use esp_idf_svc::hal::i2s::config::{
 };
 use esp_idf_svc::hal::i2s::{I2sDriver, I2sTx, I2S0};
 use esp_idf_svc::sys::{EspError, ESP_ERR_TIMEOUT};
+use stockbot_scanner_core::amp_gate::AmpGate;
+use stockbot_scanner_core::diagnostics::{DiagnosticCode, FaultSignals};
 use stockbot_scanner_core::i2c::I2cBus;
-use stockbot_scanner_core::tone::{longest_cue_ms, ToneSequencer};
+use stockbot_scanner_core::tone::{cue_ms, longest_cue_ms, ToneSequencer};
 use stockbot_scanner_core::{es8311, m5pm1, AudioCue, FeedbackHal};
 
 /// M5Unified's StickS3 speaker rate.
@@ -59,6 +61,11 @@ pub struct Sticks3Speaker<B: I2cBus> {
     codec_ready: bool,
     last_codec_attempt: Option<Instant>,
     last_error_log: Option<Instant>,
+    amp: AmpGate,
+    /// Amplifier switches not yet reported to the controller, oldest first.
+    amp_changes: Vec<bool>,
+    started: Instant,
+    faults: FaultSignals,
 }
 
 impl<B: I2cBus> Sticks3Speaker<B> {
@@ -86,12 +93,30 @@ impl<B: I2cBus> Sticks3Speaker<B> {
             codec_ready: false,
             last_codec_attempt: None,
             last_error_log: None,
+            amp: AmpGate::default(),
+            amp_changes: Vec::new(),
+            started: Instant::now(),
+            faults: FaultSignals::default(),
         })
+    }
+
+    pub fn set_fault_signals(&mut self, faults: FaultSignals) {
+        self.faults = faults;
+    }
+
+    pub fn take_amp_changes(&mut self) -> Vec<bool> {
+        std::mem::take(&mut self.amp_changes)
     }
 
     pub fn play(&mut self, cue: AudioCue) {
         log::info!("speaker: {cue:?}");
-        self.ensure_codec();
+        if !self.ensure_codec() {
+            return;
+        }
+        let now_ms = self.now_ms();
+        if self.amp.cue_queued(now_ms, u64::from(cue_ms(cue))) {
+            self.switch_amp(true);
+        }
         self.sequencer.start(cue);
         self.pending.clear();
         self.pending_at = 0;
@@ -100,31 +125,54 @@ impl<B: I2cBus> Sticks3Speaker<B> {
 
     /// Called every pass of the main loop.
     pub fn tick(&mut self) {
-        self.ensure_codec();
         self.pump();
+        let now_ms = self.now_ms();
+        if !self.sequencer.is_playing() && self.amp.power_off_due(now_ms) {
+            self.switch_amp(false);
+        }
     }
 
-    fn ensure_codec(&mut self) {
-        if self.codec_ready {
+    fn now_ms(&self) -> u64 {
+        self.started.elapsed().as_millis() as u64
+    }
+
+    fn switch_amp(&mut self, on: bool) {
+        if m5pm1::set_speaker_amp(&mut self.bus, on).is_ok() {
+            self.amp_changes.push(on);
             return;
+        }
+        self.faults.raise(DiagnosticCode::SpeakerTransfer);
+        self.warn_rate_limited("could not switch the amplifier");
+        if !on {
+            // Still powered as far as we know, so ask again on a later pass.
+            let now_ms = self.now_ms();
+            self.amp.cue_queued(now_ms, 0);
+        }
+    }
+
+    fn ensure_codec(&mut self) -> bool {
+        if self.codec_ready {
+            return true;
         }
         let now = Instant::now();
         if self
             .last_codec_attempt
             .is_some_and(|at| now.duration_since(at) < CODEC_RETRY_INTERVAL)
         {
-            return;
+            return false;
         }
         self.last_codec_attempt = Some(now);
-        let started = m5pm1::set_speaker_amp(&mut self.bus, true)
-            .and_then(|()| es8311::enable_speaker(&mut self.bus));
-        match started {
+        match es8311::enable_speaker(&mut self.bus) {
             Ok(()) => {
                 self.codec_ready = true;
-                log::info!("speaker: ES8311 and amplifier on");
+                log::info!("speaker: ES8311 ready");
             }
-            Err(_) => log::error!("speaker: could not start the ES8311 codec; retrying in 30 s"),
+            Err(_) => {
+                self.faults.raise(DiagnosticCode::SpeakerInit);
+                log::error!("speaker: could not start the ES8311 codec; retrying in 30 s");
+            }
         }
+        self.codec_ready
     }
 
     /// Hands queued samples to I2S until its buffer is full or the cue ends; never waits.

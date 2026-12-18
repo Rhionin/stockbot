@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory = $true, Position = 0)]
-    [ValidateSet('Setup', 'Build', 'BuildFlash', 'FlashArtifact', 'Bench')]
+    [ValidateSet('Setup', 'Build', 'BuildFlash', 'FlashArtifact', 'Bench', 'Monitor')]
     [string]$Action,
     [string]$Port,
     [string]$PythonPath,
@@ -8,8 +8,13 @@ param(
     [string]$RunId,
     [string]$BundlePath,
     [string]$ReportDirectory,
-    [ValidateRange(0, 60)]
-    [int]$CaptureSeconds = 15
+    [ValidateRange(0, 3600)]
+    [int]$CaptureSeconds = 15,
+    [string]$LogPath,
+    [string[]]$Send = @(),
+    [string]$CommandFile,
+    [switch]$NoReset,
+    [switch]$NoMonitor
 )
 
 $ErrorActionPreference = 'Stop'
@@ -60,7 +65,8 @@ function Find-Python {
     }
     foreach ($candidate in $candidates) {
         try {
-            $version = & $candidate -c 'import sys; print("%s.%s" % sys.version_info[:2])' 2>$null
+            # Windows PowerShell 5.1 strips double quotes from native arguments.
+            $version = & $candidate -c 'import sys; print(''%s.%s'' % sys.version_info[:2])' 2>$null
             if ($LASTEXITCODE -eq 0 -and $version -eq '3.11') { return $candidate }
         } catch { Write-Verbose "Could not run $candidate" }
     }
@@ -110,7 +116,17 @@ function Cache-IdfTools {
     }
 }
 
+if ($Action -eq 'Monitor') {
+    . (Join-Path $PSScriptRoot 'serial.ps1')
+    if (-not $Port) { throw 'Supply -Port, for example -Port COM4.' }
+    if (-not $LogPath) { $LogPath = Join-Path (Get-Location) ("stockbot-serial-" + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.log') }
+    Write-Host "Logging $Port to $LogPath for $CaptureSeconds seconds."
+    Invoke-SerialSession -PortName $Port -Destination $LogPath -Seconds $CaptureSeconds -Send $Send -CommandFile $CommandFile -NoReset:$NoReset
+    return
+}
+
 if ($Action -in @('FlashArtifact', 'Bench')) {
+    . (Join-Path $PSScriptRoot 'serial.ps1')
     . (Join-Path $PSScriptRoot 'artifact.ps1')
     if ($Action -eq 'FlashArtifact') { Invoke-ArtifactFlash } else { Invoke-BenchReport }
     return
@@ -151,6 +167,15 @@ $python = Find-Python
 if (-not $python) { throw 'Python 3.11 is missing. Run Setup or supply -PythonPath.' }
 $env:Path = "$(Split-Path -Parent $python);$env:Path"
 $env:CARGO_TARGET_DIR = $TargetDir
+# Without this the build cannot find the LittleFS component metadata (FINDINGS.md F-003).
+$env:CARGO_WORKSPACE_DIR = $crate
+if (Get-Command git.exe -ErrorAction SilentlyContinue) {
+    $head = & git.exe -C $PSScriptRoot rev-parse --short=12 HEAD 2>$null
+    if ($LASTEXITCODE -eq 0 -and $head) {
+        if (& git.exe -C $PSScriptRoot status --porcelain --untracked-files=no) { $head = "$head-dirty" }
+        $env:STOCKBOT_BUILD_SHA = $head
+    }
+}
 $env:ESP_IDF_VERSION = $pins.ESP_IDF_VERSION
 $env:IDF_TOOLS_PATH = Join-Path $env:SystemDrive 'sbidf'
 $env:ESP_IDF_TOOLS_INSTALL_DIR = "custom:$($env:IDF_TOOLS_PATH)"
@@ -181,7 +206,9 @@ try {
         $bootloaders = @(Get-ChildItem (Join-Path $release 'build') -Recurse -File -Filter bootloader.bin | Where-Object { $_.FullName -like '*esp-idf-sys*' })
         if ($bootloaders.Count -ne 1) { throw "Expected one ESP-IDF bootloader, found $($bootloaders.Count)." }
         $partitionTable = Join-Path $PSScriptRoot 'partitions_8mb_ota.csv'
-        $arguments = @('flash', '--flash-size', '8mb', '--before', 'usb-reset', '--bootloader', $bootloaders[0].FullName, '--partition-table', $partitionTable, '--monitor')
+        $arguments = @('flash', '--flash-size', '8mb', '--before', 'usb-reset', '--bootloader', $bootloaders[0].FullName, '--partition-table', $partitionTable)
+        # espflash's monitor needs a person at the console; unattended runs use the Monitor action.
+        if (-not $NoMonitor) { $arguments += '--monitor' }
         if ($Port) { $arguments += @('--port', $Port) } else { $arguments += '--confirm-port' }
         $arguments += $elf
         Run-Tool (Join-Path $cargoBin 'espflash.exe') $arguments

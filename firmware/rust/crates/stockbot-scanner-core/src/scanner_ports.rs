@@ -143,6 +143,8 @@ pub trait DeviceClient {
         diagnostics: &[crate::diagnostics::DiagnosticEvent],
         out: &mut HeartbeatParsed,
     ) -> HttpCallResult;
+    /// Boot records to include in the next heartbeat.
+    fn attach_boot_records(&mut self, _records: &[crate::telemetry::BootRecord]) {}
     /// `POST /api/device/token/rotate` with the current bearer and an empty body.
     fn rotate_token(&mut self) -> HttpCallResult;
 }

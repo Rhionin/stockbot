@@ -692,6 +692,8 @@ pub fn build_display_model(in_val: &DisplayModelInput) -> DisplayBands {
             in_val.now_ms,
             in_val.default_direction,
         );
+    } else if in_val.offline_queue_count > 0 {
+        out.band3 = format!("{} waiting to send", in_val.offline_queue_count);
     } else if in_val.commit_mode == CommitMode::Queue {
         out.band3 = "Queues for review".to_string();
     } else {
