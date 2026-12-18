@@ -521,7 +521,6 @@ export const ShoppingListPage = () => {
         canEditAmount={entry.id !== '' && targetProvider !== null}
         showInlineSkip={inlineSkipVisible(entry)}
         hasRestockRow={restock !== null && shoppingListHasRestockRow({ itemId: entry.itemId }, restock)}
-        restockSource={restockRow?.rowSource}
         groupSettingsId={groupedLine ? groupSettingsId : undefined}
         categoryName={category?.name}
         swapBusy={Boolean(swapBusyByLine[entry.id])}

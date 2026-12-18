@@ -2,8 +2,7 @@ import { ActionIcon, Badge, Group, Menu, MenuItem, Stack, Text } from '@stockbot
 import type { ShoppingListEntry } from '@stockbot/shared/types';
 import { ProductLink } from '../inventory/ProductLink';
 import { groupGoalCopy } from '../groups/groupGoalCopy';
-import { ruleLabel } from '../groups/copy';
-import { stockState } from '../../stockState';
+import { onHandState } from '../../stockState';
 import type { RestockSnapshot } from '../../restock/types';
 import { ShoppingListEditedTag } from './ShoppingListEditedTag';
 import { TripBuyPicker } from './TripBuyPicker';
@@ -11,8 +10,6 @@ import { ChangeAmountWithSkipConfirm } from './ChangeAmountWithSkipConfirm';
 import type { ShoppingGroupTargetLike } from '@stockbot/shared/shoppingRestockGate';
 import type { ZeroForTripNudgeProps } from './ZeroForTripNudge';
 import { currentAuthSession } from '../../api/client';
-
-const fitContent = { alignSelf: 'flex-start' } as const;
 
 export interface ShoppingLineRowProps {
   entry: ShoppingListEntry;
@@ -25,7 +22,6 @@ export interface ShoppingLineRowProps {
   canEditAmount: boolean;
   showInlineSkip: boolean;
   hasRestockRow: boolean;
-  restockSource?: string;
   groupSettingsId?: string;
   categoryName?: string;
   swapBusy: boolean;
@@ -43,15 +39,24 @@ export interface ShoppingLineRowProps {
 export const ShoppingLineRow = (props: ShoppingLineRowProps) => {
   const { entry, productName, unit, restock } = props;
   const title = entry.group ? entry.group.name : productName;
-  const onHand = entry.basis ? `${entry.basis.instanceCount} on hand` : '';
+  const onHandCount = entry.basis?.instanceCount ?? entry.planBasis?.onHand;
+  const targetQuantity = entry.basis?.targetQuantity
+    ?? (entry.planBasis?.target.kind === 'amount' ? entry.planBasis.target.value : undefined);
+  const stockKind = onHandCount === undefined ? undefined : onHandState(onHandCount, targetQuantity);
+  const replacing = (entry.basis?.consumedUnits ?? 0) > 0 ? entry.basis?.consumedUnits : entry.planBasis?.replacing;
+  const why = replacing !== undefined && replacing > 0
+    ? `, replacing ${replacing} you used`
+    : targetQuantity !== undefined && targetQuantity > 0 ? `, keeping ${targetQuantity}` : '';
   const exceptionSource = entry.source === 'manual' ? 'Added by you' : '';
   const hasSale = entry.note !== '' && /sale/i.test(entry.note);
   return (
     <div className="shopping-row" data-ui="shopping-row" role="group" aria-label={productName}>
       <Stack gap={4}>
+        <div className="shopping-row__main">
+        <Stack gap={4} style={{ flex: 1, minWidth: 0 }}>
         <Group gap="xs" align="center" justify="space-between" wrap="nowrap">
           <Group gap="xs" align="center">
-            <Text fw={600}>{entry.group ? title : <ProductLink itemId={entry.itemId}>{title}</ProductLink>}</Text>
+            <Text fw={600}><ProductLink itemId={entry.itemId}>{title}</ProductLink></Text>
             {entry.touched && entry.edited && (
               <ShoppingListEditedTag edited={entry.edited} session={currentAuthSession()} />
             )}
@@ -65,6 +70,9 @@ export const ShoppingLineRow = (props: ShoppingLineRowProps) => {
                 </ActionIcon>
               )}
             >
+              {entry.group && !entry.group.ruleConfirmed && (
+                <MenuItem to={`/groups/${entry.group.id}#keep`}>Pick a group rule…</MenuItem>
+              )}
               {props.hasRestockRow && (props.groupSettingsId ? (
                 <MenuItem to={`/groups/${props.groupSettingsId}#keep`}>{groupGoalCopy.openGroupSettings}</MenuItem>
               ) : (
@@ -81,36 +89,21 @@ export const ShoppingLineRow = (props: ShoppingLineRowProps) => {
             </Menu>
           )}
         </Group>
-        {entry.group && (
-          <Group gap="xs">
-            <Text size="sm"><ProductLink itemId={entry.itemId}>{productName}</ProductLink></Text>
-            <Badge variant="light" color={entry.group.ruleConfirmed ? undefined : 'yellow'} style={fitContent}>
-              {entry.group.ruleConfirmed ? ruleLabel(entry.group.rule) : 'Pick a rule'}
-            </Badge>
-          </Group>
-        )}
         <Text size="xs" c="dimmed" webHook="shopping-row-meta">
           {props.sentNote !== '' && <span>{props.sentNote}</span>}
-          {onHand !== '' && (
-            <span className={`stock-note stock-note--${stockState(entry.basis?.instanceCount ?? 0, (entry.basis?.instanceCount ?? 0) > 0)}`}>
-              {props.sentNote !== '' ? ' · ' : ''}{onHand}
-            </span>
+          {onHandCount !== undefined && stockKind !== undefined && (
+            <>
+              {props.sentNote !== '' ? ' · ' : ''}
+              <span className="shopping-row__on-hand" data-stock-state={stockKind}>{`${onHandCount} on hand`}</span>
+              {why}
+            </>
           )}
-          {props.restockSource ? ` · ${props.restockSource}` : ''}
           {exceptionSource !== '' ? ` · ${exceptionSource}` : ''}
           {hasSale ? ' · ' : ''}
           {hasSale && <Badge variant="light" color="teal">{entry.note}</Badge>}
         </Text>
         {entry.note !== '' && !hasSale && <Text size="sm" c="dimmed">{entry.note}</Text>}
-        {entry.group && entry.group.members.length > 1 && entry.id !== '' && (
-          <TripBuyPicker
-            members={entry.group.members}
-            selectedItemId={entry.itemId}
-            busy={props.swapBusy}
-            errorMessage={props.swapError}
-            onSelect={props.onSwap}
-          />
-        )}
+        </Stack>
         {props.canEditAmount ? (
           <ChangeAmountWithSkipConfirm
             entryId={entry.id}
@@ -130,9 +123,20 @@ export const ShoppingLineRow = (props: ShoppingLineRowProps) => {
             nudge={props.nudge}
           />
         ) : (
-          <Text size="sm">{entry.quantity} {unit}</Text>
+          <div className="amount-stepper amount-stepper--readonly" aria-label={`Amount for ${productName}`} role="group">
+            <Text fw={600} span>{entry.quantity} {unit}</Text>
+          </div>
         )}
-        {entry.id === '' && <Text size="sm" c="dimmed">Updates when inventory changes</Text>}
+        </div>
+        {entry.group && entry.group.members.length > 1 && entry.id !== '' && (
+          <TripBuyPicker
+            members={entry.group.members}
+            selectedItemId={entry.itemId}
+            busy={props.swapBusy}
+            errorMessage={props.swapError}
+            onSelect={props.onSwap}
+          />
+        )}
       </Stack>
     </div>
   );

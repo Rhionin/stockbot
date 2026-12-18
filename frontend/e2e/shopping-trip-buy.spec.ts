@@ -179,6 +179,21 @@ test.describe('shopping trip buy picker', () => {
     expect(box!.width).toBeGreaterThanOrEqual(44)
   })
 
+  test('lays group options out side by side on a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await stubShoppingApis(page)
+    await page.goto('/shopping')
+    const radios = page.locator('.trip-buy-picker__option')
+    await expect(radios.first()).toBeVisible()
+    const first = await radios.nth(0).boundingBox()
+    const second = await radios.nth(1).boundingBox()
+    expect(first).not.toBeNull()
+    expect(second).not.toBeNull()
+    expect(second!.y).toBeCloseTo(first!.y, 0)
+    expect(second!.x).toBeGreaterThan(first!.x)
+    expect(second!.height).toBeCloseTo(first!.height, 0)
+  })
+
   test('keeps focus on the chosen option after save settles', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await stubShoppingApis(page, { swapDelayMs: 300 })

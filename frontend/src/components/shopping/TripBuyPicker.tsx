@@ -1,7 +1,7 @@
 import { type KeyboardEvent, useId, useMemo, useRef, useState } from 'react';
 import type { ShoppingListGroupMember } from '@stockbot/shared/types';
 import { ProductPhoto } from '../inventory/ProductPhoto';
-import { buildTripBuyViews } from './tripBuyDifferentiator';
+import { buildTripBuyViews, memberOnHand } from './tripBuyDifferentiator';
 import '../inventory/shelf.css';
 import './tripBuyPicker.css';
 import { TRIP_BUY_SWAP_ERROR } from './tripBuyCopy';
@@ -72,8 +72,16 @@ export function TripBuyPicker({
         {views.map((view, index) => {
           const inputId = `${groupId}-${view.itemId}`;
           const isSelected = view.itemId === selectedItemId;
+          const member = members[index];
+          const onHand = member === undefined ? undefined : memberOnHand(member);
+          const showOnHand = onHand !== undefined && view.differentiatorField !== 'onHand';
           return (
-            <label key={view.itemId} className="trip-buy-picker__option" htmlFor={inputId}>
+            <label
+              key={view.itemId}
+              className="trip-buy-picker__option"
+              htmlFor={inputId}
+              data-selected={isSelected || undefined}
+            >
               <input
                 ref={(node) => {
                   optionRefs.current[view.itemId] = node;
@@ -125,6 +133,11 @@ export function TripBuyPicker({
                     }
                   >
                     {view.differentiator}
+                  </span>
+                )}
+                {showOnHand && (
+                  <span className={onHand <= 0 ? 'trip-buy-picker__stock stock-note stock-note--out' : 'trip-buy-picker__stock'}>
+                    {`${onHand} on hand`}
                   </span>
                 )}
               </span>

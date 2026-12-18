@@ -17,3 +17,8 @@ export function groupStock(onHand: number, runningLow: boolean, memberCount: num
   if (memberCount <= 0) return 'full';
   return stockState(onHand, runningLow);
 }
+
+// A line on the shopping list is there because it is short, so a missing target counts as below it.
+export function onHandState(onHand: number, targetQuantity?: number): StockState {
+  return stockState(onHand, targetQuantity === undefined || onHand < targetQuantity);
+}

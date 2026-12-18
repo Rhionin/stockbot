@@ -127,12 +127,12 @@ describe('ShoppingListPage zero-for-trip inline confirm', () => {
     vi.stubGlobal('fetch', fetchMock);
     renderPage(<ShoppingListPage />);
 
-    const input = await screen.findByLabelText('Change amount for Green Tea');
+    const input = await screen.findByRole('textbox', { name: 'Amount for Green Tea' });
     expect(input).toHaveValue('2');
     fireEvent.change(input, { target: { value: '0' } });
     fireEvent.blur(input);
 
-    await waitFor(() => expect(screen.getByLabelText('Change amount for Green Tea')).toHaveValue('0'));
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Amount for Green Tea' })).toHaveValue('0'));
     expect(screen.getByText('Skipped for this trip. It comes back next trip.')).toBeInTheDocument();
     expect(screen.getByText("Don't want it back next trip?")).toBeInTheDocument();
   });

@@ -45,8 +45,37 @@ describe('TripBuyPicker', () => {
     expect(screen.getAllByRole('group', { name: 'This trip, buy' })).toHaveLength(1);
     expect(screen.getByRole('radio', { name: 'Kroger Cut Green Beans, 14.5 oz' })).toBeChecked();
     expect(screen.getByRole('radio', { name: 'Kroger Cut Green Beans, 8 oz' })).not.toBeChecked();
-    expect(screen.queryByText('3 on hand')).not.toBeInTheDocument();
+    expect(screen.getByText('3 on hand')).toBeInTheDocument();
+    expect(screen.getByText('1 on hand')).toBeInTheDocument();
     expect(screen.queryByText(/Bought /)).not.toBeInTheDocument();
+  });
+
+  it('hides the legend visually but keeps it as the accessible name', () => {
+    const { container } = wrap(
+      <TripBuyPicker members={members} selectedItemId="item-a" onSelect={() => {}} />,
+    );
+    expect(container.querySelector('legend')).toHaveClass('trip-buy-picker__legend');
+  });
+
+  it('shows each tile with its on-hand count and the danger state when none are on hand', () => {
+    const stocked: ShoppingListGroupMember[] = [
+      { ...members[0]!, name: 'Rolled oats', onHand: 0 },
+      { ...members[1]!, name: 'Steel cut oats', onHand: 2 },
+    ];
+    wrap(<TripBuyPicker members={stocked} selectedItemId="item-a" onSelect={() => {}} />);
+    expect(screen.getAllByRole('radio')).toHaveLength(2);
+    expect(screen.getByText('0 on hand')).toHaveClass('stock-note--out');
+    expect(screen.getByText('2 on hand')).not.toHaveClass('stock-note--out');
+  });
+
+  it('tells apart members with identical names by their differentiator', () => {
+    const twins: ShoppingListGroupMember[] = [
+      { ...members[0]!, name: 'Original non-dairy coffee creamer', netAmount: 32, netUnit: 'oz' },
+      { ...members[1]!, name: 'Original non-dairy coffee creamer', netAmount: 16, netUnit: 'oz' },
+    ];
+    wrap(<TripBuyPicker members={twins} selectedItemId="item-a" onSelect={() => {}} />);
+    expect(screen.getByRole('radio', { name: 'Original non-dairy coffee creamer, 32 oz' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Original non-dairy coffee creamer, 16 oz' })).toBeInTheDocument();
   });
 
   it('shows inline swap error with alert role', () => {
@@ -207,8 +236,9 @@ describe('TripBuyPicker', () => {
     );
     const picker = container.querySelector('.trip-buy-picker');
     expect(picker).toBeTruthy();
-    expect(within(picker as HTMLElement).queryByText('0 on hand')).not.toBeInTheDocument();
-    expect((picker as HTMLElement).textContent).not.toMatch(/(?<![\d.])\b0\b(?![\d.])/);
+    const missing = screen.getByDisplayValue('b').closest('.trip-buy-picker__option') as HTMLElement;
+    expect(within(missing).queryByText(/on hand/)).not.toBeInTheDocument();
+    expect(missing.textContent).not.toMatch(/(?<![\d.])\b0\b(?![\d.])/);
   });
 
   it('shows on-hand differentiators for three colliding members when one onHand is omitted', () => {
