@@ -78,3 +78,7 @@
   white-space: nowrap;
   color: var(--stock-color-red-text);
 }
+
+.shopping-not-on-list-row .shopping-row__main {
+  padding-inline-end: calc(36px + var(--stock-spacing-xs)); /* the room the actions menu takes in the other rows, so the steppers line up */
+}
