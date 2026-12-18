@@ -67,7 +67,7 @@
 }
 
 .shopping-row [data-ui~='zero-for-trip-inline-confirm'][aria-hidden='true'] {
-  display: none;
+  display: none !important; /* the Text primitive sets inline display: block */
 }
 
 .shopping-row__error {
