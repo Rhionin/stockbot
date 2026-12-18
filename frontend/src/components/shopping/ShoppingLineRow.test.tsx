@@ -109,13 +109,13 @@ describe('ShoppingLineRow group', () => {
   const group = (ruleConfirmed: boolean, members = [
     { itemId: 'jif', productId: 'p1', name: 'Peanut butter, creamy', onHand: 1 },
     { itemId: 'skippy', productId: 'p2', name: 'Peanut butter, crunchy', onHand: 0 },
-  ]) => baseEntry({
+  ], usualItemId?: string) => baseEntry({
     itemId: 'jif',
     note: 'The last one used up was Skippy.',
     touched: true,
     edited: { actorUserId: 'u1', actorDisplayName: 'CJ', at: null },
     basis: { mode: 'target', instanceCount: 1, consumedUnits: 0, requested: 1, targetQuantity: 2 },
-    group: { id: 'pb', name: 'Peanut butter', rule: 'favorite', ruleConfirmed, members },
+    group: { id: 'pb', name: 'Peanut butter', rule: 'favorite', ruleConfirmed, members, usualItemId },
   });
 
   it('names the chosen member and puts the group name in the meta', () => {
@@ -138,6 +138,26 @@ describe('ShoppingLineRow group', () => {
     fireEvent.click(screen.getByRole('radio', { name: /crunchy/ }));
     expect(onSwap).toHaveBeenCalledWith('skippy');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('marks only the rule\'s pick as Usual in the sheet', async () => {
+    const members = [
+      { itemId: 'jif', productId: 'p1', name: 'Peanut butter, creamy', onHand: 1 },
+      { itemId: 'skippy', productId: 'p2', name: 'Peanut butter, crunchy', onHand: 0 },
+    ];
+    renderRow(group(true, members, 'skippy'));
+    fireEvent.click(screen.getByRole('button', { name: 'Pick a different Peanut butter' }));
+    await screen.findByRole('dialog');
+    expect(screen.getAllByText('Usual')).toHaveLength(1);
+    expect(screen.getByRole('radio', { name: /crunchy/ }).closest('label')).toHaveTextContent('Usual');
+    expect(screen.getByRole('radio', { name: /creamy/ }).closest('label')).not.toHaveTextContent('Usual');
+  });
+
+  it('shows no Usual without a usual item', async () => {
+    renderRow(group(true));
+    fireEvent.click(screen.getByRole('button', { name: 'Pick a different Peanut butter' }));
+    await screen.findByRole('dialog');
+    expect(screen.queryByText('Usual')).not.toBeInTheDocument();
   });
 
   it('closes on Escape without swapping and returns focus to the pick button', async () => {

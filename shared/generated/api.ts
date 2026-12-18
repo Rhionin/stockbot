@@ -301,6 +301,7 @@ export interface ShoppingListGroup {
   rule: GroupRule;
   ruleConfirmed: boolean;
   members: ShoppingListGroupMember[];
+  usualItemId?: string;
 }
 
 /** Go: group.Blocker */

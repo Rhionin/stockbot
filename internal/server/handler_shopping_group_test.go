@@ -238,7 +238,8 @@ func TestShoppingListUsesGroups(t *testing.T) {
 					ItemID   string  `json:"itemId"`
 					Quantity float64 `json:"quantity"`
 					Group    struct {
-						ID string `json:"id"`
+						ID          string `json:"id"`
+						UsualItemID string `json:"usualItemId"`
 					} `json:"group"`
 				}
 				if err := json.Unmarshal(body, &rows); err != nil {
@@ -247,7 +248,23 @@ func TestShoppingListUsesGroups(t *testing.T) {
 				if len(rows) != 1 || rows[0].ItemID != "item-kr" || rows[0].Group.ID == "" {
 					env.T.Fatalf("rows: %#v", rows)
 				}
+				if rows[0].Group.UsualItemID != "item-kr" {
+					env.T.Fatalf("the rule's pick is the usual one: %s", body)
+				}
 				exchangeJSON(env.T, handler, http.MethodPost, "/api/shopping-list/items/"+rows[0].ID+"/swap", `{"itemId":"item-dm"}`, http.StatusOK)
+				swapped := exchangeJSON(env.T, handler, http.MethodGet, "/api/shopping-list", ``, http.StatusOK)
+				var after []struct {
+					ItemID string `json:"itemId"`
+					Group  struct {
+						UsualItemID string `json:"usualItemId"`
+					} `json:"group"`
+				}
+				if err := json.Unmarshal(swapped, &after); err != nil {
+					env.T.Fatal(err)
+				}
+				if len(after) != 1 || after[0].ItemID != "item-dm" || after[0].Group.UsualItemID != "item-kr" {
+					env.T.Fatalf("after a swap the usual one is still the rule's pick: %s", swapped)
+				}
 				exchangeJSON(env.T, handler, http.MethodPut, "/api/groups/"+rows[0].Group.ID+"/target", `{"quantity":80,"dimension":"mass"}`, http.StatusOK)
 				exchangeJSON(env.T, handler, http.MethodPost, "/api/shopping-list/fill", ``, http.StatusOK)
 				again := exchangeJSON(env.T, handler, http.MethodGet, "/api/shopping-list", ``, http.StatusOK)
@@ -269,6 +286,22 @@ func TestShoppingListUsesGroups(t *testing.T) {
 				if !next[0].Touched || next[0].Edited == nil || next[0].Edited.At == nil {
 					env.T.Fatalf("the swap shows as edited this trip: %s", again)
 				}
+			},
+		},
+		{
+			name: "a manual line has no usual item",
+			setup: func(env testEnv) {
+				createItemViaStockIn(env.T, env.DB, env.ProductStore, "user-1", "prod-manual", "Oats", "item-manual")
+				insertManualShoppingItem(env.T, env.DB, "line-manual", "user-1", "item-manual", 1)
+			},
+			httpExchange: httpExchange{
+				method:         "GET",
+				path:           "/api/shopping-list",
+				expectedStatus: http.StatusOK,
+				assertions: []assertion{
+					{path: "$[0].itemId", value: "item-manual"},
+					{path: "$[0].group", absent: true},
+				},
 			},
 		},
 		{
