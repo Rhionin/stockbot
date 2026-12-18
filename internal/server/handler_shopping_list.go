@@ -30,6 +30,8 @@ type ShoppingListGroupResponse struct {
 	Rule          string                            `json:"rule" tstype:"GroupRule"`
 	RuleConfirmed bool                              `json:"ruleConfirmed"`
 	Members       []ShoppingListGroupMemberResponse `json:"members"`
+	// UsualItemID is the member the group rule picks, ignoring any swap made for this trip.
+	UsualItemID string `json:"usualItemId,omitempty"`
 }
 
 // ShoppingListEntryResponse is the API representation of a shopping list entry.
