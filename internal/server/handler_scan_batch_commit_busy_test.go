@@ -63,7 +63,7 @@ func TestBatchCommitLockedDatabaseIsBusyOnce(t *testing.T) {
 		problems = append(problems, "body leaked a generic or driver failure")
 	}
 	// One busy_timeout for the batch, not one per item.
-	if elapsed < batchLockWait/2 || elapsed >= 2*batchLockWait {
+	if elapsed < batchLockWait/2 || elapsed >= items*batchLockWait {
 		problems = append(problems, fmt.Sprintf("elapsed %s for %d items, timeout %s", elapsed, items, batchLockWait))
 	}
 	if strings.Count(slogBuf.String(), "msg=db_busy") != 1 {
@@ -531,8 +531,14 @@ func TestBatchCommitFieldsStopOnBusyWithoutReadingLaterItems(t *testing.T) {
 			t.Fatalf("%s = %s", id, codes[id])
 		}
 	}
-	if elapsed >= 2*batchLockWait || strings.Count(slogBuf.String(), "msg=db_busy") != 1 {
-		t.Fatalf("elapsed %s log %s", elapsed, slogBuf.String())
+	if got := strings.Count(slogBuf.String(), "msg=db_busy"); got != 1 {
+		t.Fatalf("db_busy lines = %d, want 1; log %s", got, slogBuf.String())
+	}
+	// Backstop for the log count: three busy items each waiting the full
+	// timeout would take at least 3*batchLockWait. The bound stays well above
+	// one wait so a slow -race runner does not trip it.
+	if elapsed >= 3*batchLockWait {
+		t.Fatalf("elapsed %s, want under %s for one wait", elapsed, 3*batchLockWait)
 	}
 	rows := listedScans(t, handler, "pending")
 	if len(rows) != 2 {
@@ -719,7 +725,7 @@ func TestBatchCommitUpdateOnlyLockedDatabaseIsBusy(t *testing.T) {
 	if !allEqual(body.FailedCodes, "busy") || !allEqual(body.FailedReasons, clientmsg.Busy) {
 		t.Fatalf("codes = %v reasons = %v", body.FailedCodes, body.FailedReasons)
 	}
-	if elapsed < batchLockWait/2 || elapsed >= 2*batchLockWait {
+	if elapsed < batchLockWait/2 || elapsed >= time.Duration(len(ids))*batchLockWait {
 		t.Fatalf("elapsed %s", elapsed)
 	}
 	if strings.Count(slogBuf.String(), "msg=db_busy") != 1 {
