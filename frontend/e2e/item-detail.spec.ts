@@ -895,7 +895,6 @@ test.describe.serial('item detail sheet and list view', () => {
     const hosts = [
       { path: '/', item: target },
       { path: '/history', item: target },
-      { path: '/shopping', item: target },
       { path: `/inventory/categories/${category.id}`, item: target },
       { path: `/groups/${group.id}`, item: items[0] },
       { path: `/groups/${group.id}/history`, item: items[0] },
@@ -912,5 +911,13 @@ test.describe.serial('item detail sheet and list view', () => {
       await expect(page.getByRole('dialog', { name: host.item.name }), host.path).toBeHidden()
       await expect(page).toHaveURL(new RegExp(`${host.path.replaceAll('/', '\\/')}(?:\\?.*)?$`))
     }
+
+    await page.goto('/shopping')
+    await page.getByRole('button', { name: `Actions for ${target.name}` }).first().click()
+    await page.getByRole('menuitem', { name: 'Open item' }).click()
+    await expect(page.getByRole('dialog', { name: target.name })).toBeVisible()
+    await expect(page).toHaveURL(new RegExp(`item=${target.itemId}`))
+    await page.goBack()
+    await expect(page.getByRole('dialog', { name: target.name })).toBeHidden()
   })
 })

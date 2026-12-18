@@ -295,6 +295,7 @@ test.describe('shopping trip buy picker', () => {
     const state = await stubShoppingApis(page, { swapStatus: 500 })
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/shopping')
+    await expect(page.getByRole('region', { name: 'Shopping plan entries' })).toBeVisible()
     const before = state.listLoads
     const dialog = await openPickSheet(page)
     await dialog.getByRole('radio', { name: 'Generic Canned Beans, 8 oz' }).click()
