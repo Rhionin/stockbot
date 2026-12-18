@@ -151,3 +151,16 @@ docker compose -f docker-compose.hub.yml up -d      # hub mode stays
 ```
 
 Keep the `pantry-data` volume for a month before removing it. The nightly backup must read from Fly after this point: that move is a separate change.
+
+Then remove the deploy hook in one pull request (CJ's decision, 2026-12-17). It only kept the Pi's rollback copy current, and since the cutover every release's first post lands on Fly and gets a 500. The hub keeps updating on the update timer alone.
+
+- `.github/workflows/ci.yml`: the "Ask the Stockbot host to deploy" step. This is a workflow change, so CJ merges it.
+- The server side: the `POST /api/deploy-hook` route, `internal/deployhook`, the `DEPLOY_HOOK_SECRET` and `DEPLOY_TRIGGER_PATH` settings, and their tests.
+- `.github/workflows/ci.yml`: also the `bash deploy/check-deploy-hook.sh` step (~line 208), which fails once the script is deleted. `.github/workflows/release.yml`: the `DEPLOY_HOOK_SECRET` comment (~line 16).
+- The Pi side: `deploy/systemd/pantry-update.path` and the places `pantry-update.sh` lists it (install and validate tables), the deploy-trigger handling in `pantry-update.sh` and `deploy/setup.sh`, and `deploy/check-deploy-hook.sh`.
+- **Keep the shared lock.** `deploy/systemd/pantry-backup.sh` creates `${PANTRY_DIR}/deploy-trigger/`, chowns it and locks `deploy-trigger/.lock`; `pantry-update.sh` takes the same lock. Removing the directory handling on one side breaks the backup/update mutual exclusion. Leave the lock where it is, or move it to a new path in both scripts in the same change.
+- Tests and checks: `deploy/pantry_update_test.sh`, `deploy/setup_apply_test.sh`, `deploy/host_setup_transaction_test.sh`, `deploy/backup/pantry-backup_test.sh`, `deploy/check-publish-modes.sh`, `scripts/fly_workflows_test.py` and `scripts/check-stockbot-names.sh`.
+- Config and routing: `deploy/.env.example`, `deploy/docker-compose.yml`, `deploy/Caddyfile` and `deploy/Caddyfile.tunnel`, where they route or pass the hook.
+- Docs: `docs/design/api-contract.md`, `docs/api/errors.md`, `deploy/README.md`, `deploy/ACCEPTANCE.md`, `deploy/backup/README.md`.
+- Finish with a repo-wide search for `deploy-hook|DEPLOY_HOOK|DEPLOY_TRIGGER|deploy-trigger|check-deploy-hook`. Only the backup/update lock may remain; the file list above can go stale, the search cannot.
+- The `DEPLOY_HOOK_SECRET` repo secret and Fly secret: CJ deletes these after the merge.
