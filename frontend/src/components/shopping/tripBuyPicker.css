@@ -31,7 +31,7 @@
 
 .trip-buy-picker__list {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--stock-spacing-xs);
   width: 100%;
 }
@@ -39,7 +39,8 @@
 .trip-buy-picker__option {
   position: relative;
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: stretch;
   gap: var(--stock-spacing-xs);
   min-height: 52px;
   min-width: 0;
@@ -47,7 +48,7 @@
   cursor: pointer;
   border: 2px solid var(--stock-color-gray-3);
   border-radius: var(--stock-radius-md);
-  padding: 4px var(--stock-spacing-xs);
+  padding: var(--stock-spacing-xs);
 }
 
 :where([data-color-scheme='dark']) .trip-buy-picker__option {
@@ -103,4 +104,14 @@
   color: var(--stock-color-red-text);
   font-size: var(--stock-font-size-sm);
   line-height: var(--stock-line-height);
+}
+.trip-buy-picker__usual {
+  align-self: flex-start;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--accent-bg);
+  color: var(--stock-full-ink);
+  font-size: var(--stock-font-size-xs);
+  font-weight: 600;
+  line-height: 1.5;
 }

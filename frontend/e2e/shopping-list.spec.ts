@@ -58,7 +58,7 @@ test('inventory gap is derived, has no purchase button, and leaves inventory unc
     .getByRole('group')
     .filter({ hasText: productName })
   await expect(derivedRow.getByRole('textbox', { name: `Amount for ${productName}` })).toHaveValue('1')
-  await expect(derivedRow.getByText('replacing 1 you used')).toBeVisible()
+  await expect(derivedRow.getByText(/used 1/)).toBeVisible()
   await expect(derivedRow.getByText('Derived', { exact: true })).toHaveCount(0)
 
   // Lines are never ticked off: there is no purchase button, and the list

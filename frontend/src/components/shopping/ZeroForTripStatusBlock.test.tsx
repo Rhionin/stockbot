@@ -41,6 +41,7 @@ describe('ZeroForTripStatusBlock', () => {
     renderBlock(
       <ZeroForTripStatusBlock
         row={row}
+        title="Synth Tea"
         actorFields={{}}
         restock={restock}
         groups={[]}
@@ -54,6 +55,7 @@ describe('ZeroForTripStatusBlock', () => {
     renderBlock(
       <ZeroForTripStatusBlock
         row={row}
+        title="Synth Tea"
         actorFields={{}}
         restock={{ ...restock, items: [] }}
         nudge={{ onDontRestock: vi.fn() }}

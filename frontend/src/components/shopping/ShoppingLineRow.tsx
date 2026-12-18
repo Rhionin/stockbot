@@ -1,15 +1,15 @@
-import { ActionIcon, Badge, Group, Menu, MenuItem, Stack, Text } from '@stockbot/ui/primitives';
+import { useContext, useState } from 'react';
+import { ActionIcon, Badge, Menu, MenuItem, Text } from '@stockbot/ui/primitives';
 import type { ShoppingListEntry } from '@stockbot/shared/types';
-import { ProductLink } from '../inventory/ProductLink';
+import { PaneContext } from '../inventory/paneContext';
 import { groupGoalCopy } from '../groups/groupGoalCopy';
 import { onHandState } from '../../stockState';
 import type { RestockSnapshot } from '../../restock/types';
-import { ShoppingListEditedTag } from './ShoppingListEditedTag';
-import { TripBuyPicker } from './TripBuyPicker';
+import { TripBuyPickSheet } from './TripBuyPickSheet';
 import { ChangeAmountWithSkipConfirm } from './ChangeAmountWithSkipConfirm';
 import type { ShoppingGroupTargetLike } from '@stockbot/shared/shoppingRestockGate';
 import type { ZeroForTripNudgeProps } from './ZeroForTripNudge';
-import { currentAuthSession } from '../../api/client';
+import './shoppingRow.css';
 
 export interface ShoppingLineRowProps {
   entry: ShoppingListEntry;
@@ -36,74 +36,83 @@ export interface ShoppingLineRowProps {
   onRemove: () => void;
 }
 
+const GroupIcon = () => (
+  <svg className="shopping-row__group-icon" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" focusable="false">
+    <rect x="1" y="1" width="4" height="4" rx="1" fill="currentColor" />
+    <rect x="7" y="1" width="4" height="4" rx="1" fill="currentColor" />
+    <rect x="1" y="7" width="4" height="4" rx="1" fill="currentColor" />
+    <rect x="7" y="7" width="4" height="4" rx="1" fill="currentColor" />
+  </svg>
+);
+
+const PickIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M4 6.5 8 2.5l4 4" />
+    <path d="M4 9.5 8 13.5l4-4" />
+  </svg>
+);
+
 export const ShoppingLineRow = (props: ShoppingLineRowProps) => {
   const { entry, productName, unit, restock } = props;
-  const title = entry.group ? entry.group.name : productName;
+  const pane = useContext(PaneContext);
+  const [pickOpen, setPickOpen] = useState(false);
+  const group = entry.group;
+  const title = group ? (group.members.find((member) => member.itemId === entry.itemId)?.name ?? productName) : productName;
   const onHandCount = entry.basis?.instanceCount ?? entry.planBasis?.onHand;
   const targetQuantity = entry.basis?.targetQuantity
     ?? (entry.planBasis?.target.kind === 'amount' ? entry.planBasis.target.value : undefined);
   const stockKind = onHandCount === undefined ? undefined : onHandState(onHandCount, targetQuantity);
-  const replacing = (entry.basis?.consumedUnits ?? 0) > 0 ? entry.basis?.consumedUnits : entry.planBasis?.replacing;
-  const why = replacing !== undefined && replacing > 0
-    ? `, replacing ${replacing} you used`
-    : targetQuantity !== undefined && targetQuantity > 0 ? `, keeping ${targetQuantity}` : '';
-  const exceptionSource = entry.source === 'manual' ? 'Added by you' : '';
+  const used = (entry.basis?.consumedUnits ?? 0) > 0 ? entry.basis?.consumedUnits : entry.planBasis?.replacing;
+  const basis = used !== undefined && used > 0
+    ? ` · used ${used}`
+    : targetQuantity !== undefined && targetQuantity > 0 ? ` · keeping ${targetQuantity}` : '';
+  const exceptionSource = entry.source === 'manual' && onHandCount !== undefined ? ' · Added by you' : '';
   const hasSale = entry.note !== '' && /sale/i.test(entry.note);
+  const canPick = group !== undefined && group.members.length > 1 && entry.id !== '';
   return (
     <div className="shopping-row" data-ui="shopping-row" role="group" aria-label={productName}>
-      <Stack gap={4}>
-        <div className="shopping-row__main">
-        <Stack gap={4} style={{ flex: 1, minWidth: 0 }}>
-        <Group gap="xs" align="center" justify="space-between" wrap="nowrap">
-          <Group gap="xs" align="center">
-            <Text fw={600}><ProductLink itemId={entry.itemId}>{title}</ProductLink></Text>
-            {entry.touched && entry.edited && (
-              <ShoppingListEditedTag edited={entry.edited} session={currentAuthSession()} />
+      <div className="shopping-row__main">
+        <div className="shopping-row__text">
+          <Text fw={600} webHook="shopping-row-name">{title}</Text>
+          <Text size="xs" c="dimmed" webHook="shopping-row-meta">
+            {props.swapError !== undefined && props.swapError !== '' ? (
+              <span className="shopping-row__error" role="alert">{props.swapError}</span>
+            ) : props.sentNote !== '' ? (
+              <span className="shopping-row__stat">{props.sentNote}</span>
+            ) : (
+              <>
+                {onHandCount !== undefined && stockKind !== undefined && (
+                  <span className="shopping-row__stat">
+                    <span className="shopping-row__on-hand" data-stock-state={stockKind}>{`${onHandCount} on hand`}</span>
+                    {basis}
+                    {exceptionSource}
+                  </span>
+                )}
+                {group && (
+                  <>
+                    {onHandCount !== undefined && <span className="shopping-row__sep" aria-hidden>{' · '}</span>}
+                    <span className="shopping-row__group">
+                      <GroupIcon />
+                      <span className="shopping-row__group-name">{group.name}</span>
+                    </span>
+                  </>
+                )}
+              </>
             )}
-          </Group>
-          {entry.id !== '' && (
-            <Menu
-              position="bottom-end"
-              target={(targetProps) => (
-                <ActionIcon {...targetProps} variant="subtle" aria-label={`Actions for ${productName}`}>
-                  <Text span aria-hidden>⋮</Text>
-                </ActionIcon>
-              )}
-            >
-              {entry.group && !entry.group.ruleConfirmed && (
-                <MenuItem to={`/groups/${entry.group.id}#keep`}>Pick a group rule…</MenuItem>
-              )}
-              {props.hasRestockRow && (props.groupSettingsId ? (
-                <MenuItem to={`/groups/${props.groupSettingsId}#keep`}>{groupGoalCopy.openGroupSettings}</MenuItem>
-              ) : (
-                <MenuItem onPress={props.onChangeTarget}>Change target…</MenuItem>
-              ))}
-              {props.hasRestockRow && (
-                <MenuItem onPress={props.onDontRestock}>{`Don't restock ${productName}`}</MenuItem>
-              )}
-              {props.hasRestockRow && props.categoryName !== undefined && (
-                <MenuItem onPress={props.onDontRestockCategory}>{`Don't restock ${props.categoryName}…`}</MenuItem>
-              )}
-              <MenuItem onPress={props.onNoteSale}>Note a sale on this item</MenuItem>
-              <MenuItem color="red" onPress={props.onRemove}>{`Remove ${productName}`}</MenuItem>
-            </Menu>
-          )}
-        </Group>
-        <Text size="xs" c="dimmed" webHook="shopping-row-meta">
-          {props.sentNote !== '' && <span>{props.sentNote}</span>}
-          {onHandCount !== undefined && stockKind !== undefined && (
-            <>
-              {props.sentNote !== '' ? ' · ' : ''}
-              <span className="shopping-row__on-hand" data-stock-state={stockKind}>{`${onHandCount} on hand`}</span>
-              {why}
-            </>
-          )}
-          {exceptionSource !== '' ? ` · ${exceptionSource}` : ''}
-          {hasSale ? ' · ' : ''}
-          {hasSale && <Badge variant="light" color="teal">{entry.note}</Badge>}
-        </Text>
-        {entry.note !== '' && !hasSale && !(why !== '' && /^replacing \d+ you used$/i.test(entry.note)) && <Text size="sm" c="dimmed">{entry.note}</Text>}
-        </Stack>
+            {hasSale && <Badge variant="light" color="teal" webHook="shopping-row-sale">{entry.note}</Badge>}
+          </Text>
+        </div>
+        {canPick && (
+          <ActionIcon
+            variant="subtle"
+            aria-label={`Pick a different ${group.name}`}
+            aria-haspopup="dialog"
+            style={{ width: 36, height: 44, minWidth: 36, minHeight: 44 }}
+            onPress={() => setPickOpen(true)}
+          >
+            <PickIcon />
+          </ActionIcon>
+        )}
         {props.canEditAmount ? (
           <ChangeAmountWithSkipConfirm
             entryId={entry.id}
@@ -127,17 +136,47 @@ export const ShoppingLineRow = (props: ShoppingLineRowProps) => {
             <Text fw={600} span>{entry.quantity} {unit}</Text>
           </div>
         )}
-        </div>
-        {entry.group && entry.group.members.length > 1 && entry.id !== '' && (
-          <TripBuyPicker
-            members={entry.group.members}
-            selectedItemId={entry.itemId}
-            busy={props.swapBusy}
-            errorMessage={props.swapError}
-            onSelect={props.onSwap}
-          />
+        {entry.id !== '' && (
+          <Menu
+            position="bottom-end"
+            target={(targetProps) => (
+              <ActionIcon {...targetProps} variant="subtle" aria-label={`Actions for ${productName}`} style={{ width: 36, height: 44, minWidth: 36, minHeight: 44 }}>
+                <Text span aria-hidden>⋮</Text>
+              </ActionIcon>
+            )}
+          >
+            {pane && <MenuItem onPress={() => pane.openItem(entry.itemId)}>Open item</MenuItem>}
+            {entry.group && !entry.group.ruleConfirmed && (
+              <MenuItem to={`/groups/${entry.group.id}#keep`}>Pick a group rule…</MenuItem>
+            )}
+            {props.hasRestockRow && (props.groupSettingsId ? (
+              <MenuItem to={`/groups/${props.groupSettingsId}#keep`}>{groupGoalCopy.openGroupSettings}</MenuItem>
+            ) : (
+              <MenuItem onPress={props.onChangeTarget}>Change target…</MenuItem>
+            ))}
+            {props.hasRestockRow && (
+              <MenuItem onPress={props.onDontRestock}>{`Don't restock ${productName}`}</MenuItem>
+            )}
+            {props.hasRestockRow && props.categoryName !== undefined && (
+              <MenuItem onPress={props.onDontRestockCategory}>{`Don't restock ${props.categoryName}…`}</MenuItem>
+            )}
+            <MenuItem onPress={props.onNoteSale}>Note a sale on this item</MenuItem>
+            <MenuItem color="red" onPress={props.onRemove}>{`Remove ${productName}`}</MenuItem>
+          </Menu>
         )}
-      </Stack>
+      </div>
+      {canPick && (
+        <TripBuyPickSheet
+          groupName={group.name}
+          members={group.members}
+          selectedItemId={entry.itemId}
+          busy={props.swapBusy}
+          errorMessage={props.swapError}
+          opened={pickOpen}
+          onClose={() => setPickOpen(false)}
+          onSelect={props.onSwap}
+        />
+      )}
     </div>
   );
 };

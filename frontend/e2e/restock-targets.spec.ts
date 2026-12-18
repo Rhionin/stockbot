@@ -120,7 +120,7 @@ test('don\'t restock removes the shopping row and keeps it off after reload', as
   await page.getByRole('button', { name: /the list$/ }).click()
   const derivedRow = page
     .getByRole('group', { name: productName, exact: true })
-    .filter({ has: page.getByText(/replacing \d+ you used/) })
+    .filter({ has: page.getByText(/used \d+/) })
   await expect(derivedRow).toBeVisible()
 
   await derivedRow.getByRole('button', { name: `Actions for ${productName}` }).click()

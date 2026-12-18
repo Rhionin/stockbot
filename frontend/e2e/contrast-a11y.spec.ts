@@ -272,7 +272,7 @@ test.describe('text contrast on each page', () => {
       }
       if (route.path === '/shopping') {
         await expect(page.getByText(/\d+ on hand/).first()).toBeVisible()
-        await expect(page.getByText(/replacing \d+ you used/).first()).toBeVisible()
+        await expect(page.getByText(/used \d+/).first()).toBeVisible()
         const kroger = page.getByText('Kroger is unconfigured.')
         const remove = page.getByRole('button', { name: 'Actions for Plain rice' })
         const note = page.getByText(/\d+ on hand/).first()

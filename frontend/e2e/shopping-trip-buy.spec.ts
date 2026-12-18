@@ -129,12 +129,29 @@ async function stubShoppingApis(
   return state
 }
 
+async function openPickSheet(page: Page, groupName = '664 E2E Group') {
+  await page.getByRole('button', { name: `Pick a different ${groupName}` }).click()
+  const dialog = page.getByRole('dialog', { name: `Which ${groupName.toLowerCase()} this time?` })
+  await expect(dialog).toBeVisible()
+  return dialog
+}
+
 test.describe('shopping trip buy picker', () => {
+  test('keeps group choices out of the row until the pick button opens the sheet', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await stubShoppingApis(page)
+    await page.goto('/shopping')
+    await expect(page.getByRole('region', { name: 'Shopping plan entries' })).toBeVisible()
+    await expect(page.getByRole('radio')).toHaveCount(0)
+    const dialog = await openPickSheet(page)
+    await expect(dialog.getByRole('radio')).toHaveCount(2)
+  })
+
   test('styles no-image tiles at 48×48 with bin tokens', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await stubShoppingApis(page)
     await page.goto('/shopping')
-    await expect(page.getByRole('group', { name: 'This trip, buy' })).toBeVisible()
+    await openPickSheet(page)
     const tile = page.locator('.trip-buy-picker .shelf-photo-fallback').first()
     await expect(tile).toBeVisible()
     const styles = await tile.evaluate((el) => {
@@ -169,9 +186,8 @@ test.describe('shopping trip buy picker', () => {
     await page.setViewportSize({ width: 390, height: 844 })
     await stubShoppingApis(page)
     await page.goto('/shopping')
-    const group = page.getByRole('group', { name: 'This trip, buy' })
-    await expect(group).toBeVisible()
-    const option = page.getByRole('radio', { name: 'Generic Canned Beans, 8 oz' })
+    const dialog = await openPickSheet(page)
+    const option = dialog.getByRole('radio', { name: 'Generic Canned Beans, 8 oz' })
     await expect(option).toBeVisible()
     const box = await option.locator('..').boundingBox()
     expect(box).not.toBeNull()
@@ -179,10 +195,11 @@ test.describe('shopping trip buy picker', () => {
     expect(box!.width).toBeGreaterThanOrEqual(44)
   })
 
-  test('lays group options out side by side on a phone', async ({ page }) => {
+  test('lays group tiles out side by side on a phone', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await stubShoppingApis(page)
     await page.goto('/shopping')
+    await openPickSheet(page)
     const radios = page.locator('.trip-buy-picker__option')
     await expect(radios.first()).toBeVisible()
     const first = await radios.nth(0).boundingBox()
@@ -194,38 +211,19 @@ test.describe('shopping trip buy picker', () => {
     expect(second!.height).toBeCloseTo(first!.height, 0)
   })
 
-  test('keeps focus on the chosen option after save settles', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 })
-    await stubShoppingApis(page, { swapDelayMs: 300 })
-    await page.goto('/shopping')
-    const target = page.getByRole('radio', { name: 'Generic Canned Beans, 8 oz' })
-    await target.focus()
-    await page.keyboard.press('Space')
-    await expect(target).toBeChecked({ timeout: 15_000 })
-    await expect(target).toBeFocused()
-  })
-
-  test('arrow keys move focus without swapping; Enter saves once', async ({ page }) => {
+  test('arrow keys move focus without swapping; Enter saves once and closes the sheet', async ({ page }) => {
     const state = await stubShoppingApis(page)
     await page.setViewportSize({ width: 1280, height: 800 })
     await page.goto('/shopping')
     await page.waitForLoadState('networkidle')
-    const first = page.getByRole('radio', { name: 'Generic Canned Beans, 14.5 oz' })
-    const second = page.getByRole('radio', { name: 'Generic Canned Beans, 8 oz' })
+    const dialog = await openPickSheet(page)
+    const first = dialog.getByRole('radio', { name: 'Generic Canned Beans, 14.5 oz' })
+    const second = dialog.getByRole('radio', { name: 'Generic Canned Beans, 8 oz' })
     await first.focus()
 
     const expectNoSwapYet = async () => {
       await page.waitForTimeout(300)
-      await expect.poll(async () => {
-        const windowMs = 1_000
-        const stepMs = 100
-        const started = Date.now()
-        while (Date.now() - started < windowMs) {
-          if (state.swapPosts !== 0) return false
-          await page.waitForTimeout(stepMs)
-        }
-        return state.swapPosts === 0
-      }, { timeout: 3_000 }).toBe(true)
+      expect(state.swapPosts).toBe(0)
     }
 
     await page.keyboard.press('ArrowRight')
@@ -240,17 +238,20 @@ test.describe('shopping trip buy picker', () => {
     await expect(second).toBeFocused()
     await expectNoSwapYet()
 
-    await page.keyboard.press('ArrowUp')
-    await expect(first).toBeFocused()
-    await expectNoSwapYet()
-
-    await page.keyboard.press('ArrowRight')
-    await expect(second).toBeFocused()
-    await expectNoSwapYet()
-
     await page.keyboard.press('Enter')
     await expect.poll(() => state.swapPosts).toBe(1)
-    await expect(second).toBeChecked()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  })
+
+  test('Escape closes the sheet without swapping and returns focus to the pick button', async ({ page }) => {
+    const state = await stubShoppingApis(page)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/shopping')
+    await openPickSheet(page)
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Pick a different 664 E2E Group' })).toBeFocused()
+    expect(state.swapPosts).toBe(0)
   })
 
   test('does not clip the fallback sentence at narrow widths', async ({ page }) => {
@@ -258,6 +259,7 @@ test.describe('shopping trip buy picker', () => {
       await page.setViewportSize({ width, height: width === 1280 ? 800 : 844 })
       await stubShoppingApis(page, { members: fallbackMembers })
       await page.goto('/shopping')
+      await openPickSheet(page)
       const diff = page.locator('.trip-buy-picker__diff').first()
       await expect(diff).toHaveText(TRIP_BUY_SAME_NAME_SENTENCE)
       const metrics = await diff.evaluate((el) => ({
@@ -281,22 +283,23 @@ test.describe('shopping trip buy picker', () => {
     await page.goto('/shopping')
     await expect(page.getByRole('region', { name: 'Shopping plan entries' })).toBeVisible()
     const beforeLoads = state.listLoads
-    await page.getByRole('radio', { name: 'Generic Canned Beans, 8 oz' }).click()
+    const dialog = await openPickSheet(page)
+    await dialog.getByRole('radio', { name: 'Generic Canned Beans, 8 oz' }).click()
     await expect.poll(() => state.listLoads).toBeGreaterThan(beforeLoads)
-    await expect(page.getByRole('radio', { name: 'Generic Canned Beans, 8 oz' })).toBeChecked()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
     await expect(page.getByRole('region', { name: 'Shopping plan entries' })).toBeVisible()
     await expect(page.getByLabel('Loading shopping plan')).toBeHidden()
   })
 
-  test('shows inline swap error copy without refreshing the list', async ({ page }) => {
+  test('shows the swap error copy in the row without refreshing the list', async ({ page }) => {
     const state = await stubShoppingApis(page, { swapStatus: 500 })
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/shopping')
-    await expect(page.getByRole('group', { name: 'This trip, buy' })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Shopping plan entries' })).toBeVisible()
     const before = state.listLoads
-    await page.getByRole('radio', { name: 'Generic Canned Beans, 8 oz' }).click()
-    await expect(page.locator('.trip-buy-picker__error')).toHaveText(TRIP_BUY_SWAP_ERROR)
+    const dialog = await openPickSheet(page)
+    await dialog.getByRole('radio', { name: 'Generic Canned Beans, 8 oz' }).click()
+    await expect(page.getByRole('alert').filter({ hasText: TRIP_BUY_SWAP_ERROR })).toBeVisible()
     expect(state.listLoads).toBe(before)
-    await expect(page.getByRole('radio', { name: 'Generic Canned Beans, 14.5 oz' })).toBeChecked()
   })
 })

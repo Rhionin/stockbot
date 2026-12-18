@@ -6,7 +6,9 @@
   display: inline-flex;
   align-items: stretch;
   flex: none;
-  height: 44px;
+  box-sizing: border-box;
+  width: 132px;
+  height: 40px;
   border: 1px solid var(--stock-color-gray-4);
   border-radius: var(--stock-radius-md);
   background: var(--stock-color-body);
@@ -18,12 +20,6 @@
   outline-offset: 1px;
 }
 
-@media (min-width: 48em) {
-  .amount-stepper {
-    height: 36px;
-  }
-}
-
 .amount-stepper__button {
   appearance: none;
   border: 0;
@@ -32,16 +28,11 @@
   font: inherit;
   font-size: 1.25rem;
   line-height: 1;
+  flex: 0 0 44px;
   width: 44px;
-  min-width: 44px;
+  min-width: 0;
+  padding: 0;
   cursor: pointer;
-}
-
-@media (min-width: 48em) {
-  .amount-stepper__button {
-    width: 36px;
-    min-width: 36px;
-  }
 }
 
 .amount-stepper__button:disabled {
@@ -58,7 +49,10 @@
   font: inherit;
   font-weight: 600;
   text-align: center;
-  width: 3rem;
+  flex: 0 0 44px;
+  width: 44px;
+  min-width: 0;
+  box-sizing: border-box;
   padding: 0;
   outline: none;
 }
@@ -67,12 +61,5 @@
   justify-content: center;
   align-items: center;
   border-color: transparent;
-  width: calc(44px * 2 + 3rem);
   font-weight: 600;
-}
-
-@media (min-width: 48em) {
-  .amount-stepper--readonly {
-    width: calc(36px * 2 + 3rem);
-  }
 }
