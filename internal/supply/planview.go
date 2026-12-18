@@ -25,10 +25,13 @@ type PlanTarget struct {
 
 // LinePlanView is read-time planner output for one line key.
 type LinePlanView struct {
-	LineKey        string
-	ItemID         string
-	GroupID        string
-	ProductID      string
+	LineKey   string
+	ItemID    string
+	GroupID   string
+	ProductID string
+	// UsualItemID is the item of the member the group rule picked, before any
+	// swap for this trip. Empty when the plan has no pick for the line.
+	UsualItemID    string
 	Buy            int
 	Short          int
 	OnHand         int
@@ -93,6 +96,7 @@ func (s *Service) PlanView(ctx context.Context, scope tenant.Scope, now time.Tim
 		if line.GroupID != "" {
 			key = groupLineKey(line.GroupID)
 			view.GroupID = line.GroupID
+			view.UsualItemID = view.ItemID
 		}
 		if requested != nil {
 			if r, ok := requested[view.ItemID]; ok {

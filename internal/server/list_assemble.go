@@ -276,6 +276,9 @@ func presentShoppingListReplan(req Request[struct{}, struct{}], scope tenant.Sco
 		if pv, ok := planViews[key]; ok {
 			base[i].PlanBasis = wirePlanBasis(pv)
 			base[i].Basis = masterLegacyBasis(base[i], pv, sent)
+			if base[i].Group != nil {
+				base[i].Group.UsualItemID = pv.UsualItemID
+			}
 		}
 		if ch, ok := changes[key]; ok {
 			base[i].LastChange = wireLineChange(ch)
