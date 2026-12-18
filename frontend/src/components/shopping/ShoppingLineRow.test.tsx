@@ -42,10 +42,18 @@ const renderRow = (entry: ShoppingListEntry, props: Partial<ShoppingLineRowProps
 
 describe('ShoppingLineRow meta line', () => {
   it('flags nothing on hand as the danger state and says what it replaces', () => {
-    renderRow(baseEntry({ basis: { mode: 'consumption', instanceCount: 0, consumedUnits: 2, requested: 2, targetQuantity: 4 } }));
+    renderRow(baseEntry({ basis: { mode: 'replenish', instanceCount: 0, consumedUnits: 2, requested: 2, targetQuantity: 4 } }));
     const onHand = screen.getByText('0 on hand');
     expect(onHand).toHaveAttribute('data-stock-state', 'out');
     expect(onHand.closest('[data-ui~="shopping-row-meta"]')).toHaveTextContent('0 on hand, replacing 2 you used');
+  });
+
+  it('does not repeat the server note when the meta line already says what it replaces', () => {
+    renderRow(baseEntry({
+      note: 'replacing 2 you used',
+      basis: { mode: 'replenish', instanceCount: 0, consumedUnits: 2, requested: 2 },
+    }));
+    expect(screen.getAllByText(/replacing 2 you used/)).toHaveLength(1);
   });
 
   it('flags some on hand below target as the warning state and says what it keeps', () => {

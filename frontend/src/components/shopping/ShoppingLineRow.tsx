@@ -102,7 +102,7 @@ export const ShoppingLineRow = (props: ShoppingLineRowProps) => {
           {hasSale ? ' · ' : ''}
           {hasSale && <Badge variant="light" color="teal">{entry.note}</Badge>}
         </Text>
-        {entry.note !== '' && !hasSale && <Text size="sm" c="dimmed">{entry.note}</Text>}
+        {entry.note !== '' && !hasSale && !(why !== '' && /^replacing \d+ you used$/i.test(entry.note)) && <Text size="sm" c="dimmed">{entry.note}</Text>}
         </Stack>
         {props.canEditAmount ? (
           <ChangeAmountWithSkipConfirm
