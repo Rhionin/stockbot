@@ -175,6 +175,7 @@ export const ShoppingLineRow = (props: ShoppingLineRowProps) => {
           groupName={group.name}
           members={group.members}
           selectedItemId={entry.itemId}
+          usualItemId={group.usualItemId}
           busy={props.swapBusy}
           errorMessage={props.swapError}
           opened={pickOpen}
