@@ -147,10 +147,10 @@ describe('Shopping list search', () => {
   it('still sends every line, and counts the whole list, while a search is active', async () => {
     const { exportBodies } = setup();
     const box = await screen.findByRole('searchbox', { name: 'Search shopping list' });
-    const before = screen.getByRole('button', { name: /Send to Kroger/ }).textContent;
+    expect(screen.getByText('3 lines to send')).toBeInTheDocument();
     fireEvent.change(box, { target: { value: 'peas' } });
     expect(screen.queryByText('Brown Rice')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Send to Kroger/ }).textContent).toBe(before);
+    expect(screen.getByText('3 lines to send')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Send to Kroger/ }));
     await waitFor(() => expect(exportBodies).toHaveLength(1));
     expect(exportBodies[0]).toEqual({ provider: 'kroger' });
