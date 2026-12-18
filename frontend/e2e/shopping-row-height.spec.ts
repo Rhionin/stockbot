@@ -146,7 +146,7 @@ test.describe('shopping list row layout on a phone', () => {
     heights.push(skippedBox!.height)
     stepperLefts.push(skippedStepper!.x)
     expect(skippedStepper!.width).toBeCloseTo(132, 0)
-    for (const height of heights) expect(Math.abs(height - 64)).toBeLessThanOrEqual(1)
+    for (const height of heights) expect(Math.abs(height - 64), `row heights ${heights.join(', ')}`).toBeLessThanOrEqual(1)
     for (const left of stepperLefts) expect(Math.abs(left - stepperLefts[0])).toBeLessThanOrEqual(1)
   })
 })
