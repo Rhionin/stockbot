@@ -14,12 +14,21 @@ use stockbot_scanner_core::storage_policy::{
 use stockbot_scanner_core::telemetry::StorageState;
 use stockbot_scanner_core::{RingIoError, RingScanRecord, RingStorage};
 
+pub mod crumb;
+
 static TAKEN: AtomicBool = AtomicBool::new(false);
 const MOUNT: &str = "/stockbot-queue";
 
 pub struct PersistentRing {
     files: Option<FileRingStorage<DirectorySnapshots>>,
     state: StorageState,
+}
+
+/// Trusts exactly the certificate authorities in `pem` (NUL-terminated) for TLS. Bench builds only.
+pub fn set_global_ca_store(pem: &'static [u8]) -> Result<(), sys::EspError> {
+    // SAFETY: the pointer and length describe one live buffer, and the store takes its own copy.
+    // ESP-IDF rejects a buffer that is not NUL-terminated PEM.
+    sys::esp!(unsafe { sys::esp_tls_set_global_ca_store(pem.as_ptr(), pem.len() as _) })
 }
 
 /// Lowest free heap since boot, in bytes.

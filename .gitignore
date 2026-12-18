@@ -70,3 +70,7 @@ Thumbs.db
 
 # Python bytecode from scripts/*.py
 __pycache__/
+
+# Local scanner traces, private TLS files, flash backups and bench database snapshots
+/stockbot-serial-*.log
+/target/

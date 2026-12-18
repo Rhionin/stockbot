@@ -100,13 +100,17 @@ fn begin_sets_manual_mode_then_stops_decoding_and_reads_version() {
 }
 
 #[test]
-fn set_decoding_writes_the_trigger_register() {
+fn set_decoding_reads_in_automatic_mode_and_stops_in_manual_mode() {
     let mut unit = FakeUnit::new();
     u173::set_decoding(&mut unit, true).unwrap();
     u173::set_decoding(&mut unit, false).unwrap();
     assert_eq!(
         unit.writes(),
-        vec![&vec![0x00, 0x00, 0x01], &vec![0x00, 0x00, 0x00]]
+        vec![
+            &vec![0x30, 0x00, 0x00],
+            &vec![0x30, 0x00, 0x01],
+            &vec![0x00, 0x00, 0x00]
+        ]
     );
 }
 

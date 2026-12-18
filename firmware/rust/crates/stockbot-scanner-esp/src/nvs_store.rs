@@ -4,6 +4,9 @@ use esp_idf_svc::nvs::{EspDefaultNvsPartition, EspNvs, NvsDefault};
 use esp_idf_svc::sys::EspError;
 use stockbot_scanner_core::{ota_nvs_keys as keys, CommitMode, Direction, NvsConfig, NvsStore};
 
+#[cfg(atom_direct)]
+const NAMESPACE: &str = "atom_test";
+#[cfg(not(atom_direct))]
 const NAMESPACE: &str = "stockbot";
 /// The longest string NVS stores. The telemetry journal and boot log run well past the size of
 /// any setting, and a short buffer reads them back as missing.

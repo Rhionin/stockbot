@@ -12,6 +12,7 @@ use common::controller_fakes::{
 };
 use common::memory_ring_storage::MemoryRingStorage;
 
+use stockbot_scanner_core::telemetry::BootRecord;
 use stockbot_scanner_core::{
     HttpCallResult, ParsedDeviceScanResponse, RingBuffer, ScannerController, UiScreen,
 };
@@ -26,9 +27,10 @@ fn ok(body: &str) -> HttpCallResult {
 }
 
 macro_rules! paired_controller {
-    ($controller:ident, $client:ident, $wifi:ident, $online:expr) => {
+    ($controller:ident, $client:ident, $wifi:ident, $online:expr $(, $draws:ident)?) => {
         let mut scanner = MockScanner::default();
         let mut display = MockDisplay::default();
+        $(let $draws = display.render_calls.clone();)?
         let mut feedback = MockFeedback::default();
         let mut power = MockPower::default();
         let mut nvs = MockNvs::default();
@@ -128,4 +130,158 @@ fn sending_a_saved_scan_is_still_announced_after_its_result_times_out() {
         }
     }
     panic!("never announced; screen is {:?}", controller.ui_screen());
+}
+
+#[test]
+fn a_product_still_in_view_when_its_answer_arrives_is_not_counted_again() {
+    paired_controller!(controller, client, wifi, true);
+    answer_next_scan(&client, true);
+    controller.on_barcode_line("041220576463", false, 20_000);
+    // The answer took three seconds, longer than the cooldown.
+    controller.settle_screen_timer(23_000);
+    controller.on_barcode_line("041220576463", false, 23_100);
+    controller.checkpoint_telemetry(23_200);
+    assert_eq!(accepted(controller.boot_records()), 1);
+
+    controller.on_barcode_line("041220576463", false, 24_100);
+    controller.checkpoint_telemetry(24_200);
+    assert_eq!(accepted(controller.boot_records()), 1);
+    controller.on_barcode_line("041220576463", false, 25_600);
+    controller.checkpoint_telemetry(25_700);
+    assert_eq!(accepted(controller.boot_records()), 2);
+}
+
+fn accepted(records: &[BootRecord]) -> u32 {
+    records.last().unwrap().counters.scans_accepted
+}
+
+#[test]
+fn a_delayed_response_does_not_block_capture_or_ack_a_later_scan() {
+    paired_controller!(controller, client, wifi, true);
+    client.borrow_mut().background = true;
+    for (index, code) in ["4011", "4012", "4013"].into_iter().enumerate() {
+        let now = 20_000 + index as u64 * 1_000;
+        controller.on_barcode_line(code, false, now);
+        controller.tick(now);
+        assert_eq!(controller.ring_count(), index + 1);
+        assert_eq!(client.borrow().send_order.len(), 1);
+    }
+    for i in 0..3 {
+        let id = client.borrow().send_order[i].clone();
+        client.borrow_mut().completed = Some((ok(""), ParsedDeviceScanResponse {
+            id, status: "created".into(), known: true, ..Default::default()
+        }));
+        controller.tick(23_000 + 100 * i as u64);
+        assert_eq!(controller.ring_count(), 2 - i);
+        if i < 2 { assert_eq!(controller.ui_screen(), UiScreen::S5OfflineBuffered); }
+    }
+    assert_eq!(controller.ui_screen(), UiScreen::S3ScanResult);
+    assert_eq!(client.borrow().send_order.len(), 3);
+}
+
+#[test]
+fn reconnect_retries_the_persisted_id_after_an_unrelated_reply() {
+    paired_controller!(controller, client, wifi, false);
+    client.borrow_mut().background = true;
+    wifi.borrow_mut().connected = false;
+    controller.on_barcode_line("4011", false, 1000);
+    controller.tick(1000);
+    assert!(client.borrow().send_order.is_empty());
+    wifi.borrow_mut().connected = true;
+    controller.tick(2000);
+    let id = client.borrow().send_order[0].clone();
+    client.borrow_mut().completed = Some((ok(""), ParsedDeviceScanResponse {
+        id: "wrong".into(), status: "created".into(), ..Default::default()
+    }));
+    controller.tick(2100);
+    assert_eq!(controller.ring_count(), 1);
+    controller.tick(12_000);
+    assert_eq!(client.borrow().send_order, vec![id.clone(), id.clone()]);
+    client.borrow_mut().completed = Some((ok(""), ParsedDeviceScanResponse {
+        id, status: "duplicate".into(), ..Default::default()
+    }));
+    controller.tick(12_100);
+    assert_eq!(controller.ring_count(), 0);
+}
+
+#[test]
+fn fast_upload_draws_only_the_result_even_at_the_progress_deadline() {
+    paired_controller!(c, client, wifi, true, draws);
+    client.borrow_mut().background = true;
+    c.set_upload_progress_delay_ms(350);
+    let initial = draws.get();
+    c.on_barcode_line("4011", false, 2000);
+    c.tick(2000);
+    c.tick(2349);
+    assert_eq!(draws.get(), initial);
+    let id = client.borrow().send_order[0].clone();
+    client.borrow_mut().completed = Some((ok(""), ParsedDeviceScanResponse {
+        id, status: "created".into(), known: true, ..Default::default()
+    }));
+    c.tick(2350);
+    assert_eq!(draws.get(), initial + 1);
+    assert_eq!(c.ui_screen(), UiScreen::S3ScanResult);
+    assert_eq!(c.ring_count(), 0);
+    c.tick(2400);
+    assert_eq!(draws.get(), initial + 1);
+}
+
+#[test]
+fn slow_upload_draws_progress_once_then_draws_the_result() {
+    paired_controller!(c, client, wifi, true, draws);
+    client.borrow_mut().background = true;
+    c.set_upload_progress_delay_ms(350);
+    let initial = draws.get();
+    c.on_barcode_line("4011", false, 2000);
+    c.tick(2000);
+    c.tick(2350);
+    c.tick(2900);
+    assert_eq!(draws.get(), initial + 1);
+    assert_eq!(c.ui_screen(), UiScreen::S5OfflineBuffered);
+    let id = client.borrow().send_order[0].clone();
+    client.borrow_mut().completed = Some((ok(""), ParsedDeviceScanResponse {
+        id, status: "created".into(), known: true, ..Default::default()
+    }));
+    c.tick(3000);
+    assert_eq!(draws.get(), initial + 2);
+    assert_eq!(c.ui_screen(), UiScreen::S3ScanResult);
+}
+
+#[test]
+fn offline_capture_and_failed_upload_show_the_pending_scan_immediately() {
+    for online in [false, true] {
+        paired_controller!(c, client, wifi, online, draws);
+        wifi.borrow_mut().connected = online;
+        client.borrow_mut().background = true;
+        c.set_upload_progress_delay_ms(350);
+        let initial = draws.get();
+        c.on_barcode_line("4011", false, 2000);
+        c.tick(2000);
+        if online {
+            assert_eq!(draws.get(), initial);
+            client.borrow_mut().completed = Some((HttpCallResult::default(), Default::default()));
+            c.tick(2050);
+        }
+        assert_eq!(draws.get(), initial + 1);
+        assert_eq!(c.ui_screen(), UiScreen::S5OfflineBuffered);
+        assert_eq!(c.ring_count(), 1);
+    }
+}
+
+#[test]
+fn a_second_capture_shows_the_backlog_without_waiting_for_the_first_reply() {
+    paired_controller!(c, client, wifi, true, draws);
+    client.borrow_mut().background = true;
+    c.set_upload_progress_delay_ms(350);
+    let initial = draws.get();
+    c.on_barcode_line("4011", false, 2000);
+    c.tick(2000);
+    assert_eq!(draws.get(), initial);
+    c.on_barcode_line("4012", false, 2200);
+    c.tick(2200);
+    assert_eq!(draws.get(), initial + 1);
+    assert_eq!(c.ring_count(), 2);
+    assert_eq!(client.borrow().send_order.len(), 1);
+    c.tick(2350);
+    assert_eq!(draws.get(), initial + 1);
 }

@@ -1,10 +1,13 @@
-//! Device API client on `EspHttpConnection`: one new connection per request.
+//! Device API client on `EspHttpConnection`. Scans and heartbeats share one open connection.
 
+use stockbot_flash_storage::crumb;
+use stockbot_scanner_core::brownout_log;
 use std::time::Duration;
 
 use esp_idf_svc::http::client::{Configuration, EspHttpConnection};
 use esp_idf_svc::http::Method;
 use esp_idf_svc::sys::EspError;
+use stockbot_scanner_core::connection_reuse::send_reusing;
 use stockbot_scanner_core::telemetry::BootRecord;
 use stockbot_scanner_core::{
     build_batch_scans_request_json, build_pair_complete_request_json,
@@ -25,21 +28,73 @@ pub struct EspDeviceClient {
     server_url: String,
     device_token: String,
     boot_records: Vec<BootRecord>,
+    connection: Option<EspHttpConnection>,
+    worker: Option<std::sync::mpsc::SyncSender<Request>>,
+    pending: Option<std::sync::mpsc::Receiver<HttpCallResult>>,
+}
+
+struct Request {
+    server: String,
+    token: String,
+    path: &'static str,
+    bearer: bool,
+    body: String,
+    reply: std::sync::mpsc::SyncSender<HttpCallResult>,
 }
 
 impl EspDeviceClient {
     pub fn new() -> Self {
-        Self::default()
+        #[cfg(bench_ca)]
+        trust_bench_ca();
+        let mut client = Self::default();
+        if crate::MATRIX || cfg!(atom_direct) {
+            let (tx, rx) = std::sync::mpsc::sync_channel::<Request>(1);
+            // Construct the ESP connection on its owner thread. No HAL handles cross threads.
+            std::thread::Builder::new().name("scan-http".into()).stack_size(16384)
+                .spawn(move || {
+                    let mut transport = Self::default();
+                    while let Ok(req) = rx.recv() {
+                        if transport.server_url != req.server || transport.device_token != req.token {
+                            transport.connection = None;
+                        }
+                        transport.server_url = req.server;
+                        transport.device_token = req.token;
+                        let result = transport.exchange_json(req.path, req.bearer, &req.body);
+                        let _ = req.reply.send(result);
+                    }
+                }).expect("HTTP worker");
+            client.worker = Some(tx);
+        }
+        client
+    }
+
+    fn submit(&self, path: &'static str, bearer: bool, body: String)
+        -> Option<std::sync::mpsc::Receiver<HttpCallResult>> {
+        let (reply, rx) = std::sync::mpsc::sync_channel(1);
+        self.worker.as_ref()?.try_send(Request {
+            server: self.server_url.clone(), token: self.device_token.clone(),
+            path, bearer, body, reply,
+        }).ok()?;
+        Some(rx)
     }
 
     /// Posts a JSON body. Pairing is the only call without the bearer token.
-    fn post_json(&self, path: &str, bearer: bool, body: &str) -> HttpCallResult {
+    fn post_json(&mut self, path: &'static str, bearer: bool, body: &str) -> HttpCallResult {
+        if self.worker.is_some() {
+            return self.submit(path, bearer, body.to_owned())
+                .and_then(|response| response.recv().ok()).unwrap_or_default();
+        }
+        self.exchange_json(path, bearer, body)
+    }
+
+    fn exchange_json(&mut self, path: &str, bearer: bool, body: &str) -> HttpCallResult {
         let url = format!("{}{}", self.server_url.trim_end_matches('/'), path);
         let Some(transport) = transport_for_url(&url) else {
             log::warn!("http: server URL must start with https:// or http://; request skipped");
             return HttpCallResult::default();
         };
-        let configuration = Configuration {
+        #[allow(unused_mut)]
+        let mut configuration = Configuration {
             timeout: Some(REQUEST_TIMEOUT),
             crt_bundle_attach: match transport {
                 Transport::VerifiedTls => Some(esp_idf_svc::sys::esp_crt_bundle_attach),
@@ -47,8 +102,28 @@ impl EspDeviceClient {
             },
             ..Default::default()
         };
+        #[cfg(bench_ca)]
+        if transport == Transport::VerifiedTls {
+            configuration.crt_bundle_attach = None;
+            configuration.use_global_ca_store = true;
+        }
         let authorization = format!("Bearer {}", self.device_token);
-        match exchange(&configuration, &url, body, bearer.then_some(&authorization)) {
+        // Repeating these two is harmless: the server ignores a scan id it already has. Pairing and
+        // token rotation are not repeatable, and a kept connection would also carry the token over.
+        let keep = path == SCANS_PATH || path == HEARTBEAT_PATH;
+        crumb::set(brownout_log::REQUEST, true);
+        let sent = send_reusing(
+            &mut self.connection,
+            keep,
+            || {
+                log::info!("http: new connection");
+                crumb::set(brownout_log::NEW_CONNECTION, true);
+                EspHttpConnection::new(&configuration)
+            },
+            |connection| exchange(connection, &url, body, bearer.then_some(&authorization)),
+        );
+        crumb::set(brownout_log::REQUEST | brownout_log::NEW_CONNECTION, false);
+        match sent {
             Ok(result) => result,
             Err(err) => {
                 log::warn!("http: request to {path} failed: {err}");
@@ -58,13 +133,21 @@ impl EspDeviceClient {
     }
 }
 
+#[cfg(bench_ca)]
+fn trust_bench_ca() {
+    static PEM: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/bench_ca.pem"));
+    match stockbot_flash_storage::set_global_ca_store(PEM) {
+        Ok(()) => log::warn!("tls: bench build, only the bench certificate is trusted"),
+        Err(err) => log::error!("tls: bench certificate rejected: {err}"),
+    }
+}
+
 fn exchange(
-    configuration: &Configuration,
+    connection: &mut EspHttpConnection,
     url: &str,
     body: &str,
     authorization: Option<&String>,
 ) -> Result<HttpCallResult, EspError> {
-    let mut connection = EspHttpConnection::new(configuration)?;
     let content_length = body.len().to_string();
     let mut headers = vec![
         ("Content-Type", "application/json"),
@@ -98,8 +181,33 @@ fn exchange(
 }
 
 impl DeviceClient for EspDeviceClient {
+    fn background_scans(&self) -> bool { self.worker.is_some() }
+
+    fn start_scan(&mut self, record: &RingScanRecord, boot: &str, age: u32) -> bool {
+        if self.pending.is_some() { return false; }
+        let body = build_single_scan_request_json(record, boot, age.into(), record.scanned_ms == 0);
+        self.pending = self.submit(SCANS_PATH, true, body);
+        self.pending.is_some()
+    }
+
+    fn poll_scan(&mut self) -> Option<(HttpCallResult, ParsedDeviceScanResponse)> {
+        use std::sync::mpsc::TryRecvError;
+        let res = match self.pending.as_ref()?.try_recv() {
+            Err(TryRecvError::Empty) => return None,
+            Err(TryRecvError::Disconnected) => HttpCallResult::default(),
+            Ok(res) => res,
+        };
+        self.pending = None;
+        let mut out = ParsedDeviceScanResponse::default();
+        parse_device_scan_response_json(res.http_status, &res.body, &mut out);
+        Some((res, out))
+    }
+
     fn set_server_url(&mut self, url: &str) {
+        #[cfg(atom_direct)]
+        let url = { let _ = url; env!("STOCKBOT_ATOM_DIRECT_URL") };
         self.server_url = url.to_owned();
+        self.connection = None;
     }
 
     fn set_device_token(&mut self, token: &str) {

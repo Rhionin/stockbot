@@ -52,6 +52,8 @@ pub const STATUS_DATA_GOOD: u8 = 1;
 /// [`REG_STATUS`] value: the unit wants the data read again.
 pub const STATUS_READ_AGAIN: u8 = 2;
 
+/// [`REG_TRIGGER_MODE`] value for automatic trigger: the unit reads what is shown to it.
+pub const TRIGGER_MODE_AUTO: u8 = 0;
 /// [`REG_TRIGGER_MODE`] value for manual trigger.
 pub const TRIGGER_MODE_MANUAL: u8 = 1;
 
@@ -82,9 +84,14 @@ pub fn begin(bus: &mut dyn I2cBus) -> Result<u8, I2cError> {
     read_u8(bus, REG_FW_VERSION)
 }
 
-/// Starts (`true`) or stops (`false`) continuous decoding. Needs manual trigger mode.
+/// Starts (`true`) or stops (`false`) reading. A manual trigger only reads once
+/// (firmware/FINDINGS.md H-5), so reading on uses automatic mode.
 pub fn set_decoding(bus: &mut dyn I2cBus, on: bool) -> Result<(), I2cError> {
-    write_reg(bus, REG_TRIGGER, &[u8::from(on)])
+    if on {
+        return write_reg(bus, REG_TRIGGER_MODE, &[TRIGGER_MODE_AUTO]);
+    }
+    write_reg(bus, REG_TRIGGER_MODE, &[TRIGGER_MODE_MANUAL])?;
+    write_reg(bus, REG_TRIGGER, &[0])
 }
 
 /// Reads one finished barcode, if the unit has one.

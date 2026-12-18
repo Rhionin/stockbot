@@ -169,7 +169,10 @@ $env:Path = "$(Split-Path -Parent $python);$env:Path"
 $env:CARGO_TARGET_DIR = $TargetDir
 # Without this the build cannot find the LittleFS component metadata (FINDINGS.md F-003).
 $env:CARGO_WORKSPACE_DIR = $crate
-if (Get-Command git.exe -ErrorAction SilentlyContinue) {
+if ($env:STOCKBOT_MATRIX -eq '1' -and $env:STOCKBOT_BENCH_CA) {
+    $env:STOCKBOT_BUILD_SHA = [guid]::NewGuid().ToString('N').Substring(0,12)
+    Write-Host "Matrix build ID $env:STOCKBOT_BUILD_SHA"
+} elseif (Get-Command git.exe -ErrorAction SilentlyContinue) {
     $head = & git.exe -C $PSScriptRoot rev-parse --short=12 HEAD 2>$null
     if ($LASTEXITCODE -eq 0 -and $head) {
         if (& git.exe -C $PSScriptRoot status --porcelain --untracked-files=no) { $head = "$head-dirty" }

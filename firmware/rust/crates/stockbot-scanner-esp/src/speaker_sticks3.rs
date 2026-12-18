@@ -18,6 +18,8 @@
 //!
 //! UNVERIFIED on the bench: everything above is read from M5Unified.
 
+use stockbot_flash_storage::crumb;
+use stockbot_scanner_core::brownout_log;
 use std::cell::RefCell;
 use std::time::{Duration, Instant};
 
@@ -137,7 +139,12 @@ impl<B: I2cBus> Sticks3Speaker<B> {
     }
 
     fn switch_amp(&mut self, on: bool) {
+        // Noted before switching on, so a brownout caused by the switch itself counts.
+        if on {
+            crumb::set(brownout_log::AMP, true);
+        }
         if m5pm1::set_speaker_amp(&mut self.bus, on).is_ok() {
+            crumb::set(brownout_log::AMP, on);
             self.amp_changes.push(on);
             return;
         }

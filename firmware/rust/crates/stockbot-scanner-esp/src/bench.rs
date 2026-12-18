@@ -112,6 +112,7 @@ impl DisplayHal for LogDisplay {
         if self.last.as_ref() == Some(bands) {
             return;
         }
+        #[cfg(not(atom_direct))]
         log::info!(
             "display: [{} | {}] [{} / {}] [{}]",
             bands.band1,

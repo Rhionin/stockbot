@@ -297,9 +297,23 @@ pub enum BenchCommand {
     Scan(String),
     Wifi(bool),
     Reboot,
+    /// Seconds between forced re-reads of whatever the reader sees; 0 stops.
+    Reread(u32),
+    /// Keep the stick's own cues silent.
+    Mute(bool),
+    /// Run or stop the reader-power trial on battery.
+    Trial(bool),
+    Matrix(u8),
+    /// Simulate holding the trigger for `hold` seconds out of every `every` seconds; `(0, 0)` stops.
+    Press {
+        hold_s: u32,
+        every_s: u32,
+    },
     Cue(crate::AudioCue),
     Telemetry,
     Screen,
+    /// Point the device at another server and drop its pairing.
+    Server(String),
 }
 
 pub fn parse_bench_command(line: &str) -> Option<BenchCommand> {
@@ -309,6 +323,26 @@ pub fn parse_bench_command(line: &str) -> Option<BenchCommand> {
         ("wifi", Some("on")) => BenchCommand::Wifi(true),
         ("wifi", Some("off")) => BenchCommand::Wifi(false),
         ("reboot", None) => BenchCommand::Reboot,
+        ("reread", Some(seconds)) => BenchCommand::Reread(seconds.parse().ok()?),
+        ("mute", Some("on")) => BenchCommand::Mute(true),
+        ("mute", Some("off")) => BenchCommand::Mute(false),
+        ("matrix", Some("stop")) => BenchCommand::Matrix(0),
+        ("matrix", Some(mode)) if matches!(mode.as_bytes(), [b'A'..=b'F']) =>
+            BenchCommand::Matrix(mode.as_bytes()[0]),
+        ("trial", Some("on")) => BenchCommand::Trial(true),
+        ("trial", Some("off")) => BenchCommand::Trial(false),
+        ("press", Some("off")) => BenchCommand::Press {
+            hold_s: 0,
+            every_s: 0,
+        },
+        ("press", Some(hold)) => {
+            let hold_s: u32 = hold.parse().ok()?;
+            let every_s: u32 = words.next()?.parse().ok()?;
+            if hold_s == 0 || every_s <= hold_s {
+                return None;
+            }
+            BenchCommand::Press { hold_s, every_s }
+        }
         ("cue", Some(name)) => BenchCommand::Cue(
             crate::tone::ALL_CUES
                 .into_iter()
@@ -316,6 +350,9 @@ pub fn parse_bench_command(line: &str) -> Option<BenchCommand> {
         ),
         ("tlm", None) => BenchCommand::Telemetry,
         ("screen", None) => BenchCommand::Screen,
+        ("server", Some(url)) if url.starts_with("http://") || url.starts_with("https://") => {
+            BenchCommand::Server(url.to_owned())
+        }
         _ => return None,
     };
     words.next().is_none().then_some(command)
@@ -416,6 +453,15 @@ mod tests {
             parse_bench_command("!cue tripleerrorbuzz"),
             Some(BenchCommand::Cue(AudioCue::TripleErrorBuzz))
         );
+        assert_eq!(
+            parse_bench_command("!reread 8"),
+            Some(BenchCommand::Reread(8))
+        );
+        assert_eq!(
+            parse_bench_command("!mute on"),
+            Some(BenchCommand::Mute(true))
+        );
+        assert_eq!(parse_bench_command("!reread soon"), None);
         assert_eq!(parse_bench_command("4011"), None);
         assert_eq!(parse_bench_command("!reboot now"), None);
         assert_eq!(parse_bench_command("!cue nothing"), None);

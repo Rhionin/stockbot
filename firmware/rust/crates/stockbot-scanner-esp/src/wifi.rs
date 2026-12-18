@@ -1,6 +1,8 @@
 //! Wi-Fi on `EspWifi`: the station that joins the home network and the setup network the captive
 //! portal runs on. Both share one radio. Nothing here blocks the controller loop.
 
+use stockbot_flash_storage::crumb;
+use stockbot_scanner_core::brownout_log;
 use std::cell::RefCell;
 use std::net::Ipv4Addr;
 use std::rc::Rc;
@@ -20,6 +22,8 @@ use stockbot_scanner_core::{WifiStationHal, PORTAL_IPV4};
 const RECONNECT_BACKOFF: Duration = Duration::from_secs(5);
 /// A phone or two at a time is all setup needs; the limit keeps the DHCP pool small.
 const SETUP_NETWORK_MAX_CLIENTS: u16 = 4;
+/// Longest the first connection counts as still joining; an absent network must not stop scanning.
+const FIRST_JOIN_LIMIT: Duration = Duration::from_secs(15);
 
 /// The one radio, shared by the station and the captive portal on the controller thread.
 pub type SharedRadio = Rc<RefCell<Radio>>;
@@ -30,6 +34,19 @@ pub struct Radio {
 }
 
 impl Radio {
+    pub fn bench_stop(&mut self) -> Result<(), EspError> {
+        self.wifi.stop()
+    }
+
+    pub fn bench_state(&self) -> &'static str {
+        match self.wifi.is_started() {
+            Ok(false) => "off",
+            Ok(true) if self.wifi.is_up().unwrap_or(false) => "up",
+            Ok(true) => "joining",
+            Err(_) => "unknown",
+        }
+    }
+
     /// Builds the driver without persisting its own settings; credentials live in our NVS keys.
     /// The setup network's gateway is the portal address, and DHCP hands that out as the DNS
     /// server too, so every lookup reaches the portal's DNS answerer.
@@ -101,6 +118,7 @@ pub struct EspWifiStation {
     ssid: String,
     pass: String,
     last_attempt: Option<Instant>,
+    joining_since: Option<Instant>,
 }
 
 impl EspWifiStation {
@@ -110,6 +128,7 @@ impl EspWifiStation {
             ssid: String::new(),
             pass: String::new(),
             last_attempt: None,
+            joining_since: None,
         }
     }
 
@@ -187,6 +206,7 @@ impl WifiStationHal for EspWifiStation {
         }
         // The network name stays out of the log; serial captures get shared.
         log::info!("wifi: connecting to the saved network");
+        self.joining_since = Some(Instant::now());
         self.attempt();
     }
 
@@ -195,7 +215,19 @@ impl WifiStationHal for EspWifiStation {
         !radio.access_point_on && radio.wifi.is_up().unwrap_or(false)
     }
 
+    fn is_joining(&self) -> bool {
+        self.joining_since
+            .is_some_and(|since| since.elapsed() < FIRST_JOIN_LIMIT)
+    }
+
     fn tick(&mut self) {
+        crumb::set(
+            brownout_log::JOINING,
+            !self.ssid.is_empty() && !self.is_connected(),
+        );
+        if self.is_connected() {
+            self.joining_since = None;
+        }
         if self.ssid.is_empty() || self.access_point_on() || self.is_connected() {
             return;
         }
@@ -211,6 +243,7 @@ impl WifiStationHal for EspWifiStation {
         self.ssid.clear();
         self.pass.clear();
         self.last_attempt = None;
+        self.joining_since = None;
         let mut radio = self.radio.borrow_mut();
         if radio.access_point_on || !radio.wifi.is_started().unwrap_or(false) {
             return;

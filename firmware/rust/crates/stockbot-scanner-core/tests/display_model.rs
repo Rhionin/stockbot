@@ -61,12 +61,22 @@ fn display_model() {
     in_val.last_scan.on_hand = 0;
     let q = build_display_model(&in_val);
     assert_eq!(q.band3, "-1 - 0 left (Out of stock)");
-    assert_eq!(q.audio, AudioCue::DoubleBeep);
+    assert_eq!(q.audio, AudioCue::MediumBeep);
+
+    // Out of stock and "last one" are said on screen only: they sound like any other stock out.
+    in_val.commit_mode = CommitMode::Queue;
+    in_val.last_scan.on_hand = 1;
+    in_val.last_scan.queued_count = 1;
+    let q = build_display_model(&in_val);
+    assert_eq!(q.band3, "Queued -1 - Last one (1 on hand)");
+    assert_eq!(q.audio, AudioCue::MediumBeep);
+    in_val.commit_mode = CommitMode::Immediate;
+    in_val.last_scan.on_hand = 0;
 
     in_val.last_scan.backfilled = true;
     let q = build_display_model(&in_val);
     assert_eq!(q.band3, "0 on hand - Added & used 1");
-    assert_eq!(q.audio, AudioCue::SoftDoublePulse);
+    assert_eq!(q.audio, AudioCue::MediumBeep);
     assert!(!q.band3.contains("backfill"));
 
     in_val.screen = UiScreen::S4UnknownBarcode;
@@ -75,6 +85,7 @@ fn display_model() {
     assert_eq!(unk.band1, "NEW BARCODE");
     assert_eq!(unk.band2_line1, "Unknown item");
     assert_eq!(unk.band3, "In Scan Queue to name");
+    assert_eq!(unk.audio, AudioCue::MediumBeep);
 
     in_val.screen = UiScreen::S5OfflineBuffered;
     in_val.offline_queue_count = 7;

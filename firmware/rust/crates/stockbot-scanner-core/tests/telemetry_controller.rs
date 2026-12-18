@@ -13,7 +13,7 @@ use common::controller_fakes::{
 use common::memory_ring_storage::MemoryRingStorage;
 
 use stockbot_scanner_core::telemetry::{BuildInfo, StorageState, BOOT_LOG_KEY};
-use stockbot_scanner_core::{HttpCallResult, RingBuffer, ScannerController};
+use stockbot_scanner_core::{AudioCue, HttpCallResult, RingBuffer, ScannerController};
 
 const BARCODE: &str = "041220576463";
 
@@ -193,4 +193,69 @@ fn a_server_that_refuses_diagnostics_still_gets_heartbeats() {
         !controller.pending_diagnostics().is_empty(),
         "kept for later"
     );
+}
+
+#[test]
+fn moving_to_another_server_drops_the_pairing_and_keeps_wifi() {
+    let mut r = rig();
+    let nvs = r.nvs.clone();
+    let mut controller = controller!(r);
+    controller.begin(0, 1, "");
+
+    assert!(controller.bench_set_server("http://bench.test:47613"));
+    assert_eq!(nvs.borrow().cfg.server_url, "http://bench.test:47613");
+    assert_eq!(nvs.borrow().cfg.device_token, "");
+    assert_eq!(nvs.borrow().cfg.wifi_ssid, "HomeNetwork");
+}
+
+#[test]
+fn the_server_does_not_change_while_scans_are_waiting() {
+    let mut r = rig();
+    let nvs = r.nvs.clone();
+    let before = nvs.borrow().cfg.server_url.clone();
+    let mut controller = controller!(r);
+    controller.begin(0, 1, "");
+    controller.on_barcode_line(BARCODE, false, 10_000);
+
+    assert!(!controller.bench_set_server("http://bench.test:47613"));
+    assert_eq!(nvs.borrow().cfg.server_url, before);
+    assert_eq!(nvs.borrow().cfg.device_token, "sbd_secret");
+}
+
+#[test]
+fn the_bench_load_rearms_the_reader_off_the_dock_and_can_silence_cues() {
+    let mut rig = rig();
+    rig.power.status.vbus_present = false;
+    let mut controller = controller!(rig);
+    controller.bench_set_load(8, true);
+    controller.begin(0, 7, "");
+    for now_ms in [1_000, 7_900, 8_100, 8_600] {
+        controller.tick(now_ms);
+    }
+
+    // On without external power, stopped for the first half second of the 8 s period, then on again.
+    assert_eq!(rig.scanner.continuous_calls, [true, false, true]);
+    assert!(rig.feedback.cues.is_empty(), "{:?}", rig.feedback.cues);
+}
+
+#[test]
+fn a_code_that_is_not_a_product_buzzes_once_and_sends_nothing() {
+    let mut rig = rig();
+    let mut controller = controller!(rig);
+    controller.begin(0, 7, "");
+    let qr = "https://example.com/a-qr-code";
+    // Held in view, then gone for a while and shown again.
+    for now_ms in [10_000, 10_500, 11_000, 20_000] {
+        controller.tick(now_ms);
+        controller.on_barcode_line(qr, false, now_ms);
+    }
+
+    let buzzes = rig
+        .feedback
+        .cues
+        .iter()
+        .filter(|cue| **cue == AudioCue::TripleErrorBuzz)
+        .count();
+    assert_eq!(buzzes, 2, "{:?}", rig.feedback.cues);
+    assert!(rig.client.borrow().last_send_barcode.is_empty());
 }
