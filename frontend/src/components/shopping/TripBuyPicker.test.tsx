@@ -30,6 +30,17 @@ const members: ShoppingListGroupMember[] = [
 ];
 
 describe('TripBuyPicker', () => {
+  it('marks only the usual member with a Usual pill', () => {
+    wrap(<TripBuyPicker members={members} selectedItemId="item-a" usualItemId="item-b" onSelect={() => {}} />);
+    expect(screen.getAllByText('Usual')).toHaveLength(1);
+    expect(screen.getByRole('radio', { name: /8 oz/ }).closest('label')).toHaveTextContent('Usual');
+  });
+
+  it('shows no Usual pill when the usual member is unknown', () => {
+    wrap(<TripBuyPicker members={members} selectedItemId="item-a" onSelect={() => {}} />);
+    expect(screen.queryByText('Usual')).not.toBeInTheDocument();
+  });
+
   it('announces one group for the trip-buy label and no nested radiogroup', () => {
     wrap(
       <TripBuyPicker members={members} selectedItemId="item-a" onSelect={() => {}} />,

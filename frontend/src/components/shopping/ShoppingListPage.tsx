@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ProductLink } from '../inventory/ProductLink';
 import { NoteSaleDialog } from './NoteSaleDialog';
 import { ShoppingLineRow } from './ShoppingLineRow';
 import { SHOPPING_TIP, SHOPPING_TIP_KEY, sentMeta } from './shoppingCopy';
@@ -725,7 +724,7 @@ export const ShoppingListPage = () => {
                     const providerId = zft?.providerId ?? targetProvider?.id ?? '';
                     return (
                       <article key={rowKey} className="shopping-not-on-list-row" data-row-key={rowKey}>
-                        <Text fw={600}>{row.groupId ? lineTitle : <ProductLink itemId={row.itemId}>{lineTitle}</ProductLink>}</Text>
+                        <Text fw={600}>{lineTitle}</Text>
                         <ZeroForTripStatusBlock
                           row={row}
                           actorFields={actorFields}

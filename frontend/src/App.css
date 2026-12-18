@@ -463,7 +463,6 @@ a.group-row {
 }
 
 .shopping-row {
-  padding-block: 0.5rem;
   border-bottom: 1px solid var(--stock-color-gray-3);
 }
 
@@ -836,16 +835,8 @@ button.rule-badge-button {
   border-top: 1px solid light-dark(var(--stock-color-gray-3), var(--stock-color-dark-4));
 }
 
-.shopping-row__main {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--stock-spacing-sm);
-}
-
 .shopping-row__main > [data-ui~='zero-for-trip-change-amount-block'] {
   flex: none;
-  max-width: 11rem;
 }
 
 .shopping-row__on-hand {

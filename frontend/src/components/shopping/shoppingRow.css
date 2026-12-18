@@ -1,0 +1,79 @@
+.shopping-row {
+  box-sizing: border-box;
+  height: 64px;
+  padding-block: 0;
+  display: flex;
+  align-items: center;
+}
+
+.shopping-row__main {
+  display: flex;
+  align-items: center;
+  gap: var(--stock-spacing-xs);
+  width: 100%;
+  min-width: 0;
+}
+
+.shopping-row__text {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.shopping-row__text > * {
+  white-space: nowrap !important; /* the Text primitive sets inline white-space: normal */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  margin: 0;
+}
+
+[data-ui~='shopping-row-meta'] {
+  display: flex !important; /* the Text primitive sets inline display: block */
+  align-items: center;
+  gap: 0;
+}
+
+.shopping-row__stat,
+.shopping-row__sep {
+  flex: 0 0 auto;
+  white-space: pre;
+}
+
+.shopping-row__group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.shopping-row__group-icon {
+  flex: none;
+}
+
+.shopping-row__group-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-ui~='shopping-row-sale'] {
+  flex: none;
+  margin-inline-start: var(--stock-spacing-xs);
+}
+
+.shopping-row [data-ui~='zero-for-trip-inline-confirm'][aria-hidden='true'] {
+  display: none;
+}
+
+.shopping-row__error {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--stock-color-red-text);
+}

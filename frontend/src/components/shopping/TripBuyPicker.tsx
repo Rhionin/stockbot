@@ -14,6 +14,7 @@ export function TripBuyPicker({
   disabled,
   busy,
   errorMessage,
+  usualItemId,
   onSelect,
 }: {
   members: ShoppingListGroupMember[];
@@ -21,6 +22,8 @@ export function TripBuyPicker({
   disabled?: boolean;
   busy?: boolean;
   errorMessage?: string;
+  /** The member the group rule would pick, when the caller knows it. */
+  usualItemId?: string;
   onSelect: (itemId: string) => void;
 }) {
   const groupId = useId();
@@ -140,6 +143,7 @@ export function TripBuyPicker({
                     {`${onHand} on hand`}
                   </span>
                 )}
+                {usualItemId === view.itemId && <span className="trip-buy-picker__usual">Usual</span>}
               </span>
             </label>
           );

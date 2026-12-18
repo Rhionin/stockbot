@@ -9,7 +9,7 @@ const surfaces: { file: string; references: string[] }[] = [
   { file: 'queue/ScanEntryCard.tsx', references: ['productName'] },
   { file: 'history/LedgerPage.tsx', references: ['move.productName'] },
   { file: 'history/HistoryPage.tsx', references: ['move.productName'] },
-  { file: 'shopping/ShoppingListPage.tsx', references: ['productName', 'lineTitle'] },
+  // Shopping rows show plain names; the row menu's "Open item" opens the pane (#989).
   { file: 'groups/GroupDetailPage.tsx', references: ['member.name'] },
   { file: 'restock/CategoryPage.tsx', references: ['item.name'] },
 ];

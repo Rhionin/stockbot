@@ -1,7 +1,8 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import type { ShoppingListEntry } from '@stockbot/shared/types';
+import { PaneContext } from '../inventory/paneContext';
 import { shoppingListEntry } from '../../testFixtures/wire';
 import { ShoppingLineRow, type ShoppingLineRowProps } from './ShoppingLineRow';
 
@@ -14,8 +15,9 @@ const baseEntry = (fields: Partial<ShoppingListEntry> = {}) => shoppingListEntry
   ...fields,
 });
 
-const renderRow = (entry: ShoppingListEntry, props: Partial<ShoppingLineRowProps> = {}) => render(
+const renderRow = (entry: ShoppingListEntry, props: Partial<ShoppingLineRowProps> = {}, openItem = vi.fn()) => render(
   <MemoryRouter>
+    <PaneContext.Provider value={{ openItem } as never}>
     <ShoppingLineRow
       entry={entry}
       productName="Rolled oats"
@@ -37,30 +39,38 @@ const renderRow = (entry: ShoppingListEntry, props: Partial<ShoppingLineRowProps
       onRemove={vi.fn()}
       {...props}
     />
+    </PaneContext.Provider>
   </MemoryRouter>,
 );
 
 describe('ShoppingLineRow meta line', () => {
-  it('flags nothing on hand as the danger state and says what it replaces', () => {
+  it('flags nothing on hand as the danger state and says what was used', () => {
     renderRow(baseEntry({ basis: { mode: 'replenish', instanceCount: 0, consumedUnits: 2, requested: 2, targetQuantity: 4 } }));
     const onHand = screen.getByText('0 on hand');
     expect(onHand).toHaveAttribute('data-stock-state', 'out');
-    expect(onHand.closest('[data-ui~="shopping-row-meta"]')).toHaveTextContent('0 on hand, replacing 2 you used');
+    expect(onHand.closest('[data-ui~="shopping-row-meta"]')).toHaveTextContent('0 on hand · used 2');
   });
 
-  it('does not repeat the server note when the meta line already says what it replaces', () => {
+  it('never shows the server note prose, only a sale chip', () => {
     renderRow(baseEntry({
-      note: 'replacing 2 you used',
+      note: 'about 3 a month, so 6 for 2 months. 88.5 oz toward 124.1 oz. The last one used up was Plain.',
       basis: { mode: 'replenish', instanceCount: 0, consumedUnits: 2, requested: 2 },
     }));
-    expect(screen.getAllByText(/replacing 2 you used/)).toHaveLength(1);
+    expect(screen.queryByText(/a month, so/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/oz toward/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/The last one used up/)).not.toBeInTheDocument();
+  });
+
+  it('shows the sale chip after the meta', () => {
+    renderRow(baseEntry({ note: 'On sale $8.99', basis: { mode: 'target', instanceCount: 4, consumedUnits: 0, requested: 1, targetQuantity: 4 } }));
+    expect(screen.getByText('On sale $8.99')).toBeInTheDocument();
   });
 
   it('flags some on hand below target as the warning state and says what it keeps', () => {
     renderRow(baseEntry({ basis: { mode: 'target', instanceCount: 2, consumedUnits: 0, requested: 2, targetQuantity: 4 } }));
     expect(screen.getByText('2 on hand')).toHaveAttribute('data-stock-state', 'low');
-    expect(screen.getByText(/, keeping 4/)).toBeInTheDocument();
-    expect(screen.queryByText(/replacing/)).not.toBeInTheDocument();
+    expect(screen.getByText(/keeping 4/)).toBeInTheDocument();
+    expect(screen.queryByText(/used/)).not.toBeInTheDocument();
   });
 
   it('leaves at or above target in the plain state', () => {
@@ -68,37 +78,94 @@ describe('ShoppingLineRow meta line', () => {
     expect(screen.getByText('4 on hand')).toHaveAttribute('data-stock-state', 'full');
   });
 
+  it('replaces the meta with the sent note on sent lines', () => {
+    renderRow(baseEntry({ basis: { mode: 'target', instanceCount: 4, consumedUnits: 0, requested: 1, targetQuantity: 4 } }), { sentNote: 'Sent 2 on Monday' });
+    expect(screen.getByText('Sent 2 on Monday')).toBeInTheDocument();
+    expect(screen.queryByText('4 on hand')).not.toBeInTheDocument();
+  });
+
   it('shows no restock source, rule badge or inventory hint', () => {
     renderRow(baseEntry({ id: '' }), { canEditAmount: false });
     expect(screen.queryByText(/household default/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/a month, so/)).not.toBeInTheDocument();
     expect(screen.queryByText('Updates when inventory changes')).not.toBeInTheDocument();
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Amount for Rolled oats' })).toHaveTextContent('2 bags');
   });
 });
 
-describe('ShoppingLineRow group rule', () => {
-  const group = (ruleConfirmed: boolean) => baseEntry({
-    group: {
-      id: 'oats-group',
-      name: 'Oats',
-      rule: 'favorite',
-      ruleConfirmed,
-      members: [
-        { itemId: 'oats', productId: 'p1', name: 'Rolled oats', onHand: 0 },
-        { itemId: 'steel', productId: 'p2', name: 'Steel cut oats', onHand: 1 },
-      ],
-    },
+describe('ShoppingLineRow name', () => {
+  it('is plain text, and the row menu opens the item', async () => {
+    const openItem = vi.fn();
+    renderRow(baseEntry(), {}, openItem);
+    expect(screen.getByText('Rolled oats')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Rolled oats' })).not.toBeInTheDocument();
+    screen.getByRole('button', { name: 'Actions for Rolled oats' }).click();
+    (await screen.findByRole('menuitem', { name: 'Open item' })).click();
+    expect(openItem).toHaveBeenCalledWith('oats');
+  });
+});
+
+describe('ShoppingLineRow group', () => {
+  const group = (ruleConfirmed: boolean, members = [
+    { itemId: 'jif', productId: 'p1', name: 'Peanut butter, creamy', onHand: 1 },
+    { itemId: 'skippy', productId: 'p2', name: 'Peanut butter, crunchy', onHand: 0 },
+  ]) => baseEntry({
+    itemId: 'jif',
+    note: 'The last one used up was Skippy.',
+    touched: true,
+    edited: { actorUserId: 'u1', actorDisplayName: 'CJ', at: null },
+    basis: { mode: 'target', instanceCount: 1, consumedUnits: 0, requested: 1, targetQuantity: 2 },
+    group: { id: 'pb', name: 'Peanut butter', rule: 'favorite', ruleConfirmed, members },
+  });
+
+  it('names the chosen member and puts the group name in the meta', () => {
+    renderRow(group(true));
+    expect(screen.getByText('Peanut butter, creamy')).toBeInTheDocument();
+    expect(screen.getByText('Peanut butter')).toBeInTheDocument();
+    expect(document.querySelector('[data-ui~="shopping-row-meta"]')).toHaveTextContent('1 on hand · keeping 2 · Peanut butter');
+    expect(screen.queryByText('Changed for this trip')).not.toBeInTheDocument();
+    expect(screen.queryByText(/The last one used up/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Pick a rule')).not.toBeInTheDocument();
+    expect(screen.queryAllByRole('radio')).toHaveLength(0);
+  });
+
+  it('opens a sheet from the pick button and swaps on selecting the other tile', async () => {
+    const onSwap = vi.fn();
+    renderRow(group(true), { onSwap });
+    fireEvent.click(screen.getByRole('button', { name: 'Pick a different Peanut butter' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Which peanut butter this time?' });
+    expect(dialog).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: /crunchy/ }));
+    expect(onSwap).toHaveBeenCalledWith('skippy');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('closes on Escape without swapping and returns focus to the pick button', async () => {
+    const onSwap = vi.fn();
+    renderRow(group(true), { onSwap });
+    const pick = screen.getByRole('button', { name: 'Pick a different Peanut butter' });
+    pick.focus();
+    fireEvent.click(pick);
+    await screen.findByRole('dialog');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(onSwap).not.toHaveBeenCalled();
+    expect(pick).toHaveFocus();
+  });
+
+  it('has no pick button for a plain row or a single-member group', () => {
+    const { unmount } = renderRow(baseEntry());
+    expect(screen.queryByRole('button', { name: /Pick a different/ })).not.toBeInTheDocument();
+    unmount();
+    renderRow(group(true, [{ itemId: 'jif', productId: 'p1', name: 'Peanut butter, creamy', onHand: 1 }]));
+    expect(screen.queryByRole('button', { name: /Pick a different/ })).not.toBeInTheDocument();
   });
 
   it('moves the unconfirmed rule into the row menu instead of a badge', async () => {
     renderRow(group(false));
-    expect(screen.queryByText('Pick a rule')).not.toBeInTheDocument();
-    expect(screen.getAllByRole('radio')).toHaveLength(2);
     screen.getByRole('button', { name: 'Actions for Rolled oats' }).click();
     const item = await screen.findByRole('menuitem', { name: 'Pick a group rule…' });
-    expect(item).toHaveAttribute('href', '/groups/oats-group#keep');
+    expect(item).toHaveAttribute('href', '/groups/pb#keep');
   });
 
   it('offers no rule item once the rule is confirmed', async () => {
