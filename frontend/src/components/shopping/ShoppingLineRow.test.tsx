@@ -195,3 +195,42 @@ describe('ShoppingLineRow group', () => {
     expect(screen.queryByRole('menuitem', { name: 'Pick a group rule…' })).not.toBeInTheDocument();
   });
 });
+
+describe('ShoppingLineRow thumbnail', () => {
+  const thumb = () => document.querySelector('[data-ui~="shopping-row-thumb"]')!;
+  const groupEntry = (itemId: string) => baseEntry({
+    itemId,
+    group: {
+      id: 'pb',
+      name: 'Peanut butter',
+      rule: 'favorite',
+      ruleConfirmed: true,
+      members: [
+        { itemId: 'creamy', productId: 'p1', name: 'Creamy', onHand: 1, imageUrl: 'https://img.test/creamy.jpg' },
+        { itemId: 'crunchy', productId: 'p2', name: 'Crunchy', onHand: 0, imageUrl: 'https://img.test/crunchy.jpg' },
+      ],
+    },
+  });
+
+  it('shows the item picture as a decorative image', () => {
+    renderRow(baseEntry(), { imageUrl: 'https://img.test/oats.jpg' });
+    const img = thumb().querySelector('img')!;
+    expect(img).toHaveAttribute('src', 'https://img.test/oats.jpg');
+    expect(img).toHaveAttribute('alt', '');
+    expect(thumb()).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('shows the placeholder when the item has no picture', () => {
+    renderRow(baseEntry());
+    expect(thumb().querySelector('img')).toBeNull();
+    expect(thumb().querySelector('.shelf-photo-fallback')).not.toBeNull();
+  });
+
+  it('shows the chosen member picture for a group row, and follows a swap', () => {
+    const view = renderRow(groupEntry('creamy'), { imageUrl: 'https://img.test/ignored.jpg' });
+    expect(thumb().querySelector('img')).toHaveAttribute('src', 'https://img.test/creamy.jpg');
+    view.unmount();
+    renderRow(groupEntry('crunchy'), { imageUrl: 'https://img.test/ignored.jpg' });
+    expect(thumb().querySelector('img')).toHaveAttribute('src', 'https://img.test/crunchy.jpg');
+  });
+});

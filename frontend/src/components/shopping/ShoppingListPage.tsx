@@ -513,6 +513,7 @@ export const ShoppingListPage = () => {
         key={entry.id === '' ? `auto-${entry.itemId}` : entry.id}
         entry={entry}
         productName={productName}
+        imageUrl={inventoryItem?.item.product.imageUrl}
         unit={unit}
         restock={restock}
         groups={groupTargets}
@@ -727,6 +728,7 @@ export const ShoppingListPage = () => {
                         <ZeroForTripStatusBlock
                           row={row}
                           title={lineTitle}
+                          imageUrl={inventoryByItemId.get(itemId)?.item.product.imageUrl}
                           actorFields={actorFields}
                           restock={restock}
                           groups={groupTargets}
