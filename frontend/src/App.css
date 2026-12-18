@@ -831,7 +831,6 @@ button.rule-badge-button {
 }
 
 .shopping-not-on-list-row {
-  padding: var(--stock-spacing-sm) 0;
   border-top: 1px solid light-dark(var(--stock-color-gray-3), var(--stock-color-dark-4));
 }
 

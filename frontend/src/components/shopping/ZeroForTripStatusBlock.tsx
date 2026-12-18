@@ -1,8 +1,7 @@
-import { Badge, Stack, Text } from '@stockbot/ui/primitives';
+import { Text } from '@stockbot/ui/primitives';
 import type { OffListRow } from '@stockbot/shared/types';
 import type { ShoppingGroupTargetLike } from '@stockbot/shared/shoppingRestockGate';
 import {
-  ZERO_FOR_TRIP_STATUS_LABEL,
   formatZeroForTripStatusLine,
   zeroForTripDisplayName,
   type ZeroForTripCopyFields,
@@ -14,6 +13,7 @@ import { ZeroForTripNudge, type ZeroForTripNudgeProps } from './ZeroForTripNudge
 
 export type ZeroForTripStatusBlockProps = {
   row: OffListRow;
+  title: string;
   actorFields: ZeroForTripCopyFields;
   restock: RestockSnapshot | null;
   groups?: ShoppingGroupTargetLike[] | null;
@@ -39,6 +39,7 @@ function nudgeLineFromRow(row: OffListRow, productName: string): RestockNudgeTar
 
 export function ZeroForTripStatusBlock({
   row,
+  title,
   actorFields,
   restock,
   groups,
@@ -51,13 +52,11 @@ export function ZeroForTripStatusBlock({
   const showNudge = nudge != null && shouldShowZeroForTripNudge(line, restock, groups);
 
   return (
-    <Stack gap="xs">
-      <Badge variant="light">
-        {ZERO_FOR_TRIP_STATUS_LABEL}
-      </Badge>
-      <Text size="sm">
-        {sentence}
-      </Text>
+    <div className="shopping-row__main">
+      <div className="shopping-row__text">
+        <Text fw={600} webHook="shopping-row-name">{title}</Text>
+        <Text size="xs" c="dimmed" webHook="shopping-row-meta">{sentence}</Text>
+      </div>
       {changeAmount != null && (
         <ChangeAmountWithSkipConfirm
           entryId={changeAmount.entryId}
@@ -81,6 +80,6 @@ export function ZeroForTripStatusBlock({
           onDontRestock={nudge.onDontRestock}
         />
       )}
-    </Stack>
+    </div>
   );
 }

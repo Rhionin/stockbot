@@ -56,6 +56,18 @@ const line = (id: string, itemId: string, extra: Record<string, unknown> = {}) =
   ...extra,
 })
 
+const skippedRow = {
+  id: 'item:tea',
+  itemId: 'tea',
+  name: 'Green tea',
+  offListReason: 'zero_for_trip',
+  sent: 0,
+  storeId: null,
+  canSendToCart: false,
+  needsAttention: null,
+  zeroForTrip: { entryId: 'l-skip', providerId: 'kroger', actorUserId: null, actorDisplayName: null, setAt: null },
+}
+
 async function stubList(page: Page) {
   await routeShoppingStores(page, { canConnect: true })
   await page.route('**/api/providers', (route) => route.fulfill({
@@ -80,10 +92,7 @@ async function stubList(page: Page) {
       await route.continue()
       return
     }
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify([
+    const lines = [
         line('l-rice', 'rice'),
         line('l-oil', 'oil'),
         line('l-tea', 'tea', { note: 'On sale $8.99' }),
@@ -99,8 +108,11 @@ async function stubList(page: Page) {
             ],
           },
         }),
-      ]),
-    })
+    ]
+    const body = request.url().includes('status=1')
+      ? { cursor: 'c1', listStale: false, items: lines, offList: [skippedRow], stores: [], attentionGroups: [], storeDisabled: null, lastTripEndedAt: null, lastTripEndedBy: null }
+      : lines
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
   })
 }
 
@@ -124,7 +136,17 @@ test.describe('shopping list row layout on a phone', () => {
       stepperLefts.push(stepper!.x)
       expect(stepper!.width).toBeCloseTo(132, 0)
     }
-    for (const height of heights) expect(Math.abs(height - heights[0])).toBeLessThanOrEqual(1)
+    await page.getByRole('button', { name: /Skipped this trip/ }).click()
+    const skipped = page.locator('.shopping-not-on-list-row')
+    await expect(skipped).toHaveCount(1)
+    const skippedBox = await skipped.boundingBox()
+    const skippedStepper = await skipped.locator('.amount-stepper').boundingBox()
+    expect(skippedBox).not.toBeNull()
+    expect(skippedStepper).not.toBeNull()
+    heights.push(skippedBox!.height)
+    stepperLefts.push(skippedStepper!.x)
+    expect(skippedStepper!.width).toBeCloseTo(132, 0)
+    for (const height of heights) expect(Math.abs(height - 64)).toBeLessThanOrEqual(1)
     for (const left of stepperLefts) expect(Math.abs(left - stepperLefts[0])).toBeLessThanOrEqual(1)
   })
 })

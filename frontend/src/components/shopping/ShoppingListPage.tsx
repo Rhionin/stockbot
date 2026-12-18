@@ -723,10 +723,10 @@ export const ShoppingListPage = () => {
                     const entryId = zft?.entryId ?? '';
                     const providerId = zft?.providerId ?? targetProvider?.id ?? '';
                     return (
-                      <article key={rowKey} className="shopping-not-on-list-row" data-row-key={rowKey}>
-                        <Text fw={600}>{lineTitle}</Text>
+                      <article key={rowKey} className="shopping-not-on-list-row shopping-row" data-row-key={rowKey}>
                         <ZeroForTripStatusBlock
                           row={row}
+                          title={lineTitle}
                           actorFields={actorFields}
                           restock={restock}
                           groups={groupTargets}
