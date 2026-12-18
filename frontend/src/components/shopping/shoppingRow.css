@@ -66,8 +66,9 @@
   margin-inline-start: var(--stock-spacing-xs);
 }
 
-.shopping-row [data-ui~='zero-for-trip-inline-confirm'][aria-hidden='true'] {
-  display: none !important; /* the Text primitive sets inline display: block */
+.shopping-row [data-ui~='zero-for-trip-inline-confirm'][aria-hidden='true'],
+.shopping-not-on-list-row [data-ui~='zero-for-trip-inline-confirm'] {
+  display: none !important; /* the Text primitive sets inline display: block; skipped rows already say it in their meta line */
 }
 
 .shopping-row__error {
