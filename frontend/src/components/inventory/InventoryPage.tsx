@@ -4,7 +4,7 @@ import { eventText } from '../../api/eventPayload';
 import { trackEventSource } from '../../telemetry/client';
 import { lastKnownStamp, readLastKnown, writeLastKnown } from '../../api/lastKnown';
 import { startInventoryTiming, type InventoryTiming } from '../../telemetry/inventoryTiming';
-import { Alert, Button, Drawer, Group, Stack, Text, TextInput, Title, UnstyledButton } from '@stockbot/ui/primitives';
+import { Alert, Button, Drawer, Group, SearchField, Stack, Text, Title, UnstyledButton } from '@stockbot/ui/primitives';
 import {
   getInventoryList, getRestock, getSupplySettings,
   listGroups, listProducts, listSuggestions, rescanSuggestions, stage1AuthActive,
@@ -566,12 +566,11 @@ const InventoryContent = () => {
       </Group>
       {opening && <OpeningBanner onComplete={() => setOpening(false)} />}
       <Group webHook="page-cluster" gap="xs" align="flex-end" wrap="nowrap">
-        <TextInput
-          size="xs"
+        <SearchField
           label="Search products or groups"
           placeholder="Search products or groups"
           value={searchQuery}
-          onChangeText={setSearchQuery}
+          onChange={setSearchQuery}
           style={{ flex: 1 }}
         />
         <Button size="xs" variant="default" webHook="shelf-select" disabled={showingSaved} onPress={() => {

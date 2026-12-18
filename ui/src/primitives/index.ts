@@ -51,6 +51,8 @@ export type { RadioGroupProps, RadioProps } from './Radio';
 export { Stack } from './Stack';
 export type { StackProps } from './Stack';
 export { Text } from './Text';
+export { SearchField } from './SearchField';
+export type { SearchFieldProps } from './SearchField';
 export { TextInput } from './TextInput';
 export type { TextInputHandle, TextInputProps } from './TextInput';
 export type { FocusHandle } from './focusHandle';

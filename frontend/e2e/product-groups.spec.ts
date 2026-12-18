@@ -109,7 +109,7 @@ test('product group bin at phone and desktop widths', async ({ page, request }) 
   await expect(page).toHaveURL(/\/inventory\?filter=groups/)
   await expect(page.getByRole('heading', { name: 'Inventory' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Groups', exact: true })).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByRole('textbox', { name: 'Search products or groups' })).toBeVisible()
+  await expect(page.getByRole('searchbox', { name: 'Search products or groups' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Look for more groups' })).toBeVisible()
 
   const powder = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Gatorade powder' }) })

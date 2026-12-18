@@ -136,6 +136,20 @@ describe('InventoryPage', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/inventory', expect.any(Object));
   });
 
+  it('restores the full list with one click on Clear search', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse([
+      inventoryItem('bread', 'Sourdough', 'Bakery', false),
+      inventoryItem('milk', 'Whole Milk', 'Dairy', true),
+    ]))));
+    render(<MemoryRouter><InventoryPage /></MemoryRouter>);
+    await screen.findByText('Whole Milk');
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search products or groups' }), { target: { value: 'bakery' } });
+    expect(screen.queryByText('Whole Milk')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(screen.getByText('Whole Milk')).toBeInTheDocument();
+    expect(screen.getByText('Sourdough')).toBeInTheDocument();
+  });
+
   it('keeps categories and source labels off inventory rows', async () => {
     const pineapple = inventoryItem('pineapple', 'Crushed Pineapple', 'undefined', false);
     pineapple.item.product.externalSource = 'openfoodfacts';

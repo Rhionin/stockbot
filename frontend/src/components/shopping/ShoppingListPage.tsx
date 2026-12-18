@@ -18,6 +18,7 @@ import {
   Form,
   MenuItem,
   NumberInput as SharedNumberInput,
+  SearchField,
   Select as SharedSelect,
   Stack,
   Text,
@@ -98,6 +99,7 @@ export const ShoppingListPage = () => {
   const [inventory, setInventory] = useState<InventoryItem[]>([]);
   const [restock, setRestock] = useState<RestockSnapshot | null>(null);
   const [groups, setGroups] = useState<ProductGroup[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
   const [editorId, setEditorId] = useState('');
   const [targetInGroup, setTargetInGroup] = useState<InGroupErrorMembers | null>(null);
   const [preview, setPreview] = useState<RestockPreview | null>(null);
@@ -494,6 +496,26 @@ export const ShoppingListPage = () => {
   const toSendEntries = entries.filter((entry) => !inCart(entry));
   const inCartEntries = entries.filter(inCart);
 
+  const needle = searchQuery.trim().toLowerCase();
+  const searching = needle !== '';
+  const matches = (...names: (string | undefined)[]) => names.some((name) => (name ?? '').toLowerCase().includes(needle));
+  const entryMatches = (entry: ShoppingListEntry) => matches(
+    inventoryByItemId.get(entry.itemId)?.item.product.name,
+    entry.group?.name,
+    ...(entry.group?.members.map((member) => member.name) ?? []),
+  );
+  const shownToSend = searching ? toSendEntries.filter(entryMatches) : toSendEntries;
+  const shownInCart = searching ? inCartEntries.filter(entryMatches) : inCartEntries;
+  const shownOffList = searching
+    ? zeroForTripOffList.filter((row) => matches(
+      row.name,
+      zeroForTripDisplayName(row.name),
+      ...(groups.find((group) => group.id === row.groupId)?.members.map((member) => member.name) ?? []),
+    ))
+    : zeroForTripOffList;
+  const noSearchMatches = searching && !loading && shownToSend.length + shownInCart.length + shownOffList.length === 0
+    && entries.length + zeroForTripOffList.length > 0;
+
   const renderRow = (entry: ShoppingListEntry, sentNote: string) => {
     const inventoryItem = inventoryByItemId.get(entry.itemId);
     const productName = inventoryItem?.item.product.name ?? `Item ${entry.itemId}`;
@@ -592,6 +614,9 @@ export const ShoppingListPage = () => {
           </Menu>
         </div>
       </div>
+      {!loading && entries.length + zeroForTripOffList.length > 0 && (
+        <SearchField value={searchQuery} onChange={setSearchQuery} label="Search shopping list" />
+      )}
       <ProvisionButton
         provider={targetProvider}
         entries={entries}
@@ -635,10 +660,16 @@ export const ShoppingListPage = () => {
               </Alert>
             )}
             <div role="region" aria-label="Shopping plan entries" className="shopping-entries">
-            {!loading && showDecisions && (
+            {noSearchMatches && (
+              <Group gap="xs" align="center" role="status">
+                <Text size="sm" c="dimmed">{`No items match “${searchQuery.trim()}”.`}</Text>
+                <Button size="xs" variant="subtle" onPress={() => setSearchQuery('')}>Clear search</Button>
+              </Group>
+            )}
+            {!loading && showDecisions && (!searching || shownToSend.length > 0) && (
               <section className="shopping-section" aria-label="To send">
                 <Title order={2} size="h5">To send</Title>
-                {toSendEntries.map((entry) => renderRow(entry, ''))}
+                {shownToSend.map((entry) => renderRow(entry, ''))}
                 {!addOpen ? (
                   <Button size="xs" variant="subtle" webHook="shopping-add-row" onPress={() => setAddOpen(true)}>
                     Add an item
@@ -679,17 +710,17 @@ export const ShoppingListPage = () => {
                 )}
               </section>
             )}
-            {!loading && inCartEntries.length > 0 && (
+            {!loading && shownInCart.length > 0 && (
               <section className="shopping-section" aria-label="In your Kroger cart">
                 <Title order={2} size="h5">In your Kroger cart</Title>
-                {inCartEntries.map((entry) => renderRow(entry, sentMeta(entry.sent, cartState?.openSince)))}
+                {shownInCart.map((entry) => renderRow(entry, sentMeta(entry.sent, cartState?.openSince)))}
               </section>
             )}
             </div>
           </>
         )}
       </ProvisionButton>
-      {!loading && zeroForTripOffList.length > 0 && (
+      {!loading && shownOffList.length > 0 && (
         <div className="shopping-entries-scroll">
           <section className="shopping-not-on-list" aria-label="Skipped this trip">
             <Button
@@ -698,11 +729,11 @@ export const ShoppingListPage = () => {
               aria-expanded={notOnListOpen}
               onPress={() => setNotOnListOpen((open) => !open)}
             >
-              {`Skipped this trip (${zeroForTripOffList.length})`}
+              {`Skipped this trip (${shownOffList.length})`}
             </Button>
               <Collapse expanded={notOnListOpen}>
                 <Stack gap="md" webHook="shopping-not-on-list-rows">
-                  {zeroForTripOffList.map((row) => {
+                  {shownOffList.map((row) => {
                     const zft = row.zeroForTrip;
                     const actorFields = {
                       actorUserId: zft?.actorUserId,

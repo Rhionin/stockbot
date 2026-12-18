@@ -46,6 +46,8 @@ export interface TextInputProps {
   rightSection?: ReactNode;
   /** Width of that control, in design pixels; defaults to the field height minus its borders. */
   rightSectionWidth?: number;
+  /** A decorative icon laid over the left end of the field. */
+  leftSection?: ReactNode;
   secureTextEntry?: boolean;
   onBlur?: () => void;
   onFocus?: () => void;
@@ -160,6 +162,7 @@ export function TextInput({
   'aria-label': ariaLabel,
   rightSection,
   rightSectionWidth,
+  leftSection,
   secureTextEntry,
   onBlur,
   onFocus,
@@ -256,7 +259,7 @@ export function TextInput({
             {
               height: theme.rem(height),
               minHeight: touch ? theme.px(44) : theme.rem(height),
-              paddingLeft: theme.rem(height / 3),
+              paddingLeft: leftSection ? theme.rem(height) : theme.rem(height / 3),
               paddingRight: rightSection ? sectionLength : theme.rem(height / 3),
               borderWidth: theme.rem(1),
               borderStyle: 'solid',
@@ -275,6 +278,11 @@ export function TextInput({
             webStyle({ cursor: disabled ? 'not-allowed' : 'text' }),
           ]}
         />
+        {leftSection ? (
+          <View pointerEvents="none" style={[sectionBase, { width: theme.rem(height), top: 0, bottom: 0, left: 0 }]}>
+            {leftSection}
+          </View>
+        ) : null}
         {rightSection ? (
           <View
             pointerEvents="box-none"
