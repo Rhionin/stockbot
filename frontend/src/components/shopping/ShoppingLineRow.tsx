@@ -5,6 +5,7 @@ import { PaneContext } from '../inventory/paneContext';
 import { groupGoalCopy } from '../groups/groupGoalCopy';
 import { onHandState } from '../../stockState';
 import type { RestockSnapshot } from '../../restock/types';
+import { ShoppingRowThumb } from './ShoppingRowThumb';
 import { TripBuyPickSheet } from './TripBuyPickSheet';
 import { ChangeAmountWithSkipConfirm } from './ChangeAmountWithSkipConfirm';
 import type { ShoppingGroupTargetLike } from '@stockbot/shared/shoppingRestockGate';
@@ -14,6 +15,8 @@ import './shoppingRow.css';
 export interface ShoppingLineRowProps {
   entry: ShoppingListEntry;
   productName: string;
+  /** The item's own picture; a group row shows the chosen member's instead. */
+  imageUrl?: string;
   unit: string;
   restock: RestockSnapshot | null;
   groups: ShoppingGroupTargetLike[];
@@ -58,6 +61,7 @@ export const ShoppingLineRow = (props: ShoppingLineRowProps) => {
   const [pickOpen, setPickOpen] = useState(false);
   const group = entry.group;
   const title = group ? (group.members.find((member) => member.itemId === entry.itemId)?.name ?? productName) : productName;
+  const imageUrl = group ? group.members.find((member) => member.itemId === entry.itemId)?.imageUrl : props.imageUrl;
   const onHandCount = entry.basis?.instanceCount ?? entry.planBasis?.onHand;
   const targetQuantity = entry.basis?.targetQuantity
     ?? (entry.planBasis?.target.kind === 'amount' ? entry.planBasis.target.value : undefined);
@@ -72,6 +76,7 @@ export const ShoppingLineRow = (props: ShoppingLineRowProps) => {
   return (
     <div className="shopping-row" data-ui="shopping-row" role="group" aria-label={productName}>
       <div className="shopping-row__main">
+        <ShoppingRowThumb src={imageUrl} name={title} />
         <div className="shopping-row__text">
           <Text fw={600} webHook="shopping-row-name">{title}</Text>
           <Text size="xs" c="dimmed" webHook="shopping-row-meta">

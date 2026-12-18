@@ -8,12 +8,14 @@ import {
 } from '@stockbot/shared/zeroForTripCopy';
 import { shouldShowZeroForTripNudge, type RestockNudgeTarget } from '@stockbot/shared/zeroForTripNudge';
 import type { RestockSnapshot } from '../../restock/types';
+import { ShoppingRowThumb } from './ShoppingRowThumb';
 import { ChangeAmountWithSkipConfirm } from './ChangeAmountWithSkipConfirm';
 import { ZeroForTripNudge, type ZeroForTripNudgeProps } from './ZeroForTripNudge';
 
 export type ZeroForTripStatusBlockProps = {
   row: OffListRow;
   title: string;
+  imageUrl?: string;
   actorFields: ZeroForTripCopyFields;
   restock: RestockSnapshot | null;
   groups?: ShoppingGroupTargetLike[] | null;
@@ -40,6 +42,7 @@ function nudgeLineFromRow(row: OffListRow, productName: string): RestockNudgeTar
 export function ZeroForTripStatusBlock({
   row,
   title,
+  imageUrl,
   actorFields,
   restock,
   groups,
@@ -53,6 +56,7 @@ export function ZeroForTripStatusBlock({
 
   return (
     <div className="shopping-row__main">
+      <ShoppingRowThumb src={imageUrl} name={title} />
       <div className="shopping-row__text">
         <Text fw={600} webHook="shopping-row-name">{title}</Text>
         <Text size="xs" c="dimmed" webHook="shopping-row-meta">{sentence}</Text>

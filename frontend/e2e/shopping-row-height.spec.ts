@@ -150,3 +150,41 @@ test.describe('shopping list row layout on a phone', () => {
     for (const left of stepperLefts) expect(Math.abs(left - stepperLefts[0])).toBeLessThanOrEqual(1)
   })
 })
+
+test.describe('shopping list row thumbnails', () => {
+  const measure = async (page: Page) => {
+    const rows = page.locator('[data-ui~="shopping-row"]')
+    await expect(rows).toHaveCount(4)
+    await expect(page.getByText(longName)).toBeVisible()
+    await page.getByRole('button', { name: /Skipped this trip/ }).click()
+    const all = page.locator('[data-ui~="shopping-row"], .shopping-not-on-list-row')
+    await expect(all).toHaveCount(5)
+    const heights: number[] = []
+    for (let i = 0; i < 5; i += 1) heights.push((await all.nth(i).boundingBox())!.height)
+    return { heights, thumbs: page.locator('[data-ui~="shopping-row-thumb"]') }
+  }
+
+  test('wide screens show a 48px picture in every row and keep rows 64px', async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 900 })
+    await stubList(page)
+    await page.goto('/shopping')
+    const { heights, thumbs } = await measure(page)
+    await expect(thumbs).toHaveCount(5)
+    for (let i = 0; i < 5; i += 1) {
+      await expect(thumbs.nth(i)).toBeVisible()
+      const box = (await thumbs.nth(i).boundingBox())!
+      expect(box.width).toBeCloseTo(48, 0)
+      expect(box.height).toBeCloseTo(48, 0)
+    }
+    for (const height of heights) expect(Math.abs(height - 64), `row heights ${heights.join(', ')}`).toBeLessThanOrEqual(1)
+  })
+
+  test('phones show no picture and rows stay 64px', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await stubList(page)
+    await page.goto('/shopping')
+    const { heights, thumbs } = await measure(page)
+    for (let i = 0; i < 5; i += 1) await expect(thumbs.nth(i)).toBeHidden()
+    for (const height of heights) expect(Math.abs(height - 64), `row heights ${heights.join(', ')}`).toBeLessThanOrEqual(1)
+  })
+})
