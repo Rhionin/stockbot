@@ -21,6 +21,7 @@ bench-serial = []
 sticks3_u173 = ["bench-serial"]
 sticks3_u173_uart = ["bench-serial"]
 atoms3lite_u173_bench = ["bench-serial"]
+atoms3lite_u173_lcd = ["atoms3lite_u173_bench"]
 atoms3lite_symcode_hid = ["bench-serial", "dep:stockbot-usb-host"]
 
 [profile.release]
@@ -50,3 +51,7 @@ embuild = { version = "=0.33.0", default-features = false, features = ["espidf"]
 
 [lints.rust]
 unsafe_code = "forbid"
+
+[[example]]
+name = "atom_reader"
+required-features = ["atoms3lite_u173_bench"]

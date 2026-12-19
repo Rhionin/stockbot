@@ -119,8 +119,13 @@ impl<B: I2cBus> DisplayHal for U120Display<B> {
             if !self.ensure_ready() {
                 return;
             }
+            #[cfg(atom_direct)]
+            let started = Instant::now();
             match self.panel.push(&mut self.bus, &mut wait_ms, &self.frame) {
                 Ok(rows) => {
+                    #[cfg(atom_direct)]
+                    log::info!("display: rows={rows} ms={}", started.elapsed().as_millis());
+                    #[cfg(not(atom_direct))]
                     log::debug!("display: {rows} rows sent");
                     self.last = Some(bands.clone());
                     return;
@@ -135,6 +140,9 @@ impl<B: I2cBus> DisplayHal for U120Display<B> {
     }
 
     fn set_backlight(&mut self, level: BacklightLevel) {
+        if self.level == level {
+            return;
+        }
         self.level = level;
         if self.ready {
             self.apply_backlight();

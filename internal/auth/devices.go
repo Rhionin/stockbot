@@ -259,7 +259,8 @@ func (s *Service) ReceiveDeviceDiagnostics(ctx context.Context, p Principal, eve
 		"reset_usb": true, "reset_jtag": true, "reset_efuse": true, "reset_power_glitch": true,
 		"reset_cpu_lockup": true, "scanner_i2c": true, "power_i2c": true, "display_init": true,
 		"display_transfer": true, "speaker_init": true, "speaker_transfer": true, "imu_init": true,
-		"imu_read": true,
+		"imu_read": true, "storage_formatted_blank": true, "storage_formatted_foreign": true,
+		"storage_mount_refused": true, "storage_write_failed": true, "scan_refused": true,
 	}
 	for _, e := range events {
 		if e.ID == "" || len(e.ID) > 96 || e.BootID == "" || len(e.BootID) > 48 ||

@@ -1,10 +1,11 @@
 $ErrorActionPreference = 'Stop'
-foreach ($name in @('stockbot.ps1', 'artifact.ps1')) {
+foreach ($name in @('stockbot.ps1', 'artifact.ps1', 'serial.ps1')) {
     $tokens = $null
     $errors = $null
     [void][Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot $name), [ref]$tokens, [ref]$errors)
     if ($errors.Count) { throw "$name parse failed: $errors" }
 }
+. (Join-Path $PSScriptRoot 'serial.ps1')
 . (Join-Path $PSScriptRoot 'artifact.ps1')
 $realPortSelector = ${function:Select-TargetPort}
 $pins = @{ ESPFLASH_VERSION = '3.3.0' }
@@ -60,7 +61,10 @@ try {
     $manifest.target = 'wrong_target'
     $manifest | ConvertTo-Json -Depth 6 | Set-Content $manifestPath
     $pwsh = (Get-Process -Id $PID).Path
-    $output = & $pwsh -NoProfile -File (Join-Path $PSScriptRoot 'stockbot.ps1') FlashArtifact -BundlePath $root -PythonPath 'missing-python.exe' 2>&1
+    # Windows PowerShell 5.1 turns captured stderr into a terminating error under 'Stop'.
+    $ErrorActionPreference = 'Continue'
+    $output = & $pwsh -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'stockbot.ps1') FlashArtifact -BundlePath $root -PythonPath 'missing-python.exe' 2>&1
+    $ErrorActionPreference = 'Stop'
     if ($LASTEXITCODE -eq 0 -or ($output | Out-String) -notmatch 'Unsupported or mismatched') {
         throw 'Artifact dispatch must validate the bundle before any build-tool setup.'
     }
@@ -90,7 +94,25 @@ try {
         $report -match '\| pass \|' -or $report -notmatch '\| RecoverableI2C \| skipped \|') {
         throw 'Bench report must preserve firmware identity and explicit skipped observations.'
     }
-    Write-Host 'Artifact generator, manifest validation and flash dispatch tests passed.'
+    # The serial session must log what the device says, redact it, and send scheduled commands.
+    $script:written = ''
+    $script:chunks = New-Object System.Collections.Queue
+    foreach ($chunk in @("boot ok`r`nWi-Fi ssid Hom", "eNet`r`nTLM {`"t`":`"amp`"}`r`n")) { $script:chunks.Enqueue($chunk) }
+    function Open-SerialDevice {
+        $device = [pscustomobject]@{ DtrEnable = $false; RtsEnable = $false }
+        $device | Add-Member ScriptMethod ReadExisting { if ($script:chunks.Count) { $script:chunks.Dequeue() } else { '' } }
+        $device | Add-Member ScriptMethod Write { param($text) $script:written += $text }
+        $device | Add-Member ScriptMethod Close { }
+        return $device
+    }
+    $serialLog = Join-Path $root 'serial.log'
+    Invoke-SerialSession -PortName 'COM4' -Destination $serialLog -Seconds 1 -Send @('0:!scan 041220576463')
+    $captured = Get-Content $serialLog -Raw
+    if ($captured -notmatch 'boot ok' -or $captured -notmatch 'TLM \{"t":"amp"\}') { throw 'Device lines must be logged.' }
+    if ($captured -match 'HomeNet' -or $captured -match '041220576463') { throw 'Network names and barcodes must not be logged.' }
+    if ($script:written -ne "!scan 041220576463`n") { throw 'Scheduled command must reach the device once.' }
+
+    Write-Host 'Artifact generator, manifest validation, flash dispatch and serial capture tests passed.'
 } finally {
     Remove-Item $root -Recurse -Force
 }

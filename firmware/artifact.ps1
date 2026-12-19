@@ -104,29 +104,6 @@ function Invoke-ArtifactFlash {
     Write-Host 'Flash completed. Recheck the normal-mode COM port before running Bench.'
 }
 
-function Save-SerialSample {
-    param([string]$SelectedPort, [string]$Destination)
-    if ($CaptureSeconds -eq 0) { return }
-    $tool = Get-FlashTool
-    $raw = Join-Path $env:TEMP "stockbot-serial-$([guid]::NewGuid().ToString('N'))"
-    $process = $null
-    try {
-        $process = Start-Process -FilePath $tool -ArgumentList @('monitor', '--port', $SelectedPort) -PassThru -NoNewWindow -RedirectStandardOutput "$raw.out" -RedirectStandardError "$raw.err"
-        if (-not $process.WaitForExit($CaptureSeconds * 1000)) {
-            $process.Kill()
-            $process.WaitForExit()
-        }
-        Get-Content -LiteralPath "$raw.out", "$raw.err" -ErrorAction SilentlyContinue | ForEach-Object {
-            if ($_ -match '(?i)token|password|passwd|ssid|SBP-|SBSETUP|barcode|credential') {
-                '[redacted line containing a credential or scan field]'
-            } else { $_ }
-        } | Set-Content -LiteralPath $Destination -Encoding UTF8
-    } finally {
-        if ($process) { $process.Dispose() }
-        Remove-Item -LiteralPath "$raw.out", "$raw.err" -Force -ErrorAction SilentlyContinue
-    }
-}
-
 function Invoke-BenchReport {
     $directory = Get-ArtifactBundle
     $manifest = Read-FlashBundle $directory
@@ -134,7 +111,7 @@ function Invoke-BenchReport {
     if (-not $ReportDirectory) { $ReportDirectory = Join-Path (Get-Location) ("stockbot-bench-" + (Get-Date -Format 'yyyyMMdd-HHmmss')) }
     New-Item -ItemType Directory -Force $ReportDirectory | Out-Null
     Write-Host "Capturing up to $CaptureSeconds seconds of serial output on $selected. Do not enter setup credentials during capture."
-    Save-SerialSample $selected (Join-Path $ReportDirectory 'serial.log')
+    Invoke-SerialSession -PortName $selected -Destination (Join-Path $ReportDirectory 'serial.log') -Seconds $CaptureSeconds
     $tests = [ordered]@{
         Boot = 'Confirm boot target/version and the setup or ready screen.'
         OfflineReboot = 'With Wi-Fi off, scan five distinct barcodes, reboot, reconnect; confirm order and one entry per scan.'

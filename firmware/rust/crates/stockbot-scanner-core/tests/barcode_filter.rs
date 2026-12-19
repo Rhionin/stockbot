@@ -117,20 +117,20 @@ fn duplicate_cooldown() {
         1000,
         false
     ));
-    // same barcode and direction 1999 ms later is a duplicate
+    // same barcode and direction 999 ms later is a duplicate
     assert!(!accept_with_duplicate_cooldown(
         &mut state,
         "4011",
         Direction::StockOut,
-        2999,
+        1999,
         false
     ));
-    // same barcode accepted once the 2000 ms cooldown elapses
+    // same barcode accepted once it has been unseen for the cooldown
     assert!(accept_with_duplicate_cooldown(
         &mut state,
         "4011",
         Direction::StockOut,
-        3000,
+        3499,
         false
     ));
     // a different barcode is accepted inside the cooldown
@@ -138,7 +138,7 @@ fn duplicate_cooldown() {
         &mut state,
         "4012",
         Direction::StockOut,
-        3100,
+        3500,
         false
     ));
     // same barcode in the other direction is accepted
@@ -146,7 +146,7 @@ fn duplicate_cooldown() {
         &mut state,
         "4011",
         Direction::StockIn,
-        3200,
+        3600,
         false
     ));
     // forced accept bypasses the cooldown
@@ -154,12 +154,12 @@ fn duplicate_cooldown() {
         &mut state,
         "4011",
         Direction::StockOut,
-        3300,
+        3700,
         true
     ));
 }
 
-/// Cooldown boundary: 1999 ms after last accept is rejected; 2000 ms is accepted (`RESCAN_COOLDOWN_MS`).
+/// Cooldown boundary, measured from the last time the code was seen, accepted or not.
 #[test]
 fn duplicate_cooldown_boundary_ms() {
     let mut state = DuplicateCooldownState::default();
@@ -178,13 +178,26 @@ fn duplicate_cooldown_boundary_ms() {
         t0 + RESCAN_COOLDOWN_MS - 1,
         false
     ));
+    let seen = t0 + RESCAN_COOLDOWN_MS - 1;
     assert!(accept_with_duplicate_cooldown(
         &mut state,
         "4011",
         Direction::StockOut,
-        t0 + RESCAN_COOLDOWN_MS,
+        seen + RESCAN_COOLDOWN_MS,
         false
     ));
+}
+
+#[test]
+fn a_code_left_in_view_counts_once() {
+    let mut state = DuplicateCooldownState::default();
+    let mut counted = 0;
+    for now_ms in (1_000..30_000).step_by(300) {
+        if accept_with_duplicate_cooldown(&mut state, "4011", Direction::StockOut, now_ms, false) {
+            counted += 1;
+        }
+    }
+    assert_eq!(counted, 1);
 }
 
 /// Direction change is always accepted inside the cooldown window.
@@ -225,4 +238,30 @@ fn duplicate_cooldown_uint64_wrap_accepted_after_millis_carry() {
         100,
         false
     ));
+}
+
+#[test]
+fn stationary_u173_replay_and_distinct_products() {
+    let mut state = DuplicateCooldownState::default();
+    let mut seen = |code, t, manual| {
+        accept_with_duplicate_cooldown(&mut state, code, Direction::StockOut, t, manual)
+    };
+    // Contiguous stationary segment from boot 799. No optical presence bit is available.
+    let times = [
+        10061, 10843, 11593, 12142, 12966, 13760, 14579, 15401, 16189, 16966, 17566, 18653, 19407,
+        20184, 21090, 21638, 22394, 22979, 23572, 24133, 24680, 25273, 25829, 26965, 27751, 28572,
+        29664, 30571, 31163, 31709, 32264, 33086,
+    ];
+    assert_eq!(
+        times
+            .into_iter()
+            .filter(|t| seen("4011", *t, false))
+            .count(),
+        1
+    );
+    assert!(seen("4012", 34086, false));
+    assert!(seen("4011", 35086, false));
+    assert!(!seen("4011", 36086, false));
+    assert!(seen("4011", 36100, true));
+    assert!(seen("4011", 37600, false));
 }

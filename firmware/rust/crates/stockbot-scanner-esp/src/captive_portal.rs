@@ -163,7 +163,14 @@ fn serve_form(req: Request<&mut EspHttpConnection>) -> Result<(), EspIOError> {
         )?;
         return Ok(());
     }
-    let page = render_setup_page(&SetupFormValues::default(), None);
+    #[cfg(atom_direct)]
+    let defaults = SetupFormValues {
+        server_url: env!("STOCKBOT_ATOM_DIRECT_URL").to_owned(),
+        ..Default::default()
+    };
+    #[cfg(not(atom_direct))]
+    let defaults = SetupFormValues::default();
+    let page = render_setup_page(&defaults, None);
     req.into_response(200, Some("OK"), HTML_HEADERS)?
         .write_all(page.as_bytes())
 }
@@ -191,15 +198,7 @@ fn receive_form(mut req: Request<&mut EspHttpConnection>, inbox: &Inbox) -> Resu
             let page = render_setup_saved_page(&submission.wifi_ssid);
             req.into_response(200, Some("OK"), HTML_HEADERS)?
                 .write_all(page.as_bytes())?;
-            log::info!(
-                "portal: settings saved for Wi-Fi {} (pairing code: {})",
-                submission.wifi_ssid,
-                if submission.pairing_code.is_empty() {
-                    "no"
-                } else {
-                    "yes"
-                }
-            );
+            log::info!("portal: settings saved");
             *inbox.lock().unwrap_or_else(PoisonError::into_inner) =
                 Some((Instant::now(), submission));
             Ok(())

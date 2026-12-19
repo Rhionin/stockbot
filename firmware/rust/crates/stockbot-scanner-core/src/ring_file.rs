@@ -57,6 +57,32 @@ impl<F: SnapshotFiles> RingStorage for FileRingStorage<F> {
     }
 }
 
+/// An open file whose contents can be forced to storage.
+pub trait SyncedFile {
+    fn sync(&mut self) -> io::Result<()>;
+    fn stored_len(&mut self) -> io::Result<u64>;
+}
+
+impl SyncedFile for File {
+    fn sync(&mut self) -> io::Result<()> {
+        self.sync_all()
+    }
+
+    fn stored_len(&mut self) -> io::Result<u64> {
+        Ok(self.metadata()?.len())
+    }
+}
+
+/// Syncs before checking the size: ESP-IDF's LittleFS reports an open file's size as last
+/// synced, so a new file reads as empty until then.
+pub fn sync_and_verify(file: &mut impl SyncedFile, expected_size: usize) -> io::Result<()> {
+    file.sync()?;
+    if file.stored_len()? != expected_size as u64 {
+        return Err(io::Error::other("Incomplete offline queue snapshot"));
+    }
+    Ok(())
+}
+
 /// The two paths must be in the same LittleFS mount for atomic rename.
 pub struct DirectorySnapshots {
     committed: PathBuf,
@@ -91,13 +117,8 @@ impl SnapshotFiles for DirectorySnapshots {
             .open(&self.temporary)
     }
 
-    fn sync_and_close(&mut self, writer: File, expected_size: usize) -> io::Result<()> {
-        if writer.metadata()?.len() != expected_size as u64 {
-            return Err(io::Error::other("Incomplete offline queue snapshot"));
-        }
-        writer.sync_all()?;
-        drop(writer);
-        Ok(())
+    fn sync_and_close(&mut self, mut writer: File, expected_size: usize) -> io::Result<()> {
+        sync_and_verify(&mut writer, expected_size)
     }
 
     fn replace(&mut self) -> io::Result<()> {

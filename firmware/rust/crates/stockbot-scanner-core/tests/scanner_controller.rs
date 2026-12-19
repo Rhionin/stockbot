@@ -3420,3 +3420,49 @@ fn review723_scan_during_flush_backoff_saves_and_shows_s5_without_http() {
     assert_eq!(display.last.band2_line1, "Saved scans sent");
     assert_eq!(display.last.band3, "0 waiting to send");
 }
+
+#[test]
+fn paired_boot_reports_unavailable_storage_and_refuses_scan() {
+    use stockbot_scanner_core::{RingIoError, RingScanRecord, RingStorage};
+
+    struct UnavailableStorage;
+    impl RingStorage for UnavailableStorage {
+        fn read_all(&mut self) -> Result<Vec<RingScanRecord>, RingIoError> {
+            Err(RingIoError::IoFailed)
+        }
+        fn write_all(&mut self, _: &[RingScanRecord]) -> Result<(), RingIoError> {
+            Err(RingIoError::IoFailed)
+        }
+    }
+
+    let mut ring = RingBuffer::new(UnavailableStorage);
+    let mut scanner = MockScanner::default();
+    let mut display = MockDisplay::default();
+    let mut feedback = MockFeedback::default();
+    let mut power = MockPower::default();
+    let mut nvs = MockNvs::default();
+    nvs.cfg.wifi_ssid = "Home".into();
+    nvs.cfg.device_token = "sbd_test".into();
+    let mut portal = MockPortal::default();
+    let mut wifi = MockWifi::default();
+    let state = Rc::new(RefCell::new(MockClient::default()));
+    let mut client = SharedMockClient(state.clone());
+    let mut controller = ScannerController::new(
+        &mut scanner,
+        &mut display,
+        &mut feedback,
+        &mut power,
+        &mut nvs,
+        &mut portal,
+        &mut client,
+        &mut wifi,
+        &mut ring,
+    );
+    controller.begin(0, 0, "");
+    assert_eq!(controller.ui_screen(), UiScreen::SStorageUnavailable);
+    controller.tick(1);
+    assert_eq!(controller.ui_screen(), UiScreen::SStorageUnavailable);
+    controller.on_barcode_line("4011", false, 2);
+    assert_eq!(controller.ui_screen(), UiScreen::SStorageUnavailable);
+    assert!(state.borrow().http_log.is_empty());
+}

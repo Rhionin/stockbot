@@ -171,6 +171,11 @@ pub fn read_status(bus: &mut dyn I2cBus) -> Result<Pm1Status, I2cError> {
     })
 }
 
+/// The 5 V output in millivolts and the power config register, for the bench log.
+pub fn read_rails(bus: &mut dyn I2cBus) -> Result<(u16, u8), I2cError> {
+    Ok((read_u16_le(bus, REG_5VOUT_L)?, read_reg(bus, REG_PWR_CFG)?))
+}
+
 /// Whether the charge pin level means "charging" for the given polarity.
 pub fn charge_pin_says_charging(gpio_in: u8, active_low: bool) -> bool {
     let high = gpio_in & PM1_GPIO0 != 0;
@@ -196,9 +201,36 @@ pub fn power_status(s: &Pm1Status) -> PowerStatus {
     }
 }
 
+/// Bench-only charging comparison. Never change the converter, display or status LED bits.
+pub fn set_charging_enabled(bus: &mut dyn I2cBus, enabled: bool) -> Result<(), I2cError> {
+    let old = read_reg(bus, REG_PWR_CFG)?;
+    let expected = (old & !1) | u8::from(enabled);
+    if old != expected {
+        write_reg(bus, REG_PWR_CFG, expected)?;
+    }
+    if read_reg(bus, REG_PWR_CFG)? != expected {
+        return Err(I2cError);
+    }
+    Ok(())
+}
+
+pub fn usb_charge_state(bus: &mut dyn I2cBus) -> Result<(bool, bool), I2cError> {
+    let usb = read_reg(bus, REG_PWR_SRC)? & PWR_SRC_VIN_VALID != 0;
+    let charging_enabled = read_reg(bus, REG_PWR_CFG)? & 1 != 0;
+    Ok((usb, charging_enabled))
+}
+
 /// Switches the 5 V Grove output (boost converter) on or off.
 pub fn set_ext_output(bus: &mut dyn I2cBus, enabled: bool) -> Result<(), I2cError> {
-    update_bits(bus, REG_PWR_CFG, PWR_CFG_BOOST_EN, enabled)
+    update_bits(bus, REG_PWR_CFG, PWR_CFG_BOOST_EN, enabled)?;
+    if ext_output_enabled(bus)? != enabled {
+        return Err(I2cError);
+    }
+    Ok(())
+}
+
+pub fn ext_output_enabled(bus: &mut dyn I2cBus) -> Result<bool, I2cError> {
+    Ok(read_reg(bus, REG_PWR_CFG)? & PWR_CFG_BOOST_EN != 0)
 }
 
 /// Switches the speaker amplifier (GPIO3) on or off; [`begin`] already made the pin an output.

@@ -26,7 +26,8 @@ pub enum BarcodeKind {
     RejectedNon1D,
 }
 
-pub const RESCAN_COOLDOWN_MS: u64 = 2000;
+/// How long a code has to be out of the reader's sight before it counts again.
+pub const RESCAN_COOLDOWN_MS: u64 = 1_500;
 
 #[derive(Debug, Clone)]
 pub struct DuplicateCooldownState {
@@ -205,10 +206,8 @@ pub fn accept_with_duplicate_cooldown(
         state.last_accept_ms = now_ms;
         return true;
     }
-    if state.last_accept_ms == 0 || now_ms.wrapping_sub(state.last_accept_ms) >= RESCAN_COOLDOWN_MS
-    {
-        state.last_accept_ms = now_ms;
-        return true;
-    }
-    false
+    let unseen = now_ms.wrapping_sub(state.last_accept_ms) >= RESCAN_COOLDOWN_MS;
+    // A rejected repeat restarts the wait too, so an item left in view counts once.
+    state.last_accept_ms = now_ms;
+    unseen
 }
