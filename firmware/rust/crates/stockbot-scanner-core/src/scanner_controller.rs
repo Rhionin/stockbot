@@ -1780,14 +1780,17 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
         if ps.vbus_present != self.last_vbus {
             self.state.on_vbus_transition(ps.vbus_present, now_ms);
             self.last_vbus = ps.vbus_present;
-            self.ui_screen = UiScreen::S6DockReminder;
-            self.transient_until_ms = now_ms + DOCK_BANNER_MS;
-            self.play(if ps.vbus_present {
-                AudioCue::DockTick
-            } else {
-                AudioCue::OffDockChirp
-            });
-            self.render(now_ms);
+            // The trigger-only Atom reports fixed USB power, not a charging dock.
+            if !self.trigger_only || ps.battery_pct.is_some() {
+                self.ui_screen = UiScreen::S6DockReminder;
+                self.transient_until_ms = now_ms + DOCK_BANNER_MS;
+                self.play(if ps.vbus_present {
+                    AudioCue::DockTick
+                } else {
+                    AudioCue::OffDockChirp
+                });
+                self.render(now_ms);
+            }
         }
         self.moving = self.motion.is_moving(now_ms);
         self.apply_continuous_mode();

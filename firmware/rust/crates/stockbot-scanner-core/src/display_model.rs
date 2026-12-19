@@ -1,6 +1,5 @@
 //! Scanner LCD band model (240×135, three bands).
 use crate::barcode::Direction;
-use crate::ring_buffer::RING_CAPACITY;
 use crate::scanner_state::CommitMode;
 
 pub const BAND2_CHARS_PER_LINE: usize = 18;
@@ -543,7 +542,7 @@ pub fn build_display_model(in_val: &DisplayModelInput) -> DisplayBands {
             } else if in_val.buffer_full {
                 out.band1 = "MEMORY FULL".to_string();
                 style_band1(&mut out, "#DC2626", 0xFFFF);
-                out.band2_line1 = format!("{RING_CAPACITY} scans waiting");
+                out.band2_line1 = format!("{} scans waiting", in_val.offline_queue_count);
                 out.band2_line2 = "Scans won't save".to_string();
                 out.band3 = "Connect Wi-Fi to send".to_string();
                 out.audio = AudioCue::Silent;

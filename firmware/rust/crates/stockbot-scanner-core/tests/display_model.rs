@@ -157,12 +157,16 @@ fn display_model() {
     in_val.screen = UiScreen::S7HardError;
     in_val.device_revoked = false;
     in_val.buffer_full = true;
+    in_val.offline_queue_count = RING_CAPACITY;
     let full = build_display_model(&in_val);
     let capacity_line = format!("{RING_CAPACITY} scans waiting");
     assert_eq!(full.band1, "MEMORY FULL");
     assert_eq!(full.band2_line1, capacity_line);
     assert_eq!(full.band2_line2, "Scans won't save");
     assert_eq!(full.audio, AudioCue::Silent);
+
+    in_val.offline_queue_count = 60;
+    assert_eq!(build_display_model(&in_val).band2_line1, "60 scans waiting");
 
     in_val.screen = UiScreen::S7OfflineBufferRefused;
     in_val.last_scan.barcode = "4011".into();

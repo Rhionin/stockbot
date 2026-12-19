@@ -309,6 +309,7 @@ fn trigger_only_usb_reader_waits_for_a_press_and_stops_on_release() {
     rig.run(|c| {
         c.set_trigger_only(true);
         c.tick(2000);
+        assert_ne!(c.ui_screen(), stockbot_scanner_core::UiScreen::S6DockReminder);
         c.on_trigger_button_changed(true, 3000);
         c.tick(3100);
         c.on_trigger_button_changed(false, 4000);
