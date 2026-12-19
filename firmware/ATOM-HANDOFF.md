@@ -2,6 +2,10 @@
 
 Start here for the AtomS3 Lite branch. The StickS3 status, attempt log and experiments 001–019 describe earlier investigations. Keep these separate from acceptance results on the Atom.
 
+## Latest offline checkpoint
+
+[Experiment 022](experiments/022-atom-offline-queue.md) supersedes the earlier RAM-only queue for Atom direct builds. It records two 60-scan USB recovery tests, the refusal at capacity, display corrections, diagnostics compatibility and the remaining power-cut tests. Read this before flashing an older build.
+
 ## Reproducing the working prototype
 
 The code checkpoint is [6b46b943](https://github.com/Rhionin/stockbot/commit/6b46b9436700b7b1a70170bec4101d61dce799cd). The tested local build ID was 10846c5fc4f5, not a Git revision. [Experiment 021](experiments/021-atom-lcd-throughput.md) records its ELF digest, inactive bench fixture difference, performance and limitations. [Experiment 020](experiments/020-atom-direct-reader.md) describes assembly, wiring, boot files, direct-reader tests and the isolated LAN server. Use the opt-in atoms3lite_u173_lcd feature with STOCKBOT_ATOM_DIRECT_URL, STOCKBOT_BENCH_CA and a fresh STOCKBOT_BUILD_SHA. The URL must be a private IPv4 HTTPS address on port 47614. Use the [bench server](bench/README.md), never a real household for synthetic loads. Check the TLS CA and server address after moving networks.
@@ -15,7 +19,7 @@ The Atom drives a U173 in I2C mode and a U120 on a shared Grove bus. The assembl
 | Trigger policy | Hold for different products. Release and press again for consecutive identical products. The U173 lacks a documented departure event. Beeps are optical reads, not delivery confirmation. |
 | Display | Progress waits up to 350 ms for one online scan. Keep offline and error feedback immediate. Operator accepted responsiveness and beep behavior. |
 | Portable power | The reader-only Atom delivered scans from a borrowed external supply. This does not validate the LCD on battery, capacity, charging or a specific power bank. A startup scanner_i2c event can precede working reads. |
-| Reliability work | At the checkpoint atom_direct uses atom_test pairing and a RAM queue. It cannot promise offline recovery. Preserve stable IDs across retries. Refuse scans visibly on storage failure. Journal bounded, non-sensitive faults and verify server receipt after a reboot. |
+| Reliability work | Atom direct now keeps atom_test pairing and a separate 60-slot atom_queue. Software restart and replay passed on USB. Verify sudden power loss, network interruption during acknowledgment and battery operation before product use. |
 
 ## Power and enclosure decisions
 
@@ -36,4 +40,4 @@ Indicative single-unit USD prices from December 2026 research, before freight. R
 3. Use the [offline calculator](bench/battery.html) by opening the file locally. Average watts = Wh × 60 / elapsed minutes. Usable Wh ≈ nominal volts × mAh / 1000 × usable fraction. Runtime minutes ≈ 60 × usable Wh / average watts. At 85% assumed usable energy the A151 yields about 38 minutes at 200 mA or 25 minutes at 300 mA on 5 V. Neither is measured. At 300 mA the output is already at its rating.
 4. Test the actual candidate on repeated cold starts and Wi-Fi plus reader bursts. A USB meter may miss short dips. Check the boot history, delivery IDs, drops and reader faults. Do not infer adequate peak current from average energy. Verify charging transitions before considering a dock. Do not treat this as approval for unattended charging.
 
-Open checks include battery operation with the LCD, idle consumption, cold-start reliability, a longer timed physical burst, recovery from interrupted writes, durable delivery after reconnect, live service integration and enclosure fit.
+Open checks include battery operation with the LCD, idle consumption, cold-start reliability, a longer timed physical burst, physical power loss during writes and acknowledgments, live service integration and enclosure fit.
