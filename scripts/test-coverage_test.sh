@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regression tests for scripts/test-coverage.sh cover parsing and threshold ratchet.
+# Regression tests for scripts/test-coverage.sh cover parsing and the fixed coverage floor.
 #
 # CI-only hooks read by scripts/test-coverage.sh (never set in production):
 #   STOCKBOT_COVERAGE_SKIP_GO_TEST — skip go test; inject cover output instead
@@ -8,7 +8,6 @@
 #   STOCKBOT_COVER_FUNC_OUTPUT      — use this string as go tool cover -func stdout
 #                                   (variable must be set, including to empty)
 #   STOCKBOT_COVER_FUNC_CMD         — run this shell command instead of go tool cover
-#   STOCKBOT_COVERAGE_SELF          — path updated when the threshold ratchet runs
 #   STOCKBOT_COVERAGE_PROFILE       — cover profile path (default coverage.out)
 #   STOCKBOT_GO_SHARD / STOCKBOT_COVERAGE_PARTS — CI's sharded run (see test-coverage.sh)
 #
@@ -54,7 +53,6 @@ run_script() {
   mkdir -p "$dir"
   set +e
   STOCKBOT_COVERAGE_SKIP_GO_TEST=1 \
-    STOCKBOT_COVERAGE_SELF="$script" \
     bash "$script" >"$dir/stdout" 2>"$dir/stderr"
   local code=$?
   set -e
@@ -77,23 +75,12 @@ assert_threshold_unchanged() {
   fi
 }
 
-assert_threshold_equals() {
-  local script="$1"
-  local want="$2"
-  local name="$3"
-  local after
-  after=$(threshold_line "$script")
-  if [ "$after" != "$want" ]; then
-    fail "$name threshold: want $want got $after"
-  fi
-}
-
 script="$tmp/test-coverage.sh"
-make_copy 85.1 "$script"
+make_copy 85.0 "$script"
 before=$(threshold_line "$script")
 
 if want_case a; then
-  # (a) cover output with no total line -> non-zero, no ratchet
+  # (a) cover output with no total line -> non-zero
   export STOCKBOT_COVER_FUNC_OUTPUT=$'stale/pkg.go:1: dead 0.0% of statements'
   unset STOCKBOT_COVER_FUNC_CMD
   no_total=$(run_script "$script" 1 no-total)
@@ -102,7 +89,7 @@ if want_case a; then
 fi
 
 if want_case b; then
-  # (b) cover command exits non-zero -> non-zero, no ratchet
+  # (b) cover command exits non-zero -> non-zero
   unset STOCKBOT_COVER_FUNC_OUTPUT
   export STOCKBOT_COVER_FUNC_CMD='printf "cover: open stale: no such file\n" >&2; exit 1'
   cmd_fail=$(run_script "$script" 1 cover-cmd-fail)
@@ -111,43 +98,40 @@ if want_case b; then
 fi
 
 if want_case c; then
-  # (c) normal output above threshold -> pass (within 0.5% so ratchet does not run)
-  export STOCKBOT_COVER_FUNC_OUTPUT=$'total: (statements) 85.5%'
+  # (c) well above the floor -> pass, and the script file is untouched
+  export STOCKBOT_COVER_FUNC_OUTPUT=$'total: (statements) 95.0%'
   unset STOCKBOT_COVER_FUNC_CMD
-  pass_dir=$(run_script "$script" 0 above-threshold)
-  grep -q 'PASS:' "$pass_dir/stdout" || fail "above-threshold did not pass"
-  assert_threshold_unchanged "$script" "$before" above-threshold
+  cp "$script" "$tmp/before-c.sh"
+  pass_dir=$(run_script "$script" 0 above-floor)
+  grep -q 'PASS: coverage 95.0% (floor 85.0%)' "$pass_dir/stdout" || fail "above-floor did not pass: $(cat "$pass_dir/stdout")"
+  cmp -s "$script" "$tmp/before-c.sh" || fail "above-floor modified the script"
 fi
 
 if want_case d; then
-  # (d) below threshold -> fail, no ratchet
-  export STOCKBOT_COVER_FUNC_OUTPUT=$'total: (statements) 80.0%'
-  below=$(run_script "$script" 1 below-threshold)
-  grep -q 'below threshold' "$below/stdout" || fail "below-threshold missing fail message"
-  assert_threshold_unchanged "$script" "$before" below-threshold
+  # (d) just below the floor -> fail with the floor message
+  export STOCKBOT_COVER_FUNC_OUTPUT=$'total: (statements) 84.9%'
+  below=$(run_script "$script" 1 below-floor)
+  grep -q 'FAIL: coverage 84.9% is below the floor 85.0%' "$below/stdout" \
+    || fail "below-floor missing fail message: $(cat "$below/stdout")"
+  assert_threshold_unchanged "$script" "$before" below-floor
+fi
+
+if want_case l; then
+  # (l) exactly at the floor -> pass
+  export STOCKBOT_COVER_FUNC_OUTPUT=$'total: (statements) 85.0%'
+  unset STOCKBOT_COVER_FUNC_CMD
+  at=$(run_script "$script" 0 at-floor)
+  grep -q 'PASS: coverage 85.0% (floor 85.0%)' "$at/stdout" || fail "at-floor did not pass: $(cat "$at/stdout")"
 fi
 
 if want_case e; then
-  # (e) total: line with no parseable percent -> non-zero, no ratchet
+  # (e) total: line with no parseable percent -> non-zero
   export STOCKBOT_COVER_FUNC_OUTPUT='total:'
   unset STOCKBOT_COVER_FUNC_CMD
   empty_pct=$(run_script "$script" 1 empty-total-percent)
   grep -q 'could not parse total coverage' "$empty_pct/stderr" \
     || fail "empty-total-percent missing parse error"
   assert_threshold_unchanged "$script" "$before" empty-total-percent
-fi
-
-if want_case f; then
-  # (f) coverage >0.5% above threshold -> pass and ratchet script copy
-  make_copy 85.1 "$script"
-  before_f=$(threshold_line "$script")
-  [[ "$before_f" == 'COVERAGE_THRESHOLD=85.1' ]] \
-    || fail "ratchet-up pre-run threshold: want COVERAGE_THRESHOLD=85.1 got $before_f"
-  export STOCKBOT_COVER_FUNC_OUTPUT=$'total: (statements) 90.0%'
-  unset STOCKBOT_COVER_FUNC_CMD
-  ratchet_dir=$(run_script "$script" 0 ratchet-up)
-  grep -q 'Threshold updated' "$ratchet_dir/stdout" || fail "ratchet-up missing update notice"
-  assert_threshold_equals "$script" 'COVERAGE_THRESHOLD=90.0' ratchet-up
 fi
 
 run_go_test_cmd() {
@@ -158,7 +142,6 @@ run_go_test_cmd() {
   set +e
   STOCKBOT_GO_TEST_CMD="$cmd" \
     STOCKBOT_COVER_FUNC_OUTPUT=$'total: (statements) 85.5%' \
-    STOCKBOT_COVERAGE_SELF="$script" \
     bash "$script" >"$dir/stdout" 2>"$dir/stderr"
   local code=$?
   set -e
@@ -173,7 +156,7 @@ run_go_test_cmd() {
 if want_case g; then
   # (g) passing go test: only the one-line summary is printed. Passing-package
   # lines, per-package coverage and module downloads are all dropped.
-  make_copy 85.1 "$script"
+  make_copy 85.0 "$script"
   unset STOCKBOT_COVER_FUNC_OUTPUT STOCKBOT_COVER_FUNC_CMD
   quiet=$(run_go_test_cmd "$(cat <<'CMD'
 echo "go: downloading github.com/google/uuid v1.6.0" >&2
@@ -182,14 +165,14 @@ printf '?   \tgithub.com/x/c\t[no test files]\n'
 printf 'ok  \tgithub.com/x/b\t0.5s\tcoverage: 9.9%% of statements in github.com/x/a, github.com/x/b'
 CMD
 )" 0 quiet-output)
-  [ "$(cat "$quiet/stdout")" = 'PASS: coverage 85.5% (threshold 85.1%)' ] \
+  [ "$(cat "$quiet/stdout")" = 'PASS: coverage 85.5% (floor 85.0%)' ] \
     || fail "quiet-output: want only the summary line, got: $(cat "$quiet/stdout")"
 fi
 
 if want_case h; then
   # (h) failing go test -> non-zero exit; the failing test, its message and
-  # the failing package are shown, the passing package is not; no ratchet.
-  make_copy 85.1 "$script"
+  # the failing package are shown, the passing package is not.
+  make_copy 85.0 "$script"
   before_h=$(threshold_line "$script")
   unset STOCKBOT_COVER_FUNC_OUTPUT STOCKBOT_COVER_FUNC_CMD
   failing=$(run_go_test_cmd "$(cat <<'CMD'
@@ -229,9 +212,9 @@ if want_case i; then
 fi
 
 if want_case j; then
-  # (j) a shard runs its tests and stops: no threshold check and no ratchet,
+  # (j) a shard runs its tests and stops: no threshold check,
   # however low its own coverage, and its profile is kept for the merge.
-  make_copy 85.1 "$script"
+  make_copy 85.0 "$script"
   before_j=$(threshold_line "$script")
   dir="$tmp/cases/shard-pass"
   mkdir -p "$dir"
@@ -241,7 +224,6 @@ if want_case j; then
     STOCKBOT_GO_TEST_CMD="printf 'ok  \tgithub.com/x/a\t1.0s\n'" \
     STOCKBOT_COVER_FUNC_OUTPUT=$'total: (statements) 10.0%' \
     STOCKBOT_COVERAGE_PROFILE="$dir/shard.out" \
-    STOCKBOT_COVERAGE_SELF="$script" \
     bash "$script" >"$dir/stdout" 2>"$dir/stderr"
   code=$?
   set -e
@@ -256,7 +238,6 @@ if want_case j; then
   STOCKBOT_GO_SHARD=1/3 \
     STOCKBOT_GO_TEST_CMD="printf -- '--- FAIL: TestX\n'; exit 1" \
     STOCKBOT_COVERAGE_PROFILE="$dir/shard.out" \
-    STOCKBOT_COVERAGE_SELF="$script" \
     bash "$script" >"$dir/stdout2" 2>&1
   code=$?
   set -e
@@ -266,7 +247,7 @@ fi
 if want_case k; then
   # (k) the merge joins every shard's profile under one mode line, ignores
   # other files, and the threshold is checked on the result.
-  make_copy 85.1 "$script"
+  make_copy 85.0 "$script"
   dir="$tmp/cases/merge"
   mkdir -p "$dir/parts/go-coverage-1" "$dir/parts/go-coverage-2"
   printf 'mode: atomic\na.go:1.1,2.2 1 1\nb.go:1.1,2.2 1 0\n' >"$dir/parts/go-coverage-1/coverage.out"
@@ -277,7 +258,6 @@ if want_case k; then
     STOCKBOT_COVERAGE_PARTS="$dir/parts" \
     STOCKBOT_COVERAGE_PROFILE="$dir/merged.out" \
     STOCKBOT_COVER_FUNC_CMD="cp '$dir/merged.out' '$dir/seen.out'; echo 'total: (statements) 84.0%'" \
-    STOCKBOT_COVERAGE_SELF="$script" \
     bash "$script" >"$dir/stdout" 2>"$dir/stderr"
   code=$?
   set -e
@@ -293,7 +273,7 @@ if want_case k; then
   set +e
   STOCKBOT_COVERAGE_SKIP_GO_TEST=1 STOCKBOT_COVERAGE_PARTS="$dir/empty" \
     STOCKBOT_COVERAGE_PROFILE="$dir/none.out" STOCKBOT_COVER_FUNC_OUTPUT=$'total: (statements) 99.0%' \
-    STOCKBOT_COVERAGE_SELF="$script" bash "$script" >"$dir/stdout3" 2>&1
+    bash "$script" >"$dir/stdout3" 2>&1
   code=$?
   set -e
   [ "$code" -ne 0 ] || fail "merge: passed with no profiles"
