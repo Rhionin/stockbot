@@ -38,6 +38,13 @@ permissions:
   contents: read
   packages: write
 
+# A new push to a pull request replaces its unfinished run. Release (called from
+# release.yml on a master push) and manual runs get a group of their own run id,
+# so nothing ever cancels them.
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   # Decides which jobs a pull request can affect (scripts/ci_areas.py). Every
   # other event, release validation included, turns every area on. A gated
@@ -220,6 +227,7 @@ jobs:
           python3 scripts/ci_areas_test.py
           python3 scripts/foreman_janitor_test.py
           python3 scripts/fly_workflows_test.py
+          python3 scripts/ci_concurrency_test.py
           python3 scripts/validate_e2e_image.py
           python3 scripts/validate_e2e_image_test.py
           python3 scripts/validate_registry_mirror.py
