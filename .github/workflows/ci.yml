@@ -90,12 +90,19 @@ jobs:
     if: needs.changes.outputs.firmware == 'true'
     uses: ./.github/workflows/firmware-rust.yml
 
-  go:
-    name: Go tests and coverage
+  # The race tests split across runners by measured package time
+  # (scripts/go_shards.py). Each shard still measures coverage of every
+  # package; the go job below merges the profiles and checks the threshold.
+  go-shard:
+    name: Go tests (shard ${{ matrix.shard }})
     needs: changes
     if: needs.changes.outputs.go == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1/3, 2/3, 3/3]
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -106,10 +113,74 @@ jobs:
           go-version-file: go.mod
           cache: true
 
+      - name: Every package lands in exactly one shard
+        run: go list ./... | grep -v '/node_modules/' | python3 scripts/go_shards.py --check 3
+
+      - name: Run this shard's Go tests with coverage
+        env:
+          STOCKBOT_GO_SHARD: ${{ matrix.shard }}
+        run: ./scripts/test-coverage.sh
+
+      - name: Keep the coverage profile for the merge
+        uses: actions/upload-artifact@v7
+        with:
+          name: go-coverage-${{ strategy.job-index }}
+          path: coverage.out
+          if-no-files-found: error
+          retention-days: 1
+
+  # The required check. It passes when every shard passed and merged coverage
+  # meets the threshold, or when the pull request cannot affect Go.
+  go:
+    name: Go tests and coverage
+    needs: [changes, go-shard]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Every shard passed, or Go was not affected
+        id: shards
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          SHARDS: ${{ needs.go-shard.result }}
+        run: |
+          if [ "$CHANGES" != success ]; then
+            echo "Changed areas job: ${CHANGES}"
+            exit 1
+          fi
+          case "$SHARDS" in
+            success) echo "ran=true" >>"$GITHUB_OUTPUT" ;;
+            skipped) echo "Go shards: skipped" ;;
+            *) echo "Go shards: ${SHARDS}"; exit 1 ;;
+          esac
+
+      - name: Checkout code
+        if: steps.shards.outputs.ran == 'true'
+        uses: actions/checkout@v7
+
+      - name: Set up Go
+        if: steps.shards.outputs.ran == 'true'
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Fetch every shard's coverage profile
+        if: steps.shards.outputs.ran == 'true'
+        uses: actions/download-artifact@v8
+        with:
+          pattern: go-coverage-*
+          path: coverage-parts
+
       - name: Install bc (required by coverage script)
+        if: steps.shards.outputs.ran == 'true'
         run: sudo apt-get update && sudo apt-get install -y bc
 
-      - name: Run Go tests with coverage
+      - name: Check merged coverage
+        if: steps.shards.outputs.ran == 'true'
+        env:
+          STOCKBOT_COVERAGE_SKIP_GO_TEST: "1"
+          STOCKBOT_COVERAGE_PARTS: coverage-parts
         run: ./scripts/test-coverage.sh
 
   go-build-linux:
@@ -232,6 +303,7 @@ jobs:
           python3 scripts/validate_e2e_image_test.py
           python3 scripts/validate_registry_mirror.py
           python3 scripts/validate_registry_mirror_test.py
+          python3 scripts/go_shards_test.py
 
       - name: Browser setup recovery contract
         run: python3 scripts/ci_browser_setup_test.py

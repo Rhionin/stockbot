@@ -50,6 +50,7 @@ CHANGES_ALL = "python3 scripts/ci_areas.py --all"
 REQUIRED_GATES = {
     "Frontend e2e": ("e2e", frozenset({"changes", "e2e-shard"})),
     "Shell script linting": ("shell-gate", frozenset({"changes", "shell", "deploy-tests"})),
+    "Go tests and coverage": ("go", frozenset({"changes", "go-shard"})),
 }
 GATE_IF = "${{ !cancelled() }}"
 
