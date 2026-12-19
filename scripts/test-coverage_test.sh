@@ -75,23 +75,12 @@ assert_threshold_unchanged() {
   fi
 }
 
-assert_threshold_equals() {
-  local script="$1"
-  local want="$2"
-  local name="$3"
-  local after
-  after=$(threshold_line "$script")
-  if [ "$after" != "$want" ]; then
-    fail "$name threshold: want $want got $after"
-  fi
-}
-
 script="$tmp/test-coverage.sh"
 make_copy 85.0 "$script"
 before=$(threshold_line "$script")
 
 if want_case a; then
-  # (a) cover output with no total line -> non-zero, 
+  # (a) cover output with no total line -> non-zero
   export STOCKBOT_COVER_FUNC_OUTPUT=$'stale/pkg.go:1: dead 0.0% of statements'
   unset STOCKBOT_COVER_FUNC_CMD
   no_total=$(run_script "$script" 1 no-total)
@@ -100,7 +89,7 @@ if want_case a; then
 fi
 
 if want_case b; then
-  # (b) cover command exits non-zero -> non-zero, 
+  # (b) cover command exits non-zero -> non-zero
   unset STOCKBOT_COVER_FUNC_OUTPUT
   export STOCKBOT_COVER_FUNC_CMD='printf "cover: open stale: no such file\n" >&2; exit 1'
   cmd_fail=$(run_script "$script" 1 cover-cmd-fail)
@@ -136,7 +125,7 @@ if want_case l; then
 fi
 
 if want_case e; then
-  # (e) total: line with no parseable percent -> non-zero, 
+  # (e) total: line with no parseable percent -> non-zero
   export STOCKBOT_COVER_FUNC_OUTPUT='total:'
   unset STOCKBOT_COVER_FUNC_CMD
   empty_pct=$(run_script "$script" 1 empty-total-percent)
@@ -182,7 +171,7 @@ fi
 
 if want_case h; then
   # (h) failing go test -> non-zero exit; the failing test, its message and
-  # the failing package are shown, the passing package is not; .
+  # the failing package are shown, the passing package is not.
   make_copy 85.0 "$script"
   before_h=$(threshold_line "$script")
   unset STOCKBOT_COVER_FUNC_OUTPUT STOCKBOT_COVER_FUNC_CMD
@@ -223,7 +212,7 @@ if want_case i; then
 fi
 
 if want_case j; then
-  # (j) a shard runs its tests and stops: no threshold check and ,
+  # (j) a shard runs its tests and stops: no threshold check,
   # however low its own coverage, and its profile is kept for the merge.
   make_copy 85.0 "$script"
   before_j=$(threshold_line "$script")
