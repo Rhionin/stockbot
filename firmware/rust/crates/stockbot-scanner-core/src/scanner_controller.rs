@@ -455,7 +455,7 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
     }
 
     fn device_may_send_flush_traffic(&self, now_ms: u64) -> bool {
-        if self.config.device_token.is_empty() || now_ms < self.storage_retry_after_ms {
+        if self.storage_recovery_failed || self.config.device_token.is_empty() || now_ms < self.storage_retry_after_ms {
             return false;
         }
         may_send(&self.retry_state, Op::Flush, now_ms)
@@ -840,7 +840,7 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
         }
 
         self.config.boot_count += 1;
-        self.nvs.save(&self.config);
+        let boot_saved = self.nvs.save(&self.config);
 
         if hw_random_nonce != 0 {
             self.boot_id = format!(
@@ -855,7 +855,8 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
             .load(self.nvs.stockbot_get_str(JOURNAL_KEY));
         self.record_event(self.reset_reason, now_ms);
 
-        self.storage_recovery_failed = !self.ring.recover_from_storage();
+        // A repeated boot counter can reuse a server idempotency key.
+        self.storage_recovery_failed = !self.ring.recover_from_storage() || !boot_saved;
         self.ring
             .seed_id_counter_from_records(self.config.boot_count);
         if self.storage_recovery_failed {
@@ -1051,6 +1052,10 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
     }
 
     fn handle_product_scan(&mut self, barcode: &str, manual_retrigger: bool, now_ms: u64) -> bool {
+        if self.storage_recovery_failed {
+            self.feedback_offline_buffer_refused(barcode, now_ms);
+            return false;
+        }
         // A quiet interval from the U173 does not prove the item left view.
         if self.trigger_only {
             if self.cooldown.last_barcode == barcode {
@@ -1074,12 +1079,11 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
             self.config.boot_count,
         );
         if let Err(error) = captured {
-            self.feedback_offline_buffer_refused(barcode, now_ms);
             if error == crate::RingEnqueueError::PersistFailed {
+                self.storage_recovery_failed = true;
                 self.record_event(DiagnosticCode::StorageWriteFailed, now_ms);
-                self.ui_screen = UiScreen::SStorageUnavailable;
-                self.render(now_ms);
             }
+            self.feedback_offline_buffer_refused(barcode, now_ms);
             return false;
         }
         if self.trigger_only {
@@ -1228,7 +1232,11 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
         self.boot_log.update(|r| r.counters.scans_refused += 1);
         self.record_event(DiagnosticCode::ScanRefused, now_ms);
         self.last_scan.barcode = barcode.to_owned();
-        self.ui_screen = UiScreen::S7OfflineBufferRefused;
+        self.ui_screen = if self.storage_recovery_failed {
+            UiScreen::SStorageUnavailable
+        } else {
+            UiScreen::S7OfflineBufferRefused
+        };
         self.transient_until_ms = now_ms + BUFFER_REFUSAL_TRANSIENT_MS;
         let buzz = self
             .last_buffer_full_buzz_ms
@@ -1533,6 +1541,7 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
             }
             self.apply_retry_outcome(Op::Flush, Outcome::Ok, None, now_ms);
             if !self.ring.acknowledge(&id) {
+                self.storage_recovery_failed = true;
                 self.storage_retry_after_ms = now_ms.saturating_add(5000);
                 self.record_event(DiagnosticCode::StorageWriteFailed, now_ms);
                 self.render(now_ms);

@@ -259,3 +259,17 @@ fn a_code_that_is_not_a_product_buzzes_once_and_sends_nothing() {
     assert_eq!(buzzes, 2, "{:?}", rig.feedback.cues);
     assert!(rig.client.borrow().last_send_barcode.is_empty());
 }
+
+#[test]
+fn failed_boot_counter_save_refuses_scans_even_with_a_writable_queue() {
+    let mut r = rig();
+    r.nvs.borrow_mut().fail_saves = true;
+    let mut controller = controller!(r);
+    controller.begin(0, 7, "");
+    controller.on_barcode_line(BARCODE, false, 10_000);
+    assert_eq!(controller.ring_count(), 0);
+    assert_eq!(
+        controller.ui_screen(),
+        stockbot_scanner_core::UiScreen::SStorageUnavailable
+    );
+}

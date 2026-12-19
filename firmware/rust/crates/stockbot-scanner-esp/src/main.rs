@@ -28,6 +28,8 @@ mod i2c_bus;
 #[cfg(any(feature = "sticks3_u173", feature = "sticks3_u173_uart"))]
 mod imu_sticks3;
 mod marker;
+#[cfg(atom_direct)]
+mod atom_queue;
 mod nvs_store;
 #[cfg(any(feature = "sticks3_u173", feature = "sticks3_u173_uart"))]
 mod power_sticks3;
@@ -194,7 +196,10 @@ fn run() -> Result<(), esp_idf_svc::sys::EspError> {
 
     let peripherals = Peripherals::take()?;
     let sysloop = EspSystemEventLoop::take()?;
+    #[cfg(not(atom_direct))]
     let nvs_partition = EspDefaultNvsPartition::take()?;
+    #[cfg(atom_direct)]
+    let nvs_partition = EspDefaultNvsPartition::take_with(false)?;
 
     // Read before anything notes new activity.
     let before_reset = stockbot_flash_storage::crumb::take();
@@ -203,6 +208,8 @@ fn run() -> Result<(), esp_idf_svc::sys::EspError> {
 
     let clock = clock::BootClock::new();
     let mut bench_nvs = esp_idf_svc::nvs::EspNvs::new(nvs_partition.clone(), "bench", true)?;
+    #[cfg(atom_direct)]
+    let slots = atom_queue::AtomSlots::open(nvs_partition.clone());
     let mut nvs = nvs_store::EspNvsStore::open(nvs_partition)?;
     let radio = wifi::Radio::new(peripherals.modem, sysloop)?;
     let mut wifi = wifi::EspWifiStation::new(radio.clone());
@@ -367,8 +374,8 @@ fn run() -> Result<(), esp_idf_svc::sys::EspError> {
     let mut portal = captive_portal::EspCaptivePortal::new(radio.clone());
     #[cfg(atom_direct)]
     let (storage, storage_state) = (
-        stockbot_scanner_core::MemoryRingStorage::default(),
-        stockbot_scanner_core::telemetry::StorageState::Unknown,
+        stockbot_scanner_core::slot_queue::SlotQueue::new(slots),
+        stockbot_scanner_core::telemetry::StorageState::Mounted,
     );
     #[cfg(not(atom_direct))]
     let storage = stockbot_flash_storage::PersistentRing::open().unwrap_or_else(|error| {
@@ -552,7 +559,7 @@ fn run() -> Result<(), esp_idf_svc::sys::EspError> {
         controller.settle_screen_timer(clock.now_ms());
         #[cfg(atom_direct)]
         if now_ms >= atom_report_at {
-            println!("ATOM-DIRECT {} {nonce:08x} ms={now_ms} wifi={} reader={} state={:?} waiting={} queue=ram",
+            println!("ATOM-DIRECT {} {nonce:08x} ms={now_ms} wifi={} reader={} state={:?} waiting={} queue=nvs",
                 env!("STOCKBOT_BUILD_SHA"), radio.borrow().bench_state(), READY.get(),
                 controller.operational_state(), controller.ring_count());
             atom_report_at = now_ms + 1000;

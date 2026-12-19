@@ -67,6 +67,11 @@ impl EspNvsStore {
     }
 
     fn write_str(&mut self, key: &str, value: &str) -> bool {
+        // Avoid erase-before-set of unchanged pairing credentials at every boot.
+        #[cfg(atom_direct)]
+        if self.read_str(key).as_deref() == Some(value) {
+            return true;
+        }
         match self.nvs.set_str(key, value) {
             Ok(()) => true,
             Err(err) => {
