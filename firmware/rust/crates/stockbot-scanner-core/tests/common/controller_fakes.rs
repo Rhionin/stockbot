@@ -183,9 +183,14 @@ pub struct MockWifi {
     pub last_ssid: String,
     pub connect_calls: u32,
     pub connected: bool,
+    pub joining: bool,
 }
 
 impl WifiStationHal for MockWifi {
+    fn is_joining(&self) -> bool {
+        self.joining
+    }
+
     fn begin(&mut self) {}
 
     fn connect(&mut self, ssid: &str, _pass: &str) {
@@ -241,6 +246,8 @@ impl Default for MockHttpScriptEntry {
 
 #[derive(Default)]
 pub struct MockClient {
+    pub background: bool,
+    pub completed: Option<(HttpCallResult, ParsedDeviceScanResponse)>,
     pub token: String,
     pub next_pair: HttpCallResult,
     pub pair_body: PairCompleteParsed,
@@ -515,6 +522,19 @@ impl DeviceClient for MockClient {
 pub struct SharedMockClient(pub Rc<std::cell::RefCell<MockClient>>);
 
 impl DeviceClient for SharedMockClient {
+    fn background_scans(&self) -> bool {
+        self.0.borrow().background
+    }
+    fn start_scan(&mut self, rec: &RingScanRecord, _: &str, _: u32) -> bool {
+        self.0
+            .borrow_mut()
+            .send_order
+            .push(stockbot_scanner_core::c_str_from_fixed(&rec.client_scan_id));
+        true
+    }
+    fn poll_scan(&mut self) -> Option<(HttpCallResult, ParsedDeviceScanResponse)> {
+        self.0.borrow_mut().completed.take()
+    }
     fn set_server_url(&mut self, url: &str) {
         self.0.borrow_mut().set_server_url(url);
     }
@@ -704,6 +724,10 @@ impl FeedbackHal for SharedMockFeedback {
 pub struct SharedMockWifi(pub Rc<std::cell::RefCell<MockWifi>>);
 
 impl WifiStationHal for SharedMockWifi {
+    fn is_joining(&self) -> bool {
+        self.0.borrow().is_joining()
+    }
+
     fn begin(&mut self) {
         self.0.borrow_mut().begin();
     }

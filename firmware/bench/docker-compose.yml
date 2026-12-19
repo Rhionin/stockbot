@@ -1,0 +1,43 @@
+# A throwaway Stockbot server on the bench PC, so a scan can be followed from the stick to the
+# database. Never point it at real data. See ../bench/README.md.
+services:
+  stockbot:
+    build:
+      context: ../..
+    image: stockbot-bench:local
+    ports:
+      # Reachable from the local network so the scanner can post to it.
+      - "47613:8080"
+    environment:
+      DISABLE_KROGER: "true"
+      # The web app can only change things from this address; the scanner is not affected.
+      APP_BASE_URL: http://localhost:47613
+      # The default /run/setup is not writable here.
+      SETUP_DIR: /data
+      # No USB scanner is attached to the container.
+      SCAN_INPUT: stdin
+    volumes:
+      - bench-data:/data
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  # TLS in front of the server, for power and timing experiments. Start with `--profile tls`.
+  tls:
+    profiles: [tls]
+    image: golang:1.27-alpine
+    command: go run /bench/tlsproxy.go
+    ports:
+      - "47614:8443"
+    volumes:
+      - ./tlsproxy.go:/bench/tlsproxy.go:ro
+      - ../../target/bench-tls/server.pem:/certs/server.pem:ro
+      - ../../target/bench-tls/server.key:/certs/server.key:ro
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+volumes:
+  bench-data:

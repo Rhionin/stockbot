@@ -1,11 +1,14 @@
 //! Host-portable scanner core logic (barcode filter, text normalization).
 #![forbid(unsafe_code)]
 
+pub mod amp_gate;
 mod barcode;
 pub mod bmi270;
+pub mod brownout_log;
 mod button_hold_tracker;
 pub mod buttons;
 mod captive_portal;
+pub mod connection_reuse;
 mod device_hal;
 pub mod diagnostics;
 mod display_model;
@@ -19,7 +22,9 @@ mod nvs_config;
 mod ota_controller;
 mod ota_manifest;
 mod ota_semver;
+pub mod power_trial;
 mod protocol_json;
+pub mod reader_supply;
 mod retry_policy;
 mod ring_buffer;
 pub mod ring_file;
@@ -28,6 +33,9 @@ mod scanner_ports;
 mod scanner_state;
 pub mod screen;
 mod setup_network;
+pub mod slot_queue;
+pub mod storage_policy;
+pub mod telemetry;
 mod text;
 pub mod tone;
 mod transport;
@@ -77,9 +85,9 @@ pub use protocol_json::{
     pairing_complete_failure_is_rate_limited, parse_api_error_code,
     parse_device_scan_batch_response_json, parse_device_scan_response_json,
     parse_heartbeat_response_json, parse_pair_complete_response_json,
-    parse_rotate_token_response_json, parse_setup_qr_payload, BatchScanResultItem,
-    DeviceAuth401Kind, DeviceHubConfigParsed, HeartbeatParsed, PairCompleteParsed,
-    ParsedDeviceScanResponse, SetupQrParsed,
+    parse_rotate_token_response_json, parse_setup_qr_payload, with_boot_records,
+    BatchScanResultItem, DeviceAuth401Kind, DeviceHubConfigParsed, HeartbeatParsed,
+    PairCompleteParsed, ParsedDeviceScanResponse, SetupQrParsed,
 };
 pub use retry_policy::{
     envelope_ms, jittered_ms, may_send, on_outcome, parse_retry_after_ms, Op, Outcome, Params,

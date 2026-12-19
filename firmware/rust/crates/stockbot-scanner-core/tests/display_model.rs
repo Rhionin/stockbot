@@ -61,12 +61,22 @@ fn display_model() {
     in_val.last_scan.on_hand = 0;
     let q = build_display_model(&in_val);
     assert_eq!(q.band3, "-1 - 0 left (Out of stock)");
-    assert_eq!(q.audio, AudioCue::DoubleBeep);
+    assert_eq!(q.audio, AudioCue::MediumBeep);
+
+    // Out of stock and "last one" are said on screen only: they sound like any other stock out.
+    in_val.commit_mode = CommitMode::Queue;
+    in_val.last_scan.on_hand = 1;
+    in_val.last_scan.queued_count = 1;
+    let q = build_display_model(&in_val);
+    assert_eq!(q.band3, "Queued -1 - Last one (1 on hand)");
+    assert_eq!(q.audio, AudioCue::MediumBeep);
+    in_val.commit_mode = CommitMode::Immediate;
+    in_val.last_scan.on_hand = 0;
 
     in_val.last_scan.backfilled = true;
     let q = build_display_model(&in_val);
     assert_eq!(q.band3, "0 on hand - Added & used 1");
-    assert_eq!(q.audio, AudioCue::SoftDoublePulse);
+    assert_eq!(q.audio, AudioCue::MediumBeep);
     assert!(!q.band3.contains("backfill"));
 
     in_val.screen = UiScreen::S4UnknownBarcode;
@@ -75,6 +85,7 @@ fn display_model() {
     assert_eq!(unk.band1, "NEW BARCODE");
     assert_eq!(unk.band2_line1, "Unknown item");
     assert_eq!(unk.band3, "In Scan Queue to name");
+    assert_eq!(unk.audio, AudioCue::MediumBeep);
 
     in_val.screen = UiScreen::S5OfflineBuffered;
     in_val.offline_queue_count = 7;
@@ -146,12 +157,16 @@ fn display_model() {
     in_val.screen = UiScreen::S7HardError;
     in_val.device_revoked = false;
     in_val.buffer_full = true;
+    in_val.offline_queue_count = RING_CAPACITY;
     let full = build_display_model(&in_val);
     let capacity_line = format!("{RING_CAPACITY} scans waiting");
     assert_eq!(full.band1, "MEMORY FULL");
     assert_eq!(full.band2_line1, capacity_line);
     assert_eq!(full.band2_line2, "Scans won't save");
     assert_eq!(full.audio, AudioCue::Silent);
+
+    in_val.offline_queue_count = 60;
+    assert_eq!(build_display_model(&in_val).band2_line1, "60 scans waiting");
 
     in_val.screen = UiScreen::S7OfflineBufferRefused;
     in_val.last_scan.barcode = "4011".into();

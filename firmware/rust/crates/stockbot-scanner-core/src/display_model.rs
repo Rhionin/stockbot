@@ -1,6 +1,5 @@
 //! Scanner LCD band model (240×135, three bands).
 use crate::barcode::Direction;
-use crate::ring_buffer::RING_CAPACITY;
 use crate::scanner_state::CommitMode;
 
 pub const BAND2_CHARS_PER_LINE: usize = 18;
@@ -543,7 +542,7 @@ pub fn build_display_model(in_val: &DisplayModelInput) -> DisplayBands {
             } else if in_val.buffer_full {
                 out.band1 = "MEMORY FULL".to_string();
                 style_band1(&mut out, "#DC2626", 0xFFFF);
-                out.band2_line1 = format!("{RING_CAPACITY} scans waiting");
+                out.band2_line1 = format!("{} scans waiting", in_val.offline_queue_count);
                 out.band2_line2 = "Scans won't save".to_string();
                 out.band3 = "Connect Wi-Fi to send".to_string();
                 out.audio = AudioCue::Silent;
@@ -581,7 +580,7 @@ pub fn build_display_model(in_val: &DisplayModelInput) -> DisplayBands {
             out.band2_line1 = "Unknown item".to_string();
             out.band2_line2 = format_band2_barcode_keep_end(&in_val.last_scan.barcode);
             out.band3 = "In Scan Queue to name".to_string();
-            out.audio = AudioCue::QuestionTone;
+            out.audio = accepted_cue(in_val.last_scan.direction);
             return out;
         }
         UiScreen::S6DockReminder => {
@@ -617,6 +616,9 @@ pub fn build_display_model(in_val: &DisplayModelInput) -> DisplayBands {
         }
         UiScreen::S3ScanResult => {
             let scan = &in_val.last_scan;
+            // The screen carries the details (new item, last one, out of stock). Only errors get a
+            // sound of their own, so every accepted scan beeps alike.
+            out.audio = accepted_cue(scan.direction);
             out.band1 = direction_band_label(scan.direction).to_string();
             if scan.direction == Direction::StockIn {
                 style_band1(&mut out, "#0D9488", 0xFFFF);
@@ -635,7 +637,6 @@ pub fn build_display_model(in_val: &DisplayModelInput) -> DisplayBands {
                 out.band2_line1 = "Unknown item".to_string();
                 out.band2_line2 = format_band2_barcode_keep_end(&scan.barcode);
                 out.band3 = "In Scan Queue to name".to_string();
-                out.audio = AudioCue::QuestionTone;
                 return out;
             }
 
@@ -648,30 +649,22 @@ pub fn build_display_model(in_val: &DisplayModelInput) -> DisplayBands {
                 if scan.direction == Direction::StockOut {
                     if scan.on_hand == 0 {
                         out.band3 = "Queued -1 - 0 on hand - Check app".to_string();
-                        out.audio = AudioCue::SoftDoublePulse;
                     } else if scan.on_hand == 1 && q == 1 {
                         out.band3 = "Queued -1 - Last one (1 on hand)".to_string();
-                        out.audio = AudioCue::DoubleBeep;
                     } else {
                         out.band3 = format!("Queued -{q} - {} on hand", scan.on_hand);
-                        out.audio = AudioCue::MediumBeep;
                     }
                 } else {
                     out.band3 = format!("Queued +{q} - {} on hand", scan.on_hand);
-                    out.audio = AudioCue::HighBeep;
                 }
             } else if scan.direction == Direction::StockIn {
                 out.band3 = format!("+1 - {} on hand", scan.on_hand);
-                out.audio = AudioCue::HighBeep;
             } else if scan.backfilled {
                 out.band3 = "0 on hand - Added & used 1".to_string();
-                out.audio = AudioCue::SoftDoublePulse;
             } else if scan.on_hand == 0 {
                 out.band3 = "-1 - 0 left (Out of stock)".to_string();
-                out.audio = AudioCue::DoubleBeep;
             } else {
                 out.band3 = format!("-1 - {} left", scan.on_hand);
-                out.audio = AudioCue::MediumBeep;
             }
             return out;
         }
@@ -692,6 +685,8 @@ pub fn build_display_model(in_val: &DisplayModelInput) -> DisplayBands {
             in_val.now_ms,
             in_val.default_direction,
         );
+    } else if in_val.offline_queue_count > 0 {
+        out.band3 = format!("{} waiting to send", in_val.offline_queue_count);
     } else if in_val.commit_mode == CommitMode::Queue {
         out.band3 = "Queues for review".to_string();
     } else {
@@ -699,6 +694,15 @@ pub fn build_display_model(in_val: &DisplayModelInput) -> DisplayBands {
     }
     out.audio = AudioCue::Silent;
     out
+}
+
+/// The one sound for a scan the system took, which only tells the two directions apart.
+fn accepted_cue(direction: Direction) -> AudioCue {
+    if direction == Direction::StockIn {
+        AudioCue::HighBeep
+    } else {
+        AudioCue::MediumBeep
+    }
 }
 
 /// Production path: `build_display_model` then `apply_display_band_colors`.

@@ -80,6 +80,7 @@ pub struct HeartbeatParsed {
     pub config: DeviceHubConfigParsed,
     pub rotated_device_token: Option<String>,
     pub diagnostics_accepted: bool,
+    pub telemetry_accepted: bool,
     pub parse_ok: bool,
 }
 
@@ -89,6 +90,7 @@ impl Default for HeartbeatParsed {
             config: DeviceHubConfigParsed::new(),
             rotated_device_token: None,
             diagnostics_accepted: false,
+            telemetry_accepted: false,
             parse_ok: false,
         }
     }
@@ -354,6 +356,19 @@ pub fn build_heartbeat_request_json_with_diagnostics(
     out
 }
 
+/// Adds `bootRecords` to a heartbeat body.
+pub fn with_boot_records(mut body: String, records: &[crate::telemetry::BootRecord]) -> String {
+    if records.is_empty() || !body.ends_with('}') {
+        return body;
+    }
+    body.pop();
+    let list: Vec<String> = records.iter().map(|r| r.to_json()).collect();
+    body.push_str(",\"bootRecords\":[");
+    body.push_str(&list.join(","));
+    body.push_str("]}");
+    body
+}
+
 pub fn parse_heartbeat_response_json(
     http_status: i32,
     body: &str,
@@ -380,6 +395,8 @@ pub fn parse_heartbeat_response_json(
     }
     out.diagnostics_accepted =
         json_bool_at_key(body, "diagnosticsAccepted", 0, body.len()).unwrap_or(false);
+    out.telemetry_accepted =
+        json_bool_at_key(body, "telemetryAccepted", 0, body.len()).unwrap_or(false);
     out.parse_ok = true;
     true
 }

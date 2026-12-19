@@ -4,9 +4,11 @@ All ESP32-S3 targets store the scan queue on the `littlefs` partition in the
 committed 8 MB OTA table (offset `0x620000`, size `0x100000`). Pairing and
 diagnostics remain in NVS. Routine flashing must preserve both data partitions.
 
-The firmware formats an entirely erased partition on first use. An existing
-filesystem that cannot mount is never automatically formatted. The scanner
-continues setup and diagnostics, but refuses scans with “Couldn't save scan”.
+The firmware formats the partition when no filesystem starts on it: when it is
+erased, or when it holds only another firmware's leftovers (`firmware/FINDINGS.md`,
+F-005). A partition with a LittleFS superblock in its first two blocks is never
+formatted, even if it cannot mount. The scanner then continues setup and
+diagnostics, but refuses scans with “Couldn't save scan”.
 Queue corruption is logged without barcode contents; an invalid snapshot starts
 an empty queue. A leftover temporary snapshot is ignored after reboot.
 

@@ -8,7 +8,7 @@ use std::rc::Rc;
 
 use common::controller_fakes::{
     MockClient, MockDisplay, MockFeedback, MockNvs, MockPortal, MockPower, MockScanner, MockWifi,
-    SharedMockPower,
+    SharedMockPower, SharedMockWifi,
 };
 use common::memory_ring_storage::MemoryRingStorage;
 use stockbot_scanner_core::motion::MOTION_HOLD_MS;
@@ -158,7 +158,7 @@ fn same_barcode_in_continuous_mode_counts_once_inside_cooldown() {
         c.on_barcode_line("4011", false, t);
         c.on_barcode_line("4011", false, t + RESCAN_COOLDOWN_MS - 1);
         assert_eq!(c.ring_count(), 1);
-        c.on_barcode_line("4011", false, t + RESCAN_COOLDOWN_MS);
+        c.on_barcode_line("4011", false, t + 2 * RESCAN_COOLDOWN_MS - 1);
         assert_eq!(c.ring_count(), 2);
     });
 }
@@ -261,4 +261,94 @@ fn dock(
 ) {
     power.borrow_mut().status.vbus_present = true;
     c.tick(at_ms);
+}
+
+#[test]
+fn the_reader_waits_for_wifi_to_join_but_the_trigger_still_works() {
+    let mut scanner = MockScanner::default();
+    let mut display = MockDisplay::default();
+    let mut feedback = MockFeedback::default();
+    let mut power = MockPower::default();
+    power.status.vbus_present = true;
+    let mut nvs = MockNvs::default();
+    nvs.cfg.wifi_ssid = "Home".to_owned();
+    nvs.cfg.device_token = "sbd_x".to_owned();
+    let mut portal = MockPortal::default();
+    let mut client = MockClient::default();
+    let wifi = Rc::new(RefCell::new(MockWifi::default()));
+    let mut wifi_port = SharedMockWifi(wifi.clone());
+    let mut ring = RingBuffer::new(MemoryRingStorage::default());
+    wifi.borrow_mut().joining = true;
+    {
+        let mut controller = ScannerController::new(
+            &mut scanner,
+            &mut display,
+            &mut feedback,
+            &mut power,
+            &mut nvs,
+            &mut portal,
+            &mut client,
+            &mut wifi_port,
+            &mut ring,
+        );
+        controller.begin(1000, 0, "");
+        controller.tick(2000);
+        controller.on_trigger_button_changed(true, 2100);
+        controller.on_trigger_button_changed(false, 2200);
+        wifi.borrow_mut().joining = false;
+        controller.tick(3000);
+    }
+    // Nothing while joining except the held trigger, then hands-free.
+    assert_eq!(scanner.continuous_calls, [true, false, true]);
+}
+
+#[test]
+fn trigger_only_usb_reader_waits_for_a_press_and_stops_on_release() {
+    let mut rig = Rig::paired();
+    rig.set_vbus(true);
+    rig.run(|c| {
+        c.set_trigger_only(true);
+        c.tick(2000);
+        assert_ne!(
+            c.ui_screen(),
+            stockbot_scanner_core::UiScreen::S6DockReminder
+        );
+        c.on_trigger_button_changed(true, 3000);
+        c.tick(3100);
+        c.on_trigger_button_changed(false, 4000);
+        c.tick(4100);
+    });
+    assert_eq!(rig.scanner.continuous_calls, vec![true, false]);
+    assert!(!rig.scanner.continuous);
+}
+
+#[test]
+fn trigger_only_counts_one_unit_across_a_long_decode_gap_until_a_new_press() {
+    Rig::paired().run(|c| {
+        c.set_trigger_only(true);
+        c.on_trigger_button_changed(true, 2000);
+        // Stationary U173 trace, including the 1525 ms gap that caused a second unit.
+        for offset in [0, 461, 926, 1406, 1859, 2262, 2723, 3132, 3584, 5109] {
+            c.on_barcode_line("4011", false, 2100 + offset);
+        }
+        assert_eq!(c.ring_count(), 1);
+        c.on_trigger_button_changed(false, 7300);
+        c.on_barcode_line("4011", false, 7301);
+        assert_eq!(c.ring_count(), 1);
+        c.on_trigger_button_changed(true, 7500);
+        c.on_barcode_line("4011", false, 7501);
+        assert_eq!(c.ring_count(), 2);
+    });
+}
+
+#[test]
+fn trigger_only_accepts_alternating_products_during_one_hold() {
+    Rig::paired().run(|c| {
+        c.set_trigger_only(true);
+        c.on_trigger_button_changed(true, 2000);
+        for (i, code) in ["4011", "4062"].into_iter().cycle().take(10).enumerate() {
+            c.on_barcode_line(code, false, 2100 + i as u64 * 500);
+            assert_eq!(c.ring_count(), i + 1);
+        }
+    });
 }

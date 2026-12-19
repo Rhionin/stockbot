@@ -12,6 +12,7 @@ struct FakeBus {
     /// Every transaction fails once this many have succeeded.
     fail_after: Option<usize>,
     transactions: usize,
+    ignore_write: bool,
     fail_once_at: Option<usize>,
 }
 
@@ -22,6 +23,7 @@ impl FakeBus {
             writes: Vec::new(),
             fail_after: None,
             transactions: 0,
+            ignore_write: false,
             fail_once_at: None,
         }
     }
@@ -73,7 +75,9 @@ impl I2cBus for FakeBus {
         assert_eq!(addr, M5PM1_ADDR);
         self.gate()?;
         assert_eq!(bytes.len(), 2, "single register writes only");
-        self.regs[bytes[0] as usize] = bytes[1];
+        if !self.ignore_write {
+            self.regs[bytes[0] as usize] = bytes[1];
+        }
         self.writes.push((bytes[0], bytes[1]));
         Ok(())
     }
@@ -275,4 +279,36 @@ fn i2c_errors_propagate_and_stop_the_sequence() {
     bus.fail_after = Some(3);
     assert_eq!(m5pm1::begin(&mut bus), Err(I2cError));
     assert_eq!(bus.writes.len(), 2, "only I2C_CFG and WDT_CNT were written");
+}
+
+#[test]
+fn boost_requires_matching_readback_even_after_an_acknowledged_write() {
+    for initial in [0x17, 0x1f] {
+        let mut bus = FakeBus::filled(initial);
+        bus.ignore_write = true;
+        let on = initial == 0x17;
+        assert_eq!(m5pm1::set_ext_output(&mut bus, on), Err(I2cError));
+        assert_eq!(bus.regs[6], initial);
+        bus.ignore_write = false;
+        m5pm1::set_ext_output(&mut bus, on).unwrap();
+        assert_eq!(bus.regs[6], initial ^ 8);
+    }
+}
+
+#[test]
+fn charger_trial_preserves_other_bits_and_checks_actual_state() {
+    for initial in [0x17, 0x1f] {
+        let mut bus = FakeBus::filled(initial);
+        bus.ignore_write = true;
+        assert_eq!(m5pm1::set_charging_enabled(&mut bus, false), Err(I2cError));
+        assert_eq!(bus.regs[6], initial);
+        bus.ignore_write = false;
+        m5pm1::set_charging_enabled(&mut bus, false).unwrap();
+        assert_eq!(bus.regs[6], initial - 1);
+        assert_eq!(m5pm1::usb_charge_state(&mut bus), Ok((true, false)));
+        bus.regs[4] = 4;
+        m5pm1::set_charging_enabled(&mut bus, true).unwrap();
+        assert_eq!(m5pm1::usb_charge_state(&mut bus), Ok((false, true)));
+        assert_eq!(bus.regs[6], initial);
+    }
 }

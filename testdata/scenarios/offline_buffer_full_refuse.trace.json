@@ -61,7 +61,7 @@
       "band3": "500 waiting to send"
     },
     {
-      "at_ms": 8000,
+      "at_ms": 12000,
       "operational_state": "Paired",
       "ui_screen": "S7_HardError",
       "ring_count": 500,
@@ -69,7 +69,7 @@
       "http_requests": [
         {
           "kind": "flush",
-          "at_ms": 8000,
+          "at_ms": 12000,
           "http_status": 0,
           "transport_ok": false
         }
@@ -81,7 +81,7 @@
       "band3": "Connect Wi-Fi to send"
     },
     {
-      "at_ms": 9000,
+      "at_ms": 13000,
       "operational_state": "Paired",
       "ui_screen": "S7_OfflineBufferRefused",
       "ring_count": 500,

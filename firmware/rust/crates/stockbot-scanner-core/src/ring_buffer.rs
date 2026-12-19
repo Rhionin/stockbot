@@ -56,6 +56,9 @@ pub fn crc32_update(crc: u32, data: &[u8]) -> u32 {
 }
 
 pub trait RingStorage {
+    fn capacity(&self) -> usize {
+        RING_CAPACITY
+    }
     fn read_all(&mut self) -> Result<Vec<RingScanRecord>, RingIoError>;
     fn write_all(&mut self, records: &[RingScanRecord]) -> Result<(), RingIoError>;
 }
@@ -195,7 +198,7 @@ impl<S: RingStorage> RingBuffer<S> {
     }
 
     pub fn is_full(&self) -> bool {
-        self.records.len() >= RING_CAPACITY
+        self.records.len() >= self.storage.capacity().min(RING_CAPACITY)
     }
 
     pub fn count(&self) -> usize {
