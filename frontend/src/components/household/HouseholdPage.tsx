@@ -3,7 +3,6 @@ import { Alert, Button, Group, Radio, RadioGroup, Stack, Text, TextInput, Title 
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   HOUSEHOLD_DELETE_SENTENCE,
-  classifyImportDocument,
   hostedErrorSentence,
   type Household,
   type HouseholdSettings,
@@ -20,7 +19,6 @@ import {
   getExportJob,
   getHousehold,
   getHouseholdSettings,
-  getImportJob,
   currentAuthSession,
   getSession,
   listInvites,
@@ -31,8 +29,6 @@ import {
   restoreHousehold,
   revokeInvite,
   startExport,
-  startImport,
-  createImportUpload,
 } from '../../api/client';
 import { useHouseholdSession } from '../auth/householdSession';
 import { ScannersSection } from './ScannersSection';
@@ -90,7 +86,6 @@ export function HouseholdPage() {
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState('');
   const [exportNotice, setExportNotice] = useState('');
-  const [importing, setImporting] = useState(false);
   const [deleteName, setDeleteName] = useState('');
   const [accountEmail, setAccountEmail] = useState('');
   const [accountError, setAccountError] = useState('');
@@ -186,37 +181,6 @@ export function HouseholdPage() {
       setExportError(hosted(requestError, hostedErrorSentence('forbidden_role')));
     } finally {
       setExporting(false);
-    }
-  };
-
-  const importFile = async (file: File) => {
-    setImporting(true);
-    setExportError('');
-    setExportNotice('');
-    try {
-      const text = await file.text();
-      const parsed = JSON.parse(text) as unknown;
-      const classification = classifyImportDocument(parsed);
-      if (!classification.ok) {
-        setExportError(hostedErrorSentence('validation'));
-        return;
-      }
-      const upload = await createImportUpload(file.size);
-      await fetch(upload.uploadUrl, { method: 'PUT', body: file });
-      const importId = classification.kind === 'hosted' && parsed && typeof parsed === 'object' && 'importId' in parsed && typeof parsed.importId === 'string'
-        ? parsed.importId
-        : crypto.randomUUID();
-      const started = await startImport(importId, upload.key);
-      let job = await getImportJob(started.jobId);
-      for (let attempt = 0; (job.status === 'pending' || job.status === 'running') && attempt < 10; attempt += 1) {
-        await new Promise((resolve) => window.setTimeout(resolve, 200));
-        job = await getImportJob(started.jobId);
-      }
-      setExportNotice(job.status === 'ready' ? 'Import finished.' : 'Import in progress.');
-    } catch (requestError) {
-      setExportError(hosted(requestError, hostedErrorSentence('household_not_empty')));
-    } finally {
-      setImporting(false);
     }
   };
 
@@ -478,19 +442,6 @@ export function HouseholdPage() {
               {exportLinks?.csvUrl && <a href={exportLinks.csvUrl}>Download CSV</a>}
             </Group>
           )}
-          <label className="household-import">
-            Import into an empty household
-            <input
-              aria-label="Import file"
-              type="file"
-              accept="application/json"
-              disabled={importing}
-              onChange={(event) => {
-                const file = event.currentTarget.files?.[0];
-                if (file) void importFile(file);
-              }}
-            />
-          </label>
           {household?.deletedAt ? (
             <Button onPress={() => {
               void restoreHousehold(household.id)

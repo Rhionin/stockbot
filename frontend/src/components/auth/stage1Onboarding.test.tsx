@@ -3,9 +3,6 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { InviteAcceptPage } from './InviteAcceptPage';
 import { SetupPage } from './SetupPage';
-import { HouseholdPage } from '../household/HouseholdPage';
-import { HouseholdSessionContext } from './householdSession';
-import type { AuthSession } from '@stockbot/shared/contract';
 
 const PM_HOUSEHOLD_RESTOCK_LABELS = [
   'New items restock automatically',
@@ -16,16 +13,7 @@ const PM_HOUSEHOLD_RESTOCK_LABELS = [
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
-const owner: AuthSession = {
-  user: { id: 'user-1', email: 'ada@example.com', name: 'Ada' },
-  kind: 'account',
-  memberships: [{ householdId: 'hh-1', name: 'Pantry', role: 'owner', deletedAt: null }],
-  households: [{ id: 'hh-1', name: 'Pantry', role: 'owner', deletedAt: null }],
-  activeHouseholdId: 'hh-1',
-  operator: true,
-};
-
-describe('setup, invites, and import', () => {
+describe('setup and invites', () => {
   it('creates the first account from the setup code', async () => {
     const bodies: unknown[] = [];
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -155,34 +143,5 @@ describe('setup, invites, and import', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create household' }));
     await waitFor(() => expect(onAccepted).toHaveBeenCalled());
     expect(bodies[0]).toEqual({ code: 'start-2', household: { name: 'Cabin', restockMode: 'auto' } });
-  });
-
-  it('imports a file into an empty household', async () => {
-    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input);
-      if (url.includes('/members')) return Promise.resolve(json({ members: [] }));
-      if (url === '/api/invites') return Promise.resolve(json({ invites: [] }));
-      if (url === '/api/household/settings') return Promise.resolve(json({ restockMode: 'auto' }));
-      if (url === '/api/households/hh-1') return Promise.resolve(json({ id: 'hh-1', name: 'Pantry', role: 'owner', deletedAt: null, purgeAt: null }));
-      if (url === '/api/household/import/uploads') return Promise.resolve(json({ uploadUrl: 'https://uploads.example/file', key: 'import-key', maxBytes: 33554432 }));
-      if (url === 'https://uploads.example/file' && init?.method === 'PUT') return Promise.resolve(new Response(null, { status: 200 }));
-      if (url === '/api/import' && init?.method === 'POST') {
-        expect(JSON.parse(String(init.body))).toMatchObject({ importId: 'imp-1', key: 'import-key' });
-        return Promise.resolve(json({ jobId: 'job-1', importId: 'imp-1', status: 'pending' }));
-      }
-      if (url === '/api/import/job-1') return Promise.resolve(json({ jobId: 'job-1', importId: 'imp-1', status: 'ready', warnings: [] }));
-      return Promise.reject(new Error(url));
-    }));
-    render(
-      <MemoryRouter>
-        <HouseholdSessionContext.Provider value={{ required: true, logout: vi.fn(), auth: owner, replaceAuth: vi.fn() }}>
-          <HouseholdPage />
-        </HouseholdSessionContext.Provider>
-      </MemoryRouter>,
-    );
-    expect(await screen.findByRole('button', { name: 'Export household' })).toBeVisible();
-    const file = new File([JSON.stringify({ schemaVersion: 1, importId: 'imp-1' })], 'pantry.json', { type: 'application/json' });
-    fireEvent.change(screen.getByLabelText('Import file'), { target: { files: [file] } });
-    expect(await screen.findByText('Import finished.')).toBeVisible();
   });
 });
