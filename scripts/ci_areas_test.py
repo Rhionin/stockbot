@@ -125,6 +125,7 @@ class CiAreasTest(unittest.TestCase):
 
     def test_coverage_script_runs_go(self) -> None:
         self.assertIn("go", running("scripts/test-coverage.sh"))
+        self.assertIn("go", running("scripts/go_shards.py"))
         self.assertNotIn("go", running("scripts/wait-for-checks.sh"))
 
     def test_every_script_a_gated_job_runs_is_in_its_area(self) -> None:
