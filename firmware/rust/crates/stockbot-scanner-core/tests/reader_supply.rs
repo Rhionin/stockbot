@@ -1,13 +1,35 @@
-use stockbot_scanner_core::reader_supply::{reader_start_radio_busy, ReaderSupply, INITIAL_JOIN_WAIT_MS, LINGER_MS, WARMUP_MS};
+use stockbot_scanner_core::reader_supply::{
+    reader_start_radio_busy, ReaderSupply, INITIAL_JOIN_WAIT_MS, LINGER_MS, WARMUP_MS,
+};
 
 #[test]
 fn reader_start_waits_for_initial_join_but_still_works_offline() {
     let mut supply = ReaderSupply::default();
     supply.applied(0, false);
-    assert_eq!(supply.pending(100, true, reader_start_radio_busy(100, true, false)), None);
-    assert_eq!(supply.pending(200, true, reader_start_radio_busy(200, false, false)), Some(true));
-    assert_eq!(supply.pending(INITIAL_JOIN_WAIT_MS, true, reader_start_radio_busy(INITIAL_JOIN_WAIT_MS, true, false)), Some(true));
-    assert_eq!(supply.pending(INITIAL_JOIN_WAIT_MS, true, reader_start_radio_busy(INITIAL_JOIN_WAIT_MS, false, true)), None);
+    assert_eq!(
+        supply.pending(100, true, reader_start_radio_busy(100, true, false)),
+        None
+    );
+    assert_eq!(
+        supply.pending(200, true, reader_start_radio_busy(200, false, false)),
+        Some(true)
+    );
+    assert_eq!(
+        supply.pending(
+            INITIAL_JOIN_WAIT_MS,
+            true,
+            reader_start_radio_busy(INITIAL_JOIN_WAIT_MS, true, false)
+        ),
+        Some(true)
+    );
+    assert_eq!(
+        supply.pending(
+            INITIAL_JOIN_WAIT_MS,
+            true,
+            reader_start_radio_busy(INITIAL_JOIN_WAIT_MS, false, true)
+        ),
+        None
+    );
 }
 
 fn on(supply: &mut ReaderSupply, now: u64) {

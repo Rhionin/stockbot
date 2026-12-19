@@ -1,9 +1,6 @@
-//! When the offline storage partition may be formatted (`firmware/FINDINGS.md`, F-005).
-//!
-//! A LittleFS filesystem keeps its superblock, with the text `littlefs`, in its first two blocks.
-//! A partition without it there holds no queue of ours, whatever else is on it: a StickS3 that ran
-//! other firmware can carry that firmware's files further in. A partition with it is never
-//! formatted, even when it will not mount, because it may hold scans that were not sent.
+//! Storage policy for the offline scan partition.
+//! Missing LittleFS metadata can mean either foreign data or damaged scans.
+//! Only a verified fully erased partition may be initialized automatically.
 
 /// LittleFS block size on this flash, and the blocks the superblock lives in.
 pub const BLOCK_BYTES: usize = 4096;
@@ -14,10 +11,16 @@ const MAGIC: &[u8] = b"littlefs";
 pub enum PartitionContent {
     /// Entirely erased.
     Blank,
-    /// Something is there, but no filesystem starts here.
+    /// Nonempty with no recognized superblock. Preserve for recovery.
     Foreign,
     /// A filesystem starts here; mount it or leave it alone.
     Filesystem,
+}
+
+impl PartitionContent {
+    pub fn may_initialize(self) -> bool {
+        self == Self::Blank
+    }
 }
 
 /// `head` is the first [`SUPERBLOCK_BLOCKS`] blocks; `rest_blank` says whether everything after
@@ -38,6 +41,16 @@ mod tests {
 
     fn erased() -> Vec<u8> {
         vec![0xff; BLOCK_BYTES * SUPERBLOCK_BLOCKS]
+    }
+
+    #[test]
+    fn only_completely_erased_storage_can_be_initialized() {
+        let mut damaged = erased();
+        damaged[0] = 0;
+        assert!(!classify_partition(&damaged, true).may_initialize());
+        assert!(!classify_partition(&erased(), false).may_initialize());
+        assert!(!PartitionContent::Filesystem.may_initialize());
+        assert!(classify_partition(&erased(), true).may_initialize());
     }
 
     #[test]

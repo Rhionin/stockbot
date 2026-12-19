@@ -29,3 +29,7 @@ deploy/*
 !deploy/systemd/
 
 # The Expo app is not part of the server or grocy-sync images.
+
+# Local scanner snapshots, flash captures, bench TLS keys and serial logs
+/target/
+/stockbot-serial-*.log

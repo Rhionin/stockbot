@@ -29,9 +29,15 @@ fn press_refuses_a_hold_that_never_lets_go() {
 #[test]
 fn matrix_rejects_unknown_and_malformed_modes() {
     for mode in 'A'..='F' {
-        assert_eq!(parse_bench_command(&format!("!matrix {mode}")), Some(BenchCommand::Matrix(mode as u8)));
+        assert_eq!(
+            parse_bench_command(&format!("!matrix {mode}")),
+            Some(BenchCommand::Matrix(mode as u8))
+        );
     }
-    assert_eq!(parse_bench_command("!matrix stop"), Some(BenchCommand::Matrix(0)));
+    assert_eq!(
+        parse_bench_command("!matrix stop"),
+        Some(BenchCommand::Matrix(0))
+    );
     for line in ["!matrix", "!matrix G", "!matrix AB", "!matrix D 5"] {
         assert_eq!(parse_bench_command(line), None);
     }

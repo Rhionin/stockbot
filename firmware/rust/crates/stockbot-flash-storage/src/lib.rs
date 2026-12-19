@@ -43,7 +43,10 @@ impl PersistentRing {
             return Err(EspError::from_infallible::<ESP_ERR_INVALID_STATE>());
         }
         let content = partition_content()?;
-        if content != PartitionContent::Filesystem {
+        if content == PartitionContent::Foreign {
+            return Err(EspError::from_infallible::<ESP_ERR_INVALID_STATE>());
+        }
+        if content.may_initialize() {
             // SAFETY: TAKEN owns this partition exclusively, no filesystem starts on it, and
             // the static NUL-terminated label remains valid for the call.
             sys::esp!(unsafe { sys::esp_littlefs_format(b"littlefs\0".as_ptr().cast()) })?;
@@ -62,7 +65,7 @@ impl PersistentRing {
             )))),
             state: match content {
                 PartitionContent::Blank => StorageState::FormattedBlank,
-                PartitionContent::Foreign => StorageState::FormattedForeign,
+                PartitionContent::Foreign => StorageState::Refused,
                 PartitionContent::Filesystem => StorageState::Mounted,
             },
         })

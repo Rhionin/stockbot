@@ -327,8 +327,9 @@ pub fn parse_bench_command(line: &str) -> Option<BenchCommand> {
         ("mute", Some("on")) => BenchCommand::Mute(true),
         ("mute", Some("off")) => BenchCommand::Mute(false),
         ("matrix", Some("stop")) => BenchCommand::Matrix(0),
-        ("matrix", Some(mode)) if matches!(mode.as_bytes(), [b'A'..=b'F']) =>
-            BenchCommand::Matrix(mode.as_bytes()[0]),
+        ("matrix", Some(mode)) if matches!(mode.as_bytes(), [b'A'..=b'F']) => {
+            BenchCommand::Matrix(mode.as_bytes()[0])
+        }
         ("trial", Some("on")) => BenchCommand::Trial(true),
         ("trial", Some("off")) => BenchCommand::Trial(false),
         ("press", Some("off")) => BenchCommand::Press {

@@ -107,9 +107,15 @@ pub trait CaptivePortalHal {
 
 pub trait DeviceClient {
     /// At most one request is in flight. The persistent ring remains the queue.
-    fn background_scans(&self) -> bool { false }
-    fn start_scan(&mut self, _record: &RingScanRecord, _boot: &str, _age: u32) -> bool { false }
-    fn poll_scan(&mut self) -> Option<(HttpCallResult, ParsedDeviceScanResponse)> { None }
+    fn background_scans(&self) -> bool {
+        false
+    }
+    fn start_scan(&mut self, _record: &RingScanRecord, _boot: &str, _age: u32) -> bool {
+        false
+    }
+    fn poll_scan(&mut self) -> Option<(HttpCallResult, ParsedDeviceScanResponse)> {
+        None
+    }
 
     fn set_server_url(&mut self, url: &str);
     fn set_device_token(&mut self, token: &str);

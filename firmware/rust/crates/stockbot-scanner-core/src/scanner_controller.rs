@@ -455,7 +455,10 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
     }
 
     fn device_may_send_flush_traffic(&self, now_ms: u64) -> bool {
-        if self.storage_recovery_failed || self.config.device_token.is_empty() || now_ms < self.storage_retry_after_ms {
+        if self.storage_recovery_failed
+            || self.config.device_token.is_empty()
+            || now_ms < self.storage_retry_after_ms
+        {
             return false;
         }
         may_send(&self.retry_state, Op::Flush, now_ms)
@@ -907,7 +910,9 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
     /// still in front of the reader when the answer's cue plays.
     pub fn settle_screen_timer(&mut self, now_ms: u64) {
         if let Some((deadline, duration_ms)) = self.unsettled_hold.take() {
-            if !self.client.background_scans() { self.cooldown.last_accept_ms = now_ms; }
+            if !self.client.background_scans() {
+                self.cooldown.last_accept_ms = now_ms;
+            }
             if self.transient_until_ms == deadline {
                 self.transient_until_ms = now_ms + duration_ms;
             }
@@ -1104,7 +1109,8 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
                 && !self.radio_disabled
                 && self.device_may_send_flush_traffic(now_ms)
             {
-                self.upload_progress_at = Some(now_ms.saturating_add(self.upload_progress_delay_ms));
+                self.upload_progress_at =
+                    Some(now_ms.saturating_add(self.upload_progress_delay_ms));
             } else {
                 self.render(now_ms);
             }
@@ -1505,7 +1511,9 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
                 last_scan: self.last_scan.clone(),
                 ..Default::default()
             };
-            if cue { self.play(build_display_model(&preview).audio); }
+            if cue {
+                self.play(build_display_model(&preview).audio);
+            }
         } else {
             self.ui_screen = UiScreen::S3ScanResult;
             let preview = DisplayModelInput {
@@ -1515,7 +1523,9 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
                 ..Default::default()
             };
             let bands = build_display_model(&preview);
-            if cue { self.play(bands.audio); }
+            if cue {
+                self.play(bands.audio);
+            }
             self.feedback
                 .flash_led_for_scan(self.state.active_direction == Direction::StockIn);
         }
@@ -1523,18 +1533,27 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
 
     fn drive_upload(&mut self, now_ms: u64) {
         if let Some(id) = self.uploading.as_ref() {
-            let Some((http, answer)) = self.client.poll_scan() else { return };
+            let Some((http, answer)) = self.client.poll_scan() else {
+                return;
+            };
             let latest = self.latest_capture.as_ref() == Some(id);
             let id = self.uploading.take().unwrap();
             if http.http_status == 401 {
                 self.handle_device_auth_401(&http.body, now_ms, Op::Flush);
                 return;
             }
-            if !http.transport_ok || !(200..300).contains(&http.http_status)
-                || answer.id != id || !scan_delivery_status_should_ack(&answer.status)
+            if !http.transport_ok
+                || !(200..300).contains(&http.http_status)
+                || answer.id != id
+                || !scan_delivery_status_should_ack(&answer.status)
             {
                 let out = Self::outcome_from_http(&http);
-                self.apply_retry_outcome(Op::Flush, out, Self::retry_after_for_outcome(out, &http), now_ms);
+                self.apply_retry_outcome(
+                    Op::Flush,
+                    out,
+                    Self::retry_after_for_outcome(out, &http),
+                    now_ms,
+                );
                 self.storage_retry_after_ms = now_ms.saturating_add(1000);
                 self.render(now_ms);
                 return;
@@ -1556,12 +1575,19 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
                 }
             }
         }
-        if !self.wifi.is_connected() || self.radio_disabled || self.state.operational != OperationalState::Paired
-            || self.ring.count() == 0 || !self.device_may_send_flush_traffic(now_ms) {
+        if !self.wifi.is_connected()
+            || self.radio_disabled
+            || self.state.operational != OperationalState::Paired
+            || self.ring.count() == 0
+            || !self.device_may_send_flush_traffic(now_ms)
+        {
             return;
         }
         let record = self.ring.peek_batch(1)[0];
-        if self.client.start_scan(&record, &self.boot_id, ring_scan_age_ms(&record, now_ms)) {
+        if self
+            .client
+            .start_scan(&record, &self.boot_id, ring_scan_age_ms(&record, now_ms))
+        {
             self.uploading = Some(c_str_from_fixed(&record.client_scan_id));
             if self.upload_progress_at.is_none() {
                 self.render(now_ms);
@@ -1634,7 +1660,9 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
     }
 
     fn maybe_heartbeat(&mut self, now_ms: u64) {
-        if self.radio_disabled || self.uploading.is_some() { return; }
+        if self.radio_disabled || self.uploading.is_some() {
+            return;
+        }
         if self.state.operational != OperationalState::Paired || self.config.device_token.is_empty()
         {
             return;
@@ -1813,13 +1841,18 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
 
         // Both sides of the flush, so a queue that empties at once still shows what it held.
         self.trace_waiting();
-        if self.client.background_scans() { self.drive_upload(now_ms); } else { self.flush_offline_batch(now_ms); }
+        if self.client.background_scans() {
+            self.drive_upload(now_ms);
+        } else {
+            self.flush_offline_batch(now_ms);
+        }
         self.trace_waiting();
         // Poll first so a result already available at the deadline wins. If submission
         // failed or the link disappeared, show the waiting scan immediately.
-        if self.upload_progress_at.is_some_and(|at| {
-            now_ms >= at || self.uploading.is_none() || !self.wifi.is_connected()
-        }) {
+        if self
+            .upload_progress_at
+            .is_some_and(|at| now_ms >= at || self.uploading.is_none() || !self.wifi.is_connected())
+        {
             self.render(now_ms);
         }
         self.maybe_heartbeat(now_ms);

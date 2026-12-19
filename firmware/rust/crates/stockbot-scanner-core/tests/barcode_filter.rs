@@ -243,13 +243,22 @@ fn duplicate_cooldown_uint64_wrap_accepted_after_millis_carry() {
 #[test]
 fn stationary_u173_replay_and_distinct_products() {
     let mut state = DuplicateCooldownState::default();
-    let mut seen = |code, t, manual| accept_with_duplicate_cooldown(
-        &mut state, code, Direction::StockOut, t, manual);
+    let mut seen = |code, t, manual| {
+        accept_with_duplicate_cooldown(&mut state, code, Direction::StockOut, t, manual)
+    };
     // Contiguous stationary segment from boot 799. No optical presence bit is available.
-    let times = [10061,10843,11593,12142,12966,13760,14579,15401,16189,16966,
-        17566,18653,19407,20184,21090,21638,22394,22979,23572,24133,24680,
-        25273,25829,26965,27751,28572,29664,30571,31163,31709,32264,33086];
-    assert_eq!(times.into_iter().filter(|t| seen("4011", *t, false)).count(), 1);
+    let times = [
+        10061, 10843, 11593, 12142, 12966, 13760, 14579, 15401, 16189, 16966, 17566, 18653, 19407,
+        20184, 21090, 21638, 22394, 22979, 23572, 24133, 24680, 25273, 25829, 26965, 27751, 28572,
+        29664, 30571, 31163, 31709, 32264, 33086,
+    ];
+    assert_eq!(
+        times
+            .into_iter()
+            .filter(|t| seen("4011", *t, false))
+            .count(),
+        1
+    );
     assert!(seen("4012", 34086, false));
     assert!(seen("4011", 35086, false));
     assert!(!seen("4011", 36086, false));

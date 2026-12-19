@@ -31,7 +31,9 @@ impl ReaderSupply {
     /// while a request is in flight: the surge when the reader starts browns the stick out if it
     /// lands on a transmit burst (exp. 017).
     pub fn pending(&mut self, now_ms: u64, wanted: bool, radio_busy: bool) -> Option<bool> {
-        if self.level.is_none() { return Some(false); }
+        if self.level.is_none() {
+            return Some(false);
+        }
         if wanted {
             self.idle_since_ms = None;
             return (self.level != Some(true) && !radio_busy).then_some(true);

@@ -75,7 +75,9 @@ impl I2cBus for FakeBus {
         assert_eq!(addr, M5PM1_ADDR);
         self.gate()?;
         assert_eq!(bytes.len(), 2, "single register writes only");
-        if !self.ignore_write { self.regs[bytes[0] as usize] = bytes[1]; }
+        if !self.ignore_write {
+            self.regs[bytes[0] as usize] = bytes[1];
+        }
         self.writes.push((bytes[0], bytes[1]));
         Ok(())
     }

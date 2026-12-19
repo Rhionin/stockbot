@@ -168,12 +168,20 @@ fn a_delayed_response_does_not_block_capture_or_ack_a_later_scan() {
     }
     for i in 0..3 {
         let id = client.borrow().send_order[i].clone();
-        client.borrow_mut().completed = Some((ok(""), ParsedDeviceScanResponse {
-            id, status: "created".into(), known: true, ..Default::default()
-        }));
+        client.borrow_mut().completed = Some((
+            ok(""),
+            ParsedDeviceScanResponse {
+                id,
+                status: "created".into(),
+                known: true,
+                ..Default::default()
+            },
+        ));
         controller.tick(23_000 + 100 * i as u64);
         assert_eq!(controller.ring_count(), 2 - i);
-        if i < 2 { assert_eq!(controller.ui_screen(), UiScreen::S5OfflineBuffered); }
+        if i < 2 {
+            assert_eq!(controller.ui_screen(), UiScreen::S5OfflineBuffered);
+        }
     }
     assert_eq!(controller.ui_screen(), UiScreen::S3ScanResult);
     assert_eq!(client.borrow().send_order.len(), 3);
@@ -190,16 +198,26 @@ fn reconnect_retries_the_persisted_id_after_an_unrelated_reply() {
     wifi.borrow_mut().connected = true;
     controller.tick(2000);
     let id = client.borrow().send_order[0].clone();
-    client.borrow_mut().completed = Some((ok(""), ParsedDeviceScanResponse {
-        id: "wrong".into(), status: "created".into(), ..Default::default()
-    }));
+    client.borrow_mut().completed = Some((
+        ok(""),
+        ParsedDeviceScanResponse {
+            id: "wrong".into(),
+            status: "created".into(),
+            ..Default::default()
+        },
+    ));
     controller.tick(2100);
     assert_eq!(controller.ring_count(), 1);
     controller.tick(12_000);
     assert_eq!(client.borrow().send_order, vec![id.clone(), id.clone()]);
-    client.borrow_mut().completed = Some((ok(""), ParsedDeviceScanResponse {
-        id, status: "duplicate".into(), ..Default::default()
-    }));
+    client.borrow_mut().completed = Some((
+        ok(""),
+        ParsedDeviceScanResponse {
+            id,
+            status: "duplicate".into(),
+            ..Default::default()
+        },
+    ));
     controller.tick(12_100);
     assert_eq!(controller.ring_count(), 0);
 }
@@ -215,9 +233,15 @@ fn fast_upload_draws_only_the_result_even_at_the_progress_deadline() {
     c.tick(2349);
     assert_eq!(draws.get(), initial);
     let id = client.borrow().send_order[0].clone();
-    client.borrow_mut().completed = Some((ok(""), ParsedDeviceScanResponse {
-        id, status: "created".into(), known: true, ..Default::default()
-    }));
+    client.borrow_mut().completed = Some((
+        ok(""),
+        ParsedDeviceScanResponse {
+            id,
+            status: "created".into(),
+            known: true,
+            ..Default::default()
+        },
+    ));
     c.tick(2350);
     assert_eq!(draws.get(), initial + 1);
     assert_eq!(c.ui_screen(), UiScreen::S3ScanResult);
@@ -239,9 +263,15 @@ fn slow_upload_draws_progress_once_then_draws_the_result() {
     assert_eq!(draws.get(), initial + 1);
     assert_eq!(c.ui_screen(), UiScreen::S5OfflineBuffered);
     let id = client.borrow().send_order[0].clone();
-    client.borrow_mut().completed = Some((ok(""), ParsedDeviceScanResponse {
-        id, status: "created".into(), known: true, ..Default::default()
-    }));
+    client.borrow_mut().completed = Some((
+        ok(""),
+        ParsedDeviceScanResponse {
+            id,
+            status: "created".into(),
+            known: true,
+            ..Default::default()
+        },
+    ));
     c.tick(3000);
     assert_eq!(draws.get(), initial + 2);
     assert_eq!(c.ui_screen(), UiScreen::S3ScanResult);
