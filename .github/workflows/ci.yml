@@ -38,6 +38,13 @@ permissions:
   contents: read
   packages: write
 
+# A new push to a pull request replaces its unfinished run. Release (called from
+# release.yml on a master push) and manual runs get a group of their own run id,
+# so nothing ever cancels them.
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   # Decides which jobs a pull request can affect (scripts/ci_areas.py). Every
   # other event, release validation included, turns every area on. A gated
@@ -45,6 +52,7 @@ jobs:
   changes:
     name: Changed areas
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       go: ${{ steps.areas.outputs.go }}
       frontend: ${{ steps.areas.outputs.frontend }}
@@ -53,6 +61,7 @@ jobs:
       docker: ${{ steps.areas.outputs.docker }}
       watch_worker: ${{ steps.areas.outputs.watch_worker }}
       firmware: ${{ steps.areas.outputs.firmware }}
+      infra: ${{ steps.areas.outputs.infra }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -81,11 +90,19 @@ jobs:
     if: needs.changes.outputs.firmware == 'true'
     uses: ./.github/workflows/firmware-rust.yml
 
-  go:
-    name: Go tests and coverage
+  # The race tests split across runners by measured package time
+  # (scripts/go_shards.py). Each shard still measures coverage of every
+  # package; the go job below merges the profiles and checks the threshold.
+  go-shard:
+    name: Go tests (shard ${{ matrix.shard }})
     needs: changes
     if: needs.changes.outputs.go == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1/3, 2/3, 3/3]
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -96,15 +113,80 @@ jobs:
           go-version-file: go.mod
           cache: true
 
+      - name: Every package lands in exactly one shard
+        run: go list ./... | grep -v '/node_modules/' | python3 scripts/go_shards.py --check 3
+
+      - name: Run this shard's Go tests with coverage
+        env:
+          STOCKBOT_GO_SHARD: ${{ matrix.shard }}
+        run: ./scripts/test-coverage.sh
+
+      - name: Keep the coverage profile for the merge
+        uses: actions/upload-artifact@v7
+        with:
+          name: go-coverage-${{ strategy.job-index }}
+          path: coverage.out
+          if-no-files-found: error
+          retention-days: 1
+
+  # The required check. It passes when every shard passed and merged coverage
+  # meets the threshold, or when the pull request cannot affect Go.
+  go:
+    name: Go tests and coverage
+    needs: [changes, go-shard]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Every shard passed, or Go was not affected
+        id: shards
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          SHARDS: ${{ needs.go-shard.result }}
+        run: |
+          if [ "$CHANGES" != success ]; then
+            echo "Changed areas job: ${CHANGES}"
+            exit 1
+          fi
+          case "$SHARDS" in
+            success) echo "ran=true" >>"$GITHUB_OUTPUT" ;;
+            skipped) echo "Go shards: skipped" ;;
+            *) echo "Go shards: ${SHARDS}"; exit 1 ;;
+          esac
+
+      - name: Checkout code
+        if: steps.shards.outputs.ran == 'true'
+        uses: actions/checkout@v7
+
+      - name: Set up Go
+        if: steps.shards.outputs.ran == 'true'
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Fetch every shard's coverage profile
+        if: steps.shards.outputs.ran == 'true'
+        uses: actions/download-artifact@v8
+        with:
+          pattern: go-coverage-*
+          path: coverage-parts
+
       - name: Install bc (required by coverage script)
+        if: steps.shards.outputs.ran == 'true'
         run: sudo apt-get update && sudo apt-get install -y bc
 
-      - name: Run Go tests with coverage
+      - name: Check merged coverage
+        if: steps.shards.outputs.ran == 'true'
+        env:
+          STOCKBOT_COVERAGE_SKIP_GO_TEST: "1"
+          STOCKBOT_COVERAGE_PARTS: coverage-parts
         run: ./scripts/test-coverage.sh
 
   go-build-linux:
     name: Go build on ubuntu-latest
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -127,6 +209,7 @@ jobs:
       github.event_name != 'pull_request' &&
       (inputs.go_cross_platform == true || inputs.go_cross_platform == 'true')
     runs-on: macos-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -146,6 +229,7 @@ jobs:
       github.event_name != 'pull_request' &&
       (inputs.go_cross_platform == true || inputs.go_cross_platform == 'true')
     runs-on: windows-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -163,6 +247,7 @@ jobs:
     name: Shell lint and contracts
     needs: changes
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     env:
       DEPLOY_TESTS: ${{ needs.changes.outputs.deploy_tests }}
     steps:
@@ -211,6 +296,14 @@ jobs:
           python3 scripts/check_workflow_path_filters.py
           python3 scripts/check_workflow_path_filters_test.py
           python3 scripts/ci_areas_test.py
+          python3 scripts/foreman_janitor_test.py
+          python3 scripts/fly_workflows_test.py
+          python3 scripts/ci_concurrency_test.py
+          python3 scripts/validate_e2e_image.py
+          python3 scripts/validate_e2e_image_test.py
+          python3 scripts/validate_registry_mirror.py
+          python3 scripts/validate_registry_mirror_test.py
+          python3 scripts/go_shards_test.py
 
       - name: Browser setup recovery contract
         run: python3 scripts/ci_browser_setup_test.py
@@ -225,6 +318,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.deploy_tests == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -251,6 +345,7 @@ jobs:
     needs: [changes, shell, deploy-tests]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Lint passed and deploy tests passed or were not affected
         env:
@@ -270,6 +365,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: frontend
@@ -310,12 +406,23 @@ jobs:
     needs: changes
     if: needs.changes.outputs.e2e == 'true'
     runs-on: ubuntu-latest
+    # A 3-7 minute shard; nothing is installed at run time.
+    timeout-minutes: 20
+    # Chromium, its system libraries and Poppler come from this image, so the
+    # job downloads no OS packages. Bump procedure: docs/ci-e2e-image.md.
+    container:
+      image: ghcr.io/rhionin/stockbot-e2e@sha256:e6788f050117d17e7a3da4bba085130ec55b08e122e8b4f7b3c2e8f19c987cf0
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+      options: --ipc=host
     strategy:
       fail-fast: false
       matrix:
         shard: [ordered, 1/3, 2/3, 3/3]
     defaults:
       run:
+        shell: bash
         working-directory: frontend
     steps:
       - name: Checkout code
@@ -337,26 +444,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Install Poppler (pdftoppm for print ruler e2e)
-        run: bash ../scripts/ci-browser-setup.sh poppler
-
-      - name: Cache Playwright browsers
-        id: playwright-cache
-        uses: actions/cache@v6
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}
-
-      - name: Install Playwright browsers
-        if: steps.playwright-cache.outputs.cache-hit != 'true'
-        run: bash ../scripts/ci-browser-setup.sh chromium
-
-      - name: Install Playwright browser system dependencies
-        if: steps.playwright-cache.outputs.cache-hit == 'true'
-        run: bash ../scripts/ci-browser-setup.sh chromium-deps
-
       - name: Build server binary
-        run: go build -o ../bin/stockbot-server ../cmd/server
+        # The checkout belongs to another user inside the container, so git cannot stamp it.
+        run: go build -buildvcs=false -o ../bin/stockbot-server ../cmd/server
 
       # One worker, this order. These specs share the suite database, and the
       # full run can hide a leak when another spec resets state between them.
@@ -392,6 +482,7 @@ jobs:
     needs: [changes, e2e-shard]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Every shard passed, or e2e was not affected
         env:
@@ -414,6 +505,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.go == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       TZ: America/Denver
     steps:
@@ -436,6 +528,18 @@ jobs:
       needs.changes.outputs.frontend == 'true' ||
       needs.changes.outputs.e2e == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 25
+    # Chromium, its system libraries and Poppler come from this image, so the
+    # job downloads no OS packages. Bump procedure: docs/ci-e2e-image.md.
+    container:
+      image: ghcr.io/rhionin/stockbot-e2e@sha256:e6788f050117d17e7a3da4bba085130ec55b08e122e8b4f7b3c2e8f19c987cf0
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+      options: --ipc=host
+    defaults:
+      run:
+        shell: bash
     env:
       TZ: America/Denver
       FRONTEND_AREA: ${{ needs.changes.outputs.frontend }}
@@ -467,28 +571,11 @@ jobs:
         working-directory: frontend
         run: npx vitest --run --reporter=dot
 
-      - name: Cache Playwright browsers
-        if: env.E2E_AREA == 'true'
-        id: playwright-cache
-        uses: actions/cache@v6
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}
-
-      - name: Install Playwright browsers
-        if: env.E2E_AREA == 'true' && steps.playwright-cache.outputs.cache-hit != 'true'
-        working-directory: frontend
-        run: bash ../scripts/ci-browser-setup.sh chromium
-
-      - name: Install Playwright browser system dependencies
-        if: env.E2E_AREA == 'true' && steps.playwright-cache.outputs.cache-hit == 'true'
-        working-directory: frontend
-        run: bash ../scripts/ci-browser-setup.sh chromium-deps
-
       - name: Build server binary
         if: env.E2E_AREA == 'true'
         working-directory: frontend
-        run: go build -o ../bin/stockbot-server ../cmd/server
+        # The checkout belongs to another user inside the container, so git cannot stamp it.
+        run: go build -buildvcs=false -o ../bin/stockbot-server ../cmd/server
 
       - name: Run shopping-list e2e
         if: env.E2E_AREA == 'true'
@@ -508,6 +595,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.watch_worker == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: deploy/watch-worker
@@ -535,6 +623,7 @@ jobs:
     name: Build and push container image
     needs: changes
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     # Pull requests verify the multi-arch Dockerfile without waiting for e2e.
     if: >-
       inputs.publish_image != 'skip' && github.event_name == 'pull_request' &&
@@ -549,6 +638,14 @@ jobs:
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
+        with:
+          # Docker Hub rate-limits CI (429s failed a release on 2026-12-16).
+          # Pull BuildKit and Docker Hub base images through Google's mirror;
+          # a mirror miss falls back to docker.io.
+          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
+          buildkitd-config-inline: |
+            [registry."docker.io"]
+              mirrors = ["mirror.gcr.io"]
 
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v4
@@ -615,12 +712,17 @@ jobs:
   docker-publish:
     name: Publish container image
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     needs: [go, frontend, shell, deploy-tests, e2e, denver, denver-go, watch-worker, firmware]
     # Release calls this workflow on master after tests pass. Pull requests use
     # the docker job above so the image build does not wait on e2e.
     # Inside workflow_call, github.event_name is the caller's trigger (push from
     # release.yml), not the string workflow_call.
     if: inputs.publish_image != 'skip' && github.event_name == 'push'
+    # "true" only when this commit is still the tip of master and :latest moved
+    # to it; the Fly deploy job below reads it.
+    outputs:
+      publish: ${{ steps.moving.outputs.publish }}
     concurrency:
       group: ${{ github.ref == 'refs/heads/master' && 'deploy-master' || format('image-{0}', github.run_id) }}
       cancel-in-progress: false
@@ -631,6 +733,14 @@ jobs:
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
+        with:
+          # Docker Hub rate-limits CI (429s failed a release on 2026-12-16).
+          # Pull BuildKit and Docker Hub base images through Google's mirror;
+          # a mirror miss falls back to docker.io.
+          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
+          buildkitd-config-inline: |
+            [registry."docker.io"]
+              mirrors = ["mirror.gcr.io"]
 
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v4
@@ -662,7 +772,8 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: .
-          platforms: linux/arm64
+          # amd64 for Fly.io machines, arm64 for the Pi; one manifest list per tag.
+          platforms: linux/amd64,linux/arm64
           push: true
           provenance: false
           cache-from: type=gha,scope=pantry
@@ -720,3 +831,61 @@ jobs:
             echo "Deploy hook failed for https://stockbot.rhionin.com and https://pantry.rhionin.com."
             exit 1
           fi
+
+  # Fly.io deploy, beside the Pi hook above until the Pi is retired. Inert until
+  # the repo variable FLY_DEPLOY_ENABLED is "true" (set it at cutover). Runs
+  # only for a push to master of this repo, when this commit is still the tip
+  # and its image is published: never for a pull request or a fork. The token
+  # reaches only the deploy step. Rollback: fly-rollback.yml.
+  fly-deploy:
+    name: Deploy to Fly.io
+    needs: docker-publish
+    if: >-
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/master' &&
+      github.repository == 'Rhionin/stockbot' &&
+      vars.FLY_DEPLOY_ENABLED == 'true' &&
+      needs.docker-publish.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    concurrency:
+      group: fly-deploy
+      cancel-in-progress: false
+      queue: max
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install flyctl
+        run: bash scripts/install-ci-tool.sh flyctl
+
+      - name: Deploy the image to Fly.io
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: bash scripts/fly-deploy.sh "$GITHUB_SHA"
+
+  # OpenTofu fmt, validate and the mocked-provider tests for infra/cloudflare.
+  # No credentials.
+  infra:
+    name: Infra checks (OpenTofu)
+    needs: changes
+    if: needs.changes.outputs.infra == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install OpenTofu
+        run: bash scripts/install-ci-tool.sh tofu
+
+      - name: Check infra/cloudflare
+        run: bash scripts/infra-check.sh

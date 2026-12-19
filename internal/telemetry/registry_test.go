@@ -435,3 +435,17 @@ func TestPageLoadSummary_CapsSlowRouteList(t *testing.T) {
 		t.Fatalf("slowest = %q", snap.PageLoad.SlowestClientAPI[0].Route)
 	}
 }
+
+func TestSlowRequestProblemCarriesFirstByteTime(t *testing.T) {
+	reg := NewRegistry()
+	reg.ObserveHTTPFirstByte("GET /api/inventory", 200, 1500*time.Millisecond, 40*time.Millisecond)
+	reg.ObserveHTTPFirstByte("GET /api/fast", 200, 10*time.Millisecond, 5*time.Millisecond)
+
+	problems := reg.Snapshot().HTTP.RecentProblems
+	if len(problems) != 1 {
+		t.Fatalf("recent problems = %d, want only the slow request", len(problems))
+	}
+	if problems[0].FirstByteMs != 40 || problems[0].DurationMs != 1500 {
+		t.Fatalf("problem = %+v, want first byte 40 ms of 1500 ms", problems[0])
+	}
+}

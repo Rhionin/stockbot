@@ -66,11 +66,17 @@ func appliedMigrations(t *testing.T, db *sql.DB) []string {
 
 func TestMigratedCopyMatchesAFullMigration(t *testing.T) {
 	copied := openEmptyMemory(t)
+	if !canLoadMigratedCopy(copied, "") {
+		t.Fatal("a fresh in-memory database would be migrated by replay, not from the shared copy")
+	}
 	if err := RunMigrations(copied); err != nil {
 		t.Fatal(err)
 	}
-	if migratedCopy.data == nil {
-		t.Fatal("a fresh in-memory database was migrated by replay, not from the shared copy")
+	migratedCopy.mu.Lock()
+	built := migratedCopy.data != nil
+	migratedCopy.mu.Unlock()
+	if !built {
+		t.Fatal("RunMigrations did not use the shared copy")
 	}
 
 	replayed := openEmptyMemory(t)
@@ -179,5 +185,24 @@ func TestMigratedCopyIsNotUsedForAFileDatabase(t *testing.T) {
 	t.Cleanup(func() { reopened.Close() })
 	if _, err := reopened.Exec(`SELECT 1 FROM households LIMIT 1`); err != nil {
 		t.Fatalf("the migrated schema did not reach the file: %v", err)
+	}
+}
+
+func TestMigrationTestCleanupsLeaveTheSharedCopyUsable(t *testing.T) {
+	cleanups := map[string]func(*testing.T, *sql.DB){
+		"030": cleanupMigration030TestArtifacts,
+		"031": cleanupMigration031TestArtifacts,
+	}
+	for name, cleanup := range cleanups {
+		t.Run(name, func(t *testing.T) {
+			db := openEmptyMemory(t)
+			orig := prepareMigrationSQL
+			t.Cleanup(func() { prepareMigrationSQL = orig })
+			prepareMigrationSQL = func(_ string, sqlText string) string { return sqlText }
+			cleanup(t, db)
+			if !canLoadMigratedCopy(db, "") {
+				t.Fatal("the cleanup left a migration hook swapped, so later tests replay every migration")
+			}
+		})
 	}
 }

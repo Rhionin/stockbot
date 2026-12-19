@@ -22,7 +22,8 @@ type ShoppingListSendResultsHandler struct {
 	Credentials *appcred.Vault
 }
 
-type shoppingListSendResultEntry struct {
+// ShoppingListSendResultRow is one line of GET /api/shopping-list/send-results.
+type ShoppingListSendResultRow struct {
 	ItemID      string            `json:"itemId"`
 	EntryID     *string           `json:"entryId"`
 	ProviderID  string            `json:"providerId"`
@@ -33,8 +34,8 @@ type shoppingListSendResultEntry struct {
 }
 
 type shoppingListSendResultsResponse struct {
-	RetentionDays int                           `json:"retentionDays"`
-	Results       []shoppingListSendResultEntry `json:"results"`
+	RetentionDays int                         `json:"retentionDays"`
+	Results       []ShoppingListSendResultRow `json:"results"`
 }
 
 func (h *ShoppingListSendResultsHandler) Handle(req Request[struct{}, struct{}]) (*shoppingListSendResultsResponse, error) {
@@ -58,7 +59,7 @@ func (h *ShoppingListSendResultsHandler) Handle(req Request[struct{}, struct{}])
 
 	resp := &shoppingListSendResultsResponse{
 		RetentionDays: int(cart.SendResultRetention / (24 * time.Hour)),
-		Results:       []shoppingListSendResultEntry{},
+		Results:       []ShoppingListSendResultRow{},
 	}
 	if h.SendResults == nil || provider == "" {
 		return resp, nil
@@ -132,7 +133,7 @@ func parseSendResultsItemIDs(query url.Values) (map[string]struct{}, error) {
 	return seen, nil
 }
 
-func buildSendResultEntries(rows map[string]cart.StoredSendResult, itemFilter map[string]struct{}) []shoppingListSendResultEntry {
+func buildSendResultEntries(rows map[string]cart.StoredSendResult, itemFilter map[string]struct{}) []ShoppingListSendResultRow {
 	keys := make([]string, 0, len(rows))
 	for itemID := range rows {
 		if itemFilter != nil {
@@ -151,10 +152,10 @@ func buildSendResultEntries(rows map[string]cart.StoredSendResult, itemFilter ma
 		return keys[i] < keys[j]
 	})
 
-	out := make([]shoppingListSendResultEntry, 0, len(keys))
+	out := make([]ShoppingListSendResultRow, 0, len(keys))
 	for _, itemID := range keys {
 		row := rows[itemID]
-		entry := shoppingListSendResultEntry{
+		entry := ShoppingListSendResultRow{
 			ItemID:      itemID,
 			ProviderID:  row.ProviderID,
 			Status:      row.Status,

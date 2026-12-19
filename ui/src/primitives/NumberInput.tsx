@@ -84,7 +84,9 @@ export function NumberInput({
   const controlled = value !== undefined;
   const [text, setText] = useState(() => toText(controlled ? value : defaultValue));
   const textRef = useRef(text);
-  textRef.current = text;
+  useEffect(() => {
+    textRef.current = text;
+  }, [text]);
 
   // A new value from the caller (a reset, a server reply) replaces the text,
   // unless it is what the text already says.

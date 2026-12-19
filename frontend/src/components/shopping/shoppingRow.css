@@ -1,0 +1,112 @@
+.shopping-row {
+  box-sizing: border-box;
+  min-height: 64px; /* grows only while the zero-for-trip nudge shows */
+  padding-block: 0;
+  display: flex;
+  align-items: center;
+}
+
+.shopping-row__main {
+  display: flex;
+  align-items: center;
+  gap: var(--stock-spacing-xs);
+  width: 100%;
+  min-width: 0;
+}
+
+.shopping-row__text {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.shopping-row__text > * {
+  white-space: nowrap !important; /* the Text primitive sets inline white-space: normal */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  margin: 0;
+}
+
+[data-ui~='shopping-row-meta'] {
+  display: flex !important; /* the Text primitive sets inline display: block */
+  align-items: center;
+  gap: 0;
+}
+
+.shopping-row__stat,
+.shopping-row__sep {
+  flex: 0 0 auto;
+  white-space: pre;
+}
+
+.shopping-row__group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.shopping-row__group-icon {
+  flex: none;
+}
+
+.shopping-row__group-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-ui~='shopping-row-sale'] {
+  flex: none;
+  margin-inline-start: var(--stock-spacing-xs);
+}
+
+.shopping-row [data-ui~='zero-for-trip-inline-confirm'][aria-hidden='true'],
+.shopping-not-on-list-row [data-ui~='zero-for-trip-inline-confirm'] {
+  display: none !important; /* the Text primitive sets inline display: block; skipped rows already say it in their meta line */
+}
+
+.shopping-row__error {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--stock-color-red-text);
+}
+
+.shopping-not-on-list-row .shopping-row__main {
+  padding-inline-end: calc(36px + var(--stock-spacing-xs)); /* the room the actions menu takes in the other rows, so the steppers line up */
+}
+
+.shopping-row {
+  container-type: inline-size; /* the thumbnail follows the row's own width, which is the list column's */
+}
+
+.shopping-row__thumb {
+  display: none;
+  flex: none;
+  width: 48px;
+  height: 48px;
+}
+
+@container (min-width: 480px) {
+  .shopping-row__thumb {
+    display: block;
+  }
+}
+
+.shopping-row__thumb .shelf-photo {
+  width: 48px;
+  height: 48px;
+}
+
+.shopping-row__thumb .shelf-photo img,
+.shopping-row__thumb .shelf-photo-fallback {
+  border-radius: 8px;
+  object-fit: cover;
+}

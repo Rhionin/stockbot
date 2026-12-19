@@ -149,7 +149,7 @@ func inject030FailAfter(t *testing.T, marker string) {
 
 func cleanupMigration030TestArtifacts(t *testing.T, conn *sql.DB) {
 	t.Helper()
-	prepareMigrationSQL = func(_ string, sqlText string) string { return sqlText }
+	prepareMigrationSQL = defaultPrepareMigrationSQL
 	if _, err := conn.Exec(`DROP TRIGGER IF EXISTS migration030_block_version_insert`); err != nil {
 		t.Fatal(err)
 	}

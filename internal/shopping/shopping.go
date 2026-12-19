@@ -24,17 +24,17 @@ var ErrItemNotFound = errors.New("shopping list item not found")
 
 // GroupChoice is one member a shopper can buy for a group line this trip.
 type GroupChoice struct {
-	ItemID         string
-	ProductID      string
-	Name           string
-	ImageURL       string
-	Brand          string
-	NetAmount      *float64
-	NetUnit        string
-	PackCount      *int
-	OnHand         int
-	LastStockedAt  *time.Time
-	Barcodes       []string
+	ItemID        string
+	ProductID     string
+	Name          string
+	ImageURL      string
+	Brand         string
+	NetAmount     *float64
+	NetUnit       string
+	PackCount     *int
+	OnHand        int
+	LastStockedAt *time.Time
+	Barcodes      []string
 }
 
 // ShoppingListItem represents a single entry on a user's shopping list.
@@ -82,7 +82,7 @@ func (s *Store) hasRunStoreColumn(ctx context.Context) bool {
 	}
 	s.runStoreOnce.Do(func() {
 		var name string
-		err := s.db.QueryRowContext(ctx, `
+		err := s.reader().QueryRowContext(ctx, `
 			SELECT name FROM pragma_table_info('shopping_list_items') WHERE name = 'run_store_id'`).Scan(&name)
 		s.runStoreColumn = err == nil
 	})
@@ -100,22 +100,46 @@ type TripBoundaryFn func(ctx context.Context, scope tenant.Scope, tripSeq int, t
 // Store provides data access for shopping list items.
 type Store struct {
 	db             *sql.DB
+	read           *sql.DB
 	hints          listHinter
 	tripBoundary   TripBoundaryFn
+	trips          *trip.Maintainer
 	runStoreOnce   sync.Once
 	runStoreColumn bool
 }
 
-// SetTripBoundary wires trip-advance list_line_changes from read-time plan (W3).
+// SetTripBoundary wires trip-advance list_line_changes from read-time plan (list replan).
 func (s *Store) SetTripBoundary(fn TripBoundaryFn) {
 	if s != nil {
 		s.tripBoundary = fn
 	}
 }
 
+// SetTrips supplies the trip hooks that skip maintenance and new carts run.
+func (s *Store) SetTrips(m *trip.Maintainer) {
+	if s != nil {
+		s.trips = m
+	}
+}
+
 // NewStore creates a new Store with the given database connection.
 func NewStore(db *sql.DB) *Store {
 	return &Store{db: db}
+}
+
+// WithReader sends the list's read-only queries to the WAL read pool.
+func (s *Store) WithReader(read *sql.DB) *Store {
+	if read != s.db {
+		s.read = read
+	}
+	return s
+}
+
+func (s *Store) reader() *sql.DB {
+	if s.read != nil {
+		return s.read
+	}
+	return s.db
 }
 
 // SetHints publishes a list hint after a shopping-list write commits.
@@ -193,7 +217,7 @@ func (s *Store) RemoveItem(ctx context.Context, scope tenant.Scope, id string) e
 		return fmt.Errorf("failed to remove shopping list item: %w", err)
 	}
 	defer tx.Rollback()
-	if err := trip.MaintainSkips(ctx, scope, tx, time.Now().UTC()); err != nil {
+	if err := s.trips.MaintainSkips(ctx, scope, tx, time.Now().UTC()); err != nil {
 		return fmt.Errorf("failed to remove shopping list item: %w", err)
 	}
 	// Removing an open auto line keeps it off this trip. Clearing a bought
@@ -278,7 +302,7 @@ func (s *Store) ListManualItems(ctx context.Context, scope tenant.Scope) ([]Shop
 		return nil, err
 	}
 	withRunStore := s.hasRunStoreColumn(ctx)
-	rows, err := s.db.QueryContext(ctx,
+	rows, err := s.reader().QueryContext(ctx,
 		s.shoppingListSelect(ctx)+`
 		 AND s.source = 'manual' AND s.purchased_at IS NULL
 		 ORDER BY s.created_at ASC`,
@@ -312,7 +336,7 @@ func (s *Store) ListPurchasedAuto(ctx context.Context, scope tenant.Scope) ([]Sh
 		return nil, err
 	}
 	withRunStore := s.hasRunStoreColumn(ctx)
-	rows, err := s.db.QueryContext(ctx,
+	rows, err := s.reader().QueryContext(ctx,
 		s.shoppingListSelect(ctx)+`
 		 AND s.source = 'auto' AND s.purchased_at IS NOT NULL
 		 ORDER BY s.created_at ASC`,
@@ -344,7 +368,7 @@ func (s *Store) ListUnpurchased(ctx context.Context, scope tenant.Scope) ([]Shop
 		return nil, err
 	}
 	withRunStore := s.hasRunStoreColumn(ctx)
-	rows, err := s.db.QueryContext(ctx,
+	rows, err := s.reader().QueryContext(ctx,
 		s.shoppingListSelect(ctx)+`
 		 AND s.purchased_at IS NULL
 		 ORDER BY s.created_at ASC`,
@@ -468,13 +492,13 @@ func nullStringPtr(n sql.NullString) *string {
 
 // Adjustment holds a shopping list entry adjustment for a provider.
 type Adjustment struct {
-	EntryID       string
-	ProviderID    string
-	Quantity      int // 0-999
-	CreatedAt     time.Time
-	ActorUserID   *string
-	SetAt         *time.Time
-	ExpiresTrip   *int
+	EntryID     string
+	ProviderID  string
+	Quantity    int // 0-999
+	CreatedAt   time.Time
+	ActorUserID *string
+	SetAt       *time.Time
+	ExpiresTrip *int
 }
 
 // SetAdjustment sets the adjustment quantity for one entry and provider.
@@ -533,7 +557,7 @@ func (s *Store) GetAdjustment(ctx context.Context, scope tenant.Scope, entryID, 
 	var actor sql.NullString
 	var setAt sql.NullString
 	var expires sql.NullInt64
-	err := s.db.QueryRowContext(ctx, `
+	err := s.reader().QueryRowContext(ctx, `
 		SELECT a.entry_id, a.provider_id, a.quantity, a.updated_at,
 		       a.actor_user_id, a.set_at, a.expires_trip
 		FROM shopping_list_entry_adjustments a
@@ -673,6 +697,32 @@ func (s *Store) ItemGroups(ctx context.Context, scope tenant.Scope) (map[string]
 	return out, nil
 }
 
+// groupMembersQuery lists every group member with its live count and last stock-in; its parameters are all the household id.
+var groupMembersQuery = `
+		SELECT m.group_id, i.id, p.id, ` + product.DisplayNameSQL("p") + `,
+		       p.image_url, ` + product.BrandSQL("p") + `,
+		       p.net_base_value, p.net_dimension, p.pack_count,
+		       (SELECT COUNT(*) FROM items i3
+		         CROSS JOIN item_instances ii ON ii.item_id = i3.id AND ii.household_id = i3.household_id
+		         WHERE i3.product_id = m.product_id AND i3.household_id = ? AND ii.household_id = ? AND ii.removed_at IS NULL),
+		       (SELECT MAX(s.at) FROM stock_in_events s WHERE s.product_id = m.product_id AND s.household_id = ?)
+		FROM product_group_members m
+		JOIN product_groups g ON g.id = m.group_id AND g.household_id = m.household_id
+		JOIN items i ON i.product_id = m.product_id AND i.household_id = m.household_id
+		JOIN products p ON p.id = m.product_id
+		WHERE m.household_id = ?
+		ORDER BY ` + product.DisplayNameSQL("p") + `, i.id`
+
+const groupMembersParams = 7
+
+func repeatHousehold(id string, n int) []any {
+	out := make([]any, n)
+	for i := range out {
+		out[i] = id
+	}
+	return out
+}
+
 func (s *Store) fillGroupMembers(ctx context.Context, scope tenant.Scope, items []ShoppingListItem) ([]ShoppingListItem, error) {
 	if err := scope.Require(); err != nil {
 		return nil, err
@@ -688,21 +738,7 @@ func (s *Store) fillGroupMembers(ctx context.Context, scope tenant.Scope, items 
 		return items, nil
 	}
 	household := scope.HouseholdID()
-	rows, err := s.db.QueryContext(ctx, `
-		SELECT m.group_id, i.id, p.id, `+product.DisplayNameSQL("p")+`,
-		       p.image_url, `+product.BrandSQL("p")+`,
-		       p.net_base_value, p.net_dimension, p.pack_count,
-		       (SELECT COUNT(*) FROM item_instances ii
-		         JOIN items i3 ON i3.id = ii.item_id AND i3.household_id = ii.household_id
-		         WHERE i3.product_id = m.product_id AND i3.household_id = ? AND ii.household_id = ? AND ii.removed_at IS NULL),
-		       (SELECT MAX(s.at) FROM stock_in_events s WHERE s.product_id = m.product_id AND s.household_id = ?)
-		FROM product_group_members m
-		JOIN product_groups g ON g.id = m.group_id AND g.household_id = m.household_id
-		JOIN items i ON i.product_id = m.product_id AND i.household_id = m.household_id
-		JOIN products p ON p.id = m.product_id
-		WHERE m.household_id = ?
-		ORDER BY `+product.DisplayNameSQL("p")+`, i.id`,
-		household, household, household, household, household, household, household)
+	rows, err := s.reader().QueryContext(ctx, groupMembersQuery, repeatHousehold(household, groupMembersParams)...)
 	if err != nil {
 		return nil, fmt.Errorf("could not read product groups: %w", err)
 	}

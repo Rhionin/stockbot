@@ -51,6 +51,20 @@ jobs:
         run: npm ci
       - name: Type-check the shell and the shared code it renders
         run: npm run typecheck
+      - name: Write the Firebase config
+        id: firebase
+        env:
+          GOOGLE_SERVICES_JSON_B64: ${{ secrets.ANDROID_GOOGLE_SERVICES_JSON_B64 }}
+        run: |
+          # Fork pull requests and local runs have no secret. The app still
+          # builds, without scan alerts to the phone.
+          if [ -z "${GOOGLE_SERVICES_JSON_B64}" ]; then
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "::add-mask::${GOOGLE_SERVICES_JSON_B64}"
+          printf '%s' "${GOOGLE_SERVICES_JSON_B64}" | base64 -d > google-services.json
+          echo "enabled=true" >> "$GITHUB_OUTPUT"
       - name: Generate the Android project
         run: npx expo prebuild --platform android --no-install
       - name: Build the release APK
@@ -61,7 +75,9 @@ jobs:
       - name: Name the APK and report its size
         run: |
           cp android/app/build/outputs/apk/release/*.apk stockbot.apk
-          echo "APK: $(stat -c %s stockbot.apk | numfmt --to=iec) (arm64-v8a, debug-signed, not minified)" | tee -a "$GITHUB_STEP_SUMMARY"
+          push="disabled (no Firebase config)"
+          if [ "${{ steps.firebase.outputs.enabled }}" = "true" ]; then push="enabled"; fi
+          echo "APK: $(stat -c %s stockbot.apk | numfmt --to=iec) (arm64-v8a, debug-signed, not minified), push alerts: ${push}" | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         with:
           name: stockbot-apk

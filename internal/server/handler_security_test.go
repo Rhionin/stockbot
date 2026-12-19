@@ -45,7 +45,7 @@ func TestRejectsOversizedJSONBody(t *testing.T) {
 
 func TestWriteErrorHidesServerDetail(t *testing.T) {
 	rec := httptest.NewRecorder()
-	writeError(rec, http.StatusInternalServerError, codeInternal, `sql: no such table: products`)
+	writeError(rec, httptest.NewRequest(http.MethodGet, "/", nil), http.StatusInternalServerError, codeInternal, `sql: no such table: products`)
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("status = %d", rec.Code)
 	}

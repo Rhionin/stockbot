@@ -49,6 +49,25 @@ parse_coverage_from_cover_func() {
 
 # CI test hooks (documented in scripts/test-coverage_test.sh): STOCKBOT_COVERAGE_SKIP_GO_TEST, STOCKBOT_GO_TEST_CMD,
 # STOCKBOT_COVER_FUNC_OUTPUT, STOCKBOT_COVER_FUNC_CMD, STOCKBOT_COVERAGE_SELF, STOCKBOT_COVERAGE_PROFILE.
+#
+# CI splits the Go tests across runners (the go-shard jobs in ci.yml):
+#   STOCKBOT_GO_SHARD=2/3        test only that shard's packages (scripts/go_shards.py), still
+#                                measuring coverage of every package; write the profile, skip the threshold
+#   STOCKBOT_COVERAGE_PARTS=dir  merge every *.out profile under dir into the profile, then check
+#                                the threshold as usual (go tool cover adds up repeated blocks)
+merge_coverage_parts() {
+    local dir="$1"
+    local out="$2"
+    local parts=()
+    mapfile -t parts < <(find "$dir" -type f -name '*.out' | sort)
+    if [ "${#parts[@]}" -eq 0 ]; then
+        fail_coverage_parse "no coverage profiles under ${dir}"
+    fi
+    {
+        head -n 1 "${parts[0]}"
+        tail -q -n +2 "${parts[@]}"
+    } >"$out"
+}
 run_cover_func_to_file() {
     local profile="$1"
     local out="$2"
@@ -66,6 +85,17 @@ run_cover_func_to_file() {
     go tool cover -func="$profile" >"$out" 2>&1
 }
 
+# CI's Go jobs only build and vet, so formatting is enforced here.
+check_gofmt() {
+    local unformatted
+    unformatted=$(gofmt -l "$@") || return 1
+    if [ -n "$unformatted" ]; then
+        echo "ERROR: run gofmt -w on these files:" >&2
+        echo "$unformatted" >&2
+        return 1
+    fi
+}
+
 # Show only what needs attention: failing tests and packages. Passing-package
 # lines (each lists every -coverpkg package, ~2 KB), per-package coverage and
 # module downloads are dropped; the threshold check below prints the total.
@@ -79,11 +109,28 @@ elif [ -z "${STOCKBOT_COVERAGE_SKIP_GO_TEST:-}" ]; then
     # Third-party Go under frontend/node_modules (flatted ships a Go port) is not
     # stockbot code. Leaving it in ./... drops the baseline whenever node_modules exists.
     mapfile -t PKGS < <(go list ./... | grep -v '/node_modules/')
+    TEST_PKGS=("${PKGS[@]}")
+    if [ -n "${STOCKBOT_GO_SHARD:-}" ]; then
+        SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+        mapfile -t TEST_PKGS < <(printf '%s\n' "${PKGS[@]}" | python3 "${SCRIPT_DIR}/go_shards.py" --shard "$STOCKBOT_GO_SHARD")
+        echo "Shard ${STOCKBOT_GO_SHARD}: ${#TEST_PKGS[@]} of ${#PKGS[@]} packages"
+    fi
+    mapfile -t PKG_DIRS < <(go list -f '{{.Dir}}' "${TEST_PKGS[@]}")
+    check_gofmt "${PKG_DIRS[@]}" || exit 1
     COVERPKG=$(IFS=,; echo "${PKGS[*]}")
     # -race and -shuffle=on catch data races and order-dependent tests on the
     # pull request that adds them. A failing package prints "-test.shuffle <seed>";
     # replay with go test -race -shuffle=<seed> <package>.
-    go test -race -shuffle=on -cover -coverpkg="${COVERPKG}" -coverprofile=coverage.out "${PKGS[@]}" 2>&1 | only_failures
+    go test -race -shuffle=on -cover -coverpkg="${COVERPKG}" -coverprofile="$(cover_profile_path)" "${TEST_PKGS[@]}" 2>&1 | only_failures
+fi
+
+if [ -n "${STOCKBOT_GO_SHARD:-}" ]; then
+    echo "Shard ${STOCKBOT_GO_SHARD} passed; coverage is checked once every shard's profile is merged."
+    exit 0
+fi
+
+if [ -n "${STOCKBOT_COVERAGE_PARTS:-}" ]; then
+    merge_coverage_parts "$STOCKBOT_COVERAGE_PARTS" "$(cover_profile_path)"
 fi
 
 profile=$(cover_profile_path)

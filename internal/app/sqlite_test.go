@@ -323,7 +323,7 @@ func TestWithSQLiteDurability(t *testing.T) {
 	}
 }
 
-func TestOpenPantryOneWriterTwoReaders(t *testing.T) {
+func TestOpenPantryOneWriterAndReaderPool(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "pantry.db")
 	writer, reader, err := OpenPantry(path)
 	if err != nil {
@@ -336,7 +336,7 @@ func TestOpenPantryOneWriterTwoReaders(t *testing.T) {
 	if writer.Stats().MaxOpenConnections != 1 {
 		t.Fatalf("writer pool %d", writer.Stats().MaxOpenConnections)
 	}
-	if reader.Stats().MaxOpenConnections != 2 {
+	if reader.Stats().MaxOpenConnections != DefaultReadConns {
 		t.Fatalf("reader pool %d", reader.Stats().MaxOpenConnections)
 	}
 	var mode string
@@ -549,5 +549,33 @@ func moduleRoot(t *testing.T) string {
 			t.Fatal("go.mod not found")
 		}
 		dir = parent
+	}
+}
+
+func TestReadConnsParsesAndClamps(t *testing.T) {
+	for raw, want := range map[string]int{"": 4, "junk": 4, "4": 4, "1": 1, "16": 16, "0": 1, "-3": 1, "99": 16, " 6 ": 6} {
+		if got := ReadConns(raw); got != want {
+			t.Errorf("ReadConns(%q) = %d, want %d", raw, got, want)
+		}
+	}
+}
+
+func TestOpenPantryReaderPoolFollowsPantryReadConns(t *testing.T) {
+	for env, want := range map[string]int{"": 4, "2": 2, "40": 16} {
+		t.Run(env, func(t *testing.T) {
+			t.Setenv("PANTRY_READ_CONNS", env)
+			writer, reader, err := OpenPantry(filepath.Join(t.TempDir(), "pantry.db"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer writer.Close()
+			defer reader.Close()
+			if got := reader.Stats().MaxOpenConnections; got != want {
+				t.Errorf("reader pool = %d, want %d", got, want)
+			}
+			if got := writer.Stats().MaxOpenConnections; got != 1 {
+				t.Errorf("writer pool = %d, want 1", got)
+			}
+		})
 	}
 }

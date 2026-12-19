@@ -238,7 +238,7 @@ func start(stop <-chan struct{}) error {
 	if err := group.NewGroups(sqlDB).Seed(context.Background(), primary); err != nil {
 		return fmt.Errorf("seed group suggestions: %w", err)
 	}
-	if err := server.ReplanAfterGroupGoals(context.Background(), sqlDB, time.Now()); err != nil {
+	if err := app.ReplanAfterGroupGoals(context.Background(), sqlDB, time.Now(), server.HouseholdListPlanner(sqlDB)); err != nil {
 		return fmt.Errorf("refresh lists after group goals: %w", err)
 	}
 
@@ -319,9 +319,12 @@ func start(stop <-chan struct{}) error {
 
 	pushCfg := loadPushConfig()
 	pushCfg.AppName = site.AppName
+	hosting := server.HostingFromEnv(os.Getenv)
 	opts := []server.Option{
+		server.WithHosting(hosting),
 		server.WithBroadcaster(broadcaster),
 		server.WithSentryTunnel(sentrySettings.TunnelConfig()),
+		server.WithSentryBrowser(sentrySettings.BrowserConfig()),
 		server.WithStreamShutdown(streams),
 		server.WithScannerConfig(server.ScannerConfig{
 			StockInBarcode:  stockInBarcode,
@@ -349,7 +352,7 @@ func start(stop <-chan struct{}) error {
 	if listenerOK {
 		opts = append(opts, server.WithScannerStatus(listener.Status))
 	}
-	opts = append(opts, server.WithReadDB(readDB), server.WithStage1(directory, site))
+	opts = append(opts, server.WithReadDB(readDB), server.WithAccounts(directory, site))
 	handler, scanQueue := server.NewHandler(catalog, lookupService, refresher, sqlDB, opts...)
 	directory.SetBarcodeLookup(func(ctx context.Context, householdID, scanID, barcode string) {
 		scope, err := tenant.New(householdID)
@@ -374,7 +377,9 @@ func start(stop <-chan struct{}) error {
 	go cart.NewResultRecorder(sqlDB).RunSendResultRetention(sweepCtx, 24*time.Hour)
 	gate.use(handler)
 
-	if listenerOK {
+	if listenerOK && hosting.ReadOnly {
+		log.Print("read-only: the USB scan listener is paused")
+	} else if listenerOK {
 		listener.Queue = scanQueue
 		listener.LookupService = lookupService
 		listener.Mode = scannerMode
@@ -418,6 +423,14 @@ func loadPushConfig() push.Config {
 		log.Println("scan alerts: VAPID keys are set but not usable; background alerts are off")
 	default:
 		log.Println("scan alerts: web push is off until VAPID keys are set")
+	}
+	switch {
+	case cfg.FCM != nil:
+		log.Println("scan alerts: Android app push (FCM) is on")
+	case strings.TrimSpace(os.Getenv("FCM_SERVICE_ACCOUNT_B64")) != "":
+		log.Println("scan alerts: FCM_SERVICE_ACCOUNT_B64 is set but not usable; Android app alerts are off")
+	default:
+		log.Println("scan alerts: Android app push (FCM) is off until FCM_SERVICE_ACCOUNT_B64 is set")
 	}
 	return cfg
 }

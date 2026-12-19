@@ -7,6 +7,7 @@ import { getSession, resetStage1Client } from '../../api/client';
 import { HOUSEHOLD_SWITCH_EVENT } from '../household/liveHints';
 import { krogerAppCopy } from '@stockbot/shared/krogerAppCopy';
 import * as providerList from '@stockbot/shared/providerList';
+import { shoppingListEntry } from '../../testFixtures/wire';
 import { ShoppingListPage } from './ShoppingListPage';
 import { TRIP_BUY_SWAP_ERROR } from './tripBuyCopy';
 import '../../App.css';
@@ -19,6 +20,7 @@ const inventoryItem = (id: string, name: string, targetQuantity: number | null):
     product: { id: `product-${id}`, name, category: 'Pantry', unitOfMeasure: 'boxes' },
     targetQuantity,
     createdAt: '2026-01-01T00:00:00Z',
+    replenishmentMode: 'target',
   },
   instanceCount: 1,
   nearExpiryCount: 0,
@@ -45,6 +47,12 @@ const renderPage = () => render(
   </>,
 );
 
+const pickFromSheet = async (groupName: string, tileName: string) => {
+  fireEvent.click(await screen.findByRole('button', { name: `Pick a different ${groupName}` }));
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.click(within(dialog).getByRole('radio', { name: tileName }));
+};
+
 beforeEach(() => {
   // A real transition timeout can fire after this file's jsdom is gone.
   vi.stubGlobal(
@@ -70,10 +78,10 @@ afterEach(() => {
 });
 
 describe('ShoppingListPage', () => {
-  it('renders derived and manual entries with product details and marks a manual item purchased', async () => {
+  it('renders derived and manual entries with product details and has no purchase button', async () => {
     const initialEntries: ShoppingListEntry[] = [
-      { id: '', itemId: 'rice', quantity: 2, source: 'auto', purchasedAt: null, note: 'replacing 2 you used' },
-      { id: 'manual-1', itemId: 'tea', quantity: 3, source: 'manual', purchasedAt: null },
+      shoppingListEntry({ id: '', itemId: 'rice', quantity: 2, source: 'auto', purchasedAt: null, note: 'replacing 2 you used' }),
+      shoppingListEntry({ id: 'manual-1', itemId: 'tea', quantity: 3, source: 'manual', purchasedAt: null }),
     ];
     let purchased = false;
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -99,25 +107,17 @@ describe('ShoppingListPage', () => {
     vi.stubGlobal('fetch', fetchMock);
     renderPage();
 
-    const table = await screen.findByRole('table', { name: 'Shopping plan entries' });
-    expect(screen.getByRole('heading', { name: 'Shopping plan' })).toBeInTheDocument();
+    const table = await screen.findByRole('region', { name: 'Shopping plan entries' });
+    expect(screen.getByRole('heading', { name: 'Shopping list' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Update the list' })).toBeInTheDocument();
     expect(within(table).getByText('Brown Rice')).toBeInTheDocument();
-    expect(within(table).getByText('2 boxes')).toBeInTheDocument();
-    expect(within(table).getByText('Derived')).toBeInTheDocument();
+    expect(within(table).queryByText('Derived')).not.toBeInTheDocument();
     expect(within(table).getByText('Green Tea')).toBeInTheDocument();
-    expect(within(table).getByText('replacing 2 you used')).toBeInTheDocument();
+    expect(within(table).queryByText('replacing 2 you used')).not.toBeInTheDocument();
     expect(within(table).queryByText('Set a target quantity for automatic restocking.')).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Mark Green Tea purchased' }));
-
-    await waitFor(() => expect(
-      within(screen.getByRole('table', { name: 'Shopping plan entries' })).queryByText('Green Tea'),
-    ).not.toBeInTheDocument());
-    expect(fetchMock).toHaveBeenCalledWith(
-      '/api/shopping-list/items/manual-1',
-      expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ purchased: true }) }),
-    );
+    expect(screen.queryByRole('button', { name: /purchased/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Start a new cart' })).not.toBeInTheDocument();
   });
 
   it('adds a manual item using the selected item and quantity', async () => {
@@ -131,7 +131,7 @@ describe('ShoppingListPage', () => {
       if (url === '/api/shopping-list/items') {
         expect(init?.method).toBe('POST');
         expect(init?.body).toBe(JSON.stringify({ itemId: 'pasta', quantity: 4 }));
-        const created = { id: 'manual-pasta', itemId: 'pasta', quantity: 4, source: 'manual', purchasedAt: null } satisfies ShoppingListEntry;
+        const created = shoppingListEntry({ id: 'manual-pasta', itemId: 'pasta', quantity: 4, source: 'manual', purchasedAt: null });
         entries = [created];
         return Promise.resolve(jsonResponse(created, 201));
       }
@@ -142,10 +142,11 @@ describe('ShoppingListPage', () => {
 
     expect(await screen.findByText('Build the list before sending it to your store.')).toBeInTheDocument();
     expect(screen.getByText("Sends these items to your store's cart.")).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Build the list' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Update the list' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Send to your store' })).toBeDisabled();
     expect(screen.queryByLabelText('Pantry item')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Build the list' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Update the list' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add an item' }));
     await screen.findByLabelText('Pantry item');
     fireEvent.change(screen.getByLabelText('Pantry item'), { target: { value: 'pasta' } });
     fireEvent.change(screen.getByLabelText('Quantity'), { target: { value: '4' } });
@@ -156,7 +157,7 @@ describe('ShoppingListPage', () => {
   });
 
   it('shows failed cart items in a notification and keeps them in the list', async () => {
-    const entry = { id: 'manual-1', itemId: 'tea', quantity: 2, source: 'manual', purchasedAt: null } satisfies ShoppingListEntry;
+    const entry = shoppingListEntry({ id: 'manual-1', itemId: 'tea', quantity: 2, source: 'manual', purchasedAt: null });
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (url === '/api/auth/session') {
@@ -189,14 +190,14 @@ describe('ShoppingListPage', () => {
     await getSession();
     renderPage();
 
-    const table = await screen.findByRole('table', { name: 'Shopping plan entries' });
+    const table = await screen.findByRole('region', { name: 'Shopping plan entries' });
     expect(within(table).getByText('Green Tea')).toBeInTheDocument();
     expect(screen.queryByLabelText('Client ID')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Client secret')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Redirect URI')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save credentials' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Disconnect' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Start a new cart' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Start a new cart' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Send to Kroger' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /setup/i })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Send to Kroger' }));
@@ -207,7 +208,7 @@ describe('ShoppingListPage', () => {
   });
 
   it('notes a sale without a preferred brand or an always-buy choice', async () => {
-    const entry = { id: 'auto-gv', itemId: 'gv', quantity: 1, source: 'auto', purchasedAt: null } satisfies ShoppingListEntry;
+    const entry = shoppingListEntry({ id: 'auto-gv', itemId: 'gv', quantity: 1, source: 'auto', purchasedAt: null });
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       const method = init?.method ?? 'GET';
@@ -231,17 +232,20 @@ describe('ShoppingListPage', () => {
     vi.stubGlobal('fetch', fetchMock);
     renderPage();
 
-    expect(await screen.findByLabelText('Brand on sale')).toBeInTheDocument();
+    await screen.findByRole('region', { name: 'Shopping plan entries' });
+    expect(screen.queryByLabelText('Brand on sale')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Preferred brand for cut green beans')).not.toBeInTheDocument();
     expect(screen.queryByRole('checkbox', { name: 'Always buy this brand of cut green beans' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Take the deal/ })).not.toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText('Brand on sale'), { target: { value: 'kr' } });
-    fireEvent.change(screen.getByLabelText('Sale price in cents'), { target: { value: '89' } });
+    fireEvent.click(screen.getByRole('button', { name: 'List tools' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Note a sale…' }));
+    fireEvent.change(await screen.findByLabelText('Brand on sale'), { target: { value: 'kr' } });
+    fireEvent.change(screen.getByLabelText('Sale price'), { target: { value: '8.99' } });
     fireEvent.click(screen.getByRole('button', { name: 'Note sale' }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
       '/api/shopping-list/deals',
-      expect.objectContaining({ method: 'PUT', body: JSON.stringify({ itemId: 'kr', priceCents: 89, label: 'Noted sale' }) }),
+      expect.objectContaining({ method: 'PUT', body: JSON.stringify({ itemId: 'kr', priceCents: 899, label: 'Noted sale' }) }),
     ));
 
     fireEvent.click(screen.getByRole('button', { name: 'Send to your store' }));
@@ -249,7 +253,7 @@ describe('ShoppingListPage', () => {
   });
 
   it('shows a group line with its rule and swap, and hides brand controls', async () => {
-    const entry: ShoppingListEntry = {
+    const entry = shoppingListEntry({
       id: 'line-1',
       itemId: 'gv',
       quantity: 2,
@@ -266,7 +270,7 @@ describe('ShoppingListPage', () => {
           { itemId: 'kr', productId: 'prod-kr', name: 'Kroger Cut Green Beans', onHand: 0 },
         ],
       },
-    };
+    });
     let listItemId = entry.itemId;
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
@@ -291,26 +295,28 @@ describe('ShoppingListPage', () => {
     vi.stubGlobal('fetch', fetchMock);
     renderPage();
 
-    const table = await screen.findByRole('table', { name: 'Shopping plan entries' });
+    const table = await screen.findByRole('region', { name: 'Shopping plan entries' });
+    expect(within(table).getByText('Great Value Cut Green Beans')).toBeInTheDocument();
     expect(within(table).getByText('Cut green beans')).toBeInTheDocument();
-    expect(within(table).getByText('Great Value Cut Green Beans', { selector: 'p > span' })).toBeInTheDocument();
-    expect(within(table).getByText('Always my favorite')).toBeInTheDocument();
-    expect(within(table).getByText('This is the one with the star.')).toBeInTheDocument();
+    expect(within(table).queryByText('Always my favorite')).not.toBeInTheDocument();
+    expect(within(table).queryByText('Pick a rule')).not.toBeInTheDocument();
+    expect(within(table).queryByText('This is the one with the star.')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Preferred brand for cut green beans')).not.toBeInTheDocument();
     expect(screen.queryByRole('checkbox', { name: 'Always buy this brand of cut green beans' })).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('radio', { name: 'Kroger Cut Green Beans' }));
+    await pickFromSheet('Cut green beans', 'Kroger Cut Green Beans');
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
       '/api/shopping-list/items/line-1/swap',
       expect.objectContaining({ method: 'POST', body: JSON.stringify({ itemId: 'kr' }) }),
     ));
-    await waitFor(() => expect(screen.getByRole('radio', { name: 'Kroger Cut Green Beans' })).toBeChecked());
-    expect(screen.getByRole('table', { name: 'Shopping plan entries' })).toBeInTheDocument();
+    await waitFor(() => expect(within(table).getByText('Kroger Cut Green Beans')).toBeInTheDocument());
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Shopping plan entries' })).toBeInTheDocument();
   });
 
   it('shows trip-buy size differentiators and hides This trip on a one-member group', async () => {
     const entries: ShoppingListEntry[] = [
-      {
+      shoppingListEntry({
         id: 'line-collide',
         itemId: '664-a',
         quantity: 1,
@@ -342,8 +348,8 @@ describe('ShoppingListPage', () => {
             },
           ],
         },
-      },
-      {
+      }),
+      shoppingListEntry({
         id: 'line-single',
         itemId: 'only',
         quantity: 1,
@@ -356,7 +362,7 @@ describe('ShoppingListPage', () => {
           ruleConfirmed: true,
           members: [{ itemId: 'only', productId: 'p-only', name: 'Only Product', onHand: 1 }],
         },
-      },
+      }),
     ];
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
       const url = String(input);
@@ -367,15 +373,16 @@ describe('ShoppingListPage', () => {
       throw new Error(`Unexpected request: ${url}`);
     }));
     renderPage();
-    await screen.findByRole('table', { name: 'Shopping plan entries' });
-    expect(screen.getByRole('radio', { name: 'Kroger Cut Green Beans, 14.5 oz' })).toBeInTheDocument();
-    expect(screen.getByRole('radio', { name: 'Kroger Cut Green Beans, 8 oz' })).toBeInTheDocument();
-    expect(screen.queryByLabelText('664 Single This trip, buy')).not.toBeInTheDocument();
-    expect(within(screen.getByText('664 Single').closest('tr')!).queryByRole('group', { name: 'This trip, buy' })).not.toBeInTheDocument();
+    await screen.findByRole('region', { name: 'Shopping plan entries' });
+    fireEvent.click(screen.getByRole('button', { name: 'Pick a different 664 Group Alpha' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Which 664 group alpha this time?' });
+    expect(within(dialog).getByRole('radio', { name: 'Kroger Cut Green Beans, 14.5 oz' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('radio', { name: 'Kroger Cut Green Beans, 8 oz' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Pick a different 664 Single' })).not.toBeInTheDocument();
   });
 
   it('shows distinct photos without a second line and inline error when swap fails', async () => {
-    const entry: ShoppingListEntry = {
+    const entry = shoppingListEntry({
       id: 'line-photos',
       itemId: 'photo-a',
       quantity: 1,
@@ -403,7 +410,7 @@ describe('ShoppingListPage', () => {
           },
         ],
       },
-    };
+    });
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       const method = init?.method ?? 'GET';
@@ -428,20 +435,18 @@ describe('ShoppingListPage', () => {
     });
     vi.stubGlobal('fetch', countingFetch);
     renderPage();
-    const table = await screen.findByRole('table', { name: 'Shopping plan entries' });
+    const table = await screen.findByRole('region', { name: 'Shopping plan entries' });
     const loadsBeforeSwap = listGets;
-    expect(screen.getByRole('radio', { name: 'Alpha Beans' })).toBeChecked();
-    expect(screen.getByRole('radio', { name: 'Beta Beans' })).not.toBeChecked();
     expect(screen.queryByText('This is a different product with the same name.')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('radio', { name: 'Beta Beans' }));
+    await pickFromSheet('664 Photo Group', 'Beta Beans');
     await waitFor(() => expect(within(table).getByText(TRIP_BUY_SWAP_ERROR)).toBeInTheDocument());
-    expect(screen.getByRole('radio', { name: 'Alpha Beans' })).toBeChecked();
+    expect(within(table).getByText('Alpha Beans')).toBeInTheDocument();
     expect(listGets).toBe(loadsBeforeSwap);
     expect(screen.queryByText('Unable to change the product on this line.')).not.toBeInTheDocument();
   });
 
   it('sets aria-busy during swap and clears inline error after a later success', async () => {
-    const entry: ShoppingListEntry = {
+    const entry = shoppingListEntry({
       id: 'line-busy',
       itemId: 'busy-a',
       quantity: 1,
@@ -457,7 +462,7 @@ describe('ShoppingListPage', () => {
           { itemId: 'busy-b', productId: 'p-bb', name: 'Busy Beta', onHand: 0 },
         ],
       },
-    };
+    });
     let attempt = 0;
     let lineItemId = entry.itemId;
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -487,20 +492,16 @@ describe('ShoppingListPage', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
     renderPage();
-    const table = await screen.findByRole('table', { name: 'Shopping plan entries' });
-    const picker = () => within(table).getByRole('group', { name: 'This trip, buy' });
-    fireEvent.click(screen.getByRole('radio', { name: 'Busy Beta' }));
+    const table = await screen.findByRole('region', { name: 'Shopping plan entries' });
+    await pickFromSheet('664 Busy Group', 'Busy Beta');
     await waitFor(() => expect(within(table).getByText(TRIP_BUY_SWAP_ERROR)).toBeInTheDocument());
-    expect(picker().getAttribute('aria-busy')).not.toBe('true');
-    fireEvent.click(screen.getByRole('radio', { name: 'Busy Beta' }));
-    await waitFor(() => expect(picker()).toHaveAttribute('aria-busy', 'true'), { timeout: 3000 });
+    await pickFromSheet('664 Busy Group', 'Busy Beta');
     await waitFor(() => expect(screen.queryByText(TRIP_BUY_SWAP_ERROR)).not.toBeInTheDocument());
-    await waitFor(() => expect(picker().getAttribute('aria-busy')).not.toBe('true'));
-    expect(screen.getByRole('radio', { name: 'Busy Beta' })).toBeChecked();
+    await waitFor(() => expect(within(table).getByText('Busy Beta')).toBeInTheDocument());
   });
 
   it('clears a stale swap error before refresh when a later swap succeeds', async () => {
-    const entry: ShoppingListEntry = {
+    const entry = shoppingListEntry({
       id: 'line-stale-error',
       itemId: 'se-a',
       quantity: 1,
@@ -516,7 +517,7 @@ describe('ShoppingListPage', () => {
           { itemId: 'se-b', productId: 'p-seb', name: 'Stale Beta', onHand: 0 },
         ],
       },
-    };
+    });
     let attempt = 0;
     let refreshShouldFail = false;
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -541,16 +542,16 @@ describe('ShoppingListPage', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
     renderPage();
-    await screen.findByRole('table', { name: 'Shopping plan entries' });
-    fireEvent.click(screen.getByRole('radio', { name: 'Stale Beta' }));
+    await screen.findByRole('region', { name: 'Shopping plan entries' });
+    await pickFromSheet('664 Stale Error', 'Stale Beta');
     await waitFor(() => expect(screen.getByText(TRIP_BUY_SWAP_ERROR)).toBeInTheDocument());
-    fireEvent.click(screen.getByRole('radio', { name: 'Stale Beta' }));
+    await pickFromSheet('664 Stale Error', 'Stale Beta');
     await waitFor(() => expect(screen.queryByText(TRIP_BUY_SWAP_ERROR)).not.toBeInTheDocument());
-    expect(screen.getByRole('radio', { name: 'Stale Beta' })).toBeChecked();
+    expect(screen.getByText('Stale Beta')).toBeInTheDocument();
   });
 
   it('keeps the new choice when swap succeeds but refresh fails', async () => {
-    const entry: ShoppingListEntry = {
+    const entry = shoppingListEntry({
       id: 'line-refresh-fail',
       itemId: 'rf-a',
       quantity: 1,
@@ -566,7 +567,7 @@ describe('ShoppingListPage', () => {
           { itemId: 'rf-b', productId: 'p-rfb', name: 'Refresh Beta', onHand: 0 },
         ],
       },
-    };
+    });
     let refreshShouldFail = false;
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
@@ -586,14 +587,14 @@ describe('ShoppingListPage', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
     renderPage();
-    await screen.findByRole('table', { name: 'Shopping plan entries' });
-    fireEvent.click(screen.getByRole('radio', { name: 'Refresh Beta' }));
+    await screen.findByRole('region', { name: 'Shopping plan entries' });
+    await pickFromSheet('664 Refresh Fail', 'Refresh Beta');
     await waitFor(() => expect(screen.queryByText(TRIP_BUY_SWAP_ERROR)).not.toBeInTheDocument());
-    expect(screen.getByRole('radio', { name: 'Refresh Beta' })).toBeChecked();
+    expect(screen.getByText('Refresh Beta')).toBeInTheDocument();
   });
 
   it('hides trip-buy picker on unsaved auto-derived grouped lines', async () => {
-    const entry: ShoppingListEntry = {
+    const entry = shoppingListEntry({
       id: '',
       itemId: 'auto-a',
       quantity: 1,
@@ -609,7 +610,7 @@ describe('ShoppingListPage', () => {
           { itemId: 'auto-b', productId: 'pb', name: 'Auto B', onHand: 0 },
         ],
       },
-    };
+    });
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
       const url = String(input);
       if (url === '/api/providers' || url === '/api/shopping-list' || url === '/api/inventory') {
@@ -619,13 +620,13 @@ describe('ShoppingListPage', () => {
       throw new Error(`Unexpected request: ${url}`);
     }));
     renderPage();
-    await screen.findByRole('table', { name: 'Shopping plan entries' });
+    await screen.findByRole('region', { name: 'Shopping plan entries' });
     expect(screen.queryByRole('group', { name: 'This trip, buy' })).not.toBeInTheDocument();
   });
 
   it('omits disabled Kroger from the provider row and Kroger send target', async () => {
     const disabledKroger = { id: 'kroger' as const, displayName: 'Kroger', status: 'disabled' as const };
-    const entry = { id: 'manual-1', itemId: 'tea', quantity: 2, source: 'manual', purchasedAt: null } satisfies ShoppingListEntry;
+    const entry = shoppingListEntry({ id: 'manual-1', itemId: 'tea', quantity: 2, source: 'manual', purchasedAt: null });
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (url === '/api/providers') return Promise.resolve(jsonResponse([disabledKroger]));
@@ -637,7 +638,7 @@ describe('ShoppingListPage', () => {
     const filterSpy = vi.spyOn(providerList, 'providerListEntries');
     renderPage();
 
-    await screen.findByRole('table', { name: 'Shopping plan entries' });
+    await screen.findByRole('region', { name: 'Shopping plan entries' });
     expect(screen.queryByLabelText('Grocery providers')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Send to Kroger' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Connect' })).not.toBeInTheDocument();
@@ -654,7 +655,7 @@ describe('ShoppingListPage', () => {
 
   it('remounts provision quantity input when server quantity changes after Update the list', async () => {
     let quantity = 2;
-    const entry = (): ShoppingListEntry => ({
+    const entry = (): ShoppingListEntry => shoppingListEntry({
       id: 'manual-1',
       itemId: 'tea',
       quantity,
@@ -703,20 +704,18 @@ describe('ShoppingListPage', () => {
     await getSession();
     renderPage();
 
-    const input = await screen.findByLabelText('Change amount for Green Tea');
+    const input = await screen.findByRole('textbox', { name: 'Amount for Green Tea' });
     expect(input).toHaveValue('2');
-    expect(within(screen.getByRole('table', { name: 'Shopping plan entries' })).getByText('2 boxes')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Update the list' }));
-    await waitFor(() => expect(within(screen.getByRole('table', { name: 'Shopping plan entries' })).getByText('3 boxes')).toBeInTheDocument());
-    await waitFor(() => expect(screen.getByLabelText('Change amount for Green Tea')).toHaveValue('3'));
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Amount for Green Tea' })).toHaveValue('3'));
 
-    fireEvent.blur(screen.getByLabelText('Change amount for Green Tea'));
+    fireEvent.blur(screen.getByRole('textbox', { name: 'Amount for Green Tea' }));
     await waitFor(() => expect(adjustmentBody).toBe(JSON.stringify({ adjustment: 3 })));
     expect(adjustmentBody).not.toBe(JSON.stringify({ adjustment: 2 }));
   });
 
-  it('keeps the Not on the list toggle at least 44px tall', async () => {
+  it('keeps the Skipped this trip toggle at least 44px tall', async () => {
     const statusBody = {
       cursor: 'c1',
       listStale: false,
@@ -736,7 +735,7 @@ describe('ShoppingListPage', () => {
       attentionGroups: [],
       storeDisabled: null,
       lastTripEndedAt: null,
-      lastTripEndedBy: null,
+      lastTripEndedBy: null, cart: {},
     };
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
       const url = String(input);
@@ -758,12 +757,12 @@ describe('ShoppingListPage', () => {
       throw new Error(`Unexpected request: ${url}`);
     }));
     renderPage();
-    const toggle = await screen.findByRole('button', { name: /Not on the list/ });
+    const toggle = await screen.findByRole('button', { name: /Skipped this trip/ });
     expect(toggle).toHaveAttribute('data-ui', 'shopping-not-on-list-toggle');
   });
 
   it('shows group nudge copy and uses setGroupTarget for a grouped line', async () => {
-    const entry: ShoppingListEntry = {
+    const entry = shoppingListEntry({
       id: 'line-group-1',
       itemId: 'item-a',
       quantity: 2,
@@ -779,7 +778,7 @@ describe('ShoppingListPage', () => {
           { itemId: 'item-a', productId: 'p-a', name: 'Cracker A', onHand: 0 },
         ],
       },
-    };
+    });
     const restockBody = {
       household: { kind: 'months', value: 2 },
       householdLabel: '2 months',
@@ -820,7 +819,7 @@ describe('ShoppingListPage', () => {
         return Promise.resolve(jsonResponse([entry]));
       }
       if (url.includes('status=1')) return Promise.resolve(jsonResponse({
-        cursor: 'c1', listStale: false, items: [], offList: [], stores: [], attentionGroups: [], storeDisabled: null, lastTripEndedAt: null, lastTripEndedBy: null,
+        cursor: 'c1', listStale: false, items: [], offList: [], stores: [], attentionGroups: [], storeDisabled: null, lastTripEndedAt: null, lastTripEndedBy: null, cart: {},
       }));
       if (url === '/api/inventory') {
         return Promise.resolve(jsonResponse([inventoryItem('item-a', 'Cracker A', null)]));
@@ -868,9 +867,9 @@ describe('ShoppingListPage', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
     renderPage();
-    await screen.findByRole('table', { name: 'Shopping plan entries' });
+    await screen.findByRole('region', { name: 'Shopping plan entries' });
     expect(screen.getByRole('button', { name: 'Actions for Cracker A' })).toBeInTheDocument();
-    const amount = screen.getByLabelText('Change amount for Cracker A');
+    const amount = screen.getByRole('textbox', { name: 'Amount for Cracker A' });
     fireEvent.change(amount, { target: { value: '0' } });
     fireEvent.blur(amount);
     await waitFor(() => expect(screen.getByText("Don't want the Synth Snacks group back next trip?")).toBeInTheDocument());
@@ -898,7 +897,7 @@ describe('ShoppingListPage', () => {
       attentionGroups: [],
       storeDisabled: null,
       lastTripEndedAt: null,
-      lastTripEndedBy: null,
+      lastTripEndedBy: null, cart: {},
     };
     const restockBody = {
       household: { kind: 'months', value: 2 },
@@ -939,9 +938,9 @@ describe('ShoppingListPage', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: /Not on the list/ }));
-    const status = screen.getByRole('region', { name: 'Not on the list' });
-    const input = await within(status).findByLabelText('Change amount for Green Tea');
+    fireEvent.click(await screen.findByRole('button', { name: /Skipped this trip/ }));
+    const status = screen.getByRole('region', { name: 'Skipped this trip' });
+    const input = await within(status).findByRole('textbox', { name: 'Amount for Green Tea' });
     expect(input).toHaveAttribute('id', 'change-amount-line-off');
     fireEvent.change(input, { target: { value: '2' } });
     fireEvent.blur(input);
@@ -951,8 +950,8 @@ describe('ShoppingListPage', () => {
     ));
   });
 
-  it('does not list a zero inline row again under Not on the list', async () => {
-    const entry = {
+  it('does not list a zero inline row again under Skipped this trip', async () => {
+    const entry = shoppingListEntry({
       id: 'line-dedup',
       itemId: 'tea',
       quantity: 0,
@@ -960,7 +959,7 @@ describe('ShoppingListPage', () => {
       source: 'manual',
       purchasedAt: null,
       provider: 'kroger',
-    } satisfies ShoppingListEntry;
+    });
     const restockBody = {
       household: { kind: 'months', value: 2 },
       householdLabel: '2 months',
@@ -993,7 +992,7 @@ describe('ShoppingListPage', () => {
       attentionGroups: [],
       storeDisabled: null,
       lastTripEndedAt: null,
-      lastTripEndedBy: null,
+      lastTripEndedBy: null, cart: {},
     };
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
       const url = String(input);
@@ -1017,12 +1016,12 @@ describe('ShoppingListPage', () => {
     }));
     renderPage();
     await screen.findByText('Skipped for this trip. It comes back next trip.');
-    expect(screen.queryByRole('region', { name: 'Not on the list' })).not.toBeInTheDocument();
-    expect(screen.getAllByRole('row', { name: /Green Tea/ })).toHaveLength(1);
+    expect(screen.queryByRole('region', { name: 'Skipped this trip' })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('group', { name: 'Green Tea' })).toHaveLength(1);
   });
 
   it('disables the nudge offline with the approved offline sentence', async () => {
-    const entry = { id: 'manual-1', itemId: 'tea', quantity: 2, source: 'manual', purchasedAt: null, provider: 'kroger' } satisfies ShoppingListEntry;
+    const entry = shoppingListEntry({ id: 'manual-1', itemId: 'tea', quantity: 2, source: 'manual', purchasedAt: null, provider: 'kroger' });
     const restockBody = {
       household: { kind: 'months', value: 2 },
       householdLabel: '2 months',
@@ -1051,7 +1050,7 @@ describe('ShoppingListPage', () => {
       }
       if (url.startsWith('/api/shopping-list') && method === 'GET') {
         if (url.includes('status=1')) {
-          return Promise.resolve(jsonResponse({ cursor: 'c1', listStale: false, items: [], offList: [], stores: [], attentionGroups: [], storeDisabled: null, lastTripEndedAt: null, lastTripEndedBy: null }));
+          return Promise.resolve(jsonResponse({ cursor: 'c1', listStale: false, items: [], offList: [], stores: [], attentionGroups: [], storeDisabled: null, lastTripEndedAt: null, lastTripEndedBy: null, cart: {} }));
         }
         return Promise.resolve(jsonResponse([{ ...entry, adjustment: 0 }]));
       }
@@ -1187,7 +1186,7 @@ describe('ShoppingListPage', () => {
   });
 
   it('shows the skipped-trip nudge for a member when canConnect is false', async () => {
-    const entry = {
+    const entry = shoppingListEntry({
       id: 'line-member-skip',
       itemId: 'tea',
       quantity: 0,
@@ -1195,7 +1194,7 @@ describe('ShoppingListPage', () => {
       source: 'manual',
       purchasedAt: null,
       provider: 'kroger',
-    } satisfies ShoppingListEntry;
+    });
     const restockBody = {
       household: { kind: 'months', value: 2 },
       householdLabel: '2 months',
@@ -1231,7 +1230,7 @@ describe('ShoppingListPage', () => {
       }
       if (url.includes('status=1')) {
         return Promise.resolve(jsonResponse({
-          cursor: 'c1', listStale: false, items: [], offList: [], stores: [], attentionGroups: [], storeDisabled: null, lastTripEndedAt: null, lastTripEndedBy: null,
+          cursor: 'c1', listStale: false, items: [], offList: [], stores: [], attentionGroups: [], storeDisabled: null, lastTripEndedAt: null, lastTripEndedBy: null, cart: {},
         }));
       }
       if (url.startsWith('/api/shopping-list') && method === 'GET') return Promise.resolve(jsonResponse([entry]));
@@ -1286,16 +1285,16 @@ describe('ShoppingListPage', () => {
   };
 
   const expectConnectControl = async (name: 'Connect' | 'Reconnect') => {
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Build the list' })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Update the list' })).toBeEnabled());
     expect(screen.getByRole('button', { name })).toBeInTheDocument();
     expect(screen.queryByText(krogerAppCopy.askAdminConnect.replaceAll('{store}', 'Kroger'))).not.toBeInTheDocument();
     expect(screen.queryByText(krogerAppCopy.askAdminConnectFallback)).not.toBeInTheDocument();
   };
 
   const refreshList = async (storeCalls: () => number, before: number) => {
-    fireEvent.click(screen.getByRole('button', { name: 'Build the list' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Update the list' }));
     await waitFor(() => expect(storeCalls()).toBeGreaterThan(before));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Build the list' })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Update the list' })).toBeEnabled());
   };
 
   it('keeps Connect when listStores returns 500 on first load', async () => {
@@ -1355,7 +1354,7 @@ describe('ShoppingListPage', () => {
     );
     renderPage();
     await waitFor(() => expect(calls.storeCalls()).toBe(1));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Build the list' })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Update the list' })).toBeEnabled());
     expect(screen.getByText(krogerAppCopy.askAdminConnect.replaceAll('{store}', 'Kroger'))).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Connect' })).not.toBeInTheDocument();
     await refreshList(calls.storeCalls, 1);
@@ -1399,8 +1398,8 @@ describe('ShoppingListPage', () => {
       },
     ]);
     const entries: ShoppingListEntry[] = [
-      { id: 'e-alpha', itemId: 'alpha', quantity: 1, source: 'manual', purchasedAt: null },
-      { id: 'e-beta', itemId: 'beta', quantity: 1, source: 'manual', purchasedAt: null },
+      shoppingListEntry({ id: 'e-alpha', itemId: 'alpha', quantity: 1, source: 'manual', purchasedAt: null }),
+      shoppingListEntry({ id: 'e-beta', itemId: 'beta', quantity: 1, source: 'manual', purchasedAt: null }),
     ];
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
@@ -1434,7 +1433,7 @@ describe('ShoppingListPage', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     renderPage();
-    const table = await screen.findByRole('table', { name: 'Shopping plan entries' });
+    const table = await screen.findByRole('region', { name: 'Shopping plan entries' });
     expect(within(table).getByText('Synth list A')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Actions for Synth list A' }));

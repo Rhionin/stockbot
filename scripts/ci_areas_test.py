@@ -19,8 +19,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ci_areas  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-ALL = {"go", "frontend", "e2e", "deploy_tests", "docker", "watch_worker", "firmware"}
-UNLISTED = ALL - {"watch_worker", "firmware"}
+ALL = {"go", "frontend", "e2e", "deploy_tests", "docker", "watch_worker", "firmware", "infra"}
+UNLISTED = ALL - {"watch_worker", "firmware", "infra"}
 
 
 def running(*files: str) -> set[str]:
@@ -39,6 +39,10 @@ class CiAreasTest(unittest.TestCase):
     def test_android_shell_runs_only_its_own_workflow(self) -> None:
         self.assertEqual(running("android-shell/src/App.tsx", "android-shell/package.json"), set())
 
+    def test_android_launcher_icons_are_read_by_the_go_brand_test(self) -> None:
+        self.assertEqual(running("android-shell/app.config.js"), {"go"})
+        self.assertEqual(running("android-shell/assets/icon.png"), {"go"})
+
     def test_ci_changes_run_everything(self) -> None:
         self.assertEqual(running(".github/workflows/ci.yml"), ALL)
         self.assertEqual(running("scripts/ci_areas.py"), ALL)
@@ -54,10 +58,15 @@ class CiAreasTest(unittest.TestCase):
         for path in (
             "shared/contract.ts",
             "shared/types.ts",
+            "shared/generated/api.ts",
             "frontend/src/api/fixtures/pi-sync-snapshot.json",
             "frontend/public/sw.js",
         ):
             self.assertIn("go", running(path), path)
+
+    def test_sentry_envelope_fixture_runs_go_and_vitest(self) -> None:
+        got = running("shared/fixtures/sentry-browser-transaction.envelope")
+        self.assertLessEqual({"go", "frontend"}, got)
 
     def test_go_and_vitest_read_the_api_contract_doc(self) -> None:
         self.assertEqual(running("docs/design/api-contract.md"), {"go", "frontend"})
@@ -75,6 +84,27 @@ class CiAreasTest(unittest.TestCase):
         self.assertEqual(got, {"go", "deploy_tests", "docker"})
         self.assertEqual(running("deploy/README.md"), {"go", "deploy_tests"})
 
+    def test_caddyfile_and_entrypoint_reach_their_tests(self) -> None:
+        # The Go header test parses Caddyfile.tunnel; the image copies entrypoint.sh.
+        self.assertIn("go", running("deploy/Caddyfile.tunnel"))
+        self.assertEqual(running("deploy/entrypoint.sh"), {"go", "deploy_tests", "docker"})
+
+    def test_fly_toml_runs_only_the_go_test_that_reads_it(self) -> None:
+        # internal/server/hosting_test.go parses it; no other job reads it, and
+        # the OpenTofu checks have nothing to do with the Fly app config.
+        self.assertEqual(running("fly.toml"), {"go"})
+        self.assertEqual(running("docs/ops/fly-cutover.md"), set())
+
+    def test_infra_changes_run_only_the_infra_check(self) -> None:
+        self.assertEqual(running("infra/cloudflare/main.tf", "infra/cloudflare/README.md"), {"infra"})
+        self.assertEqual(running("infra/cloudflare/modules/dns/tests/dns.tftest.hcl"), {"infra"})
+        self.assertIn("infra", running("scripts/infra-check.sh"))
+        self.assertNotIn("infra", running("internal/server/app.go"))
+        self.assertNotIn("infra", running("fly.toml"))
+
+    def test_the_pinned_tool_installer_runs_the_infra_jobs_that_use_it(self) -> None:
+        self.assertIn("infra", running("scripts/install-ci-tool.sh"))
+
     def test_watch_worker_is_self_contained(self) -> None:
         self.assertEqual(running("deploy/watch-worker/src/index.ts"), {"watch_worker", "deploy_tests"})
         self.assertIn("watch_worker", running("frontend/.nvmrc"))
@@ -85,8 +115,17 @@ class CiAreasTest(unittest.TestCase):
     def test_browser_setup_script_runs_e2e(self) -> None:
         self.assertIn("e2e", running("scripts/ci-browser-setup.sh"))
 
+    def test_e2e_image_dockerfile_runs_only_e2e(self) -> None:
+        # The image feeds the browser jobs alone; the other gated jobs never read ci/.
+        self.assertEqual(running("ci/e2e-runner.Dockerfile"), {"e2e"})
+
+    def test_publish_script_runs_the_shell_script_tests(self) -> None:
+        self.assertIn("deploy_tests", running("scripts/publish-moving-tags.sh"))
+        self.assertIn("deploy_tests", running("scripts/publish-moving-tags_test.sh"))
+
     def test_coverage_script_runs_go(self) -> None:
         self.assertIn("go", running("scripts/test-coverage.sh"))
+        self.assertIn("go", running("scripts/go_shards.py"))
         self.assertNotIn("go", running("scripts/wait-for-checks.sh"))
 
     def test_every_script_a_gated_job_runs_is_in_its_area(self) -> None:

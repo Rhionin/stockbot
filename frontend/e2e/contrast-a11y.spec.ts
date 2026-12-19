@@ -271,16 +271,15 @@ test.describe('text contrast on each page', () => {
         measured.push({ name: 'scan-status', ...mode, width, ...await expectContrast(status) })
       }
       if (route.path === '/shopping') {
-        await expect(page.getByText('Derived').first()).toBeVisible()
         await expect(page.getByText(/\d+ on hand/).first()).toBeVisible()
-        await expect(page.getByText(/replacing \d+ you used/).first()).toBeVisible()
+        await expect(page.getByText(/used \d+/).first()).toBeVisible()
         const kroger = page.getByText('Kroger is unconfigured.')
-        const remove = page.getByRole('button', { name: 'Remove Plain rice' })
+        const remove = page.getByRole('button', { name: 'Actions for Plain rice' })
         const note = page.getByText(/\d+ on hand/).first()
         const send = page.getByRole('button', { name: /Send to/ })
         await expect(send).toBeVisible()
         measured.push({ name: 'kroger-unconfigured', ...mode, width, ...await expectContrast(kroger) })
-        measured.push({ name: 'remove-plain-rice', ...mode, width, ...await expectContrast(remove) })
+        measured.push({ name: 'plain-rice-actions', ...mode, width, ...await expectContrast(remove) })
         measured.push({ name: 'stock-note', ...mode, width, ...await expectContrast(note) })
         measured.push({ name: 'shopping-send', ...mode, width, ...await expectContrast(send) })
         if (mode.app === mode.os) {

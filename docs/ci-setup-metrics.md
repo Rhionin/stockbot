@@ -1,6 +1,6 @@
 # CI setup metrics
 
-`scripts/ci-browser-setup.sh` retries Poppler and Playwright browser installation once when a DNS failure is the evidence, and logs a `ci_browser_setup` record per attempt. The `CI setup metrics` workflow (`.github/workflows/ci-setup-metrics.yml`) collects those records, and the equivalent step outcomes from before adoption, so the policy can be judged on evidence. It measures; it does not decide. Adopting, keeping or reverting the retry stays a human review.
+`scripts/ci-browser-setup.sh` makes up to three attempts at Poppler and Playwright browser installation. Each attempt has a root-owned 180-second deadline. It retries when the evidence is a DNS failure, a transient connection failure or a missed deadline, and logs a `ci_browser_setup` record per attempt. The `CI setup metrics` workflow (`.github/workflows/ci-setup-metrics.yml`) collects those records, and the equivalent step outcomes from before adoption, so the policy can be judged on evidence. It measures; it does not decide. Adopting, keeping or reverting the retry stays a human review.
 
 ## What it does
 
@@ -27,8 +27,9 @@ The dataset and report contain only derived fields: attempt records, booleans fo
 - **Era**: `wrapper` when the step's log header shows it ran `scripts/ci-browser-setup.sh`, otherwise `direct` (the original single command). It is read from the log, not inferred from dates or branches. `direct` is the baseline, `wrapper` the candidate.
 - **Terminal DNS failure**: the step failed with DNS output and no permanent-error output. The `direct` era is classified from step output with the wrapper's own DNS pattern, so both eras use the same definition. The baseline has no structured records, so recovery is not defined for it and the report says so.
 - **Recovered**: the first attempt had a DNS failure and a later attempt succeeded.
-- **Elapsed**: step start to finish from the Actions API, which includes the 15-second retry wait that the wrapper's per-attempt `duration_seconds` leaves out. Median and p95 use successful steps; p95 appears only with at least 20 samples.
-- **Non-DNS timeout**: the wrapper's 180-second cap hit (status 124) with no DNS evidence. This is the rollout guardrail: if healthy cold installs start hitting it, the cap is too tight.
+- **Recovered after a timeout or transient failure**: the first attempt hit the attempt deadline or a transient connection failure (no DNS evidence) and a later attempt succeeded. It has its own row so the DNS recovery rate keeps its denominator. Records written before the wrapper retried these lack the `timed_out` and `transient_failure` fields and are read as `false`.
+- **Elapsed**: step start to finish from the Actions API, which includes the wrapper's retry waits (15 s, then 30 s) that its per-attempt `duration_seconds` leaves out. Median and p95 use successful steps; p95 appears only with at least 20 samples.
+- **Non-DNS timeout**: the step ended on the wrapper's 180-second attempt deadline (status 124, or 137 once the deadline had passed) with no DNS evidence, after every retry. This is the rollout guardrail: if healthy cold installs start hitting it, the cap is too tight.
 - **Not classified**: `cancelled`, `no_final_record` (the wrapper was killed before its closing record) and `unknown` (log missing, expired or unparsable). They are listed separately and kept out of every rate, and the coverage line (observed / all invocations) says how much is missing.
 - **Outage episode**: initial DNS failures that start within 60 minutes of each other are one episode. They share a cause, so a cluster across several pull requests counts as one incident, not several.
 

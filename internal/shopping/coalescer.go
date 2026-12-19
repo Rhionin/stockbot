@@ -31,6 +31,7 @@ type ListCoalescer struct {
 	store    *Store
 	debounce time.Duration
 	clock    func() time.Time
+	afterFn  func(d time.Duration, f func()) StopTimer
 
 	mu      sync.Mutex
 	house   map[string]*coalescerHouse
@@ -53,7 +54,7 @@ type coalescerHouse struct {
 	keys    map[string]struct{}
 	cause   Cause
 	meta    BurstMeta
-	timer   *time.Timer
+	timer   StopTimer
 	running bool
 	done    chan struct{}
 	waiters []chan struct{}
@@ -72,10 +73,25 @@ func NewListCoalescer(db, readDB *sql.DB, plan PlanSnapshot, store *Store) *List
 		store:    store,
 		debounce: defaultCoalescerDebounce,
 		clock:    func() time.Time { return time.Now().UTC() },
+		afterFn:  realAfterFunc,
 		house:    map[string]*coalescerHouse{},
 		dirty:    map[string]struct{}{},
 	}
 	return c
+}
+
+// StopTimer is a pending debounce timer that can be cancelled.
+type StopTimer interface {
+	Stop() bool
+}
+
+func realAfterFunc(d time.Duration, f func()) StopTimer { return time.AfterFunc(d, f) }
+
+// SetAfterFunc replaces the debounce timer source so tests fire it by hand.
+func (c *ListCoalescer) SetAfterFunc(fn func(d time.Duration, f func()) StopTimer) {
+	if c != nil && fn != nil {
+		c.afterFn = fn
+	}
 }
 
 // SetClock overrides time for tests (T17 Denver day 30).
@@ -136,7 +152,7 @@ func (c *ListCoalescer) Enqueue(ctx context.Context, scope tenant.Scope, cause C
 	if h.timer != nil {
 		h.timer.Stop()
 	}
-	h.timer = time.AfterFunc(c.debounce, func() {
+	h.timer = c.afterFn(c.debounce, func() {
 		c.runHousehold(context.Background(), household)
 	})
 	return nil
@@ -441,7 +457,7 @@ func (c *ListCoalescer) requeueHousehold(household string, keys map[string]struc
 	if h.timer != nil {
 		h.timer.Stop()
 	}
-	h.timer = time.AfterFunc(c.debounce, func() {
+	h.timer = c.afterFn(c.debounce, func() {
 		c.runHousehold(context.Background(), household)
 	})
 }

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/Rhionin/stockbot/internal/product"
+	"github.com/Rhionin/stockbot/internal/supply"
 )
 
 // View is the history screen for one product or one group.
@@ -19,7 +20,9 @@ type View struct {
 	OnHand    int    `json:"onHand"`
 	Shelved   *bool  `json:"shelved,omitempty"`
 	Pace      Pace   `json:"pace"`
-	Moves     []Move  `json:"moves"`
+	// Reason is why this item or group is, or is not, being bought.
+	Reason supply.Reason `json:"reason"`
+	Moves  []Move        `json:"moves"`
 }
 
 // Move is one stock in or stock out on the trail.

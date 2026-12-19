@@ -32,15 +32,40 @@ if [ "${tip}" != "${sha}" ]; then
   exit 0
 fi
 
+# GHCR sometimes does not serve a tag the previous step pushed a moment ago.
+# Retry only that "not found" read, with growing pauses; any other error fails now.
+RETRY_SLEEP="${RETRY_SLEEP:-sleep}"
+
+move_tags() {
+  local image="$1" attempt delay=2 err
+  err="$(mktemp)"
+  for attempt in 1 2 3 4 5; do
+    if docker buildx imagetools create \
+      --tag "ghcr.io/rhionin/${image}:latest" \
+      --tag "ghcr.io/rhionin/${image}:master" \
+      "ghcr.io/rhionin/${image}:${sha}" 2> "$err"; then
+      rm -f "$err"
+      return 0
+    fi
+    cat "$err" >&2
+    if ! grep -qi 'not found' "$err"; then
+      rm -f "$err"
+      return 1
+    fi
+    if [ "$attempt" -lt 5 ]; then
+      echo "ghcr.io/rhionin/${image}:${sha} is not available yet; retrying in ${delay}s." >&2
+      "$RETRY_SLEEP" "$delay"
+      delay=$((delay * 2))
+    fi
+  done
+  rm -f "$err"
+  echo "Gave up after 5 attempts: ghcr.io/rhionin/${image}:${sha} was not found in the registry." >&2
+  return 1
+}
+
 # Sidecar first. A failure on the pantry move then leaves pantry on the previous tip.
-docker buildx imagetools create \
-  --tag "ghcr.io/rhionin/pantry-grocy-sync:latest" \
-  --tag "ghcr.io/rhionin/pantry-grocy-sync:master" \
-  "ghcr.io/rhionin/pantry-grocy-sync:${sha}"
-docker buildx imagetools create \
-  --tag "ghcr.io/rhionin/pantry:latest" \
-  --tag "ghcr.io/rhionin/pantry:master" \
-  "ghcr.io/rhionin/pantry:${sha}"
+move_tags pantry-grocy-sync  # moves pantry-grocy-sync:latest and :master
+move_tags pantry
 
 echo "publish=true" >> "$output"
 record "Moved :latest and :master to ${sha}, the tip of master."

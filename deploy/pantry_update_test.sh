@@ -2872,6 +2872,10 @@ stage_host_bundle() {
     "$ROOT/deploy/systemd/pantry-backup.service" \
     "$ROOT/deploy/systemd/pantry-backup.timer" \
     "$dest/systemd/"
+  # Stands in for the Go updater; it fails so the bash fallback still writes
+  # the deploy status the assertions below read.
+  mkdir -p "$dest/bin"
+  printf '#!/bin/sh\nexit 1\n' > "$dest/bin/stockbot-pantry-update"
 }
 
 # A successful deploy refreshes host scripts from the image bundle.
@@ -2894,6 +2898,9 @@ find "$host_refresh" -name 'publish-mode.sh.refresh.*' -print -quit | grep -q . 
 status_body=$(cat "$host_refresh/last-deploy-status")
 have "$status_body" "result=success" "host refresh records success result"
 have "$status_body" "reason=deploy_ok" "host refresh records deploy_ok after refresh"
+[[ -x "$host_refresh/bin/stockbot-pantry-update" ]] || fail "host refresh did not install the Go updater as an executable"
+have "$status_body" "writer=bash" "a failing Go updater falls back to the shell deploy status"
+have "$LAST_OUT" "using the shell copy" "a failing Go updater says it fell back"
 [[ -d "$host_refresh/host-scripts-last-known-good" ]] || fail "host refresh did not snapshot last-known-good host scripts"
 [[ -d "$host_refresh/host-scripts-last-known-good/systemd-units" ]] || fail "host refresh did not snapshot systemd unit copies separately"
 assert_github_compare_curl_max_time "$LAST_CURL" "GitHub compare curl uses --max-time"

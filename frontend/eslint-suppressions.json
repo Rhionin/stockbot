@@ -67,7 +67,7 @@
   },
   "../shared/types.ts": {
     "@typescript-eslint/no-redundant-type-constituents": {
-      "count": 6
+      "count": 4
     }
   },
   "../shared/zeroForTripCopy.ts": {
@@ -181,9 +181,6 @@
     "@typescript-eslint/no-redundant-type-constituents": {
       "count": 3
     },
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
     "@typescript-eslint/no-unused-expressions": {
       "count": 1
     }
@@ -214,22 +211,12 @@
       "count": 5
     }
   },
-  "src/components/history/HistoryPage.tsx": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 3
-    }
-  },
   "src/components/history/LedgerPage.test.tsx": {
     "@typescript-eslint/no-unsafe-return": {
       "count": 4
     },
     "@typescript-eslint/unbound-method": {
       "count": 1
-    }
-  },
-  "src/components/history/LedgerPage.tsx": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 5
     }
   },
   "src/components/household/DevicesPage.tsx": {
@@ -311,11 +298,6 @@
       "count": 1
     }
   },
-  "src/components/inventory/InventoryPage.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    }
-  },
   "src/components/inventory/photoInitials.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3
@@ -379,9 +361,6 @@
   },
   "src/components/queue/ScanEntryCard.tsx": {
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 5
-    },
-    "@typescript-eslint/no-unnecessary-type-conversion": {
       "count": 3
     }
   },
@@ -548,7 +527,7 @@
       "count": 3
     },
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
+      "count": 3
     }
   },
   "src/components/shopping/TripBuyPicker.test.tsx": {

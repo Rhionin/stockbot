@@ -298,7 +298,7 @@ func inject031FailAfter(t *testing.T, marker string) {
 
 func cleanupMigration031TestArtifacts(t *testing.T, conn *sql.DB) {
 	t.Helper()
-	prepareMigrationSQL = func(_ string, sqlText string) string { return sqlText }
+	prepareMigrationSQL = defaultPrepareMigrationSQL
 }
 
 func assertFull031State(t *testing.T, conn *sql.DB) {
@@ -378,7 +378,7 @@ func assertFull031State(t *testing.T, conn *sql.DB) {
 	}
 	defer info.Close()
 	want := map[string]struct {
-		typ    string
+		typ     string
 		notnull int
 	}{
 		"actor_user_id": {typ: "TEXT"},

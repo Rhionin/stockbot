@@ -17,6 +17,7 @@ import { krogerAppCopy } from '@stockbot/shared/krogerAppCopy';
 import { ProvisionButton } from './components/shopping/ProvisionButton';
 import { ShoppingListPage } from './components/shopping/ShoppingListPage';
 import type { ScanEntry, ShoppingListEntry } from '@stockbot/shared/types';
+import { shoppingListEntry } from './testFixtures/wire';
 
 class FakeEventSource {
   readonly url: string;
@@ -45,7 +46,7 @@ const scan = (id: string, barcode: string): ScanEntry => ({
   createdAt: '2026-03-20T16:02:00Z',
 });
 
-const shoppingEntry = (): ShoppingListEntry => ({
+const shoppingEntry = (): ShoppingListEntry => shoppingListEntry({
   id: 'sli-1',
   itemId: 'item-1',
   quantity: 2,

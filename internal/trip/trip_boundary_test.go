@@ -76,7 +76,7 @@ func TestTripAdvanceFaultRollsBack(t *testing.T) {
 		t.Fatal(err)
 	}
 	adv := &trip.TripAdvance{
-		DB: db,
+		DB:                      db,
 		FaultAfterDeleteChanges: func() error { return errors.New("injected") },
 	}
 	err = adv.Advance(context.Background(), scope, trip.CloseCausePutAway, []trip.BoundaryChange{{

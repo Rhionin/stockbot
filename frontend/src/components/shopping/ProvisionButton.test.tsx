@@ -7,6 +7,7 @@ import { CODE_CONFLICT, CODE_PROVIDER_UNAVAILABLE, CODE_RECONNECT_REQUIRED, host
 import { krogerAppCopy } from '@stockbot/shared/krogerAppCopy';
 import { MemoryRouter } from 'react-router-dom';
 import { PROVISION_RESOLVE_UNDO_MS } from '@stockbot/shared/provisionExportUX';
+import { shoppingListEntry } from '../../testFixtures/wire';
 
 const provider = (overrides: Partial<ProviderInfo> = {}): ProviderInfo => ({
   id: 'kroger',
@@ -23,7 +24,7 @@ const provider = (overrides: Partial<ProviderInfo> = {}): ProviderInfo => ({
   ...overrides,
 });
 
-const entry = (overrides: Partial<ShoppingListEntry> = {}): ShoppingListEntry => ({
+const entry = (overrides: Partial<ShoppingListEntry> = {}): ShoppingListEntry => shoppingListEntry({
   id: 'sli-1',
   itemId: 'item-1',
   quantity: 2,

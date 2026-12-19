@@ -25,6 +25,7 @@ go run ./cmd/server
 | `EMAIL_FROM` | empty | Sender address. Empty until a mailer exists |
 | `EXPO_MIN_VERSION` | `1.0.0` | Oldest Expo version. `expo/<version>` below it is `426 upgrade_required` |
 | `DB_PATH` | `pantry.db` | SQLite database path |
+| `PANTRY_READ_CONNS` | `4` | Read-only SQLite connections for GET handlers (1 to 16, clamped). Writes always use one connection. With Sentry on, each statement is a `db.sql.query` span tagged `db.pool=writer` or `reader`, and a `db.pool.wait` span shows time spent waiting for a connection |
 | `PRODUCT_CACHE_TTL` | `720h` | Product cache TTL before refresh |
 | `PRODUCT_MISS_TTL` | `168h` | Miss cache TTL before retry |
 | `DISABLE_EXTERNAL_PRODUCT_LOOKUP` | `false` | Disable external API calls. Also keeps product contribution local |
@@ -39,6 +40,9 @@ go run ./cmd/server
 | `SENTRY_ENVIRONMENT` | empty | Sent with errors when `SENTRY_DSN` is set. Empty means `production` |
 | `SENTRY_TUNNEL_PROJECT_IDS` | empty | Comma-separated project ids the browser tunnel may forward. Empty hides `POST /api/sentry-tunnel` |
 | `SENTRY_TUNNEL_PUBLIC_KEYS` | empty | Optional comma-separated DSN public keys for that tunnel. Empty does not check the key |
+| `SENTRY_BROWSER_DSN` | empty | DSN the web page (and the Android WebView) uses for page timing. Empty uses `SENTRY_DSN`. Served by `GET /api/client-config`. Nothing goes to the browser when both are empty |
+| `SENTRY_TRACES_SAMPLE_RATE` | `1` | Fraction of server requests traced when the request has no sampling decision from the page. A request the page already sampled is always traced; one it dropped never is |
+| `SENTRY_BROWSER_TRACES_SAMPLE_RATE` | `1` | Fraction of page loads and navigations traced by the browser |
 
 ## Headless Scanner Input
 
@@ -164,13 +168,15 @@ call the ingest host itself.
 | Content-Type | `application/x-sentry-envelope` |
 | Body limit | 256 KB. Larger bodies return `413` |
 | Rate limit | Per client IP and a global cap. Excess requests return `429` |
-| `400` | Missing or wrong content type, an envelope or item header that is not valid (duplicate or differently-cased keys, a blank line between items, or an item length past the body), or an item type other than `event`, `transaction`, `session`, `sessions`, `client_report`, or `attachment` |
+| `400` | A content type other than `application/x-sentry-envelope`, `text/plain` (any charset) or none, an envelope or item header that is not valid (duplicate or differently-cased keys, a blank line between items, or an item length past the body), or an item type other than `event`, `transaction`, `session`, `sessions`, `client_report`, or `attachment` |
 | `403` | The envelope DSN host is not the ingest host of `SENTRY_DSN`, its project id is not listed in `SENTRY_TUNNEL_PROJECT_IDS`, or `SENTRY_TUNNEL_PUBLIC_KEYS` is set and does not contain the envelope's public key |
 | `404` | `SENTRY_DSN` or `SENTRY_TUNNEL_PROJECT_IDS` is empty |
 | `405` | Any method other than `POST` while the tunnel is configured |
 | `429` from ingest | That status is passed through, with `Retry-After` and `X-Sentry-Rate-Limits` when ingest sent them |
 | `502` | The forward to ingest failed |
 | Success | The ingest status, with an empty body |
+
+Every outcome is counted in the `sentryTunnel` section of `GET /api/telemetry`: `forwarded`, `upstreamStatus` (by ingest status code) and `refused` by reason: `content_type`, `too_large`, `rate_limited`, `invalid_envelope`, `dsn_host`, `project_not_listed`, `public_key`, `item_type`, `upstream_error`. `lastRefusal` has the reason, the time and the envelope's project id (never the DSN, key or body). Compare that id with `SENTRY_TUNNEL_PROJECT_IDS`. The log gets one `telemetry component=sentry_tunnel reason=...` line per reason per minute.
 
 The route is open before household login, including on the login page, and
 it does not accept the sync token as a credential. No other route is opened
@@ -196,6 +202,7 @@ How to read a bad morning:
 | The page never loads | If `curl /health` fails the same way, the process is not accepting connections. If `/health` is ok, check `http.recentProblems`, `http.serverErrors`, and `http.latency` for the route that hung (`GET /`, `GET /api/products`, `GET /api/scans`, `GET /api/inventory`). `streams.openLatency` is how long `GET /api/events` took to send headers. |
 | A scan is missing until refresh | `scanSync.publishedWithNoSubscribers` (and `scanSync.byEvent.scan`) counts events saved while `subscribers` was 0. Refresh works because `GET /api/scans` reads the database; the live stream does not replay. `streams.active` and `scanSync.subscribers` are the browsers listening right now. |
 | A scan disappears, or the page misses one while it stays open | `scanSync.droppedSlowClients` and `writeErrors` mean a browser fell behind and was disconnected. `client.sseGaps` and `client.sseErrors` are the page reporting a hole in event ids or a dropped stream. `client.recent` lists the latest page loads, route changes, API failures, and those stream errors. `at` on a client report is when the server received it. |
+| Page traces don't reach Sentry | Read `sentryTunnel.refused` and `lastRefusal`. `dsn_host`, `project_not_listed` and `public_key` mean the envelope's DSN does not match `SENTRY_DSN`, `SENTRY_TUNNEL_PROJECT_IDS` or `SENTRY_TUNNEL_PUBLIC_KEYS`; `lastRefusal.projectId` is the id the page sent. `upstream_error` means ingest could not be reached; `upstreamStatus` shows what ingest answered otherwise. |
 | The page loads, but it feels slow | Read `pageLoad` (the Diagnostics page shows the same numbers). `pageLoad.latest` is the last visit: compare `ttfbMs` (first byte), `documentMs` (DOM ready minus first byte: scripts and styles), `domContentLoadedMs`, `afterDomMs` (full load minus DOM ready), and `durationMs` (full load). `pageLoad.dominant` names the largest of those and the slowest `firstPaintApi` call. `pageLoad.js` and `pageLoad.css` are file counts and transfer size, with no URLs. `pageLoad.slowestClientApi` is how long the browser waited on API routes. `pageLoad.slowestHttp` is server time; `GET /` is the document and the UI files, and `GET /api/inventory` is the inventory payload. `pageLoad.duration`, `ttfb`, and `domContentLoaded` are p50/p95 over recent page loads. A `durationMs` of 0 with a real `domContentLoadedMs` means full load was not recorded (`loadEventEnd` was still 0); use `ttfbMs` and `domContentLoadedMs`. |
 
-Latency fields are milliseconds. `p50Ms` / `p95Ms` / `p99Ms` are upper bounds of fixed buckets (1, 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000), not exact percentiles. `delivery` is publish-to-write. `ingestToDelivery` is the scan's `scannedAt` to that write. The `GET /api/telemetry` request itself is recorded after the snapshot is sent, so it shows up on the next fetch. UI asset requests share the `GET /` route because one handler serves the page.
+Latency fields are milliseconds. `p50Ms` / `p95Ms` / `p99Ms` are upper bounds of fixed buckets (1, 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000), not exact percentiles. `delivery` is publish-to-write. `ingestToDelivery` is the scan's `scannedAt` to that write. The `GET /api/telemetry` request itself is recorded after the snapshot is sent, so it shows up on the next fetch. UI asset requests share the `GET /` route because one handler serves the page. Routes are named by the matched pattern, such as `GET /api/inventory`; paths that match nothing are `GET unmatched`.

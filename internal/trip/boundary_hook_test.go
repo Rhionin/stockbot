@@ -27,8 +27,7 @@ func TestTryAdvanceTripRunsBoundaryPlanner(t *testing.T) {
 		t.Fatal(err)
 	}
 	hid := scope.HouseholdID()
-	t.Cleanup(func() { trip.SetBoundaryPlanner(nil) })
-	trip.SetBoundaryPlanner(func(ctx context.Context, householdID string, tripSeq int, tx *sql.Tx) ([]trip.BoundaryChange, error) {
+	m := &trip.Maintainer{Planner: func(ctx context.Context, householdID string, tripSeq int, tx *sql.Tx) ([]trip.BoundaryChange, error) {
 		if householdID != hid || tripSeq != 1 {
 			t.Fatalf("planner household %s seq %d", householdID, tripSeq)
 		}
@@ -36,7 +35,7 @@ func TestTryAdvanceTripRunsBoundaryPlanner(t *testing.T) {
 		return []trip.BoundaryChange{{
 			LineKey: "item:item-boundary-hook", Effect: "added", Cause: "new_trip", ToQty: &one,
 		}}, nil
-	})
+	}}
 	base := time.Date(2026, 6, 1, 10, 0, 0, 0, time.UTC)
 	for i := 0; i < 5; i++ {
 		at := base.Add(time.Duration(i) * time.Minute).Format(time.RFC3339Nano)
@@ -58,7 +57,7 @@ func TestTryAdvanceTripRunsBoundaryPlanner(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := trip.MaybeCloseMassStockIn(context.Background(), scope, tx, base.Add(9*time.Minute)); err != nil {
+	if err := m.MaybeCloseMassStockIn(context.Background(), scope, tx, base.Add(9*time.Minute)); err != nil {
 		t.Fatal(err)
 	}
 	if err := tx.Commit(); err != nil {
@@ -85,10 +84,9 @@ func TestBoundaryPlannerErrorPreventsTripAdvance(t *testing.T) {
 		t.Fatal(err)
 	}
 	hid := scope.HouseholdID()
-	t.Cleanup(func() { trip.SetBoundaryPlanner(nil) })
-	trip.SetBoundaryPlanner(func(context.Context, string, int, *sql.Tx) ([]trip.BoundaryChange, error) {
+	m := &trip.Maintainer{Planner: func(context.Context, string, int, *sql.Tx) ([]trip.BoundaryChange, error) {
 		return nil, errors.New("planner failed")
-	})
+	}}
 	base := time.Date(2026, 7, 1, 10, 0, 0, 0, time.UTC)
 	for i := 0; i < 5; i++ {
 		at := base.Add(time.Duration(i) * time.Minute).Format(time.RFC3339Nano)
@@ -110,7 +108,7 @@ func TestBoundaryPlannerErrorPreventsTripAdvance(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	err = trip.MaybeCloseMassStockIn(context.Background(), scope, tx, base.Add(9*time.Minute))
+	err = m.MaybeCloseMassStockIn(context.Background(), scope, tx, base.Add(9*time.Minute))
 	if err == nil {
 		t.Fatal("expected planner failure")
 	}

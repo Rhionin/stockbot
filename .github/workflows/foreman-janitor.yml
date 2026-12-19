@@ -1,0 +1,59 @@
+name: Foreman janitor
+
+# Safety net for the foreman loop: finds items waiting behind a foreman:*
+# label whose job never started, or whose reviewer ended without a verdict, and
+# dispatches the workflow by hand. It runs right after each agent workflow
+# finishes, with an hourly cron as a backstop (GitHub skips cron runs often).
+# It uses no Claude tokens and never checks out PR code. Pause it by setting
+# the repo variable FOREMAN_JANITOR to off. See docs/agents/foreman-loop.md.
+on:
+  # The job never checks out or runs PR code, and on workflow_run actions/checkout
+  # gets the default branch, so reacting to agent runs is safe.
+  workflow_run:
+    workflows: ["Claude Builder", "Claude Code Review"]
+    types: [completed]
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Log what would be dispatched without doing it
+        required: false
+        default: false
+        type: boolean
+
+jobs:
+  janitor:
+    name: Janitor
+    if: vars.FOREMAN_JANITOR != 'off'
+    concurrency:
+      group: foreman-janitor
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+      # The script reads each builder PR's check runs. A public repo allows it
+      # anyway; a private one would see every PR as pending without this.
+      checks: read
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      # A run that just finished needs a moment before the janitor can tell it
+      # ended without a verdict (REVIEW_FINISH_GRACE in the script).
+      - name: Let the finished agent run settle
+        if: github.event_name == 'workflow_run'
+        run: sleep 75
+
+      - name: Re-dispatch stalled hand-offs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          DRY_RUN: ${{ inputs.dry_run || 'false' }}
+        run: python3 scripts/foreman_janitor.py

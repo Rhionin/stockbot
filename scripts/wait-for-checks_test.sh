@@ -83,6 +83,14 @@ grep -q '^CANCEL: Build$' "$d/out" || fail "cancelled: missing CANCEL line: $(ca
 d=$(run garbage-then-pass 0 'no checks reported on the branch' "$PASS1")
 grep -q '^Checks: pass=1$' "$d/out" || fail "garbage-then-pass: summary: $(cat "$d/out")"
 
+# The caller's own job is a check that stays pending while it waits; once it is
+# ignored, the rest passing is enough. Without the ignore the same answers time out.
+SELF='[{"name":"Go","bucket":"pass","link":"https://github.com/o/r/actions/runs/111/job/1"},{"name":"Foreman reviewer","bucket":"pending","link":"https://github.com/o/r/actions/runs/444/job/4"}]'
+d=$(STOCKBOT_CHECKS_IGNORE="Builder, Foreman reviewer" run ignores-own-job 0 "$SELF")
+grep -q '^Checks: pass=1$' "$d/out" || fail "ignores-own-job: summary: $(cat "$d/out")"
+d=$(TIMEOUT=0 run own-job-not-ignored 2 "$SELF")
+grep -q 'pending: Foreman reviewer' "$d/out" || fail "own-job-not-ignored: $(cat "$d/out")"
+
 # Still pending at the timeout: exit 2 and name what is pending.
 d=$(TIMEOUT=0 run timeout 2 "$PEND")
 grep -q 'Timed out' "$d/out" || fail "timeout: missing message: $(cat "$d/out")"

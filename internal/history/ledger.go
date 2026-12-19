@@ -21,10 +21,10 @@ type Ledger struct {
 // LedgerMove is one stock in or stock out, with the product it changed.
 type LedgerMove struct {
 	ID          string `json:"id"`
-	Direction   string `json:"direction"`
+	Direction   string `json:"direction" tstype:"'in' | 'out'"`
 	Quantity    int    `json:"quantity"`
 	At          string `json:"at"`
-	Source      string `json:"source"`
+	Source      string `json:"source" tstype:"'scan' | 'manual' | 'backfill'"`
 	ProductID   string `json:"productId"`
 	ProductName string `json:"productName"`
 	ItemID      string `json:"itemId"`
@@ -54,6 +54,15 @@ func (j *Journal) Household(ctx context.Context, scope tenant.Scope, filter Ledg
 	if err != nil {
 		return Ledger{}, err
 	}
+	if j.read != nil {
+		ledger, err := j.readLedger(ctx, scope, direction, filter.Query)
+		if err == nil {
+			return ledger, nil
+		}
+		if !strings.Contains(strings.ToLower(err.Error()), "readonly") {
+			return Ledger{}, err
+		}
+	}
 	tx, err := j.db.BeginTx(ctx, nil)
 	if err != nil {
 		return Ledger{}, err
@@ -74,6 +83,29 @@ func (j *Journal) Household(ctx context.Context, scope tenant.Scope, filter Ledg
 		return Ledger{}, err
 	}
 	return Ledger{Moves: moves, SetupAt: setupAt}, nil
+}
+
+// readLedger builds the ledger on the read pool. The repair step only reads
+// once the shelf is grouped; when it has to write, the read-only connection
+// refuses and the caller retries on the writer.
+func (j *Journal) readLedger(ctx context.Context, scope tenant.Scope, direction, query string) (Ledger, error) {
+	tx, err := j.read.BeginTx(ctx, nil)
+	if err != nil {
+		return Ledger{}, err
+	}
+	defer tx.Rollback()
+	if err := repair(ctx, scope, tx); err != nil {
+		return Ledger{}, err
+	}
+	moves, err := listHousehold(ctx, scope, tx, direction, strings.TrimSpace(query))
+	if err != nil {
+		return Ledger{}, err
+	}
+	setupAt, err := readSetupAt(ctx, scope, tx)
+	if err != nil {
+		return Ledger{}, err
+	}
+	return Ledger{Moves: moves, SetupAt: setupAt}, tx.Commit()
 }
 
 func readSetupAt(ctx context.Context, scope tenant.Scope, tx *sql.Tx) (string, error) {

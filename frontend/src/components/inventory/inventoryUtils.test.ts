@@ -11,6 +11,7 @@ const inventoryItem = (id: string, overrides: Partial<InventoryItem> = {}): Inve
     product: { id: `product-${id}`, name: 'Item', category: 'Category', unitOfMeasure: 'unit' },
     targetQuantity: null,
     createdAt: '2026-01-01T00:00:00Z',
+    replenishmentMode: 'target',
   },
   instanceCount: 1,
   nearExpiryCount: 0,

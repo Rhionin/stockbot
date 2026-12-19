@@ -3,6 +3,8 @@ package server
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
+	"io"
 	"net/http"
 	"testing"
 	"time"
@@ -111,6 +113,68 @@ func TestInventoryInstanceCreateHandler(t *testing.T) {
 					{path: "$[1].itemId", value: "item-multi"},
 				},
 			}),
+		},
+		{
+			name: "returns the move id, and undoing that move takes the unit back off the shelf",
+			setup: func(env testEnv) {
+				if err := env.ProductStore.CreateProduct(context.Background(), product.Product{
+					ID: "prod-undo", Name: "Oats", Category: "Grains", UnitOfMeasure: "bag",
+				}); err != nil {
+					env.T.Fatalf("CreateProduct: %v", err)
+				}
+				if _, err := env.DB.ExecContext(context.Background(),
+					`INSERT INTO items (id, user_id, product_id) VALUES ('item-undo', 'user-1', 'prod-undo')`); err != nil {
+					env.T.Fatalf("create item: %v", err)
+				}
+				if _, err := env.DB.ExecContext(context.Background(), `
+					INSERT INTO item_instances (id, item_id, stock_in_at) VALUES ('inst-undo-kept', 'item-undo', ?)`,
+					now.Add(-time.Hour)); err != nil {
+					env.T.Fatalf("create existing instance: %v", err)
+				}
+			},
+			httpExchange: httpExchange{
+				method:         "POST",
+				path:           "/api/inventory/item-undo/instances",
+				body:           `{}`,
+				expectedStatus: http.StatusCreated,
+				assertions: []assertion{
+					{path: "$.itemId", value: "item-undo"},
+				},
+			},
+			afterRequest: func(env testEnv) {
+				var created struct {
+					ID     string `json:"id"`
+					MoveID string `json:"moveId"`
+				}
+				body, _ := io.ReadAll(env.Res.Body)
+				if err := json.Unmarshal(body, &created); err != nil {
+					env.T.Fatal(err)
+				}
+				if created.MoveID == "" || created.MoveID == created.ID {
+					env.T.Fatalf("moveId = %q, want the history move id (instance %q)", created.MoveID, created.ID)
+				}
+				exchanges(
+					httpExchange{
+						method:         "GET",
+						path:           "/api/inventory/item-undo/instances",
+						expectedStatus: http.StatusOK,
+						assertions:     []assertion{{path: "$[1].itemId", value: "item-undo"}},
+					},
+					httpExchange{
+						method:         "DELETE",
+						path:           "/api/moves/" + created.MoveID,
+						expectedStatus: http.StatusOK,
+						assertions:     []assertion{{path: "$.onHand", value: float64(1)}},
+					},
+					httpExchange{
+						method:         "GET",
+						path:           "/api/inventory/item-undo/instances",
+						expectedStatus: http.StatusOK,
+						assertions:     []assertion{{path: "$[0].id", value: "inst-undo-kept"}},
+						bodyExcludes:   []string{created.ID},
+					},
+				)(env)
+			},
 		},
 	}
 

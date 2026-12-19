@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { ProviderInfo, ShoppingListEntry } from '@stockbot/shared/types';
+import { shoppingListEntry } from '../../testFixtures/wire';
 import { ProvisionButton } from './ProvisionButton';
 
 const provider = (): ProviderInfo => ({
@@ -17,7 +18,7 @@ const provider = (): ProviderInfo => ({
   credentialsConfigured: true,
 });
 
-const entry = (): ShoppingListEntry => ({
+const entry = (): ShoppingListEntry => shoppingListEntry({
   id: 'sli-1',
   itemId: 'item-1',
   quantity: 2,

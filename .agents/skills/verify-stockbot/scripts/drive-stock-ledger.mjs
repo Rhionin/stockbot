@@ -84,6 +84,10 @@ try {
     start.setDate(start.getDate() - 20);
     return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(start);
   });
+  // The chart sits in a collapsed Usage trends section below the days.
+  const trends = page.getByRole('button', { name: /^Usage trends/ });
+  assert(await trends.getAttribute('aria-expanded') === 'false', 'usage trends starts collapsed');
+  await trends.click();
   const chart = page.getByRole('img', { name: `Since ${since}. 17 units stocked in. 8 units used.` });
   await chart.waitFor({ state: 'visible' });
   await page.getByRole('button', { name: '30 days' }).waitFor({ state: 'visible' });

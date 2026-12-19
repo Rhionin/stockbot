@@ -6,9 +6,11 @@ import (
 	"testing"
 )
 
-// EmittableReasonStrings returns ticket-A emittable reasons as strings (tests).
+// EmittableReasonStrings returns emittable reasons as strings (tests).
 func EmittableReasonStrings() []string {
 	return []string{
+		string(ReasonNotConnected),
+		string(ReasonReconnectRequired),
 		string(ReasonNoBarcode),
 		string(ReasonNoStoreMatch),
 		string(ReasonSendUnsure),
@@ -17,14 +19,14 @@ func EmittableReasonStrings() []string {
 	}
 }
 
-// AssertEmittable fails if reason is not one of the five emittable values.
+// AssertEmittable reports whether reason is one of the emittable values.
 func AssertEmittable(reason string) bool {
 	return isEmittable(Reason(reason))
 }
 
-// ReservedReasons are never emitted in ticket A.
+// ReservedReasons are never emitted.
 func ReservedReasons() []Reason {
-	return []Reason{ReasonNotConnected, ReasonReconnectRequired, ReasonProbableMiss}
+	return []Reason{ReasonProbableMiss}
 }
 
 func reservedReason(s string) bool {
@@ -55,10 +57,10 @@ func ContainsReserved(s string) bool {
 }
 
 func TestEvaluateWireHelpers(t *testing.T) {
-	if len(EmittableReasonStrings()) != 5 {
+	if len(EmittableReasonStrings()) != 7 {
 		t.Fatal("emittable count")
 	}
-	if !AssertEmittable(string(ReasonSendFailed)) || AssertEmittable(string(ReasonNotConnected)) {
+	if !AssertEmittable(string(ReasonSendFailed)) || AssertEmittable(string(ReasonProbableMiss)) {
 		t.Fatal("assert emittable")
 	}
 	if GroupKey(ReasonSendFailed, "api_error") != "send_failed\x00api_error" {

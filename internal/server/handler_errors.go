@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/Rhionin/stockbot/internal/auth"
@@ -23,18 +24,20 @@ const (
 	sqlitePrimaryFull   = 13
 )
 
+// Codes shared with auth routes come from the auth package, so each code is
+// defined once.
 const (
-	busyErrorCode         = "busy"
-	noSpaceErrorCode      = "no_space"
+	busyErrorCode         = auth.CodeBusy
+	noSpaceErrorCode      = auth.CodeNoSpace
 	authNotConfiguredCode = "auth_not_configured"
 
-	codeUnauthorized         = "unauthorized"
-	codeValidation           = "validation"
-	codeConfirmationMismatch = "confirmation_mismatch"
-	codeRateLimited          = "rate_limited"
-	codePayloadTooLarge      = "payload_too_large"
-	codeNotFound             = "not_found"
-	codeConflict             = "conflict"
+	codeUnauthorized         = auth.CodeUnauthorized
+	codeValidation           = auth.CodeValidation
+	codeConfirmationMismatch = auth.CodeConfirm
+	codeRateLimited          = auth.CodeRateLimited
+	codePayloadTooLarge      = auth.CodeTooLarge
+	codeNotFound             = auth.CodeNotFound
+	codeConflict             = auth.CodeConflict
 	codeListStale            = "list_stale"
 	codeMethodNotAllowed     = "method_not_allowed"
 	codeInternal             = inventory.CodeInternal
@@ -53,9 +56,12 @@ const (
 // so a 409 can name the decision the client has to make.
 // Provider is the display name on a provider_unavailable response.
 type HTTPError struct {
-	Code        int
-	Message     string
-	Err         error
+	Code    int
+	Message string
+	Err     error
+	// reportCause preserves a cause for Sentry when the handler has already
+	// mapped the failure to a fixed response independent of the cause.
+	reportCause error
 	ErrorCode   string
 	Field       string
 	Provider    string
@@ -115,11 +121,16 @@ func ConfirmationMismatch(message string) error {
 
 // ProviderUnavailable is a 502 whose sentence names the source that did not answer.
 func ProviderUnavailable(provider string) error {
+	return providerUnavailable(provider, nil)
+}
+
+func providerUnavailable(provider string, cause error) error {
 	return &HTTPError{
-		Code:      http.StatusBadGateway,
-		Message:   provider + " isn't responding. Try again later.",
-		ErrorCode: codeProviderUnavailable,
-		Provider:  provider,
+		Code:        http.StatusBadGateway,
+		Message:     provider + " isn't responding. Try again later.",
+		ErrorCode:   codeProviderUnavailable,
+		Provider:    provider,
+		reportCause: cause,
 	}
 }
 
@@ -182,6 +193,54 @@ func StoreAppUnreachable() error {
 		ErrorCode: codeStoreAppUnreachable,
 	}
 }
+
+// statusForCode is the HTTP status for an auth or household error code.
+// An unknown code is a 500.
+func statusForCode(code string) int {
+	switch code {
+	case auth.CodeUnauthorized, auth.CodeDeviceRevoked:
+		return http.StatusUnauthorized
+	case auth.CodeForbiddenRole, auth.CodeForbiddenOwner, auth.CodeForbiddenOperator, auth.CodeInviteRequired, auth.CodeOriginRejected:
+		return http.StatusForbidden
+	case auth.CodeNotFound, auth.CodeHouseholdNotFound, auth.CodeUnwritable:
+		return http.StatusNotFound
+	case auth.CodeValidation, auth.CodeConfirm, auth.CodeInvalidInput:
+		return http.StatusBadRequest
+	case auth.CodeRateLimited:
+		return http.StatusTooManyRequests
+	case auth.CodeBusy, auth.CodeNoSpace:
+		return http.StatusServiceUnavailable
+	case auth.CodeInviteExpired, auth.CodeResetExpired, auth.CodeAccountExists, auth.CodeLastOwner, auth.CodeConflict:
+		return http.StatusConflict
+	case auth.CodeUpgrade:
+		return http.StatusUpgradeRequired
+	case auth.CodeTooLarge:
+		return http.StatusRequestEntityTooLarge
+	default:
+		return http.StatusInternalServerError
+	}
+}
+
+// defaultClientSentence is the message for a 4xx that did not name one, so
+// error text from a lower layer is never sent to the client.
+func defaultClientSentence(status int) string {
+	switch status {
+	case http.StatusUnauthorized:
+		return auth.SentenceUnauthorized
+	case http.StatusForbidden:
+		return sentenceForbidden
+	case http.StatusNotFound:
+		return auth.SentenceNotFound
+	case http.StatusConflict:
+		return auth.SentenceConflict
+	case http.StatusTooManyRequests:
+		return auth.SentenceRate
+	default:
+		return auth.SentenceValidation
+	}
+}
+
+const sentenceForbidden = "You don't have permission to do that."
 
 // defaultClientCode is the code for a 4xx that did not name one.
 // A 403 is not defaulted: the only app 403 sets sync_read_only itself.
@@ -289,7 +348,12 @@ func serverClientPayload(err error, _ string) (string, string, bool) {
 	}
 }
 
+// sqliteBusy also reports the auth layer's busy sentinel (the password-hash
+// wait and a busy export queue), which carries the same sentence and code.
 func sqliteBusy(err error) bool {
+	if errors.Is(err, auth.ErrBusy) {
+		return true
+	}
 	var driverErr *sqlite.Error
 	if errors.As(err, &driverErr) {
 		// Extended codes keep the primary in the low byte. A snapshot lock is
@@ -425,7 +489,12 @@ func sqliteDriverCode(err error) int {
 	return driverErr.Code()
 }
 
+// sqliteNoSpace also reports a full disk outside the database, such as the
+// setup code file.
 func sqliteNoSpace(err error) bool {
+	if errors.Is(err, syscall.ENOSPC) {
+		return true
+	}
 	var driverErr *sqlite.Error
 	if errors.As(err, &driverErr) {
 		return driverErr.Code()&0xff == sqlitePrimaryFull

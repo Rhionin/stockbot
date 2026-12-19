@@ -24,8 +24,8 @@ type BoundaryChange struct {
 
 // TripAdvance runs read-pool plan inputs then one writer transaction for trip boundaries.
 type TripAdvance struct {
-	DB       *sql.DB
-	Now      func() time.Time
+	DB  *sql.DB
+	Now func() time.Time
 	// FaultAfterDeleteChanges aborts the writer txn after stale change delete (T19).
 	FaultAfterDeleteChanges func() error
 }

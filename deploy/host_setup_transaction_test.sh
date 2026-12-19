@@ -141,6 +141,19 @@ done
 
 HOST_SETUP_ALLOWED_CHANGED=(
   cmd/server/public_compose_test.go
+  # The Go updater ships in the host bundle and is built by the Dockerfile (#865).
+  Dockerfile
+  deploy/build-host-bundle.sh
+  cmd/pantry-update/main.go
+  internal/update/cli.go
+  internal/update/cli_test.go
+  internal/update/status.go
+  internal/update/wrapper_contract_test.go
+  internal/update/rejected.go
+  internal/update/rejected_test.go
+  internal/update/rejected_contract_test.go
+  internal/update/compose.go
+  internal/update/compose_test.go
   deploy/systemd/pantry-update.sh
   deploy/systemd/pantry-backup.sh
   deploy/backup/pantry-backup_test.sh
@@ -152,6 +165,29 @@ HOST_SETUP_ALLOWED_CHANGED=(
   deploy/check-publish-modes.sh
   deploy/docker-compose.tunnel.yml
   .github/workflows/ci.yml
+
+  # Fly.io move (#952): hosting mode, Litestream entrypoint, hub compose, runbook.
+  .dockerignore
+  cmd/server/main.go
+  deploy/docker-compose.hub.yml
+  deploy/entrypoint.sh
+  deploy/entrypoint_test.sh
+  deploy/hub_compose_test.sh
+  docs/design/api-contract.md
+  docs/ops/fly-cutover.md
+  fly.toml
+  frontend/src/api/hostedContract.test.ts
+  internal/clientmsg/message.go
+  internal/hub/cli.go
+  internal/scanlistener/lines.go
+  internal/scanlistener/lines_test.go
+  internal/server/hosted_contract_test.go
+  internal/server/hosting.go
+  internal/server/hosting_test.go
+  internal/server/server.go
+  scripts/ci_areas.py
+  scripts/ci_areas_test.py
+  shared/contract.ts
   .github/workflows/firmware-rust.yml
   scripts/check_workflow_path_filters.py
   scripts/check_workflow_path_filters_test.py

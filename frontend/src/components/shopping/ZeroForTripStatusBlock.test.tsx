@@ -9,6 +9,7 @@ const row: OffListRow = {
   itemId: 'tea',
   name: 'Green Tea',
   offListReason: 'zero_for_trip' as const,
+  quantity: 0,
   sent: 0,
   storeId: null,
   canSendToCart: false,
@@ -40,6 +41,7 @@ describe('ZeroForTripStatusBlock', () => {
     renderBlock(
       <ZeroForTripStatusBlock
         row={row}
+        title="Synth Tea"
         actorFields={{}}
         restock={restock}
         groups={[]}
@@ -53,6 +55,7 @@ describe('ZeroForTripStatusBlock', () => {
     renderBlock(
       <ZeroForTripStatusBlock
         row={row}
+        title="Synth Tea"
         actorFields={{}}
         restock={{ ...restock, items: [] }}
         nudge={{ onDontRestock: vi.fn() }}

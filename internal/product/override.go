@@ -265,15 +265,85 @@ func (r *Catalog) ownsProduct(ctx context.Context, scope tenant.Scope, got *Prod
 	if err != nil {
 		return false, fmt.Errorf("could not read the product: %w", err)
 	}
+	return r.ownsByCounts(ctx, scope, mine, others, nil)
+}
+
+// ownsByCounts decides ownership of a user product from how many of this
+// household's and other households' rows name it. An unclaimed product
+// belongs to the primary household. primary caches that lookup across calls.
+func (r *Catalog) ownsByCounts(ctx context.Context, scope tenant.Scope, mine, others int, primary *int) (bool, error) {
 	if mine > 0 {
 		return true, nil
 	}
 	if others > 0 {
 		return false, nil
 	}
-	var primary int
-	if err := r.db.QueryRowContext(ctx, `SELECT is_primary FROM households WHERE id = ?`, scope.HouseholdID()).Scan(&primary); err != nil {
-		return false, fmt.Errorf("could not read the product: %w", err)
+	if primary == nil {
+		primary = new(int)
+		*primary = -1
 	}
-	return primary == 1, nil
+	if *primary < 0 {
+		if err := r.reader().QueryRowContext(ctx, `SELECT is_primary FROM households WHERE id = ?`, scope.HouseholdID()).Scan(primary); err != nil {
+			return false, fmt.Errorf("could not read the product: %w", err)
+		}
+	}
+	return *primary == 1, nil
+}
+
+// userProductClaims counts, per user product, the rows in this household and
+// in other households that name it: the same counts ownsProduct reads one
+// product at a time.
+func (r *Catalog) userProductClaims(ctx context.Context, scope tenant.Scope) (map[string][2]int, error) {
+	rows, err := r.reader().QueryContext(ctx, `
+		SELECT c.product_id,
+		       COALESCE(SUM(c.household_id = ?), 0),
+		       COALESCE(SUM(c.household_id != ?), 0)
+		FROM (
+			SELECT product_id, household_id FROM household_product_overrides
+			UNION ALL SELECT product_id, household_id FROM items
+			UNION ALL SELECT product_id, household_id FROM barcodes WHERE source = 'user_override'
+		) c
+		JOIN products p ON p.id = c.product_id AND p.source = ?
+		GROUP BY c.product_id`,
+		scope.HouseholdID(), scope.HouseholdID(), SourceUser)
+	if err != nil {
+		return nil, fmt.Errorf("could not read the products: %w", err)
+	}
+	defer rows.Close()
+	claims := map[string][2]int{}
+	for rows.Next() {
+		var id string
+		var mine, others int
+		if err := rows.Scan(&id, &mine, &others); err != nil {
+			return nil, fmt.Errorf("could not read the products: %w", err)
+		}
+		claims[id] = [2]int{mine, others}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("could not read the products: %w", err)
+	}
+	return claims, nil
+}
+
+// overrideNames returns this household's product name overrides by product id.
+func (r *Catalog) overrideNames(ctx context.Context, scope tenant.Scope) (map[string]string, error) {
+	rows, err := r.reader().QueryContext(ctx, `
+		SELECT product_id, display_name FROM household_product_overrides
+		WHERE household_id = ?`, scope.HouseholdID())
+	if err != nil {
+		return nil, fmt.Errorf("could not read the product names: %w", err)
+	}
+	defer rows.Close()
+	names := map[string]string{}
+	for rows.Next() {
+		var id, name string
+		if err := rows.Scan(&id, &name); err != nil {
+			return nil, fmt.Errorf("could not read the product names: %w", err)
+		}
+		names[id] = name
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("could not read the product names: %w", err)
+	}
+	return names, nil
 }

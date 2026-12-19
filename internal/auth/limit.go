@@ -17,14 +17,14 @@ func NewLimiter() *Limiter {
 }
 
 const (
-	loginIPMax     = 5
-	loginIPWindow  = 15 * time.Minute
-	loginMailMax   = 10
-	loginMailWin   = 15 * time.Minute
-	inviteIPMax    = 10
-	inviteIPWindow = 15 * time.Minute
-	pairIPMax      = 10
-	pairIPWindow   = 10 * time.Minute
+	loginIPMax          = 5
+	loginIPWindow       = 15 * time.Minute
+	loginMailMax        = 10
+	loginMailWin        = 15 * time.Minute
+	inviteIPMax         = 10
+	inviteIPWindow      = 15 * time.Minute
+	pairIPMax           = 10
+	pairIPWindow        = 10 * time.Minute
 	krogerAppTestMax    = 10
 	krogerAppTestWindow = time.Hour
 )

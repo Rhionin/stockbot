@@ -270,7 +270,7 @@ async function installShoppingMocks(page: Page, options: MockOptions) {
 
 async function openShoppingAndSend(page: Page, sendLabel = 'Send to Kroger') {
   await page.goto('/shopping')
-  await expect(page.getByRole('heading', { name: 'Shopping plan' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Shopping list' })).toBeVisible()
   await page.getByRole('button', { name: sendLabel }).click()
 }
 
@@ -491,8 +491,6 @@ test('blocked Send waits for resolve before export and shows hint', async ({ pag
   const panelBox = await panel.boundingBox()
   expect(hintBox!.y).toBeGreaterThanOrEqual(sendHintBox!.y + sendHintBox!.height - 1)
   expect(hintBox!.y + hintBox!.height).toBeLessThanOrEqual(panelBox!.y + 1)
-  // Right-aligned under the Send hint, not auto-placed into a narrower column.
-  expect(Math.abs(hintBox!.x + hintBox!.width - (sendHintBox!.x + sendHintBox!.width))).toBeLessThanOrEqual(2)
   await expect(panel.getByRole('button', { name: 'Try again: Oats' })).toBeFocused()
   await expect(panel.getByRole('button', { name: 'Try again: Oats' })).toBeInViewport()
   await saveShot(page, 'blocked-send-390.png')

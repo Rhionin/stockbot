@@ -8,10 +8,12 @@ import (
 	"time"
 
 	"github.com/Rhionin/stockbot/internal/attention"
+	"github.com/Rhionin/stockbot/internal/auth"
 	"github.com/Rhionin/stockbot/internal/cart"
-	"github.com/Rhionin/stockbot/internal/inventory"
 	"github.com/Rhionin/stockbot/internal/cart/appcred"
+	"github.com/Rhionin/stockbot/internal/cart/connection"
 	"github.com/Rhionin/stockbot/internal/changes"
+	"github.com/Rhionin/stockbot/internal/inventory"
 	"github.com/Rhionin/stockbot/internal/product"
 	"github.com/Rhionin/stockbot/internal/shopping"
 	"github.com/Rhionin/stockbot/internal/store"
@@ -35,6 +37,10 @@ type listAssembler struct {
 	Credentials *appcred.Vault
 	DB          *sql.DB
 	ReadDB      *sql.DB
+
+	ConnectionDir *connection.Directory
+	ProviderEnv   ProviderEnv
+	Auth          *auth.Service
 }
 
 type assembledList struct {
@@ -46,11 +52,12 @@ type assembledList struct {
 	StoreDisabled   *StoreDisabledResponse
 	LastTripEndedAt *string
 	LastTripEndedBy *string
+	Cart            map[string]CartStateResponse
 	Cursor          string
 	ListStale       bool
 }
 
-func (a *listAssembler) assembleShoppingListW3(req Request[struct{}, struct{}], scope tenant.Scope, statusMode bool) (assembledList, error) {
+func (a *listAssembler) assembleShoppingListReplan(req Request[struct{}, struct{}], scope tenant.Scope, statusMode bool) (assembledList, error) {
 	out := assembledList{}
 	household := scope.HouseholdID()
 	if a.Coalescer != nil {
@@ -75,7 +82,7 @@ func (a *listAssembler) assembleShoppingListW3(req Request[struct{}, struct{}], 
 		}
 		provision.Rows = append(provision.Rows, purchased...)
 	}
-	lineCtx, err := loadLineStoreContext(req.Context, a.DB, scope)
+	lineCtx, err := loadLineStoreContext(req.Context, a.reader(), scope)
 	if err != nil {
 		return out, err
 	}
@@ -109,40 +116,40 @@ func (a *listAssembler) assembleShoppingListW3(req Request[struct{}, struct{}], 
 	if err != nil {
 		return out, InternalError(err)
 	}
-	touched, err := batchTouched(req.Context, a.DB, scope)
+	touched, err := batchTouched(req.Context, a.reader(), scope)
 	if err != nil {
 		return out, err
 	}
-	items, err := presentShoppingListW3(req, scope, provision, a.Ledger, a.Registry, a.Adjustments, lineCtx, a.Credentials, planViews, changes, touched, ledger, statusMode)
+	items, err := presentShoppingListReplan(req, scope, provision, a.Ledger, a.Registry, a.Adjustments, lineCtx, a.Credentials, planViews, changes, touched, ledger, statusMode)
 	if err != nil {
 		return out, err
 	}
 	out.Items = items
 	if statusMode {
-		tripSeq, err := householdTripMeta(req.Context, a.DB, scope)
+		tripSeq, err := householdTripMeta(req.Context, a.reader(), scope)
 		if err != nil {
 			return out, InternalError(err)
 		}
-		marks, err := attention.LoadMarks(req.Context, a.DB, scope)
+		marks, err := attention.LoadMarks(req.Context, a.reader(), scope)
 		if err != nil {
 			return out, InternalError(err)
 		}
-		activeZero, err := attention.LoadActiveZero(req.Context, a.DB, scope)
+		activeZero, err := attention.LoadActiveZero(req.Context, a.reader(), scope)
 		if err != nil {
 			return out, InternalError(err)
 		}
-		skips, err := batchActiveSkips(req.Context, a.DB, scope)
+		skips, err := batchActiveSkips(req.Context, a.reader(), scope)
 		if err != nil {
 			return out, InternalError(err)
 		}
 		cutoff := attention.CutoffForSendRetention(now)
-		sendRows, err := attention.LoadSendResults(req.Context, a.DB, scope, providerID, cutoff)
+		sendRows, err := attention.LoadSendResults(req.Context, a.reader(), scope, providerID, cutoff)
 		if err != nil {
 			return out, InternalError(err)
 		}
 		stagedByItem, unpurchasedStaged := unpurchasedStagedMaps(provision.Rows)
 		itemIDs := sendItemIDs(sendRows)
-		itemGroups, err := attention.LoadItemProductGroups(req.Context, a.DB, scope, itemIDs)
+		itemGroups, err := attention.LoadItemProductGroups(req.Context, a.reader(), scope, itemIDs)
 		if err != nil {
 			return out, InternalError(err)
 		}
@@ -166,22 +173,44 @@ func (a *listAssembler) assembleShoppingListW3(req Request[struct{}, struct{}], 
 			activeZero = map[string]struct{}{}
 		}
 		entryByKey := planViewEntryIDs(planViews, provision.Rows)
+		switchOn := providerID == "kroger" && a.ProviderEnv.Disabled
+		if switchOn {
+			out.StoreDisabled = &StoreDisabledResponse{ProviderID: providerID}
+		}
+		gate := providerGate(req.Context, scope, a.Registry, a.Credentials)
+		connBlock := ""
+		if providerID != "" && !switchOn && gate.Configured != nil && gate.Configured(providerID) {
+			connBlock, err = a.connectionBlock(req.Context, scope, providerID)
+			if err != nil {
+				return out, err
+			}
+		}
+		viewerIsOwner := false
+		var sendable map[string]struct{}
+		if connBlock != "" {
+			viewerIsOwner, err = viewerIsHouseholdOwner(req.Context, a.Auth, household)
+			if err != nil {
+				return out, InternalError(err)
+			}
+			sendable = sendableLineKeys(lineCtx, provision, planViews, unpurchasedStaged, providerID, gate)
+		}
 		perLine, groups := attention.Evaluate(attention.EvaluateInput{
 			TripSeq: tripSeq, Marks: marks, SendByLine: sendByLine,
 			Skipped: skips, Opening: opening, ActiveZero: activeZero,
 			PlanViews: planViews, UnpurchasedStaged: unpurchasedStaged, ProviderID: providerID,
 			PlanViewEntryByKey: entryByKey,
+			ConnectionBlock:    connBlock, Sendable: sendable, ViewerIsOwner: viewerIsOwner,
 		})
-		productNames, err := batchOffListProductNames(req.Context, a.DB, scope, planViews)
+		productNames, err := batchOffListProductNames(req.Context, a.reader(), scope, planViews)
 		if err != nil {
 			return out, InternalError(err)
 		}
-		groupNames, err := batchOffListGroupNames(req.Context, a.DB, scope, planViews)
+		groupNames, err := batchOffListGroupNames(req.Context, a.reader(), scope, planViews)
 		if err != nil {
 			return out, InternalError(err)
 		}
 		off, wireGroups := buildOffListAndGroups(planViews, changes, provision, perLine, groups, skips, opening, lineCtx, ledger, providerID, productNames, groupNames)
-		out.Items, off, err = applyZeroForTrip(req.Context, a.DB, out.Items, off, skips, planViews, productNames, groupNames, providerID, a.Adjustments, scope, &zftWork)
+		out.Items, off, err = applyZeroForTrip(req.Context, a.reader(), out.Items, off, skips, planViews, productNames, groupNames, providerID, a.Adjustments, scope, &zftWork)
 		if err != nil {
 			return out, InternalError(err)
 		}
@@ -192,8 +221,16 @@ func (a *listAssembler) assembleShoppingListW3(req Request[struct{}, struct{}], 
 			off[i].NeedsAttention = wireNeedsAttention(perLine[key])
 		}
 		out.Stores = listStoreInfos(lineCtx)
+		out.Cart = map[string]CartStateResponse{}
+		if providerID != "" {
+			cs, err := a.cartState(req.Context, scope, providerID, ledger, now)
+			if err != nil {
+				return out, InternalError(err)
+			}
+			out.Cart[providerID] = cs
+		}
 	}
-	cur, err := changesCursor(req.Context, a.DB, household)
+	cur, err := changesCursor(req.Context, a.reader(), household)
 	if err != nil {
 		return out, err
 	}
@@ -201,7 +238,7 @@ func (a *listAssembler) assembleShoppingListW3(req Request[struct{}, struct{}], 
 	return out, nil
 }
 
-func presentShoppingListW3(req Request[struct{}, struct{}], scope tenant.Scope, provision shoppingProvision, ledgerStore *cart.Ledger, registry *cart.Registry, adjustments interface {
+func presentShoppingListReplan(req Request[struct{}, struct{}], scope tenant.Scope, provision shoppingProvision, ledgerStore *cart.Ledger, registry *cart.Registry, adjustments interface {
 	GetAdjustment(ctx context.Context, scope tenant.Scope, entryID, providerID string) (*shopping.Adjustment, error)
 }, lineCtx *store.LineStoreContext, credentials *appcred.Vault, planViews map[string]supply.LinePlanView, changes map[string]shopping.LineChange, touched map[string]listEdit, ledger map[string]cart.LedgerEntry, statusMode bool) ([]ShoppingListEntryResponse, error) {
 	base, err := presentShoppingList(req, scope, provision, ledgerStore, registry, adjustments, lineCtx, credentials)
@@ -239,6 +276,9 @@ func presentShoppingListW3(req Request[struct{}, struct{}], scope tenant.Scope, 
 		if pv, ok := planViews[key]; ok {
 			base[i].PlanBasis = wirePlanBasis(pv)
 			base[i].Basis = masterLegacyBasis(base[i], pv, sent)
+			if base[i].Group != nil {
+				base[i].Group.UsualItemID = pv.UsualItemID
+			}
 		}
 		if ch, ok := changes[key]; ok {
 			base[i].LastChange = wireLineChange(ch)
@@ -433,7 +473,6 @@ func batchActiveSkips(ctx context.Context, db *sql.DB, scope tenant.Scope) (map[
 	return out, rows.Err()
 }
 
-
 func unpurchasedStagedMaps(rows []shopping.ShoppingListItem) (map[string]attention.StagedRow, map[string]int) {
 	byItem := map[string]attention.StagedRow{}
 	byKey := map[string]int{}
@@ -614,7 +653,7 @@ func offListReason(key string, pv supply.LinePlanView, ch shopping.LineChange, n
 	return ""
 }
 
-func countW3ShortNowStatus(items []ShoppingListStatusEntryResponse) int {
+func countReplanShortNowStatus(items []ShoppingListStatusEntryResponse) int {
 	seen := map[string]struct{}{}
 	n := 0
 	for _, item := range items {
@@ -634,7 +673,7 @@ func countW3ShortNowStatus(items []ShoppingListStatusEntryResponse) int {
 	return n
 }
 
-func countW3NotOnList(off []OffListRowResponse) int {
+func countReplanNotOnList(off []OffListRowResponse) int {
 	n := 0
 	for _, row := range off {
 		if row.NeedsAttention != nil {
@@ -787,7 +826,7 @@ func offListRow(key, name string, pv supply.LinePlanView, ch shopping.LineChange
 	row := OffListRowResponse{
 		ID: key, Name: name, OffListReason: offListReason, Sent: sent,
 		CanSendToCart: false, NeedsAttention: wireNeedsAttention(na),
-		StoreID:       effectiveStoreID(lineCtx, shopping.ShoppingListItem{ItemID: pv.ItemID}, pv.ProductID),
+		StoreID: effectiveStoreID(lineCtx, shopping.ShoppingListItem{ItemID: pv.ItemID}, pv.ProductID),
 	}
 	if pv.ItemID != "" {
 		row.ItemID = pv.ItemID
@@ -818,4 +857,95 @@ func listStoreInfos(lineCtx *store.LineStoreContext) []ShoppingListStoreInfo {
 		return []ShoppingListStoreInfo{}
 	}
 	return []ShoppingListStoreInfo{}
+}
+
+// connectionBlock reads the household's connection for providerID once and maps it
+// with cart.ConnectionBlock; providers that are not registered never block.
+func (a *listAssembler) connectionBlock(ctx context.Context, scope tenant.Scope, providerID string) (string, error) {
+	if a.Registry == nil || a.ConnectionDir == nil {
+		return "", nil
+	}
+	provider, ok := a.Registry.Get(cart.ProviderID(providerID))
+	if !ok {
+		return "", nil
+	}
+	conn, err := a.ConnectionDir.Read(ctx, scope, providerID)
+	if err == nil && faultAfterConnectionRead != nil {
+		err = faultAfterConnectionRead()
+	}
+	if err != nil {
+		return "", InternalError(err)
+	}
+	return cart.ConnectionBlock(provider.Capabilities().Auth, conn), nil
+}
+
+// sendableLineKeys returns the line keys whose line may be sent to providerID's
+// cart, resolved from the unpurchased staged row when there is one and from the
+// plan view's product otherwise.
+func sendableLineKeys(lineCtx *store.LineStoreContext, provision shoppingProvision, planViews map[string]supply.LinePlanView, unpurchasedStaged map[string]int, providerID string, gate store.ProviderGate) map[string]struct{} {
+	products := productIDByItemID(provision.Items)
+	stagedByKey := map[string]shopping.ShoppingListItem{}
+	for _, row := range provision.Rows {
+		if row.PurchasedAt != nil || row.Quantity < 1 {
+			continue
+		}
+		key := shopping.ItemLineKey(row.ItemID)
+		if row.GroupID != "" {
+			key = shopping.GroupLineKey(row.GroupID)
+		}
+		if _, ok := stagedByKey[key]; !ok {
+			stagedByKey[key] = row
+		}
+	}
+	keys := map[string]struct{}{}
+	for key := range planViews {
+		keys[key] = struct{}{}
+	}
+	for key := range unpurchasedStaged {
+		keys[key] = struct{}{}
+	}
+	out := map[string]struct{}{}
+	for key := range keys {
+		var runStoreID *string
+		productID := planViews[key].ProductID
+		if row, ok := stagedByKey[key]; ok {
+			runStoreID = row.RunStoreID
+			productID = products[row.ItemID]
+		}
+		storeID := lineCtx.LineStore(runStoreID, productID)
+		if store.CanSendToCart(lineCtx, storeID, providerID, gate) {
+			out[key] = struct{}{}
+		}
+	}
+	return out
+}
+
+func (a *listAssembler) reader() *sql.DB { return readerOr(a.ReadDB, a.DB) }
+
+// readerOr picks the WAL read pool when one is configured.
+func readerOr(read, write *sql.DB) *sql.DB {
+	if read != nil {
+		return read
+	}
+	return write
+}
+
+// cartState says whether the next send starts a new cart or adds to an open one.
+func (a *listAssembler) cartState(ctx context.Context, scope tenant.Scope, providerID string, ledger map[string]cart.LedgerEntry, now time.Time) (CartStateResponse, error) {
+	state, err := cart.ReadCartState(ctx, a.reader(), scope, cart.ProviderID(providerID))
+	if err != nil {
+		return CartStateResponse{}, err
+	}
+	if state.Stale(now, cartRestartAfter) {
+		return CartStateResponse{State: "new", RestartReason: cart.RestartStale}, nil
+	}
+	sent := cart.LedgerSentLines(ledger)
+	if sent == 0 {
+		return CartStateResponse{State: "new", RestartReason: state.RestartReason}, nil
+	}
+	resp := CartStateResponse{State: "open", SentLines: sent}
+	if !state.OpenSince.IsZero() {
+		resp.OpenSince = state.OpenSince.UTC().Format(time.RFC3339)
+	}
+	return resp, nil
 }

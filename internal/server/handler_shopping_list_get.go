@@ -7,8 +7,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Rhionin/stockbot/internal/auth"
 	"github.com/Rhionin/stockbot/internal/cart"
 	"github.com/Rhionin/stockbot/internal/cart/appcred"
+	"github.com/Rhionin/stockbot/internal/cart/connection"
 	"github.com/Rhionin/stockbot/internal/inventory"
 	"github.com/Rhionin/stockbot/internal/shopping"
 	"github.com/Rhionin/stockbot/internal/store"
@@ -25,12 +27,16 @@ type ShoppingListGetHandler struct {
 	Adjustments  interface {
 		GetAdjustment(ctx context.Context, scope tenant.Scope, entryID, providerID string) (*shopping.Adjustment, error)
 	}
-	Credentials  *appcred.Vault
-	DB           *sql.DB
-	ReadDB       *sql.DB
-	Supply       *supply.Service
-	Coalescer    *shopping.ListCoalescer
-	Shopping     *shopping.Store
+	Credentials *appcred.Vault
+	DB          *sql.DB
+	ReadDB      *sql.DB
+	Supply      *supply.Service
+	Coalescer   *shopping.ListCoalescer
+	Shopping    *shopping.Store
+
+	ConnectionDir *connection.Directory
+	ProviderEnv   ProviderEnv
+	Auth          *auth.Service
 }
 
 func (h *ShoppingListGetHandler) Handle(req Request[struct{}, struct{}]) (changeView, error) {
@@ -47,13 +53,14 @@ func (h *ShoppingListGetHandler) Handle(req Request[struct{}, struct{}]) (change
 		Coalescer: h.Coalescer, Supply: h.Supply, SupplyRead: supply.Open(h.ReadDB),
 		Shopping: h.Shopping, Pantry: h.Pantry, Ledger: h.Ledger, Registry: h.Registry,
 		Adjustments: h.Adjustments, Credentials: h.Credentials, DB: h.DB, ReadDB: h.ReadDB,
+		ConnectionDir: h.ConnectionDir, ProviderEnv: h.ProviderEnv, Auth: h.Auth,
 	}
 	if h.Shopping == nil {
 		if s, ok := h.ShoppingList.(*shopping.Store); ok {
 			asm.Shopping = s
 		}
 	}
-	built, err := asm.assembleShoppingListW3(req, scope, statusMode)
+	built, err := asm.assembleShoppingListReplan(req, scope, statusMode)
 	if err != nil {
 		return changeView{}, err
 	}
@@ -69,10 +76,11 @@ func (h *ShoppingListGetHandler) Handle(req Request[struct{}, struct{}]) (change
 			Cursor: built.Cursor, ListStale: built.ListStale, Items: items,
 			OffList: built.OffList, Stores: built.Stores, AttentionGroups: built.AttentionGroups,
 			StoreDisabled: built.StoreDisabled, LastTripEndedAt: built.LastTripEndedAt, LastTripEndedBy: built.LastTripEndedBy,
+			Cart: built.Cart,
 		}
 		return changeView{Items: body, StatusEnvelope: true}, nil
 	}
-	view, err := viewChanges(req.Context, h.DB, scope.HouseholdID(), "list", since, "items", built.Items)
+	view, err := viewChanges(req.Context, readerOr(h.ReadDB, h.DB), scope.HouseholdID(), "list", since, "items", built.Items)
 	if err != nil {
 		return changeView{}, InternalError(err)
 	}
@@ -85,6 +93,7 @@ func (h *ShoppingListGetHandler) Handle(req Request[struct{}, struct{}]) (change
 			Cursor: built.Cursor, ListStale: built.ListStale, Items: items,
 			OffList: built.OffList, Stores: built.Stores, AttentionGroups: built.AttentionGroups,
 			StoreDisabled: built.StoreDisabled, LastTripEndedAt: built.LastTripEndedAt, LastTripEndedBy: built.LastTripEndedBy,
+			Cart: built.Cart,
 		}
 		view.Items = body
 		view.StatusEnvelope = true

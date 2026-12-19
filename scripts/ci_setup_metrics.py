@@ -34,6 +34,9 @@ PERMANENT_RE = re.compile(
     r"403 Forbidden|404 Not Found|EACCES|ENOSPC|Permission denied|No space left on device",
     re.I,
 )
+TRANSIENT_RE = re.compile(
+    r"Connection timed out|Connection failed|Could not connect|Connection reset|Unable to fetch some archives", re.I
+)
 CANCEL_STATUSES = {130, 137, 143}
 TIMEOUT_STATUS = 124
 EPISODE_GAP = dt.timedelta(minutes=60)
@@ -54,14 +57,17 @@ DIRECT_HEADERS = {
 }
 WRAPPER_HEADER = re.compile(r"^Run bash \.\./scripts/ci-browser-setup\.sh (poppler|chromium-deps|chromium)\s*$")
 RECORD = re.compile(
-    r"^ci_browser_setup mode=(\S+) attempt=(\d+) status=(\d+) duration_seconds=(\d+) dns_failure=(true|false)\s*$"
+    r"^ci_browser_setup mode=(\S+) attempt=(\d+) status=(\d+) duration_seconds=(\d+) dns_failure=(true|false)"
+    # Added once the wrapper retried timeouts and transient failures; older records lack them.
+    r"(?: timed_out=(true|false) transient_failure=(true|false))?\s*$"
 )
 TIMESTAMP = re.compile(r"^\ufeff?\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z ?")
 
 HEALTHY, RECOVERED, TERMINAL_DNS = "healthy_first_try", "recovered", "terminal_dns"
+RECOVERED_TIMEOUT = "recovered_timeout_or_transient"
 FAILED_OTHER, TIMEOUT_NO_DNS, CANCELLED = "failed_non_dns", "timeout_no_dns", "cancelled"
 NO_FINAL, UNKNOWN = "no_final_record", "unknown"
-OBSERVED = {HEALTHY, RECOVERED, TERMINAL_DNS, FAILED_OTHER, TIMEOUT_NO_DNS}
+OBSERVED = {HEALTHY, RECOVERED, RECOVERED_TIMEOUT, TERMINAL_DNS, FAILED_OTHER, TIMEOUT_NO_DNS}
 
 README = """# CI setup metrics
 
@@ -235,6 +241,8 @@ def parse_job(run: dict, job: dict, log: str | None) -> list[dict]:
                     "status": int(match.group(3)),
                     "duration_seconds": int(match.group(4)),
                     "dns_failure": match.group(5) == "true",
+                    "timed_out": match.group(6) == "true",
+                    "transient_failure": match.group(7) == "true",
                 })
         started, completed = step.get("started_at"), step.get("completed_at")
         elapsed = int((_time(completed) - _time(started)).total_seconds()) if started and completed else None
@@ -271,18 +279,26 @@ def classify(inv: dict) -> str:
     if not records:
         return NO_FINAL if not ok else UNKNOWN
     last = records[-1]
-    if last["status"] in CANCEL_STATUSES:
+    # Rows saved before these fields existed load without them.
+    last_timed_out = last.get("timed_out", False) or last["status"] == TIMEOUT_STATUS
+    if last["status"] in CANCEL_STATUSES and not last.get("timed_out", False):
         return CANCELLED
     if ok:
         if last["status"] != 0:
             return UNKNOWN
         if len(records) == 1:
             return HEALTHY
-        return RECOVERED if records[0]["dns_failure"] else UNKNOWN
+        first = records[0]
+        # DNS keeps its own kind so the DNS recovery rate keeps its denominator.
+        if first["dns_failure"]:
+            return RECOVERED
+        if first.get("timed_out", False) or first.get("transient_failure", False):
+            return RECOVERED_TIMEOUT
+        return UNKNOWN
     if last["status"] == 0:
         return UNKNOWN
     if inv["permanent_text"] or not last["dns_failure"]:
-        return TIMEOUT_NO_DNS if last["status"] == TIMEOUT_STATUS and not inv["dns_text"] else FAILED_OTHER
+        return TIMEOUT_NO_DNS if last_timed_out and not inv["dns_text"] else FAILED_OTHER
     return TERMINAL_DNS
 
 
@@ -357,7 +373,8 @@ def _rate(part: int, whole: int) -> str:
 def summarize(rows: list[dict]) -> dict:
     kinds = [(row, classify(row)) for row in rows]
     counts = {kind: sum(1 for _, k in kinds if k == kind) for kind in
-              (HEALTHY, RECOVERED, TERMINAL_DNS, FAILED_OTHER, TIMEOUT_NO_DNS, CANCELLED, NO_FINAL, UNKNOWN)}
+              (HEALTHY, RECOVERED, RECOVERED_TIMEOUT, TERMINAL_DNS, FAILED_OTHER, TIMEOUT_NO_DNS, CANCELLED,
+               NO_FINAL, UNKNOWN)}
     observed = sum(counts[k] for k in OBSERVED)
     initial = [row for row, kind in kinds if initial_dns_failure(row, kind)]
     wrapper_initial = [row for row in initial if row["era"] == "wrapper"]
@@ -371,6 +388,7 @@ def summarize(rows: list[dict]) -> dict:
         "elapsed_median": statistics.median(elapsed) if elapsed else None,
         "elapsed_p95": _p95(elapsed) if len(elapsed) >= MIN_P95_SAMPLES else None,
         "timeouts": counts[TIMEOUT_NO_DNS],
+        "recovered_timeout": counts[RECOVERED_TIMEOUT],
         "coverage": _rate(observed, len(rows)),
     }
 
@@ -401,7 +419,8 @@ def _summary_table(title: str, rows: list[dict]) -> list[str]:
         f"| Recovered / invocations with an initial DNS failure | {recovery} |",
         f"| Elapsed seconds, successful steps (includes retry wait): median | {median} |",
         f"| Elapsed seconds: p95 | {p95} |",
-        f"| Non-DNS timeouts (status 124, no DNS evidence): rollout guardrail | {s['timeouts']} |",
+        f"| Recovered after a timed-out or transient-network attempt | {s['recovered_timeout']} |",
+        f"| Non-DNS timeouts (attempt deadline hit, no DNS evidence, not recovered): rollout guardrail | {s['timeouts']} |",
         f"| Collection coverage (observed / all invocations) | {s['coverage']} |",
         f"| Not classified: cancelled / no final record / unknown | {c[CANCELLED]} / {c[NO_FINAL]} / {c[UNKNOWN]} |",
         "",
@@ -428,7 +447,9 @@ def render_report(rows: list[dict]) -> str:
         "- **Terminal DNS failure**: the step failed with DNS evidence in its output and no permanent-error text. "
         "`direct` rows are classified from the step output alone, using the wrapper's same DNS pattern; "
         "the baseline has no structured records, so recovery is not defined for it.",
-        "- **Recovered**: first attempt had a DNS failure and a later attempt succeeded.",
+        "- **Recovered**: first attempt had a DNS failure and a later attempt succeeded. "
+        "A first attempt that hit the attempt deadline or a transient connection failure, then recovered, "
+        "is counted on its own row so the DNS recovery rate keeps its denominator.",
         "- **Elapsed** is the step's start-to-finish time from the Actions API, so it includes the 15 s retry wait "
         "(the wrapper's per-attempt `duration_seconds` does not).",
         "- **Not classified** (cancelled, no final record, unknown) is shown separately and excluded from rates. "

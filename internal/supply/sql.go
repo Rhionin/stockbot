@@ -452,9 +452,11 @@ func attachEvents(ctx context.Context, scope tenant.Scope, tx *sql.Tx, facts map
 	// the same instant and a use after opening disappears from the plan.
 	// Load the rows and compare the parsed instants.
 	ins, err := tx.QueryContext(ctx, `
-		SELECT product_id, at FROM stock_in_events
-		WHERE household_id = ? AND product_id IN (SELECT product_id FROM items WHERE household_id = ?)
-		ORDER BY product_id, at`, household, household)
+		SELECT e.product_id, e.at, COALESCE(m.quantity, 1)
+		FROM stock_in_events e
+		LEFT JOIN stock_moves m ON m.id = e.stock_move_id AND m.household_id = e.household_id
+		WHERE e.household_id = ? AND e.product_id IN (SELECT product_id FROM items WHERE household_id = ?)
+		ORDER BY e.product_id, e.at`, household, household)
 	if err != nil {
 		return fmt.Errorf("could not read supply: %w", err)
 	}
@@ -462,14 +464,15 @@ func attachEvents(ctx context.Context, scope tenant.Scope, tx *sql.Tx, facts map
 	for ins.Next() {
 		var id string
 		var at time.Time
-		if err := ins.Scan(&id, &at); err != nil {
+		var qty int
+		if err := ins.Scan(&id, &at, &qty); err != nil {
 			return fmt.Errorf("could not read supply: %w", err)
 		}
 		if !at.After(started) {
 			continue
 		}
 		if fact := facts[ProductID(id)]; fact != nil {
-			fact.StockIns = append(fact.StockIns, at.UTC())
+			fact.StockIns = append(fact.StockIns, StockIn{At: at.UTC(), Qty: Units(qty)})
 		}
 	}
 	if err := ins.Err(); err != nil {

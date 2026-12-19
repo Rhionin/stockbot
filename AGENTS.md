@@ -58,6 +58,10 @@ Brief examples: PR #580 (`useItemIds` identity map vs swap-only 422), PR #582 (d
 
 Brief example: `internal/backup/wrapper_parse_test.go` (PR #600).
 
+## Foreman loop
+
+Labels hand work between builder, reviewer and fixer agents in GitHub Actions, and an hourly janitor re-dispatches stalled hand-offs. Read `docs/agents/foreman-loop.md` before labelling issues or PRs `foreman:*`.
+
 ## Code Style
 
 Error messages should be user-friendly without function names. Avoid redundant comments that restate code—keep godoc and WHY comments, remove WHAT comments and numbered steps.

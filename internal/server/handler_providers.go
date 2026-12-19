@@ -87,7 +87,7 @@ type CredentialView struct {
 	RedirectURI string `json:"redirectUri"`
 	Modality    string `json:"modality"`
 	SecretSet   bool   `json:"secretSet"`
-	Source      string `json:"source"`
+	Source      string `json:"source" tstype:"'saved' | 'environment' | 'none'"`
 }
 
 // ProviderCapabilities represents the five capability dimensions of a provider.
@@ -138,8 +138,8 @@ func (h *ListProvidersHandler) Handle(req Request[struct{}, struct{}]) ([]Provid
 			continue
 		}
 		info := ProviderInfo{
-			ID:          string(id),
-			DisplayName: provider.DisplayName(),
+			ID:           string(id),
+			DisplayName:  provider.DisplayName(),
 			Capabilities: &capsView,
 		}
 		state, err := providerConnectionState(req.Context, scope, h.ConnectionDir, string(id), caps.Auth)

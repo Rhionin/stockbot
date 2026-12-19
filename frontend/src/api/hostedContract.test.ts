@@ -32,6 +32,7 @@ const existingSentences: Record<string, string> = {
   busy: 'Stockbot is busy right now. Try again in a moment.',
   no_space: "Stockbot is out of storage space, so this wasn't saved.",
   unauthorized: 'Sign in to continue.',
+  request_origin_rejected: "Stockbot couldn't verify this request. Reopen Stockbot from its usual address and try again.",
   forbidden_role: 'Only a household admin can do that.',
   forbidden_owner: 'Only a household admin can do that.',
   forbidden_operator: 'Only an admin can do this.',
@@ -72,6 +73,7 @@ const existingSentences: Record<string, string> = {
   reconnect_required: "Couldn't connect to your store account. Nothing was sent.",
   provider_unavailable: "Your store isn't responding. Try again later.",
   list_stale: 'The shopping list is still updating. Try again in a moment.',
+  read_only: 'Stockbot is moving to a new home. Changes are paused for a few minutes.',
 };
 
 interface RegistryRow {

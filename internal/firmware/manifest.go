@@ -25,9 +25,9 @@ const (
 
 // Targets allowed in manifest v1 (design §2).
 var allowedTargets = map[string]struct{}{
-	"sticks3_u173":            {},
-	"sticks3_u173_uart":       {},
-	"atoms3lite_u173_bench":   {},
+	"sticks3_u173":           {},
+	"sticks3_u173_uart":      {},
+	"atoms3lite_u173_bench":  {},
 	"atoms3lite_symcode_hid": {},
 }
 

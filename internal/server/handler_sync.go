@@ -18,11 +18,11 @@ type syncSnapshotHandler struct {
 
 func (h *syncSnapshotHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if h.Token == "" {
-		writeError(w, http.StatusNotFound, codeNotFound, "Not found.")
+		writeError(w, r, http.StatusNotFound, codeNotFound, "Not found.")
 		return
 	}
 	if !tokenMatches(bearerToken(r), h.Token) {
-		writeError(w, http.StatusUnauthorized, codeUnauthorized, "The sync token is not valid.")
+		writeError(w, r, http.StatusUnauthorized, codeUnauthorized, "The sync token is not valid.")
 		return
 	}
 	scope, err := requestScope(r.Context())

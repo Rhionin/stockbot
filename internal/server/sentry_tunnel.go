@@ -13,6 +13,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/Rhionin/stockbot/internal/telemetry"
 )
 
 const (
@@ -29,6 +31,9 @@ var projectIDPattern = regexp.MustCompile(`^[0-9]{1,20}$`)
 
 var errInvalidEnvelope = errors.New("invalid envelope")
 
+// errEnvelopeItemType marks an item whose type the tunnel does not forward.
+var errEnvelopeItemType = errors.New("invalid envelope item type")
+
 // SentryTunnelConfig is the allowlist for POST /api/sentry-tunnel.
 // An empty host or an empty project list leaves the route hidden.
 // PublicKeys, when non-empty, must contain the envelope DSN's public key.
@@ -41,6 +46,8 @@ type SentryTunnelConfig struct {
 	Global     int
 	Window     time.Duration
 	MaxBody    int64
+
+	reg *telemetry.Registry
 }
 
 type sentryTunnel struct {
@@ -50,6 +57,7 @@ type sentryTunnel struct {
 	client     *http.Client
 	limiter    *tunnelLimiter
 	maxBody    int64
+	reg        *telemetry.Registry
 }
 
 func newSentryTunnel(cfg SentryTunnelConfig) http.Handler {
@@ -81,6 +89,7 @@ func newSentryTunnel(cfg SentryTunnelConfig) http.Handler {
 		client:     client,
 		limiter:    newTunnelLimiter(perIP, global, window),
 		maxBody:    maxBody,
+		reg:        cfg.reg,
 	}
 }
 
@@ -106,16 +115,18 @@ func (h *sentryTunnel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeExemptError(w, http.StatusMethodNotAllowed, "Method not allowed.")
 		return
 	}
-	media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
-	if err != nil || media != sentryEnvelopeMediaType {
+	if !tunnelContentTypeAllowed(r.Header.Get("Content-Type")) {
+		h.reg.ObserveTunnelRefusal(telemetry.TunnelContentType, "")
 		writeExemptError(w, http.StatusBadRequest, "The envelope is not valid.")
 		return
 	}
 	if r.ContentLength > h.maxBody {
+		h.reg.ObserveTunnelRefusal(telemetry.TunnelTooLarge, "")
 		writeExemptError(w, http.StatusRequestEntityTooLarge, "Request body is too large.")
 		return
 	}
 	if retry, ok := h.limiter.allow(time.Now(), clientKey(r)); !ok {
+		h.reg.ObserveTunnelRefusal(telemetry.TunnelRateLimited, "")
 		secs := int(retry.Seconds())
 		if secs < 1 {
 			secs = 1
@@ -129,46 +140,82 @@ func (h *sentryTunnel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		var tooLarge *http.MaxBytesError
 		if errors.As(err, &tooLarge) {
+			h.reg.ObserveTunnelRefusal(telemetry.TunnelTooLarge, "")
 			writeExemptError(w, http.StatusRequestEntityTooLarge, "Request body is too large.")
 			return
 		}
+		h.reg.ObserveTunnelRefusal(telemetry.TunnelInvalidEnvelope, "")
 		writeExemptError(w, http.StatusBadRequest, "The envelope is not valid.")
 		return
 	}
 	host, project, publicKey, err := envelopeTarget(body)
 	if err != nil {
+		h.reg.ObserveTunnelRefusal(telemetry.TunnelInvalidEnvelope, "")
 		writeExemptError(w, http.StatusBadRequest, "The envelope is not valid.")
 		return
 	}
-	if host != h.host || !projectAllowed(h.projects, project) || !publicKeyAllowed(h.publicKeys, publicKey) {
+	if reason := h.targetRefusal(host, project, publicKey); reason != "" {
+		h.reg.ObserveTunnelRefusal(reason, project)
 		writeExemptError(w, http.StatusForbidden, "This envelope is not accepted.")
 		return
 	}
 	// Item parsing walks the body. It stays after the checks above so a
 	// rejected envelope does not pay for that walk.
 	if err := envelopeItems(body); err != nil {
+		reason := telemetry.TunnelInvalidEnvelope
+		if errors.Is(err, errEnvelopeItemType) {
+			reason = telemetry.TunnelItemType
+		}
+		h.reg.ObserveTunnelRefusal(reason, project)
 		writeExemptError(w, http.StatusBadRequest, "The envelope is not valid.")
 		return
 	}
 	endpoint := "https://" + host + "/api/" + project + "/envelope/"
 	upstream, err := http.NewRequestWithContext(r.Context(), http.MethodPost, endpoint, bytes.NewReader(body))
 	if err != nil {
+		h.reg.ObserveTunnelRefusal(telemetry.TunnelInvalidEnvelope, project)
 		writeExemptError(w, http.StatusBadRequest, "The envelope is not valid.")
 		return
 	}
 	upstream.Header.Set("Content-Type", sentryEnvelopeMediaType)
 	resp, err := h.client.Do(upstream)
 	if err != nil {
+		h.reg.ObserveTunnelRefusal(telemetry.TunnelUpstreamError, project)
 		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "The report could not be delivered."})
 		return
 	}
 	defer resp.Body.Close()
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 32<<10))
+	h.reg.ObserveTunnelForwarded(resp.StatusCode)
 	if resp.StatusCode == http.StatusTooManyRequests {
 		copyResponseHeader(w, resp, "Retry-After")
 		copyResponseHeader(w, resp, "X-Sentry-Rate-Limits")
 	}
 	w.WriteHeader(resp.StatusCode)
+}
+
+// targetRefusal names the first allowlist check the envelope fails, or "".
+func (h *sentryTunnel) targetRefusal(host, project, publicKey string) string {
+	switch {
+	case host != h.host:
+		return telemetry.TunnelDSNHost
+	case !projectAllowed(h.projects, project):
+		return telemetry.TunnelProjectNotListed
+	case !publicKeyAllowed(h.publicKeys, publicKey):
+		return telemetry.TunnelPublicKey
+	}
+	return ""
+}
+
+// tunnelContentTypeAllowed accepts what Sentry's SDKs send. The browser fetch
+// transport posts a string body with no content type, so fetch labels it
+// text/plain;charset=UTF-8.
+func tunnelContentTypeAllowed(header string) bool {
+	if strings.TrimSpace(header) == "" {
+		return true
+	}
+	media, _, err := mime.ParseMediaType(header)
+	return err == nil && (media == sentryEnvelopeMediaType || media == "text/plain")
 }
 
 func copyResponseHeader(w http.ResponseWriter, resp *http.Response, name string) {
@@ -260,8 +307,11 @@ func envelopeItems(body []byte) error {
 		}
 		rawType, ok := fields["type"]
 		var typ string
-		if !ok || json.Unmarshal(rawType, &typ) != nil || !allowedEnvelopeItem(typ) {
+		if !ok || json.Unmarshal(rawType, &typ) != nil {
 			return errInvalidEnvelope
+		}
+		if !allowedEnvelopeItem(typ) {
+			return errEnvelopeItemType
 		}
 		sawItem = true
 		lengthRaw, hasLength := fields["length"]

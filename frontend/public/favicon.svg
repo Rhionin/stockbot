@@ -10,7 +10,7 @@
   </g>
   <ellipse cx="64" cy="91.2" rx="24" ry="5.6" fill="#8FADA8"/>
   <ellipse cx="64" cy="89.2" rx="24" ry="4.8" fill="#F3F7F6"/>
-  <rect x="42" y="39.2" width="44" height="52" fill="url(#tile-body)"/>
+  <path d="M42 39.2V88.6A24 4.6 0 0 0 86 88.6V39.2Z" fill="url(#tile-body)"/>
   <ellipse cx="64" cy="39.2" rx="24" ry="7.2" fill="#C5D8D4"/>
   <ellipse cx="64" cy="37.4" rx="24" ry="6.2" fill="url(#tile-lid)"/>
   <ellipse cx="64" cy="36.8" rx="15.4" ry="3.6" fill="#D7E6E2"/>

@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useCallback } from 'react';
+import { useResource } from '../../utils/useResource';
 import { Alert, Loader, Radio, RadioGroup, Stack, Text } from '@stockbot/ui/primitives';
 import { listItemInstances } from '../../api/client';
 import type { ItemInstanceWithStatus } from '@stockbot/shared/types';
@@ -23,32 +24,16 @@ export const StockOutInstanceSelector = ({
   onChange,
   reloadKey = 0,
 }: StockOutInstanceSelectorProps) => {
-  const [instances, setInstances] = useState<ItemInstanceWithStatus[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    let active = true;
-    // A later reload replaces a unit the household already took out.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setLoading(true);
-    setError('');
-    void listItemInstances(itemId)
-      .then((result) => {
-        if (active) setInstances(sortInstancesUseOldestFirst(result));
-      })
-      .catch((requestError: unknown) => {
-        if (active) {
-          setError(inlineFailure(requestError, 'Unable to load instances.') ?? '');
-        }
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [itemId, reloadKey]);
+  // A later reload replaces a unit the household already took out.
+  const load = useCallback(
+    () => listItemInstances(itemId).then(sortInstancesUseOldestFirst),
+    [itemId],
+  );
+  const { data, error: requestError, loading } = useResource(load, reloadKey);
+  const instances: ItemInstanceWithStatus[] = data ?? [];
+  const error = requestError === undefined
+    ? ''
+    : inlineFailure(requestError, 'Unable to load instances.') ?? '';
 
   if (loading) return <Loader size="sm" aria-label="Loading item instances" />;
   if (error !== '') return <Alert color="red">{error}</Alert>;

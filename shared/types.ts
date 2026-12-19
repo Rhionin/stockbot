@@ -2,40 +2,12 @@
 // Field-by-field verified against the Go domain structs and handler response
 // types in internal/product, internal/scan, internal/inventory,
 // internal/suggestion, internal/shopping, and internal/server.
-import { NEEDS_ATTENTION_REASONS, type KrogerAppDisabled, type ScanListEntry } from './contract';
+import type { KrogerAppDisabled, ScanListEntry } from './contract';
 
 export type { KrogerAppDisabled };
 
-export type ExternalSource = 'openfoodfacts' | 'openproductsfacts' | 'openbeautyfacts' | 'openpetfoodfacts';
-
 export type NetDimension = 'mass' | 'volume';
 export type NetSizeOrigin = 'off' | 'manual' | 'backfill';
-
-export interface ProductSummary {
-  id: string;
-  name: string;
-  category: string;
-  unitOfMeasure: string;
-  // Thumbnail sourced from Open Food Facts. Omitted from the JSON response
-  // (via omitempty) when no image is available.
-  imageUrl?: string;
-  // Optional field indicating the external database source for this product.
-  externalSource?: ExternalSource;
-  // Grams or milliliters for one unit. Omitted when the size is unknown.
-  netBaseValue?: number;
-  netDimension?: NetDimension;
-  netSizeOrigin?: NetSizeOrigin;
-  // Ounces or fluid ounces, rounded for the editor.
-  netAmount?: number;
-  netUnit?: 'oz' | 'fl oz';
-  // How many individual units one scan of this barcode adds. Omitted until remembered.
-  packCount?: number;
-}
-
-export interface Product extends ProductSummary {
-  createdAt: string; // ISO 8601
-  source?: 'user' | 'external';
-}
 
 export interface ContributionSettings {
   enabled: boolean;
@@ -99,9 +71,88 @@ export interface StockOutItemResult {
   };
 }
 
-export type ScanDirection = 'stock_in' | 'stock_out';
-
-export type ScanStatus = 'pending' | 'flagged' | 'committed' | 'cancelled' | 'qr';
+// Generated from the Go structs by `go run ./cmd/tsgen`. Change the Go type,
+// not these names.
+import type {
+  ExternalSource,
+  HistoryPace,
+  KrogerApp,
+  KrogerAppTest,
+  LastSendReason,
+  ItemInstance,
+  NeedsAttentionReason,
+  PaceReason,
+  SupplyOverride,
+  Product,
+  ProductSummary,
+  ProviderCapabilities,
+  ProviderCredentials,
+  ScanDirection,
+  ShoppingListEntry,
+} from './generated/api';
+export type {
+  AttentionGroup,
+  ExternalSource,
+  GroupGoalBlocker,
+  GroupGoalTarget,
+  GroupMember,
+  GroupRule,
+  GroupSuggestion,
+  GroupUsage,
+  HistoryLedger,
+  HistoryPace,
+  HouseholdStore,
+  KrogerApp,
+  KrogerAppProductAccess,
+  KrogerAppStatus,
+  KrogerAppTest,
+  KrogerAppTestCode,
+  LastSendReason,
+  LedgerMove,
+  PaceReason,
+  PaceReasonKind,
+  ProviderCapabilities,
+  ProviderCredentials,
+  InventoryGroup,
+  InventoryGroupMember,
+  InventoryItem,
+  Item,
+  ItemInstance,
+  ListLineCause,
+  ListLineChange,
+  ListLineEffect,
+  NeedsAttention,
+  NeedsAttentionFix,
+  NeedsAttentionFixTarget,
+  OffListGoal,
+  OffListRow,
+  OffListZeroForTrip,
+  Product,
+  ProductGroup,
+  ProductSummary,
+  ProvisionResultStatus,
+  ReplenishmentMode,
+  ScanDirection,
+  ScanGroupHint,
+  ScanStatus,
+  ShoppingLineEdited,
+  ShoppingListBasis,
+  ShoppingListEntry,
+  ShoppingListGroup,
+  ShoppingListGroupMember,
+  ShoppingListPlanBasis,
+  ShoppingListStatusEntry,
+  CartState,
+  ShoppingListStatusResponse,
+  ShoppingListSendResultRow,
+  ShoppingListStore,
+  StoreCheck,
+  StoreDisabled,
+  StoresListResponse,
+  SupplyOverride,
+  SupplySettings,
+  SuggestionMember,
+} from './generated/api';
 
 // Reserved control-barcode strings the backend classifies against, exposed via
 // GET /api/scanner/config so the browser recognizes the exact same values.
@@ -131,76 +182,15 @@ export interface ProcessingFailure {
   message: string;
 }
 
-export interface ScanGroupHint {
-  groupId?: string;
-  name: string;
-}
-
 // A scan list row is the contract shape, including optional onHand.
 export type ScanEntry = ScanListEntry;
 
-export interface Item {
-  id: string;
-  userId: string;
-  productId: string;
-  product: ProductSummary;
-  targetQuantity: number | null;
-  createdAt: string;
-}
-
-export interface ItemInstance {
-  id: string;
-  itemId: string;
-  stockInAt: string; // ISO 8601
-  expiresAt: string | null;
-  removedAt: string | null;
-  removalReason: string | null;
-  createdAt: string;
-}
+/** A manual stock-in: the new unit plus the history move to undo it. */
+export type StockInResult = ItemInstance & { moveId?: string };
 
 export type ExpiryStatus = 'ok' | 'near_expiry' | 'expired';
 
 export type ItemInstanceWithStatus = ItemInstance & { expiryStatus: ExpiryStatus };
-
-export interface InventoryGroupMember {
-  productId: string;
-  name: string;
-  onHand: number;
-  itemId?: string;
-  barcodes?: string[];
-}
-
-export interface InventoryGroup {
-  id: string;
-  name: string;
-  rule: string;
-  ruleConfirmed: boolean;
-  pinnedProductId?: string;
-  onHand: number;
-  windowMonths?: number;
-  quantity?: number;
-  dimension?: NetDimension;
-  memberCount: number;
-  members: InventoryGroupMember[];
-}
-
-export interface InventoryItem {
-  item: Item;
-  instanceCount: number;
-  nearExpiryCount: number;
-  expiredCount: number;
-  needsAttention: boolean;
-  group?: InventoryGroup;
-}
-
-export interface HistoryPace {
-  known: boolean;
-  daysBetweenUses?: number;
-  daysLeft?: number;
-  daysLeftKnown: boolean;
-  trend?: 'steady' | 'faster' | 'slower' | '';
-  sparkline: number[];
-}
 
 export interface HistoryMove {
   id: string;
@@ -219,6 +209,8 @@ interface HistoryViewBase {
   detail?: string;
   onHand: number;
   pace: HistoryPace;
+  /** Absent only from a server older than the unified pace. */
+  reason?: PaceReason;
   moves: HistoryMove[];
 }
 
@@ -226,25 +218,6 @@ export type HistoryView = HistoryViewBase & (
   | { kind: 'product'; productId: string; shelved: boolean }
   | { kind: 'group'; productId?: never; shelved?: never }
 );
-
-export interface LedgerMove {
-  id: string;
-  itemId: string;
-  direction: 'in' | 'out';
-  quantity: number;
-  at: string;
-  source: 'scan' | 'manual' | 'backfill';
-  productId: string;
-  productName: string;
-  imageUrl?: string;
-  groupId?: string;
-  groupName?: string;
-}
-
-export interface HistoryLedger {
-  moves: LedgerMove[];
-  setupAt?: string;
-}
 
 export interface GroupPreview {
   productId: string;
@@ -261,17 +234,7 @@ export interface TargetQuantitySuggestion {
   dataInsufficient: boolean;
 }
 
-export type ReplenishmentMode = 'target' | 'replenish';
-
 export type ConnectionState = 'not_required' | 'connected' | 'reauth_required' | 'disconnected';
-
-export interface ProviderCapabilities {
-  auth: string;
-  delivery: string;
-  confirmation: string;
-  mutation: string;
-  identity: string;
-}
 
 // Matches ProviderInfo in internal/server/handler_providers.go.
 export interface ProviderInfo {
@@ -283,200 +246,21 @@ export interface ProviderInfo {
   credentials?: ProviderCredentials;
 }
 
-// Non-secret view of a provider's application credentials. The client secret
-// is never included.
-export interface ProviderCredentials {
-  clientId: string;
-  redirectUri: string;
-  modality: string;
-  secretSet: boolean;
-  source: 'saved' | 'environment' | 'none';
-}
-
-export type KrogerAppStatus =
-  | 'not_set_up'
-  | 'ready_to_connect'
-  | 'connected'
-  | 'needs_reconnect';
-
-export type KrogerAppProductAccess = 'true' | 'false' | 'unknown';
-
-export type KrogerAppTestCode =
-  | 'wrong_keys'
-  | 'redirect_mismatch'
-  | 'kroger_unreachable'
-  | 'no_product_access';
-
-export interface KrogerApp {
-  configured: boolean;
-  clientIdLast4: string | null;
-  redirectUri: string | null;
-  modality: string | null;
-  productAccess: KrogerAppProductAccess;
-  status: KrogerAppStatus;
-  canManage: boolean;
-}
-
 export type KrogerAppGetResponse = KrogerApp | KrogerAppDisabled;
-
-export interface KrogerAppTest {
-  ok: boolean;
-  code?: KrogerAppTestCode;
-}
 
 export interface KrogerAppSaved extends KrogerApp {
   test: KrogerAppTest;
 }
 
-export interface HouseholdStore {
-  id: string;
-  name: string;
-  linkedProvider: string | null;
-}
-
-export interface StoresListResponse {
-  stores: HouseholdStore[];
-  defaultStoreId: string | null;
-  lookupsEnabled: boolean;
-  canConnect: boolean;
-}
-
-export interface SupplySettings {
-  months: number;
-  opening: boolean;
-  wipePhrase: string;
-}
-
-export interface SupplyOverride {
-  windowMonths?: number;
-  quantity?: number;
-  clear?: boolean;
-}
-
-export interface ShoppingListBasis {
-  mode: ReplenishmentMode;
-  targetQuantity?: number;
-  instanceCount: number;
-  consumedUnits: number;
-  requested: number;
-}
-
-// Matches ShoppingListEntryResponse in internal/server/handler_shopping_list.go.
-// Auto-derived entries have an empty string id (no backing shopping_list_items row).
-// quantity is the provision quantity: an adjustment when one is set, otherwise
-// the computed quantity.
-export interface ShoppingListGroupMember {
-  itemId: string;
-  productId: string;
-  name: string;
-  imageUrl?: string;
-  brand?: string;
-  netAmount?: number;
-  netUnit?: 'oz' | 'fl oz';
-  packCount?: number;
-  onHand: number;
-  lastStockedAt?: string;
-  barcodes?: string[];
-}
-
-export interface ShoppingListGroup {
-  id: string;
-  name: string;
-  rule: GroupRule;
-  ruleConfirmed: boolean;
-  members: ShoppingListGroupMember[];
-}
-
-export interface ShoppingListEntry {
-  id: string;
-  itemId: string;
-  quantity: number;
-  source: 'auto' | 'manual';
-  note?: string;
-  purchasedAt: string | null;
-  replenishmentMode?: ReplenishmentMode;
-  provider?: string;
-  computedQuantity?: number;
-  adjustment?: number;
-  basis?: ShoppingListBasis;
-  group?: ShoppingListGroup;
-}
-
-export type ListLineEffect = 'added' | 'amount_up' | 'amount_down' | 'taken_off';
-
-export type ListLineCause =
-  | 'taken_out'
-  | 'put_away'
-  | 'target_changed'
-  | 'group_changed'
-  | 'new_trip'
-  | 'setup_finished'
-  | 'restocked_here'
-  | 'list_updated'
-  | 'usage_learned';
+/** What the client sends to change an override; `clear` removes it. */
+export type SupplyOverrideInput = SupplyOverride & { clear?: boolean };
 
 export type ListTakenOffReason =
   | 'on_hand_meets_par'
   | 'target_zero'
   | 'nothing_to_replace';
 
-export interface ListLineChange {
-  effect: ListLineEffect;
-  reason?: ListTakenOffReason;
-  cause: ListLineCause;
-  fromQty?: number;
-  toQty?: number;
-  n?: number;
-  actorUserId?: string | null;
-  actorDisplayName?: string | null;
-  at: string;
-  tripSeq: number;
-}
-
-export interface ShoppingListPlanBasis {
-  onHand: number;
-  onHandAmount?: number;
-  unit?: 'g' | 'ml';
-  target:
-    | { kind: 'amount'; value: number }
-    | { kind: 'months'; value: number; par: number }
-    | { kind: 'group_amount'; goal: number; unit: 'g' | 'ml' }
-    | { kind: 'none' };
-  ratePerMonth?: number;
-  replacing?: number;
-  short: number;
-}
-
-export interface OffListZeroForTrip {
-  entryId: string;
-  providerId: string;
-  actorUserId: string | null;
-  actorDisplayName: string | null;
-  setAt: string | null;
-}
-
-/** id is always line_key; zero_for_trip uses Skipped for this trip copy on the client. */
-export interface OffListRow {
-  id: string;
-  itemId?: string;
-  groupId?: string;
-  productId?: string;
-  name: string;
-  offListReason: string;
-  quantity?: number;
-  basis?: ShoppingListBasis;
-  planBasis?: ShoppingListPlanBasis;
-  sent: number;
-  storeId: string | null;
-  canSendToCart: boolean;
-  lastChange?: ListLineChange | null;
-  needsAttention: NeedsAttention | null;
-  zeroForTrip?: OffListZeroForTrip;
-  blockers?: GroupGoalBlocker[];
-  goal?: Pick<GroupGoalTarget, 'kind' | 'value' | 'unit'> | null;
-}
-
-export type NeedsAttentionReason = (typeof NEEDS_ATTENTION_REASONS)[number];
+export type { NeedsAttentionReason };
 
 export type NeedsAttentionFixCode =
   | 'connect_store'
@@ -490,69 +274,8 @@ export type NeedsAttentionFixCode =
   | 'restock_group'
   | 'none';
 
-export interface NeedsAttentionFixTarget {
-  entryId: string | null;
-  itemId: string | null;
-  groupId: string | null;
-  productId: string | null;
-  providerId: string | null;
-}
-
-export interface NeedsAttentionFix {
-  code: NeedsAttentionFixCode;
-  allowed: boolean;
-  who: { role: 'owner' } | null;
-  target: NeedsAttentionFixTarget;
-}
-
-/** Wire `needsAttention` on status=1 rows (spec §3.2). */
-export interface NeedsAttention {
-  reason: NeedsAttentionReason;
-  detail?: string;
-  others: NeedsAttentionReason[];
-  fix: NeedsAttentionFix;
-  stuck: boolean;
-}
-
-/** Batched rows sharing one (reason, detail) on `GET ?status=1`. */
-export interface AttentionGroup {
-  reason: NeedsAttentionReason;
-  detail?: string;
-  count: number;
-  stuck: number;
-  rowKeys: string[];
-}
-
-/** `GET ?status=1` items[] row — W3 entry plus server `name` and `needsAttention`. */
-export interface ShoppingListStatusEntry extends ShoppingListEntryW3 {
-  lineKey: string;
-  name: string;
-  needsAttention: NeedsAttention | null;
-}
-
-/** `GET ?status=1` response body. */
-export interface ShoppingListStatusResponse {
-  cursor: string;
-  listStale: boolean;
-  items: ShoppingListStatusEntry[];
-  offList: OffListRow[];
-  attentionGroups: AttentionGroup[];
-  lastTripEndedAt: string | null;
-  lastTripEndedBy: 'new_cart' | 'put_away' | null;
-  storeDisabled: { providerId: string } | null;
-}
-
 /** Canonical W3 list row (default GET `items[]`). */
-export interface ShoppingListEntryW3 extends ShoppingListEntry {
-  planBasis?: ShoppingListPlanBasis;
-  sent: number;
-  storeId: string | null;
-  canSendToCart: boolean;
-  touched?: boolean;
-  edited?: ShoppingLineEdited | null;
-  lastChange?: ListLineChange | null;
-  lineKey?: string;
-}
+export type ShoppingListEntryW3 = ShoppingListEntry;
 
 export interface ProvisionEntryResult {
   entryId: string;
@@ -564,19 +287,31 @@ export interface ProvisionEntryResult {
   detail?: string;
 }
 
-export type ProvisionSkipReason = 'no_upc' | 'no_match' | 'unavailable';
-export type ProvisionFailReason = 'api_error' | 'batch_rejected' | 'invalid_line';
+// Subsets of the generated LastSendReason. Extract<> alone narrows silently when
+// Go drops a reason, so this tuple fails to compile if a listed literal is no
+// longer a LastSendReason.
+export const provisionReasonLiterals = [
+  'no_upc',
+  'no_match',
+  'unavailable',
+  'api_error',
+  'batch_rejected',
+  'invalid_line',
+  'reconnect_required',
+  'request_incomplete',
+  'no_per_item_result',
+] as const satisfies readonly LastSendReason[];
+export type ProvisionSkipReason = Extract<LastSendReason, 'no_upc' | 'no_match' | 'unavailable'>;
+export type ProvisionFailReason = Extract<LastSendReason, 'api_error' | 'batch_rejected' | 'invalid_line'>;
 /** Reasons for `failed` lines that were never confirmed (halt after auth or indeterminate batch). */
-export type ProvisionHaltFailReason = 'reconnect_required' | 'request_incomplete';
+export type ProvisionHaltFailReason = Extract<LastSendReason, 'reconnect_required' | 'request_incomplete'>;
 export type ProvisionFailedReason = ProvisionFailReason | ProvisionHaltFailReason;
-export type ProvisionUnknownReason = 'no_per_item_result' | 'request_incomplete';
+export type ProvisionUnknownReason = Extract<LastSendReason, 'no_per_item_result' | 'request_incomplete'>;
 export type ProvisionResultReason =
   | ProvisionSkipReason
   | ProvisionFailReason
   | ProvisionUnknownReason;
 
-/** Per-line proof of cart add. Kroger bodyless 204 uses `sent` instead (see PM #481). */
-export type ProvisionResultStatus = 'added' | 'sent' | 'skipped' | 'failed' | 'unknown';
 
 type ShoppingListExportResultEntryBase = {
   entryId: string;
@@ -606,6 +341,8 @@ export interface ProvisionReport {
   unknownItems?: string[];
   entries?: ProvisionEntryResult[];
   results?: ShoppingListExportResultEntry[];
+  startedNewCart?: boolean;
+  restartReason?: 'put_away' | 'stale';
 }
 
 // Result of a three-tier product lookup (user override -> global DB -> external API).
@@ -628,23 +365,7 @@ export interface BuildInfo {
 }
 
 // Matches batchCommitResponse in internal/server/handler_scan_batch_commit.go.
-export type GroupRule = 'same_as_ran_out' | 'favorite' | 'best_deal' | 'favor_variety';
-
 export type SuggestionKind = 'looks_alike' | 'from_scan' | 'from_old_plan';
-
-export interface GroupMember {
-  productId: string;
-  itemId: string | null;
-  name: string;
-  onHand: number;
-  noRestock?: boolean;
-  lastStockedAt?: string;
-  lastConsumedAt?: string;
-  /** #771: per-unit size kind from GET /api/groups (T1). */
-  sizeKind?: 'weight' | 'volume' | null;
-  /** #771: display size per unit (T1). */
-  size?: { amount: number; unit: 'oz' | 'fl oz' } | null;
-}
 
 export type GroupGoalKind = 'items' | 'months' | 'amount' | 'dont_restock';
 
@@ -654,88 +375,11 @@ export type GroupDefaultKind = 'months' | 'amount' | 'dont_restock';
 
 export type GroupGoalBlockerReason = 'size_missing' | 'units_mismatch';
 
-export interface GroupGoalBlocker {
-  productId: string;
-  name: string;
-  reason: GroupGoalBlockerReason;
-  sizeKind?: 'weight' | 'volume' | null;
-}
-
 export type GroupGoalUnit = 'items' | 'months' | 'oz' | 'fl oz';
-
-/** Saved or active group goal on the read model (§8.1). */
-export interface GroupGoalTarget {
-  kind: GroupGoalKind;
-  value: number;
-  unit: GroupGoalUnit | null;
-  status: GroupGoalStatus;
-  blockers: GroupGoalBlocker[];
-}
 
 export interface InGroupErrorMembers {
   groupId: string;
   groupName: string;
-}
-
-export interface GroupUsage {
-  perMonth: number;
-  unit: 'oz' | 'fl oz' | 'items';
-}
-
-export interface ShoppingLineEdited {
-  actorUserId: string | null;
-  actorDisplayName: string | null;
-  at: string | null;
-}
-
-export interface ProductGroup {
-  id: string;
-  name: string;
-  rule: GroupRule | string;
-  ruleConfirmed: boolean;
-  pinnedProductId?: string;
-  members: GroupMember[];
-  runningLow: boolean;
-  /** null means household default (§8.1). */
-  target: GroupGoalTarget | null;
-  amountAvailable: boolean;
-  amountUnit: 'oz' | 'fl oz' | null;
-  amountBlockers: GroupGoalBlocker[];
-  defaultKind: GroupDefaultKind;
-  defaultMonths: number;
-  version: string;
-  usage?: GroupUsage | null;
-  /** Legacy until web fully migrates off §8.1 `target` (still present on T1 GET). */
-  windowMonths?: number | null;
-  quantity?: number | null;
-  dimension?: NetDimension;
-}
-
-export interface SuggestionMember {
-  productId: string;
-  name: string;
-  included: boolean;
-  caution: string;
-  imageUrl?: string;
-  brand?: string;
-  variety?: string;
-  category?: string;
-  unitOfMeasure?: string;
-  netAmount?: number;
-  netUnit?: string;
-  packCount?: number;
-  barcodes?: string[];
-}
-
-export interface GroupSuggestion {
-  id: string;
-  kind: SuggestionKind | string;
-  title: string;
-  proposedRule?: string;
-  pinnedProductId?: string;
-  existingGroupId?: string;
-  status: string;
-  members: SuggestionMember[];
 }
 
 /** `PUT /api/groups/{id}/target` body (§8.2). */

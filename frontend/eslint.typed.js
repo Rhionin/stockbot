@@ -1,5 +1,38 @@
+import reactHooks from 'eslint-plugin-react-hooks'
 import tseslint from 'typescript-eslint'
 import { defineConfig } from 'eslint/config'
+
+// A list item without a key, or keyed by its position, makes React reuse the
+// wrong row when the list changes. A repeated key cannot be seen in the source;
+// the Vitest setup turns React's warning about one into a failing test.
+// Exported so a test can run the real rule.
+export const listKeyRule = ['error',
+  {
+    selector: 'CallExpression[callee.property.name=/^(map|flatMap)$/] > ArrowFunctionExpression > JSXElement:not(:has(JSXAttribute[name.name="key"]))',
+    message: 'A list item needs a stable key from its data, such as an id.',
+  },
+  {
+    selector: 'CallExpression[callee.property.name=/^(map|flatMap)$/] > ArrowFunctionExpression > BlockStatement > ReturnStatement > JSXElement:not(:has(JSXAttribute[name.name="key"]))',
+    message: 'A list item needs a stable key from its data, such as an id.',
+  },
+  {
+    selector: 'JSXAttribute[name.name="key"] > JSXExpressionContainer > Identifier[name=/^(i|j|idx|index)$/]',
+    message: 'Do not key a list item by its position: use an id from its data.',
+  },
+  {
+    selector: 'JSXAttribute[name.name="key"] > JSXExpressionContainer > TemplateLiteral > Identifier[name=/^(i|j|idx|index)$/]',
+    message: 'Do not key a list item by its position: use an id from its data.',
+  },
+];
+
+/** Ban raw HTML injection; use React children or a safe alternative (for example a data URL image). */
+export const dangerouslySetInnerHTMLSelector = {
+  selector: 'JSXAttribute[name.name="dangerouslySetInnerHTML"]',
+  message: 'Do not use dangerouslySetInnerHTML; render safe React children instead.',
+};
+
+/** Shared no-restricted-syntax selectors (list keys + innerHTML ban). */
+export const noRestrictedSyntaxRule = ['error', ...listKeyRule.slice(1), dangerouslySetInnerHTMLSelector];
 
 // The one TypeScript lint policy for frontend/, shared/ and ui/. shared/ and
 // ui/ keep their own eslint.config.cjs (ESLint uses the nearest config file),
@@ -11,10 +44,20 @@ import { defineConfig } from 'eslint/config'
 // no-unsafe-* family keep `any` out, no-non-null-assertion bans `!`,
 // ban-ts-comment bans @ts-ignore, and no-floating-promises and
 // no-misused-promises catch dropped async work.
+/** react-hooks rules enforced as error in every tree that spreads typedLint. */
+export const reactHooksErrorRules = {
+  'react-hooks/exhaustive-deps': 'error',
+  'react-hooks/incompatible-library': 'error',
+  'react-hooks/unsupported-syntax': 'error',
+};
+
 export const typedLint = defineConfig([
   {
     files: ['**/*.{ts,tsx}'],
-    extends: [tseslint.configs.strictTypeChecked],
+    extends: [
+      tseslint.configs.strictTypeChecked,
+      reactHooks.configs.flat.recommended,
+    ],
     languageOptions: {
       parserOptions: {
         // Every linted file must be in one of these projects. A file that is in
@@ -44,6 +87,8 @@ export const typedLint = defineConfig([
       '@typescript-eslint/restrict-template-expressions': 'off',
       '@typescript-eslint/no-base-to-string': 'off',
       '@typescript-eslint/require-await': 'off',
+      ...reactHooksErrorRules,
+      'no-restricted-syntax': noRestrictedSyntaxRule,
     },
   },
   {

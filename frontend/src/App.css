@@ -403,85 +403,79 @@ a.group-row {
   }
 }
 
-/* Build and Send share one row with the title. The Kroger hint and any
-   notices sit on later rows so they do not change the buttons' width or
-   vertical alignment. */
+/* One column: the title and tools share a row; the send bar and every list
+   section below align on the same left edge. */
 .shopping-toolbar {
-  display: grid;
-  width: fit-content;
-  max-width: 100%;
-  grid-template-columns: max-content minmax(9rem, 12rem) minmax(9rem, 12rem);
-  justify-content: start;
-  grid-template-areas:
-    "title fill send"
-    "hint hint hint";
+  display: flex;
   align-items: center;
-  column-gap: 0.5rem;
-  row-gap: 0.35rem;
-}
-
-.shopping-toolbar:has(:is(.provision-notices, [data-ui~='provision-notices'])) {
-  grid-template-areas:
-    "title fill send"
-    "hint hint hint"
-    "notices notices notices";
-}
-
-/* A blocked Send hint sits right under the Send hint, above the result panel. */
-.shopping-toolbar:has(:is(.provision-blocked-send-hint, [data-ui~='provision-blocked-send-hint'])) {
-  grid-template-areas:
-    "title fill send"
-    "hint hint hint"
-    "blocked blocked blocked";
-}
-
-.shopping-toolbar:has(:is(.provision-blocked-send-hint, [data-ui~='provision-blocked-send-hint'])):has(:is(.provision-notices, [data-ui~='provision-notices'])) {
-  grid-template-areas:
-    "title fill send"
-    "hint hint hint"
-    "blocked blocked blocked"
-    "notices notices notices";
-}
-
-.shopping-toolbar :is(.provision-blocked-send-hint, [data-ui~='provision-blocked-send-hint']) {
-  grid-area: blocked;
-  justify-self: end;
-  margin: 0;
-  text-align: right;
+  justify-content: space-between;
+  gap: 0.5rem;
 }
 
 :is(.shopping-toolbar-title, [data-ui~='shopping-toolbar-title']) {
-  grid-area: title;
   margin: 0;
 }
 
-.shopping-toolbar-actions,
-.provision-control {
+.shopping-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.provision-control-wrap {
   display: contents;
 }
 
-.shopping-toolbar :is(.shopping-fill, [data-ui~='shopping-fill']),
-.shopping-toolbar :is(.shopping-send, [data-ui~='shopping-send']) {
-  width: 100% !important;
+.shopping-send-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
 }
 
-.shopping-toolbar :is(.shopping-fill, [data-ui~='shopping-fill']) {
-  grid-area: fill;
+.shopping-send-summary {
+  display: flex;
+  flex-direction: column;
 }
 
-.shopping-toolbar :is(.shopping-send, [data-ui~='shopping-send']) {
-  grid-area: send;
+.shopping-send-confirmation {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border-radius: var(--stock-radius-sm);
+  background: var(--stock-color-teal-light);
 }
 
-.shopping-toolbar :is(.shopping-send-hint, [data-ui~='shopping-send-hint']) {
-  grid-area: hint;
-  justify-self: end;
-  margin: 0 !important;
-  text-align: right;
+.shopping-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
 }
 
-.shopping-toolbar :is(.provision-notices, [data-ui~='provision-notices']) {
-  grid-area: notices;
+.shopping-entries {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.shopping-row {
+  border-bottom: 1px solid var(--stock-color-gray-3);
+}
+
+/* Phones keep Send in reach while the list scrolls. */
+@media (max-width: 47.99em) {
+  .shopping-send-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    padding: 0.75rem;
+    background: var(--stock-color-body);
+    border-top: 1px solid var(--stock-color-gray-3);
+  }
 }
 
 :is(.provision-result-panel, [data-ui~='provision-result-panel']) {
@@ -495,8 +489,7 @@ a.group-row {
 
 :is(.provision-result-dismiss, [data-ui~='provision-result-dismiss']),
 :is(.provision-result-action, [data-ui~='provision-result-action']),
-.shopping-toolbar :is(.shopping-fill, [data-ui~='shopping-fill']),
-.shopping-toolbar :is(.shopping-send, [data-ui~='shopping-send']) {
+.shopping-send-bar :is(.shopping-send, [data-ui~='shopping-send']) {
   min-width: 44px !important;
   min-height: 44px !important;
 }
@@ -532,107 +525,78 @@ a.group-row {
   border-radius: var(--stock-radius-sm);
 }
 
-@media (max-width: 22.499em) {
-  [data-ui~='provider-start-new-cart'] {
-    width: 100%;
-  }
-}
-
 [data-ui~='shopping-row-remove'] {
   --ui-button-color: var(--stock-color-red-light-color);
 }
 
-@media (max-width: 47.99em) {
-  .shopping-toolbar {
-    width: 100%;
-    grid-template-columns: 1fr 1fr;
-    grid-template-areas:
-      "title title"
-      "fill send"
-      "hint hint";
+.needs-attention {
+  display: flex;
+  flex-direction: column;
+  gap: var(--stock-spacing-sm);
+  width: 100%;
+  max-width: 72rem;
+  box-sizing: border-box;
+  padding: var(--stock-spacing-sm);
+  border: 1px solid var(--stock-color-default-border);
+  border-radius: var(--stock-radius-sm);
+}
+
+.needs-attention-block {
+  display: grid;
+  gap: var(--stock-spacing-xs) var(--stock-spacing-md);
+  align-items: start;
+  padding: var(--stock-spacing-xs) var(--stock-spacing-sm);
+  border-left: 4px solid var(--stock-color-yellow-filled);
+  min-width: 0;
+}
+
+.needs-attention-block[data-stuck='true'] {
+  border-left-color: var(--stock-color-red-filled);
+}
+
+/* DOM order is the reading order: stuck label, names, sentence, actions. */
+.needs-attention-block {
+  grid-template-columns: 1fr;
+}
+
+.needs-attention-label {
+  min-width: 0;
+}
+
+@media (min-width: 48em) {
+  .needs-attention-block[data-layout='columns'] {
+    grid-template-columns: minmax(10rem, 1fr) minmax(12rem, 2fr) auto;
   }
 
-  .shopping-toolbar:has(:is(.provision-notices, [data-ui~='provision-notices'])) {
-    grid-template-areas:
-      "title title"
-      "fill send"
-      "hint hint"
-      "notices notices";
-  }
-
-  .shopping-toolbar:has(:is(.provision-blocked-send-hint, [data-ui~='provision-blocked-send-hint'])) {
-    grid-template-areas:
-      "title title"
-      "fill send"
-      "hint hint"
-      "blocked blocked";
-  }
-
-  .shopping-toolbar:has(:is(.provision-blocked-send-hint, [data-ui~='provision-blocked-send-hint'])):has(:is(.provision-notices, [data-ui~='provision-notices'])) {
-    grid-template-areas:
-      "title title"
-      "fill send"
-      "hint hint"
-      "blocked blocked"
-      "notices notices";
+  .needs-attention-block[data-layout='columns'] > .needs-attention-label {
+    grid-column: 1 / -1;
   }
 }
 
-@media (max-width: 22.499em) {
-  .shopping-toolbar {
+.needs-attention-block:has([data-ui~='needs-attention-fix']:empty) > [data-ui~='needs-attention-fix'] {
+  display: none;
+}
+
+.needs-attention-names {
+  margin: 0;
+  padding-left: 1.1rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.needs-attention-names li + li {
+  margin-top: 0.35rem;
+}
+
+@media (min-width: 48em) {
+  .needs-attention-block[data-layout='stacked'] > [data-ui~='needs-attention-fix'] {
+    justify-self: start;
+  }
+}
+
+@media (max-width: 47.99em) {
+  .needs-attention [data-ui~='needs-attention-action'] {
     width: 100%;
-    grid-template-columns: 1fr;
-    grid-template-areas:
-      "title"
-      "fill"
-      "send"
-      "hint";
-  }
-
-  .shopping-toolbar:has(:is(.provision-notices, [data-ui~='provision-notices'])) {
-    grid-template-areas:
-      "title"
-      "fill"
-      "send"
-      "hint"
-      "notices";
-  }
-
-  .shopping-toolbar:has(:is(.provision-blocked-send-hint, [data-ui~='provision-blocked-send-hint'])) {
-    grid-template-areas:
-      "title"
-      "fill"
-      "send"
-      "hint"
-      "blocked";
-  }
-
-  .shopping-toolbar:has(:is(.provision-blocked-send-hint, [data-ui~='provision-blocked-send-hint'])):has(:is(.provision-notices, [data-ui~='provision-notices'])) {
-    grid-template-areas:
-      "title"
-      "fill"
-      "send"
-      "hint"
-      "blocked"
-      "notices";
-  }
-
-  .shopping-toolbar :is(.shopping-send-hint, [data-ui~='shopping-send-hint']),
-  .shopping-toolbar :is(.provision-blocked-send-hint, [data-ui~='provision-blocked-send-hint']) {
-    justify-self: stretch;
-    text-align: left;
-  }
-
-  .shopping-toolbar :is([data-ui~='shopping-fill'], [data-ui~='shopping-send']) {
-    height: auto !important;
-    padding-block: 10px !important;
-  }
-
-  .shopping-toolbar :is([data-ui~='shopping-fill'], [data-ui~='shopping-send']) [data-ui-label] {
-    height: auto !important;
-    line-height: 1.25 !important;
-    white-space: normal !important;
-    text-align: center !important;
   }
 }
 
@@ -867,6 +831,25 @@ button.rule-badge-button {
 }
 
 .shopping-not-on-list-row {
-  padding: var(--stock-spacing-sm) 0;
   border-top: 1px solid light-dark(var(--stock-color-gray-3), var(--stock-color-dark-4));
+}
+
+.shopping-row__main > [data-ui~='zero-for-trip-change-amount-block'] {
+  flex: none;
+}
+
+.shopping-row__on-hand {
+  font-weight: 600;
+}
+
+.shopping-row__on-hand[data-stock-state='out'] {
+  color: var(--stock-out-ink);
+}
+
+.shopping-row__on-hand[data-stock-state='low'] {
+  color: var(--stock-low-ink);
+}
+
+.shopping-row__on-hand[data-stock-state='full'] {
+  font-weight: inherit;
 }

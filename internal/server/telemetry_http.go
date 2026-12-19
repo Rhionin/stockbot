@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"net/http"
 	"strings"
 	"time"
@@ -36,8 +37,17 @@ func observeHTTP(reg *telemetry.Registry, next http.Handler) http.Handler {
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
+		// Middleware clones the request, so the mux's pattern comes back in
+		// the holder recordRoutePattern fills. withSentry may have set one up.
+		holder, ok := r.Context().Value(sentryPatternKey{}).(*sentryPatternHolder)
+		if !ok {
+			holder = &sentryPatternHolder{}
+			r = r.WithContext(context.WithValue(r.Context(), sentryPatternKey{}, holder))
+		}
 		rec := &recordingResponseWriter{ResponseWriter: w, status: http.StatusOK}
+		var firstByte time.Duration
 		rec.onHeader = func(status int, at time.Time) {
+			firstByte = at.Sub(start)
 			if r.Pattern == "GET /api/events" && status == http.StatusOK {
 				reg.ObserveStreamOpen(at.Sub(start))
 			}
@@ -47,16 +57,20 @@ func observeHTTP(reg *telemetry.Registry, next http.Handler) http.Handler {
 			reg.ObserveStreamClose()
 			return
 		}
-		reg.ObserveHTTP(routeKey(r), rec.status, time.Since(start))
+		reg.ObserveHTTPFirstByte(routeKey(r, holder.get()), rec.status, time.Since(start), firstByte)
 	})
 }
 
-func routeKey(r *http.Request) string {
-	if r.Pattern != "" {
-		if strings.Contains(r.Pattern, " ") {
-			return r.Pattern
+func routeKey(r *http.Request, matched string) string {
+	pattern := r.Pattern
+	if pattern == "" {
+		pattern = matched
+	}
+	if pattern != "" {
+		if strings.Contains(pattern, " ") {
+			return pattern
 		}
-		return r.Method + " " + r.Pattern
+		return r.Method + " " + pattern
 	}
 	return r.Method + " unmatched"
 }
@@ -69,21 +83,33 @@ type recordingResponseWriter struct {
 	status      int
 	wroteHeader bool
 	onHeader    func(status int, at time.Time)
+	// beforeHeader runs just before the header is first written, while
+	// response headers can still be set.
+	beforeHeader func()
 }
 
 func (w *recordingResponseWriter) WriteHeader(code int) {
+	if !w.wroteHeader && w.beforeHeader != nil {
+		w.beforeHeader()
+	}
 	w.note(code)
 	w.ResponseWriter.WriteHeader(code)
 }
 
 func (w *recordingResponseWriter) Write(b []byte) (int, error) {
 	if !w.wroteHeader {
+		if w.beforeHeader != nil {
+			w.beforeHeader()
+		}
 		w.note(http.StatusOK)
 	}
 	return w.ResponseWriter.Write(b)
 }
 
 func (w *recordingResponseWriter) Flush() {
+	if !w.wroteHeader && w.beforeHeader != nil {
+		w.beforeHeader()
+	}
 	if f, ok := w.ResponseWriter.(http.Flusher); ok {
 		f.Flush()
 	}

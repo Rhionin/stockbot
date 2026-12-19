@@ -14,7 +14,7 @@ const (
 	ReasonNotPlanned        Reason = "not_planned"
 )
 
-// Reasons is every wire reason in precedence order (parity with shared/contract.ts).
+// Reasons is every wire reason in precedence order (generated into shared/generated/api.ts).
 var Reasons = []Reason{
 	ReasonNotConnected,
 	ReasonReconnectRequired,
@@ -26,13 +26,15 @@ var Reasons = []Reason{
 	ReasonNotPlanned,
 }
 
-// emittableReasons are the five values ticket A may put on the wire.
+// emittableReasons are the values the server may put on the wire; probable_miss stays reserved.
 var emittableReasons = map[Reason]struct{}{
-	ReasonNoBarcode:    {},
-	ReasonNoStoreMatch: {},
-	ReasonSendUnsure:   {},
-	ReasonSendFailed:   {},
-	ReasonNotPlanned:   {},
+	ReasonNotConnected:      {},
+	ReasonReconnectRequired: {},
+	ReasonNoBarcode:         {},
+	ReasonNoStoreMatch:      {},
+	ReasonSendUnsure:        {},
+	ReasonSendFailed:        {},
+	ReasonNotPlanned:        {},
 }
 
 func reasonPrecedence(r Reason) int {

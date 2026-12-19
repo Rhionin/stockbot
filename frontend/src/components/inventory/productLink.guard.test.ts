@@ -9,7 +9,7 @@ const surfaces: { file: string; references: string[] }[] = [
   { file: 'queue/ScanEntryCard.tsx', references: ['productName'] },
   { file: 'history/LedgerPage.tsx', references: ['move.productName'] },
   { file: 'history/HistoryPage.tsx', references: ['move.productName'] },
-  { file: 'shopping/ShoppingListPage.tsx', references: ['productName', 'lineTitle'] },
+  // Shopping rows show plain names; the row menu's "Open item" opens the pane (#989).
   { file: 'groups/GroupDetailPage.tsx', references: ['member.name'] },
   { file: 'restock/CategoryPage.tsx', references: ['item.name'] },
 ];
@@ -17,7 +17,8 @@ const surfaces: { file: string; references: string[] }[] = [
 // X1–X5: these product mentions are choices, previews or results, not entry points.
 const exemptions = [
   { file: 'groups/InboxPage.tsx', markers: ['suggestion-name'] },
-  { file: 'queue/ScanEntryCard.tsx', markers: ['Looks like {hint.name}', 'scan-link-offer-name'] },
+  { file: 'queue/ScanEntryCard.tsx', markers: ['Looks like {hint.name}'] },
+  { file: 'queue/ScanLinkOffer.tsx', markers: ['scan-link-offer-name'] },
   { file: 'queue/FindItemSheet.tsx', markers: ['find-item-hit'] },
   { file: 'shopping/TripBuyPicker.tsx', markers: ['trip-buy-picker__name'] },
   { file: 'restock/StopDialog.tsx', markers: ['preview.stop.map', 'preview.keep.map'] },

@@ -49,6 +49,15 @@ type profile struct {
 	tokens   []string
 	category string
 	caution  string
+	// tails caches suffixes(tokens); similarMatches compares every pair.
+	tails [][]string
+}
+
+func (p profile) suffixes() [][]string {
+	if p.tails != nil {
+		return p.tails
+	}
+	return suffixes(p.tokens)
 }
 
 // similarMatches assigns a cluster key to each product.
@@ -60,13 +69,13 @@ func similarMatches(products []seedProduct, extraKeys []string) []Match {
 	profiles := make([]profile, len(products))
 	for i, p := range products {
 		tokens, caution := similarityTokens(p.name)
-		profiles[i] = profile{tokens: tokens, category: normCategory(p.category), caution: caution}
+		profiles[i] = profile{tokens: tokens, category: normCategory(p.category), caution: caution, tails: suffixes(tokens)}
 	}
-	var extras [][]string
+	var extras []profile
 	for _, key := range extraKeys {
 		tokens, _ := similarityTokens(key)
 		if len(tokens) > 0 {
-			extras = append(extras, tokens)
+			extras = append(extras, profile{tokens: tokens, tails: suffixes(tokens)})
 		}
 	}
 
@@ -88,7 +97,7 @@ func similarMatches(products []seedProduct, extraKeys []string) []Match {
 			best[j] = longerKey(best[j], key)
 		}
 		for _, extra := range extras {
-			key, ok := sharedFoodKey(profiles[i], profile{tokens: extra})
+			key, ok := sharedFoodKey(profiles[i], extra)
 			if !ok {
 				continue
 			}
@@ -136,8 +145,9 @@ func sharedFoodKey(a, b profile) ([]string, bool) {
 		return preferPlural(a.tokens, b.tokens), true
 	}
 	var best []string
-	for _, sa := range suffixes(a.tokens) {
-		for _, sb := range suffixes(b.tokens) {
+	tailsB := b.suffixes()
+	for _, sa := range a.suffixes() {
+		for _, sb := range tailsB {
 			if len(sa) != len(sb) || !tokensEqual(sa, sb) {
 				continue
 			}

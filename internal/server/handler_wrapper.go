@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log"
 	"log/slog"
 	"net/http"
 	"regexp"
@@ -72,7 +71,7 @@ func HandleJSON[TBody, TPathParams, TResp any](fn handlerFunc[TBody, TPathParams
 		var body TBody
 
 		if r.ContentLength > maxJSONBodyBytes {
-			writeError(w, http.StatusBadRequest, codePayloadTooLarge, "request body is too large")
+			writeError(w, r, http.StatusBadRequest, codePayloadTooLarge, "request body is too large")
 			return
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, maxJSONBodyBytes)
@@ -80,15 +79,15 @@ func HandleJSON[TBody, TPathParams, TResp any](fn handlerFunc[TBody, TPathParams
 		if err != nil {
 			var tooLarge *http.MaxBytesError
 			if errors.As(err, &tooLarge) {
-				writeError(w, http.StatusBadRequest, codePayloadTooLarge, "request body is too large")
+				writeError(w, r, http.StatusBadRequest, codePayloadTooLarge, "request body is too large")
 				return
 			}
-			writeError(w, http.StatusBadRequest, codeValidation, fmt.Sprintf("invalid request body: %v", err))
+			writeError(w, r, http.StatusBadRequest, codeValidation, fmt.Sprintf("invalid request body: %v", err))
 			return
 		}
 		if len(raw) > 0 {
 			if err := json.Unmarshal(raw, &body); err != nil {
-				writeError(w, http.StatusBadRequest, codeValidation, fmt.Sprintf("invalid request body: %v", err))
+				writeError(w, r, http.StatusBadRequest, codeValidation, fmt.Sprintf("invalid request body: %v", err))
 				return
 			}
 		}
@@ -96,7 +95,7 @@ func HandleJSON[TBody, TPathParams, TResp any](fn handlerFunc[TBody, TPathParams
 		pattern := r.Pattern
 		pathParams, err := parsePathParams[TPathParams](r, pattern)
 		if err != nil {
-			writeError(w, http.StatusBadRequest, codeValidation, fmt.Sprintf("invalid path parameters: %v", err))
+			writeError(w, r, http.StatusBadRequest, codeValidation, fmt.Sprintf("invalid path parameters: %v", err))
 			return
 		}
 
@@ -164,28 +163,26 @@ func writeJSON(w http.ResponseWriter, status int, data interface{}) {
 	if raw, ok := data.(interface{ RawJSON() ([]byte, error) }); ok {
 		body, err := raw.RawJSON()
 		if err != nil {
-			fmt.Printf("error encoding JSON response: %v\n", err)
+			slog.Error("encoding JSON response failed", "error", err)
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(status)
 		if _, err := w.Write(body); err != nil {
-			fmt.Printf("error encoding JSON response: %v\n", err)
+			slog.Error("writing JSON response failed", "error", err)
 		}
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	if err := json.MarshalWrite(w, data); err != nil {
-		fmt.Printf("error encoding JSON response: %v\n", err)
+		slog.Error("encoding JSON response failed", "error", err)
 	}
 }
 
-// writeError writes a JSON error response. A 5xx status keeps the underlying
-// detail in the server log and returns a fixed sentence, so a database or
-// upstream message is not part of the HTTP body. code is the app-facing code.
-func writeError(w http.ResponseWriter, status int, code, message string) {
-	writeStatusError(nil, w, status, &HTTPError{Code: status, Message: message, ErrorCode: code})
+// writeError writes a JSON error response with a fixed sentence and code.
+func writeError(w http.ResponseWriter, r *http.Request, status int, code, message string) {
+	writeStatusError(r, w, status, &HTTPError{Code: status, Message: message, ErrorCode: code})
 }
 
 // writeExemptError writes a JSON error with no code. The browser tunnel is
@@ -194,115 +191,35 @@ func writeExemptError(w http.ResponseWriter, status int, message string) {
 	writeJSON(w, status, errorPayload{Error: message})
 }
 
-// writeHTTPError writes a JSON error. A 409 can include a code, a member list, and suggestions.
-func writeHTTPError(w http.ResponseWriter, status int, err error) {
-	writeStatusError(nil, w, status, err)
-}
-
-// writeStatusError writes a JSON error. A 5xx is also reported, with the
-// request when one is available. A classified busy or no-space failure keeps
-// its own sentence. provider_unavailable keeps its sentence and provider.
-// Every other 5xx uses the generic sentence and code internal. Driver text
-// stays in the server log. A 4xx that did not name a code gets the default
-// for its status. An explicit code, including a commit code, is kept.
+// writeStatusError is the one writer for app error responses. r must not be
+// nil: a 5xx is logged and reported with its route, and a request whose own
+// context is done gets no body because the client has hung up.
+//
+// A 4xx carries the HTTPError's sentence, code and details. When the error
+// did not name a sentence or code, the defaults for its status are used, so
+// text from a lower layer never reaches the client.
+//
+// A 5xx carries only a sentence and a code, plus the provider on
+// provider_unavailable. A classified busy or no-space failure keeps its own
+// sentence. Every other 5xx uses the generic sentence and code internal.
+// Driver text stays in the server log.
 func writeStatusError(r *http.Request, w http.ResponseWriter, status int, err error) {
 	// A deadline or cancel is the client hanging up only when this request's
 	// own context is already done. The same error on a live request is a
 	// server failure: it is logged and reported, and the client gets a 500.
-	if r != nil && r.Context().Err() != nil && (errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)) {
-		log.Printf("request canceled")
+	if r.Context().Err() != nil && (errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)) {
+		slog.Info("request canceled", "method", r.Method, "route", requestRoute(r))
 		return
 	}
+	var httpErr *HTTPError
+	errors.As(err, &httpErr)
+	var payload errorPayload
 	if status >= 500 {
 		reportServerError(r, err)
-	}
-	message := ""
-	if err != nil {
-		message = err.Error()
-	}
-	var httpErr *HTTPError
-	var code string
-	var provider string
-	var members any
-	var suggestions any
-	var itemID string
-	var onHand *int
-	var field string
-	var checkReason string
-	var blockers any
-	var amountAvailable *bool
-	var amountUnit *string
-	if errors.As(err, &httpErr) {
-		if httpErr.Message != "" {
-			message = httpErr.Message
-		}
-		code = httpErr.ErrorCode
-		provider = httpErr.Provider
-		members = httpErr.Members
-		suggestions = httpErr.Suggestions
-		itemID = httpErr.ItemID
-		onHand = httpErr.OnHand
-		field = httpErr.Field
-		checkReason = httpErr.CheckReason
-		blockers = httpErr.Blockers
-		amountAvailable = httpErr.AmountAvailable
-		amountUnit = httpErr.AmountUnit
-	}
-	if status >= 500 {
-		// A preview copy that cannot be written keeps its own sentence.
-		// A full disk otherwise has its own warning line. The driver text
-		// is not copied into that warning, or into the response.
-		preview := httpErr != nil && httpErr.Message == clientmsg.PreviewNoSpace
-		if sqliteNoSpace(err) && !preview {
-			logNoSpace(r, err)
-		} else {
-			logged := message
-			if httpErr != nil && httpErr.Err != nil {
-				logged = httpErr.Err.Error()
-			}
-			if errors.Is(err, context.Canceled) {
-				slog.Info("request canceled")
-			} else {
-				log.Printf("request failed: %s", logged)
-			}
-		}
-		switch {
-		case preview:
-			message = clientmsg.PreviewNoSpace
-			code = codeInternal
-			provider = ""
-			members = nil
-			suggestions = nil
-			itemID = ""
-			onHand = nil
-		case sqliteBusy(err) || sqliteNoSpace(err):
-			message, code, _ = serverClientPayload(err, code)
-			provider = ""
-			members = nil
-			suggestions = nil
-			itemID = ""
-			onHand = nil
-		case code == codeProviderUnavailable:
-			members = nil
-			suggestions = nil
-			itemID = ""
-			onHand = nil
-		case code == codeStoreAppUnreachable:
-			members = nil
-			suggestions = nil
-			itemID = ""
-			onHand = nil
-		default:
-			message = clientmsg.Generic
-			code = codeInternal
-			provider = ""
-			members = nil
-			suggestions = nil
-			itemID = ""
-			onHand = nil
-		}
-	} else if code == "" {
-		code = defaultClientCode(status)
+		logServerError(r, err, httpErr)
+		payload = serverErrorPayload(err, httpErr)
+	} else {
+		payload = clientErrorPayload(status, httpErr)
 	}
 	if status == http.StatusTooManyRequests && httpErr != nil && httpErr.Retry > 0 {
 		secs := int(httpErr.Retry.Seconds())
@@ -311,21 +228,75 @@ func writeStatusError(r *http.Request, w http.ResponseWriter, status int, err er
 		}
 		w.Header().Set("Retry-After", strconv.Itoa(secs))
 	}
-	writeJSON(w, status, errorPayload{
-		Error:       message,
-		Code:        code,
-		Field:       field,
-		Provider:    provider,
-		Members:     members,
-		Suggestions: suggestions,
-		ItemID:      itemID,
-		OnHand:      onHand,
-		CheckReason: checkReason,
-		Blockers:    blockers,
+	writeJSON(w, status, payload)
+}
 
-		AmountAvailable: amountAvailable,
-		AmountUnit:      amountUnit,
-	})
+func clientErrorPayload(status int, httpErr *HTTPError) errorPayload {
+	payload := errorPayload{Error: defaultClientSentence(status), Code: defaultClientCode(status)}
+	if httpErr == nil {
+		return payload
+	}
+	if httpErr.Message != "" {
+		payload.Error = httpErr.Message
+	}
+	if httpErr.ErrorCode != "" {
+		payload.Code = httpErr.ErrorCode
+	}
+	payload.Field = httpErr.Field
+	payload.Provider = httpErr.Provider
+	payload.Members = httpErr.Members
+	payload.Suggestions = httpErr.Suggestions
+	payload.ItemID = httpErr.ItemID
+	payload.OnHand = httpErr.OnHand
+	payload.CheckReason = httpErr.CheckReason
+	payload.Blockers = httpErr.Blockers
+	payload.AmountAvailable = httpErr.AmountAvailable
+	payload.AmountUnit = httpErr.AmountUnit
+	return payload
+}
+
+// serverErrorPayload builds a 5xx body from scratch, so no detail meant for a
+// 4xx can ride along on a server failure.
+func serverErrorPayload(err error, httpErr *HTTPError) errorPayload {
+	switch {
+	case previewNoSpace(httpErr):
+		return errorPayload{Error: clientmsg.PreviewNoSpace, Code: codeInternal}
+	case sqliteBusy(err) || sqliteNoSpace(err):
+		message, code, _ := serverClientPayload(err, "")
+		return errorPayload{Error: message, Code: code}
+	case httpErr != nil && httpErr.Message != "" &&
+		(httpErr.ErrorCode == codeProviderUnavailable || httpErr.ErrorCode == codeStoreAppUnreachable):
+		return errorPayload{Error: httpErr.Message, Code: httpErr.ErrorCode, Provider: httpErr.Provider}
+	default:
+		return errorPayload{Error: clientmsg.Generic, Code: codeInternal}
+	}
+}
+
+// previewNoSpace is a preview copy that cannot be written. It keeps its own
+// sentence and is not logged as a full database.
+func previewNoSpace(httpErr *HTTPError) bool {
+	return httpErr != nil && httpErr.Message == clientmsg.PreviewNoSpace
+}
+
+// logServerError writes the one server line for a 5xx. A full disk has its
+// own warning line, without the driver text.
+func logServerError(r *http.Request, err error, httpErr *HTTPError) {
+	if sqliteNoSpace(err) && !previewNoSpace(httpErr) {
+		logNoSpace(r, err)
+		return
+	}
+	if errors.Is(err, context.Canceled) {
+		slog.Info("request canceled", "method", r.Method, "route", requestRoute(r))
+		return
+	}
+	logged := ""
+	if err != nil {
+		logged = err.Error()
+	}
+	if httpErr != nil && httpErr.Err != nil {
+		logged = httpErr.Err.Error()
+	}
+	slog.Error("request failed", "error", logged, "method", r.Method, "route", requestRoute(r))
 }
 
 // apiErrors turns a router miss on /api into JSON. A matched route, including
@@ -343,10 +314,10 @@ func apiErrors(next *http.ServeMux) http.Handler {
 			if allow := probe.header.Get("Allow"); allow != "" {
 				w.Header().Set("Allow", allow)
 			}
-			writeError(w, http.StatusMethodNotAllowed, codeMethodNotAllowed, "Method not allowed.")
+			writeError(w, r, http.StatusMethodNotAllowed, codeMethodNotAllowed, "Method not allowed.")
 			return
 		}
-		writeError(w, http.StatusNotFound, codeNotFound, "Not found.")
+		writeError(w, r, http.StatusNotFound, codeNotFound, "Not found.")
 	})
 }
 

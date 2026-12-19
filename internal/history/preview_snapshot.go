@@ -64,15 +64,24 @@ var previewBackupPages int32 = 32
 // previewFree reports free bytes on the volume that holds path. Tests replace it.
 var previewFree = statfsFree
 
+var previewBackupSwapped bool
+
 // SetPreviewBackupForTest replaces the preview copy until restore runs.
 func SetPreviewBackupForTest(fn func(ctx context.Context, src *sql.DB, dest string) error) func() {
+	if fn != nil && previewBackupSwapped {
+		panic("a test fault hook is already installed; restore it with t.Cleanup before installing another")
+	}
 	previous := previewBackup
+	previewBackupSwapped = fn != nil
 	if fn == nil {
 		previewBackup = backupDatabase
 	} else {
 		previewBackup = fn
 	}
-	return func() { previewBackup = previous }
+	return func() {
+		previewBackup = previous
+		previewBackupSwapped = false
+	}
 }
 
 func acquirePreview(ctx context.Context) (func(), error) {

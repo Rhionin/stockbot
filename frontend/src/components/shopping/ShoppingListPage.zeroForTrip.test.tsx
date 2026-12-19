@@ -1,8 +1,9 @@
 import type { ReactElement } from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import type { InventoryItem, ShoppingListEntry } from '@stockbot/shared/types';
+import { shoppingListEntry } from '../../testFixtures/wire';
 import { ShoppingListPage } from './ShoppingListPage';
 
 const inventoryItem = (id: string, name: string): InventoryItem => ({
@@ -13,6 +14,7 @@ const inventoryItem = (id: string, name: string): InventoryItem => ({
     product: { id: `product-${id}`, name, category: 'Pantry', unitOfMeasure: 'boxes' },
     targetQuantity: 2,
     createdAt: '2026-01-01T00:00:00Z',
+    replenishmentMode: 'target',
   },
   instanceCount: 1,
   nearExpiryCount: 0,
@@ -36,7 +38,7 @@ const emptyStatus = () => ({
   attentionGroups: [],
   storeDisabled: null,
   lastTripEndedAt: null,
-  lastTripEndedBy: null,
+  lastTripEndedBy: null, cart: {},
 });
 
 const renderPage = (ui: ReactElement) => render(
@@ -59,7 +61,7 @@ describe('ShoppingListPage zero-for-trip inline confirm', () => {
           dispatchEvent: () => false,
         }) as unknown as MediaQueryList,
     );
-    const entry = (): ShoppingListEntry => ({
+    const entry = (): ShoppingListEntry => shoppingListEntry({
       id: 'line-1',
       itemId: 'tea',
       quantity: 2,
@@ -125,15 +127,12 @@ describe('ShoppingListPage zero-for-trip inline confirm', () => {
     vi.stubGlobal('fetch', fetchMock);
     renderPage(<ShoppingListPage />);
 
-    const input = await screen.findByLabelText('Change amount for Green Tea');
+    const input = await screen.findByRole('textbox', { name: 'Amount for Green Tea' });
     expect(input).toHaveValue('2');
     fireEvent.change(input, { target: { value: '0' } });
     fireEvent.blur(input);
 
-    await waitFor(() => expect(screen.getByLabelText('Change amount for Green Tea')).toHaveValue('0'));
-    await waitFor(() => expect(
-      within(screen.getByRole('table', { name: 'Shopping plan entries' })).getByText('0 boxes'),
-    ).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Amount for Green Tea' })).toHaveValue('0'));
     expect(screen.getByText('Skipped for this trip. It comes back next trip.')).toBeInTheDocument();
     expect(screen.getByText("Don't want it back next trip?")).toBeInTheDocument();
   });

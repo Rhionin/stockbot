@@ -10,6 +10,7 @@ const row = (productId: string, name: string, instanceCount: number, grouped = f
     product: { id: productId, name, category: 'Drinks', unitOfMeasure: 'canister' },
     targetQuantity: null,
     createdAt: '2026-01-01T00:00:00Z',
+    replenishmentMode: 'target',
   },
   instanceCount,
   nearExpiryCount: 0,
@@ -40,7 +41,7 @@ describe('ungroupedProducts', () => {
         { id: 'blank', name: '   ' },
       ],
       [row('punch', 'Fruit punch', 2, true), row('glacier', 'Gatorade Glacier Freeze', 1), row('loose', 'Loose powder', 3)],
-      [{ members: [{ productId: 'punch', itemId: 'item-punch', name: 'Fruit punch', onHand: 2 }] }],
+      [{ members: [{ productId: 'punch', itemId: 'item-punch', name: 'Fruit punch', onHand: 2, sizeKind: null, size: null }] }],
     );
 
     expect(found).toEqual([

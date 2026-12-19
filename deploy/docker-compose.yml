@@ -48,6 +48,9 @@ services:
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
       VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+      # Scan alerts to the Android app through Firebase. Empty leaves them
+      # off. The key stays in /opt/pantry/.env and is not written into the image.
+      FCM_SERVICE_ACCOUNT_B64: ${FCM_SERVICE_ACCOUNT_B64:-}
       # Empty leaves error reporting and POST /api/sentry-tunnel off.
       # Values stay in /opt/pantry/.env. Do not put them in the image.
       # An empty public-key list does not check the envelope key.
@@ -55,6 +58,9 @@ services:
       SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-}
       SENTRY_TUNNEL_PROJECT_IDS: ${SENTRY_TUNNEL_PROJECT_IDS:-}
       SENTRY_TUNNEL_PUBLIC_KEYS: ${SENTRY_TUNNEL_PUBLIC_KEYS:-}
+      SENTRY_BROWSER_DSN: ${SENTRY_BROWSER_DSN:-}
+      SENTRY_TRACES_SAMPLE_RATE: ${SENTRY_TRACES_SAMPLE_RATE:-}
+      SENTRY_BROWSER_TRACES_SAMPLE_RATE: ${SENTRY_BROWSER_TRACES_SAMPLE_RATE:-}
       # Alerts go to browsers registered on PUBLIC_HOST. A subscription from
       # LEGACY_PUBLIC_HOST is dropped. Empty PUBLIC_HOST keeps every other
       # subscription, including rows stored before origins existed.

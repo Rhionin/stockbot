@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/Rhionin/stockbot/internal/tenant"
-	"github.com/Rhionin/stockbot/internal/trip"
 )
 
 // ErrTripSkipNotFound is returned when no active remove-skip exists for this trip.
@@ -30,7 +29,7 @@ func (s *Store) UndoRemove(ctx context.Context, scope tenant.Scope, itemID strin
 	}
 	defer tx.Rollback()
 
-	if err := trip.MaintainSkips(ctx, scope, tx, time.Now().UTC()); err != nil {
+	if err := s.trips.MaintainSkips(ctx, scope, tx, time.Now().UTC()); err != nil {
 		return nil, err
 	}
 	var pantryItem int

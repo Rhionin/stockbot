@@ -25,10 +25,13 @@ type PlanTarget struct {
 
 // LinePlanView is read-time planner output for one line key.
 type LinePlanView struct {
-	LineKey        string
-	ItemID         string
-	GroupID        string
-	ProductID      string
+	LineKey   string
+	ItemID    string
+	GroupID   string
+	ProductID string
+	// UsualItemID is the item of the member the group rule picked, before any
+	// swap for this trip. Empty when the plan has no pick for the line.
+	UsualItemID    string
 	Buy            int
 	Short          int
 	OnHand         int
@@ -93,6 +96,7 @@ func (s *Service) PlanView(ctx context.Context, scope tenant.Scope, now time.Tim
 		if line.GroupID != "" {
 			key = groupLineKey(line.GroupID)
 			view.GroupID = line.GroupID
+			view.UsualItemID = view.ItemID
 		}
 		if requested != nil {
 			if r, ok := requested[view.ItemID]; ok {
@@ -184,11 +188,11 @@ func linePlanViewFromFact(fact Fact, phase Phase, months Months, now time.Time) 
 		}
 	}
 	if !phase.isOpening() {
-		if u := usageFromMembers(now, phase, []Fact{fact}); u != nil {
+		if u := usageFromMembers(now, phase, []Fact{fact}, itemWindow(fact, months)); u != nil {
 			view.RatePerMonth = &u.PerMonth
 		}
 	}
-	rep := int(unreplacedQty(mustStarted(phase), fact))
+	rep := int(unreplacedQty(fact))
 	if rep > 0 {
 		view.Replacing = &rep
 	}
@@ -198,23 +202,15 @@ func linePlanViewFromFact(fact Fact, phase Phase, months Months, now time.Time) 
 // groupReplacing is the group's replace count for planBasis: what any member
 // used since the latest stock-in of any member.
 func groupReplacing(phase Phase, members []Fact) *int {
-	started, ok := phase.StartedAt()
-	if !ok || len(members) == 0 {
+	if _, ok := phase.StartedAt(); !ok || len(members) == 0 {
 		return nil
 	}
 	pooled := poolResolvedGroup(members)
-	n := int(groupUnreplaced(started, pooled))
+	n := int(groupUnreplaced(pooled))
 	if n <= 0 {
 		return nil
 	}
 	return &n
-}
-
-func mustStarted(phase Phase) time.Time {
-	if t, ok := phase.StartedAt(); ok {
-		return t
-	}
-	return time.Time{}
 }
 
 func planTargetFromFact(fact Fact, months Months) PlanTarget {
@@ -264,5 +260,5 @@ func takenOffReason(fact Fact, buy, onHand int) string {
 	return "nothing_to_replace"
 }
 
-func itemLineKey(itemID string) string { return "item:" + itemID }
+func itemLineKey(itemID string) string   { return "item:" + itemID }
 func groupLineKey(groupID string) string { return "group:" + groupID }

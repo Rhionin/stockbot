@@ -4,6 +4,7 @@ import { OFFLINE_SENTENCE, notifyApiSuccess } from '@stockbot/shared/contract';
 import type { ProviderInfo } from '@stockbot/shared/types';
 import { ServerNoticeBanner } from '../shell/ServerNoticeBanner';
 import { krogerAppAskAdminConnect } from '@stockbot/shared/krogerAppCopy';
+import { askAdminReconnect } from '@stockbot/shared/listCopy';
 import { ProviderPanel } from './ProviderPanel';
 
 const provider = (overrides: Partial<ProviderInfo>): ProviderInfo => ({
@@ -24,14 +25,14 @@ const provider = (overrides: Partial<ProviderInfo>): ProviderInfo => ({
 type PanelProps = {
   canConnect?: boolean;
   connectNoticeCtx?: { store: string; storePossessive: string };
+  connectionShownInSection?: boolean;
 };
 
 const renderPanel = (
   providers: ProviderInfo[],
-  onChanged: () => void = () => undefined,
   extra: PanelProps = {},
 ) => render(
-  <ProviderPanel providers={providers} onChanged={onChanged} {...extra} />,
+  <ProviderPanel providers={providers} {...extra} />,
 );
 
 const expectCredentialsStayOffTheRow = () => {
@@ -53,7 +54,7 @@ describe('ProviderPanel', () => {
 
   it('hides Connect and shows ask-admin connect copy when canConnect is false', () => {
     const ctx = { store: 'Kroger', storePossessive: "Kroger's" };
-    renderPanel([provider({ connectionState: 'disconnected' })], () => undefined, {
+    renderPanel([provider({ connectionState: 'disconnected' })], {
       canConnect: false,
       connectNoticeCtx: ctx,
     });
@@ -63,12 +64,32 @@ describe('ProviderPanel', () => {
 
   it('hides Reconnect and shows ask-admin connect copy when canConnect is false', () => {
     const ctx = { store: 'Kroger', storePossessive: "Kroger's" };
-    renderPanel([provider({ connectionState: 'reauth_required' })], () => undefined, {
+    renderPanel([provider({ connectionState: 'reauth_required' })], {
       canConnect: false,
       connectNoticeCtx: ctx,
     });
     expect(screen.queryByRole('button', { name: 'Reconnect' })).not.toBeInTheDocument();
-    expect(screen.getByText(krogerAppAskAdminConnect(ctx))).toBeInTheDocument();
+    expect(screen.getByText(askAdminReconnect(ctx))).toBeInTheDocument();
+    expect(screen.queryByText(krogerAppAskAdminConnect(ctx))).not.toBeInTheDocument();
+  });
+
+  it('stays quiet about asking an admin when the Needs attention section says it', () => {
+    const ctx = { store: 'Kroger', storePossessive: "Kroger's" };
+    renderPanel([provider({ connectionState: 'disconnected' })], {
+      canConnect: false,
+      connectNoticeCtx: ctx,
+      connectionShownInSection: true,
+    });
+    expect(screen.queryByText(krogerAppAskAdminConnect(ctx))).not.toBeInTheDocument();
+  });
+
+  it('keeps the state badge but hides Connect and Reconnect while the Needs attention section shows the problem', () => {
+    const { rerender } = renderPanel([provider({ connectionState: 'disconnected' })], { connectionShownInSection: true });
+    expect(screen.getByText('Disconnected')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Connect' })).not.toBeInTheDocument();
+    rerender(<ProviderPanel providers={[provider({ connectionState: 'reauth_required' })]} connectionShownInSection />);
+    expect(screen.getByText('Reconnect required')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reconnect' })).not.toBeInTheDocument();
   });
 
   it('explains an expired connection and offers Reconnect', () => {
@@ -77,11 +98,10 @@ describe('ProviderPanel', () => {
     expect(screen.getByRole('button', { name: 'Reconnect' })).toBeInTheDocument();
   });
 
-  it('offers a new-cart control when connected and leaves disconnect off the row', () => {
+  it('has no new-cart control when connected and leaves disconnect off the row', () => {
     renderPanel([provider({ connectionState: 'connected' })]);
     expect(screen.queryByRole('button', { name: 'Disconnect' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Start a new cart' })).toBeInTheDocument();
-    expect(screen.getByText('This forgets what was already sent and clears checked-off lines.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Start a new cart' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save credentials' })).not.toBeInTheDocument();
     expectCredentialsStayOffTheRow();
   });
@@ -97,8 +117,7 @@ describe('ProviderPanel', () => {
     renderPanel([provider({ connectionState: 'not_required' })]);
     expect(screen.queryByRole('button', { name: 'Connect' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Disconnect' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Start a new cart' })).toBeInTheDocument();
-    expect(screen.getByText('This forgets what was already sent and clears checked-off lines.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Start a new cart' })).not.toBeInTheDocument();
   });
 
   it('starts the authorization redirect', async () => {
@@ -122,7 +141,7 @@ describe('ProviderPanel', () => {
     render(
       <>
         <ServerNoticeBanner />
-        <ProviderPanel providers={[provider({ connectionState: 'disconnected' })]} onChanged={() => undefined} />
+        <ProviderPanel providers={[provider({ connectionState: 'disconnected' })]} />
       </>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Connect' }));

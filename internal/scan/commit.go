@@ -11,7 +11,6 @@ import (
 	"github.com/Rhionin/stockbot/internal/history"
 	"github.com/Rhionin/stockbot/internal/inventory"
 	"github.com/Rhionin/stockbot/internal/tenant"
-	"github.com/Rhionin/stockbot/internal/trip"
 	"github.com/google/uuid"
 )
 
@@ -125,10 +124,10 @@ func (r *Queue) CommitStockInTx(ctx context.Context, scope tenant.Scope, tx *sql
 		return err
 	}
 	scanID := scanEntry.ID
-	if _, err := r.recordStockInTx(ctx, scope, tx, itemID, *scanEntry.ProductID, scanEntry.ScannedAt, scanEntry.ExpiresAt, units, "scan", &scanID); err != nil {
+	if _, _, err := r.recordStockInTx(ctx, scope, tx, itemID, *scanEntry.ProductID, scanEntry.ScannedAt, scanEntry.ExpiresAt, units, "scan", &scanID); err != nil {
 		return err
 	}
-	return trip.MaybeCloseMassStockIn(ctx, scope, tx, r.now())
+	return r.Trips.MaybeCloseMassStockIn(ctx, scope, tx, r.now())
 }
 
 func (r *Queue) now() time.Time {
@@ -175,8 +174,9 @@ func stockInUnits(ctx context.Context, tx *sql.Tx, productID string, unitCount i
 
 // recordStockInTx adds units on the shelf. Once opening is finished it also
 // resets the provider ledger and writes one stock-in event for the whole call.
-// Opening only records units that are already here.
-func (r *Queue) recordStockInTx(ctx context.Context, scope tenant.Scope, tx *sql.Tx, itemID, productID string, at time.Time, expiresAt *time.Time, units int, source string, scanID *string) ([]string, error) {
+// Opening only records units that are already here. It returns the new
+// instance ids and the history move id.
+func (r *Queue) recordStockInTx(ctx context.Context, scope tenant.Scope, tx *sql.Tx, itemID, productID string, at time.Time, expiresAt *time.Time, units int, source string, scanID *string) ([]string, string, error) {
 	ids := make([]string, 0, units)
 	for i := 0; i < units; i++ {
 		instanceID := uuid.NewString()
@@ -189,23 +189,23 @@ func (r *Queue) recordStockInTx(ctx context.Context, scope tenant.Scope, tx *sql
 			at,
 			nullableTime(expiresAt),
 		); err != nil {
-			return nil, fmt.Errorf("create instance %d: %w", i+1, err)
+			return nil, "", fmt.Errorf("create instance %d: %w", i+1, err)
 		}
 		ids = append(ids, instanceID)
 	}
 	if len(ids) > 0 {
 		if err := inventory.UnshelveItem(ctx, tx, scope, itemID); err != nil {
-			return nil, err
+			return nil, "", err
 		}
 	}
 
 	trackRestock, err := r.trackRestock(ctx, scope, tx)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	if trackRestock && r.Ledger != nil {
 		if err := r.Ledger.ResetForItemTx(ctx, scope, tx, itemID, at); err != nil {
-			return nil, fmt.Errorf("reset ledger: %w", err)
+			return nil, "", fmt.Errorf("reset ledger: %w", err)
 		}
 	}
 	if trackRestock && r.Supply != nil {
@@ -214,22 +214,23 @@ func (r *Queue) recordStockInTx(ctx context.Context, scope tenant.Scope, tx *sql
 			VALUES (?, COALESCE((SELECT MAX(id) FROM stock_in_events WHERE household_id = ?), 0) + 1, ?, ?)`,
 			scope.HouseholdID(), scope.HouseholdID(), productID, at,
 		); err != nil {
-			return nil, fmt.Errorf("record stock-in: %w", err)
+			return nil, "", fmt.Errorf("record stock-in: %w", err)
 		}
 	}
-	if _, err := history.AttachStockIn(ctx, scope, tx, history.InNote{
+	moveID, err := history.AttachStockIn(ctx, scope, tx, history.InNote{
 		ItemID: itemID, ProductID: productID, At: at, Source: source, ScanEntryID: scanID,
 		Tracked: trackRestock && r.Supply != nil, InstanceIDs: ids,
-	}); err != nil {
-		return nil, fmt.Errorf("record stock-in: %w", err)
+	})
+	if err != nil {
+		return nil, "", fmt.Errorf("record stock-in: %w", err)
 	}
 	if err := stampStockMoves(ctx, scope, tx, itemID); err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	if err := changes.Bump(ctx, tx, scope.HouseholdID(), changes.ScopeStock); err != nil {
-		return nil, err
+		return nil, "", err
 	}
-	return ids, nil
+	return ids, moveID, nil
 }
 
 // recordStockOutTx removes one on-hand unit. A nil instanceID selects the
@@ -404,9 +405,16 @@ func (r *Queue) namedInstanceUnavailable(ctx context.Context, scope tenant.Scope
 	return inventory.ErrInstanceNotFound
 }
 
+// StockedIn is the unit a manual stock-in added, with the history move that
+// records it so the caller can offer an undo.
+type StockedIn struct {
+	inventory.ItemInstance
+	MoveID string `json:"moveId,omitempty"`
+}
+
 // StockIn adds one on-hand unit of an item the household already keeps.
 // The usage ledger matches a committed one-unit stock-in scan of that product.
-func (r *Queue) StockIn(ctx context.Context, scope tenant.Scope, itemID string, at time.Time, expiresAt *time.Time) (*inventory.ItemInstance, error) {
+func (r *Queue) StockIn(ctx context.Context, scope tenant.Scope, itemID string, at time.Time, expiresAt *time.Time) (*StockedIn, error) {
 	if err := scope.Require(); err != nil {
 		return nil, err
 	}
@@ -425,7 +433,7 @@ func (r *Queue) StockIn(ctx context.Context, scope tenant.Scope, itemID string, 
 		return nil, fmt.Errorf("find item: %w", err)
 	}
 
-	ids, err := r.recordStockInTx(ctx, scope, tx, itemID, productID, at, expiresAt, 1, "manual", nil)
+	ids, moveID, err := r.recordStockInTx(ctx, scope, tx, itemID, productID, at, expiresAt, 1, "manual", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -434,7 +442,11 @@ func (r *Queue) StockIn(ctx context.Context, scope tenant.Scope, itemID string, 
 	}
 
 	r.publishInventory(ctx, scope, itemID)
-	return r.readInstance(ctx, scope, ids[0])
+	instance, err := r.readInstance(ctx, scope, ids[0])
+	if err != nil {
+		return nil, err
+	}
+	return &StockedIn{ItemInstance: *instance, MoveID: moveID}, nil
 }
 
 // StockOut removes one on-hand unit of an item, choosing the same unit a

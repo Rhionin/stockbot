@@ -51,6 +51,12 @@ type EvaluateInput struct {
 	UnpurchasedStaged  map[string]int
 	ProviderID         string
 	PlanViewEntryByKey map[string]PlanEntryIDs
+	// ConnectionBlock is cart.ConnectionBlock for the household's provider
+	// connection: "", "not_connected" or "reconnect_required".
+	ConnectionBlock string
+	// Sendable holds line keys whose lines may be sent to ProviderID's cart.
+	Sendable      map[string]struct{}
+	ViewerIsOwner bool
 }
 
 // PlanEntryIDs holds wire fix target ids for one line key.
@@ -104,7 +110,7 @@ func Evaluate(in EvaluateInput) (map[string]*NeedsAttention, []AttentionGroup) {
 			Reason: primary.reason,
 			Detail: primary.detail,
 			Others: others,
-			Fix:    fixForFact(primary.reason, entryID, itemID, groupID, in.ProviderID),
+			Fix:    fixForFact(primary.reason, entryID, itemID, groupID, in.ProviderID, in.ViewerIsOwner),
 			Stuck:  stuck,
 		}
 		perLine[key] = na
@@ -185,6 +191,11 @@ func collectFacts(in EvaluateInput, key string) []lineFact {
 	var facts []lineFact
 	if pv, ok := in.PlanViews[key]; ok && pv.Excluded != "" {
 		facts = append(facts, lineFact{reason: ReasonNotPlanned, detail: pv.Excluded})
+	}
+	if in.ConnectionBlock != "" {
+		if _, ok := in.Sendable[key]; ok {
+			facts = append(facts, lineFact{reason: Reason(in.ConnectionBlock)})
+		}
 	}
 	rows := in.SendByLine[key]
 	byReason := map[Reason][]SendResultRow{}

@@ -11,8 +11,22 @@ const ui = resolve(root, '../ui/src')
 // Shared UI in ../ui/src is written against React Native and rendered here by
 // react-native-web (ADR-004). Files there resolve bare imports from this
 // package's node_modules, and a `.web` file wins over its native twin.
+// The identity of this bundle, stamped by the Docker build. The menu shows it
+// instead of asking the server, so it always names the code the page is running
+// even when a newer server has since been deployed. Unset (dev, tests) leaves
+// the fields empty and the menu falls back to /api/build.
+const bundleBuild = {
+  commit: process.env['BUILD_COMMIT'] ?? '',
+  committedAt: process.env['BUILD_COMMIT_TIME'] ?? '',
+  version: process.env['BUILD_VERSION'] ?? '',
+  subject: Buffer.from(process.env['BUILD_SUBJECT_B64'] ?? '', 'base64').toString('utf8'),
+}
+
 export default defineConfig({
   plugins: [react()],
+  define: {
+    __BUNDLE_BUILD__: JSON.stringify(bundleBuild),
+  },
   resolve: {
     alias: {
       '@stockbot/shared': shared,

@@ -1,7 +1,8 @@
 // Request paths and body shapes shared by the web client and the Expo app.
 // The phone sends HTTP Basic auth instead of the browser session cookie, but
 // both call these same routes.
-import type { InventoryItem, Item, PantryLinkSuggestion, ProductSummary, ProvisionFailedReason, ProvisionReport, ProvisionResultStatus, ProvisionSkipReason, ProvisionUnknownReason, ScanDirection, ScanGroupHint, ScanStatus, ShoppingListEntry, ShoppingListExportResultEntry, TargetConflictMember } from './types';
+import type { LastSendReason, ShoppingListSendResultRow } from './generated/api';
+import type { InventoryItem, Item, PantryLinkSuggestion, ProductSummary, ProvisionFailedReason, ProvisionReport, ProvisionResultStatus, ProvisionSkipReason, ProvisionUnknownReason, ScanDirection, ScanStatus, ShoppingListEntry, ShoppingListExportResultEntry, TargetConflictMember } from './types';
 
 export interface HouseholdSession {
   required: boolean;
@@ -67,27 +68,11 @@ export function expoClientHeader(version: string): string {
 }
 export const SCANS_PATH = '/api/scans';
 
-// One row of GET /api/scans. onHand is the current shelf count for a linked
-// stock-out. A shelved item and a live item with nothing left are 0, and a
-// removed unit is not counted. The field is omitted when the product is
-// unresolved, this household has no item, or the scan is not a stock-out.
-// Absence is not an empty shelf. product and groupHint are omitted the same way.
-export interface ScanListEntry {
-  id: string;
-  userId: string;
-  barcode: string;
-  scannedAt: string;
-  direction: ScanDirection | null;
-  unitCount: number;
-  expiresAt: string | null;
-  status: ScanStatus;
-  productId: string | null;
-  product?: ProductSummary;
-  groupHint?: ScanGroupHint;
-  committedAt: string | null;
-  createdAt: string;
-  onHand?: number;
-}
+// One row of GET /api/scans, generated from scan.ScanEntry. onHand is the
+// current shelf count for a linked stock-out: a shelved item and a live item
+// with nothing left are 0, and a removed unit is not counted.
+import type { ScanListEntry } from './generated/api';
+export type { ScanListEntry };
 export const BATCH_COMMIT_PATH = '/api/scans/batch-commit';
 export const SCANNER_CONFIG_PATH = '/api/scanner/config';
 export const SCANNER_MODE_PATH = '/api/scanner/mode';
@@ -861,6 +846,7 @@ export type HostedErrorCode =
   | 'busy'
   | 'no_space'
   | 'unauthorized'
+  | 'request_origin_rejected'
   | 'forbidden_role'
   | 'forbidden_owner'
   | 'forbidden_operator'
@@ -901,6 +887,7 @@ export type HostedErrorCode =
   | 'reconnect_required'
   | 'provider_unavailable'
   | 'list_stale'
+  | 'read_only'
   ;
 
 export interface HostedErrorBody {
@@ -1710,6 +1697,7 @@ export const HOSTED_ERROR_SENTENCES: Record<HostedErrorCode, string> = {
   busy: BUSY_SENTENCE,
   no_space: NO_SPACE_SENTENCE,
   unauthorized: SESSION_EXPIRED_SENTENCE,
+  request_origin_rejected: "Stockbot couldn't verify this request. Reopen Stockbot from its usual address and try again.",
   forbidden_role: 'Only a household admin can do that.',
   forbidden_owner: 'Only a household admin can do that.',
   forbidden_operator: 'Only an admin can do this.',
@@ -1750,6 +1738,7 @@ export const HOSTED_ERROR_SENTENCES: Record<HostedErrorCode, string> = {
   reconnect_required: "Couldn't connect to your store account. Nothing was sent.",
   provider_unavailable: "Your store isn't responding. Try again later.",
   list_stale: 'The shopping list is still updating. Try again in a moment.',
+  read_only: 'Stockbot is moving to a new home. Changes are paused for a few minutes.',
 };
 
 export function hostedErrorSentence(code: string): string {
@@ -1819,27 +1808,12 @@ export interface ShoppingListExportRequest {
 
 export type { ProvisionSkipReason, ProvisionFailReason, ProvisionHaltFailReason, ProvisionFailedReason, ProvisionUnknownReason, ProvisionResultReason, ProvisionResultStatus, ShoppingListExportResultEntry, ProvisionReport, ProvisionEntryResult } from './types';
 
-/** Closed union; order is precedence (spec #686 §3.1). */
-export const NEEDS_ATTENTION_REASONS = [
-  'not_connected',
-  'reconnect_required',
-  'no_barcode',
-  'no_store_match',
-  'send_unsure',
-  'send_failed',
-  'probable_miss',
-  'not_planned',
-] as const;
-
 /** Stored send-result reasons beyond export `results[]` (#571 W2). */
 export type LastSendStoredFailReason = 'store_sign_in';
 /** Public failed-line reason the engine still emits on export (#485). */
 export type LastSendLineFailReason = 'provider_unavailable';
 export type LastSendFailReason = ProvisionFailedReason | LastSendStoredFailReason | LastSendLineFailReason;
-export type LastSendReason =
-  | ProvisionSkipReason
-  | LastSendFailReason
-  | ProvisionUnknownReason;
+export type { LastSendReason };
 
 type LastSendBase = {
   providerId: string;
@@ -1858,6 +1832,17 @@ export type ShoppingListSendResultEntry = LastSend & {
   itemId: string;
   entryId: string | null;
 };
+
+// The server writes ShoppingListSendResultRow. These fail to compile when the
+// hand-written entry above stops fitting it: a field renamed or dropped, or a
+// status or reason the Go side no longer sends.
+type Assert<T extends true> = T;
+export type SendResultEntryFitsGo = Assert<ShoppingListSendResultEntry extends ShoppingListSendResultRow ? true : false>;
+export type SendResultKeysMatchGo = Assert<
+  [keyof ShoppingListSendResultRow] extends [keyof ShoppingListSendResultEntry]
+    ? [keyof ShoppingListSendResultEntry] extends [keyof ShoppingListSendResultRow] ? true : false
+    : false
+>;
 
 export interface ShoppingListSendResultsResponse {
   retentionDays: number;

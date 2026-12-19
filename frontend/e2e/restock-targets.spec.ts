@@ -93,18 +93,24 @@ test('don\'t restock removes the shopping row and keeps it off after reload', as
 
   await page.getByRole('link', { name: 'Inventory' }).click()
   const row = inventoryRow(page, productName)
-  await expect(row.getByText('2 bag', { exact: true })).toBeVisible()
+  await expect(row.getByText('2 bags', { exact: true })).toBeVisible()
   const finishOpening = page.getByRole('button', { name: 'This scan is complete' })
   if (await finishOpening.isVisible()) {
     await finishOpening.click()
     await expect(page.getByRole('alert', { name: 'Opening inventory' })).toBeHidden()
   }
 
-  await row.getByRole('button', { name: `Actions for ${productName}` }).click()
-  const hint = page.locator('.bin-menu-hint', { hasText: 'Sets this item\'s target to 0' })
-  await expect(hint).toBeVisible()
-  await expect(page.getByRole('menuitem', { name: /Don't restock/ })).toBeVisible()
-  await page.keyboard.press('Escape')
+  // Rows carry no menu: Don't restock is a target of 0, set from the item pane.
+  await expect(row.getByRole('button', { name: `Actions for ${productName}` })).toHaveCount(0)
+  await row.getByRole('link', { name: `Details for ${productName}` }).click()
+  const pane = page.getByRole('dialog', { name: productName })
+  await pane.getByRole('button', { name: /^Change (supply length|target)/ }).click()
+  const editor = page.getByRole('dialog', { name: `Restock target for ${productName}` })
+  await expect(editor.getByText('0 means don\'t restock.')).toBeVisible()
+  await editor.getByRole('button', { name: 'Cancel' }).click()
+  await expect(editor).toBeHidden()
+  await pane.getByRole('button', { name: 'Close' }).click()
+  await expect(pane).toBeHidden()
 
   await page.getByRole('link', { name: 'Scan Queue' }).click()
   await setScannerMode(page, 'stock_out')
@@ -113,9 +119,8 @@ test('don\'t restock removes the shopping row and keeps it off after reload', as
   await page.getByRole('link', { name: 'Shopping List' }).click()
   await page.getByRole('button', { name: /the list$/ }).click()
   const derivedRow = page
-    .getByRole('row')
-    .filter({ hasText: productName })
-    .filter({ has: page.getByText('Derived', { exact: true }) })
+    .getByRole('group', { name: productName, exact: true })
+    .filter({ has: page.getByText(/used \d+/) })
   await expect(derivedRow).toBeVisible()
 
   await derivedRow.getByRole('button', { name: `Actions for ${productName}` }).click()
@@ -123,7 +128,7 @@ test('don\'t restock removes the shopping row and keeps it off after reload', as
   await expect(derivedRow).toHaveCount(0)
 
   await page.reload()
-  await expect(page.getByRole('row').filter({ hasText: productName })).toHaveCount(0)
+  await expect(page.getByRole('group', { name: productName, exact: true })).toHaveCount(0)
 })
 
 async function expectToken(target: Locator, token: string) {
@@ -230,15 +235,6 @@ test('restock headings follow the app theme when the OS scheme differs', async (
     await expectContrast(page, "[data-ui~='restock-stop-after']")
     await expectToken(stoppedAt, '--stock-color-text')
     await page.keyboard.press('Escape')
-
-    await page.goto('/shopping')
-    const cartNote = page.getByText('This forgets what was already sent and clears checked-off lines.')
-    await expect(cartNote).toBeVisible()
-    await expectContrast(page, "[data-ui~='cart-reset-note']")
-    await expectToken(cartNote, '--stock-color-dimmed')
-    await page.getByRole('button', { name: /the list$/ }).click()
-    await expect(page.getByRole('heading', { name: 'Add an item' })).toBeVisible()
-    await expectContrast(page, 'form h2')
   }
 })
 

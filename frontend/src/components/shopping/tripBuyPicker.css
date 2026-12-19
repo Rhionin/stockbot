@@ -15,27 +15,49 @@
 }
 
 .trip-buy-picker__legend {
-  font-size: var(--stock-font-size-xs);
-  font-weight: 500;
-  margin-bottom: var(--stock-spacing-xs);
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
   padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.trip-buy-picker {
+  position: relative;
 }
 
 .trip-buy-picker__list {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--stock-spacing-xs);
   width: 100%;
 }
 
 .trip-buy-picker__option {
+  position: relative;
   display: flex;
-  align-items: flex-start;
-  gap: var(--stock-spacing-sm);
-  min-height: 44px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--stock-spacing-xs);
+  min-height: 52px;
+  min-width: 0;
+  box-sizing: border-box;
   cursor: pointer;
-  border-radius: var(--stock-radius-sm);
-  padding: 2px 0;
+  border: 2px solid var(--stock-color-gray-3);
+  border-radius: var(--stock-radius-md);
+  padding: var(--stock-spacing-xs);
+}
+
+:where([data-color-scheme='dark']) .trip-buy-picker__option {
+  border-color: var(--stock-color-dark-4);
+}
+
+.trip-buy-picker__option[data-selected] {
+  border-color: var(--stock-full-ink);
+  background: var(--accent-bg);
 }
 
 .trip-buy-picker__option:has(.trip-buy-picker__radio:focus-visible) {
@@ -44,10 +66,13 @@
 }
 
 .trip-buy-picker__radio {
-  margin-top: 14px;
-  width: 18px;
-  height: 18px;
-  flex: none;
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
 }
 
 .trip-buy-picker__copy {
@@ -56,7 +81,6 @@
   gap: 2px;
   min-width: 0;
   flex: 1 1 auto;
-  padding-top: 6px;
 }
 
 .trip-buy-picker__name {
@@ -68,6 +92,7 @@
   overflow: hidden;
 }
 
+.trip-buy-picker__stock,
 .trip-buy-picker__diff {
   font-size: var(--stock-font-size-xs);
   line-height: 1.25;
@@ -79,4 +104,14 @@
   color: var(--stock-color-red-text);
   font-size: var(--stock-font-size-sm);
   line-height: var(--stock-line-height);
+}
+.trip-buy-picker__usual {
+  align-self: flex-start;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--accent-bg);
+  color: var(--stock-full-ink);
+  font-size: var(--stock-font-size-xs);
+  font-weight: 600;
+  line-height: 1.5;
 }

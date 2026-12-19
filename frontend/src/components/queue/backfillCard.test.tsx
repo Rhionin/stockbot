@@ -5,6 +5,7 @@ import { clearOfflineBanner, OFFLINE_SENTENCE, SERVER_ERROR_FALLBACK } from '@st
 import { ServerNoticeBanner } from '../shell/ServerNoticeBanner';
 import { ScanEntryCard } from './ScanEntryCard';
 import type { ScanEntry } from '@stockbot/shared/types';
+import { openLinkOptions } from './openLinkOptions';
 
 const barcode = '049000000294';
 
@@ -99,7 +100,7 @@ const outcomes: Outcome[] = [
   {
     name: 'an unknown barcode asks which item and can be added, with no backfill',
     kind: 'define',
-    visible: ['Which item is this?', 'Add as a new item', 'Product name'],
+    visible: ['New item', 'Add as a new item', 'Product name'],
     absent: ['Add it and take it out', 'Not in Stockbot yet? Add it and take it out.'],
     nameDisabled: true,
   },
@@ -107,7 +108,7 @@ const outcomes: Outcome[] = [
     name: 'a lookup name is prefilled',
     kind: 'define',
     lookupName: 'Sour cream',
-    visible: ['Which item is this?', 'Add as a new item'],
+    visible: ['New item', 'Add as a new item'],
     absent: ['Add it and take it out'],
   },
   {
@@ -116,7 +117,7 @@ const outcomes: Outcome[] = [
     typedName: 'Sour cream',
     onHand: 0,
     visible: ['Nothing on hand to take out.', 'Add it and take it out', 'Sour cream'],
-    absent: ['Which item is this?', 'Add as a new item'],
+    absent: ['New item', 'Add as a new item'],
     refreshed: true,
   },
   {
@@ -125,7 +126,7 @@ const outcomes: Outcome[] = [
     lookupName: 'Sour cream',
     onHand: 0,
     visible: ['Add it and take it out', 'Nothing on hand to take out.'],
-    absent: ['Which item is this?'],
+    absent: ['New item'],
     refreshed: true,
   },
   {
@@ -144,7 +145,7 @@ const outcomes: Outcome[] = [
     status: 409,
     body: noneOnHand,
     visible: ['Nothing on hand to take out.', 'Add it and take it out'],
-    absent: ['Which item is this?', 'Add as a new item'],
+    absent: ['New item', 'Add as a new item'],
     refreshed: false,
   },
   {
@@ -153,7 +154,7 @@ const outcomes: Outcome[] = [
     status: 200,
     body: { ...entry(true), status: 'committed', onHand: 2 },
     visible: [],
-    absent: ['Add it and take it out', 'Which item is this?'],
+    absent: ['Add it and take it out', 'New item'],
     confirm: true,
     refreshed: true,
   },
@@ -179,7 +180,7 @@ const outcomes: Outcome[] = [
     kind: 'backfill',
     status: 400,
     body: { error: 'Choose which item this is first.', code: 'product_unresolved' },
-    visible: ['Choose which item this is first.', 'Which item is this?', 'Add as a new item'],
+    visible: ['Choose which item this is first.', 'New item', 'Add as a new item'],
     absent: ['Add it and take it out'],
     toast: 'Choose which item this is first.',
     confirm: true,
@@ -309,7 +310,7 @@ const outcomes: Outcome[] = [
     typedName: 'Sour cream',
     onHand: 0,
     visible: ['Add it and take it out', 'Nothing on hand to take out.'],
-    absent: ['Which item is this?'],
+    absent: ['New item'],
     refreshed: true,
   },
   {
@@ -319,7 +320,7 @@ const outcomes: Outcome[] = [
     body: { error: "That item isn't available anymore. Pick another.", code: 'link_target_gone' },
     suggestions: [{ itemId: 'item-kept', productId: 'prod-kept', name: 'Kept Oats', onHand: 2 }],
     typedName: 'Sour cream',
-    visible: ["That item isn't available anymore. Pick another.", 'Kept Oats', 'Which item is this?'],
+    visible: ["That item isn't available anymore. Pick another.", 'Kept Oats', 'New item'],
     absent: ['Add it and take it out'],
     toast: "That item isn't available anymore. Pick another.",
     readsSuggestions: true,
@@ -330,7 +331,7 @@ const outcomes: Outcome[] = [
     status: 400,
     body: { error: 'Choose one change at a time.', code: 'conflicting_fields' },
     typedName: 'Sour cream',
-    visible: ['Choose one change at a time.', 'Which item is this?', 'Add as a new item', 'Sour cream'],
+    visible: ['Choose one change at a time.', 'New item', 'Add as a new item', 'Sour cream'],
     absent: ['Add it and take it out'],
     toast: 'Choose one change at a time.',
   },
@@ -402,7 +403,7 @@ const outcomes: Outcome[] = [
     ],
     suggestionsFail: true,
     typedName: 'Sour cream',
-    visible: ["That item isn't available anymore. Pick another.", 'Kept Oats', 'Which item is this?'],
+    visible: ["That item isn't available anymore. Pick another.", 'Kept Oats', 'New item'],
     absent: ['Fresh Cream', 'Add it and take it out'],
     toast: "That item isn't available anymore. Pick another.",
     readsSuggestions: true,
@@ -632,7 +633,7 @@ describe('backfill card', () => {
       }
     } else if (row.kind === 'define' || row.kind === 'add' || row.kind === 'link' || row.kind === 'patch' || row.kind === 'suggest') {
       fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
-      const offer = await screen.findByRole('region', { name: 'Which item is this?' });
+      const offer = await screen.findByRole('region', { name: 'New item' });
       expect(offer).toBeInTheDocument();
       if (row.lookupName !== undefined) {
         await waitFor(() => expect(screen.getByRole('textbox', { name: 'Product name' })).toHaveValue(row.lookupName));
@@ -649,6 +650,7 @@ describe('backfill card', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Add as a new item' }));
       }
       if (row.kind === 'link' || row.kind === 'suggest') {
+        await openLinkOptions();
         fireEvent.click(screen.getByRole('button', { name: 'Link Sour cream' }));
       }
     }
@@ -657,6 +659,9 @@ describe('backfill card', () => {
       for (const text of row.absent) expect(screen.queryByText(text, { exact: false })).not.toBeInTheDocument();
     });
 
+    if (row.visible.some((text) => ['Kept Oats', 'Unnamed', 'Choose one change at a time.'].includes(text))) {
+      await openLinkOptions();
+    }
     await waitFor(() => {
       for (const text of row.visible) expect(screen.getAllByText(text).length).toBeGreaterThan(0);
       if (row.toast !== undefined) {

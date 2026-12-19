@@ -16,6 +16,8 @@ Stage 3 push is AppSync. The Pi keeps SQLite and the SSE stream `GET /api/events
 
 JSON field names are camelCase, matching the API the web client already calls. Design prose uses snake_case for the same ideas (`household_id`, `channel_key`). PM confirmed camelCase in [the review comment](https://github.com/Rhionin/stockbot/pull/364#issuecomment-6357031445).
 
+Many response shapes are generated from the Go structs into [`shared/generated/api.ts`](../../shared/generated/api.ts) by `go run ./cmd/tsgen` ([#864](https://github.com/Rhionin/stockbot/issues/864)): products, scan rows, inventory rows and items, groups and their suggestions, shopping-list rows with their basis, line changes and needs-attention blocks, the `?status=1` response, and the cart-send status and reason lists. For those, the generated file is the field list and this document only describes behaviour. A Go test fails while the file is out of date, and another checks each optional mark against the server's encoder. `internal/tsgen/contract.go` lists the converted types; everything else is still hand-written in `shared/types.ts` and `shared/contract.ts`.
+
 ## Tenancy
 
 tenant-rule: Nothing in this contract accepts a client-supplied tenant other than the X-Household-Id header, and that header is valid only when it names a household the signed-in user belongs to, or, for device calls, the household bound to the device token, except the householdId body on POST /api/auth/session/household, which sets the session's active household after a membership check; nothing else selects a tenant.
@@ -696,9 +698,9 @@ Operator only. Creates a `start_household` invite whose stored role is `owner`. 
 | X-Household-Id | Omit |
 | Request | Empty body. `email`, if sent, is ignored in stage 1. |
 | Response | `201` `InviteCreated` |
-| Errors | `unauthorized`, `not_found`, `busy` |
+| Errors | `unauthorized`, `request_origin_rejected`, `not_found`, `busy` |
 
-A signed-in caller who is not the operator gets `not_found`. Stage 3 may also email the link through SES. The accept path is `POST /api/invites/accept`.
+For a cookie-authenticated browser, the browser sends `Origin` and the server checks it against `APP_BASE_URL`. There is no client-generated CSRF header. A signed-in caller who is not the operator gets `not_found`. Stage 3 may also email the link through SES. The accept path is `POST /api/invites/accept`.
 
 ### GET /api/operator/households
 
@@ -1427,61 +1429,6 @@ interface NeedsAttentionFix {
   };
 }
 
-/** `GET ?status=1` list row — same as ShoppingListEntryW3 with required `lineKey`, server `name`, and `needsAttention` (key always present). */
-interface ShoppingListEntryStatus extends ShoppingListEntryW3 {
-  lineKey: string;
-  name: string;
-  needsAttention: NeedsAttention | null;
-}
-
-/** id is always line_key (`item:<itemId>` | `group:<groupId>`), never "". Includes flagged rows with no staged entry. */
-interface OffListRow {
-  id: string;
-  itemId?: string;
-  groupId?: string;
-  productId?: string;
-  name: string;
-  offListReason: string;
-  quantity?: number;
-  basis?: ShoppingListBasis;
-  planBasis?: ShoppingListPlanBasis;
-  sent: number;
-  storeId: string | null;
-  canSendToCart: boolean;
-  lastChange?: ListLineChange | null;
-  needsAttention: NeedsAttention | null;
-  /** Present when offListReason is zero_for_trip (Skipped for this trip). */
-  zeroForTrip?: {
-    entryId: string;
-    providerId: string;
-    actorUserId: string | null;
-    actorDisplayName: string | null;
-    setAt: string | null;
-  };
-}
-
-/** `detail` and row `needsAttention.detail` are copy keys — never show raw. `stuck` is count {k} in the group, not boolean. */
-interface AttentionGroup {
-  reason: NeedsAttentionReason;
-  detail?: string;
-  count: number;
-  stuck: number;
-  rowKeys: string[];
-}
-
-interface ShoppingListStatusResponse {
-  cursor: string;
-  listStale: boolean;
-  items: ShoppingListEntryStatus[];
-  offList: OffListRow[];
-  stores: Array<{ id: string; name: string; kind: 'physical' | 'online'; canSendToCart: boolean }>;
-  attentionGroups: AttentionGroup[];
-  /** `{providerId:'kroger'}` while `DISABLE_KROGER` is set (server switch), else null. Set from ticket C (#689, spec §6.4). */
-  storeDisabled: { providerId: string } | null;
-  lastTripEndedAt: string | null;
-  lastTripEndedBy: 'new_cart' | 'put_away' | null;
-}
-
 interface ShoppingListSummaryW3 {
   shortNow: number;
   needsAttention: number;
@@ -1492,6 +1439,8 @@ interface ShoppingListSummaryW3 {
   lastTripEndedBy?: 'new_cart' | 'put_away' | null;
 }
 ```
+
+The `?status=1` body is `ShoppingListStatusResponse`, with `ShoppingListStatusEntry`, `OffListRow`, `AttentionGroup` and `ShoppingListStore` rows. Their fields are in [`shared/generated/api.ts`](../../shared/generated/api.ts), generated from the Go structs. `detail` and a row's `needsAttention.detail` are copy keys, never shown raw. An `attentionGroups[].stuck` is the count in the group, not a boolean. `storeDisabled` is `{providerId:'kroger'}` while `DISABLE_KROGER` is set, else null.
 
 `GET /api/shopping-list/summary` returns **`ShoppingListSummaryW3`**. `OffListRow.id` is always the planner **`line_key`**, never `""`. Every `attentionGroups[].rowKeys[]` value equals some `items[].lineKey` or `offList[].id`. Group stuck count uses heading suffix **`· {k} still not fixed after your last shopping trip.`** Client notes (listStale refetch, merge by `lineKey`, manual `list_stale` retry): [571-w3-replan-contract.md](./571-w3-replan-contract.md) §4.9.
 
@@ -1896,33 +1845,8 @@ interface GroupGoal {
   blockers: GroupBlocker[];
 }
 
-interface GroupUsage {
-  perMonth: number;
-  unit: 'oz' | 'fl oz' | 'items';
-}
-
-/** GET /api/groups/{id}, list rows, and 200 from PUT …/target */
-interface Group {
-  id: string;
-  name: string;
-  rule: string;
-  ruleConfirmed: boolean;
-  pinnedProductId?: string;
-  members: GroupMember[];
-  runningLow: boolean;
-  target: GroupGoal | null;
-  amountAvailable: boolean;
-  amountUnit: 'oz' | 'fl oz' | null;
-  amountBlockers: GroupBlocker[];
-  defaultKind: DefaultKind;
-  defaultMonths: number;
-  usage?: GroupUsage | null;
-  version: string;
-  // legacy until web T2 migrates:
-  windowMonths?: number | null;
-  quantity?: number | null;
-  dimension?: string;
-}
+// GroupUsage and the group read model (`ProductGroup`, returned by GET /api/groups/{id}, list rows
+// and the 200 from PUT …/target) are generated into shared/generated/api.ts.
 ```
 
 `target: null` means the group follows `defaultKind` / `defaultMonths` (household default). `defaultMonths` is `0` only when `defaultKind` is `dont_restock` (household months 0 or amount 0 per §5.6).
@@ -2055,21 +1979,11 @@ interface Availability {                 // only while fresh
   stockLevel?: 'HIGH' | 'LOW' | 'TEMPORARILY_OUT_OF_STOCK';
   checkedAt: string;
 }
-type KrogerAppStatus = 'not_set_up' | 'ready_to_connect' | 'connected' | 'needs_reconnect';
-interface KrogerApp {
-  configured: boolean;
-  clientIdLast4: string | null;          // never the full client ID
-  redirectUri: string | null;            // exact redirect URL to register; null when this server has none
-  modality: 'pickup' | 'delivery' | null;
-  productAccess: 'true' | 'false' | 'unknown';
-  status: KrogerAppStatus;
-  canManage: boolean;                    // caller is an owner of this household
-}
-type KrogerAppTestCode = 'wrong_keys' | 'redirect_mismatch' | 'kroger_unreachable' | 'no_product_access';
-interface KrogerAppTest {
-  ok: boolean;                           // true: the keys work (and were saved, on PUT)
-  code?: KrogerAppTestCode;              // absent = every check passed
-}
+// KrogerApp, KrogerAppTest and their status, product-access and test-code unions are generated
+// into shared/generated/api.ts. Notes: clientIdLast4 is never the full client ID; redirectUri is
+// the exact URL to register (null when this server has none); canManage means the caller owns the
+// household; test.ok means the keys work (and were saved, on PUT); an absent test.code means every
+// check passed.
 interface KrogerAppSaved extends KrogerApp { test: KrogerAppTest; }
 interface KrogerAppDisabled { status: 'disabled'; }                   // GET .../kroger-app when DISABLE_KROGER is set
 interface KrogerProviderDisabled { id: 'kroger'; displayName: string; status: 'disabled'; } // GET /api/providers when DISABLE_KROGER is set
@@ -2236,6 +2150,7 @@ The TypeScript union `HostedErrorCode` matches this table. PM approved the sente
 | `busy` | 503 | Stockbot is busy right now. Try again in a moment. | Existing sentence. PR #320, not merged. Hosted also uses it when OCC retries are exhausted. A batch commit keeps HTTP 200 and puts this code on `failedCodes` (lands with #330). On the Pi, also an argon2id semaphore wait over 2 seconds, and a writer wait over 2 seconds. Login, reset, and invite accept return it for that semaphore. |
 | `no_space` | 503 | Stockbot is out of storage space, so this wasn't saved. | Existing sentence. PR #320, not merged. A batch commit keeps HTTP 200 and puts this code on `failedCodes` (lands with #330). |
 | `unauthorized` | 401 | Sign in to continue. | Approved by PM. |
+| `request_origin_rejected` | 403 | Stockbot couldn't verify this request. Reopen Stockbot from its usual address and try again. | Authenticated cookie request failed the configured origin check. The session remains valid. |
 | `forbidden_role` | 403 | Only a household admin can do that. | Approved by PM. |
 | `forbidden_owner` | 403 | Only a household admin can do that. | `PATCH /api/households/{id}` when the caller is a member but not an owner. |
 | `forbidden_operator` | 403 | Only an admin can do this. | Operator-only routes such as `GET /api/operator/households`. |
@@ -2276,6 +2191,7 @@ The TypeScript union `HostedErrorCode` matches this table. PM approved the sente
 | `reconnect_required` | 409 | Couldn't connect to your store account. Nothing was sent. | From #484. Send only, before any batch is accepted. Body `{error, code, provider}`. Marks the connection `reauth_required`. Send panel shows #485's **`provisionWholeRequestMessage`** copy with the store name; this sentence is the code fallback only. |
 | `provider_unavailable` | 502 | Your store isn't responding. Try again later. | #484's server-composed `error` still uses the provider display name on non-send routes. Whole-request send failure before any batch is accepted (never for a cart `PUT` 5xx/timeout); send panel shows #485's **`provisionWholeRequestMessage`** copy and this sentence is the code fallback only. |
 | `list_stale` | 409 | The shopping list is still updating. Try again in a moment. | After draining one pending coalescer job on the **writer**, wait up to **`busy_timeout` (2 s)**. If the list cannot be made current within that wait: respond **`409`**, zero provider calls — **never** send from a stale list. Not the GET **250 ms** / `listStale` path. Routes: `POST /api/shopping-list/export` and W4 scoped send. Copy approved by CJ Nov 13, 2026 (relayed by Stockbot Manager). |
+| `read_only` | 503 | Stockbot is moving to a new home. Changes are paused for a few minutes. | `PANTRY_READ_ONLY=1`. Every non-GET request answers this, with `Retry-After`, except `POST /api/deploy-hook`, `POST /api/telemetry/client` and `POST /api/sentry-tunnel`. Reads keep working. Body `{error, code}`. |
 
 ## Decided by PM
 

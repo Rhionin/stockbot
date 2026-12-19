@@ -9,6 +9,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/Rhionin/stockbot/internal/diagnostic"
 	"github.com/Rhionin/stockbot/internal/tenant"
 )
 
@@ -19,15 +20,27 @@ func (g *Groups) RefreshSuggestions(ctx context.Context, scope tenant.Scope) err
 	if err := scope.Require(); err != nil {
 		return err
 	}
+	if g.read != nil {
+		err := g.onReader(ctx, func(tx *sql.Tx) error { return refreshSuggestions(ctx, scope, tx) })
+		if err == nil {
+			return nil
+		}
+		if !isReadOnlyErr(err) {
+			return diagnostic.Start(ctx, diagnostic.GroupSuggestionsSeed).End(err)
+		}
+	}
+	begin := diagnostic.Start(ctx, diagnostic.GroupSuggestionsBegin)
 	tx, err := g.db.BeginTx(ctx, nil)
-	if err != nil {
+	if err := begin.End(err); err != nil {
 		return fmt.Errorf("could not refresh suggestions: %w", err)
 	}
 	defer tx.Rollback()
-	if err := refreshSuggestions(ctx, scope, tx); err != nil {
+	seed := diagnostic.Start(ctx, diagnostic.GroupSuggestionsSeed)
+	if err := seed.End(refreshSuggestions(ctx, scope, tx)); err != nil {
 		return err
 	}
-	if err := tx.Commit(); err != nil {
+	commit := diagnostic.Start(ctx, diagnostic.GroupSuggestionsCommit)
+	if err := commit.End(tx.Commit()); err != nil {
 		return fmt.Errorf("could not refresh suggestions: %w", err)
 	}
 	return nil
@@ -41,22 +54,43 @@ func refreshSuggestions(ctx context.Context, scope tenant.Scope, tx *sql.Tx) err
 	return err
 }
 
+// onReader runs fn in a read-only transaction. A step that needs to write
+// fails with a read-only error, which tells the caller to retry on the writer.
+func (g *Groups) onReader(ctx context.Context, fn func(*sql.Tx) error) error {
+	tx, err := g.read.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := fn(tx); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func isReadOnlyErr(err error) bool {
+	return err != nil && strings.Contains(strings.ToLower(err.Error()), "readonly")
+}
+
 // Rescan runs the same suggestion pass as a refresh and returns only the cards
 // that pass created. An empty slice means nothing new was found.
 func (g *Groups) Rescan(ctx context.Context, scope tenant.Scope) ([]Suggestion, error) {
 	if err := scope.Require(); err != nil {
 		return nil, err
 	}
+	begin := diagnostic.Start(ctx, diagnostic.GroupSuggestionsBegin)
 	tx, err := g.db.BeginTx(ctx, nil)
-	if err != nil {
+	if err := begin.End(err); err != nil {
 		return nil, fmt.Errorf("could not refresh suggestions: %w", err)
 	}
 	defer tx.Rollback()
+	seed := diagnostic.Start(ctx, diagnostic.GroupSuggestionsSeed)
 	ids, err := seedSuggestions(ctx, scope, tx)
-	if err != nil {
+	if err := seed.End(err); err != nil {
 		return nil, err
 	}
-	if err := tx.Commit(); err != nil {
+	commit := diagnostic.Start(ctx, diagnostic.GroupSuggestionsCommit)
+	if err := commit.End(tx.Commit()); err != nil {
 		return nil, fmt.Errorf("could not refresh suggestions: %w", err)
 	}
 	if len(ids) == 0 {
@@ -377,30 +411,58 @@ func loadProductGroupOf(ctx context.Context, scope tenant.Scope, q querier) (map
 	return out, nil
 }
 
-func suggestionProductIDs(ctx context.Context, scope tenant.Scope, q querier, suggestionID string) ([]string, error) {
+// openSuggestionProductIDs returns the product ids on every open card in the
+// household, keyed by card and sorted, in one query.
+func openSuggestionProductIDs(ctx context.Context, scope tenant.Scope, q querier) (map[string][]string, error) {
 	if err := scope.Require(); err != nil {
 		return nil, err
 	}
 	rows, err := q.QueryContext(ctx, `
-		SELECT product_id FROM group_suggestion_members
-		WHERE suggestion_id = ? AND household_id = ?
-		ORDER BY product_id`, suggestionID, scope.HouseholdID())
+		SELECT m.suggestion_id, m.product_id
+		FROM group_suggestion_members m
+		JOIN group_suggestions s ON s.id = m.suggestion_id AND s.household_id = m.household_id
+		WHERE m.household_id = ? AND s.status = 'open'
+		ORDER BY m.suggestion_id, m.product_id`, scope.HouseholdID())
 	if err != nil {
 		return nil, fmt.Errorf("could not refresh suggestions: %w", err)
 	}
 	defer rows.Close()
-	var ids []string
+	out := map[string][]string{}
 	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
+		var suggestionID, productID string
+		if err := rows.Scan(&suggestionID, &productID); err != nil {
 			return nil, fmt.Errorf("could not refresh suggestions: %w", err)
 		}
-		ids = append(ids, id)
+		out[suggestionID] = append(out[suggestionID], productID)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("could not refresh suggestions: %w", err)
 	}
-	return ids, nil
+	return out, nil
+}
+
+// groupIDsByNameKey maps each of the household's group name keys to its group.
+func groupIDsByNameKey(ctx context.Context, scope tenant.Scope, q querier) (map[string]string, error) {
+	if err := scope.Require(); err != nil {
+		return nil, err
+	}
+	rows, err := q.QueryContext(ctx, `SELECT name_key, id FROM product_groups WHERE household_id = ?`, scope.HouseholdID())
+	if err != nil {
+		return nil, fmt.Errorf("could not refresh suggestions: %w", err)
+	}
+	defer rows.Close()
+	out := map[string]string{}
+	for rows.Next() {
+		var key, id string
+		if err := rows.Scan(&key, &id); err != nil {
+			return nil, fmt.Errorf("could not refresh suggestions: %w", err)
+		}
+		out[key] = id
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("could not refresh suggestions: %w", err)
+	}
+	return out, nil
 }
 
 func groupExists(ctx context.Context, scope tenant.Scope, q querier, groupID string) (bool, error) {
@@ -516,23 +578,30 @@ func (g *Groups) reconcileOpenSuggestions(ctx context.Context, scope tenant.Scop
 	if err := rows.Err(); err != nil {
 		return fmt.Errorf("could not refresh suggestions: %w", err)
 	}
+	if len(pending) == 0 {
+		return nil
+	}
 	groupOf, err := loadProductGroupOf(ctx, scope, q)
 	if err != nil {
 		return err
 	}
+	idsOf, err := openSuggestionProductIDs(ctx, scope, q)
+	if err != nil {
+		return err
+	}
+	groupByKey, err := groupIDsByNameKey(ctx, scope, q)
+	if err != nil {
+		return err
+	}
 	for _, row := range pending {
-		ids, err := suggestionProductIDs(ctx, scope, q, row.id)
-		if err != nil {
-			return err
-		}
-		if err := reconcileOneOpenSuggestion(ctx, scope, q, row.kind, row.id, row.title, row.existing.String, ids, groupOf); err != nil {
+		if err := reconcileOneOpenSuggestion(ctx, scope, q, row.kind, row.id, row.title, row.existing.String, idsOf[row.id], groupOf, groupByKey); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func reconcileOneOpenSuggestion(ctx context.Context, scope tenant.Scope, q querier, kind, suggestionID, title, existingGroupID string, productIDs []string, groupOf map[string]string) error {
+func reconcileOneOpenSuggestion(ctx context.Context, scope tenant.Scope, q querier, kind, suggestionID, title, existingGroupID string, productIDs []string, groupOf, groupByKey map[string]string) error {
 	if err := scope.Require(); err != nil {
 		return err
 	}
@@ -563,9 +632,9 @@ func reconcileOneOpenSuggestion(ctx context.Context, scope tenant.Scope, q queri
 		}
 	}
 	if matchID == "" {
-		byName, err := groupIDByTitle(ctx, scope, q, title)
-		if err != nil {
-			return err
+		byName := ""
+		if key, err := nameKey(title); err == nil {
+			byName = groupByKey[key]
 		}
 		if byName != "" {
 			matchID = byName

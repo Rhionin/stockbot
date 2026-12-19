@@ -24,15 +24,15 @@ type ScopedChangeInput struct {
 
 // ScopedSaveParams configures one scoped plan write.
 type ScopedSaveParams struct {
-	Lines         []PlannedLine
-	Members       []ShelfMember
-	AffectedKeys  map[string]struct{}
-	Changes       []ScopedChangeInput
-	Cause         Cause
-	Actor         *string
-	N             *int
-	TripSeq       int
-	Now           time.Time
+	Lines        []PlannedLine
+	Members      []ShelfMember
+	AffectedKeys map[string]struct{}
+	Changes      []ScopedChangeInput
+	Cause        Cause
+	Actor        *string
+	N            *int
+	TripSeq      int
+	Now          time.Time
 }
 
 // DeleteUnplannedAutoCalls counts deleteUnplannedAuto invocations in tests.
@@ -69,7 +69,7 @@ func (s *Store) ScopedSavePlannedLines(ctx context.Context, scope tenant.Scope, 
 	if err != nil {
 		return err
 	}
-	skipped, skippedGroups, err := listSkippedItems(ctx, scope, tx)
+	skipped, skippedGroups, err := s.listSkippedItems(ctx, scope, tx)
 	if err != nil {
 		return err
 	}
@@ -293,7 +293,7 @@ func (s *Store) SavePlannedLinesWithChanges(ctx context.Context, scope tenant.Sc
 	if err != nil {
 		return err
 	}
-	skipped, skippedGroups, err := listSkippedItems(ctx, scope, tx)
+	skipped, skippedGroups, err := s.listSkippedItems(ctx, scope, tx)
 	if err != nil {
 		return err
 	}

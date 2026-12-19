@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Rhionin/stockbot/internal/product"
+	"github.com/Rhionin/stockbot/internal/supply"
 	"github.com/Rhionin/stockbot/internal/tenant"
 )
 
@@ -14,7 +15,18 @@ const trailLimit = 40
 
 // Journal reads and corrects stock moves.
 type Journal struct {
-	db *sql.DB
+	db   *sql.DB
+	read *sql.DB
+}
+
+// WithReader lets the household ledger read from a read-only pool when no
+// older rows need grouping. A ledger that does need the repair falls back to
+// the writer.
+func (j *Journal) WithReader(read *sql.DB) *Journal {
+	if read != j.db {
+		j.read = read
+	}
+	return j
 }
 
 // NewJournal returns the household history.
@@ -100,6 +112,10 @@ func productView(ctx context.Context, scope tenant.Scope, tx *sql.Tx, itemID str
 	if err != nil {
 		return View{}, err
 	}
+	shared, err := supply.PaceFor(ctx, scope, tx, now, itemID, "")
+	if err != nil {
+		return View{}, err
+	}
 	wiped := shelved != 0
 	return View{
 		Kind:      "product",
@@ -109,7 +125,8 @@ func productView(ctx context.Context, scope tenant.Scope, tx *sql.Tx, itemID str
 		Detail:    productDetail(unit, base, dimension, pack),
 		OnHand:    onHand,
 		Shelved:   &wiped,
-		Pace:      PaceFromUses(now, onHand, uses),
+		Pace:      paceFromView(now, onHand, shared, uses),
+		Reason:    shared.Reason,
 		Moves:     moves,
 	}, nil
 }
@@ -172,13 +189,18 @@ func groupView(ctx context.Context, scope tenant.Scope, tx *sql.Tx, groupID stri
 	if err != nil {
 		return View{}, err
 	}
+	shared, err := supply.PaceFor(ctx, scope, tx, now, "", groupID)
+	if err != nil {
+		return View{}, err
+	}
 	return View{
 		Kind:   "group",
 		ID:     groupID,
 		Name:   name,
 		Detail: sameDetail(details),
 		OnHand: onHand,
-		Pace:   PaceFromUses(now, onHand, uses),
+		Pace:   paceFromView(now, onHand, shared, uses),
+		Reason: shared.Reason,
 		Moves:  moves,
 	}, nil
 }
@@ -210,7 +232,7 @@ func listUses(ctx context.Context, scope tenant.Scope, tx *sql.Tx, itemIDs []str
 		SELECT consumed_at FROM consumption_events
 		WHERE household_id = ? AND consumed_at >= ? AND item_id IN (` + placeholders(len(itemIDs)) + `)
 		ORDER BY consumed_at`
-	args := append([]any{scope.HouseholdID(), now.UTC().Add(-2 * paceWindow)}, idsAsArgs(itemIDs)...)
+	args := append([]any{scope.HouseholdID(), now.UTC().Add(-sparkDays * 24 * time.Hour)}, idsAsArgs(itemIDs)...)
 	rows, err := tx.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err

@@ -156,8 +156,9 @@ func TestGroupHandlers(t *testing.T) {
 				firstIn := started.Add(time.Second)
 				mustExec(env, `INSERT INTO household_settings (household_id, key, value) SELECT id, 'onboarding_started_at', ? FROM households WHERE is_primary = 1`, started.Format(time.RFC3339))
 				mustExec(env, `INSERT INTO stock_in_events (id, product_id, at) VALUES (1, 'p1', ?)`, firstIn)
-				mustExec(env, `INSERT INTO consumption_events (id, item_id, consumed_at) VALUES ('c1', 'item-1', ?)`, firstIn.Add(30*24*time.Hour))
-				mustExec(env, `INSERT INTO consumption_events (id, item_id, consumed_at) VALUES ('c2', 'item-1', ?)`, firstIn.Add(60*24*time.Hour))
+				mustExec(env, `INSERT INTO consumption_events (id, item_id, consumed_at) VALUES ('c1', 'item-1', ?)`, firstIn.Add(20*24*time.Hour))
+				mustExec(env, `INSERT INTO consumption_events (id, item_id, consumed_at) VALUES ('c2', 'item-1', ?)`, firstIn.Add(45*24*time.Hour))
+				mustExec(env, `INSERT INTO consumption_events (id, item_id, consumed_at) VALUES ('c3', 'item-1', ?)`, firstIn.Add(70*24*time.Hour))
 			},
 			httpExchange: httpExchange{
 				method:         http.MethodGet,

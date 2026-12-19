@@ -10,6 +10,7 @@
 #   STOCKBOT_COVER_FUNC_CMD         — run this shell command instead of go tool cover
 #   STOCKBOT_COVERAGE_SELF          — path updated when the threshold ratchet runs
 #   STOCKBOT_COVERAGE_PROFILE       — cover profile path (default coverage.out)
+#   STOCKBOT_GO_SHARD / STOCKBOT_COVERAGE_PARTS — CI's sharded run (see test-coverage.sh)
 #
 # Run all cases:  bash scripts/test-coverage_test.sh
 # Run one case:  bash scripts/test-coverage_test.sh e
@@ -205,6 +206,98 @@ CMD
   grep -q 'github.com/x/b' "$failing/stdout" && fail "go-test-fail showed a passing package"
   grep -q 'PASS:' "$failing/stdout" && fail "go-test-fail went on to pass the threshold check"
   assert_threshold_unchanged "$script" "$before_h" go-test-fail
+fi
+
+if want_case i; then
+  # (i) check_gofmt fails on an unformatted file, naming it, and passes once formatted.
+  if ! command -v gofmt >/dev/null 2>&1; then
+    echo "skip (i): gofmt is not installed"
+  else
+    gofmt_fn=$(sed -n '/^check_gofmt() {$/,/^}$/p' "$SOURCE")
+    [ -n "$gofmt_fn" ] || fail "test-coverage.sh no longer defines check_gofmt"
+    eval "$gofmt_fn"
+    pkg="$tmp/gofmt-pkg"
+    mkdir -p "$pkg"
+    printf 'package m\n\nfunc  A() {}\n' >"$pkg/a.go"
+    if check_gofmt "$pkg" 2>"$tmp/gofmt-stderr"; then
+      fail "check_gofmt passed an unformatted file"
+    fi
+    grep -q "$pkg/a.go" "$tmp/gofmt-stderr" || fail "check_gofmt did not name the file: $(cat "$tmp/gofmt-stderr")"
+    gofmt -w "$pkg/a.go"
+    check_gofmt "$pkg" || fail "check_gofmt failed a formatted file"
+  fi
+fi
+
+if want_case j; then
+  # (j) a shard runs its tests and stops: no threshold check and no ratchet,
+  # however low its own coverage, and its profile is kept for the merge.
+  make_copy 85.1 "$script"
+  before_j=$(threshold_line "$script")
+  dir="$tmp/cases/shard-pass"
+  mkdir -p "$dir"
+  printf 'mode: atomic\nx.go:1.1,2.2 1 1\n' >"$dir/shard.out"
+  set +e
+  STOCKBOT_GO_SHARD=2/3 \
+    STOCKBOT_GO_TEST_CMD="printf 'ok  \tgithub.com/x/a\t1.0s\n'" \
+    STOCKBOT_COVER_FUNC_OUTPUT=$'total: (statements) 10.0%' \
+    STOCKBOT_COVERAGE_PROFILE="$dir/shard.out" \
+    STOCKBOT_COVERAGE_SELF="$script" \
+    bash "$script" >"$dir/stdout" 2>"$dir/stderr"
+  code=$?
+  set -e
+  [ "$code" -eq 0 ] || fail "shard-pass exited $code: $(cat "$dir/stdout" "$dir/stderr")"
+  grep -q 'Shard 2/3 passed' "$dir/stdout" || fail "shard-pass did not report the shard"
+  grep -qE 'PASS: coverage|FAIL: coverage' "$dir/stdout" && fail "shard-pass ran the threshold check"
+  [ -s "$dir/shard.out" ] || fail "shard-pass deleted its profile before the merge"
+  assert_threshold_unchanged "$script" "$before_j" shard-pass
+
+  # A failing test in a shard still fails the shard.
+  set +e
+  STOCKBOT_GO_SHARD=1/3 \
+    STOCKBOT_GO_TEST_CMD="printf -- '--- FAIL: TestX\n'; exit 1" \
+    STOCKBOT_COVERAGE_PROFILE="$dir/shard.out" \
+    STOCKBOT_COVERAGE_SELF="$script" \
+    bash "$script" >"$dir/stdout2" 2>&1
+  code=$?
+  set -e
+  [ "$code" -ne 0 ] || fail "shard-fail passed with a failing test"
+fi
+
+if want_case k; then
+  # (k) the merge joins every shard's profile under one mode line, ignores
+  # other files, and the threshold is checked on the result.
+  make_copy 85.1 "$script"
+  dir="$tmp/cases/merge"
+  mkdir -p "$dir/parts/go-coverage-1" "$dir/parts/go-coverage-2"
+  printf 'mode: atomic\na.go:1.1,2.2 1 1\nb.go:1.1,2.2 1 0\n' >"$dir/parts/go-coverage-1/coverage.out"
+  printf 'mode: atomic\na.go:1.1,2.2 1 0\nb.go:1.1,2.2 1 3\n' >"$dir/parts/go-coverage-2/coverage.out"
+  echo 'not a profile' >"$dir/parts/go-coverage-2/notes.txt"
+  set +e
+  STOCKBOT_COVERAGE_SKIP_GO_TEST=1 \
+    STOCKBOT_COVERAGE_PARTS="$dir/parts" \
+    STOCKBOT_COVERAGE_PROFILE="$dir/merged.out" \
+    STOCKBOT_COVER_FUNC_CMD="cp '$dir/merged.out' '$dir/seen.out'; echo 'total: (statements) 84.0%'" \
+    STOCKBOT_COVERAGE_SELF="$script" \
+    bash "$script" >"$dir/stdout" 2>"$dir/stderr"
+  code=$?
+  set -e
+  [ "$code" -eq 1 ] || fail "merge: want the threshold to fail on 84.0%, exit $code"
+  grep -q 'FAIL: coverage 84.0%' "$dir/stdout" || fail "merge: threshold not checked: $(cat "$dir/stdout")"
+  [ "$(grep -c '^mode:' "$dir/seen.out")" -eq 1 ] || fail "merge: want one mode line: $(cat "$dir/seen.out")"
+  [ "$(head -n 1 "$dir/seen.out")" = 'mode: atomic' ] || fail "merge: mode line not first"
+  [ "$(grep -c '\.go:' "$dir/seen.out")" -eq 4 ] || fail "merge: lost a block: $(cat "$dir/seen.out")"
+  grep -q 'not a profile' "$dir/seen.out" && fail "merge: read a non-profile file"
+
+  # No profiles at all is an error, not a pass.
+  mkdir -p "$dir/empty"
+  set +e
+  STOCKBOT_COVERAGE_SKIP_GO_TEST=1 STOCKBOT_COVERAGE_PARTS="$dir/empty" \
+    STOCKBOT_COVERAGE_PROFILE="$dir/none.out" STOCKBOT_COVER_FUNC_OUTPUT=$'total: (statements) 99.0%' \
+    STOCKBOT_COVERAGE_SELF="$script" bash "$script" >"$dir/stdout3" 2>&1
+  code=$?
+  set -e
+  [ "$code" -ne 0 ] || fail "merge: passed with no profiles"
+  grep -q 'no coverage profiles' "$dir/stdout3" || fail "merge: unclear error: $(cat "$dir/stdout3")"
 fi
 
 echo "test-coverage_test ok"

@@ -326,7 +326,7 @@ lack "$public_cfg" 'Caddyfile.tunnel' "certificate mode must not mount the tunne
 
 lack "$tunnel_cfg" 'published: "80"' "tunnel mode must not publish port 80"
 lack "$tunnel_cfg" 'published: "443"' "tunnel mode must not publish port 443"
-have "$tunnel_cfg" 'cloudflare/cloudflared:2026.11.1' "tunnel mode pins cloudflared"
+have "$tunnel_cfg" 'cloudflare/cloudflared:2026.12.0' "tunnel mode pins cloudflared"
 lack "$grocy_default" 'container_name: pantry-grocy-sync' "default compose must not start grocy-sync"
 lack "$grocy_profile" 'container_name: pantry-grocy-sync' "grocy profile must not start grocy-sync"
 have "$grocy_sync_profile" 'container_name: pantry-grocy-sync' "grocy-sync profile names the sidecar"
@@ -403,5 +403,8 @@ lack "$acme_json" "no-cache, no-transform" "certificate adapt must not set the w
 lack "$tunnel_json" "no-cache, no-transform" "tunnel adapt must not set the worker Cache-Control"
 
 rm -rf "$adapt_dir"
+
+bash "$ROOT/deploy/hub_compose_test.sh"
+bash "$ROOT/deploy/entrypoint_test.sh"
 
 echo "check-publish-modes ok"

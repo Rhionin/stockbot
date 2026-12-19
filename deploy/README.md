@@ -569,6 +569,7 @@ All configuration is handled through environment variables in `/opt/pantry/.env`
 | `PANTRY_SESSION_SECRET` | empty | Signs the login cookie. Setup and the update timer fill it in once when `PUBLIC_HOST` is set, and do not rotate it. Leave it alone so phones stay signed in |
 | `VAPID_PUBLIC_KEY` | generated | Public half of the Web Push identity for scan alerts while Stockbot is closed. `sudo ./setup.sh` fills it once. Not a secret |
 | `VAPID_PRIVATE_KEY` | generated | Private half of that identity. A secret. Setup fills it once and does not rotate a pair that is already set |
+| `FCM_SERVICE_ACCOUNT_B64` | empty | Base64 (`base64 -w0`) of the Firebase service account JSON key that sends scan alerts to the Android app. A secret. Setup does not generate it: it comes from the `stockbot-fcm` Firebase project, see [the plan](../docs/design/android-push-fcm-plan.md). Empty leaves Android app alerts off. To change it, edit `/opt/pantry/.env` and run `sudo docker compose up -d` so the server container restarts with it |
 | `VAPID_SUBJECT` | generated | Contact on each push, `mailto:` or `https://`. Setup uses `mailto:pantry@PUBLIC_HOST`, or `mailto:pantry@localhost` when the install is LAN-only |
 | `SENTRY_DSN` | empty | Error reporting. Empty keeps it off, including on the Pi, and the process makes no error-reporting calls. Set this in `/opt/pantry/.env` only. That file is mode `0600` and owned by root, so editing it needs `sudo` |
 | `SENTRY_ENVIRONMENT` | empty | Optional label sent with errors. Empty means `production` when `SENTRY_DSN` is set |
@@ -792,6 +793,26 @@ When `PUBLIC_HOST` is set, the update script also refreshes the public HTTPS pro
 - Docker Compose and `.env` files are never automatically modified
 
 When an update recreates the container, the scanner session is dropped, but the listener reconnects on its own within 30 seconds. While iterating, run `sudo ./setup.sh freeze` to mask the update timer so an update doesn't change the target mid-experiment; run `sudo ./setup.sh thaw` to restore it.
+
+## Hub mode
+
+After the server moves to Fly.io (see [docs/ops/fly-cutover.md](../docs/ops/fly-cutover.md)), the Pi only reads the USB scanner and forwards scans to the server. `docker-compose.hub.yml` runs the hub binary from the same image with no server, Caddy or cloudflared. `HUB_SERVER_URL` defaults to `https://stockbot.rhionin.com`; `SCANNER_DEVICE` and `SCANNER_GID` are the same as for the server (the udev rule in step 3 of first-time setup applies).
+
+Pair it once. In the app, open the device pairing screen and create a pairing code (the same `/api/devices/pair/...` flow every device uses), then:
+
+```bash
+cd /opt/pantry
+docker compose -f docker-compose.hub.yml run --rm hub --code <PAIRING-CODE> --pair-only
+docker compose -f docker-compose.hub.yml up -d
+```
+
+The device token is kept in the `hub-data` volume. Scans made while the server is unreachable are buffered there and sent when it returns. If the scanner is unplugged, the hub exits and Docker restarts it until the scanner is back. Do not run it beside the server container on the same scanner: both would read the device.
+
+## Continuous replication (Litestream)
+
+The image's entrypoint (`deploy/entrypoint.sh`) starts the server as before unless `LITESTREAM_REPLICA_URL` is set. When it is set, a missing `/data/pantry.db` is restored from the replica, and the server runs under `litestream replicate`. For R2 use `s3://<bucket>/litestream/pantry`; credentials come from `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` and `R2_ACCOUNT_ID` (the names the nightly backup uses), or `LITESTREAM_ACCESS_KEY_ID`, `LITESTREAM_SECRET_ACCESS_KEY` and `LITESTREAM_ENDPOINT`. The Pi leaves it unset. The Litestream version and checksums are pinned in the Dockerfile. The nightly encrypted backup is unchanged.
+
+Two environment switches for Fly: `PANTRY_HOST=fly` (or Fly's own `FLY_APP_NAME`) makes the server do what Caddy does on the Pi (security headers including HSTS, a 1 MB body cap, and the client address from Fly and Cloudflare), and `PANTRY_READ_ONLY=1` answers every write with a 503 during the move.
 
 ## Data Management
 

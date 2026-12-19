@@ -19,15 +19,16 @@ func TestUsageFromMembers(t *testing.T) {
 		Product:      "powder",
 		NetBase:      &base,
 		NetDimension: dimension,
-		StockIns:     []time.Time{firstIn},
+		StockIns:     []StockIn{{At: firstIn, Qty: 1}},
 		StockOuts: []Withdrawal{
-			{At: firstIn.Add(30 * 24 * time.Hour), Qty: 1},
-			{At: firstIn.Add(60 * 24 * time.Hour), Qty: 1},
+			{At: firstIn.Add(20 * 24 * time.Hour), Qty: 1},
+			{At: firstIn.Add(45 * 24 * time.Hour), Qty: 1},
+			{At: firstIn.Add(70 * 24 * time.Hour), Qty: 1},
 		},
 	}}
 	phase := Phase{started: started}
 
-	got := usageFromMembers(now, phase, sized)
+	got := usageFromMembers(now, phase, sized, 3)
 	if got == nil || got.PerMonth != 16 || got.Unit != "oz" {
 		t.Fatalf("usage = %+v, want 16 oz per month", got)
 	}
@@ -37,13 +38,13 @@ func TestUsageFromMembers(t *testing.T) {
 		StockIns:  sized[0].StockIns,
 		StockOuts: sized[0].StockOuts,
 	}}
-	if usageFromMembers(now, phase, counted) != nil {
+	if usageFromMembers(now, phase, counted, 3) != nil {
 		t.Fatal("an item-count rate is not an amount")
 	}
-	if usageFromMembers(now, Phase{}, sized) != nil {
+	if usageFromMembers(now, Phase{}, sized, 3) != nil {
 		t.Fatal("opening has no measured rate")
 	}
-	if usageFromMembers(now, phase, nil) != nil {
+	if usageFromMembers(now, phase, nil, 3) != nil {
 		t.Fatal("a group with no members has no rate")
 	}
 }

@@ -50,6 +50,7 @@ CHANGES_ALL = "python3 scripts/ci_areas.py --all"
 REQUIRED_GATES = {
     "Frontend e2e": ("e2e", frozenset({"changes", "e2e-shard"})),
     "Shell script linting": ("shell-gate", frozenset({"changes", "shell", "deploy-tests"})),
+    "Go tests and coverage": ("go", frozenset({"changes", "go-shard"})),
 }
 GATE_IF = "${{ !cancelled() }}"
 
@@ -274,8 +275,11 @@ def validate_workflow(
             f"PR docker platforms expected linux/amd64,linux/arm64 got {pr_plat!r}"
         )
     pub_plat = step_platforms("docker-publish", "Build and push container image")
-    if pub_plat != "linux/arm64":
-        raise WorkflowValidationError(f"publish platforms expected linux/arm64 got {pub_plat!r}")
+    # Fly.io machines need amd64 and the Pi needs arm64, from the same tag.
+    if pub_plat != "linux/amd64,linux/arm64":
+        raise WorkflowValidationError(
+            f"publish platforms expected linux/amd64,linux/arm64 got {pub_plat!r}"
+        )
 
     perms = ci.get("permissions") or {}
     if perms.get("contents") != "read" or perms.get("packages") != "write":

@@ -18,7 +18,6 @@ import type {
   BuildInfo,
   GroupGoalBlocker,
   InventoryItem,
-  ItemInstance,
   ItemInstanceWithStatus,
   InGroupErrorMembers,
   LookupResult,
@@ -27,6 +26,7 @@ import type {
   ProductSearchHit,
   ProductWriteInput,
   ProductWriteResult,
+  StockInResult,
   StockOutItemResult,
   ContributionSettings,
   ScanDirection,
@@ -36,6 +36,7 @@ import type {
   ShoppingListEntry,
   ShoppingListStatusResponse,
   SupplyOverride,
+  SupplyOverrideInput,
   SupplySettings,
   ProductGroup,
   GroupSuggestion,
@@ -52,6 +53,7 @@ import type {
   StoresListResponse,
 } from '@stockbot/shared/types';
 import { parseApiErrorBody } from './apiErrorExtras';
+import { clearAllLastKnown, clearLastKnown, resetLastKnownScope, scopeKeyFor, setLastKnownScope } from './lastKnown';
 import { normalizeProductGroup } from '../components/groups/groupGoalModel';
 import type { ProviderListEntry } from '@stockbot/shared/providerList';
 import {
@@ -89,10 +91,12 @@ export function stage1AuthActive(): boolean {
 export function resetStage1Client(): void {
   stagedAuth = null;
   stage1Known = false;
+  resetLastKnownScope();
 }
 
 function rememberAuth(session: AuthSession | null): void {
   stagedAuth = session;
+  setLastKnownScope(scopeKeyFor(session?.user?.id, session?.activeHouseholdId));
   if (session !== null) stage1Known = true;
 }
 
@@ -195,6 +199,13 @@ export class ApiError extends Error {
   }
 }
 
+let lastApiCallAt: number | null = null;
+
+// Milliseconds since the last API call began, null before any call.
+export function msSinceLastApiCall(): number | null {
+  return lastApiCallAt === null ? null : performance.now() - lastApiCallAt;
+}
+
 async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
   const scoped = dropUserId(path, options);
   const headers = new Headers(scoped.init?.headers);
@@ -203,8 +214,11 @@ async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
   }
   withHouseholdHeader(scoped.path, headers);
 
-  const started = performance.now();
   const route = scoped.path.split('?')[0] ?? scoped.path;
+  const method = (scoped.init?.method ?? 'GET').toUpperCase();
+  if (method !== 'GET' && method !== 'HEAD' && route !== TELEMETRY_PATH) clearLastKnown();
+  const started = performance.now();
+  lastApiCallAt = started;
   let res: Response;
   try {
     res = await fetch(`${BASE_URL}${scoped.path}`, { ...scoped.init, headers, credentials: 'same-origin' });
@@ -491,7 +505,7 @@ export function listItemInstances(itemId: string): Promise<ItemInstanceWithStatu
   return apiFetch(`/api/inventory/${itemId}/instances`);
 }
 
-export function addItemInstance(itemId: string, expiresAt?: string): Promise<ItemInstance> {
+export function addItemInstance(itemId: string, expiresAt?: string): Promise<StockInResult> {
   return apiFetch(`/api/inventory/${itemId}/instances`, {
     method: 'POST',
     body: JSON.stringify(expiresAt ? { expiresAt } : {}),
@@ -566,7 +580,7 @@ export function getSupplyOverride(productId: string): Promise<SupplyOverride> {
   return apiFetch(`/api/products/${productId}/supply-override`);
 }
 
-export function setSupplyOverride(productId: string, override: SupplyOverride): Promise<SupplyOverride> {
+export function setSupplyOverride(productId: string, override: SupplyOverrideInput): Promise<SupplyOverride> {
   return apiFetch(`/api/products/${productId}/supply-override`, {
     method: 'PUT',
     body: JSON.stringify(override),
@@ -612,9 +626,13 @@ export function markShoppingListItemPurchased(id: string): Promise<ShoppingListE
   });
 }
 
-export function exportShoppingList(provider?: string): Promise<ProvisionReport> {
-  const body: { provider?: string } = {};
+export function exportShoppingList(
+  provider?: string,
+  options?: { fresh?: boolean },
+): Promise<ProvisionReport> {
+  const body: { provider?: string; fresh?: boolean } = {};
   if (provider) body.provider = provider;
+  if (options?.fresh) body.fresh = true;
   return apiFetch<ProvisionReport>('/api/shopping-list/export', {
     method: 'POST',
     body: Object.keys(body).length > 0 ? JSON.stringify(body) : undefined,
@@ -933,17 +951,26 @@ export async function logout(): Promise<void> {
     const failure = classifiedError(res.status, 'Could not sign out.', code);
     throw failure;
   }
+  clearAllLastKnown();
   notifyApiSuccess();
 }
 
-export interface PushSubscriptionInput {
-  endpoint: string;
-  keys: { p256dh: string; auth: string };
-  userId?: string;
-  deviceId?: string;
-}
+export type PushSubscriptionInput =
+  | {
+    endpoint: string;
+    keys: { p256dh: string; auth: string };
+    userId?: string;
+    deviceId?: string;
+  }
+  | {
+    // The Android app's Firebase device token.
+    kind: 'fcm';
+    token: string;
+    userId?: string;
+    deviceId?: string;
+  };
 
-export function getVapidPublicKey(): Promise<{ publicKey: string }> {
+export function getVapidPublicKey(): Promise<{ publicKey: string; fcm?: boolean }> {
   return apiFetch('/api/push/vapid-public-key');
 }
 
@@ -958,6 +985,13 @@ export function deletePushSubscription(endpoint: string): Promise<void> {
   return apiFetch('/api/push/subscriptions', {
     method: 'DELETE',
     body: JSON.stringify({ endpoint }),
+  });
+}
+
+export function deleteAppPushToken(token: string): Promise<void> {
+  return apiFetch('/api/push/subscriptions', {
+    method: 'DELETE',
+    body: JSON.stringify({ token }),
   });
 }
 

@@ -6,6 +6,8 @@ import (
 	"log"
 	"sync"
 	"time"
+
+	"github.com/Rhionin/stockbot/internal/diagnostic"
 )
 
 // defaultBackgroundTimeout bounds a background revalidation when
@@ -186,8 +188,9 @@ func (r *Refresher) Refresh(ctx context.Context, productID string) (RefreshOutco
 		return OutcomeUnchanged, nil
 	}
 
+	load := diagnostic.Start(ctx, diagnostic.ProductRefreshLoad)
 	row, err := r.Catalog.GetProductByID(ctx, productID)
-	if err != nil {
+	if err := load.End(err); err != nil {
 		return OutcomeUnchanged, err
 	}
 	if row == nil {
@@ -211,11 +214,13 @@ func (r *Refresher) Refresh(ctx context.Context, productID string) (RefreshOutco
 	// Exactly one database, named by the row. The external-row invariant
 	// "product ID is the barcode" still holds, so row.ID is passed directly
 	// with no barcodes query.
+	lookup := diagnostic.Start(ctx, diagnostic.ProductRefreshUpstream)
 	upstream, err := r.Upstream.LookupIn(ctx, target, row.ID)
-	if err != nil {
+	if err := lookup.End(err); err != nil {
 		writeCtx, cancel := r.catalogWriteContext(ctx)
 		defer cancel()
-		if markErr := r.Catalog.MarkRefreshed(writeCtx, row.ID, now); markErr != nil {
+		mark := diagnostic.Start(ctx, diagnostic.ProductRefreshMark)
+		if markErr := mark.End(r.Catalog.MarkRefreshed(writeCtx, row.ID, now)); markErr != nil {
 			return OutcomeUnchanged, markErr
 		}
 		if errors.Is(err, ErrProductNotFound) {
@@ -232,10 +237,12 @@ func (r *Refresher) Refresh(ctx context.Context, productID string) (RefreshOutco
 
 	writeCtx, cancel := r.catalogWriteContext(ctx)
 	defer cancel()
-	if err := r.Catalog.SaveRefresh(writeCtx, merged, now); err != nil {
+	save := diagnostic.Start(ctx, diagnostic.ProductRefreshSave)
+	if err := save.End(r.Catalog.SaveRefresh(writeCtx, merged, now)); err != nil {
 		return OutcomeUnchanged, err
 	}
-	if err := saveOffTags(writeCtx, r.Tags, upstream); err != nil {
+	tags := diagnostic.Start(ctx, diagnostic.ProductRefreshTags)
+	if err := tags.End(saveOffTags(writeCtx, r.Tags, upstream)); err != nil {
 		return OutcomeUnchanged, err
 	}
 	return classify(*row, merged), nil
@@ -301,7 +308,7 @@ func (r *Refresher) ScheduleRefresh(ctx context.Context, productID string) {
 		bgCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), r.backgroundTimeout())
 		defer cancel()
 
-		if _, err := r.Refresh(bgCtx, productID); err != nil {
+		if _, err := r.Refresh(diagnostic.WithRecorder(bgCtx, nil), productID); err != nil {
 			log.Printf("refresh %s failed: %v", productID, err)
 		}
 	}()

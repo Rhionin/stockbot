@@ -11,6 +11,32 @@
   color: var(--stock-color-text);
 }
 
+.restock-target.is-compact {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.restock-summary {
+  min-width: 0;
+}
+
+.restock-explain {
+  margin-bottom: 12px;
+}
+
+.restock-explain .restock-chain {
+  margin-top: 0;
+}
+
+.restock-explain-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
 .restock-kicker {
   font-size: 12px;
   font-weight: 700;

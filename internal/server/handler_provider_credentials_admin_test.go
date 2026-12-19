@@ -78,7 +78,7 @@ func TestKrogerCredentialsRequireOperator(t *testing.T) {
 	db := openMigratedDB(t, filepath.Join(t.TempDir(), "kroger-retired-creds.db"))
 	setupDir := t.TempDir()
 	svc := auth.NewService(db, setupDir)
-	site := stage1Site(t)
+	site := accountsSite(t)
 	registry := cart.NewRegistry()
 	adapter, err := kroger.New("env-client", "env-secret", site.AbsoluteURL("/api/providers/kroger/callback"), "PICKUP")
 	if err != nil {
@@ -89,14 +89,14 @@ func TestKrogerCredentialsRequireOperator(t *testing.T) {
 		t.Fatal(err)
 	}
 	handler, _ := setupOnDB(t, db, nil,
-		WithStage1(svc, site),
+		WithAccounts(svc, site),
 		WithCartRegistry(registry, cart.NewLedger(db)),
 		WithProviderEnv(ProviderEnv{
 			ClientID: "env-client", ClientSecret: "env-secret",
 			RedirectURI: site.AbsoluteURL("/api/providers/kroger/callback"), Modality: "PICKUP",
 		}),
 	)
-	operator := &stage1Caller{t: t, h: handler}
+	operator := &accountsCaller{t: t, h: handler}
 	if rec := operator.call(http.MethodGet, "/setup", nil, app.EntryPublic, nil); rec.Code != http.StatusOK {
 		t.Fatal(rec.Code)
 	}
@@ -126,7 +126,7 @@ func TestKrogerCredentialsRequireOperator(t *testing.T) {
 	body := map[string]string{
 		"clientId": "evil", "clientSecret": "evil", "redirectUri": "https://evil.example/cb", "modality": "PICKUP",
 	}
-	assertRetired := func(t *testing.T, label string, c *stage1Caller, method string, payload any) {
+	assertRetired := func(t *testing.T, label string, c *accountsCaller, method string, payload any) {
 		t.Helper()
 		var rec *httptest.ResponseRecorder
 		if c.cookie == "" {
@@ -143,7 +143,7 @@ func TestKrogerCredentialsRequireOperator(t *testing.T) {
 	}
 	assertRetired(t, "operator-put", operator, http.MethodPut, body)
 	assertRetired(t, "operator-delete", operator, http.MethodDelete, nil)
-	anon := &stage1Caller{t: t, h: handler}
+	anon := &accountsCaller{t: t, h: handler}
 	assertRetired(t, "anon-put", anon, http.MethodPut, body)
 }
 
@@ -197,8 +197,8 @@ func TestKrogerCredentialsUnauthenticated(t *testing.T) {
 	if err := registry.Register(kroger.NewUnconfigured()); err != nil {
 		t.Fatal(err)
 	}
-	handler, _ := setupOnDB(t, db, nil, WithStage1(svc, stage1Site(t)), WithCartRegistry(registry, cart.NewLedger(db)))
-	c := &stage1Caller{t: t, h: handler}
+	handler, _ := setupOnDB(t, db, nil, WithAccounts(svc, accountsSite(t)), WithCartRegistry(registry, cart.NewLedger(db)))
+	c := &accountsCaller{t: t, h: handler}
 	put := c.anon(http.MethodPut, "/api/providers/kroger/credentials", map[string]string{
 		"clientId": "x", "clientSecret": "y", "redirectUri": "https://x.example/cb",
 	}, app.EntryPublic)

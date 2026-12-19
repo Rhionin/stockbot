@@ -36,13 +36,13 @@ type GroupMemberView struct {
 type GroupSummary struct {
 	ID              string            `json:"id"`
 	Name            string            `json:"name"`
-	Rule            string            `json:"rule"`
+	Rule            string            `json:"rule" tstype:"GroupRule"`
 	RuleConfirmed   bool              `json:"ruleConfirmed"`
 	PinnedProductID string            `json:"pinnedProductId,omitempty"`
 	OnHand          int               `json:"onHand"`
 	WindowMonths    *int              `json:"windowMonths,omitempty"`
 	Quantity        *float64          `json:"quantity,omitempty"`
-	Dimension       string            `json:"dimension,omitempty"`
+	Dimension       string            `json:"dimension,omitempty" tstype:"NetDimension"`
 	MemberCount     int               `json:"memberCount"`
 	Members         []GroupMemberView `json:"members"`
 }
@@ -66,19 +66,17 @@ func (r *Pantry) GetInventoryList(ctx context.Context, scope tenant.Scope, now t
 		return nil, err
 	}
 
-	result := make([]InventoryItem, 0, len(items))
+	instances, err := r.activeInstancesByItem(ctx, scope)
+	if err != nil {
+		return nil, err
+	}
 
+	result := make([]InventoryItem, 0, len(items))
 	for _, item := range items {
 		if query != "" && !matchesQuery(item, query) {
 			continue
 		}
-
-		invItem, err := r.aggregateItem(ctx, scope, item, now, warningDays)
-		if err != nil {
-			return nil, err
-		}
-
-		result = append(result, invItem)
+		result = append(result, aggregate(item, instances[item.ID], now, warningDays))
 	}
 
 	if err := r.attachGroups(ctx, scope, result); err != nil {
@@ -101,32 +99,53 @@ func (r *Pantry) GetInventoryItem(ctx context.Context, scope tenant.Scope, itemI
 		return nil, nil
 	}
 
-	invItem, err := r.aggregateItem(ctx, scope, *item, now, warningDays)
+	instances, err := r.ListItemInstances(ctx, scope, item.ID)
 	if err != nil {
 		return nil, err
 	}
-	rows := []InventoryItem{invItem}
+	rows := []InventoryItem{aggregate(*item, instances, now, warningDays)}
 	if err := r.attachGroups(ctx, scope, rows); err != nil {
 		return nil, err
 	}
 	return &rows[0], nil
 }
 
-// aggregateItem computes the InstanceCount, NearExpiryCount, ExpiredCount,
+// activeInstancesByItem loads every active instance in the household in one
+// query, so the list does not cost one round trip per item.
+func (r *Pantry) activeInstancesByItem(ctx context.Context, scope tenant.Scope) (map[string][]ItemInstance, error) {
+	rows, err := r.reader().QueryContext(ctx, `
+		SELECT id, item_id, stock_in_at, expires_at, removed_at, removal_reason, created_at
+		FROM item_instances
+		WHERE removed_at IS NULL AND household_id = ?`,
+		scope.HouseholdID(),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("could not load stock for inventory: %w", err)
+	}
+	defer rows.Close()
+	byItem := map[string][]ItemInstance{}
+	for rows.Next() {
+		instance, err := scanItemInstance(rows)
+		if err != nil {
+			return nil, fmt.Errorf("could not load stock for inventory: %w", err)
+		}
+		byItem[instance.ItemID] = append(byItem[instance.ItemID], *instance)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("could not load stock for inventory: %w", err)
+	}
+	return byItem, nil
+}
+
+// aggregate computes the InstanceCount, NearExpiryCount, ExpiredCount,
 // and NeedsAttention fields for a single item, shared by GetInventoryList
 // and GetInventoryItem so their behavior can never drift apart.
-func (r *Pantry) aggregateItem(ctx context.Context, scope tenant.Scope, item Item, now time.Time, warningDays int) (InventoryItem, error) {
-	instances, err := r.ListItemInstances(ctx, scope, item.ID)
-	if err != nil {
-		return InventoryItem{}, err
-	}
-
+func aggregate(item Item, instances []ItemInstance, now time.Time, warningDays int) InventoryItem {
 	invItem := InventoryItem{
 		Item:          item,
 		InstanceCount: len(instances),
 	}
 
-	// Compute expiry status for each instance
 	for _, instance := range instances {
 		status := ComputeExpiryStatus(instance.ExpiresAt, now, warningDays)
 		switch status {
@@ -137,10 +156,9 @@ func (r *Pantry) aggregateItem(ctx context.Context, scope tenant.Scope, item Ite
 		}
 	}
 
-	// Set needs attention flag if any instance is near expiry or expired
 	invItem.NeedsAttention = invItem.NearExpiryCount > 0 || invItem.ExpiredCount > 0
 
-	return invItem, nil
+	return invItem
 }
 
 // matchesQuery returns true if the item's product name or category contains
@@ -172,25 +190,37 @@ func (r *Pantry) attachGroups(ctx context.Context, scope tenant.Scope, items []I
 	return nil
 }
 
-func (r *Pantry) groupSummaries(ctx context.Context, scope tenant.Scope) (map[string]*GroupSummary, error) {
-	if err := scope.Require(); err != nil {
-		return nil, err
-	}
-	householdID := scope.HouseholdID()
-	rows, err := r.db.QueryContext(ctx, `
+// groupSummariesQuery lists every group member with its live count; its parameters are all the household id.
+var groupSummariesQuery = `
 		SELECT g.id, g.name, g.rule, g.rule_confirmed, g.pinned_product_id,
 		       g.window_months, g.quantity_base_value, g.quantity_dimension,
-		       p.id, `+product.DisplayNameSQL("p")+`,
+		       p.id, ` + product.DisplayNameSQL("p") + `,
 		       COALESCE((SELECT i.id FROM items i WHERE i.product_id = p.id AND i.household_id = ? LIMIT 1), ''),
-		       COALESCE((SELECT COUNT(*) FROM item_instances ii
-		                  JOIN items i ON i.id = ii.item_id AND i.household_id = ii.household_id
+		       COALESCE((SELECT COUNT(*) FROM items i
+		                  CROSS JOIN item_instances ii ON ii.item_id = i.id AND ii.household_id = i.household_id
 		                  WHERE i.product_id = p.id AND i.household_id = ? AND ii.household_id = ? AND ii.removed_at IS NULL), 0)
 		FROM product_group_members m
 		JOIN product_groups g ON g.id = m.group_id AND g.household_id = m.household_id
 		JOIN products p ON p.id = m.product_id
 		WHERE g.household_id = ? AND m.household_id = ?
-		ORDER BY g.name, `+product.DisplayNameSQL("p")+`, p.id`,
-		householdID, householdID, householdID, householdID, householdID, householdID, householdID)
+		ORDER BY g.name, ` + product.DisplayNameSQL("p") + `, p.id`
+
+const groupSummariesParams = 7
+
+func repeatArg(v string, n int) []any {
+	out := make([]any, n)
+	for i := range out {
+		out[i] = v
+	}
+	return out
+}
+
+func (r *Pantry) groupSummaries(ctx context.Context, scope tenant.Scope) (map[string]*GroupSummary, error) {
+	if err := scope.Require(); err != nil {
+		return nil, err
+	}
+	householdID := scope.HouseholdID()
+	rows, err := r.reader().QueryContext(ctx, groupSummariesQuery, repeatArg(householdID, groupSummariesParams)...)
 	if err != nil {
 		return nil, fmt.Errorf("could not load groups for inventory: %w", err)
 	}
@@ -269,7 +299,7 @@ func (r *Pantry) attachBarcodes(ctx context.Context, scope tenant.Scope, groups 
 		return nil
 	}
 	householdID := scope.HouseholdID()
-	rows, err := r.db.QueryContext(ctx, `
+	rows, err := r.reader().QueryContext(ctx, `
 		SELECT b.product_id, b.barcode, b.source
 		FROM barcodes b
 		JOIN product_group_members m ON m.product_id = b.product_id AND m.household_id = ?

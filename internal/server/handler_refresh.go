@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/Rhionin/stockbot/internal/diagnostic"
 	"github.com/Rhionin/stockbot/internal/product"
 	"github.com/Rhionin/stockbot/internal/tenant"
 )
@@ -34,16 +35,18 @@ func (h *RefreshHandler) Handle(req Request[struct{}, refreshProductPathParams])
 		return refreshProductResponse{}, BadRequest("product id is required")
 	}
 
-	outcome, err := h.Refresher.Refresh(req.Context, req.PathParams.ID)
+	ctx := withSentryOperations(req.Context)
+	outcome, err := h.Refresher.Refresh(ctx, req.PathParams.ID)
 	if err != nil {
 		if errors.Is(err, product.ErrRefreshTargetMissing) {
 			return refreshProductResponse{}, NotFound("product not found")
 		}
-		return refreshProductResponse{}, ProviderUnavailable(product.ExternalSourceOpenFoodFacts.DisplayName())
+		return refreshProductResponse{}, providerUnavailable(product.ExternalSourceOpenFoodFacts.DisplayName(), err)
 	}
 
-	prod, err := h.Catalog.GetProductByID(req.Context, req.PathParams.ID)
-	if err != nil {
+	reload := diagnostic.Start(ctx, diagnostic.ProductRefreshReload)
+	prod, err := h.Catalog.GetProductByID(ctx, req.PathParams.ID)
+	if err := reload.End(err); err != nil {
 		return refreshProductResponse{}, InternalError(err)
 	}
 	if prod == nil {
@@ -52,9 +55,10 @@ func (h *RefreshHandler) Handle(req Request[struct{}, refreshProductPathParams])
 	if catalog, ok := h.Catalog.(interface {
 		ProductFor(ctx context.Context, scope tenant.Scope, id string) (*product.Product, error)
 	}); ok {
-		if scope, scopeErr := requestScope(req.Context); scopeErr == nil {
-			overlaid, overlayErr := catalog.ProductFor(req.Context, scope, req.PathParams.ID)
-			if overlayErr != nil {
+		if scope, scopeErr := requestScope(ctx); scopeErr == nil {
+			overlay := diagnostic.Start(ctx, diagnostic.ProductRefreshOverlay)
+			overlaid, overlayErr := catalog.ProductFor(ctx, scope, req.PathParams.ID)
+			if overlayErr := overlay.End(overlayErr); overlayErr != nil {
 				return refreshProductResponse{}, InternalError(overlayErr)
 			}
 			if overlaid != nil {

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/Rhionin/stockbot/internal/changes"
+	"github.com/Rhionin/stockbot/internal/diagnostic"
 	"github.com/Rhionin/stockbot/internal/product"
 	"github.com/Rhionin/stockbot/internal/shopping"
 	"github.com/Rhionin/stockbot/internal/tenant"
@@ -96,17 +97,17 @@ type TargetInput struct {
 type Group struct {
 	ID              string    `json:"id"`
 	Name            string    `json:"name"`
-	Rule            string    `json:"rule"`
+	Rule            string    `json:"rule" tstype:"GroupRule"`
 	RuleConfirmed   bool      `json:"ruleConfirmed"`
 	PinnedProductID string    `json:"pinnedProductId,omitempty"`
 	WindowMonths    *int      `json:"windowMonths,omitempty"`
 	Quantity        *float64  `json:"quantity,omitempty"`
-	Dimension       string    `json:"dimension,omitempty"`
+	Dimension       string    `json:"dimension,omitempty" tstype:"NetDimension"`
 	Members         []Member  `json:"members"`
 	RunningLow      bool      `json:"runningLow"`
 	Target          *Goal     `json:"target"`
 	AmountAvailable bool      `json:"amountAvailable"`
-	AmountUnit      *string   `json:"amountUnit"`
+	AmountUnit      *string   `json:"amountUnit" tstype:"'oz' | 'fl oz' | null"`
 	AmountBlockers  []Blocker `json:"amountBlockers"`
 	Version         string    `json:"version"`
 
@@ -147,7 +148,7 @@ func (g Group) IsLow(accountMonths int) bool {
 // Suggestion is one stored inbox card. Generation is separate.
 type Suggestion struct {
 	ID              string             `json:"id"`
-	Kind            string             `json:"kind"`
+	Kind            string             `json:"kind" tstype:"SuggestionKind"`
 	Title           string             `json:"title"`
 	ProposedRule    string             `json:"proposedRule,omitempty"`
 	PinnedProductID string             `json:"pinnedProductId,omitempty"`
@@ -170,7 +171,7 @@ type SuggestionMember struct {
 	Category      string   `json:"category,omitempty"`
 	UnitOfMeasure string   `json:"unitOfMeasure,omitempty"`
 	NetAmount     *float64 `json:"netAmount,omitempty"`
-	NetUnit       string   `json:"netUnit,omitempty"`
+	NetUnit       string   `json:"netUnit,omitempty" tstype:"'oz' | 'fl oz'"`
 	PackCount     *int     `json:"packCount,omitempty"`
 	Barcodes      []string `json:"barcodes,omitempty"`
 }
@@ -182,7 +183,24 @@ type stockHinter interface {
 // Groups is the household's product groups.
 type Groups struct {
 	db    *sql.DB
+	read  *sql.DB
 	hints stockHinter
+}
+
+// WithReader sends the list, hint and suggestion-card reads to a read-only
+// pool. Every write, and the suggestion refresh, stays on the writer.
+func (g *Groups) WithReader(read *sql.DB) *Groups {
+	if read != g.db {
+		g.read = read
+	}
+	return g
+}
+
+func (g *Groups) reader() *sql.DB {
+	if g.read != nil {
+		return g.read
+	}
+	return g.db
 }
 
 // NewGroups returns a group store for db.
@@ -264,35 +282,42 @@ func ValidateTarget(in *TargetInput) error {
 	return nil
 }
 
-// List returns every group, with members.
+// List returns every group, with members. It reads the groups and all their
+// members in two queries however many groups there are.
 func (g *Groups) List(ctx context.Context, scope tenant.Scope) ([]Group, error) {
 	if err := scope.Require(); err != nil {
 		return nil, err
 	}
-	rows, err := g.db.QueryContext(ctx, `
-		SELECT id FROM product_groups WHERE household_id = ? ORDER BY name, id`, scope.HouseholdID())
+	rows, err := g.reader().QueryContext(ctx, groupSelect+`
+		FROM product_groups WHERE household_id = ? ORDER BY name, id`, scope.HouseholdID())
 	if err != nil {
 		return nil, fmt.Errorf("could not load groups: %w", err)
 	}
 	defer rows.Close()
-	var ids []string
+	out := []Group{}
 	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
+		view, err := scanGroup(rows)
+		if err != nil {
 			return nil, fmt.Errorf("could not load groups: %w", err)
 		}
-		ids = append(ids, id)
+		out = append(out, view)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("could not load groups: %w", err)
 	}
-	out := make([]Group, 0, len(ids))
-	for _, id := range ids {
-		view, err := g.load(ctx, scope, g.db, id)
-		if err != nil {
-			return nil, err
+	if len(out) == 0 {
+		return out, nil
+	}
+	members, err := loadMembersByGroup(ctx, scope, g.reader())
+	if err != nil {
+		return nil, err
+	}
+	for i := range out {
+		out[i].Members = members[out[i].ID]
+		if out[i].Members == nil {
+			out[i].Members = []Member{}
 		}
-		out = append(out, view)
+		out[i].describe()
 	}
 	return out, nil
 }
@@ -713,10 +738,24 @@ func (g *Groups) listOpenSuggestions(ctx context.Context, scope tenant.Scope) ([
 	if err := scope.Require(); err != nil {
 		return nil, err
 	}
-	if err := g.reconcileOpenSuggestions(ctx, scope, g.db); err != nil {
+	reconcile := diagnostic.Start(ctx, diagnostic.GroupSuggestionsReconcile)
+	if err := reconcile.End(g.reconcile(ctx, scope)); err != nil {
 		return nil, err
 	}
-	rows, err := g.db.QueryContext(ctx, `
+	load := diagnostic.Start(ctx, diagnostic.GroupSuggestionsLoad)
+	out, err := g.loadOpenSuggestions(ctx, scope)
+	if err := load.End(err); err != nil {
+		return nil, err
+	}
+	members := diagnostic.Start(ctx, diagnostic.GroupSuggestionsMembers)
+	if err := members.End(g.populateSuggestionMembers(ctx, scope, out)); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (g *Groups) loadOpenSuggestions(ctx context.Context, scope tenant.Scope) ([]Suggestion, error) {
+	rows, err := g.reader().QueryContext(ctx, `
 		SELECT id, kind, title, proposed_rule, pinned_product_id, existing_group_id, status
 		FROM group_suggestions
 		WHERE household_id = ? AND status = 'open'
@@ -739,10 +778,22 @@ func (g *Groups) listOpenSuggestions(ctx context.Context, scope tenant.Scope) ([
 	if out == nil {
 		out = []Suggestion{}
 	}
+	return out, nil
+}
+
+func (g *Groups) populateSuggestionMembers(ctx context.Context, scope tenant.Scope, out []Suggestion) error {
+	ids := make([]string, len(out))
 	for i := range out {
-		members, err := suggestionMembers(ctx, scope, g.db, out[i].ID)
-		if err != nil {
-			return nil, err
+		ids[i] = out[i].ID
+	}
+	byID, err := suggestionMembersFor(ctx, scope, g.reader(), ids)
+	if err != nil {
+		return err
+	}
+	for i := range out {
+		members := byID[out[i].ID]
+		if members == nil {
+			members = []SuggestionMember{}
 		}
 		for j := range members {
 			members[j].Brand = memberBrand(members[j].Name, out[i].Title)
@@ -750,7 +801,7 @@ func (g *Groups) listOpenSuggestions(ctx context.Context, scope tenant.Scope) ([
 		}
 		out[i].Members = members
 	}
-	return out, nil
+	return nil
 }
 
 // Accept creates a group or adds to the card's existing group.
@@ -1166,8 +1217,8 @@ func productMembers(ctx context.Context, scope tenant.Scope, q querier, ids []st
 	}
 	rows, err := q.QueryContext(ctx, `
 		SELECT p.id, `+product.DisplayNameSQL("p")+`, p.net_base_value, COALESCE(p.net_dimension, ''),
-		       (SELECT COUNT(*) FROM item_instances ii
-		         JOIN items i ON i.id = ii.item_id AND i.household_id = ii.household_id
+		       (SELECT COUNT(*) FROM items i
+		         CROSS JOIN item_instances ii ON ii.item_id = i.id AND ii.household_id = i.household_id
 		         WHERE i.product_id = p.id AND i.household_id = ? AND ii.household_id = ? AND ii.removed_at IS NULL),
 		       COALESCE((
 		         SELECT 1 FROM item_targets t
@@ -1370,24 +1421,18 @@ func unitFor(dim string) string {
 	return "oz"
 }
 
-func (g *Groups) load(ctx context.Context, scope tenant.Scope, q querier, id string) (Group, error) {
-	if err := scope.Require(); err != nil {
-		return Group{}, err
-	}
+const groupSelect = `SELECT id, name, rule, rule_confirmed, pinned_product_id, window_months, quantity_base_value, quantity_dimension, goal_items`
+
+type rowScanner interface{ Scan(dest ...any) error }
+
+func scanGroup(row rowScanner) (Group, error) {
 	var view Group
 	var pin, dim sql.NullString
 	var window, goalItems sql.NullInt64
 	var qty sql.NullFloat64
 	var confirmed int
-	err := q.QueryRowContext(ctx, `
-		SELECT id, name, rule, rule_confirmed, pinned_product_id, window_months, quantity_base_value, quantity_dimension, goal_items
-		FROM product_groups WHERE id = ? AND household_id = ?`, id, scope.HouseholdID()).Scan(
-		&view.ID, &view.Name, &view.Rule, &confirmed, &pin, &window, &qty, &dim, &goalItems)
-	if errors.Is(err, sql.ErrNoRows) {
-		return Group{}, missing("That group is not here.")
-	}
-	if err != nil {
-		return Group{}, fmt.Errorf("could not load the group: %w", err)
+	if err := row.Scan(&view.ID, &view.Name, &view.Rule, &confirmed, &pin, &window, &qty, &dim, &goalItems); err != nil {
+		return Group{}, err
 	}
 	view.RuleConfirmed = confirmed != 0
 	if pin.Valid {
@@ -1409,6 +1454,21 @@ func (g *Groups) load(ctx context.Context, scope tenant.Scope, q querier, id str
 		view.goalItems = int(goalItems.Int64)
 	}
 	view.Version = goalVersion(window, qty, dim, goalItems)
+	return view, nil
+}
+
+func (g *Groups) load(ctx context.Context, scope tenant.Scope, q querier, id string) (Group, error) {
+	if err := scope.Require(); err != nil {
+		return Group{}, err
+	}
+	view, err := scanGroup(q.QueryRowContext(ctx, groupSelect+`
+		FROM product_groups WHERE id = ? AND household_id = ?`, id, scope.HouseholdID()))
+	if errors.Is(err, sql.ErrNoRows) {
+		return Group{}, missing("That group is not here.")
+	}
+	if err != nil {
+		return Group{}, fmt.Errorf("could not load the group: %w", err)
+	}
 	members, err := loadMembers(ctx, scope, q, id)
 	if err != nil {
 		return Group{}, err
@@ -1426,14 +1486,27 @@ func goalVersion(window sql.NullInt64, qty sql.NullFloat64, dim sql.NullString, 
 }
 
 func loadMembers(ctx context.Context, scope tenant.Scope, q querier, groupID string) ([]Member, error) {
-	if err := scope.Require(); err != nil {
+	byGroup, err := queryMembers(ctx, scope, q, groupID)
+	if err != nil {
 		return nil, err
 	}
-	household := scope.HouseholdID()
-	rows, err := q.QueryContext(ctx, `
-		SELECT m.product_id, `+product.DisplayNameSQL("p")+`,
-		       (SELECT COUNT(*) FROM item_instances ii
-		         JOIN items i ON i.id = ii.item_id AND i.household_id = ii.household_id
+	members := byGroup[groupID]
+	if members == nil {
+		members = []Member{}
+	}
+	return members, nil
+}
+
+// loadMembersByGroup reads every group's members for the household at once.
+func loadMembersByGroup(ctx context.Context, scope tenant.Scope, q querier) (map[string][]Member, error) {
+	return queryMembers(ctx, scope, q, "")
+}
+
+// membersQuery loads group members with their stock facts; membersArgs supplies its parameters.
+var membersQuery = `
+		SELECT m.group_id, m.product_id, ` + product.DisplayNameSQL("p") + `,
+		       (SELECT COUNT(*) FROM items i
+		         CROSS JOIN item_instances ii ON ii.item_id = i.id AND ii.household_id = i.household_id
 		         WHERE i.product_id = m.product_id AND i.household_id = ? AND ii.household_id = ? AND ii.removed_at IS NULL),
 		       (SELECT i2.id FROM items i2 WHERE i2.product_id = m.product_id AND i2.household_id = ? LIMIT 1),
 		       p.net_base_value, p.net_dimension,
@@ -1449,21 +1522,33 @@ func loadMembers(ctx context.Context, scope tenant.Scope, q querier, groupID str
 		       ), 0)
 		FROM product_group_members m
 		JOIN products p ON p.id = m.product_id
-		WHERE m.group_id = ? AND m.household_id = ?
-		ORDER BY `+product.DisplayNameSQL("p")+`, m.product_id`,
-		household, household, household, household, household, household, household, household, household, groupID, household, household)
+		WHERE m.household_id = ? AND (? = '' OR m.group_id = ?)
+		ORDER BY ` + product.DisplayNameSQL("p") + `, m.product_id`
+
+func membersArgs(household, groupID string) []any {
+	return []any{household, household, household, household, household, household, household, household, household, household, groupID, groupID, household}
+}
+
+// queryMembers reads members of one group, or of every group when groupID is empty.
+func queryMembers(ctx context.Context, scope tenant.Scope, q querier, groupID string) (map[string][]Member, error) {
+	if err := scope.Require(); err != nil {
+		return nil, err
+	}
+	household := scope.HouseholdID()
+	rows, err := q.QueryContext(ctx, membersQuery, membersArgs(household, groupID)...)
 	if err != nil {
 		return nil, fmt.Errorf("could not load the group: %w", err)
 	}
 	defer rows.Close()
-	members := []Member{}
+	out := map[string][]Member{}
 	for rows.Next() {
 		var m Member
+		var gid string
 		var itemID, dim sql.NullString
 		var net sql.NullFloat64
 		var consumed, stocked sql.NullString
 		var noRestock int
-		if err := rows.Scan(&m.ProductID, &m.Name, &m.OnHand, &itemID, &net, &dim, &consumed, &stocked, &noRestock); err != nil {
+		if err := rows.Scan(&gid, &m.ProductID, &m.Name, &m.OnHand, &itemID, &net, &dim, &consumed, &stocked, &noRestock); err != nil {
 			return nil, fmt.Errorf("could not load the group: %w", err)
 		}
 		m.NoRestock = noRestock != 0
@@ -1484,12 +1569,12 @@ func loadMembers(ctx context.Context, scope tenant.Scope, q querier, groupID str
 		if stocked.Valid {
 			m.LastStockedAt = parseDBTime(stocked.String)
 		}
-		members = append(members, m)
+		out[gid] = append(out[gid], m)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("could not load the group: %w", err)
 	}
-	return members, nil
+	return out, nil
 }
 
 func ensureGroup(ctx context.Context, scope tenant.Scope, q querier, id string) error {
@@ -1788,29 +1873,56 @@ func loadSuggestion(ctx context.Context, scope tenant.Scope, q querier, id strin
 }
 
 func suggestionMembers(ctx context.Context, scope tenant.Scope, q querier, id string) ([]SuggestionMember, error) {
+	byID, err := suggestionMembersFor(ctx, scope, q, []string{id})
+	if err != nil {
+		return nil, err
+	}
+	if members := byID[id]; members != nil {
+		return members, nil
+	}
+	return []SuggestionMember{}, nil
+}
+
+// suggestionMembersFor loads the members of several suggestions in two
+// queries, so listing the cards does not cost round trips per card.
+func suggestionMembersFor(ctx context.Context, scope tenant.Scope, q querier, ids []string) (map[string][]SuggestionMember, error) {
 	if err := scope.Require(); err != nil {
 		return nil, err
 	}
+	out := make(map[string][]SuggestionMember, len(ids))
+	if len(ids) == 0 {
+		return out, nil
+	}
+	holders := make([]string, len(ids))
+	args := make([]any, 0, len(ids)+2)
+	args = append(args, scope.HouseholdID())
+	for i, id := range ids {
+		holders[i] = "?"
+		args = append(args, id)
+	}
+	args = append(args, scope.HouseholdID())
 	rows, err := q.QueryContext(ctx, `
-		SELECT m.product_id, COALESCE(`+product.DisplayNameSQL("p")+`, ''), m.included, m.caution,
+		SELECT m.suggestion_id, m.product_id, COALESCE(`+product.DisplayNameSQL("p")+`, ''), m.included, m.caution,
 		       COALESCE(p.image_url, ''), COALESCE(p.category, ''), COALESCE(p.unit_of_measure, ''),
 		       p.net_base_value, COALESCE(p.net_dimension, ''), p.pack_count
 		FROM group_suggestion_members m
 		LEFT JOIN products p ON p.id = m.product_id
-		WHERE m.suggestion_id = ? AND m.household_id = ?
-		ORDER BY m.product_id`, scope.HouseholdID(), id, scope.HouseholdID())
+		WHERE m.suggestion_id IN (`+strings.Join(holders, ",")+`) AND m.household_id = ?
+		ORDER BY m.suggestion_id, m.product_id`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("could not load suggestions: %w", err)
 	}
 	defer rows.Close()
-	members := []SuggestionMember{}
+	var members []SuggestionMember
+	var owners []string
 	for rows.Next() {
 		var m SuggestionMember
+		var owner string
 		var included int
 		var net sql.NullFloat64
 		var pack sql.NullInt64
 		var dimension string
-		if err := rows.Scan(&m.ProductID, &m.Name, &included, &m.Caution,
+		if err := rows.Scan(&owner, &m.ProductID, &m.Name, &included, &m.Caution,
 			&m.ImageURL, &m.Category, &m.UnitOfMeasure, &net, &dimension, &pack); err != nil {
 			return nil, fmt.Errorf("could not load suggestions: %w", err)
 		}
@@ -1826,6 +1938,7 @@ func suggestionMembers(ctx context.Context, scope tenant.Scope, q querier, id st
 			m.PackCount = &n
 		}
 		members = append(members, m)
+		owners = append(owners, owner)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("could not load suggestions: %w", err)
@@ -1833,7 +1946,10 @@ func suggestionMembers(ctx context.Context, scope tenant.Scope, q querier, id st
 	if err := attachBarcodes(ctx, scope, q, members); err != nil {
 		return nil, err
 	}
-	return members, nil
+	for i, m := range members {
+		out[owners[i]] = append(out[owners[i]], m)
+	}
+	return out, nil
 }
 
 func attachBarcodes(ctx context.Context, scope tenant.Scope, q querier, members []SuggestionMember) error {
@@ -1843,14 +1959,16 @@ func attachBarcodes(ctx context.Context, scope tenant.Scope, q querier, members 
 	if len(members) == 0 {
 		return nil
 	}
-	holders := make([]string, len(members))
+	holders := make([]string, 0, len(members))
 	args := make([]any, 0, len(members)+1)
 	args = append(args, scope.HouseholdID())
-	index := make(map[string]int, len(members))
+	index := make(map[string][]int, len(members))
 	for i, member := range members {
-		holders[i] = "?"
-		args = append(args, member.ProductID)
-		index[member.ProductID] = i
+		if _, seen := index[member.ProductID]; !seen {
+			holders = append(holders, "?")
+			args = append(args, member.ProductID)
+		}
+		index[member.ProductID] = append(index[member.ProductID], i)
 	}
 	rows, err := q.QueryContext(ctx, `
 		SELECT product_id, barcode FROM barcodes
@@ -1865,14 +1983,27 @@ func attachBarcodes(ctx context.Context, scope tenant.Scope, q querier, members 
 		if err := rows.Scan(&productID, &barcode); err != nil {
 			return fmt.Errorf("could not load suggestions: %w", err)
 		}
-		i, ok := index[productID]
-		if !ok || barcode == "" {
+		if barcode == "" {
 			continue
 		}
-		members[i].Barcodes = append(members[i].Barcodes, barcode)
+		for _, i := range index[productID] {
+			members[i].Barcodes = append(members[i].Barcodes, barcode)
+		}
 	}
 	if err := rows.Err(); err != nil {
 		return fmt.Errorf("could not load suggestions: %w", err)
 	}
 	return nil
+}
+
+// reconcile closes cards that no longer apply. It runs on the read pool first
+// and reaches the writer only when a card has to change.
+func (g *Groups) reconcile(ctx context.Context, scope tenant.Scope) error {
+	if g.read != nil {
+		err := g.onReader(ctx, func(tx *sql.Tx) error { return g.reconcileOpenSuggestions(ctx, scope, tx) })
+		if err == nil || !isReadOnlyErr(err) {
+			return err
+		}
+	}
+	return g.reconcileOpenSuggestions(ctx, scope, g.db)
 }

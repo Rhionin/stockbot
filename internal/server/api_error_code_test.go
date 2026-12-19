@@ -186,7 +186,7 @@ func TestAppFacingErrorCodes(t *testing.T) {
 
 	t.Run("reconnect_required", func(t *testing.T) {
 		rec := httptest.NewRecorder()
-		writeStatusError(nil, rec, http.StatusConflict, ReconnectRequired("Kroger"))
+		writeStatusError(httptest.NewRequest(http.MethodGet, "/", nil), rec, http.StatusConflict, ReconnectRequired("Kroger"))
 		const want = `{"error":"Couldn't connect to your Kroger account. Nothing was sent.","code":"reconnect_required","provider":"Kroger"}`
 		if rec.Body.String() != want {
 			t.Fatalf("body = %s", rec.Body.String())
@@ -197,8 +197,8 @@ func TestAppFacingErrorCodes(t *testing.T) {
 		db := setupTestDB(t)
 		setupDir := t.TempDir()
 		svc := auth.NewService(db, setupDir)
-		site := stage1Site(t)
-		handler, _ := setupOnDB(t, db, nil, WithStage1(svc, site))
+		site := accountsSite(t)
+		handler, _ := setupOnDB(t, db, nil, WithAccounts(svc, site))
 		if err := svc.Ensure(t.Context()); err != nil {
 			t.Fatal(err)
 		}
@@ -206,21 +206,21 @@ func TestAppFacingErrorCodes(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		setup := stage1Do(handler, http.MethodPost, "/setup", "", map[string]string{
+		setup := accountsDo(handler, http.MethodPost, "/setup", "", map[string]string{
 			"setupCode": code, "name": "Ada Lovelace", "email": "ada@pantry.test", "password": "correct horse",
 		}, app.EntryPublic, "")
 		if setup.Code != http.StatusOK {
 			t.Fatalf("setup %d %s", setup.Code, setup.Body.String())
 		}
 		for i := 0; i < 5; i++ {
-			rec := stage1Do(handler, http.MethodPost, "/api/auth/login", "", map[string]string{
+			rec := accountsDo(handler, http.MethodPost, "/api/auth/login", "", map[string]string{
 				"email": "ada@pantry.test", "password": "wrong-password-value",
 			}, app.EntryPublic, "")
 			if rec.Code != http.StatusUnauthorized {
 				t.Fatalf("attempt %d = %d %s", i+1, rec.Code, rec.Body.String())
 			}
 		}
-		locked := stage1Do(handler, http.MethodPost, "/api/auth/login", "", map[string]string{
+		locked := accountsDo(handler, http.MethodPost, "/api/auth/login", "", map[string]string{
 			"email": "ada@pantry.test", "password": "correct horse",
 		}, app.EntryPublic, "")
 		assertRetryAfter(t, locked)
@@ -232,15 +232,15 @@ func TestAppFacingErrorCodes(t *testing.T) {
 	t.Run("unauthorized", func(t *testing.T) {
 		db := setupTestDB(t)
 		svc := auth.NewService(db, t.TempDir())
-		handler, _ := setupOnDB(t, db, nil, WithStage1(svc, stage1Site(t)))
-		rec := stage1Do(handler, http.MethodGet, "/api/inventory", "", nil, app.EntryPublic, "")
+		handler, _ := setupOnDB(t, db, nil, WithAccounts(svc, accountsSite(t)))
+		rec := accountsDo(handler, http.MethodGet, "/api/inventory", "", nil, app.EntryPublic, "")
 		if rec.Code != http.StatusUnauthorized {
 			t.Fatalf("status = %d %s", rec.Code, rec.Body.String())
 		}
 		if rec.Body.String() != `{"error":"Sign in to continue.","code":"unauthorized"}` {
 			t.Fatalf("body = %s", rec.Body.String())
 		}
-		badPassword := stage1Do(handler, http.MethodPost, "/api/auth/login", "", map[string]string{
+		badPassword := accountsDo(handler, http.MethodPost, "/api/auth/login", "", map[string]string{
 			"email": "nobody@pantry.test", "password": "wrong-password-value",
 		}, app.EntryPublic, "")
 		if badPassword.Code != http.StatusUnauthorized || badPassword.Body.String() != `{"error":"Sign in to continue.","code":"unauthorized"}` {
@@ -261,8 +261,8 @@ func TestAppFacingErrorCodes(t *testing.T) {
 		}
 		stageDB := setupTestDB(t)
 		svc := auth.NewService(stageDB, t.TempDir())
-		stageHandler, _ := setupOnDB(t, stageDB, nil, WithStage1(svc, stage1Site(t)))
-		badBody := stage1Do(stageHandler, http.MethodPost, "/api/auth/login", "", "{", app.EntryPublic, "")
+		stageHandler, _ := setupOnDB(t, stageDB, nil, WithAccounts(svc, accountsSite(t)))
+		badBody := accountsDo(stageHandler, http.MethodPost, "/api/auth/login", "", "{", app.EntryPublic, "")
 		if badBody.Code != http.StatusBadRequest || badBody.Body.String() != `{"error":"Check what you entered and try again.","code":"validation"}` {
 			t.Fatalf("login = %d %s", badBody.Code, badBody.Body.String())
 		}
@@ -350,11 +350,11 @@ func TestDefaultStatusCodeDoesNotReplaceAnExplicitCode(t *testing.T) {
 	}
 	for _, tc := range cases {
 		rec := httptest.NewRecorder()
-		writeStatusError(nil, rec, tc.status, &HTTPError{Code: tc.status, Message: "x"})
+		writeStatusError(httptest.NewRequest(http.MethodGet, "/", nil), rec, tc.status, &HTTPError{Code: tc.status, Message: "x"})
 		assertCodedJSON(t, http.StatusText(tc.status), rec, tc.code)
 	}
 	rec := httptest.NewRecorder()
-	writeStatusError(nil, rec, http.StatusBadRequest, ConfirmationMismatch("Type WIPE INVENTORY to confirm wiping the inventory."))
+	writeStatusError(httptest.NewRequest(http.MethodGet, "/", nil), rec, http.StatusBadRequest, ConfirmationMismatch("Type WIPE INVENTORY to confirm wiping the inventory."))
 	assertCodedJSON(t, "confirmation", rec, codeConfirmationMismatch)
 }
 
@@ -482,9 +482,9 @@ func inspectCodelessWriters(t *testing.T, fset *token.FileSet, files []*ast.File
 					return true
 				}
 				switch ident.Name {
-				case "writeError", "writeAuthError":
-					if len(node.Args) < 4 || !codeArg(node.Args[2]) {
-						if len(node.Args) >= 2 && statusWithoutDefault(node.Args[1]) {
+				case "writeError":
+					if len(node.Args) < 5 || !codeArg(node.Args[3]) {
+						if len(node.Args) >= 3 && statusWithoutDefault(node.Args[2]) {
 							t.Errorf("%s: %s uses a 4xx with no default code", fset.Position(node.Pos()), ident.Name)
 						} else {
 							t.Errorf("%s: %s needs a code argument", fset.Position(node.Pos()), ident.Name)

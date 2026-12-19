@@ -55,29 +55,30 @@ func TestBuyCountMissingSizeDoesNotCountItems(t *testing.T) {
 	}
 }
 
-func TestBuyCountMonthWindowUsesDeriveGates(t *testing.T) {
+func TestBuyCountMonthWindowNeedsThreeUsesThenRoundsUp(t *testing.T) {
 	now := time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC)
 	base, _, err := product.BaseFromAmount(14.5, "oz")
 	if err != nil {
 		t.Fatal(err)
 	}
 	members := []group.Member{{ProductID: "small", NetBase: &base, Dimension: product.DimensionMass}}
-	startedSoon := now.Add(-10 * 24 * time.Hour)
-	if _, ok := supply.DeriveAmount(now, startedSoon, []time.Time{startedSoon}, nil); ok {
-		t.Fatal("expected the opening gate to fail")
+	started := now.Add(-100 * 24 * time.Hour)
+	day := func(n int) time.Time { return started.Add(time.Duration(n) * 24 * time.Hour) }
+
+	if _, ok := supply.DeriveAmount(now, started, 3, []supply.AmountWithdrawal{{At: day(10), Qty: base}, {At: day(40), Qty: base}}); ok {
+		t.Fatal("two uses must not be a pace")
 	}
 	buy, _ := group.BuyCount(group.BuyTarget{WindowMonths: 3}, members, "small", group.UsageRate{})
 	if buy != 0 {
-		t.Fatalf("opening buy %d", buy)
+		t.Fatalf("unknown pace buy %d", buy)
 	}
 
-	started := now.Add(-100 * 24 * time.Hour)
-	first := started.Add(24 * time.Hour)
 	outs := []supply.AmountWithdrawal{
-		{At: first.Add(10 * 24 * time.Hour), Qty: base},
-		{At: first.Add(40 * 24 * time.Hour), Qty: base},
+		{At: day(10), Qty: base},
+		{At: day(40), Qty: base},
+		{At: day(70), Qty: base},
 	}
-	per, ok := supply.DeriveAmount(now, started, []time.Time{first}, outs)
+	per, ok := supply.DeriveAmount(now, started, 3, outs)
 	if !ok {
 		t.Fatal("expected a rate")
 	}
@@ -86,10 +87,8 @@ func TestBuyCountMonthWindowUsesDeriveGates(t *testing.T) {
 		t.Fatalf("buy %d explain %q per %v", buy, explain, per)
 	}
 
-	itemPer, ok := supply.DeriveAmount(now, started, []time.Time{first}, []supply.AmountWithdrawal{
-		{At: first.Add(10 * 24 * time.Hour), Qty: 1},
-		{At: first.Add(40 * 24 * time.Hour), Qty: 1},
-	})
+	itemOuts := []supply.AmountWithdrawal{{At: day(10), Qty: 1}, {At: day(40), Qty: 1}, {At: day(70), Qty: 1}}
+	itemPer, ok := supply.DeriveAmount(now, started, 3, itemOuts)
 	if !ok {
 		t.Fatal("expected an item rate")
 	}
@@ -97,5 +96,11 @@ func TestBuyCountMonthWindowUsesDeriveGates(t *testing.T) {
 	buy, explain = group.BuyCount(group.BuyTarget{WindowMonths: 3}, unsized, "small", group.UsageRate{PerDay: itemPer, OK: true, ItemCount: true})
 	if buy != 3 || !strings.Contains(explain, "counts items") {
 		t.Fatalf("item buy %d explain %q", buy, explain)
+	}
+
+	// 3 uses over 90 days is 3 for 3 months. A pace just above that rounds up.
+	buy, _ = group.BuyCount(group.BuyTarget{WindowMonths: 3}, unsized, "small", group.UsageRate{PerDay: 3.2 / 90, OK: true, ItemCount: true})
+	if buy != 4 {
+		t.Fatalf("a pace of 3.2 per window bought %d, want 4", buy)
 	}
 }

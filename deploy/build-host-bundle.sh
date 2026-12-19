@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Stage deploy files that pantry-update.sh installs on the Pi after a
 # successful image deploy. The pantry image build copies this tree to
-# /usr/share/stockbot/host-bundle.
+# /usr/share/stockbot/host-bundle. The Dockerfile adds
+# bin/stockbot-pantry-update, built for the image's architecture, so the host
+# runs the Go updater from the same vetted image.
 
 set -euo pipefail
 

@@ -103,7 +103,7 @@ function stubQueueFetch(calls: Call[], onHand = 0) {
 
 async function openDefinePanel() {
   fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
-  await screen.findByRole('region', { name: 'Which item is this?' });
+  await screen.findByRole('region', { name: 'New item' });
 }
 
 const scanPatchCall = (calls: Call[]) =>

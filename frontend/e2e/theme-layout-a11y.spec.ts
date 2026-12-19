@@ -320,27 +320,14 @@ async function assertShoppingToolbarStacked(page: Page, viewportWidth: number) {
   const toolbar = page.locator('.shopping-toolbar')
   await expect(toolbar).toBeVisible()
   const send = page.getByRole('button', { name: /Send to/ })
-  const fill = page.getByRole('button', { name: /Update the list|Build the list/ })
+  const refresh = page.getByRole('button', { name: 'Update the list' })
   await expect(send).toBeVisible()
-  await expect(fill).toBeVisible()
+  await expect(refresh).toBeVisible()
 
-  const toolbarBox = await toolbar.boundingBox()
-  expect(toolbarBox).not.toBeNull()
-  const areas = await toolbar.evaluate((el) => getComputedStyle(el).gridTemplateAreas)
-  expect(areas).not.toMatch(/fill send/)
-
-  const fillBox = await fill.boundingBox()
-  const sendBox = await send.boundingBox()
-  expect(fillBox).not.toBeNull()
-  expect(sendBox).not.toBeNull()
-  expect(fillBox!.width).toBeGreaterThanOrEqual(toolbarBox!.width - 4)
-  expect(sendBox!.width).toBeGreaterThanOrEqual(toolbarBox!.width - 4)
-  expect(sendBox!.y).toBeGreaterThan(fillBox!.y + fillBox!.height - 2)
-
-  for (const button of [fill, send]) {
-    const labels = button.locator('[data-ui-label]')
-    await expect(labels).toHaveCount(1)
-    await expect(labels.first().evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).resolves.toBe(true)
+  const label = send.locator('[data-ui-label]')
+  await expect(label).toHaveCount(1)
+  await expect(label.first().evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).resolves.toBe(true)
+  for (const button of [refresh, send]) {
     const box = await button.boundingBox()
     expect(box).not.toBeNull()
     expect(box!.x).toBeGreaterThanOrEqual(0)
