@@ -50,12 +50,12 @@ compile_error!(
 use std::hash::{BuildHasher, Hasher};
 use std::time::Duration;
 
+use stockbot_scanner_core::brownout_log;
 #[cfg(any(
     feature = "sticks3_u173",
     feature = "sticks3_u173_uart",
     feature = "atoms3lite_u173_bench"
 ))]
-use stockbot_scanner_core::brownout_log;
 use stockbot_scanner_core::buttons::{self, ButtonPoller};
 use stockbot_scanner_core::diagnostics::DiagnosticCode;
 use stockbot_scanner_core::power_trial::Trial;
