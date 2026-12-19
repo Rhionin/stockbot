@@ -41,10 +41,14 @@ func TestDeviceDiagnosticsRetentionAndInvalidBatches(t *testing.T) {
 		}
 		return owner.call(http.MethodPost, "/api/device/heartbeat", body, app.EntryPublic, headers).Code
 	}
+	storageCodes := []string{"storage_formatted_blank", "storage_formatted_foreign", "storage_mount_refused", "storage_write_failed", "scan_refused"}
 	for start := 0; start < 108; start += 4 {
 		events := make([]auth.DeviceDiagnosticInput, 4)
 		for i := range events {
 			events[i] = auth.DeviceDiagnosticInput{ID: fmt.Sprintf("event-%03d", start+i), BootID: "boot-diag", Code: "scanner_i2c", UptimeS: start + i}
+			if offset := 107 - start - i; offset < len(storageCodes) {
+				events[i].Code = storageCodes[offset]
+			}
 		}
 		if status := beat(events); status != http.StatusOK {
 			t.Fatalf("heartbeat %d: %d", start, status)
@@ -70,6 +74,9 @@ func TestDeviceDiagnosticsRetentionAndInvalidBatches(t *testing.T) {
 		t.Fatalf("expected five diagnostics on paired scanner: %s", view.Body.String())
 	}
 	for i, event := range diagnostics {
+		if event.Code != storageCodes[i] {
+			t.Fatalf("diagnostic %d: got %q, want %q", i, event.Code, storageCodes[i])
+		}
 		if event.ID != fmt.Sprintf("event-%03d", 107-i) {
 			t.Fatalf("latest event %d: %s", i, event.ID)
 		}
@@ -93,7 +100,7 @@ func TestDeviceDiagnosticsRetentionAndInvalidBatches(t *testing.T) {
 	if status := beat(nil); status != http.StatusOK {
 		t.Fatalf("old firmware heartbeat: %d", status)
 	}
-	if status := beat([]auth.DeviceDiagnosticInput{{ID: "event-107", BootID: "boot-diag", Code: "scanner_i2c", UptimeS: 107}}); status != http.StatusOK {
+	if status := beat([]auth.DeviceDiagnosticInput{{ID: "event-107", BootID: "boot-diag", Code: "scan_refused", UptimeS: 107}}); status != http.StatusOK {
 		t.Fatalf("retry: %d", status)
 	}
 	after := owner.authed(http.MethodGet, "/api/devices", nil)
