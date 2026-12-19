@@ -412,13 +412,6 @@
   max-width: 62ch;
 }
 
-.household-import {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 12px 0;
-}
-
 [data-ui~='household-danger'] {
   --ui-button-bg: #b91c1c;
   --ui-button-hover: #991b1b;
