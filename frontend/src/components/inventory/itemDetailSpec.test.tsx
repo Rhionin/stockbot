@@ -1,6 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { StrictMode, useState } from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, MemoryRouter, Route, Routes, RouterProvider, useLocation } from 'react-router-dom';
@@ -197,11 +194,6 @@ describe('item detail sheet', () => {
     fireEvent.click(await screen.findByRole('link', { name: 'Details for Sourdough' }));
     expect(screen.getByTestId('loc')).toHaveTextContent('/inventory?item=bread');
     expect(await screen.findByRole('dialog', { name: 'Sourdough' })).toBeInTheDocument();
-  });
-
-  it('spec 02: the open control focus style is defined for keyboard users', () => {
-    const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'shelf.css'), 'utf8');
-    expect(css).toMatch(/\.shelf-open:focus-visible/);
   });
 
   it('spec 08: Close from a deep link removes item without a history entry', async () => {

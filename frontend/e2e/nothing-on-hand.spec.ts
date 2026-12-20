@@ -1,8 +1,9 @@
 import { mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
-import { createKnownProduct, resetToStockIn, scanBarcode, setScannerMode } from './helpers'
+import { createKnownProduct, resetToStockIn, scanBarcode, setScannerMode, violationText } from './helpers'
 
 const shotDir = process.env.NOTHING_ON_HAND_SHOTS ?? join(tmpdir(), 'nothing-on-hand')
 const reviewDir = process.env.REVIEW_SHOTS
@@ -91,6 +92,23 @@ for (const shot of shots) {
     const emptyCard = page.getByRole('article', { name: `Scan ${empty.barcode}, ${title}` })
     await expect(missingCard).toBeVisible()
     await expect(emptyCard).toBeVisible()
+    const contrast = await new AxeBuilder({ page }).include('.scan-entry-card--nothing').withRules(['color-contrast']).analyze()
+    expect(violationText(contrast.violations)).toBe('')
+    const edge = await missingCard.evaluate((card) => {
+      const channels = (color: string) => color.match(/[\d.]+/g)!.slice(0, 3).map(Number)
+      const luminance = (color: string) => {
+        const [r, g, b] = channels(color).map((value) => {
+          const unit = value / 255
+          return unit <= 0.04045 ? unit / 12.92 : ((unit + 0.055) / 1.055) ** 2.4
+        })
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+      }
+      const page = getComputedStyle(document.body).backgroundColor
+      const pageColor = page === 'rgba(0, 0, 0, 0)' ? getComputedStyle(document.documentElement).backgroundColor : page
+      const [lighter, darker] = [luminance(getComputedStyle(card).borderTopColor), luminance(pageColor)].sort((a, b) => b - a)
+      return (lighter + 0.05) / (darker + 0.05)
+    })
+    expect(edge).toBeGreaterThanOrEqual(3)
     await expect(missingCard.getByRole('button', { name: 'Confirm' })).toHaveCount(0)
     await expect(missingCard.getByRole('button', { name: 'Add it and take it out' })).toBeVisible()
     await expect(missingCard.getByText(bodyOne)).toBeVisible()
