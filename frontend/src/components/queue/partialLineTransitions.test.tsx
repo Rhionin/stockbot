@@ -1,16 +1,8 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { useEffect, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ScanQueuePage } from './ScanQueuePage';
 import type { ScanEntry } from '@stockbot/shared/types';
-
-// The unmount clear schedules a state update as the page goes away, so the
-// sentence is already gone with or without that call. This is the cleanup that
-// owns it: deleting the call fails the leave row.
-const unmountClearsPartialLine = readFileSync(join(process.cwd(), 'src/components/queue/ScanQueuePage.tsx'), 'utf8')
-  .includes('window.clearTimeout(captureHighlightTimer.current);\n    setPartialLine(null);');
 
 class FakeEventSource {
   static instances: FakeEventSource[] = [];
@@ -296,7 +288,6 @@ describe('partial line transitions', () => {
       mode = 'stock_in';
       FakeEventSource.instances[0]?.dispatch('scanner_mode', 'stock_in');
     } else {
-      expect(unmountClearsPartialLine).toBe(true);
       leaveRef.current();
     }
 

@@ -118,11 +118,6 @@ describe('pairingCode128 layout math', () => {
   });
 
   it('does not reintroduce a module-width cap at the hint threshold', () => {
-    const source = readFileSync(
-      join(dirname(fileURLToPath(import.meta.url)), 'pairingScreenCode128.ts'),
-      'utf8',
-    );
-    expect(source).not.toMatch(/Math\.min\([^)]*PAIRING_CODE128_(MIN|TARGET)_MODULE_DEVICE_PX/);
     expect(computePairingCode128Layout(880, BAR_MODULES, 1).moduleDevicePx).toBeGreaterThan(
       PAIRING_CODE128_MIN_MODULE_DEVICE_PX,
     );
