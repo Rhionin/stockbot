@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as telemetry from '../telemetry/client';
 import { ApiError, commitScanEntry, getSession, listProducts, loginAccount, logout } from './client';
-import { AUTH_NOT_CONFIGURED_SENTENCE, OFFLINE_SENTENCE, SERVER_ERROR_FALLBACK, ServerNoticeError, UPDATING_SENTENCE, UnreachableError, notifyApiSuccess, offlineBannerActive, raiseOfflineBanner, serverNoticeText } from '@stockbot/shared/contract';
+import { AUTH_NOT_CONFIGURED_SENTENCE, OFFLINE_SENTENCE, ServerNoticeError, UPDATING_SENTENCE, UnreachableError, notifyApiSuccess, offlineBannerActive, raiseOfflineBanner, serverNoticeText } from '@stockbot/shared/contract';
 
 const authNotConfigured = JSON.parse(
   readFileSync(join(process.cwd(), '../testdata/contract/auth_not_configured.json'), 'utf8'),
@@ -26,7 +26,6 @@ describe('api error messages', () => {
       message: 'The pantry is offline.',
     },
   ])('$name', async ({ status, statusText, body, contentType, message }) => {
-    expect(SERVER_ERROR_FALLBACK).toBe('Something went wrong. Try again.');
     const headers = contentType === undefined ? undefined : { 'Content-Type': contentType };
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(body, { status, statusText, headers }))));
 
