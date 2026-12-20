@@ -428,7 +428,10 @@ jobs:
       credentials:
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
-      options: --ipc=host
+      # --init reaps the dev servers a finished Playwright run kills. Without
+      # it they stay zombies, and the ordered shard's second run (Denver) sees
+      # the old Vite PID as alive and refuses to start.
+      options: --ipc=host --init
     strategy:
       fail-fast: false
       matrix:

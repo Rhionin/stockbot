@@ -417,6 +417,9 @@ class WorkflowContractTests(unittest.TestCase):
         contract = next(s for s in jobs["shell"]["steps"] if s.get("name") == "Browser setup recovery contract")
         self.assertIn("python3 scripts/ci_browser_setup_test.py", contract["run"])
         self.assertEqual(jobs["e2e-shard"]["defaults"]["run"]["working-directory"], "frontend")
+        # The ordered shard runs Playwright twice; the second run needs the
+        # first run's killed servers reaped.
+        self.assertIn("--init", jobs["e2e-shard"]["container"]["options"].split())
 
     def test_every_job_has_a_deadline(self):
         # Without one, a hung step holds the release for GitHub's six-hour default.
