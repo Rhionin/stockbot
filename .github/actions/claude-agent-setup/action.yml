@@ -22,13 +22,13 @@ runs:
   steps:
     - name: Set up Go
       if: inputs.go == 'true' && hashFiles('go.mod') != ''
-      uses: actions/setup-go@v7
+      uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
       with:
         go-version-file: go.mod
 
     - name: Set up Node
       if: inputs.node == 'true' && hashFiles('frontend/.nvmrc') != ''
-      uses: actions/setup-node@v7
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version-file: frontend/.nvmrc
         cache: npm
@@ -61,7 +61,7 @@ runs:
 
     - name: Cache Rust build artifacts
       if: inputs.rust == 'true' && hashFiles('firmware/rust/Cargo.toml') != ''
-      uses: Swatinem/rust-cache@v2.9.3
+      uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       with:
         workspaces: firmware/rust
 
