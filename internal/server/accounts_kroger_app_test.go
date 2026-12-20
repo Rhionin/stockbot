@@ -27,14 +27,16 @@ func TestAccountsKrogerAppRoutesNilHandlerReturns404(t *testing.T) {
 	path := "/api/households/" + house + "/kroger-app"
 
 	gate := &accounts{svc: svc, site: site, krogerApp: nil}
+	mux := http.NewServeMux()
+	gate.registerKrogerAppRoutes(mux)
 	cases := []struct {
 		method string
 		serve  func(http.ResponseWriter, *http.Request)
 	}{
-		{http.MethodGet, gate.serveGetKrogerApp},
-		{http.MethodPut, gate.servePutKrogerApp},
-		{http.MethodDelete, gate.serveDeleteKrogerApp},
-		{http.MethodPost, gate.serveTestKrogerApp},
+		{http.MethodGet, mux.ServeHTTP},
+		{http.MethodPut, mux.ServeHTTP},
+		{http.MethodDelete, mux.ServeHTTP},
+		{http.MethodPost, mux.ServeHTTP},
 	}
 	for _, tc := range cases {
 		t.Run(tc.method, func(t *testing.T) {
