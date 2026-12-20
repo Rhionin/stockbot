@@ -91,6 +91,24 @@ grep -q '^Checks: pass=1$' "$d/out" || fail "ignores-own-job: summary: $(cat "$d
 d=$(TIMEOUT=0 run own-job-not-ignored 2 "$SELF")
 grep -q 'pending: Foreman reviewer' "$d/out" || fail "own-job-not-ignored: $(cat "$d/out")"
 
+# Checks from the advisory Test metrics workflow are not waited on and do not
+# fail the wait, whatever their job names; real checks in the same payload still count.
+M_PEND='{"name":"Metrics (head)","workflow":"Test metrics","bucket":"pending","link":"https://github.com/o/r/actions/runs/555/job/5"}'
+M_FAIL='{"name":"Sticky pull request comment","workflow":"Test metrics","bucket":"fail","link":"https://github.com/o/r/actions/runs/555/job/6"}'
+GO_PASS='{"name":"Go","workflow":"CI","bucket":"pass","link":"https://github.com/o/r/actions/runs/111/job/1"}'
+GO_PEND='{"name":"Go","workflow":"CI","bucket":"pending","link":"https://github.com/o/r/actions/runs/111/job/1"}'
+GO_FAIL='{"name":"Go","workflow":"CI","bucket":"fail","link":"https://github.com/o/r/actions/runs/111/job/1"}'
+d=$(run metrics-pending-ignored 0 "[${GO_PASS},${M_PEND}]")
+grep -q '^Checks: pass=1$' "$d/out" || fail "metrics-pending-ignored: $(cat "$d/out")"
+d=$(run metrics-fail-ignored 0 "[${GO_PASS},${M_FAIL}]")
+grep -q '^Checks: pass=1$' "$d/out" || fail "metrics-fail-ignored: $(cat "$d/out")"
+d=$(TIMEOUT=0 run real-pending-with-metrics 2 "[${GO_PEND},${M_PEND}]")
+grep -q 'pending: Go' "$d/out" || fail "real-pending-with-metrics: $(cat "$d/out")"
+grep -q 'Metrics' "$d/out" && fail "real-pending-with-metrics: listed a metrics check"
+d=$(run real-fail-with-metrics 1 "[${GO_FAIL},${M_FAIL}]")
+grep -q '^FAIL: Go$' "$d/out" || fail "real-fail-with-metrics: $(cat "$d/out")"
+grep -q 'Sticky' "$d/out" && fail "real-fail-with-metrics: listed a metrics check"
+
 # Still pending at the timeout: exit 2 and name what is pending.
 d=$(TIMEOUT=0 run timeout 2 "$PEND")
 grep -q 'Timed out' "$d/out" || fail "timeout: missing message: $(cat "$d/out")"
