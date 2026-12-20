@@ -21,10 +21,14 @@ test('a very long barcode wraps inside a phone-width scan card', async ({ page, 
     el.textContent = `Barcode: ${'8'.repeat(120)}`
   })
 
-  const overflow = await line.evaluate((el) => ({
-    own: el.scrollWidth - el.clientWidth,
-    page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  const cardBox = await scanCard.boundingBox()
+  expect(cardBox).not.toBeNull()
+  const painted = await line.evaluate((el) => ({
+    right: el.getBoundingClientRect().right,
+    lines: el.getClientRects().length,
+    viewport: window.innerWidth,
   }))
-  expect(overflow.own).toBeLessThanOrEqual(0)
-  expect(overflow.page).toBeLessThanOrEqual(0)
+  expect(painted.lines).toBeGreaterThan(1)
+  expect(painted.right).toBeLessThanOrEqual(cardBox!.x + cardBox!.width)
+  expect(painted.right).toBeLessThanOrEqual(painted.viewport)
 })
