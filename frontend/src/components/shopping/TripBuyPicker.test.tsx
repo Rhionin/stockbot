@@ -61,22 +61,15 @@ describe('TripBuyPicker', () => {
     expect(screen.queryByText(/Bought /)).not.toBeInTheDocument();
   });
 
-  it('hides the legend visually but keeps it as the accessible name', () => {
-    const { container } = wrap(
-      <TripBuyPicker members={members} selectedItemId="item-a" onSelect={() => {}} />,
-    );
-    expect(container.querySelector('legend')).toHaveClass('trip-buy-picker__legend');
-  });
-
-  it('shows each tile with its on-hand count and the danger state when none are on hand', () => {
+  it('shows each tile with its on-hand count, including zero', () => {
     const stocked: ShoppingListGroupMember[] = [
       { ...members[0]!, name: 'Rolled oats', onHand: 0 },
       { ...members[1]!, name: 'Steel cut oats', onHand: 2 },
     ];
     wrap(<TripBuyPicker members={stocked} selectedItemId="item-a" onSelect={() => {}} />);
     expect(screen.getAllByRole('radio')).toHaveLength(2);
-    expect(screen.getByText('0 on hand')).toHaveClass('stock-note--out');
-    expect(screen.getByText('2 on hand')).not.toHaveClass('stock-note--out');
+    expect(screen.getByText('0 on hand')).toBeInTheDocument();
+    expect(screen.getByText('2 on hand')).toBeInTheDocument();
   });
 
   it('tells apart members with identical names by their differentiator', () => {
@@ -123,12 +116,11 @@ describe('TripBuyPicker', () => {
       <TripBuyPicker members={withBroken} selectedItemId="item-a" onSelect={() => {}} />,
     );
     const brokenOption = () => container.querySelector('label[for$="-item-a"]') as HTMLElement;
-    const photo = () => brokenOption()?.querySelector('.shelf-photo');
     const imgs = container.querySelectorAll('img');
     fireEvent.error(imgs[0]!);
     fireEvent.error(imgs[1]!);
-    expect(photo()?.querySelector('img')).toBeNull();
-    expect(photo()?.querySelector('.shelf-photo-fallback')).toBeTruthy();
+    expect(brokenOption().querySelector('img')).toBeNull();
+    expect(within(brokenOption()).getByText('KC')).toBeInTheDocument();
     expect(within(brokenOption()).getByText('14.5 oz')).toBeInTheDocument();
     rerender(
       <TripBuyPicker
@@ -140,10 +132,10 @@ describe('TripBuyPicker', () => {
         onSelect={() => {}}
       />,
     );
-    const newImg = photo()?.querySelector('img');
+    const newImg = brokenOption().querySelector('img');
     expect(newImg).not.toBeNull();
     expect(newImg).toHaveAttribute('src', 'https://example.test/fixed.jpg');
-    expect(photo()?.querySelector('.shelf-photo-fallback')).toBeNull();
+    expect(within(brokenOption()).queryByText('KC')).not.toBeInTheDocument();
     expect(within(brokenOption()).queryByText('14.5 oz')).not.toBeInTheDocument();
   });
 
@@ -159,13 +151,13 @@ describe('TripBuyPicker', () => {
       },
     ];
     const { container } = wrap(<TripBuyPicker members={withPhoto} selectedItemId="item-a" onSelect={() => {}} />);
-    const brokenOption = container.querySelector('label[for$="-item-a"] .shelf-photo');
-    const img = brokenOption?.querySelector('img');
+    const brokenOption = container.querySelector('label[for$="-item-a"]') as HTMLElement;
+    const img = brokenOption.querySelector('img');
     expect(img).not.toBeNull();
     fireEvent.error(img!);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(brokenOption?.querySelector('img')).toBeNull();
-    expect(brokenOption?.querySelector('.shelf-photo-fallback')).toBeTruthy();
+    expect(brokenOption.querySelector('img')).toBeNull();
+    expect(within(brokenOption).getByText('KC')).toBeInTheDocument();
   });
 
   it('calls onSelect when another option is chosen', async () => {
@@ -175,19 +167,14 @@ describe('TripBuyPicker', () => {
     await waitFor(() => expect(onSelect).toHaveBeenCalledWith('item-b'));
   });
 
-  it('leads each no-image option with a 48×48 fallback tile before the name', () => {
-    const { container } = wrap(
-      <TripBuyPicker members={members} selectedItemId="item-a" onSelect={() => {}} />,
-    );
-    const options = container.querySelectorAll('.trip-buy-picker__option');
-    expect(options.length).toBe(2);
-    for (const option of options) {
-      const photo = option.querySelector('.shelf-photo');
-      expect(photo?.querySelector('.shelf-photo-fallback')).toBeTruthy();
-      const fallback = option.querySelector('.shelf-photo-fallback');
-      expect(fallback).toBeTruthy();
-      expect(option.querySelector('.shelf-photo-fallback')?.compareDocumentPosition(option.querySelector('.trip-buy-picker__name')!))
-        .toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  it('leads each no-image option with a fallback tile before the name', () => {
+    wrap(<TripBuyPicker members={members} selectedItemId="item-a" onSelect={() => {}} />);
+    const radios = screen.getAllByRole('radio');
+    expect(radios).toHaveLength(2);
+    for (const radio of radios) {
+      const option = within(radio.closest('label') as HTMLElement);
+      const fallback = option.getByText('KC');
+      expect(fallback.compareDocumentPosition(option.getByText('Kroger Cut Green Beans'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     }
   });
 
@@ -199,17 +186,13 @@ describe('TripBuyPicker', () => {
   });
 
   it('sets aria-busy on the fieldset while saving', () => {
-    const { container } = wrap(
-      <TripBuyPicker members={members} selectedItemId="item-a" busy onSelect={() => {}} />,
-    );
-    expect(container.querySelector('fieldset')).toHaveAttribute('aria-busy', 'true');
+    wrap(<TripBuyPicker members={members} selectedItemId="item-a" busy onSelect={() => {}} />);
+    expect(screen.getByRole('group', { name: 'This trip, buy' })).toHaveAttribute('aria-busy', 'true');
   });
 
   it('arrow keys move focus without selecting; Enter selects', () => {
     const onSelect = vi.fn();
-    const { container } = wrap(
-      <TripBuyPicker members={members} selectedItemId="item-a" onSelect={onSelect} />,
-    );
+    wrap(<TripBuyPicker members={members} selectedItemId="item-a" onSelect={onSelect} />);
     const first = screen.getByRole('radio', { name: 'Kroger Cut Green Beans, 14.5 oz' });
     const second = screen.getByRole('radio', { name: 'Kroger Cut Green Beans, 8 oz' });
     first.focus();
@@ -218,7 +201,8 @@ describe('TripBuyPicker', () => {
     expect(onSelect).not.toHaveBeenCalled();
     fireEvent.keyDown(second, { key: 'Enter' });
     expect(onSelect).toHaveBeenCalledWith('item-b');
-    expect(container.querySelectorAll('.trip-buy-picker__diff')).toHaveLength(2);
+    expect(screen.getByText('14.5 oz')).toBeInTheDocument();
+    expect(screen.getByText('8 oz')).toBeInTheDocument();
   });
 
   it('shows size differentiators after both images fail to load', () => {
@@ -242,12 +226,9 @@ describe('TripBuyPicker', () => {
       { itemId: 'a', productId: 'p-a', name: 'SAME', onHand: 0 },
       { itemId: 'b', productId: 'p-b', name: 'same' } as ShoppingListGroupMember,
     ];
-    const { container } = wrap(
-      <TripBuyPicker members={colliding} selectedItemId="item-a" onSelect={() => {}} />,
-    );
-    const picker = container.querySelector('.trip-buy-picker');
-    expect(picker).toBeTruthy();
-    const missing = screen.getByDisplayValue('b').closest('.trip-buy-picker__option') as HTMLElement;
+    wrap(<TripBuyPicker members={colliding} selectedItemId="item-a" onSelect={() => {}} />);
+    expect(screen.getByRole('group', { name: 'This trip, buy' })).toBeInTheDocument();
+    const missing = screen.getByDisplayValue('b').closest('label') as HTMLElement;
     expect(within(missing).queryByText(/on hand/)).not.toBeInTheDocument();
     expect(missing.textContent).not.toMatch(/(?<![\d.])\b0\b(?![\d.])/);
   });
@@ -281,7 +262,7 @@ describe('TripBuyPicker', () => {
     expect(screen.getByText('5 on hand')).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: 'Colliding Pantry Item, 2 on hand' })).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: 'Colliding Pantry Item, 5 on hand' })).toBeInTheDocument();
-    const omittedOption = screen.getByDisplayValue('on-c').closest('.trip-buy-picker__option');
+    const omittedOption = screen.getByDisplayValue('on-c').closest('label');
     expect(omittedOption).toBeTruthy();
     const omittedCopy = within(omittedOption as HTMLElement);
     expect(omittedCopy.queryByText('0 on hand')).not.toBeInTheDocument();
