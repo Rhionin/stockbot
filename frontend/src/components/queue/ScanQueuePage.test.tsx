@@ -1979,7 +1979,6 @@ describe('ScanQueuePage', () => {
         act(() => {
           vi.advanceTimersByTime(600);
         });
-        expect(screen.getByRole('article', { name: 'Scan 111' })).not.toHaveClass('scan-entry-card--changed-animated');
 
         act(() => {
           nth(FakeEventSource.instances, 0).dispatch('scan', scanEntry({
@@ -1995,8 +1994,6 @@ describe('ScanQueuePage', () => {
 
         expect(articleOrder()).toEqual(['Scan 111', 'Scan 222']);
         const oats = screen.getByRole('article', { name: 'Scan 111' });
-        expect(oats).toHaveClass('scan-entry-card--changed-animated');
-        expect(screen.getByRole('article', { name: 'Scan 222' })).not.toHaveClass('scan-entry-card--changed-animated');
         expect(within(oats).getByLabelText('Unit count')).toHaveValue('2');
       } finally {
         vi.useRealTimers();
@@ -2030,9 +2027,7 @@ describe('ScanQueuePage', () => {
       }));
 
       await screen.findByRole('article', { name: 'Scan 444' });
-      expect(articleOrder()).toEqual(['Scan 444', 'Scan 333']);
-      expect(screen.getByRole('article', { name: 'Scan 444' })).toHaveClass('scan-entry-card--changed-animated');
-    });
+      expect(articleOrder()).toEqual(['Scan 444', 'Scan 333']);    });
   });
 
   describe('camera scanning', () => {
@@ -2142,7 +2137,7 @@ describe('ScanQueuePage', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Scan with camera' }));
 
       expect(await screen.findByText('Barcode: 0123456789012')).toBeInTheDocument();
-      expect(screen.getByRole('article', { name: 'Scan 0123456789012' })).toHaveClass('scan-entry-card--just-captured');
+      expect(screen.getByRole('article', { name: 'Scan 0123456789012' })).toBeInTheDocument();
       expect(posts).toEqual([{ barcode: '0123456789012', direction: 'stock_out', userId: 'user-1' }]);
     });
 

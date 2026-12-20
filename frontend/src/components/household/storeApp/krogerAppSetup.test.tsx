@@ -848,7 +848,7 @@ describe('B11 kroger-app contract (merged #532)', () => {
       expect(screen.queryByRole('heading', { name: krogerAppCopy.rowTitle })).not.toBeInTheDocument();
     });
     expect(screen.queryByText(storeDisabledSentence)).not.toBeInTheDocument();
-    expect(document.querySelector('.store-app-section')).toBeNull();
+    expect(screen.queryByRole('region', { name: krogerAppCopy.rowTitle })).toBeNull();
     expect(screen.queryByText(krogerAppCopy.errSaveFailed)).not.toBeInTheDocument();
   });
 
@@ -888,7 +888,7 @@ describe('B11 kroger-app contract (merged #532)', () => {
       expect(screen.queryByRole('heading', { name: krogerAppCopy.rowTitle })).not.toBeInTheDocument();
     });
     expect(screen.queryByText(storeDisabledSentence)).not.toBeInTheDocument();
-    expect(document.querySelector('.store-app-section')).toBeNull();
+    expect(screen.queryByRole('region', { name: krogerAppCopy.rowTitle })).toBeNull();
     expect(screen.queryByText(krogerAppCopy.errSaveFailed)).not.toBeInTheDocument();
   });
 
@@ -931,7 +931,7 @@ describe('B11 kroger-app contract (merged #532)', () => {
       expect(screen.queryByRole('heading', { name: krogerAppCopy.rowTitle })).not.toBeInTheDocument();
     });
     expect(screen.queryByText(storeDisabledSentence)).not.toBeInTheDocument();
-    expect(document.querySelector('.store-app-section')).toBeNull();
+    expect(screen.queryByRole('region', { name: krogerAppCopy.rowTitle })).toBeNull();
     expect(screen.queryByText(krogerAppCopy.rmFailed)).not.toBeInTheDocument();
   });
 });

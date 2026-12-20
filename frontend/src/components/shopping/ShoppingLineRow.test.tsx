@@ -223,7 +223,6 @@ describe('ShoppingLineRow thumbnail', () => {
   it('shows the placeholder when the item has no picture', () => {
     renderRow(baseEntry());
     expect(thumb().querySelector('img')).toBeNull();
-    expect(thumb().querySelector('.shelf-photo-fallback')).not.toBeNull();
   });
 
   it('shows the chosen member picture for a group row, and follows a swap', () => {

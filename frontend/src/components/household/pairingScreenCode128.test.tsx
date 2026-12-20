@@ -129,10 +129,10 @@ describe('on-screen Code128Mark geometry', () => {
       </div>,
     );
     await waitFor(() => {
-      expect(container.querySelector('svg.pairing-code128 rect')).not.toBeNull();
+      expect(within(container).getByRole('img', { name: `Code 128 ${PAIRING}` }).querySelector('rect')).not.toBeNull();
     });
     expect(rectSequence(container)).toEqual(expectedBarRuns(PAIRING));
-    const svg = container.querySelector('svg.pairing-code128')!;
+    const svg = within(container).getByRole('img', { name: `Code 128 ${PAIRING}` });
     const moduleDevicePx = Number(svg.getAttribute('data-module-device-px'));
     expect(moduleDevicePx).toBeGreaterThan(PAIRING_CODE128_MIN_MODULE_DEVICE_PX);
     expect(Number.isInteger(moduleDevicePx)).toBe(true);
@@ -141,40 +141,32 @@ describe('on-screen Code128Mark geometry', () => {
       5,
     );
     expect(svg.getAttribute('shape-rendering')).toBe('crispEdges');
-    expect(container.querySelector('.pairing-barcode-too-small-hint')).toBeNull();
+    expect(within(container).queryByText(PAIRING_ON_SCREEN_TOO_SMALL_HINT)).toBeNull();
   });
 
   it('shows the print hint whenever the rendered module is under 2 device px', async () => {
     vi.stubGlobal('devicePixelRatio', 1);
-    const clientWidthSpy = vi.spyOn(HTMLDivElement.prototype, 'clientWidth', 'get').mockImplementation(function clientWidth(this: HTMLDivElement) {
-      if (this.classList.contains('pairing-code128-frame')) return 320;
-      if (this.classList.contains('code128-quiet-zone')) return 320;
-      return 320;
-    });
+    const clientWidthSpy = vi.spyOn(HTMLDivElement.prototype, 'clientWidth', 'get').mockReturnValue(320);
     const { container: narrow } = render(
       <div style={{ width: 320 }}>
         <Code128Mark value={PAIRING} quietZone />
       </div>,
     );
     await waitFor(() => {
-      expect(narrow.querySelector('svg.pairing-code128')?.getAttribute('data-module-device-px')).toBe('1');
+      expect(within(narrow).getByRole('img', { name: `Code 128 ${PAIRING}` }).getAttribute('data-module-device-px')).toBe('1');
     });
     expect(within(narrow).getByText(PAIRING_ON_SCREEN_TOO_SMALL_HINT)).toBeInTheDocument();
     clientWidthSpy.mockRestore();
 
     vi.stubGlobal('devicePixelRatio', 1);
-    const wideClientWidthSpy = vi.spyOn(HTMLDivElement.prototype, 'clientWidth', 'get').mockImplementation(function clientWidth(this: HTMLDivElement) {
-      if (this.classList.contains('pairing-code128-frame')) return 880;
-      if (this.classList.contains('code128-quiet-zone')) return 880;
-      return 880;
-    });
+    const wideClientWidthSpy = vi.spyOn(HTMLDivElement.prototype, 'clientWidth', 'get').mockReturnValue(880);
     const { container: wide } = render(
       <div style={{ width: 880 }}>
         <Code128Mark value={PAIRING} quietZone />
       </div>,
     );
     await waitFor(() => {
-      expect(Number(wide.querySelector('svg.pairing-code128')?.getAttribute('data-module-device-px'))).toBeGreaterThan(
+      expect(Number(within(wide).getByRole('img', { name: `Code 128 ${PAIRING}` }).getAttribute('data-module-device-px'))).toBeGreaterThan(
         PAIRING_CODE128_MIN_MODULE_DEVICE_PX,
       );
     });
@@ -184,20 +176,16 @@ describe('on-screen Code128Mark geometry', () => {
 
   it('hides the barcode and shows the hint when even 1 device px will not fit', async () => {
     vi.stubGlobal('devicePixelRatio', 1);
-    const clientWidthSpy = vi.spyOn(HTMLDivElement.prototype, 'clientWidth', 'get').mockImplementation(function clientWidth(this: HTMLDivElement) {
-      if (this.classList.contains('pairing-code128-frame')) return 180;
-      if (this.classList.contains('code128-quiet-zone')) return 180;
-      return 180;
-    });
+    const clientWidthSpy = vi.spyOn(HTMLDivElement.prototype, 'clientWidth', 'get').mockReturnValue(180);
     const { container } = render(
       <div style={{ width: 180 }}>
         <Code128Mark value={PAIRING} quietZone />
       </div>,
     );
     await waitFor(() => {
-      expect(container.querySelector('.code128-quiet-zone')?.getAttribute('data-barcode-hidden')).toBe('true');
+      expect(container.querySelector('[data-barcode-hidden]')?.getAttribute('data-barcode-hidden')).toBe('true');
     });
-    expect(container.querySelector('svg.pairing-code128')).toBeNull();
+    expect(within(container).queryByRole('img', { name: `Code 128 ${PAIRING}` })).toBeNull();
     expect(within(container).getByText(PAIRING_ON_SCREEN_TOO_SMALL_HINT)).toBeInTheDocument();
     clientWidthSpy.mockRestore();
   });
@@ -209,11 +197,11 @@ describe('printable barcode geometry and quiet zone', () => {
       <PrintableBarcode value="STOCK-OUT" moduleMm={0.5} heightMm={18} />,
     );
     expect(rectSequence(container)).toEqual(expectedBarRuns('STOCK-OUT'));
-    const block = container.querySelector('.printable-barcode-block')!;
+    const block = container.querySelector('[data-quiet-mm]')!;
     expect(Number(block.getAttribute('data-quiet-mm'))).toBe(printableBarcodeQuietMm(0.5));
     expect(Number(block.getAttribute('data-quiet-mm'))).toBeGreaterThanOrEqual(6);
     expect(Number(block.getAttribute('data-quiet-mm'))).toBeGreaterThanOrEqual(10 * 0.5);
-    const svg = container.querySelector('svg[data-barcode]')!;
+    const svg = within(container).getByRole('img', { name: 'Code 128 STOCK-OUT' });
     const firstBar = svg.querySelector('rect')!;
     expect(Number(firstBar.getAttribute('x'))).toBeGreaterThanOrEqual(PAIRING_CODE128_QUIET_MODULES);
   });

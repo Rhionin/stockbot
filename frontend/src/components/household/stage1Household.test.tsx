@@ -741,13 +741,12 @@ describe('devices, pairing, and live hints', () => {
 
     fireEvent.click(screen.getByRole('button', { name: CONNECT_SCANNER_OR_HUB_LABEL }));
     const pairingDialog = await screen.findByRole('dialog', { name: CONNECT_SCANNER_OR_HUB_LABEL });
-    const screenOnly = pairingDialog.querySelector('.pairing-screen-only');
-    expect(screenOnly).not.toBeNull();
-    expect(within(screenOnly as HTMLElement).getByRole('img', { name: `Code 128 ${PAIRING}` })).toBeVisible();
-    expect(within(screenOnly as HTMLElement).queryByRole('img', { name: /^QR code / })).not.toBeInTheDocument();
-    expect(within(screenOnly as HTMLElement).getByLabelText('Pairing code')).toHaveTextContent(PAIRING.split('').join(' '));
-    expect(within(screenOnly as HTMLElement).getByText(/Use within 10 minutes · expires at/)).toBeVisible();
-    expect(within(screenOnly as HTMLElement).getByText(new RegExp(`No printer\\? Plug a USB keyboard into the hub, type this code, and press Enter: ${PAIRING}`))).toBeVisible();
+    expect(await within(pairingDialog).findByRole('img', { name: `Code 128 ${PAIRING}` })).toBeVisible();
+    expect(within(pairingDialog).queryByRole('img', { name: /^QR code / })).not.toBeInTheDocument();
+    expect(within(pairingDialog).getByLabelText('Pairing code')).toHaveTextContent(PAIRING.split('').join(' '));
+    const expiryLines = within(pairingDialog).getAllByText(/Use within 10 minutes · expires at/);
+    expect(expiryLines.filter((el) => el.closest('[hidden]') === null)).toHaveLength(1);
+    expect(within(pairingDialog).getByText(new RegExp(`No printer\\? Plug a USB keyboard into the hub, type this code, and press Enter: ${PAIRING}`))).toBeVisible();
     fireEvent.click(within(pairingDialog).getByRole('button', { name: PRINT_PAIRING_CODE_LABEL }));
     await waitFor(() => expect(print).toHaveBeenCalled(), { timeout: 3000 });
     expect(code128Bars(PAIRING).some(Boolean)).toBe(true);
@@ -1070,13 +1069,11 @@ describe('devices, pairing, and live hints', () => {
     const pairingDialog = await screen.findByRole('dialog', { name: CONNECT_SCANNER_OR_HUB_LABEL });
     expect(within(pairingDialog).getByText('Setting up a brand-new scanner?')).toBeVisible();
     expect(within(pairingDialog).getByText(new RegExp(SCANNER_SETUP_SSID_PREFIX.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))).toBeVisible();
-    const screenOnly = pairingDialog.querySelector('.pairing-screen-only') as HTMLElement;
-    expect(within(screenOnly).getByRole('img', { name: `Code 128 ${PAIRING}` })).toBeVisible();
-    expect(within(screenOnly).queryByRole('img', { name: /^QR code / })).not.toBeInTheDocument();
+    expect(within(pairingDialog).getByRole('img', { name: `Code 128 ${PAIRING}` })).toBeVisible();
+    expect(within(pairingDialog).queryByRole('img', { name: /^QR code / })).not.toBeInTheDocument();
     fireEvent.click(within(pairingDialog).getAllByRole('button', { name: 'Close' }).at(-1) as HTMLElement);
     fireEvent.click(screen.getByRole('button', { name: 'Print wall barcodes' }));
     const sheet = await screen.findByRole('dialog', { name: 'Wall barcodes' });
-    expect(sheet.querySelector('.kit-print-root')).not.toBeNull();
     expect(within(sheet).getByRole('img', { name: 'Code 128 STOCK-OUT' })).toBeVisible();
     expect(within(sheet).getByRole('img', { name: 'Code 128 STOCK-IN' })).toBeVisible();
     expect(screen.queryByRole('img', { name: 'Code 128 %%SpecCode99' })).not.toBeInTheDocument();
