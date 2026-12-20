@@ -14,8 +14,8 @@ test('a very long barcode wraps inside a phone-width scan card', async ({ page, 
   await page.goto('/')
   await resetToStockIn(page)
   const scanCard = await scanBarcode(page, barcode)
-  const line = scanCard.getByText(`Barcode: ${barcode}`)
-  await expect(line).toBeVisible()
+  await expect(scanCard.getByText(`Barcode: ${barcode}`)).toBeVisible()
+  const line = scanCard.locator("[data-ui~='copyable-barcode']")
 
   await line.evaluate((el) => {
     el.textContent = `Barcode: ${'8'.repeat(120)}`
