@@ -1,17 +1,18 @@
-# ADR-005: The shared UI is React Native primitives and a Mantine-named theme
+# ADR-005: The shared UI is React Native primitives and a web-derived theme
 
 - Status: Accepted by CJ on 2026-12-12, after the Tamagui and Unistyles spikes (see "Decision 2026-12-12" below). Don't reopen the styling-library question without new on-device evidence.
 - Date: 2026-12-03
-- Supersedes: [ADR-002](adr-002-tamagui-ui-library.md) (the Tamagui library choice and its amendment).
+- Implementation: complete. Mantine was removed from the web app on 2026-12-05 and the theme variables were renamed from `--mantine-*` to `--stock-*`. The text below keeps the decision as it was made; where it describes Mantine as still present, that was true when written.
+- Supersedes: [ADR-002](../archive/adr-002-tamagui-ui-library.md) (the Tamagui library choice and its amendment).
 - Builds on: [ADR-004](adr-004-web-led-react-native-migration.md), which still governs direction, sequencing, and acceptance.
 
 ## Decision
 
 1. **The shared UI is built from React Native's own components** (`View`, `Text`, `Pressable`, `TextInput`, `Modal`) in `ui/src/primitives`. On the web, react-native-web renders them. No third-party UI or styling library (Tamagui, gluestack, NativeWind) sits between our components and React Native.
-2. **One theme module, named by the web app's own variables.** `ui/src/theme` asks for values by their Mantine CSS custom property (`--mantine-spacing-sm`, `--mantine-color-text`). On the web the answer is `var(--…)`, so a migrated component repaints with the same variables as the Mantine screens around it, including dark mode. On native the same names resolve to values in `nativeTheme.generated.ts`, which is generated from the web theme and locked by a test. The web theme stays the source of truth for how things look.
+2. **One theme module, named by the web app's own variables.** `ui/src/theme` asks for values by their CSS custom property. At decision time these were Mantine's (`--mantine-spacing-sm`, `--mantine-color-text`); they are now `--stock-spacing-sm` and `--stock-color-text`, defined in `ui/src/theme/theme.css`. On the web the answer is `var(--…)`, so every component repaints with the same variables, including dark mode. On native the same names resolve to values in `nativeTheme.ts`, hand-edited with `theme.css` and locked by `themeContract.test.ts`. The web theme stays the source of truth for how things look.
 3. **Platform differences are file twins with identical props.** `Modal.web.tsx` and `Modal.tsx` take the same props. The web twin may use the DOM (portals, focus traps, `<a href>`); the native twin may not. Web-only CSS and test hooks go through `data-ui` attributes and `webStyle`, which do nothing on native.
-4. **Both twins are checked.** `frontend/tsconfig.app.json` type-checks the web twins and `frontend/tsconfig.native.json` the native ones, both under `npx tsc -b`. A parity spec renders each shared component beside the Mantine one it replaces and compares text, painted boxes, pixels, hover, and focus in both color schemes. See [shared-ui-migration.md](shared-ui-migration.md).
-5. **Mantine retires one component at a time.** Unmigrated screens stay on Mantine and the established web theme. A migration is not a redesign. Dropping a Mantine quirk is allowed when the screen still looks right, and the guide records each one.
+4. **Both twins are checked.** `frontend/tsconfig.app.json` type-checks the web twins and `frontend/tsconfig.native.json` the native ones, both under `npx tsc -b`. While Mantine was still in the app, a parity spec rendered each shared component beside the Mantine one it replaced; it was retired with Mantine. See [shared-ui-migration.md](shared-ui-migration.md).
+5. **Mantine retired one component at a time, and is now gone.** The migration was not a redesign, and dropping a Mantine quirk was allowed when the screen still looked right; the guide records each one. `@mantine/*` imports are banned by lint.
 
 ## Decision 2026-12-12: no styling library
 
@@ -39,7 +40,7 @@ One gap the spikes exposed stays on our list: the shared toast host positions it
 ## Not decided here
 
 - **The Android shell:** Expo or bare React Native, navigation, and how native builds consume `ui/`. The earlier `mobile/` prototype is deleted and is not a starting point. This needs its own ADR, written when the web migration is far enough along for a first native screen.
-- **When Mantine leaves the web build.** It stays until its last use goes. A dialog slice, `Select`, `NumberInput`, `Menu`, `Drawer`, and router-based links are still on it.
+- **When Mantine leaves the web build.** Decided and done: it left on 2026-12-05.
 - **Animation and gesture libraries on native.** Reconsider when a screen needs more than React Native's `Animated`.
 
 ## Adopting a framework later
@@ -47,7 +48,7 @@ One gap the spikes exposed stays on our list: the shared toast host positions it
 A library is welcome when it passes three checks against the decision above:
 
 1. **One UI.** It renders the same components on web and Android, with no second set of screens.
-2. **The web look.** It reads the Mantine-named theme (or replaces it without a visible change to migrated screens) and passes the parity gate.
+2. **The web look.** It reads the `--stock-*` theme (or replaces it without a visible change to screens).
 3. **Cost.** Its measured bundle and maintenance cost is lower than building the behavior ourselves.
 
 ## Revisit if
