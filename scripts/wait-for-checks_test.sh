@@ -5,6 +5,8 @@
 # Run: bash scripts/wait-for-checks_test.sh
 
 set -euo pipefail
+# Agent jobs export this; the cases set it themselves.
+unset STOCKBOT_CHECKS_IGNORE
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 SOURCE="${ROOT}/scripts/wait-for-checks.sh"
@@ -23,6 +25,7 @@ cat >"$tmp/bin/gh" <<'EOF'
 # Replays $FAKE_DIR/1.json, 2.json, ...; the last answer repeats.
 n=$(( $(cat "$FAKE_DIR/count" 2>/dev/null || echo 0) + 1 ))
 echo "$n" >"$FAKE_DIR/count"
+printf '%s\n' "$*" >"$FAKE_DIR/args"
 f="$FAKE_DIR/$n.json"
 [ -f "$f" ] || f=$(ls "$FAKE_DIR"/*.json | sort -V | tail -1)
 cat "$f"
@@ -100,6 +103,8 @@ GO_PEND='{"name":"Go","workflow":"CI","bucket":"pending","link":"https://github.
 GO_FAIL='{"name":"Go","workflow":"CI","bucket":"fail","link":"https://github.com/o/r/actions/runs/111/job/1"}'
 d=$(run metrics-pending-ignored 0 "[${GO_PASS},${M_PEND}]")
 grep -q '^Checks: pass=1$' "$d/out" || fail "metrics-pending-ignored: $(cat "$d/out")"
+# Real gh omits fields that aren't requested, so the filter needs `workflow` asked for.
+grep -q -- '--json [^ ]*workflow' "$d/args" || fail "metrics-pending-ignored: workflow field not requested: $(cat "$d/args")"
 d=$(run metrics-fail-ignored 0 "[${GO_PASS},${M_FAIL}]")
 grep -q '^Checks: pass=1$' "$d/out" || fail "metrics-fail-ignored: $(cat "$d/out")"
 d=$(TIMEOUT=0 run real-pending-with-metrics 2 "[${GO_PEND},${M_PEND}]")
