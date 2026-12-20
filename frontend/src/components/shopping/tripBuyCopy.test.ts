@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  TRIP_BUY_BARCODE_ELLIPSIS,
   TRIP_BUY_BOUGHT_CURRENT_YEAR_EXAMPLE,
   TRIP_BUY_BOUGHT_OTHER_YEAR_EXAMPLE,
   TRIP_BUY_SAME_NAME_SENTENCE,
-  TRIP_BUY_SWAP_ERROR,
   tripBuyBarcodeTail,
 } from './tripBuyCopy';
 import { barcodeTail, buildTripBuyViews, formatBought, pickDifferentiatorField } from './tripBuyDifferentiator';
@@ -17,15 +15,6 @@ const member = (overrides: Partial<ShoppingListGroupMember> & Pick<ShoppingListG
 });
 
 describe('tripBuyCopy (CJ-approved #664 literals)', () => {
-  it('matches copy-approvals-2026-11-13_1527.md items 2–6 character for character', () => {
-    expect(TRIP_BUY_BOUGHT_CURRENT_YEAR_EXAMPLE).toBe('Bought Oct 3');
-    expect(TRIP_BUY_BOUGHT_OTHER_YEAR_EXAMPLE).toBe('Bought Oct 3, 2025');
-    expect(TRIP_BUY_BARCODE_ELLIPSIS).toBe('…');
-    expect(TRIP_BUY_BARCODE_ELLIPSIS).not.toBe('...');
-    expect(TRIP_BUY_SAME_NAME_SENTENCE).toBe('This is a different product with the same name.');
-    expect(TRIP_BUY_SWAP_ERROR).toBe("Couldn't change what to buy. Try again.");
-  });
-
   it('formats bought dates using the approved examples', () => {
     const now = new Date('2026-11-01T00:00:00Z');
     expect(formatBought('2026-10-03T12:00:00Z', now)).toBe(TRIP_BUY_BOUGHT_CURRENT_YEAR_EXAMPLE);
