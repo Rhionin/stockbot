@@ -36,7 +36,7 @@ CI runs the Go tests with `-race -shuffle=on` and Vitest with shuffled files and
 
 CI skips the jobs a pull request cannot affect, using `scripts/ci_areas.py`; pushes to master run everything. If you add a test that reads a file from another top-level folder (a Go test reading `shared/` or `deploy/`, a Vitest test reading `firmware/`), make sure `ci_areas.py` still runs that test's area when the file changes, and add a case to `scripts/ci_areas_test.py`.
 
-CI's Go job runs `./scripts/test-coverage.sh` (needs `bc` and the Go version in `go.mod`), which fails below the coverage floor. The floor is fixed at 85.0% and only CJ changes it; deleting weak or change-detector tests is fine while coverage stays at or above the floor.
+CI's Go job runs `./scripts/test-coverage.sh` (needs the Go version in `go.mod`), which fails below the coverage floor. The floor is fixed at 85.0% and only CJ changes it; deleting weak or change-detector tests is fine while coverage stays at or above the floor.
 
 Test reproducible errors (bad requests, validation failures) but skip internal error paths (database errors, network timeouts) that callers can't trigger. Focus coverage on customer-facing behavior.
 
