@@ -280,4 +280,54 @@ if want_case k; then
   grep -q 'no coverage profiles' "$dir/stdout3" || fail "merge: unclear error: $(cat "$dir/stdout3")"
 fi
 
+if want_case l; then
+  # (l) a shard holding pieces of a split package makes one go test call per piece
+  # (with its -run / -skip flag) and merges every profile into the shard's one.
+  make_copy 85.0 "$script"
+  # go_shards.py finds the package's tests relative to its own location, so run
+  # the copy from a scripts/ folder beside a link to the real internal/.
+  dir="$tmp/cases/split-shard"
+  mkdir -p "$dir/bin" "$dir/repo/scripts"
+  cp "$(dirname "$SOURCE")/go_shards.py" "$dir/repo/scripts/go_shards.py"
+  cp "$script" "$dir/repo/scripts/test-coverage.sh"
+  ln -s "$ROOT/internal" "$dir/repo/internal"
+  script="$dir/repo/scripts/test-coverage.sh"
+  cat >"$dir/bin/go" <<'FAKE'
+#!/bin/bash
+case "$1" in
+  list)
+    if [ "$2" = "-f" ]; then echo "$FAKE_GO_DIR"; exit 0; fi
+    printf '%s\n' github.com/Rhionin/stockbot/internal/server github.com/Rhionin/stockbot/internal/app
+    ;;
+  test)
+    shift
+    printf '%s\n' "$*" >>"$FAKE_GO_CALLS"
+    profile=""
+    for a in "$@"; do case "$a" in -coverprofile=*) profile=${a#-coverprofile=};; esac; done
+    n=$(wc -l <"$FAKE_GO_CALLS")
+    printf 'mode: atomic\nblock%s.go:1.1,2.2 1 1\n' "$n" >"$profile"
+    ;;
+esac
+FAKE
+  chmod +x "$dir/bin/go"
+  : >"$dir/calls"
+  for shard in 1/3 2/3 3/3; do
+    set +e
+    PATH="$dir/bin:$PATH" FAKE_GO_CALLS="$dir/calls" FAKE_GO_DIR="$dir/bin" STOCKBOT_GO_SHARD=$shard \
+      STOCKBOT_COVERAGE_PROFILE="$dir/shard.out" \
+      bash "$script" >"$dir/stdout" 2>&1
+    code=$?
+    set -e
+    [ "$code" -eq 0 ] || fail "split-shard $shard exited $code: $(cat "$dir/stdout")"
+    cp "$dir/shard.out" "$dir/shard-${shard%/*}.out"
+  done
+  [ "$(grep -c -- ' -run ' "$dir/calls")" -eq 2 ] || fail "split-shard: want two -run calls: $(cat "$dir/calls")"
+  [ "$(grep -c -- ' -skip ' "$dir/calls")" -eq 1 ] || fail "split-shard: want one -skip call: $(cat "$dir/calls")"
+  [ "$(grep -c ' github.com/Rhionin/stockbot/internal/server$' "$dir/calls")" -eq 3 ] || fail "split-shard: server not run in three pieces"
+  [ "$(grep -c ' github.com/Rhionin/stockbot/internal/app$' "$dir/calls")" -eq 1 ] || fail "split-shard: app not run once"
+  [ "$(cat "$dir"/shard-?.out | grep -c '^mode:')" -eq 3 ] || fail "split-shard: each shard profile needs one mode line"
+  [ "$(cat "$dir"/shard-?.out | grep -c '\.go:')" -eq 4 ] || fail "split-shard: lost a profile block"
+  ls "$dir"/shard.out.piece* >/dev/null 2>&1 && fail "split-shard: left piece profiles behind"
+fi
+
 echo "test-coverage_test ok"
