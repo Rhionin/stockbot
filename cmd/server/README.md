@@ -26,6 +26,17 @@ go run ./cmd/server
 | `EXPO_MIN_VERSION` | `1.0.0` | Oldest Expo version. `expo/<version>` below it is `426 upgrade_required` |
 | `DB_PATH` | `pantry.db` | SQLite database path |
 | `PANTRY_READ_CONNS` | `4` | Read-only SQLite connections for GET handlers (1 to 16, clamped). Writes always use one connection. With Sentry on, each statement is a `db.sql.query` span tagged `db.pool=writer` or `reader`, and a `db.pool.wait` span shows time spent waiting for a connection |
+| `SETUP_DIR` | `/run/setup` | Directory where the first-run setup code file is written |
+| `KROGER_CLIENT_ID` | empty | Deploy-time Kroger app id. Used only to seed a household's own store app on first start; households normally enter their own in settings |
+| `KROGER_CLIENT_SECRET` | empty | Secret for that Kroger app |
+| `KROGER_REDIRECT_URI` | empty | Kroger redirect URI. Empty with `APP_BASE_URL` set seeds `<APP_BASE_URL>/api/providers/kroger/callback` |
+| `KROGER_MODALITY` | `PICKUP` | `PICKUP` or `DELIVERY`. Anything else logs a note and uses `PICKUP` |
+| `KROGER_BATCH_SIZE` | `50` | Items per Kroger cart request (1 to 999). Anything else logs a note and uses 50 |
+| `DISABLE_KROGER` | `false` | `true` turns the Kroger provider off |
+| `DEPLOY_TRIGGER_PATH` | empty | Trigger file the signed deploy hook writes. Empty uses the container default. See `DEPLOY_HOOK_SECRET` in `deploy/.env.example` |
+| `BACKUP_AGE_RECIPIENT` | empty | Extra age recipient(s) for `stockbot-backup`, added to the recipients file. Read by the backup command, not the server |
+| `PANTRY_URL` | `http://pantry:8080` | Pantry address the Grocy sync sidecar calls. Read by `grocy-sync`, not the server |
+| `GROCY_SYNC_MAP` | `/data/map.db` | Mapping database the Grocy sync sidecar keeps. Read by `grocy-sync`, not the server |
 | `PRODUCT_CACHE_TTL` | `720h` | Product cache TTL before refresh |
 | `PRODUCT_MISS_TTL` | `168h` | Miss cache TTL before retry |
 | `DISABLE_EXTERNAL_PRODUCT_LOOKUP` | `false` | Disable external API calls. Also keeps product contribution local |
