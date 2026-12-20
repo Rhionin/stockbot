@@ -38,16 +38,16 @@ type commitScanRequest struct {
 	Backfill      bool    `json:"backfill,omitempty"`
 }
 
-type backfillMoves struct {
+type BackfillMoves struct {
 	StockInMoveID  string `json:"stockInMoveId"`
 	StockOutMoveID string `json:"stockOutMoveId"`
 }
 
-type backfillResponse struct {
+type BackfillResponse struct {
 	Removed    int           `json:"removed"`
 	Backfilled int           `json:"backfilled"`
 	ItemID     string        `json:"itemId"`
-	Backfill   backfillMoves `json:"backfill"`
+	Backfill   BackfillMoves `json:"backfill"`
 }
 
 // commitAfterCheck runs after a commit handler has accepted a pending scan
@@ -171,9 +171,9 @@ func (h *ScanCommitHandler) commitBackfill(ctx context.Context, scope tenant.Sco
 		}
 		return nil, commitClientError(err)
 	}
-	return backfillResponse{
+	return BackfillResponse{
 		Removed: result.Units, Backfilled: result.Units, ItemID: result.ItemID,
-		Backfill: backfillMoves{StockInMoveID: result.StockInMoveID, StockOutMoveID: result.StockOutMoveID},
+		Backfill: BackfillMoves{StockInMoveID: result.StockInMoveID, StockOutMoveID: result.StockOutMoveID},
 	}, nil
 }
 

@@ -53,15 +53,15 @@ type ScanCreateHandler struct {
 	Modes *modeBook
 }
 
-type createScanRequest struct {
+type CreateScanRequest struct {
 	Barcode   string              `json:"barcode"`
 	Direction *scan.ScanDirection `json:"direction,omitempty"`
-	UnitCount int                 `json:"unitCount,omitempty"`
+	UnitCount int                 `json:"unitCount,omitzero"`
 	ExpiresAt *time.Time          `json:"expiresAt,omitempty"`
 	UserID    string              `json:"userId"`
 }
 
-func (h *ScanCreateHandler) Handle(req Request[createScanRequest, struct{}]) (Created, error) {
+func (h *ScanCreateHandler) Handle(req Request[CreateScanRequest, struct{}]) (Created, error) {
 	if req.Body.Barcode == "" {
 		return Created{}, BadRequest("barcode is required")
 	}
