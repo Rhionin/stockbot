@@ -113,8 +113,14 @@ def assign(packages: list[str], shards: int, root: Path = REPO_ROOT) -> list[lis
         raise ValueError("need at least one shard")
     buckets: list[list[Entry]] = [[] for _ in range(shards)]
     totals = [0.0] * shards
+    holding: dict[str, set[int]] = {}
     for entry in sorted(expand(packages, root), key=lambda e: (-entry_weight(e), e)):
-        i = min(range(shards), key=lambda s: (totals[s], s))
+        # Pieces of one package run one after another inside a shard, while bare
+        # packages run in parallel, so two pieces in a shard cost their full sum.
+        taken = holding.setdefault(entry.pkg, set()) if entry.flag else set()
+        free = [s for s in range(shards) if s not in taken] or list(range(shards))
+        i = min(free, key=lambda s: (totals[s], s))
+        taken.add(i)
         buckets[i].append(entry)
         totals[i] += entry_weight(entry)
     return [sorted(b) for b in buckets]

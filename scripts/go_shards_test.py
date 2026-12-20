@@ -44,6 +44,12 @@ class AssignTest(unittest.TestCase):
         homes = {next(i for i, s in enumerate(shards) if any(e.pkg == M + p for e in s)) for p in ("internal/app", "internal/scan")}
         self.assertEqual(len(homes), 2)
 
+    def test_each_shard_holds_one_piece_of_a_split_package(self) -> None:
+        shards = go_shards.assign(PACKAGES, 3)
+        for pkg in go_shards.SPLIT:
+            per_shard = [sum(e.pkg == M + pkg and bool(e.flag) for e in s) for s in shards]
+            self.assertEqual(per_shard, [1, 1, 1], pkg)
+
     def test_no_shard_carries_much_more_than_its_share(self) -> None:
         shards = go_shards.assign(PACKAGES, 3)
         totals = [sum(map(go_shards.entry_weight, s)) for s in shards]
@@ -124,11 +130,6 @@ class SplitTest(unittest.TestCase):
         for name in names:
             matching = [e for e in entries if (e.flag == "-run") == bool(re.match(e.regex, name))]
             self.assertEqual(len(matching), 1, name)
-
-    def test_the_pieces_are_spread_over_the_shards(self) -> None:
-        shards = go_shards.assign([M + "internal/server", M + "internal/app", M + "internal/scan"], 3)
-        totals = [sum(map(go_shards.entry_weight, s)) for s in shards]
-        self.assertLess(max(totals) - min(totals), 120)
 
     def test_check_rejects_overlapping_pieces(self) -> None:
         e = go_shards.Entry
