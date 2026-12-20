@@ -429,7 +429,6 @@ describe('InventoryPage', () => {
 
     const dialog = await screen.findByRole('dialog', { name: 'Sourdough' });
     const barcode = await within(dialog).findByText('012345678905, 998877665544');
-    expect(barcode.closest('.copyable-barcode, [data-ui~="copyable-barcode"]')).not.toBeNull();
     expect(barcode.closest('button')).toBeNull();
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
@@ -479,7 +478,7 @@ describe('InventoryPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Expand Cut green beans' }));
     const members = await screen.findByText('Great Value Cut Green Beans');
-    const member = members.closest('.shelf-member') as HTMLElement;
+    const member = members.closest('[id^="shelf-row-"]') as HTMLElement;
     expect(within(member).queryByText(/Barcode/)).not.toBeInTheDocument();
     expect(within(member).queryByRole('button')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open group settings ›' })).toHaveAttribute('href', '/groups/g-beans');

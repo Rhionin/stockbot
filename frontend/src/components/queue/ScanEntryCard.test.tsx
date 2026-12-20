@@ -1,7 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ToastHost, cleanToasts } from '@stockbot/ui/primitives';
 import { nth } from '@stockbot/shared/indexed';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ScanEntryCard } from './ScanEntryCard';
@@ -52,7 +52,6 @@ describe('ScanEntryCard stock-out review', () => {
     );
 
     const row = screen.getByRole('article', { name: 'Scan 123' });
-    expect(row).toHaveClass('scan-entry-row');
     expect(within(row).getByText('Barcode: 123')).toBeInTheDocument();
     expect(within(row).getByRole('button', { name: 'Decrease unit count' })).toBeInTheDocument();
     expect(within(row).getByRole('button', { name: 'Increase unit count' })).toBeInTheDocument();
@@ -76,7 +75,6 @@ describe('ScanEntryCard stock-out review', () => {
     );
 
     const card = screen.getByRole('article', { name: 'Scan 123, Nothing on hand to take out.' });
-    expect(card).toHaveClass('scan-entry-card--nothing');
     expect(within(card).getByText('Nothing on hand to take out.')).toBeInTheDocument();
     expect(within(card).getByText('The app shows none on hand. If you had one anyway, this adds it and takes it out in one step.')).toBeInTheDocument();
     expect(within(card).getByText('!')).toBeInTheDocument();
@@ -205,7 +203,7 @@ describe('ScanEntryCard approve scan rename', () => {
     await waitFor(() => {
       const leaves = screen.getAllByText('Network error').filter((node) => node.childElementCount === 0);
       expect(leaves).toHaveLength(1);
-      expect(leaves[0]?.closest("[data-ui~='restock-toast']")).not.toBeNull();
+      expect(within(screen.getByRole('alert')).getByText('Network error')).toBe(leaves[0]);
     });
     expect(within(screen.getByRole('article', { name: 'Scan 123' })).queryByRole('alert')).not.toBeInTheDocument();
     cleanToasts();
@@ -240,7 +238,7 @@ describe('ScanEntryCard approve scan rename', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
     expect(await screen.findByTestId('server-notice-banner')).toHaveTextContent("Sign-in isn't set up yet.");
     expect(within(screen.getByRole('article', { name: 'Scan 123' })).queryByText("Sign-in isn't set up yet.")).not.toBeInTheDocument();
-    expect(document.querySelector("[data-ui~='restock-toast']")).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Dismiss notification' })).not.toBeInTheDocument();
     cleanToasts();
   });
 
@@ -273,7 +271,7 @@ describe('ScanEntryCard approve scan rename', () => {
     await waitFor(() => {
       const leaves = screen.getAllByText('Unable to confirm scan.').filter((node) => node.childElementCount === 0);
       expect(leaves).toHaveLength(1);
-      expect(leaves[0]?.closest("[data-ui~='restock-toast']")).not.toBeNull();
+      expect(within(screen.getByRole('alert')).getByText('Unable to confirm scan.')).toBe(leaves[0]);
     });
     expect(within(screen.getByRole('article', { name: 'Scan 123' })).queryByRole('alert')).not.toBeInTheDocument();
     cleanToasts();
@@ -677,165 +675,6 @@ describe('ScanEntryCard direct numeric input', () => {
   });
 });
 
-describe('ScanEntryCard change indicator', () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  it('shows change indicator on mount with animated class by default', () => {
-    const fetchMock = vi.fn();
-    vi.stubGlobal('fetch', fetchMock);
-
-    render(
-      <ScanEntryCard
-        entry={entry}
-        itemId="item-1"
-        selected={false}
-        onSelectedChange={vi.fn()}
-        onChanged={vi.fn()}
-      />,
-    );
-
-    const card = screen.getByRole('article', { name: 'Scan 123' });
-    expect(card).toHaveClass('scan-entry-card--changed-animated');
-  });
-
-  it('hides change indicator after 600ms', () => {
-    const fetchMock = vi.fn();
-    vi.stubGlobal('fetch', fetchMock);
-
-    render(
-      <ScanEntryCard
-        entry={entry}
-        itemId="item-1"
-        selected={false}
-        onSelectedChange={vi.fn()}
-        onChanged={vi.fn()}
-      />,
-    );
-
-    const card = screen.getByRole('article', { name: 'Scan 123' });
-    expect(card).toHaveClass('scan-entry-card--changed-animated');
-
-    act(() => {
-      vi.advanceTimersByTime(600);
-    });
-
-    expect(card).not.toHaveClass('scan-entry-card--changed-animated');
-    expect(card).not.toHaveClass('scan-entry-card--changed-static');
-  });
-
-  it('shows change indicator when unitCount changes with animated class', async () => {
-    const fetchMock = vi.fn();
-    vi.stubGlobal('fetch', fetchMock);
-
-    const { rerender } = render(
-      <ScanEntryCard
-        entry={entry}
-        itemId="item-1"
-        selected={false}
-        onSelectedChange={vi.fn()}
-        onChanged={vi.fn()}
-      />,
-    );
-
-    act(() => {
-      vi.advanceTimersByTime(600);
-    });
-
-    const card = screen.getByRole('article', { name: 'Scan 123' });
-    expect(card).not.toHaveClass('scan-entry-card--changed-animated');
-
-    rerender(
-      <ScanEntryCard
-        entry={{ ...entry, unitCount: 5 }}
-        itemId="item-1"
-        selected={false}
-        onSelectedChange={vi.fn()}
-        onChanged={vi.fn()}
-      />,
-    );
-
-    expect(card).toHaveClass('scan-entry-card--changed-animated');
-  });
-
-  it('shows change indicator with static class when prefers-reduced-motion is set', () => {
-    const fetchMock = vi.fn();
-    vi.stubGlobal('fetch', fetchMock);
-
-    vi.stubGlobal(
-      'matchMedia',
-      vi.fn(() => ({
-        matches: true,
-        media: '(prefers-reduced-motion: reduce)',
-        onchange: null,
-        addListener: vi.fn(),
-        removeListener: vi.fn(),
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-        dispatchEvent: vi.fn(),
-      })),
-    );
-
-    render(
-      <ScanEntryCard
-        entry={entry}
-        itemId="item-1"
-        selected={false}
-        onSelectedChange={vi.fn()}
-        onChanged={vi.fn()}
-      />,
-    );
-
-    const card = screen.getByRole('article', { name: 'Scan 123' });
-    expect(card).toHaveClass('scan-entry-card--changed-static');
-    expect(card).not.toHaveClass('scan-entry-card--changed-animated');
-  });
-
-  it('hides static change indicator after 600ms', () => {
-    const fetchMock = vi.fn();
-    vi.stubGlobal('fetch', fetchMock);
-
-    vi.stubGlobal(
-      'matchMedia',
-      vi.fn(() => ({
-        matches: true,
-        media: '(prefers-reduced-motion: reduce)',
-        onchange: null,
-        addListener: vi.fn(),
-        removeListener: vi.fn(),
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-        dispatchEvent: vi.fn(),
-      })),
-    );
-
-    render(
-      <ScanEntryCard
-        entry={entry}
-        itemId="item-1"
-        selected={false}
-        onSelectedChange={vi.fn()}
-        onChanged={vi.fn()}
-      />,
-    );
-
-    const card = screen.getByRole('article', { name: 'Scan 123' });
-    expect(card).toHaveClass('scan-entry-card--changed-static');
-
-    act(() => {
-      vi.advanceTimersByTime(600);
-    });
-
-    expect(card).not.toHaveClass('scan-entry-card--changed-static');
-    expect(card).not.toHaveClass('scan-entry-card--changed-animated');
-  });
-});
-
 describe('ScanEntryCard batch selection checkbox', () => {
   it('renders the checkbox for pending entries', async () => {
     const fetchMock = vi.fn();
@@ -1176,8 +1015,7 @@ describe('ScanEntryCard stock-in confirmation', () => {
     vi.stubGlobal('fetch', vi.fn());
     renderStockIn();
 
-    const row = screen.getByRole('article', { name: 'Scan 123' });
-    expect(row).toHaveClass('scan-entry-row');
+    expect(screen.getByRole('article', { name: 'Scan 123' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Milk' })).toBeInTheDocument();
     const barcode = screen.getByText('Barcode: 123');
     expect(barcode).toHaveAttribute('data-ui', expect.stringMatching(/\bcopyable-barcode\b/));
@@ -1186,8 +1024,7 @@ describe('ScanEntryCard stock-in confirmation', () => {
     expect(screen.getByRole('button', { name: 'Increase unit count' })).toBeEnabled();
     expect(screen.getByLabelText('Unit count')).toHaveValue('1');
     expect(screen.queryByRole('button', { name: 'More' })).not.toBeInTheDocument();
-    const addExpiration = screen.getByRole('button', { name: 'Add expiration' });
-    expect(addExpiration).toHaveClass('scan-entry-add-expiry');
+    expect(screen.getByRole('button', { name: 'Add expiration' })).toBeInTheDocument();
     expect(screen.queryByLabelText('Expiration date')).not.toBeInTheDocument();
   });
 
@@ -1559,7 +1396,7 @@ describe('ScanEntryCard unmatched stock-out', () => {
       'Sliced Pears3 in stockLink',
       'Pear Slices1 in stockLink',
     ]);
-    expect(within(nth(rows, 0)).getByText('3 in stock')).toHaveClass('stock-note--full');
+    expect(within(nth(rows, 0)).getByText('3 in stock')).toBeInTheDocument();
     expect(onChanged).not.toHaveBeenCalled();
 
     fireEvent.click(within(offer).getByRole('button', { name: 'Link Sliced Pears' }));

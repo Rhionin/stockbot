@@ -168,8 +168,8 @@ describe('Needs attention section', () => {
     ]));
     expect(screen.getByText("Kroger didn't accept this item")).toBeInTheDocument();
     // api_error and an unknown code share the generic sentence, so one block lists both
-    const generic = screen.getByText('Something went wrong sending this item').closest('.needs-attention-block');
-    expect(within(generic as HTMLElement).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Milk', 'Salt']);
+    const generic = screen.getByRole('group', { name: 'Something went wrong sending this item' });
+    expect(within(generic).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Milk', 'Salt']);
     expect(screen.getByText('Not sent. Send again to finish.')).toBeInTheDocument();
     expect(screen.getByText('No barcode saved for this item')).toBeInTheDocument();
     expect(screen.getByText("Couldn't find this at Kroger")).toBeInTheDocument();
@@ -289,7 +289,7 @@ describe('Needs attention section', () => {
       line('a', 'Oats', attention('not_connected', connectFix(true))),
       line('c', 'Tea', attention('no_barcode', noneFix, { detail: 'no_upc', stuck: true })),
     ]));
-    const blocks = document.querySelectorAll('.needs-attention-block');
+    const blocks = screen.getAllByRole('group');
     expect(blocks[0]).toHaveTextContent('Tea');
     expect(blocks[1]).toHaveTextContent('Oats');
   });
@@ -302,7 +302,7 @@ describe('Needs attention section', () => {
       line('a', 'Oats', attention('send_failed', noneFix, { detail: 'api_error' })),
       line('b', 'Milk', attention('not_connected', connectFix(true))),
     ], {}, [offRow('group:g-1', 'Snacks', group)]));
-    const blocks = [...document.querySelectorAll('.needs-attention-block')].map((block) => block.textContent);
+    const blocks = screen.getAllByRole('group').map((block) => block.textContent);
     expect(blocks[0]).toContain('Milk');
     expect(blocks[1]).toContain('Oats');
     expect(blocks[2]).toContain('Snacks');
@@ -328,7 +328,7 @@ describe('Needs attention section', () => {
       line('b', 'Milk', attention('brand_new_reason' as NeedsAttentionReason, noneFix)),
     ]));
     expect(screen.getByRole('heading', { name: 'Needs attention (2)' })).toBeInTheDocument();
-    const block = screen.getByText(UNKNOWN_REASON_SENTENCE).closest('.needs-attention-block') as HTMLElement;
+    const block = screen.getByRole('group', { name: UNKNOWN_REASON_SENTENCE });
     expect(within(block).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Milk', 'Oats']);
   });
 
