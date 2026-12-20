@@ -112,6 +112,9 @@ class CiAreasTest(unittest.TestCase):
     def test_shared_fixtures_run_every_reader(self) -> None:
         self.assertEqual(running("testdata/scenarios/a.trace.json"), {"go", "frontend", "e2e", "deploy_tests", "firmware"})
 
+    def test_contract_fixtures_run_the_frontend_fake_backend_tests(self) -> None:
+        self.assertIn("frontend", running("testdata/contract/scan-batch-commit-partial.json"))
+
     def test_browser_setup_script_runs_e2e(self) -> None:
         self.assertIn("e2e", running("scripts/ci-browser-setup.sh"))
 
