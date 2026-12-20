@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { ScanQueuePage } from './ScanQueuePage';
+import { SCANNER_CONFIG_PATH } from '@stockbot/shared/contract';
+import { installFakeBackend } from '../../test/fakeBackend';
 import { readLastKnownPref } from '../../api/lastKnown';
 
 class FakeEventSource {
@@ -31,12 +33,7 @@ const json = (body: unknown) =>
 const config = (currentMode: string) => json({ stockInBarcode: 'STOCK_IN', stockOutBarcode: 'STOCK_OUT', currentMode });
 
 function stubServer(configAnswer: () => Promise<Response>) {
-  vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
-    const url = String(input);
-    if (url.endsWith('/api/scanner/config')) return configAnswer();
-    if (url.includes('/api/scans')) return Promise.resolve(json([]));
-    return Promise.resolve(json([]));
-  }));
+  installFakeBackend().on('GET', SCANNER_CONFIG_PATH, configAnswer);
 }
 
 const tab = (name: RegExp) => screen.getByRole('tab', { name });
