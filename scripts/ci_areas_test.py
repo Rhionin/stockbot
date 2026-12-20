@@ -131,6 +131,14 @@ class CiAreasTest(unittest.TestCase):
         self.assertIn("go", running("scripts/go_shards.py"))
         self.assertNotIn("go", running("scripts/wait-for-checks.sh"))
 
+    def test_go_test_guardrail_files_run_go(self) -> None:
+        for path in (
+            "scripts/check_go_test_sleeps.py",
+            "scripts/check_go_test_sleeps_test.py",
+            "scripts/go_test_sleeps_baseline.json",
+        ):
+            self.assertIn("go", running(path))
+
     def test_every_script_a_gated_job_runs_is_in_its_area(self) -> None:
         # A job gated on an area must run when a script it calls changes.
         ci = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))

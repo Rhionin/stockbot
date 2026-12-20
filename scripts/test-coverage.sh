@@ -107,18 +107,53 @@ elif [ -z "${STOCKBOT_COVERAGE_SKIP_GO_TEST:-}" ]; then
     # stockbot code. Leaving it in ./... drops the baseline whenever node_modules exists.
     mapfile -t PKGS < <(go list ./... | grep -v '/node_modules/')
     TEST_PKGS=("${PKGS[@]}")
+    PIECES=()
     if [ -n "${STOCKBOT_GO_SHARD:-}" ]; then
         SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-        mapfile -t TEST_PKGS < <(printf '%s\n' "${PKGS[@]}" | python3 "${SCRIPT_DIR}/go_shards.py" --shard "$STOCKBOT_GO_SHARD")
-        echo "Shard ${STOCKBOT_GO_SHARD}: ${#TEST_PKGS[@]} of ${#PKGS[@]} packages"
+        TEST_PKGS=()
+        while IFS=$'\t' read -r pkg flag regex; do
+            if [ -z "$flag" ]; then
+                TEST_PKGS+=("$pkg")
+            else
+                PIECES+=("${pkg}"$'\t'"${flag}"$'\t'"${regex}")
+            fi
+        done < <(printf '%s\n' "${PKGS[@]}" | python3 "${SCRIPT_DIR}/go_shards.py" --shard "$STOCKBOT_GO_SHARD")
+        echo "Shard ${STOCKBOT_GO_SHARD}: ${#TEST_PKGS[@]} packages and ${#PIECES[@]} split pieces of ${#PKGS[@]} packages"
     fi
-    mapfile -t PKG_DIRS < <(go list -f '{{.Dir}}' "${TEST_PKGS[@]}")
+    SHARD_DIRS=("${TEST_PKGS[@]}")
+    for piece in "${PIECES[@]}"; do
+        SHARD_DIRS+=("${piece%%$'\t'*}")
+    done
+    mapfile -t PKG_DIRS < <(go list -f '{{.Dir}}' "${SHARD_DIRS[@]}")
     check_gofmt "${PKG_DIRS[@]}" || exit 1
     COVERPKG=$(IFS=,; echo "${PKGS[*]}")
+    PROFILE=$(cover_profile_path)
     # -race and -shuffle=on catch data races and order-dependent tests on the
     # pull request that adds them. A failing package prints "-test.shuffle <seed>";
     # replay with go test -race -shuffle=<seed> <package>.
-    go test -race -shuffle=on -cover -coverpkg="${COVERPKG}" -coverprofile="$(cover_profile_path)" "${TEST_PKGS[@]}" 2>&1 | only_failures
+    if [ "${#TEST_PKGS[@]}" -gt 0 ] || [ "${#PIECES[@]}" -eq 0 ]; then
+        go test -race -shuffle=on -cover -coverpkg="${COVERPKG}" -coverprofile="$PROFILE" "${TEST_PKGS[@]}" 2>&1 | only_failures
+    fi
+    # A split package's pieces each get their own go test call and profile, merged
+    # into the one profile this shard uploads (repeated blocks add up).
+    piece_profiles=()
+    n=0
+    for piece in "${PIECES[@]}"; do
+        n=$((n + 1))
+        IFS=$'\t' read -r pkg flag regex <<<"$piece"
+        piece_profile="${PROFILE}.piece${n}"
+        go test -race -shuffle=on -cover -coverpkg="${COVERPKG}" -coverprofile="$piece_profile" "$flag" "$regex" "$pkg" 2>&1 | only_failures
+        piece_profiles+=("$piece_profile")
+    done
+    if [ "${#piece_profiles[@]}" -gt 0 ]; then
+        merged=$(mktemp)
+        {
+            if [ "${#TEST_PKGS[@]}" -gt 0 ]; then cat "$PROFILE"; else head -n 1 "${piece_profiles[0]}"; fi
+            tail -q -n +2 "${piece_profiles[@]}"
+        } >"$merged"
+        mv "$merged" "$PROFILE"
+        rm -f "${piece_profiles[@]}"
+    fi
 fi
 
 if [ -n "${STOCKBOT_GO_SHARD:-}" ]; then

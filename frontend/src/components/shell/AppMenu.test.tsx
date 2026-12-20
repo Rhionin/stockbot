@@ -27,6 +27,7 @@ const renderMenu = (suggestions: { id: string }[] = []) => {
           <Route path="/shopping" element={<AppMenu onCredentialsChanged={() => undefined} />} />
           <Route path="/diagnostics" element={<h1>Diagnostics</h1>} />
           <Route path="/inventory" element={<h1>Inventory</h1>} />
+          <Route path="/households" element={<h1>Your households</h1>} />
         </Routes>
       </MemoryRouter>
     </HouseholdSessionContext.Provider>,
@@ -68,5 +69,13 @@ describe('AppMenu', () => {
     renderMenu([{ id: 's-1' }]);
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     expect(await screen.findByRole('menuitem', { name: 'Review 1 group suggestion' })).toBeInTheDocument();
+  });
+
+  it('offers Switch household and opens the households page', async () => {
+    renderMenu();
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    expect(screen.queryByRole('menuitem', { name: 'Other households' })).not.toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Switch household' }));
+    expect(await screen.findByRole('heading', { name: 'Your households' })).toBeVisible();
   });
 });

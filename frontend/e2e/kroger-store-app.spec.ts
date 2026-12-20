@@ -1,6 +1,8 @@
+import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { krogerAppCopy } from '@stockbot/shared/krogerAppCopy'
 import { install, resetStage, stage } from './householdStageFixtures'
+import { violationText } from './helpers'
 
 async function expectMinTargetSize(locator: ReturnType<Page['getByRole']>) {
   const box = await locator.boundingBox()
@@ -291,5 +293,8 @@ for (const viewport of [
     await dialog.locator("[data-ui~='store-app-modality-control']").getByText(krogerAppCopy.modalityOptionDelivery, { exact: true }).click()
     await expect(page.getByText(krogerAppCopy.errRemoved)).toBeVisible()
     await assertSetupBodyNoHorizontalScroll(page)
+    await page.emulateMedia({ colorScheme: 'dark' })
+    const contrast = await new AxeBuilder({ page }).include('[role="dialog"]').withRules(['color-contrast']).analyze()
+    expect(violationText(contrast.violations)).toBe('')
   })
 }
