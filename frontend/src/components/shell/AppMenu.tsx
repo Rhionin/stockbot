@@ -82,7 +82,7 @@ export const AppMenu = ({ onCredentialsChanged }: AppMenuProps) => {
       {stage1 && (
         <>
           <MenuItem onPress={() => void navigate('/household')}>Household</MenuItem>
-          <MenuItem onPress={() => void navigate('/households')}>Other households</MenuItem>
+          <MenuItem onPress={() => void navigate('/households')}>Switch household</MenuItem>
           <MenuItem onPress={() => void navigate('/devices')}>Devices</MenuItem>
         </>
       )}

@@ -10,7 +10,6 @@ import { SetupPage } from './components/auth/SetupPage';
 import { DevicesPage } from './components/household/DevicesPage';
 import { HouseholdPage } from './components/household/HouseholdPage';
 import { HouseholdsPage } from './components/household/HouseholdsPage';
-import { HouseholdSwitcher } from './components/household/HouseholdSwitcher';
 import './components/household/household.css';
 import './components/household/storeApp/storeApp.css';
 import './components/household/kitPrint.css';
@@ -71,6 +70,7 @@ function InventoryNavLink() {
 function SignedInApp() {
   const { pathname } = useLocation();
   const { auth } = useHouseholdSession();
+  const hasNoHousehold = auth?.kind === 'account' && auth.households.length === 0;
   const [credentialsRevision, setCredentialsRevision] = useState(0);
   const notifyCredentialsChanged = useCallback(() => {
     setCredentialsRevision((current) => current + 1);
@@ -87,7 +87,6 @@ function SignedInApp() {
             <div className="app-header">
               <div className="app-header-brand">
                 <Title order={3} size="h4" webHook="app-header-wordmark"><img className="app-header-mark" src="/mark.svg" alt="" width={28} height={28} />{"Stockbot"}</Title>
-                <HouseholdSwitcher />
               </div>
               <nav aria-label="Sections" className="app-nav">
                 <NavLink to="/" end className="app-nav-link">Scan Queue</NavLink>
@@ -104,7 +103,7 @@ function SignedInApp() {
             {pathname !== '/' && <ServerNoticeBanner shell />}
             <div className="page-frame">
               <TracedRoutes>
-                <Route path="/" element={<PaneHost showPane><ScanQueuePage /></PaneHost>} />
+                <Route path="/" element={hasNoHousehold ? <Navigate to="/households" replace /> : <PaneHost showPane><ScanQueuePage /></PaneHost>} />
                 <Route path="/inventory" element={<InventoryPage key={auth?.activeHouseholdId ?? ''} />} />
                 <Route path="/inventory/categories/:id" element={<PaneHost showPane><CategoryPage /></PaneHost>} />
                 <Route path="/inventory/:itemId/history" element={<ItemRedirect history />} />
