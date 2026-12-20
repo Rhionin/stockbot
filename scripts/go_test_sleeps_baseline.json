@@ -6,9 +6,9 @@
     "internal/devicingest/ingest.go": [
       "afterDeviceStockCommitHook"
     ],
-    "internal/server/list_assemble.go": [
-      "batchOffListGroupNamesHook",
-      "batchOffListProductNamesHook"
+    "internal/shopping/listmodel/faults.go": [
+      "groupNamesHook",
+      "productNamesHook"
     ]
   },
   "sleeps": {
