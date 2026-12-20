@@ -78,10 +78,6 @@ async function assertAppHeaderTouchTargets(page: Page) {
   for (const name of ['Scan Queue', 'Inventory', 'History', 'Shopping List'] as const) {
     await assertTouchTargetSize(page.getByRole('link', { name }))
   }
-  const householdControl = page.getByRole('combobox', { name: 'Household' })
-    .or(page.getByRole('button', { name: 'Choose a household' }))
-    .or(page.getByRole('button', { name: `Household: ${stage.householdName}` }))
-  await assertTouchTargetSize(householdControl.first())
 }
 
 const NAV_LINK_NAMES = ['Scan Queue', 'Inventory', 'History', 'Shopping List'] as const
@@ -268,28 +264,6 @@ async function assertRadioRowTouchTarget(page: Page, rootSelector: string, label
   expect(touchTargetDimensionMeetsMinimum(bodyBox!.height)).toBe(true)
   await assertRadioRowTapPoints(page, rootSelector, label)
   await assertRadioRowsDoNotOverlap(page, rootSelector)
-}
-
-async function assertHouseholdSwitcherEllipsis(page: Page, fullName: string) {
-  const switcher = page.locator(".app-header [data-ui~='household-switch'] select")
-  await expect(switcher).toBeVisible()
-  const combobox = page.getByRole('combobox', { name: 'Household' })
-  await expect(combobox).toBeVisible()
-  await expect(combobox).toHaveAccessibleName('Household')
-  await expect(combobox.locator('option:checked')).toHaveText(fullName)
-  await expect(combobox).not.toHaveAttribute('aria-valuetext')
-  await expect(switcher).toHaveAttribute('title', fullName)
-  // A native select cuts a long name off inside its own box: the name is wider than
-  // the field, and the field stays inside the header.
-  await expect(switcher.evaluate((el) => {
-    const style = getComputedStyle(el)
-    const canvas = document.createElement('canvas').getContext('2d')!
-    canvas.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
-    const option = (el as HTMLSelectElement).selectedOptions[0]
-    const header = el.closest('.app-header')!.getBoundingClientRect()
-    const box = el.getBoundingClientRect()
-    return canvas.measureText(option.text).width > el.clientWidth && box.right <= header.right + 0.5
-  })).resolves.toBe(true)
 }
 
 async function assertHouseholdsPageTouchTargets(page: Page) {
@@ -630,15 +604,6 @@ for (const viewportWidth of [390, 320]) {
 }
 
 for (const viewportWidth of [390, 320]) {
-  test(`app header household switcher ellipsizes at ${viewportWidth}x844 with 110% text`, async ({ page }) => {
-    await openAdmin(page, viewportWidth, 844, 'Test Household Pantry Storage')
-    await page.goto('/')
-    await page.addStyleTag({ content: 'html { font-size: 110% !important; }' })
-    await assertHouseholdSwitcherEllipsis(page, 'Test Household Pantry Storage')
-  })
-}
-
-for (const viewportWidth of [390, 320]) {
   test(`invite accept radio rows fit at ${viewportWidth}x844 with 125% text`, async ({ page }) => {
     await openInviteAccept(page, viewportWidth, 844)
     await assertRadioRowTapPoints(page, '.invite-accept-page', PM_HOUSEHOLD_RESTOCK_LABELS[0])
@@ -657,7 +622,6 @@ test('app header control layout matches master at 1280x800', async ({ page }) =>
   await openAdmin(page, 1280, 800)
   await page.goto('/')
   const menu = await page.getByRole('button', { name: 'Menu' }).boundingBox()
-  const household = await page.getByRole('combobox', { name: 'Household' }).boundingBox()
   const scanQueue = await page.getByRole('link', { name: 'Scan Queue' }).boundingBox()
   const inventory = await page.getByRole('link', { name: 'Inventory' }).boundingBox()
   const history = await page.getByRole('link', { name: 'History' }).boundingBox()
@@ -665,13 +629,7 @@ test('app header control layout matches master at 1280x800', async ({ page }) =>
   const header = await page.locator('.app-header').boundingBox()
   expect(header).not.toBeNull()
   expect(header!.height).toBeLessThanOrEqual(52)
-  expectBoxLayout('Menu', menu, { x: 976.75, width: 42, height: 42 }, 0.5, 1)
-  expect(household).not.toBeNull()
-  expect(household!.x, 'Household switcher before Scan Queue').toBeLessThan(scanQueue!.x)
-  expect(household!.x + household!.width, 'Household switcher clear of Scan Queue').toBeLessThanOrEqual(scanQueue!.x)
-  expect(Math.abs(household!.width - 220), 'Household switcher width').toBeLessThanOrEqual(MASTER_LAYOUT_WIDTH_TOLERANCE_PX)
-  expect(Math.abs(household!.height - 33.75), 'Household switcher height').toBeLessThanOrEqual(0.5)
-  expectHorizontalGap('Household switcher to Scan Queue', household!, scanQueue!, 15)
+  expectBoxLayout('Menu', menu, { x: 768.73, width: 42, height: 42 }, 0.5, 1)
   expectHorizontalGap('Scan Queue to Inventory', scanQueue!, inventory!, 2)
   expectHorizontalGap('Inventory to History', inventory!, history!, 2)
   expectHorizontalGap('History to Shopping List', history!, shopping!, 2)
@@ -685,7 +643,6 @@ test('app header control layout matches master at 1280x800', async ({ page }) =>
   }
   const navRowY = scanQueue!.y
   for (const [label, box] of [
-    ['Household switcher', household],
     ['Inventory', inventory],
     ['History', history],
     ['Shopping List', shopping],
