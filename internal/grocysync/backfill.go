@@ -5,12 +5,12 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"github.com/Rhionin/stockbot/internal/sqlx"
 	"os"
 	"strings"
 	"time"
 
 	"github.com/Rhionin/stockbot/internal/app"
+	"github.com/Rhionin/stockbot/internal/sqlx"
 	"github.com/Rhionin/stockbot/internal/syncsnap"
 	"modernc.org/sqlite"
 )

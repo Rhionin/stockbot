@@ -2,13 +2,13 @@ package server
 
 import (
 	"context"
-	"github.com/Rhionin/stockbot/internal/shopping/listmodel"
 	"testing"
 
 	"github.com/Rhionin/stockbot/internal/app"
 	"github.com/Rhionin/stockbot/internal/attention"
 	"github.com/Rhionin/stockbot/internal/auth"
 	"github.com/Rhionin/stockbot/internal/shopping"
+	"github.com/Rhionin/stockbot/internal/shopping/listmodel"
 	"github.com/Rhionin/stockbot/internal/supply"
 )
 

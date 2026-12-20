@@ -3,10 +3,10 @@ package history
 import (
 	"context"
 	"database/sql"
-	"github.com/Rhionin/stockbot/internal/sqlx"
 	"time"
 
 	"github.com/Rhionin/stockbot/internal/product"
+	"github.com/Rhionin/stockbot/internal/sqlx"
 	"github.com/Rhionin/stockbot/internal/supply"
 	"github.com/Rhionin/stockbot/internal/tenant"
 )

@@ -3,7 +3,6 @@ package server
 import (
 	"context"
 	"database/sql"
-	"github.com/Rhionin/stockbot/internal/shopping/listmodel"
 	"log/slog"
 	"sort"
 	"time"
@@ -15,6 +14,7 @@ import (
 	"github.com/Rhionin/stockbot/internal/cart/connection"
 	"github.com/Rhionin/stockbot/internal/inventory"
 	"github.com/Rhionin/stockbot/internal/shopping"
+	"github.com/Rhionin/stockbot/internal/shopping/listmodel"
 	"github.com/Rhionin/stockbot/internal/store"
 	"github.com/Rhionin/stockbot/internal/supply"
 	"github.com/Rhionin/stockbot/internal/tenant"
