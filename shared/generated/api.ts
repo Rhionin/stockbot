@@ -618,3 +618,63 @@ export interface ShoppingListSendResultRow {
   quantity: number;
   attemptedAt: string;
 }
+
+/** Go: server.CreateScanRequest */
+export interface CreateScanEntryInput {
+  barcode: string;
+  direction?: ScanDirection;
+  unitCount?: number;
+  expiresAt?: string;
+  userId: string;
+}
+
+/** backfill is accepted and ignored; this client omits it. Go: server.BatchCommitRequest */
+export interface BatchCommitInput {
+  scanEntryIds: string[];
+  direction?: ScanDirection;
+  unitCount?: number;
+  expiresAt?: string;
+  commit: boolean;
+  backfill?: boolean;
+}
+
+/** Go: server.StockOutCount */
+export interface StockOutCount {
+  removedCount: number;
+  requestedCount: number;
+}
+
+/** Go: server.BatchCommitResponse */
+export interface BatchCommitResponse {
+  updatedCount: number;
+  committedIds?: string[];
+  failedIds?: string[];
+  failedReasons?: string[];
+  failedCodes?: string[];
+  stockOutCounts?: Record<string, StockOutCount>;
+}
+
+/** Go: server.ScannerModeResponse */
+export interface SetScannerModeResponse {
+  mode: ScanDirection;
+}
+
+/** stockInMoveId is the stock-in (source backfill). stockOutMoveId is the stock-out (source scan). DELETE /api/moves/{id} accepts either id and removes the pair. Go: server.BackfillMoves */
+export interface BackfillPairMoves {
+  stockInMoveId: string;
+  stockOutMoveId: string;
+}
+
+/** Every field is present on a successful backfill commit. Go: server.BackfillResponse */
+export interface BackfillCommitResponse {
+  removed: number;
+  backfilled: number;
+  itemId: string;
+  backfill: BackfillPairMoves;
+}
+
+/** Go: server.InventoryStockOutResponse */
+export interface StockOutItemResult {
+  stockOutMoveId?: string;
+  backfill?: BackfillPairMoves;
+}

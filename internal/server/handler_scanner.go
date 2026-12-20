@@ -185,15 +185,15 @@ type scannerModeRequest struct {
 	DeviceID string             `json:"deviceId"`
 }
 
-type scannerModeResponse struct {
+type ScannerModeResponse struct {
 	Mode scan.ScanDirection `json:"mode"`
 }
 
-func (h *ScannerModeHandler) Handle(req Request[scannerModeRequest, struct{}]) (scannerModeResponse, error) {
+func (h *ScannerModeHandler) Handle(req Request[scannerModeRequest, struct{}]) (ScannerModeResponse, error) {
 	switch req.Body.Mode {
 	case scan.StockIn, scan.StockOut:
 	default:
-		return scannerModeResponse{}, BadRequest("mode must be stock_in or stock_out")
+		return ScannerModeResponse{}, BadRequest("mode must be stock_in or stock_out")
 	}
 	device := req.Body.DeviceID
 	if device == "" && req.RawRequest != nil {
@@ -201,22 +201,22 @@ func (h *ScannerModeHandler) Handle(req Request[scannerModeRequest, struct{}]) (
 	}
 	mode, err := h.pick(req.Context, device)
 	if err != nil {
-		return scannerModeResponse{}, err
+		return ScannerModeResponse{}, err
 	}
 	mode.Set(req.Body.Mode)
-	return scannerModeResponse{Mode: req.Body.Mode}, nil
+	return ScannerModeResponse{Mode: req.Body.Mode}, nil
 }
 
-func (h *ScannerModeHandler) Get(req Request[struct{}, struct{}]) (scannerModeResponse, error) {
+func (h *ScannerModeHandler) Get(req Request[struct{}, struct{}]) (ScannerModeResponse, error) {
 	device := ""
 	if req.RawRequest != nil {
 		device = req.RawRequest.URL.Query().Get("deviceId")
 	}
 	mode, err := h.pick(req.Context, device)
 	if err != nil {
-		return scannerModeResponse{}, err
+		return ScannerModeResponse{}, err
 	}
-	return scannerModeResponse{Mode: mode.Get()}, nil
+	return ScannerModeResponse{Mode: mode.Get()}, nil
 }
 
 func (h *ScannerModeHandler) pick(ctx context.Context, device string) (*scannerMode, error) {
