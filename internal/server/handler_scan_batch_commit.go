@@ -20,7 +20,7 @@ type ScanBatchCommitHandler struct {
 	}
 }
 
-type batchCommitRequest struct {
+type BatchCommitRequest struct {
 	ScanEntryIDs []string            `json:"scanEntryIds"`
 	Direction    *scan.ScanDirection `json:"direction,omitempty"`
 	UnitCount    *int                `json:"unitCount,omitempty"`
@@ -28,17 +28,17 @@ type batchCommitRequest struct {
 	Commit       bool                `json:"commit"`
 	// Backfill is accepted and ignored. One batch flag cannot choose a
 	// backfill for some cards and a normal commit for the others.
-	Backfill bool `json:"backfill,omitempty"`
+	Backfill bool `json:"backfill,omitzero"`
 }
 
-// stockOutCount is one committed stock-out. removedCount is how many units
+// StockOutCount is one committed stock-out. removedCount is how many units
 // left the shelf. requestedCount is that card's unit count.
-type stockOutCount struct {
+type StockOutCount struct {
 	RemovedCount   int `json:"removedCount"`
 	RequestedCount int `json:"requestedCount"`
 }
 
-type batchCommitResponse struct {
+type BatchCommitResponse struct {
 	UpdatedCount int `json:"updatedCount"`
 	// CommittedIDs lists scans this request committed, or confirmed as already
 	// committed. An id this request did not read is left out.
@@ -53,7 +53,7 @@ type batchCommitResponse struct {
 	// included again with the counts stored at that first commit. Stock-ins
 	// and failed cards are left out. Failures stay parallel arrays; this is
 	// a map because it is only the stock-out subset of committedIds.
-	StockOutCounts map[string]stockOutCount `json:"stockOutCounts,omitempty"`
+	StockOutCounts map[string]StockOutCount `json:"stockOutCounts,omitempty"`
 }
 
 // batchStopsOnStorageFailure is the product decision for a busy or full
@@ -68,9 +68,9 @@ func batchStopsEarly(code string) bool {
 	return batchStopsOnStorageFailure && (code == busyErrorCode || code == noSpaceErrorCode)
 }
 
-func (h *ScanBatchCommitHandler) Handle(req Request[batchCommitRequest, struct{}]) (batchCommitResponse, error) {
+func (h *ScanBatchCommitHandler) Handle(req Request[BatchCommitRequest, struct{}]) (BatchCommitResponse, error) {
 	if len(req.Body.ScanEntryIDs) == 0 {
-		return batchCommitResponse{}, BadRequest("scanEntryIds is required")
+		return BatchCommitResponse{}, BadRequest("scanEntryIds is required")
 	}
 	req.Body.ScanEntryIDs = uniqueInOrder(req.Body.ScanEntryIDs)
 
@@ -78,13 +78,13 @@ func (h *ScanBatchCommitHandler) Handle(req Request[batchCommitRequest, struct{}
 	if req.Body.Direction != nil {
 		dir := *req.Body.Direction
 		if dir != scan.StockIn && dir != scan.StockOut {
-			return batchCommitResponse{}, BadRequest("invalid direction value")
+			return BatchCommitResponse{}, BadRequest("invalid direction value")
 		}
 	}
 
 	scope, err := requestScope(req.Context)
 	if err != nil {
-		return batchCommitResponse{}, err
+		return BatchCommitResponse{}, err
 	}
 
 	// An update-only request applies one transaction to every id. A missing id
@@ -97,7 +97,7 @@ func (h *ScanBatchCommitHandler) Handle(req Request[batchCommitRequest, struct{}
 	// it was. On a full disk the field edit can persist and the stock commit
 	// then fails. Stock is still applied exactly once.
 	applyFields := req.Body.Direction != nil || req.Body.UnitCount != nil || req.Body.ExpiresAt != nil
-	response := batchCommitResponse{
+	response := BatchCommitResponse{
 		UpdatedCount: len(req.Body.ScanEntryIDs),
 	}
 	if applyFields && !req.Body.Commit {
@@ -113,7 +113,7 @@ func (h *ScanBatchCommitHandler) Handle(req Request[batchCommitRequest, struct{}
 			if failure, ok := batchStorageFailure(req, err); ok {
 				return failure, nil
 			}
-			return batchCommitResponse{}, commitClientError(err)
+			return BatchCommitResponse{}, commitClientError(err)
 		}
 		failures := &batchItemFailures{req: req}
 		for _, id := range req.Body.ScanEntryIDs {
@@ -138,7 +138,7 @@ func (h *ScanBatchCommitHandler) Handle(req Request[batchCommitRequest, struct{}
 	// If commit flag is set, commit each entry
 	if req.Body.Commit {
 		committedIDs := []string{}
-		var stockOutCounts map[string]stockOutCount
+		var stockOutCounts map[string]StockOutCount
 		failures := &batchItemFailures{req: req}
 
 		for _, id := range req.Body.ScanEntryIDs {
@@ -159,9 +159,9 @@ func (h *ScanBatchCommitHandler) Handle(req Request[batchCommitRequest, struct{}
 				if entry.Direction != nil && *entry.Direction == scan.StockOut &&
 					entry.RemovedCount != nil && entry.RequestedCount != nil {
 					if stockOutCounts == nil {
-						stockOutCounts = map[string]stockOutCount{}
+						stockOutCounts = map[string]StockOutCount{}
 					}
-					stockOutCounts[id] = stockOutCount{
+					stockOutCounts[id] = StockOutCount{
 						RemovedCount:   *entry.RemovedCount,
 						RequestedCount: *entry.RequestedCount,
 					}
@@ -222,9 +222,9 @@ func (h *ScanBatchCommitHandler) Handle(req Request[batchCommitRequest, struct{}
 				continue
 			}
 			if stockOutCounts == nil {
-				stockOutCounts = map[string]stockOutCount{}
+				stockOutCounts = map[string]StockOutCount{}
 			}
-			stockOutCounts[id] = stockOutCount{
+			stockOutCounts[id] = StockOutCount{
 				RemovedCount:   removed,
 				RequestedCount: entry.UnitCount,
 			}
@@ -266,7 +266,7 @@ func (h *ScanBatchCommitHandler) Handle(req Request[batchCommitRequest, struct{}
 // batchItemFailures records one result per id and stops after the first
 // busy or no_space result. Later ids share that code and are not read.
 type batchItemFailures struct {
-	req           Request[batchCommitRequest, struct{}]
+	req           Request[BatchCommitRequest, struct{}]
 	ids           []string
 	reasons       []string
 	codes         []string
@@ -308,17 +308,17 @@ func (f *batchItemFailures) fail(id string, err error) {
 // batchStorageFailure is the HTTP 200 for a lock or a full disk that happens
 // before any item is committed. Every id gets that code. Nothing is read
 // afterward to see whether an id was already committed.
-func batchStorageFailure(req Request[batchCommitRequest, struct{}], err error) (batchCommitResponse, bool) {
+func batchStorageFailure(req Request[BatchCommitRequest, struct{}], err error) (BatchCommitResponse, bool) {
 	message, code, ok := storageClientResult(err)
 	if !ok {
-		return batchCommitResponse{}, false
+		return BatchCommitResponse{}, false
 	}
 	if code == busyErrorCode {
 		logBusy(req.RawRequest, err)
 	} else {
 		logNoSpace(req.RawRequest, err)
 	}
-	response := batchCommitResponse{UpdatedCount: len(req.Body.ScanEntryIDs)}
+	response := BatchCommitResponse{UpdatedCount: len(req.Body.ScanEntryIDs)}
 	for _, id := range req.Body.ScanEntryIDs {
 		recordCommitResult(&response.FailedIDs, &response.FailedReasons, &response.FailedCodes, id, message, code)
 	}
