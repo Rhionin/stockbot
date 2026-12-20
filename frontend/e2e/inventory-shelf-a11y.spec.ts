@@ -91,6 +91,14 @@ test('inventory shelf meets axe collapsed, expanded, and in the add sheet', asyn
   await expect(expand).toHaveAttribute('aria-expanded', 'true')
   await expect(powder.getByText('Shelf lemon powder')).toBeVisible()
   await expect(powder.getByRole('link', { name: 'Open group settings ›' })).toBeVisible()
+  const open = powder.getByRole('link', { name: 'Details for Shelf lemon powder' })
+  await open.focus()
+  const ring = await open.evaluate((el) => {
+    const style = getComputedStyle(el)
+    return { style: style.outlineStyle, width: parseFloat(style.outlineWidth) }
+  })
+  expect(ring.style).not.toBe('none')
+  expect(ring.width).toBeGreaterThan(0)
   await expectClean(page)
 
   // Rows and members carry no menu: grouping is changed from the item pane.

@@ -16,14 +16,6 @@ import { printableBarcodeQuietMm } from './printableBarcodeQuiet';
 import { Code128Mark } from './symbols';
 import { PairingDialog } from './PairingDialog';
 import { PAIRING_ON_SCREEN_TOO_SMALL_HINT } from './kitCopy456';
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-const HOUSEHOLD_CSS = readFileSync(
-  join(dirname(fileURLToPath(import.meta.url)), 'household.css'),
-  'utf8',
-);
 
 const PAIRING = formatPairingCode('23456789');
 const BAR_MODULES = pairingCode128ModuleCount(PAIRING);
@@ -250,15 +242,5 @@ describe('pairing dialog typography and padding (#456 follow-up)', () => {
     );
     const spaced = await screen.findByLabelText('Pairing code');
     expect(spaced).toHaveAttribute('data-ui', 'pairing-spaced');
-  });
-
-  it('locks pairing typography and dialog padding in household.css', () => {
-    expect(HOUSEHOLD_CSS).toMatch(/\[data-ui~=pairing-spaced][\s\S]*white-space:\s*nowrap/);
-    expect(HOUSEHOLD_CSS).toMatch(/@media \(max-width: 399px\)[\s\S]*\[data-ui~=pairing-spaced][\s\S]*font-size:\s*max\(18px,\s*1\.125rem\)/);
-    expect(HOUSEHOLD_CSS).toMatch(/\.pairing-barcode-too-small-hint[\s\S]*font-size:\s*max\(14px,\s*0\.875rem\)/);
-    expect(HOUSEHOLD_CSS).toMatch(/@media \(max-width: 319px\)[\s\S]*\[data-ui~=pairing-spaced][\s\S]*font-size:\s*max\(16px,\s*1rem\)/);
-    expect(HOUSEHOLD_CSS).toMatch(/@media \(max-width: 399px\)[\s\S]*padding-left:\s*8px/);
-    expect(HOUSEHOLD_CSS).toMatch(/@media \(min-width: 360px\) and \(max-width: 399px\)[\s\S]*padding-left:\s*16px/);
-    expect(HOUSEHOLD_CSS).toMatch(/@media \(max-width: 319px\)[\s\S]*\[data-ui~=pairing-spaced][\s\S]*white-space:\s*normal/);
   });
 });

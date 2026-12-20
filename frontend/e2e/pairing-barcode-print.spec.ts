@@ -45,6 +45,9 @@ async function assertSetupSheetPrintTypeMinimums(printRoot: import('@playwright/
   expect(await readPt('.kit-wall-mode-word')).toBeGreaterThanOrEqual(SETUP_MIN_MODE_PT - 0.05)
   expect(await readPt('.printable-barcode-caption')).toBeGreaterThanOrEqual(SETUP_MIN_BARCODE_CAPTION_PT - 0.05)
   expect(await readPt('.kit-print-footer-instruction')).toBeGreaterThanOrEqual(SETUP_MIN_BODY_PT - 0.05)
+  expect(await readPt('.kit-wall-panel-copy')).toBeGreaterThanOrEqual(SETUP_MIN_BODY_PT - 0.05)
+  expect(await readPt('.kit-print-footer-meta')).toBeGreaterThanOrEqual(SETUP_MIN_BODY_PT - 0.05)
+  expect(await readPt('.kit-print-ruler-caption')).toBeGreaterThanOrEqual(SETUP_MIN_BODY_PT - 0.05)
   const weight = await printRoot.locator('.kit-wall-mode-word').first().evaluate(
     (el) => getComputedStyle(el).fontWeight,
   )
