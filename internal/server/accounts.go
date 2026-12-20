@@ -392,24 +392,35 @@ func accountsClientIP(r *http.Request) string {
 // writeAccounts writes an auth or household error through the shared writer,
 // so its status comes from statusForCode and a 5xx is logged with the route.
 func writeAccounts(w http.ResponseWriter, r *http.Request, err error) {
-	var ae *auth.Error
-	if !errors.As(err, &ae) {
+	err = accountsHTTPError(err)
+	var httpErr *HTTPError
+	if !errors.As(err, &httpErr) {
 		writeStatusError(r, w, http.StatusInternalServerError, err)
 		return
+	}
+	writeStatusError(r, w, httpErr.Code, err)
+}
+
+// accountsHTTPError gives an auth.Error the status, code and retry delay the
+// accounts API answers with. Any other error is returned as it is.
+func accountsHTTPError(err error) error {
+	var ae *auth.Error
+	if !errors.As(err, &ae) {
+		return err
 	}
 	status := statusForCode(ae.Code)
 	retry := ae.Retry
 	if status == http.StatusTooManyRequests && retry < time.Second {
 		retry = time.Second
 	}
-	writeStatusError(r, w, status, &HTTPError{
+	return &HTTPError{
 		Code:      status,
 		Message:   ae.Message,
 		ErrorCode: ae.Code,
 		Field:     ae.Field,
 		Retry:     retry,
 		Err:       err,
-	})
+	}
 }
 
 func (s *accounts) setCookie(w http.ResponseWriter, r *http.Request, token string) {
