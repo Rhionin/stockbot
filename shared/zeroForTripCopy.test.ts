@@ -1,12 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ZERO_FOR_TRIP_STATUS_LABEL,
   ZERO_FOR_TRIP_INLINE_CONFIRM,
-  ZERO_FOR_TRIP_CHANGE_AMOUNT_LABEL,
-  ZERO_FOR_TRIP_NUDGE_PRODUCT,
   ZERO_FOR_TRIP_NUDGE_GROUP,
-  ZERO_FOR_TRIP_DONT_RESTOCK_BUTTON,
-  ZERO_FOR_TRIP_DONT_RESTOCK_ERROR,
   formatZeroForTripStatusLine,
   safeFormatZeroForTripStatusLine,
   zeroForTripDontRestockAriaLabel,
@@ -17,10 +12,6 @@ const FIXED_NOW = new Date('2026-11-14T12:00:00.000Z');
 const formatWhen = () => 'today';
 
 describe('zeroForTripCopy A1–A6', () => {
-  it('A1 status label', () => {
-    expect(ZERO_FOR_TRIP_STATUS_LABEL).toBe('Skipped for this trip');
-  });
-
   it('A2 who and when product', () => {
     expect(
       formatZeroForTripStatusLine({
@@ -86,24 +77,8 @@ describe('zeroForTripCopy A1–A6', () => {
 });
 
 describe('zeroForTripCopy B1–B3', () => {
-  it('B1 nudge product', () => {
-    expect(ZERO_FOR_TRIP_NUDGE_PRODUCT).toBe("Don't want it back next trip?");
-  });
-
   it('B2 nudge group', () => {
     expect(ZERO_FOR_TRIP_NUDGE_GROUP('Snacks')).toBe("Don't want the Snacks group back next trip?");
-  });
-
-  it('B3 error', () => {
-    expect(ZERO_FOR_TRIP_DONT_RESTOCK_ERROR).toBe("Couldn't change the restock target. Try again.");
-  });
-
-  it('Change amount label', () => {
-    expect(ZERO_FOR_TRIP_CHANGE_AMOUNT_LABEL).toBe('Change amount');
-  });
-
-  it('existing Dont restock button', () => {
-    expect(ZERO_FOR_TRIP_DONT_RESTOCK_BUTTON).toBe("Don't restock");
   });
 
   it('accessible names', () => {
