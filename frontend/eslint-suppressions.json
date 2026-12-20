@@ -141,14 +141,6 @@
       "count": 1
     }
   },
-  "e2e/theme-layout-a11y.spec.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 3
-    }
-  },
   "src/api/client.test.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1

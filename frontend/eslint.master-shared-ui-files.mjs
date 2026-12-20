@@ -22,7 +22,6 @@ export const masterSharedUiSrcFiles = [
   'src/components/history/LedgerPage.tsx',
   'src/components/household/DevicesPage.tsx',
   'src/components/household/HouseholdPage.tsx',
-  'src/components/household/HouseholdSwitcher.tsx',
   'src/components/household/HouseholdsPage.tsx',
   'src/components/household/OperatorHouseholdStatBlock.tsx',
   'src/components/household/PairingDialog.tsx',

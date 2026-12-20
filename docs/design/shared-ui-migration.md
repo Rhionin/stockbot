@@ -132,7 +132,7 @@ While Mantine was still in the app, a dev-only page rendered each Mantine usage 
 | `settings/SettingsPage`, `restock/SuggestionsPage`, `restock/TargetEditor`, `scanner/ScanDirectionToggle` | Full |
 | `groups/RulePicker`, `Seesaw`, `GroupGoalEditor`, `InboxPage`, `GroupedProductSettings` | Full |
 | `product/NetSizeFields`, `ContributeFields`, `SupplyOverride` | Full |
-| `household/HouseholdSwitcher`, `inventory/GroupSelectBar`, `inventory/ItemRow`, `shopping/ChangeAmountWithSkipConfirm` | Full |
+| `inventory/GroupSelectBar`, `inventory/ItemRow`, `shopping/ChangeAmountWithSkipConfirm` | Full |
 | `shopping/ShoppingListPage` | Its selects and number fields; the rest of the page is still Mantine |
 | `household/storeApp/KrogerAppSetupModal` | Full: both dialogs are the shared `Modal` (full screen at 600px and below), with shared fields, alert, collapse and focus handles |
 | `shell/AppMenu` | Full: shared `Menu`, `Burger` and `Indicator`; the suggestion count is a `rightSection` badge |
