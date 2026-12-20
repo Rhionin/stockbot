@@ -8,6 +8,11 @@
 # Usage: scripts/wait-for-checks.sh <pr-number>
 # Exit: 0 all passed or skipped, 1 a check failed or was cancelled, 2 timed out.
 #
+# Checks from the advisory "Test metrics" workflow (.github/workflows/test-metrics.yml)
+# are always left out, whatever their job names: they never block a merge, so a
+# pending or failed one doesn't hold up or fail the wait. They're matched by the
+# workflow name that `gh pr checks --json workflow` reports.
+#
 # STOCKBOT_CHECKS_INTERVAL  seconds between polls (default 60)
 # STOCKBOT_CHECKS_TIMEOUT   give up after this many seconds (default 5400)
 # STOCKBOT_CHECKS_IGNORE    comma-separated check names to leave out. An agent job
@@ -25,10 +30,11 @@ poll() {
     local out
     # gh exits non-zero while checks are pending or before any are reported;
     # the JSON on stdout is what matters.
-    out=$(gh pr checks "$pr" --json name,bucket,link 2>/dev/null || true)
+    out=$(gh pr checks "$pr" --json name,bucket,link,workflow 2>/dev/null || true)
     if jq -e 'type == "array"' >/dev/null 2>&1 <<<"$out"; then
         jq -c --arg ignore "${STOCKBOT_CHECKS_IGNORE:-}" \
-            '($ignore | split(",") | map(gsub("^ +| +$"; ""))) as $skip | map(select(.name as $n | $skip | index($n) | not))' <<<"$out"
+            '($ignore | split(",") | map(gsub("^ +| +$"; ""))) as $skip
+             | map(select((.workflow // "") != "Test metrics" and (.name as $n | $skip | index($n) | not)))' <<<"$out"
     else
         printf '[]'
     fi
