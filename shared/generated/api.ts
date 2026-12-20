@@ -618,3 +618,43 @@ export interface ShoppingListSendResultRow {
   quantity: number;
   attemptedAt: string;
 }
+
+/** Go: server.CreateScanRequest */
+export interface CreateScanEntryInput {
+  barcode: string;
+  direction?: ScanDirection;
+  unitCount?: number;
+  expiresAt?: string;
+  userId: string;
+}
+
+/** backfill is accepted and ignored; this client omits it. Go: server.BatchCommitRequest */
+export interface BatchCommitInput {
+  scanEntryIds: string[];
+  direction?: ScanDirection;
+  unitCount?: number;
+  expiresAt?: string;
+  commit: boolean;
+  backfill?: boolean;
+}
+
+/** Go: server.StockOutCount */
+export interface StockOutCount {
+  removedCount: number;
+  requestedCount: number;
+}
+
+/** Go: server.BatchCommitResponse */
+export interface BatchCommitResponse {
+  updatedCount: number;
+  committedIds?: string[];
+  failedIds?: string[];
+  failedReasons?: string[];
+  failedCodes?: string[];
+  stockOutCounts?: Record<string, StockOutCount>;
+}
+
+/** Go: server.ScannerModeResponse */
+export interface SetScannerModeResponse {
+  mode: ScanDirection;
+}

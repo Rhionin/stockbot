@@ -101,6 +101,11 @@ func Contract() Config {
 			DeclOf[server.SupplySettingsResponse]("SupplySettings", ""),
 			DeclOf[server.SupplyOverrideResponse]("SupplyOverride", ""),
 			DeclOf[server.ShoppingListSendResultRow]("ShoppingListSendResultRow", "One line of GET /api/shopping-list/send-results, as the server writes it. contract.ts checks its hand-written LastSend against this."),
+			DeclOf[server.CreateScanRequest]("CreateScanEntryInput", ""),
+			DeclOf[server.BatchCommitRequest]("BatchCommitInput", "backfill is accepted and ignored; this client omits it."),
+			DeclOf[server.StockOutCount]("StockOutCount", ""),
+			DeclOf[server.BatchCommitResponse]("BatchCommitResponse", ""),
+			DeclOf[server.ScannerModeResponse]("SetScannerModeResponse", ""),
 		},
 	}
 }

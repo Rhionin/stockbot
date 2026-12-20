@@ -1,51 +1,14 @@
 // Request paths and body shapes shared by the web client and the Expo app.
 // The phone sends HTTP Basic auth instead of the browser session cookie, but
 // both call these same routes.
-import type { LastSendReason, ShoppingListSendResultRow } from './generated/api';
+import type { BatchCommitInput, BatchCommitResponse, CreateScanEntryInput, LastSendReason, SetScannerModeResponse, ShoppingListSendResultRow, StockOutCount } from './generated/api';
+export type { BatchCommitInput, BatchCommitResponse, CreateScanEntryInput, SetScannerModeResponse, StockOutCount };
 import type { InventoryItem, Item, PantryLinkSuggestion, ProductSummary, ProvisionFailedReason, ProvisionReport, ProvisionResultStatus, ProvisionSkipReason, ProvisionUnknownReason, ScanDirection, ScanStatus, ShoppingListEntry, ShoppingListExportResultEntry, TargetConflictMember } from './types';
 
 export interface HouseholdSession {
   required: boolean;
   username: string;
   error: string;
-}
-
-export interface CreateScanEntryInput {
-  barcode: string;
-  direction?: ScanDirection;
-  unitCount?: number;
-  expiresAt?: string;
-  userId: string;
-}
-
-// `backfill` on this body is accepted and ignored. Omitting it is the request
-// this client sends. The response never includes the backfill pair.
-export interface BatchCommitInput {
-  scanEntryIds: string[];
-  direction?: ScanDirection;
-  unitCount?: number;
-  expiresAt?: string;
-  commit: boolean;
-}
-
-export interface StockOutCount {
-  removedCount: number;
-  requestedCount: number;
-}
-
-export interface BatchCommitResponse {
-  updatedCount: number;
-  committedIds?: string[];
-  failedIds?: string[];
-  failedReasons?: string[];
-  failedCodes?: string[];
-  // One entry per committed stock-out, including a full removal. Omitted when
-  // the batch commits no stock-out. Stock-ins and failed cards are absent.
-  stockOutCounts?: Record<string, StockOutCount>;
-}
-
-export interface SetScannerModeResponse {
-  mode: ScanDirection;
 }
 
 // Headless scans and the browser queue both use this household user unless
