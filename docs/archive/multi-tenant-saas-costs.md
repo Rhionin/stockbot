@@ -1,3 +1,5 @@
+Archived 2026-12-20: the AWS cost plan was replaced by the move to Fly.io, superseded by [docs/ops/fly-cutover.md](../ops/fly-cutover.md).
+
 # Stockbot hosted (multi-household): cost arithmetic
 
 Region: **us-west-2 (Oregon)** (CJ, 2026-10-22). All prices accessed **2026-10-22**. Every unit price comes from the AWS Price List bulk API (`https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/<ServiceCode>/current/us-west-2/index.json`; the `pricing.us-east-1` host is the Price List endpoint, not the workload Region). This is the same data the Pricing API `get_pricing` returns. I cross-checked against the public pricing page listed for each one. "PL" below means price-list offer file (service code, publication date).

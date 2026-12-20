@@ -1,7 +1,9 @@
+Archived 2026-12-20: the Expo port plan was withdrawn, superseded by [ADR-004](../design/adr-004-web-led-react-native-migration.md).
+
 # Inventory migration: previous mobile port plan withdrawn
 
 - Status: The I1–I8 Expo replacement sequence is withdrawn as of 2026-12-02.
-- Authority: [ADR-004](adr-004-web-led-react-native-migration.md) and the [web-led readiness plan](android-readiness-plan.md).
+- Authority: [ADR-004](../design/adr-004-web-led-react-native-migration.md) and the [web-led readiness plan](../design/android-readiness-plan.md).
 
 Evolve the current web Inventory rather than porting it into the rejected mobile app. Existing and subsequently accepted web work, including PR #734's detail/list-state work, defines the baseline. Do not freeze the web product to reproduce an older version elsewhere.
 
