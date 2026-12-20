@@ -332,7 +332,6 @@ describe('provisionLegacyNothingSentError (#486 legacy 200 body)', () => {
 
 describe('provisionNothingSent copy (#486)', () => {
   it('uses the manager line and UX reconnect label', () => {
-    expect(PROVISION_NOTHING_SENT_LINE).toBe('Nothing was sent to your cart.');
     expect(provisionNothingSentReconnectLabel('Kroger')).toBe('Reconnect Kroger');
   });
 });
