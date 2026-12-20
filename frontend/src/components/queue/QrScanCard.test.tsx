@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { ScanEntry } from '@stockbot/shared/types';
+import { installFakeBackend } from '../../test/fakeBackend';
 import { QrScanCard } from './QrScanCard';
 
 const entry = (barcode: string): ScanEntry => ({
@@ -26,16 +27,10 @@ describe('QrScanCard', () => {
   it('shows the domain of a URL and offers rescan or dismiss', async () => {
     const onRescan = vi.fn();
     const onChanged = vi.fn();
-    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-      expect(String(input)).toBe('/api/scans/qr-1');
-      expect(init?.method).toBe('PATCH');
-      expect(JSON.parse(String(init?.body))).toEqual({ status: 'cancelled' });
-      return Promise.resolve(new Response(JSON.stringify({ ...entry('https://example.com/groceries/milk'), status: 'cancelled' }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      }));
+    const backend = installFakeBackend().on('PATCH', '/api/scans/qr-1', {
+      ...entry('https://example.com/groceries/milk'),
+      status: 'cancelled',
     });
-    vi.stubGlobal('fetch', fetchMock);
 
     renderCard('https://example.com/groceries/milk', onRescan, onChanged);
 
@@ -49,6 +44,9 @@ describe('QrScanCard', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
     await waitFor(() => expect(onChanged).toHaveBeenCalledOnce());
+    expect(backend.requests.map((r) => [r.method, r.path, r.body])).toEqual([
+      ['PATCH', '/api/scans/qr-1', { status: 'cancelled' }],
+    ]);
   });
 
   it.each([
