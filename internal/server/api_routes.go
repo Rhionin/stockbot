@@ -639,7 +639,6 @@ func wireAccounts(d *apiDeps) {
 	krogerApp := &KrogerAppHandler{
 		DB: d.db, Vault: d.credentialVault, Auth: cfg.accountsSvc,
 		Env: d.envFallback, Site: cfg.site, Kroger: d.krogerAdapter,
-		AfterCredentialSaveTestHook: cfg.krogerAppAfterSaveTestHook,
 	}
 	cfg.gate = &accounts{
 		svc:       cfg.accountsSvc,

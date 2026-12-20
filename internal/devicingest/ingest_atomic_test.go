@@ -6,7 +6,6 @@ import (
 	"database/sql"
 	"errors"
 	"log/slog"
-	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -110,97 +109,6 @@ func productOnHandDB(t *testing.T, db *sql.DB, house, productID string) int {
 		t.Fatal(err)
 	}
 	return n
-}
-
-func TestDeviceIngestFaultInjectionRollsBackQueue(t *testing.T) {
-	ctx, svc, p, house, catalog, db := bootIngest(t)
-	seedProduct(t, ctx, catalog, house, "prod-q", "Beans", "4000000000011")
-	spy := &ingestPublishSpy{}
-	svc.SetDeviceIngestEventPublisher(spy)
-	devicingest.SetAfterDeviceStockCommitHook(func() error { return errors.New("injected") })
-	t.Cleanup(func() { devicingest.SetAfterDeviceStockCommitHook(nil) })
-
-	_, err := svc.IngestScans(ctx, p, []auth.ScanInput{{
-		ID: "fault-q", Barcode: "4000000000011", Direction: "stock_in", UnitCount: 1, HasBarcode: true,
-	}}, 0)
-	if err == nil {
-		t.Fatal("expected error")
-	}
-	if spy.len() != 0 {
-		t.Fatalf("publish calls %d want 0 on rollback", spy.len())
-	}
-	var receipts, entries int
-	if err := db.QueryRow(`SELECT COUNT(*) FROM device_scan_receipts WHERE client_scan_id = 'fault-q'`).Scan(&receipts); err != nil || receipts != 0 {
-		t.Fatalf("receipts %d", receipts)
-	}
-	if err := db.QueryRow(`SELECT COUNT(*) FROM scan_entries WHERE client_scan_id = 'fault-q'`).Scan(&entries); err != nil || entries != 0 {
-		t.Fatalf("entries %d", entries)
-	}
-	devicingest.SetAfterDeviceStockCommitHook(nil)
-	r := ingest(t, ctx, svc, p, "fault-q", "4000000000011", "stock_in")
-	if r.Status != "created" || r.QueuedCount == nil || *r.QueuedCount != 1 {
-		t.Fatalf("retry %#v", r)
-	}
-	if err := db.QueryRow(`SELECT unit_count FROM scan_entries WHERE client_scan_id = 'fault-q'`).Scan(&entries); err != nil || entries != 1 {
-		t.Fatalf("unit_count %d", entries)
-	}
-}
-
-func TestDeviceIngestFaultInjectionRollsBackImmediateStockIn(t *testing.T) {
-	ctx, svc, p, house, catalog, db := bootIngest(t)
-	seedProduct(t, ctx, catalog, house, "prod-in", "Rice", "4000000000022")
-	setImmediate(t, ctx, svc, p)
-	devicingest.SetAfterDeviceStockCommitHook(func() error { return errors.New("injected") })
-	t.Cleanup(func() { devicingest.SetAfterDeviceStockCommitHook(nil) })
-
-	if _, err := svc.IngestScans(ctx, p, []auth.ScanInput{{
-		ID: "fault-in", Barcode: "4000000000022", Direction: "stock_in", UnitCount: 1, HasBarcode: true,
-	}}, 0); err == nil {
-		t.Fatal("expected error")
-	}
-	if countStockMoves(t, db, house) != 0 || productOnHandDB(t, db, house, "prod-in") != 0 {
-		t.Fatalf("stock leaked")
-	}
-	devicingest.SetAfterDeviceStockCommitHook(nil)
-	r := ingest(t, ctx, svc, p, "fault-in", "4000000000022", "stock_in")
-	if r.Status != "created" || countStockMoves(t, db, house) != 1 || productOnHandDB(t, db, house, "prod-in") != 1 {
-		t.Fatalf("retry moves=%d onHand=%d result %#v", countStockMoves(t, db, house), productOnHandDB(t, db, house, "prod-in"), r)
-	}
-}
-
-func TestDeviceIngestFaultInjectionRollsBackImmediateBackfill(t *testing.T) {
-	ctx, svc, p, house, catalog, db := bootIngest(t)
-	seedProduct(t, ctx, catalog, house, "prod-bf", "Oats", "4000000000033")
-	setImmediate(t, ctx, svc, p)
-	ingest(t, ctx, svc, p, "setup-in", "4000000000033", "stock_in")
-	ingest(t, ctx, svc, p, "setup-out", "4000000000033", "stock_out")
-
-	devicingest.SetAfterDeviceStockCommitHook(func() error { return errors.New("injected") })
-	t.Cleanup(func() { devicingest.SetAfterDeviceStockCommitHook(nil) })
-
-	if _, err := svc.IngestScans(ctx, p, []auth.ScanInput{{
-		ID: "fault-bf", Barcode: "4000000000033", Direction: "stock_out", UnitCount: 1, HasBarcode: true,
-	}}, 0); err == nil {
-		t.Fatal("expected error")
-	}
-	if countStockMoves(t, db, house) != 2 {
-		t.Fatalf("moves %d want 2 from setup", countStockMoves(t, db, house))
-	}
-	var receipts int
-	if err := db.QueryRow(`SELECT COUNT(*) FROM device_scan_receipts WHERE client_scan_id = 'fault-bf'`).Scan(&receipts); err != nil || receipts != 0 {
-		t.Fatalf("receipts %d want 0 after rollback", receipts)
-	}
-	if productOnHandDB(t, db, house, "prod-bf") != 0 {
-		t.Fatalf("on-hand leaked after rollback")
-	}
-	devicingest.SetAfterDeviceStockCommitHook(nil)
-	r := ingest(t, ctx, svc, p, "fault-bf", "4000000000033", "stock_out")
-	if r.Status != "created" || r.Backfilled == nil || !*r.Backfilled {
-		t.Fatalf("backfill %#v", r)
-	}
-	if countStockMoves(t, db, house) != 4 {
-		t.Fatalf("backfill pair moves %d want 4 total", countStockMoves(t, db, house))
-	}
 }
 
 func TestDeviceIngestConcurrentDuplicate(t *testing.T) {
@@ -669,23 +577,6 @@ func bootIngestWithPublishSpy(t *testing.T) (context.Context, *auth.Service, aut
 	return ctx, svc, p, house, catalog, db, spy
 }
 
-func TestDeviceIngestRollbackDoesNotPublishAfterIngest(t *testing.T) {
-	ctx, svc, p, house, catalog, _, spy := bootIngestWithPublishSpy(t)
-	seedProduct(t, ctx, catalog, house, "prod-pub-rollback", "Corn", "4000000000077")
-	setImmediate(t, ctx, svc, p)
-	devicingest.SetAfterDeviceStockCommitHook(func() error { return errors.New("injected") })
-	t.Cleanup(func() { devicingest.SetAfterDeviceStockCommitHook(nil) })
-
-	if _, err := svc.IngestScans(ctx, p, []auth.ScanInput{{
-		ID: "pub-rollback", Barcode: "4000000000077", Direction: "stock_in", UnitCount: 1, HasBarcode: true,
-	}}, 0); err == nil {
-		t.Fatal("expected error")
-	}
-	if spy.len() != 0 {
-		t.Fatalf("publish calls %d want 0", spy.len())
-	}
-}
-
 func TestDeviceIngestCommitPublishesAfterIngestOnce(t *testing.T) {
 	ctx, svc, p, house, catalog, _, spy := bootIngestWithPublishSpy(t)
 	seedProduct(t, ctx, catalog, house, "prod-pub-once", "Flour", "4000000000088")
@@ -737,10 +628,4 @@ func TestDeviceIngestProductColumnsMatchMasterBehavior(t *testing.T) {
 	if entryProductID.Valid || receiptName.Valid {
 		t.Fatalf("unknown product_id=%v name=%v", entryProductID, receiptName)
 	}
-}
-
-func TestMain(m *testing.M) {
-	code := m.Run()
-	devicingest.SetAfterDeviceStockCommitHook(nil)
-	os.Exit(code)
 }

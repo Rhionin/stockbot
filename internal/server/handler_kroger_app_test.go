@@ -474,14 +474,7 @@ func TestKrogerAppPutTestAppKeysStatusTableDoesNotSave(t *testing.T) {
 }
 
 func TestKrogerAppSaveAppReplaceRollsBackOnFailure(t *testing.T) {
-	saveHookCalls := 0
-	caller, db, primary, _ := setupKrogerAppOperator(t, withKrogerAppAfterSaveTestHook(func() error {
-		saveHookCalls++
-		if saveHookCalls > 1 {
-			return errors.New("injected post-save failure")
-		}
-		return nil
-	}))
+	caller, db, primary, _ := setupKrogerAppOperator(t)
 	caller.house = primary
 	savePath := "/api/households/" + primary + "/kroger-app"
 	saveBody := map[string]string{
@@ -495,6 +488,11 @@ func TestKrogerAppSaveAppReplaceRollsBackOnFailure(t *testing.T) {
 	if _, err := db.Exec(`
 		INSERT INTO provider_connections (id, user_id, household_id, provider_id, state, updated_at)
 		VALUES ('conn-replace', 'user-1', ?, 'kroger', 'connected', ?)`, primary, when); err != nil {
+		t.Fatal(err)
+	}
+	// The reauth UPDATE fails after the new credentials are written in the same transaction.
+	if _, err := db.Exec(`CREATE TRIGGER block_connection_reauth BEFORE UPDATE ON provider_connections
+		BEGIN SELECT RAISE(ABORT, 'connection update blocked'); END`); err != nil {
 		t.Fatal(err)
 	}
 	replaceBody := map[string]string{
@@ -531,9 +529,6 @@ func TestKrogerAppSaveAppReplaceRollsBackOnFailure(t *testing.T) {
 	}
 	if replace.Code != http.StatusInternalServerError {
 		t.Fatalf("replace %d %s", replace.Code, replace.Body.String())
-	}
-	if saveHookCalls != 2 {
-		t.Fatalf("save hook calls = %d, want 2 (initial save + failed replace)", saveHookCalls)
 	}
 
 	// Handler uses a request-scoped timeout; the goroutine must finish promptly after

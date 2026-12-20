@@ -25,8 +25,6 @@ type KrogerAppHandler struct {
 	Env    ProviderEnv
 	Site   app.RuntimeConfig
 	Kroger *kroger.Adapter
-	// AfterCredentialSaveTestHook runs after Vault.SaveTx inside saveApp; tests only.
-	AfterCredentialSaveTestHook func() error
 }
 
 type krogerHouseholdParams struct {
@@ -380,11 +378,6 @@ func (h *KrogerAppHandler) saveApp(ctx context.Context, scope tenant.Scope, acto
 		ProductAccess: productAccess, ProductAccessAt: now,
 	}); err != nil {
 		return InternalError(err)
-	}
-	if h.AfterCredentialSaveTestHook != nil {
-		if err := h.AfterCredentialSaveTestHook(); err != nil {
-			return InternalError(err)
-		}
 	}
 	if !hadApp || oldClientID == clientID {
 		if err := tx.Commit(); err != nil {
