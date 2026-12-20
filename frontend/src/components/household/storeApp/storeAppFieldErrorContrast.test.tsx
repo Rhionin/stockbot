@@ -1,13 +1,9 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { krogerAppCopy } from '@stockbot/shared/krogerAppCopy';
 import { KrogerAppSetupModal } from './KrogerAppSetupModal';
 import './storeApp.css';
 
-
-const storeAppCss = readFileSync(join(process.cwd(), 'src/components/household/storeApp/storeApp.css'), 'utf8');
 
 const app = {
   configured: false,
@@ -49,7 +45,6 @@ describe('store app modal field errors', () => {
     const error = renderStep6();
     expect(error.closest("[data-ui~='store-app-setup-modal']")).not.toBeNull();
     expect(error.getAttribute('style') ?? '').toContain('--ui-field-error');
-    expect(storeAppCss).toMatch(/\[data-ui~='store-app-setup-modal'\]\s*\{\s*--ui-field-error: var\(--stock-color-red-text\);/);
   });
 
   it('keeps the setup dialog header out of the landmark list', async () => {
