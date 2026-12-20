@@ -11,6 +11,7 @@ import (
 
 	"github.com/Rhionin/stockbot/internal/app"
 	"github.com/Rhionin/stockbot/internal/auth"
+	"github.com/Rhionin/stockbot/internal/config"
 	"github.com/Rhionin/stockbot/internal/export"
 )
 
@@ -42,9 +43,9 @@ func runSetupCode(args []string) error {
 		}
 		return fmt.Errorf("unknown argument %q", arg)
 	}
-	dbPath := envOrDefault("DB_PATH", "pantry.db")
-	setupDir := envOrDefault("SETUP_DIR", "/run/setup")
-	sqlDB, readDB, err := app.OpenPantry(dbPath)
+	cfg := config.FromProcess()
+	dbPath, setupDir := cfg.DBPath, cfg.SetupDir
+	sqlDB, readDB, err := app.OpenPantryN(dbPath, cfg.ReadConns)
 	if err != nil {
 		return err
 	}
@@ -85,7 +86,8 @@ func runExport(args []string) error {
 	if household == "" || out == "" {
 		return fmt.Errorf("usage: stockbot-server admin export --household <id> --out <path>")
 	}
-	sqlDB, readDB, err := app.OpenPantry(envOrDefault("DB_PATH", "pantry.db"))
+	cfg := config.FromProcess()
+	sqlDB, readDB, err := app.OpenPantryN(cfg.DBPath, cfg.ReadConns)
 	if err != nil {
 		return err
 	}
@@ -104,7 +106,7 @@ func runExport(args []string) error {
 	if err := os.WriteFile(out, bundle.Zip, 0o600); err != nil {
 		return err
 	}
-	directory := auth.NewService(sqlDB, envOrDefault("SETUP_DIR", "/run/setup"))
+	directory := auth.NewService(sqlDB, cfg.SetupDir)
 	return directory.RecordExport(context.Background(), "admin", "cli", household)
 }
 
@@ -112,7 +114,8 @@ func runPurge(args []string) error {
 	if len(args) != 0 {
 		return fmt.Errorf("usage: stockbot-server admin purge")
 	}
-	sqlDB, readDB, err := app.OpenPantry(envOrDefault("DB_PATH", "pantry.db"))
+	cfg := config.FromProcess()
+	sqlDB, readDB, err := app.OpenPantryN(cfg.DBPath, cfg.ReadConns)
 	if err != nil {
 		return err
 	}
@@ -121,7 +124,7 @@ func runPurge(args []string) error {
 	if err := app.RunMigrations(sqlDB); err != nil {
 		return err
 	}
-	directory := auth.NewService(sqlDB, envOrDefault("SETUP_DIR", "/run/setup"))
+	directory := auth.NewService(sqlDB, cfg.SetupDir)
 	result, err := directory.PurgeDue(context.Background())
 	if err != nil {
 		return err
