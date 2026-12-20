@@ -3,7 +3,6 @@ package app
 import (
 	"database/sql"
 	"fmt"
-	"os"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -112,6 +111,12 @@ func queryValue(dsn, key string) string {
 // and a reader does not block that writer. Several readers (PANTRY_READ_CONNS, default 4) run while the
 // writer is busy. The read pool is query-only and keeps a deferred lock.
 func OpenPantry(path string) (writer, reader *sql.DB, err error) {
+	return OpenPantryN(path, DefaultReadConns)
+}
+
+// OpenPantryN is OpenPantry with a chosen reader pool size, as PANTRY_READ_CONNS
+// sets it for the server.
+func OpenPantryN(path string, readConns int) (writer, reader *sql.DB, err error) {
 	if path == "" || path == ":memory:" || strings.Contains(path, "?") || strings.Contains(path, "\x00") {
 		return nil, nil, fmt.Errorf("the pantry needs a file path")
 	}
@@ -120,7 +125,7 @@ func OpenPantry(path string) (writer, reader *sql.DB, err error) {
 		return nil, nil, err
 	}
 	writer.SetMaxOpenConns(1)
-	reader, err = OpenSQLiteReaderN(path, ReadConns(os.Getenv("PANTRY_READ_CONNS")))
+	reader, err = OpenSQLiteReaderN(path, readConns)
 	if err != nil {
 		writer.Close()
 		return nil, nil, err
