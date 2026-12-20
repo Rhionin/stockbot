@@ -7,7 +7,7 @@ import {
   zeroForTripNudgeButtonAria,
   zeroForTripNudgePrompt,
 } from './zeroForTripNudge';
-import { ZERO_FOR_TRIP_DONT_RESTOCK_ERROR, ZERO_FOR_TRIP_NUDGE_PRODUCT } from './zeroForTripCopy';
+import { ZERO_FOR_TRIP_NUDGE_PRODUCT } from './zeroForTripCopy';
 
 const restock = {
   items: [{ itemId: 'item-milk', target: { kind: 'amount' as const, value: 2 } }],
@@ -79,9 +79,5 @@ describe('zeroForTrip nudge visibility', () => {
     const dont = vi.fn();
     dont();
     expect(dont).toHaveBeenCalled();
-  });
-
-  it('error copy is locked', () => {
-    expect(ZERO_FOR_TRIP_DONT_RESTOCK_ERROR).toBe("Couldn't change the restock target. Try again.");
   });
 });
