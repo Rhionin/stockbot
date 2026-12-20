@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -17,6 +16,7 @@ import (
 	"github.com/Rhionin/stockbot/internal/auth"
 	"github.com/Rhionin/stockbot/internal/cart"
 	"github.com/Rhionin/stockbot/internal/cart/kroger"
+	"github.com/Rhionin/stockbot/internal/config"
 	"github.com/Rhionin/stockbot/internal/events"
 	"github.com/Rhionin/stockbot/internal/group"
 	"github.com/Rhionin/stockbot/internal/product"
@@ -28,51 +28,6 @@ import (
 	"github.com/Rhionin/stockbot/internal/tenant"
 )
 
-// defaultProductCacheTTL is used when PRODUCT_CACHE_TTL is unset, empty, or
-// unparseable.
-const defaultProductCacheTTL = 30 * 24 * time.Hour
-
-// defaultMissTTL is used when PRODUCT_MISS_TTL is unset, empty, or unparseable.
-const defaultMissTTL = 7 * 24 * time.Hour
-
-// productCacheTTL reads PRODUCT_CACHE_TTL and returns the TTL a product
-// cache row uses before Refresher.ScheduleRefresh considers it stale. An
-// unparseable value is logged and defaulted rather than failing startup. A
-// value that does parse is used as given even if non-positive: 0s is a
-// legitimate "always revalidate" debugging setting, and the Refresher's
-// single-flight guard keeps it from stampeding upstream.
-func productCacheTTL() time.Duration {
-	raw := os.Getenv("PRODUCT_CACHE_TTL")
-	if raw == "" {
-		return defaultProductCacheTTL
-	}
-	ttl, err := time.ParseDuration(raw)
-	if err != nil {
-		log.Printf("invalid PRODUCT_CACHE_TTL %q, using default of %s", raw, defaultProductCacheTTL)
-		return defaultProductCacheTTL
-	}
-	return ttl
-}
-
-// productMissTTL reads PRODUCT_MISS_TTL and returns the age at which a
-// confirmed-miss record expires and the barcode becomes eligible for another
-// fan-out. Shaped exactly like productCacheTTL: an unparseable value is logged
-// and defaulted rather than failing startup, and a value that parses is used as
-// given even if non-positive, since 0s is a legitimate "never cache a miss"
-// debugging setting.
-func productMissTTL() time.Duration {
-	raw := os.Getenv("PRODUCT_MISS_TTL")
-	if raw == "" {
-		return defaultMissTTL
-	}
-	ttl, err := time.ParseDuration(raw)
-	if err != nil {
-		log.Printf("invalid PRODUCT_MISS_TTL %q, using default of %s", raw, defaultMissTTL)
-		return defaultMissTTL
-	}
-	return ttl
-}
-
 // loadCartRegistry reads Kroger's environment and any credentials saved from
 // the Pantry UI. A saved row overrides the environment until it is cleared.
 // Missing credentials register Kroger as not configured so the shopping list
@@ -81,10 +36,9 @@ func loadCartRegistry(db *sql.DB) (*cart.Registry, *cart.Ledger, server.Provider
 	registry := cart.NewRegistry()
 	ledger := cart.NewLedger(db)
 
-	disabled := strings.TrimSpace(os.Getenv("DISABLE_KROGER")) == "true"
-	clientID := strings.TrimSpace(os.Getenv("KROGER_CLIENT_ID"))
-	clientSecret := strings.TrimSpace(os.Getenv("KROGER_CLIENT_SECRET"))
-	redirectURI := strings.TrimSpace(os.Getenv("KROGER_REDIRECT_URI"))
+	cfg := config.FromProcess().Kroger
+	disabled := cfg.Disabled
+	clientID, clientSecret, redirectURI := cfg.ClientID, cfg.ClientSecret, cfg.RedirectURI
 	if disabled {
 		log.Println("Kroger provider disabled via DISABLE_KROGER")
 	}
@@ -95,15 +49,9 @@ func loadCartRegistry(db *sql.DB) (*cart.Registry, *cart.Ledger, server.Provider
 		ClientSecret: clientSecret,
 		RedirectURI:  redirectURI,
 		Disabled:     disabled,
+		Modality:     cfg.Modality,
 	}
-	modality := strings.ToUpper(strings.TrimSpace(os.Getenv("KROGER_MODALITY")))
-	if modality == "" {
-		modality = "PICKUP"
-	} else if modality != "PICKUP" && modality != "DELIVERY" {
-		log.Printf("invalid KROGER_MODALITY %q, using default PICKUP", modality)
-		modality = "PICKUP"
-	}
-	envCreds.Modality = modality
+	modality := cfg.Modality
 
 	var adapter *kroger.Adapter
 	if configured {
@@ -120,7 +68,7 @@ func loadCartRegistry(db *sql.DB) (*cart.Registry, *cart.Ledger, server.Provider
 	}
 
 	opts := []cart.RegisterOption{
-		cart.WithBatchSize(krogerBatchSize()),
+		cart.WithBatchSize(cfg.BatchSize),
 	}
 	if err := registry.Register(adapter, opts...); err != nil {
 		log.Printf("failed to register Kroger: %v", err)
@@ -131,19 +79,6 @@ func loadCartRegistry(db *sql.DB) (*cart.Registry, *cart.Ledger, server.Provider
 		log.Println("Kroger deploy-time app credentials loaded for cutover seeding only")
 	}
 	return registry, ledger, envCreds
-}
-
-func krogerBatchSize() int {
-	raw := strings.TrimSpace(os.Getenv("KROGER_BATCH_SIZE"))
-	if raw == "" {
-		return 50
-	}
-	n, err := strconv.Atoi(raw)
-	if err != nil || n < 1 || n > 999 {
-		log.Printf("invalid KROGER_BATCH_SIZE %q, using default 50", raw)
-		return 50
-	}
-	return n
 }
 
 func main() {
@@ -170,8 +105,11 @@ func main() {
 // closed. Errors name the startup step so the process log stays the same
 // when main exits.
 func start(stop <-chan struct{}) error {
-	dbPath := envOrDefault("DB_PATH", "pantry.db")
-	site, err := app.LoadRuntimeConfig(os.Getenv)
+	cfg := config.FromProcess()
+	for _, note := range cfg.Warnings {
+		log.Print(note)
+	}
+	site, err := app.LoadRuntimeConfig(cfg.Getenv)
 	if err != nil {
 		return fmt.Errorf("config: %w", err)
 	}
@@ -181,7 +119,7 @@ func start(stop <-chan struct{}) error {
 		log.Printf("site: %s at %s", site.AppName, site.AppBaseURL)
 	}
 
-	sqlDB, readDB, err := app.OpenPantry(dbPath)
+	sqlDB, readDB, err := app.OpenPantryN(cfg.DBPath, cfg.ReadConns)
 	if err != nil {
 		return fmt.Errorf("open database: %w", err)
 	}
@@ -206,10 +144,10 @@ func start(stop <-chan struct{}) error {
 	}
 	log.Println("migrations applied")
 	cutoverEnv := app.KrogerCutoverEnv{
-		ClientID:     strings.TrimSpace(os.Getenv("KROGER_CLIENT_ID")),
-		ClientSecret: strings.TrimSpace(os.Getenv("KROGER_CLIENT_SECRET")),
-		RedirectURI:  strings.TrimSpace(os.Getenv("KROGER_REDIRECT_URI")),
-		Modality:     strings.TrimSpace(os.Getenv("KROGER_MODALITY")),
+		ClientID:     cfg.Kroger.ClientID,
+		ClientSecret: cfg.Kroger.ClientSecret,
+		RedirectURI:  cfg.Kroger.RedirectURI,
+		Modality:     cfg.Kroger.ModalityRaw,
 	}
 	if cutoverEnv.RedirectURI == "" && site.AppBaseURL != "" {
 		cutoverEnv.RedirectURI = site.AbsoluteURL("/api/providers/kroger/callback")
@@ -220,15 +158,14 @@ func start(stop <-chan struct{}) error {
 	if err := app.RunKrogerLegacyConnectionCleanup(context.Background(), sqlDB); err != nil {
 		return fmt.Errorf("kroger legacy connection cleanup: %w", err)
 	}
-	setupDir := envOrDefault("SETUP_DIR", "/run/setup")
-	directory := auth.NewService(sqlDB, setupDir)
+	directory := auth.NewService(sqlDB, cfg.SetupDir)
 	if err := directory.Boot(context.Background()); err != nil {
 		log.Printf("setup code: %s", err.Error())
 	}
 	if _, err := product.BackfillNetSizes(context.Background(), sqlDB); err != nil {
 		return fmt.Errorf("backfill product sizes: %w", err)
 	}
-	if err := auth.RejectRetiredHeadlessUser(context.Background(), sqlDB, os.Getenv(retiredScannerSetting())); err != nil {
+	if err := auth.RejectRetiredHeadlessUser(context.Background(), sqlDB, cfg.RetiredScannerUserID); err != nil {
 		return fmt.Errorf("scan listener: %w", err)
 	}
 	primary, err := auth.PrimaryScope(context.Background(), sqlDB)
@@ -243,7 +180,7 @@ func start(stop <-chan struct{}) error {
 	}
 
 	catalog := product.NewCatalog(sqlDB)
-	externalLookupEnabled := os.Getenv("DISABLE_EXTERNAL_PRODUCT_LOOKUP") != "true"
+	externalLookupEnabled := !cfg.ExternalLookupDisabled
 	var upstream product.UpstreamDatabases = product.NewExternalLookup(product.DefaultProductOpenerClients())
 	if !externalLookupEnabled {
 		upstream = disabledExternalLookup{}
@@ -252,7 +189,7 @@ func start(stop <-chan struct{}) error {
 	refresher := &product.Refresher{
 		Catalog:               catalog,
 		Upstream:              upstream,
-		TTL:                   productCacheTTL(),
+		TTL:                   cfg.ProductCacheTTL,
 		ExternalLookupEnabled: externalLookupEnabled,
 		Tags:                  restockTargets,
 	}
@@ -260,7 +197,7 @@ func start(stop <-chan struct{}) error {
 		Catalog:   catalog,
 		Upstream:  upstream,
 		Refresher: refresher,
-		MissTTL:   productMissTTL(),
+		MissTTL:   cfg.ProductMissTTL,
 		Tags:      restockTargets,
 	}
 
@@ -271,9 +208,6 @@ func start(stop <-chan struct{}) error {
 
 	// Load cart registry and register Kroger adapter if configured.
 	registry, ledger, providerEnv := loadCartRegistry(sqlDB)
-
-	stockInBarcode := envOrDefault("STOCK_IN_CONTROL_BARCODE", "STOCK_IN")
-	stockOutBarcode := envOrDefault("STOCK_OUT_CONTROL_BARCODE", "STOCK_OUT")
 
 	listener, listenerOK := loadScanListenerConfigWithSource()
 	if listenerOK {
@@ -303,14 +237,14 @@ func start(stop <-chan struct{}) error {
 
 	// Sharing stays local until an account is configured. The in-app switch
 	// still defaults off, so credentials alone never send a product.
-	contributor := product.NewContributorFromEnv(os.Getenv)
+	contributor := product.NewContributorFromEnv(cfg.Getenv)
 	if contributor.Configured() {
 		log.Println("product contribution: signed in to Product Opener; products are sent only when someone opts in")
 	} else {
 		log.Println("product contribution: not signed in; opted-in products stay in this pantry")
 	}
 
-	sentrySettings := server.LoadSentrySettings(os.Getenv)
+	sentrySettings := server.LoadSentrySettings(cfg.Getenv)
 	if err := server.InitSentry(sentrySettings); err != nil || sentrySettings.DSN == "" {
 		log.Print("sentry: error reporting is off")
 	} else {
@@ -319,7 +253,7 @@ func start(stop <-chan struct{}) error {
 
 	pushCfg := loadPushConfig()
 	pushCfg.AppName = site.AppName
-	hosting := server.HostingFromEnv(os.Getenv)
+	hosting := server.HostingFromEnv(cfg.Getenv)
 	opts := []server.Option{
 		server.WithHosting(hosting),
 		server.WithBroadcaster(broadcaster),
@@ -327,24 +261,24 @@ func start(stop <-chan struct{}) error {
 		server.WithSentryBrowser(sentrySettings.BrowserConfig()),
 		server.WithStreamShutdown(streams),
 		server.WithScannerConfig(server.ScannerConfig{
-			StockInBarcode:  stockInBarcode,
-			StockOutBarcode: stockOutBarcode,
+			StockInBarcode:  cfg.StockInBarcode,
+			StockOutBarcode: cfg.StockOutBarcode,
 		}),
 		server.WithCartRegistry(registry, ledger),
 		server.WithProviderEnv(providerEnv),
-		server.WithRetailerDeals(os.Getenv("PANTRY_RETAILER_API_KEY"), os.Getenv("PANTRY_RETAILER_API_URL")),
+		server.WithRetailerDeals(cfg.RetailerAPIKey, cfg.RetailerAPIURL),
 		server.WithContributor(contributor),
 		server.WithScannerMode(scannerMode),
-		server.WithDeployHook(os.Getenv("DEPLOY_HOOK_SECRET"), os.Getenv("DEPLOY_TRIGGER_PATH")),
-		server.WithSyncToken(os.Getenv("PANTRY_SYNC_TOKEN")),
+		server.WithDeployHook(cfg.DeployHookSecret, cfg.DeployTriggerPath),
+		server.WithSyncToken(cfg.SyncToken),
 		server.WithPush(pushCfg),
 	}
-	if strings.TrimSpace(os.Getenv("DEPLOY_HOOK_SECRET")) == "" {
+	if strings.TrimSpace(cfg.DeployHookSecret) == "" {
 		log.Println("deploy hook: DEPLOY_HOOK_SECRET is empty; signed deploys are disabled")
 	} else {
 		log.Println("deploy hook: signature check enabled")
 	}
-	if strings.TrimSpace(os.Getenv("PANTRY_SYNC_TOKEN")) == "" {
+	if strings.TrimSpace(cfg.SyncToken) == "" {
 		log.Println("grocy sync: PANTRY_SYNC_TOKEN is empty; the sync snapshot is off")
 	} else {
 		log.Println("grocy sync: read-only snapshot is enabled")
@@ -415,11 +349,12 @@ func runHTTPServer(srv *http.Server, serveErr <-chan error, stop <-chan struct{}
 // Missing or unusable keys leave background alerts off. An open tab still
 // notifies itself.
 func loadPushConfig() push.Config {
-	cfg := push.ConfigFromEnv(os.Getenv)
+	env := config.FromProcess()
+	cfg := push.ConfigFromEnv(env.Getenv)
 	switch {
 	case cfg.Configured():
 		log.Println("scan alerts: web push is on")
-	case strings.TrimSpace(os.Getenv("VAPID_PUBLIC_KEY")) != "" || strings.TrimSpace(os.Getenv("VAPID_PRIVATE_KEY")) != "":
+	case env.VAPIDPublicKey != "" || env.VAPIDPrivateKey != "":
 		log.Println("scan alerts: VAPID keys are set but not usable; background alerts are off")
 	default:
 		log.Println("scan alerts: web push is off until VAPID keys are set")
@@ -427,7 +362,7 @@ func loadPushConfig() push.Config {
 	switch {
 	case cfg.FCM != nil:
 		log.Println("scan alerts: Android app push (FCM) is on")
-	case strings.TrimSpace(os.Getenv("FCM_SERVICE_ACCOUNT_B64")) != "":
+	case env.FCMServiceKey != "":
 		log.Println("scan alerts: FCM_SERVICE_ACCOUNT_B64 is set but not usable; Android app alerts are off")
 	default:
 		log.Println("scan alerts: Android app push (FCM) is off until FCM_SERVICE_ACCOUNT_B64 is set")
@@ -445,24 +380,10 @@ func (disabledExternalLookup) LookupIn(context.Context, product.ExternalSource, 
 	return nil, product.ErrProductNotFound
 }
 
-// retiredScannerSetting is the environment variable that used to name the
-// only account. Startup rejects any value other than the primary household's
-// recorded legacy id.
-func retiredScannerSetting() string {
-	return "HEADLESS_" + "USER_ID"
-}
-
-func envOrDefault(key, defaultVal string) string {
-	if v := os.Getenv(key); v != "" {
-		return v
-	}
-	return defaultVal
-}
-
 // loadScanListenerConfig is deprecated; use loadScanListenerConfigWithSource.
 func loadScanListenerConfig() (*scanlistener.ScanListener, bool) {
-	stockIn := envOrDefault("STOCK_IN_CONTROL_BARCODE", "STOCK_IN")
-	stockOut := envOrDefault("STOCK_OUT_CONTROL_BARCODE", "STOCK_OUT")
+	env := config.FromProcess()
+	stockIn, stockOut := env.StockInBarcode, env.StockOutBarcode
 	if stockIn == stockOut {
 		log.Printf("scan listener: STOCK_IN_CONTROL_BARCODE and STOCK_OUT_CONTROL_BARCODE must differ, not starting scan listener")
 		return nil, false
@@ -481,7 +402,7 @@ func loadScanListenerConfig() (*scanlistener.ScanListener, bool) {
 // identical, when the source is unrecognized, or when SCAN_INPUT has an
 // invalid value. Default source is "device"; default device path is "/dev/input/pantry-scanner".
 func loadScanListenerConfigWithSource() (*scanlistener.ScanListener, bool) {
-	source, ok := scanlistener.ParseSource(envOrDefault("SCAN_INPUT", ""))
+	source, ok := scanlistener.ParseSource(config.FromProcess().ScanInput)
 	if !ok {
 		log.Printf("scan listener: invalid SCAN_INPUT value, defaulting to device")
 	}
@@ -489,8 +410,8 @@ func loadScanListenerConfigWithSource() (*scanlistener.ScanListener, bool) {
 		log.Printf("scan listener: reading scans from standard input (SCAN_INPUT=stdin)")
 	}
 
-	stockIn := envOrDefault("STOCK_IN_CONTROL_BARCODE", "STOCK_IN")
-	stockOut := envOrDefault("STOCK_OUT_CONTROL_BARCODE", "STOCK_OUT")
+	env := config.FromProcess()
+	stockIn, stockOut := env.StockInBarcode, env.StockOutBarcode
 	if stockIn == stockOut {
 		log.Printf("scan listener: STOCK_IN_CONTROL_BARCODE and STOCK_OUT_CONTROL_BARCODE must differ, not starting scan listener")
 		return nil, false
@@ -500,7 +421,7 @@ func loadScanListenerConfigWithSource() (*scanlistener.ScanListener, bool) {
 	listener.Source = source
 	listener.StockInBarcode = stockIn
 	listener.StockOutBarcode = stockOut
-	listener.DevicePath = envOrDefault("SCANNER_DEVICE", "/dev/input/pantry-scanner")
+	listener.DevicePath = env.ScannerDevice
 
 	log.Printf("scan listener: configured with source=%s device=%s", source, listener.DevicePath)
 

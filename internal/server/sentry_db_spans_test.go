@@ -35,8 +35,7 @@ func tracedPantry(t *testing.T, readConns int, opts ...Option) (http.Handler, *r
 	path := filepath.Join(t.TempDir(), "pantry.db")
 	seed := openMigratedDB(t, path)
 	seed.Close()
-	t.Setenv("PANTRY_READ_CONNS", fmt.Sprint(readConns))
-	writer, reader, err := app.OpenPantry(path)
+	writer, reader, err := app.OpenPantryN(path, readConns)
 	if err != nil {
 		t.Fatal(err)
 	}
