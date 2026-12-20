@@ -3,12 +3,13 @@ import { ToastHost, cleanToasts } from '@stockbot/ui/primitives';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { lookup } from '@stockbot/shared/indexed';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { SERVER_ERROR_FALLBACK } from '@stockbot/shared/contract';
+import { BATCH_COMMIT_PATH, SCANS_PATH, SERVER_ERROR_FALLBACK } from '@stockbot/shared/contract';
 import { showUndo } from '../restock/undo';
 import { ScanQueuePage } from './ScanQueuePage';
 import { formatExpiryDate } from './queueUtils';
 import type { ItemInstanceWithStatus, ScanEntry } from '@stockbot/shared/types';
 import { openLinkOptions } from './openLinkOptions';
+import { contractFixture, installFakeBackend } from '../../test/fakeBackend';
 
 class FakeEventSource {
   static instances: FakeEventSource[] = [];
@@ -142,7 +143,7 @@ const inventory = [
 ];
 
 const householdFor = (row: { household?: unknown; wiped?: boolean; cards?: ScanEntry[] }) => {
-  const listed = Array.isArray(row.household) ? row.household : inventory;
+  const listed: unknown[] = Array.isArray(row.household) ? (row.household as unknown[]) : inventory;
   if (row.wiped) return listed;
   const rows = [...listed] as ReturnType<typeof householdItem>[];
   const seen = new Set(rows.map((item) => item.item.productId));
@@ -882,41 +883,16 @@ const cases: OutcomeCase[] = [
   },
 ];
 
-// testdata/contract/scan-batch-commit-partial.json from PR #300 head b005813.
-// Inlined because that file is not on this branch.
-const scanBatchCommitPartialJson = `{
-  "status": 200,
-  "note": "One batch: a full stock-out (3 on hand, unitCount 2), a partial stock-out (1 on hand, unitCount 3), a stock-in of 2, and a stock-out with nothing on hand. stockOutCounts has one entry per committed stock-out, including the full removal. The stock-in and the failed card are absent. The partial card stays in committedIds. failedReasons and failedCodes stay parallel to failedIds.",
-  "request": {
-    "scanEntryIds": ["scan-batch-full", "scan-batch-partial", "scan-batch-in", "scan-batch-none"],
-    "commit": true
-  },
-  "body": {
-    "updatedCount": 4,
-    "committedIds": ["scan-batch-full", "scan-batch-partial", "scan-batch-in"],
-    "failedIds": ["scan-batch-none"],
-    "failedReasons": ["Nothing on hand to take out."],
-    "failedCodes": ["none_on_hand"],
-    "stockOutCounts": {
-      "scan-batch-full": { "removedCount": 2, "requestedCount": 2 },
-      "scan-batch-partial": { "removedCount": 1, "requestedCount": 3 }
-    }
-  }
-}
-`;
-
-interface BatchContract {
-  body: {
-    updatedCount: number;
-    committedIds: string[];
-    failedIds: string[];
-    failedReasons: string[];
-    failedCodes: string[];
-    stockOutCounts: Record<string, { removedCount: number; requestedCount: number }>;
-  };
+interface BatchBody {
+  updatedCount: number;
+  committedIds: string[];
+  failedIds: string[];
+  failedReasons: string[];
+  failedCodes: string[];
+  stockOutCounts: Record<string, { removedCount: number; requestedCount: number }>;
 }
 
-const batchContract = JSON.parse(scanBatchCommitPartialJson) as BatchContract;
+const batchContract = contractFixture<BatchBody>('scan-batch-commit-partial');
 const fullCount = lookup(batchContract.body.stockOutCounts, 'scan-batch-full');
 const partialCount = lookup(batchContract.body.stockOutCounts, 'scan-batch-partial');
 
@@ -968,7 +944,7 @@ const laterPartial = {
 };
 
 const partialBatchRows = (): OutcomeCase[] => {
-  const { stockOutCounts: _stockOutCounts, ...omitted } = batchContract.body as Record<string, unknown>;
+  const { stockOutCounts: _stockOutCounts, ...omitted } = { ...batchContract.body };
   return [
     {
       name: 'one partial card names the item in the batch banner',
@@ -1272,78 +1248,54 @@ describe('scan commit outcomes', () => {
     let inventoryFetches = 0;
     const commitBodies: { linkProductId?: string }[] = [];
     const batchRequests: Record<string, unknown>[] = [];
-    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input);
-      if (url.includes('batch-commit') && init?.method === 'POST') {
-        batchRequests.push(JSON.parse(String(init.body ?? '{}')) as Record<string, unknown>);
+    const backend = installFakeBackend();
+    backend
+      .on('POST', BATCH_COMMIT_PATH, (req) => {
+        batchRequests.push(req.body as Record<string, unknown>);
         const round = batchRound;
         pending = row.pendingSequence?.[round] ?? row.pendingAfter;
         const body = row.batches?.[round] ?? row.batch ?? {};
         batchRound += 1;
         if (row.holdSecondBatch && round === 1) {
-          return new Promise((resolve) => {
+          return new Promise<Response>((resolve) => {
             releaseSecondBatch = () => resolve(jsonResponse(body));
           });
         }
-        return Promise.resolve(jsonResponse(body));
-      }
-      if (url === '/api/scans' && init?.method === 'POST') {
+        return body;
+      })
+      .on('POST', SCANS_PATH, () => {
         if (row.pendingAfterScan !== undefined) pending = row.pendingAfterScan;
-        return Promise.resolve(jsonResponse({ id: 'scan-new', status: 'pending' }));
-      }
-      if (init?.method === 'PATCH' && /\/api\/scans\/[^/]+$/.test(url)) {
+        return { id: 'scan-new', status: 'pending' };
+      })
+      .on('PATCH', /\/api\/scans\/[^/?]+$/, () => {
         pending = row.pendingAfterRemove ?? pending;
-        return Promise.resolve(jsonResponse({ status: 'cancelled' }));
-      }
-      if (url.endsWith('/api/scanner/mode') && init?.method === 'POST') {
-        return Promise.resolve(jsonResponse({ mode: 'stock_in' }));
-      }
-      if (url.endsWith('/commit') && init?.method === 'POST') {
+        return { status: 'cancelled' };
+      })
+      .on('POST', /\/commit$/, (req) => {
         pending = row.pendingAfterConfirm ?? row.pendingAfter;
-        const parsed = init.body ? JSON.parse(String(init.body)) as { linkProductId?: string } : {};
+        const parsed = (req.body ?? {}) as { linkProductId?: string };
         commitBodies.push(parsed);
-        if (parsed.linkProductId && row.relink) {
-          return Promise.resolve(jsonResponse(row.relink.body, row.relink.status));
-        }
+        if (parsed.linkProductId && row.relink) return jsonResponse(row.relink.body, row.relink.status);
         if (parsed.linkProductId && row.searchPick) {
-          return Promise.resolve(jsonResponse({ ...committedMilk, productId: parsed.linkProductId }));
+          return { ...committedMilk, productId: parsed.linkProductId };
         }
         const commit = row.commit ?? { status: 200, body: committedMilk };
-        if (commit.empty) return Promise.resolve(new Response(null, { status: commit.status }));
-        return Promise.resolve(jsonResponse(commit.body, commit.status));
-      }
-      if (url.includes('/instances')) {
+        if (commit.empty) return new Response(null, { status: commit.status });
+        return jsonResponse(commit.body, commit.status);
+      })
+      .on('GET', /\/instances/, () => {
         instanceFetches += 1;
         const first = [goneInstance, keptInstance];
-        const body = instanceFetches === 1 ? first : (row.instancesAfter ?? first);
-        return Promise.resolve(jsonResponse(body));
-      }
-      if (url.includes('status=pending')) {
-        const body = pending === 'crowd' ? (row.cards ?? []) : pendingEntries(pending, row.kept ?? []);
-        return Promise.resolve(jsonResponse(body));
-      }
-      if (url.includes('status=flagged') || url.includes('status=qr')) return Promise.resolve(jsonResponse([]));
-      if (url === '/api/inventory' || url.startsWith('/api/inventory?')) {
+        return instanceFetches === 1 ? first : (row.instancesAfter ?? first);
+      })
+      .on('GET', /status=pending/, () =>
+        pending === 'crowd' ? (row.cards ?? []) : pendingEntries(pending, row.kept ?? []))
+      .on('GET', '/api/inventory', () => {
         inventoryFetches += 1;
-        return Promise.resolve(jsonResponse(householdFor(row)));
-      }
-      if (url.startsWith('/api/products/lookup')) {
-        return Promise.resolve(jsonResponse({ product: null, source: '' }));
-      }
-      if (url === '/api/products' || url.startsWith('/api/products?')) {
-        return Promise.resolve(jsonResponse(row.catalog ?? []));
-      }
-      if (url.endsWith('/api/scanner/config')) {
-        return Promise.resolve(jsonResponse({
-          stockInBarcode: 'STOCK_IN',
-          stockOutBarcode: 'STOCK_OUT',
-          currentMode: 'stock_out',
-          connected: false,
-        }));
-      }
-      return Promise.reject(new Error(`Unexpected request: ${init?.method ?? 'GET'} ${url}`));
-    });
-    vi.stubGlobal('fetch', fetchMock);
+        return householdFor(row);
+      })
+      .on('GET', '/api/products/lookup', { product: null, source: '' })
+      .on('GET', '/api/products', () => row.catalog ?? []);
 
     const leaveRef = { current: () => {} };
     render(
@@ -1699,34 +1651,17 @@ describe('scan commit outcomes', () => {
       householdItem('oats', 'Oats', 2),
       householdItem('empty', 'Empty Oats', 0),
     ];
-    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input);
-      if (url.endsWith('/commit') && init?.method === 'POST') {
-        if (url.includes('scan-oats')) {
+    installFakeBackend()
+      .on('POST', /\/commit$/, (req) => {
+        if (req.url.includes('scan-oats')) {
           pending = 'milk';
-          return Promise.resolve(jsonResponse({ ...oats, status: 'committed' }));
+          return { ...oats, status: 'committed' };
         }
-        return Promise.resolve(jsonResponse({
-          error: 'barcode is not linked',
-          code: 'no_item',
-          suggestions: [],
-        }, 409));
-      }
-      if (url.includes('status=pending')) return Promise.resolve(jsonResponse(pendingEntries(pending, [])));
-      if (url.includes('status=flagged') || url.includes('status=qr')) return Promise.resolve(jsonResponse([]));
-      if (url === '/api/inventory' || url.startsWith('/api/inventory?')) return Promise.resolve(jsonResponse(household));
-      if (url === '/api/products' || url.startsWith('/api/products?')) return Promise.resolve(jsonResponse([product('prod-catalog', 'Catalog Oats')]));
-      if (url.endsWith('/api/scanner/config')) {
-        return Promise.resolve(jsonResponse({
-          stockInBarcode: 'STOCK_IN',
-          stockOutBarcode: 'STOCK_OUT',
-          currentMode: 'stock_out',
-          connected: false,
-        }));
-      }
-      return Promise.reject(new Error(`Unexpected request: ${init?.method ?? 'GET'} ${url}`));
-    });
-    vi.stubGlobal('fetch', fetchMock);
+        return jsonResponse({ error: 'barcode is not linked', code: 'no_item', suggestions: [] }, 409);
+      })
+      .on('GET', /status=pending/, () => pendingEntries(pending, []))
+      .on('GET', '/api/inventory', household)
+      .on('GET', '/api/products', [product('prod-catalog', 'Catalog Oats')]);
 
     render(<ScanQueuePage />);
     const milkCard = await screen.findByRole('article', { name: scanName('111') });
