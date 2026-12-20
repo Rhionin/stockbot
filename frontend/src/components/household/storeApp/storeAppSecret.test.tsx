@@ -56,11 +56,15 @@ async function saveKeys() {
   expect(await screen.findByText(krogerAppCopy.s6Ok)).toBeInTheDocument();
 }
 
+function stepNavButtons() {
+  return screen.getAllByRole('button', { name: new RegExp(`^(Go to step \\d|${krogerAppCopy.stepDone})$`) });
+}
+
 async function backToStep6() {
   fireEvent.click(screen.getByRole('button', { name: krogerAppCopy.stepsDisclosure }));
-  const navButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('.store-app-step-nav button'));
+  const navButtons = stepNavButtons();
   expect(navButtons).toHaveLength(7);
-  expect(navButtons[5]!.disabled).toBe(false);
+  expect(navButtons[5]).toBeEnabled();
   fireEvent.click(navButtons[5]!);
   return screen.findByLabelText(/App secret/i);
 }
@@ -112,7 +116,7 @@ describe('store app secret clearing', () => {
     expect(document.body.innerHTML).not.toContain(SECRET);
     expect(document.body.innerHTML).not.toContain(typedId);
     fireEvent.click(screen.getByRole('button', { name: krogerAppCopy.stepsDisclosure }));
-    const navButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('.store-app-step-nav button'));
+    const navButtons = stepNavButtons();
     fireEvent.click(navButtons[5]!);
     const secret = (await screen.findByLabelText(/App secret/i)) as HTMLInputElement;
     expect(secret.value).toBe('');

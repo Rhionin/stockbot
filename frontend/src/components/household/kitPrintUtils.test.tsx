@@ -5,7 +5,7 @@ import { useKitPrintRoot } from './kitPrintUtils';
 function PrintProbe() {
   const { printing, print } = useKitPrintRoot();
   return (
-    <div className="kit-print-root" data-printing={printing ? 'true' : 'false'} data-testid="root">
+    <div data-printing={printing ? 'true' : 'false'} data-testid="root">
       <button type="button" onClick={print}>Print</button>
     </div>
   );

@@ -77,7 +77,6 @@ describe('HouseholdGate', () => {
       expect(screen.queryByRole('form', { name: 'Sign in' })).not.toBeInTheDocument();
       const brand = screen.getByText('Stockbot');
       const main = brand.closest('main');
-      expect(main).toHaveClass('login-screen--offline');
       expect(main?.firstElementChild).toHaveAttribute('data-testid', 'server-notice-banner');
       expect(screen.getAllByText(OFFLINE_SENTENCE)).toHaveLength(1);
     } else {

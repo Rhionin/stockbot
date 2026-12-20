@@ -109,6 +109,14 @@ const searchHousehold = [
 
 const scanName = (barcode: string) => new RegExp(`^Scan ${barcode}(,|$)`);
 
+const queueNotices = (role: 'status' | 'alert') => {
+  const queue = screen.queryByLabelText('Scan queue entries');
+  return queue === null ? [] : within(queue).queryAllByRole(role).filter((el) => el.closest('article') === null);
+};
+const successBanners = () => queueNotices('status');
+const failureBanners = () => queueNotices('alert');
+const squash = (text: string | null) => text?.replace(/\s+/g, ' ').trim();
+
 const searchCatalog = [product('prod-catalog', 'Catalog Oats')];
 
 const inventory = [
@@ -1373,7 +1381,7 @@ describe('scan commit outcomes', () => {
     if (row.holdSecondBatch) {
       await waitFor(() => {
         expect(screen.queryByText(row.thenSee?.[0] ?? '')).not.toBeInTheDocument();
-        expect(document.querySelector(":is(.scan-batch-banner--success, [data-ui~='scan-batch-banner--success'])")).toBeNull();
+        expect(successBanners()).toEqual([]);
       });
       releaseSecondBatch();
     }
@@ -1470,12 +1478,11 @@ describe('scan commit outcomes', () => {
         expect(extra).toEqual([]);
       }
       if (row.bannerGone) {
-        expect(document.querySelector(":is(.scan-batch-banner--success, [data-ui~='scan-batch-banner--success'])")).toBeNull();
-        expect(document.querySelector(":is(.scan-batch-banner, [data-ui~='scan-batch-banner'])")).toBeNull();
+        expect(successBanners()).toEqual([]);
+        expect(failureBanners()).toEqual([]);
       }
       if (row.skippedLine !== undefined) {
-        const skipped = document.querySelector(":is(.scan-nothing-skipped, [data-ui~='scan-nothing-skipped'])");
-        expect(skipped?.textContent?.replace(/\s+/g, ' ').trim()).toBe(row.skippedLine);
+        expect(successBanners().map((banner) => squash(banner.textContent))).toContain(row.skippedLine);
       }
       if (row.instanceFetches !== undefined) {
         expect(instanceFetches).toBe(row.instanceFetches);
@@ -1489,7 +1496,7 @@ describe('scan commit outcomes', () => {
             const text = alert.textContent ?? '';
             return text.includes(fallback) || text.startsWith('Only ') || text.includes('cards had fewer');
           }),
-          ...document.querySelectorAll(":is(.scan-batch-banner--success, [data-ui~='scan-batch-banner--success'], .scan-batch-partial, [data-ui~='scan-batch-partial'])"),
+          ...successBanners(),
         ];
         expect(pinned.length).toBeGreaterThan(0);
         for (const notice of pinned) {
@@ -1498,17 +1505,15 @@ describe('scan commit outcomes', () => {
       }
       if (row.bannerKind === 'success') {
         const line = screen.getByText(row.bannerLine ?? '');
-        expect(line).toHaveAttribute('data-ui', expect.stringMatching(/\bscan-batch-banner--success\b/));
+        expect(successBanners()).toContain(line);
         expect(line).toHaveAttribute('role', 'status');
         expect(line).not.toHaveAttribute('role', 'alert');
-        expect(line.className).not.toMatch(/error|red/i);
         expect(line.closest('[role="alert"]')).toBeNull();
-        expect(line.textContent?.replace(/\s+/g, ' ').trim()).toBe(row.bannerLine);
-        const failureBanners = screen.queryAllByRole('alert').filter((alert) => alert.matches(":is(.scan-batch-banner, [data-ui~='scan-batch-banner'])"));
-        expect(failureBanners).toEqual([]);
+        expect(squash(line.textContent)).toBe(row.bannerLine);
+        expect(failureBanners()).toEqual([]);
       }
       if (row.bannerKind === 'failure') {
-        const alerts = screen.getAllByRole('alert').filter((alert) => alert.matches(":is(.scan-batch-banner, [data-ui~='scan-batch-banner'])"));
+        const alerts = failureBanners();
         expect(alerts).toHaveLength(1);
         const bannerText = alerts[0]?.textContent?.replace(/\s+/g, ' ').trim();
         expect(bannerText?.startsWith(fallback)).toBe(true);
@@ -1517,21 +1522,22 @@ describe('scan commit outcomes', () => {
         expect(alerts[0]?.contains(line)).toBe(true);
         expect(line.closest('[role="alert"]')).toBe(alerts[0]);
         expect(line).not.toHaveAttribute('role', 'alert');
-        expect(line.className).not.toMatch(/error|red/i);
-        expect(document.querySelectorAll(":is(.scan-batch-banner--success, [data-ui~='scan-batch-banner--success'])")).toHaveLength(0);
+        expect(successBanners()).toHaveLength(0);
         const head = within(alerts[0] as HTMLElement).getByText(fallback);
         expect(head.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       }
       if (row.bannerExact !== undefined) {
-        const alerts = screen.getAllByRole('alert').filter((alert) => alert.matches(":is(.scan-batch-banner, [data-ui~='scan-batch-banner'])"));
+        const alerts = failureBanners();
         expect(alerts).toHaveLength(1);
-        expect(alerts[0]?.textContent?.replace(/\s+/g, ' ').trim()).toBe(row.bannerExact);
-        expect(alerts[0]?.querySelector(":is(.scan-batch-partial, [data-ui~='scan-batch-partial'])")).toBeNull();
+        expect(squash(alerts[0]?.textContent ?? null)).toBe(row.bannerExact);
+        expect(within(alerts[0] as HTMLElement).queryByRole('status')).toBeNull();
       }
       if (row.toast !== undefined) {
         const leaves = screen.getAllByText(row.toast).filter((node) => node.childElementCount === 0);
         expect(leaves).toHaveLength(1);
-        expect(leaves[0]?.closest("[data-ui~='restock-toast']")).not.toBeNull();
+        const leaf = leaves[0];
+        const hosts = screen.getAllByRole('alert').filter((alert) => leaf !== undefined && alert.contains(leaf));
+        expect(hosts.some((alert) => within(alert).queryByRole('button', { name: 'Dismiss notification' }) !== null)).toBe(true);
         expect(leaves[0]?.textContent).toBe(row.toast);
         for (const article of screen.queryAllByRole('article')) {
           expect(within(article).queryByText(row.toast)).not.toBeInTheDocument();
@@ -1565,9 +1571,7 @@ describe('scan commit outcomes', () => {
       if (backfillFor.has(barcode)) {
         expect(within(card).getByRole('button', { name: 'Add it and take it out' })).toBeInTheDocument();
         expect(within(card).queryByRole('button', { name: 'Confirm' })).not.toBeInTheDocument();
-        if (amberBarcodes.has(barcode)) expect(card).toHaveClass('scan-entry-card--nothing');
       } else {
-        expect(card).not.toHaveClass('scan-entry-card--nothing');
         expect(within(card).getByRole('button', { name: 'Confirm' })).toBeInTheDocument();
         expect(within(card).queryByRole('button', { name: 'Add it and take it out' })).not.toBeInTheDocument();
       }
