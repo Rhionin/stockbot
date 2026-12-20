@@ -106,6 +106,9 @@ func Contract() Config {
 			DeclOf[server.StockOutCount]("StockOutCount", ""),
 			DeclOf[server.BatchCommitResponse]("BatchCommitResponse", ""),
 			DeclOf[server.ScannerModeResponse]("SetScannerModeResponse", ""),
+			DeclOf[server.BackfillMoves]("BackfillPairMoves", "stockInMoveId is the stock-in (source backfill). stockOutMoveId is the stock-out (source scan). DELETE /api/moves/{id} accepts either id and removes the pair."),
+			DeclOf[server.BackfillResponse]("BackfillCommitResponse", "Every field is present on a successful backfill commit."),
+			DeclOf[server.InventoryStockOutResponse]("StockOutItemResult", ""),
 		},
 	}
 }

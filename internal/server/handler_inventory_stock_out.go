@@ -24,27 +24,27 @@ type inventoryStockOutRequest struct {
 	Backfill bool `json:"backfill,omitempty"`
 }
 
-type inventoryStockOutResponse struct {
+type InventoryStockOutResponse struct {
 	StockOutMoveID string         `json:"stockOutMoveId,omitempty"`
-	Backfill       *backfillMoves `json:"backfill,omitempty"`
+	Backfill       *BackfillMoves `json:"backfill,omitempty"`
 }
 
-func (h *InventoryStockOutHandler) Handle(req Request[inventoryStockOutRequest, inventoryStockOutPathParams]) (inventoryStockOutResponse, error) {
+func (h *InventoryStockOutHandler) Handle(req Request[inventoryStockOutRequest, inventoryStockOutPathParams]) (InventoryStockOutResponse, error) {
 	scope, err := requestScope(req.Context)
 	if err != nil {
-		return inventoryStockOutResponse{}, err
+		return InventoryStockOutResponse{}, err
 	}
 	at := time.Now().UTC()
 	if req.Body.Backfill {
 		result, err := h.Queue.BackfillItem(req.Context, scope, req.PathParams.ItemID, at)
 		if err != nil {
 			if errors.Is(err, scan.ErrItemNotFound) {
-				return inventoryStockOutResponse{}, NotFound("item not found")
+				return InventoryStockOutResponse{}, NotFound("item not found")
 			}
-			return inventoryStockOutResponse{}, commitClientError(err)
+			return InventoryStockOutResponse{}, commitClientError(err)
 		}
-		return inventoryStockOutResponse{
-			Backfill: &backfillMoves{
+		return InventoryStockOutResponse{
+			Backfill: &BackfillMoves{
 				StockInMoveID:  result.StockInMoveID,
 				StockOutMoveID: result.StockOutMoveID,
 			},
@@ -53,9 +53,9 @@ func (h *InventoryStockOutHandler) Handle(req Request[inventoryStockOutRequest, 
 	moveID, err := h.Queue.StockOut(req.Context, scope, req.PathParams.ItemID, at)
 	if err != nil {
 		if errors.Is(err, scan.ErrItemNotFound) {
-			return inventoryStockOutResponse{}, NotFound("item not found")
+			return InventoryStockOutResponse{}, NotFound("item not found")
 		}
-		return inventoryStockOutResponse{}, commitClientError(err)
+		return InventoryStockOutResponse{}, commitClientError(err)
 	}
-	return inventoryStockOutResponse{StockOutMoveID: moveID}, nil
+	return InventoryStockOutResponse{StockOutMoveID: moveID}, nil
 }
