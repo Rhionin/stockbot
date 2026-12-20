@@ -74,6 +74,42 @@ def dispatches(client):
     return [c for c in client.calls if c[0] == "dispatch"]
 
 
+class ConflictedReviewTest(unittest.TestCase):
+    def conflicted(self, mergeable, labels=("foreman:review",)):
+        it = item(7, labels)
+        it["mergeable"] = mergeable
+        return it
+
+    def test_conflicted_pr_goes_to_the_fixer_not_the_reviewer(self):
+        _, client = run_all([self.conflicted(False)])
+        self.assertEqual(dispatches(client), [("dispatch", "claude-build.yml", {"number": "7", "mode": "fix"})])
+        self.assertIn(("remove_label", 7, "foreman:review"), client.calls)
+        self.assertIn(("add_labels", 7, ["foreman:changes"]), client.calls)
+        self.assertIn(("comment", 7, j.CONFLICT_COMMENT), client.calls)
+
+    def test_conflicted_pr_is_not_counted_toward_give_up(self):
+        it = self.conflicted(False)
+        it["janitor_comment_times"] = [ago(hours=1), ago(hours=2)]
+        decisions, client = run_all([it])
+        self.assertEqual(decisions[0]["action"], "label")
+        self.assertEqual(len(dispatches(client)), 1)
+
+    def test_unknown_mergeability_does_nothing(self):
+        it = self.conflicted(None)
+        it["janitor_comment_times"] = [ago(hours=1), ago(hours=2)]
+        decisions, client = run_all([it])
+        self.assertEqual(decisions[0]["action"], "skip")
+        self.assertEqual(client.calls, [])
+
+    def test_mergeable_pr_is_redispatched_to_the_reviewer(self):
+        _, client = run_all([self.conflicted(True)])
+        self.assertEqual(dispatches(client), [("dispatch", "claude-review.yml", {"pr": "7"})])
+
+    def test_blocked_conflicted_pr_is_skipped(self):
+        _, client = run_all([self.conflicted(False, ("foreman:review", "foreman:blocked"))])
+        self.assertEqual(client.calls, [])
+
+
 class JanitorTest(unittest.TestCase):
     def test_reviewer_dispatched_when_label_never_started_a_job(self):
         _, client = run_all([item(7, ["foreman:review"])])
