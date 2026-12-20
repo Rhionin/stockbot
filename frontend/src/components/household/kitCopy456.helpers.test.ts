@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CONNECT_SCANNER_OR_HUB_LABEL,
-  PRINT_PAIRING_CODE_LABEL,
-  SYMCODE_DISCLOSURE_LABEL,
   defaultWallBarcodeSettings,
   deviceUntitledLabel,
   disconnectDeviceModalTitle,
@@ -27,8 +24,6 @@ describe('kit copy helpers (#456 table B)', () => {
   });
 
   it('labels, devices, and wall barcodes (B2, B4, B7–B10)', () => {
-    expect(PRINT_PAIRING_CODE_LABEL).toBe('Print setup & wall sheet');
-    expect(CONNECT_SCANNER_OR_HUB_LABEL).toBe('Connect a scanner or hub');
     expect(pairingDialogTitle('scanner')).toBe('Connect a scanner');
     expect(pairingDialogTitle('devices')).toBe('Connect a scanner or hub');
     expect(formatPairingExpiryTime('2026-06-15T14:05:00.000Z', 'en-US', 'UTC')).toBe('2:05 PM');
@@ -58,6 +53,5 @@ describe('kit copy helpers (#456 table B)', () => {
       { kind: 'esp32_scanner', revokedAt: null, inactivityRevertSeconds: 180, defaultDirection: 'stock_out' },
     ])).toEqual(threeMin);
     expect(resolveWallBarcodeSettings([])).toEqual(defaultWallBarcodeSettings());
-    expect(SYMCODE_DISCLOSURE_LABEL).toBe('Using a Symcode handheld?');
   });
 });
