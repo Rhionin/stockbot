@@ -563,8 +563,7 @@ func TestReadConnsParsesAndClamps(t *testing.T) {
 func TestOpenPantryReaderPoolFollowsPantryReadConns(t *testing.T) {
 	for env, want := range map[string]int{"": 4, "2": 2, "40": 16} {
 		t.Run(env, func(t *testing.T) {
-			t.Setenv("PANTRY_READ_CONNS", env)
-			writer, reader, err := OpenPantry(filepath.Join(t.TempDir(), "pantry.db"))
+			writer, reader, err := OpenPantryN(filepath.Join(t.TempDir(), "pantry.db"), ReadConns(env))
 			if err != nil {
 				t.Fatal(err)
 			}
