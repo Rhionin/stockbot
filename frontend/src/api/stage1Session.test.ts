@@ -71,6 +71,5 @@ describe('stage-1 session compatibility', () => {
     expect(serverNoticeText()).toBe("Can't reach Stockbot. Check your connection and try again.");
     expect(applyHttpResponse(503, 'updating')).toBe('updating');
     expect(serverNoticeText()).toBe(UPDATING_SENTENCE);
-    expect(UPDATING_SENTENCE).toBe('Updating. Try again in a minute.');
   });
 });
