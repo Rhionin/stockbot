@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Rhionin/stockbot/internal/shopping"
+	"github.com/Rhionin/stockbot/internal/shopping/listmodel"
 	"github.com/Rhionin/stockbot/internal/supply"
 	"github.com/Rhionin/stockbot/internal/tenant"
 )
@@ -29,10 +30,10 @@ func TestReplanZeroForTripLineDisplayNameHTTP(t *testing.T) {
 		lineID, primaryScope(t, env.DB).HouseholdID(), itemID)
 	exchangeJSON(t, handler, http.MethodPut, "/api/shopping-list/items/"+lineID+"/adjustment?provider=kroger",
 		`{"adjustment":0}`, http.StatusOK)
-	batchOffListProductNamesHook = func(context.Context, *sql.DB, tenant.Scope, map[string]supply.LinePlanView) (map[string]string, error) {
+	hookProd := func(context.Context, *sql.DB, tenant.Scope, map[string]supply.LinePlanView) (map[string]string, error) {
 		return map[string]string{}, nil
 	}
-	t.Cleanup(func() { batchOffListProductNamesHook = nil })
+	t.Cleanup(listmodel.SetProductNamesLookupForTest(hookProd))
 	assertOffListReasonHTTP(t, handler, lineKey, "zero_for_trip", "Hand Added")
 }
 

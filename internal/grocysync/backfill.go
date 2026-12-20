@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Rhionin/stockbot/internal/app"
+	"github.com/Rhionin/stockbot/internal/sqlx"
 	"github.com/Rhionin/stockbot/internal/syncsnap"
 	"modernc.org/sqlite"
 )
@@ -496,7 +497,7 @@ func tableColumns(ctx context.Context, db *sql.DB, table string) (map[string]boo
 
 func insertHistory(ctx context.Context, tx *sql.Tx, cols map[string]bool, row historyRow) error {
 	fields, args := historyAssignments(cols, row, true)
-	q := "INSERT INTO stock_log (" + strings.Join(fields, ", ") + ") VALUES (" + placeholders(len(fields)) + ")"
+	q := "INSERT INTO stock_log (" + strings.Join(fields, ", ") + ") VALUES (" + sqlx.Placeholders(len(fields)) + ")"
 	_, err := tx.ExecContext(ctx, q, args...)
 	return err
 }
@@ -559,12 +560,4 @@ func undoHistory(ctx context.Context, tx *sql.Tx, cols map[string]bool, id int, 
 	}
 	_, err := tx.ExecContext(ctx, `UPDATE stock_log SET undone = 1 WHERE id = ?`, id)
 	return err
-}
-
-func placeholders(n int) string {
-	parts := make([]string, n)
-	for i := range parts {
-		parts[i] = "?"
-	}
-	return strings.Join(parts, ", ")
 }
