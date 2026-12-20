@@ -1,51 +1,14 @@
 // Request paths and body shapes shared by the web client and the Expo app.
 // The phone sends HTTP Basic auth instead of the browser session cookie, but
 // both call these same routes.
-import type { LastSendReason, ShoppingListSendResultRow } from './generated/api';
+import type { BackfillCommitResponse, BackfillPairMoves, BatchCommitInput, BatchCommitResponse, CreateScanEntryInput, LastSendReason, SetScannerModeResponse, ShoppingListSendResultRow, StockOutCount } from './generated/api';
+export type { BackfillCommitResponse, BackfillPairMoves, BatchCommitInput, BatchCommitResponse, CreateScanEntryInput, SetScannerModeResponse, StockOutCount };
 import type { InventoryItem, Item, PantryLinkSuggestion, ProductSummary, ProvisionFailedReason, ProvisionReport, ProvisionResultStatus, ProvisionSkipReason, ProvisionUnknownReason, ScanDirection, ScanStatus, ShoppingListEntry, ShoppingListExportResultEntry, TargetConflictMember } from './types';
 
 export interface HouseholdSession {
   required: boolean;
   username: string;
   error: string;
-}
-
-export interface CreateScanEntryInput {
-  barcode: string;
-  direction?: ScanDirection;
-  unitCount?: number;
-  expiresAt?: string;
-  userId: string;
-}
-
-// `backfill` on this body is accepted and ignored. Omitting it is the request
-// this client sends. The response never includes the backfill pair.
-export interface BatchCommitInput {
-  scanEntryIds: string[];
-  direction?: ScanDirection;
-  unitCount?: number;
-  expiresAt?: string;
-  commit: boolean;
-}
-
-export interface StockOutCount {
-  removedCount: number;
-  requestedCount: number;
-}
-
-export interface BatchCommitResponse {
-  updatedCount: number;
-  committedIds?: string[];
-  failedIds?: string[];
-  failedReasons?: string[];
-  failedCodes?: string[];
-  // One entry per committed stock-out, including a full removal. Omitted when
-  // the batch commits no stock-out. Stock-ins and failed cards are absent.
-  stockOutCounts?: Record<string, StockOutCount>;
-}
-
-export interface SetScannerModeResponse {
-  mode: ScanDirection;
 }
 
 // Headless scans and the browser queue both use this household user unless
@@ -329,22 +292,6 @@ export const ADDED_WHEN_TAKING_OUT = 'Added when taking out';
 
 export interface BackfillCommitRequest {
   backfill: true;
-}
-
-// stockInMoveId is the stock-in (source backfill). stockOutMoveId is the
-// stock-out (source scan). DELETE /api/moves/{id} accepts either id and
-// removes the pair. The delete body is the item history view, not this pair.
-export interface BackfillPairMoves {
-  stockInMoveId: string;
-  stockOutMoveId: string;
-}
-
-// Every field is present on a successful backfill commit.
-export interface BackfillCommitResponse {
-  removed: number;
-  backfilled: number;
-  itemId: string;
-  backfill: BackfillPairMoves;
 }
 
 // What the card does with a backfill commit's code. The sentence is always

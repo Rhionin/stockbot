@@ -63,14 +63,6 @@ export interface ProductSearchHit {
   onHand: number;
 }
 
-export interface StockOutItemResult {
-  stockOutMoveId?: string;
-  backfill?: {
-    stockInMoveId: string;
-    stockOutMoveId: string;
-  };
-}
-
 // Generated from the Go structs by `go run ./cmd/tsgen`. Change the Go type,
 // not these names.
 import type {
@@ -92,6 +84,7 @@ import type {
 } from './generated/api';
 export type {
   AttentionGroup,
+  StockOutItemResult,
   ExternalSource,
   GroupGoalBlocker,
   GroupGoalTarget,
