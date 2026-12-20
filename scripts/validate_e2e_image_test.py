@@ -12,10 +12,9 @@ LOCK = json.dumps({"packages": {"node_modules/@playwright/test": {"version": "1.
 PINNED = f"{v.IMAGE_REPO}@sha256:{DIGEST}"
 
 
-def workflow(shard=None, denver=None):
+def workflow(shard=None):
     return {"jobs": {
         "e2e-shard": shard or {"steps": [{"name": "Install", "run": "bash ../scripts/ci-browser-setup.sh chromium"}]},
-        "denver": denver or {"steps": [{"name": "Install", "run": "bash ../scripts/ci-browser-setup.sh chromium"}]},
     }}
 
 
@@ -31,11 +30,11 @@ class ValidateE2EImageTests(unittest.TestCase):
         self.assertEqual(v.check(DOCKERFILE, LOCK, workflow()), [])
 
     def test_migrated_jobs_with_a_pinned_image_pass(self):
-        self.assertEqual(v.check(DOCKERFILE, LOCK, workflow(migrated(), migrated())), [])
+        self.assertEqual(v.check(DOCKERFILE, LOCK, workflow(migrated())), [])
 
     def test_playwright_version_drift_fails(self):
         lock = json.dumps({"packages": {"node_modules/@playwright/test": {"version": "1.66.0"}}})
-        errors = v.check(DOCKERFILE, lock, workflow(migrated(), migrated()))
+        errors = v.check(DOCKERFILE, lock, workflow(migrated()))
         self.assertEqual(len(errors), 1)
         self.assertIn("1.65.2", errors[0])
         self.assertIn("1.66.0", errors[0])
@@ -44,7 +43,7 @@ class ValidateE2EImageTests(unittest.TestCase):
         for image in (f"{v.IMAGE_REPO}:playwright-1.65.2", f"{v.IMAGE_REPO}:latest", f"{v.IMAGE_REPO}@sha256:abc",
                       f"ghcr.io/other/e2e@sha256:{DIGEST}"):
             with self.subTest(image=image):
-                errors = v.check(DOCKERFILE, LOCK, workflow(migrated(image), migrated()))
+                errors = v.check(DOCKERFILE, LOCK, workflow(migrated(image)))
                 self.assertEqual(len(errors), 1, errors)
                 self.assertIn("e2e-shard", errors[0])
 
@@ -59,17 +58,17 @@ class ValidateE2EImageTests(unittest.TestCase):
         for command in ("bash ../scripts/ci-browser-setup.sh poppler", "npx playwright install chromium"):
             with self.subTest(command=command):
                 steps = [{"name": "Install Poppler", "run": command}]
-                errors = v.check(DOCKERFILE, LOCK, workflow(migrated(steps=steps), migrated()))
+                errors = v.check(DOCKERFILE, LOCK, workflow(migrated(steps=steps)))
                 self.assertEqual(len(errors), 1, errors)
                 self.assertIn("still installs packages", errors[0])
 
     def test_migrated_jobs_may_not_cache_the_browsers_the_image_holds(self):
         steps = [{"name": "Cache", "uses": "actions/cache@v6", "with": {"path": "~/.cache/ms-playwright"}}]
-        errors = v.check(DOCKERFILE, LOCK, workflow(migrated(steps=steps), migrated()))
+        errors = v.check(DOCKERFILE, LOCK, workflow(migrated(steps=steps)))
         self.assertEqual(len(errors), 1)
 
     def test_a_missing_e2e_job_fails(self):
-        self.assertEqual(len(v.check(DOCKERFILE, LOCK, {"jobs": {"e2e-shard": migrated()}})), 1)
+        self.assertEqual(len(v.check(DOCKERFILE, LOCK, {"jobs": {}})), 1)
 
     def test_the_publish_workflow_reads_the_same_version_as_the_validator(self):
         import re

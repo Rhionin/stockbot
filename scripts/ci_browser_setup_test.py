@@ -407,7 +407,7 @@ class WorkflowContractTests(unittest.TestCase):
         # The image holds the browsers and Poppler. A run-time install would
         # bring back the live mirror download that failed the #859 release.
         jobs = load_workflow(ROOT / ".github/workflows/ci.yml")["jobs"]
-        for job_id in ("e2e-shard", "denver"):
+        for job_id in ("e2e-shard",):
             with self.subTest(job=job_id):
                 job = jobs[job_id]
                 self.assertRegex(job["container"]["image"], r"^ghcr\.io/rhionin/stockbot-e2e@sha256:[0-9a-f]{64}$")
@@ -428,12 +428,40 @@ class WorkflowContractTests(unittest.TestCase):
                 self.assertIsInstance(job.get("timeout-minutes"), int)
                 self.assertLessEqual(job["timeout-minutes"], 60)
 
+    def test_denver_runs_gate_the_published_image(self):
+        # Each Denver run lives inside a job that already runs. It must keep its
+        # time zone, match a matrix entry that exists, and sit upstream of the
+        # image publish, or a UTC-only bug ships.
+        jobs = load_workflow(ROOT / ".github/workflows/ci.yml")["jobs"]
+        upstream, todo = set(), list(jobs["docker-publish"]["needs"])
+        while todo:
+            job_id = todo.pop()
+            if job_id not in upstream:
+                upstream.add(job_id)
+                needs = jobs[job_id].get("needs", [])
+                todo.extend([needs] if isinstance(needs, str) else needs)
+        runs = {
+            "go-shard": "Run every Go package under America/Denver",
+            "frontend": "Run tests under America/Denver",
+            "e2e-shard": "Run shopping-list under America/Denver",
+        }
+        for job_id, name in runs.items():
+            with self.subTest(job=job_id):
+                self.assertIn(job_id, upstream)
+                step = next(step for step in jobs[job_id]["steps"] if step["name"] == name)
+                self.assertEqual(step["env"]["TZ"], "America/Denver")
+                condition = step.get("if")
+                if condition:
+                    shard = re.fullmatch(r"matrix\.shard == '([^']+)'", condition)
+                    self.assertIsNotNone(shard, condition)
+                    self.assertIn(shard.group(1), jobs[job_id]["strategy"]["matrix"]["shard"])
+
     def test_test_commands_remain_direct_and_unchanged(self):
         jobs = load_workflow(ROOT / ".github/workflows/ci.yml")["jobs"]
         expected = {
-            ("denver-go", "Run Go tests"): "go test ./...",
-            ("denver", "Run Vitest"): "npx vitest --run --reporter=dot",
-            ("denver", "Run shopping-list e2e"): "npx playwright test e2e/shopping-list.spec.ts",
+            ("go-shard", "Run every Go package under America/Denver"): "go test ./...",
+            ("frontend", "Run tests under America/Denver"): "npx vitest --run --reporter=dot",
+            ("e2e-shard", "Run shopping-list under America/Denver"): "npx playwright test e2e/shopping-list.spec.ts",
             ("e2e-shard", "Run contrast-a11y then shopping-list in order"):
                 "npx playwright test e2e/contrast-a11y.spec.ts e2e/shopping-list.spec.ts --workers=1",
             ("e2e-shard", "Run Playwright e2e shard ${{ matrix.shard }}"):

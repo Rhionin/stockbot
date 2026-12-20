@@ -121,6 +121,14 @@ jobs:
           STOCKBOT_GO_SHARD: ${{ matrix.shard }}
         run: ./scripts/test-coverage.sh
 
+      # Catches code that assumes the server runs in UTC. It rides on the
+      # shortest shard instead of taking a runner of its own.
+      - name: Run every Go package under America/Denver
+        if: matrix.shard == '3/3'
+        env:
+          TZ: America/Denver
+        run: go test ./...
+
       - name: Keep the coverage profile for the merge
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -397,6 +405,12 @@ jobs:
           echo "Shuffle seed: ${seed}"
           npx vitest --run --reporter=dot --sequence.shuffle.files --sequence.shuffle.tests --sequence.seed="${seed}"
 
+      # Same suite in the household's time zone, reusing this job's install.
+      - name: Run tests under America/Denver
+        env:
+          TZ: America/Denver
+        run: npx vitest --run --reporter=dot
+
   # One server and one SQLite database per runner, so each shard keeps the
   # single-worker rule in playwright.config.ts. The required check is the
   # "Frontend e2e" job below.
@@ -453,6 +467,13 @@ jobs:
         if: matrix.shard == 'ordered'
         run: npx playwright test e2e/contrast-a11y.spec.ts e2e/shopping-list.spec.ts --workers=1
 
+      # The server and the browser both take the time zone from TZ.
+      - name: Run shopping-list under America/Denver
+        if: matrix.shard == 'ordered'
+        env:
+          TZ: America/Denver
+        run: npx playwright test e2e/shopping-list.spec.ts
+
       - name: Run Playwright e2e shard ${{ matrix.shard }}
         if: matrix.shard != 'ordered'
         env:
@@ -498,100 +519,6 @@ jobs:
             success | skipped) echo "e2e shards: ${SHARDS}" ;;
             *) echo "e2e shards: ${SHARDS}"; exit 1 ;;
           esac
-
-  # Go under America/Denver runs beside the frontend half: run in one job,
-  # it was the longest job in CI.
-  denver-go:
-    name: America/Denver Go tests
-    needs: changes
-    if: needs.changes.outputs.go == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    env:
-      TZ: America/Denver
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: true
-
-      - name: Run Go tests
-        run: go test ./...
-
-  denver:
-    name: America/Denver tests
-    needs: changes
-    if: >-
-      needs.changes.outputs.frontend == 'true' ||
-      needs.changes.outputs.e2e == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    # Chromium, its system libraries and Poppler come from this image, so the
-    # job downloads no OS packages. Bump procedure: docs/ci-e2e-image.md.
-    container:
-      image: ghcr.io/rhionin/stockbot-e2e@sha256:e6788f050117d17e7a3da4bba085130ec55b08e122e8b4f7b3c2e8f19c987cf0
-      credentials:
-        username: ${{ github.actor }}
-        password: ${{ secrets.GITHUB_TOKEN }}
-      options: --ipc=host
-    defaults:
-      run:
-        shell: bash
-    env:
-      TZ: America/Denver
-      FRONTEND_AREA: ${{ needs.changes.outputs.frontend }}
-      E2E_AREA: ${{ needs.changes.outputs.e2e }}
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up Go
-        if: env.E2E_AREA == 'true'
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: true
-
-      - name: Set up Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: frontend/.nvmrc
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-
-      - name: Install dependencies
-        working-directory: frontend
-        run: npm ci
-
-      - name: Run Vitest
-        if: env.FRONTEND_AREA == 'true'
-        working-directory: frontend
-        run: npx vitest --run --reporter=dot
-
-      - name: Build server binary
-        if: env.E2E_AREA == 'true'
-        working-directory: frontend
-        # The checkout belongs to another user inside the container, so git cannot stamp it.
-        run: go build -buildvcs=false -o ../bin/stockbot-server ../cmd/server
-
-      - name: Run shopping-list e2e
-        if: env.E2E_AREA == 'true'
-        working-directory: frontend
-        run: npx playwright test e2e/shopping-list.spec.ts
-
-      - name: Upload Playwright traces
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: playwright-report-denver
-          # Traces and screenshots of the failed tests (playwright.config.ts: trace retain-on-failure).
-          path: frontend/test-results
-          if-no-files-found: warn
-          retention-days: 7
 
   watch-worker:
     name: Watch worker
@@ -716,7 +643,7 @@ jobs:
     name: Publish container image
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    needs: [go, frontend, shell, deploy-tests, e2e, denver, denver-go, watch-worker, firmware]
+    needs: [go, frontend, shell, deploy-tests, e2e, watch-worker, firmware]
     # Release calls this workflow on master after tests pass. Pull requests use
     # the docker job above so the image build does not wait on e2e.
     # Inside workflow_call, github.event_name is the caller's trigger (push from

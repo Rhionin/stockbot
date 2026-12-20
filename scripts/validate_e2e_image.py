@@ -29,7 +29,7 @@ FROM_RE = re.compile(
 PINNED_RE = re.compile(rf"^{re.escape(IMAGE_REPO)}@sha256:[0-9a-f]{{64}}$")
 # Steps the image replaces. Keeping any of them would still hit a live mirror.
 REPLACED_STEPS = ("ci-browser-setup.sh", "playwright install")
-E2E_JOBS = ("e2e-shard", "denver")
+E2E_JOBS = ("e2e-shard",)
 
 
 def dockerfile_pin(text: str) -> tuple[str, str]:

@@ -1,7 +1,7 @@
 name: E2E runner image
 
-# Publishes the browser-test runner image that the Frontend e2e and
-# America/Denver jobs run in (ci/e2e-runner.Dockerfile). Run it after bumping
+# Publishes the browser-test runner image that the Frontend e2e jobs run in
+# (ci/e2e-runner.Dockerfile). Run it after bumping
 # the Dockerfile, then pin the digest it prints in ci.yml. See
 # docs/ci-e2e-image.md.
 on:
