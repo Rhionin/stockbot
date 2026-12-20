@@ -172,8 +172,8 @@ POST /api/auth/reset
 POST /api/households
 GET /api/household/settings
 PATCH /api/household/settings
-POST /api/household/household-password/retire
-POST /api/household/household-password/restore
+POST /api/household/household-password/retire  ; planned — not served yet
+POST /api/household/household-password/restore  ; planned — not served yet
 GET /api/households
 GET /api/households/{id}
 PATCH /api/households/{id}
@@ -199,11 +199,11 @@ DELETE /api/devices/{id}
 POST /api/device/scans
 POST /api/device/heartbeat
 POST /api/device/token/rotate
-GET /api/device/firmware/{releaseId}
-GET /api/operator/firmware
-POST /api/operator/firmware/{id}/promote
-POST /api/operator/firmware/{id}/yank
-POST /api/operator/firmware/{id}/retry
+GET /api/device/firmware/{releaseId}  ; planned — not served yet
+GET /api/operator/firmware  ; planned — not served yet
+POST /api/operator/firmware/{id}/promote  ; planned — not served yet
+POST /api/operator/firmware/{id}/yank  ; planned — not served yet
+POST /api/operator/firmware/{id}/retry  ; planned — not served yet
 POST /api/scans
 GET /api/scans
 PATCH /api/scans/{id}
@@ -225,10 +225,10 @@ GET /api/households/{id}/kroger-app
 PUT /api/households/{id}/kroger-app
 DELETE /api/households/{id}/kroger-app
 POST /api/households/{id}/kroger-app/test
-GET /api/products/{id}/stores
-PUT /api/products/{id}/stores
+GET /api/products/{id}/stores  ; planned — not served yet
+PUT /api/products/{id}/stores  ; planned — not served yet
 POST /api/products/{id}/stores/check  ; planned B7 #503 — not served yet
-PUT /api/shopping-list/items/{id}/store
+PUT /api/shopping-list/items/{id}/store  ; planned — not served yet
 PATCH /api/shopping-list/items/{id}
 POST /api/shopping-list/items/{itemId}/undo-remove
 POST /api/shopping-list/export
@@ -239,7 +239,7 @@ POST /api/import
 GET /api/import/{id}
 DELETE /api/me
 GET /api/events
-POST /api/live/ticket
+POST /api/live/ticket  ; planned — not served yet
 GET /api/config
 GET /api/build
 GET /api/telemetry
