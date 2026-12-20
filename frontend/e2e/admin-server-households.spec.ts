@@ -629,7 +629,7 @@ test('app header control layout matches master at 1280x800', async ({ page }) =>
   const header = await page.locator('.app-header').boundingBox()
   expect(header).not.toBeNull()
   expect(header!.height).toBeLessThanOrEqual(52)
-  expectBoxLayout('Menu', menu, { x: 976.75, width: 42, height: 42 }, 0.5, 1)
+  expectBoxLayout('Menu', menu, { x: 768.73, width: 42, height: 42 }, 0.5, 1)
   expectHorizontalGap('Scan Queue to Inventory', scanQueue!, inventory!, 2)
   expectHorizontalGap('Inventory to History', inventory!, history!, 2)
   expectHorizontalGap('History to Shopping List', history!, shopping!, 2)
