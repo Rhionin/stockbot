@@ -127,7 +127,11 @@ function PaneHostSession({ children, showPane }: { children: ReactNode; showPane
         target.focus({ preventScroll: true });
         const row = target.closest('article, li');
         row?.classList.add('is-return');
-        timer = window.setTimeout(() => row?.classList.remove('is-return'), 1500);
+        row?.setAttribute('aria-current', 'true');
+        timer = window.setTimeout(() => {
+          row?.classList.remove('is-return');
+          row?.removeAttribute('aria-current');
+        }, 1500);
         break;
       }
     });
