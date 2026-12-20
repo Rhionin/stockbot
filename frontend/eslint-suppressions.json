@@ -374,7 +374,7 @@
   },
   "src/components/queue/batchConfirmOutcome.test.tsx": {
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 6
+      "count": 3
     },
     "@typescript-eslint/no-unnecessary-type-conversion": {
       "count": 1

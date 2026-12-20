@@ -508,6 +508,8 @@ export const ProvisionResultPanel = ({
               <div
                 key={entryId || row.name}
                 className="provision-check-row"
+                role="group"
+                aria-label={row.name}
                 tabIndex={-1}
                 ref={(node) => {
                   if (entryId !== '') rowRefs.current[entryId] = node;

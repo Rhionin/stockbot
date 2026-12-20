@@ -191,6 +191,8 @@ export const NeedsAttentionSection = ({ status, storeCtx, onChanged }: NeedsAtte
       <div
         key={block.id}
         className="needs-attention-block"
+        role="group"
+        aria-label={headline}
         data-layout={block.kind === 'connection' ? 'stacked' : 'columns'}
         data-stuck={block.stuck > 0 ? 'true' : 'false'}
       >

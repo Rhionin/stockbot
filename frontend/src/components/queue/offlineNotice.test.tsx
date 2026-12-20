@@ -143,7 +143,7 @@ describe('offline notice', () => {
     const banner = await screen.findByTestId('server-notice-banner');
     expect(banner).toHaveTextContent(OFFLINE_SENTENCE);
     expect(screen.getAllByText(OFFLINE_SENTENCE)).toHaveLength(1);
-    expect(document.querySelector("[data-ui~='restock-toast']")).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Dismiss notification' })).not.toBeInTheDocument();
     const milkCard = screen.getByRole('article', { name: /^Scan 111(,|$)/ });
     expect(milkCard).toBeInTheDocument();
     expect(within(milkCard).queryByText(OFFLINE_SENTENCE)).not.toBeInTheDocument();
@@ -244,7 +244,7 @@ describe('offline notice', () => {
     expect(await screen.findByRole('heading', { name: 'Inventory' })).toBeInTheDocument();
     expect(await screen.findByTestId('server-notice-banner')).toHaveTextContent(OFFLINE_SENTENCE);
     expect(screen.getAllByText(OFFLINE_SENTENCE)).toHaveLength(1);
-    expect(document.querySelector("[data-ui~='restock-toast']")).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Dismiss notification' })).not.toBeInTheDocument();
 
     open = false;
     await getInventoryList();
@@ -311,7 +311,7 @@ describe('offline notice', () => {
     expect(screen.queryByText(BATCH_FAILURE_FALLBACK)).not.toBeInTheDocument();
     expect(screen.getByText(itemFailure)).toBeInTheDocument();
     expect(within(screen.getByRole('article', { name: /^Scan 111(,|$)/ })).getByText(itemFailure)).toBeInTheDocument();
-    expect(document.querySelector("[data-ui~='restock-toast']")).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Dismiss notification' })).not.toBeInTheDocument();
 
     offline = false;
     await getInventoryList();

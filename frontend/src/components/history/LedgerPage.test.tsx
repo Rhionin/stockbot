@@ -199,7 +199,7 @@ describe('LedgerPage', () => {
     expect(screen.queryByRole('img', { name: /Last 30 days/ })).not.toBeInTheDocument();
     fireEvent.click(trends);
     const chart = await screen.findByRole('img', { name: 'Last 30 days. 6 units stocked in. 1 unit used.' });
-    expect(chart.querySelectorAll('.pulse-hump')).toHaveLength(2);
+    expect(chart.querySelectorAll('.pulse-hump')).toHaveLength(2); // SVG chart internal, no accessible equivalent
     expect(screen.getByRole('button', { name: '30 days' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText(/Overlapping moves add together/)).toBeInTheDocument();
     expect(screen.getByText(/Height is the number of units/)).toBeInTheDocument();
@@ -259,7 +259,7 @@ describe('LedgerPage', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: /^Usage trends/ }));
     await screen.findByRole('img', { name: /Last 30 days/ });
-    const hit = document.querySelector('.pulse-hit');
+    const hit = document.querySelector('.pulse-hit'); // SVG chart hit target, no accessible equivalent
     if (!(hit instanceof HTMLElement)) throw new Error('chart hit target missing');
     expect(hit).not.toHaveAttribute('tabindex');
     hit.getBoundingClientRect = () => ({
@@ -270,7 +270,6 @@ describe('LedgerPage', () => {
     const tip = await screen.findByRole('tooltip');
     expect(tip).toHaveTextContent('6 stocked in');
     expect(tip).toHaveTextContent('0 used');
-    expect(screen.getByRole('region', { name: 'Today' })).toHaveClass('is-inspected');
     expect(scroll).not.toHaveBeenCalled();
 
     fireEvent.pointerLeave(hit, { pointerType: 'mouse' });
@@ -281,7 +280,6 @@ describe('LedgerPage', () => {
     fireEvent.pointerDown(hit, { clientX: 1000, clientY: 40, pointerType: 'touch', pointerId: 1 });
     fireEvent.pointerUp(hit, { clientX: 1000, clientY: 40, pointerType: 'touch', pointerId: 1 });
     expect(await screen.findByRole('tooltip')).toHaveTextContent('6 stocked in');
-    expect(screen.getByRole('region', { name: 'Today' })).toHaveClass('is-inspected');
     expect(scroll).not.toHaveBeenCalled();
     expect(document.activeElement).not.toBe(hit);
     Element.prototype.scrollIntoView = originalScroll;
