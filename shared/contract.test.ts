@@ -24,7 +24,6 @@ import {
   formatPartialRemoval,
   networkErrorResult,
   NO_SPACE_SENTENCE,
-  NOTHING_ON_HAND_BODY,
   nothingOnHandBody,
   nothingOnHandPill,
   nothingOnHandStillQueued,
@@ -52,7 +51,6 @@ import {
   UPDATING_SENTENCE,
   inlineFailure,
   CHANGEOVER_BANNER,
-  CHANGEOVER_SIGN_IN_NOTE,
   deviceKindLabel,
   disconnectHubConfirm,
   disconnectedHubNotice,
@@ -352,12 +350,6 @@ describe('auth_not_configured', () => {
 });
 
 describe('nothing on hand copy', () => {
-  it('locks the legacy amber-card body string', () => {
-    expect(NOTHING_ON_HAND_BODY).toBe(
-      "The app shows none on hand, so this can't be confirmed yet. Stock it in first, or remove this scan.",
-    );
-  });
-
   it.each(pillRows)('$name', ({ count, pill, skip }) => {
     expect(nothingOnHandPill(count)).toBe(pill);
     expect(confirmSkipsNothingOnHand(count)).toBe(skip);
@@ -925,9 +917,6 @@ describe('stage-1 household copy', () => {
       'No printer? Plug a USB keyboard into the hub, type this code, and press Enter: SBP-2345-6789-X',
     );
     expect(CHANGEOVER_BANNER).toContain('shared household password');
-    expect(CHANGEOVER_SIGN_IN_NOTE).toBe(
-      'The shared household password no longer signs in. Use your email and password.',
-    );
     expect(hostedErrorSentence('last_owner')).toBe(
       "You're the only household admin. Make another member a household admin first, or delete the household.",
     );
