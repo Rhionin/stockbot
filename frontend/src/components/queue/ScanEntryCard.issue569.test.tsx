@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastHost, cleanToasts } from '@stockbot/ui/primitives';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ScanEntryCard } from './ScanEntryCard';
 import type { ScanEntry } from '@stockbot/shared/types';
 
@@ -270,7 +270,7 @@ describe('issue 569: add as a new item on resolved stock-out', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add as a new item' }));
 
     await waitFor(() => {
-      expect(document.querySelector('.restock-toast-detail')?.textContent).toBe("Couldn't add it. Try again.");
+      expect(within(screen.getByRole('alert')).getByText("Couldn't add it. Try again.")).toBeInTheDocument();
     });
     expect(screen.queryByText('internal detail')).not.toBeInTheDocument();
     expect(calls.some((call) => call.url === '/api/products' && call.method === 'POST')).toBe(false);
@@ -322,7 +322,7 @@ describe('issue 569: add as a new item on resolved stock-out', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add as a new item' }));
 
     await waitFor(() => {
-      expect(document.querySelector('.restock-toast-detail')?.textContent).toBe('Choose one change at a time.');
+      expect(within(screen.getByRole('alert')).getByText('Choose one change at a time.')).toBeInTheDocument();
     });
     expect(screen.queryByText("Couldn't add it. Try again.")).not.toBeInTheDocument();
     expect(nameField).toHaveValue(catalogName);
@@ -369,7 +369,7 @@ describe('issue 569: add as a new item on resolved stock-out', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add as a new item' }));
 
     await waitFor(() => {
-      expect(document.querySelector('.restock-toast-detail')?.textContent).toBe('Unable to create product.');
+      expect(within(screen.getByRole('alert')).getByText('Unable to create product.')).toBeInTheDocument();
     });
     expect(screen.queryByText("Couldn't add it. Try again.")).not.toBeInTheDocument();
     expect(onChanged).not.toHaveBeenCalled();
@@ -434,7 +434,7 @@ describe('issue 569: add as a new item on resolved stock-out', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add as a new item' }));
 
     await waitFor(() => {
-      expect(document.querySelector('.restock-toast-detail')?.textContent).toBe('Choose one change at a time.');
+      expect(within(screen.getByRole('alert')).getByText('Choose one change at a time.')).toBeInTheDocument();
     });
     expect(screen.queryByText('Unable to create product.')).not.toBeInTheDocument();
     expect(screen.queryByText("Couldn't add it. Try again.")).not.toBeInTheDocument();

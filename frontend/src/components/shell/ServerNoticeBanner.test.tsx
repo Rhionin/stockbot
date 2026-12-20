@@ -39,7 +39,8 @@ describe('server notice banner', () => {
     expect(style.borderTopWidth).toBe('1px');
     const sentence = screen.getByText(OFFLINE_SENTENCE);
     expect(painted(getComputedStyle(sentence).color)).toBe('#000000');
-    const icon = document.querySelector('.server-notice-icon circle');
+    // The decorative icon has no accessible role, so reach its circle structurally.
+    const icon = alert.querySelector('svg circle');
     expect(icon?.getAttribute('stroke')).toBe('#EF4444');
   });
 

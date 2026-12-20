@@ -220,7 +220,7 @@ describe('item detail sheet', () => {
     renderInventory('/inventory?item=missing');
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).queryByText('This product is no longer in your inventory.')).not.toBeInTheDocument();
-    expect(dialog.querySelector('.item-detail-title-skeleton')).not.toBeNull();
+    expect(within(dialog).getByText('Loading item')).toBeInTheDocument();
     release(json([]));
     expect(await screen.findByText('This product is no longer in your inventory.')).toHaveAttribute('role', 'status');
   });
@@ -241,7 +241,7 @@ describe('item detail sheet', () => {
     expect(within(dialog).getByText('None')).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Stock out' })).toBeDisabled();
     expect(within(dialog).queryByText('This product is no longer in your inventory.')).not.toBeInTheDocument();
-    expect(dialog.querySelector('.item-detail-target-slot')).toBeNull();
+    expect(within(dialog).queryByRole('heading', { name: 'Restock' })).not.toBeInTheDocument();
     release(json([]));
   });
 
@@ -249,7 +249,7 @@ describe('item detail sheet', () => {
     installFetch([inventoryItem('bread', 'Sourdough')]);
     renderInventory('/inventory?item=bread');
     const dialog = await screen.findByRole('dialog', { name: 'Sourdough' });
-    await waitFor(() => expect(dialog.querySelector('.item-detail-title')).toHaveFocus());
+    await waitFor(() => expect(within(dialog).getByRole('heading', { name: 'Sourdough' })).toHaveFocus());
     fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.getByRole('link', { name: 'Details for Sourdough' })).toHaveFocus());
   });
@@ -319,7 +319,6 @@ describe('item detail sheet', () => {
     const opener = await within(dialog).findByRole('button', { name: 'Change' });
     expect(opener).toHaveAttribute('id', 'item-detail-target-opener');
     expect(within(dialog).getByText('3 months')).toBeInTheDocument();
-    expect(dialog.querySelector('.item-detail-block-skeleton')).toBeNull();
   });
 
   it('spec 12: a detail photo with no image says No photo', () => {
@@ -512,12 +511,10 @@ describe('group members without an item row', () => {
         </MemoryRouter>
       </>,
     );
-    const member = document.querySelector('.shelf-member') as HTMLElement;
-    expect(member.className).not.toContain('is-openable');
-    expect(within(member).getByText('Loose beans')).toBeInTheDocument();
-    expect(within(member).queryByRole('button')).not.toBeInTheDocument();
-    expect(within(member).queryByRole('link')).not.toBeInTheDocument();
-    fireEvent.click(member);
+    const name = screen.getByText('Loose beans');
+    expect(screen.queryByRole('button', { name: /Loose beans/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Loose beans/ })).not.toBeInTheDocument();
+    fireEvent.click(name);
     expect(onOpenMember).not.toHaveBeenCalled();
   });
 

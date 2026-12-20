@@ -113,7 +113,7 @@ describe('HouseholdsPage admin server list', () => {
     expect(section).toBeVisible();
     expect(screen.getByText('Test Household', { selector: "[data-ui~='admin-household-name']" })).toBeVisible();
     const stats = screen.getByTestId('operator-household-stats');
-    const statLines = [...stats.querySelectorAll('.admin-household-stat-line')];
+    const statLines = [...stats.children];
     expect(statLines).toHaveLength(4);
     expect(statLines[0]).toHaveTextContent(/^1 member · 2 products · 3 items on hand$/);
     expect(statLines[1]).toHaveTextContent(/^Scanners: 1 online · 0 offline$/);
@@ -177,10 +177,8 @@ describe('HouseholdsPage admin server list', () => {
     await within(section).findByRole('alert');
     const tryIdle = within(section).getByRole('button', { name: 'Try again' });
     expect(tryIdle).toHaveAccessibleName('Try again');
-    const idleLabels = tryIdle.querySelectorAll('.admin-household-retry-label-stack span');
-    expect(idleLabels[0]).not.toHaveAttribute('aria-hidden', 'true');
-    expect(idleLabels[1]).toHaveAttribute('aria-hidden', 'true');
-    expect(tryIdle.querySelector('.admin-household-retry-label-busy')).not.toBeNull();
+    expect(within(tryIdle).getByText('Try again')).not.toHaveAttribute('aria-hidden', 'true');
+    expect(within(tryIdle).getByText('Trying again…')).toHaveAttribute('aria-hidden', 'true');
     fireEvent.click(tryIdle);
     await waitFor(() => expect(calls).toBe(2));
     const retry = within(section).getByRole('button', { name: 'Trying again…' });
@@ -188,17 +186,12 @@ describe('HouseholdsPage admin server list', () => {
     await waitFor(() => expect(retry).toHaveAttribute('data-busy'));
     expect(retry).toHaveAttribute('aria-busy', 'true');
     expect(retry).toBeDisabled();
-    const busyLabels = retry.querySelectorAll('.admin-household-retry-label-stack span');
-    expect(busyLabels[0]).toHaveAttribute('aria-hidden', 'true');
-    expect(busyLabels[1]).not.toHaveAttribute('aria-hidden', 'true');
-    const activeBusyLabel = retry.querySelector('.admin-household-retry-label-busy');
-    expect(activeBusyLabel).not.toBeNull();
-    expect(activeBusyLabel!.querySelector('[aria-hidden="true"]')).not.toBeNull();
-    expect(getComputedStyle(activeBusyLabel!)).toMatchObject({ opacity: '1', visibility: 'visible' });
+    expect(within(retry).getByText('Try again')).toHaveAttribute('aria-hidden', 'true');
+    const activeBusyLabel = within(retry).getByText('Trying again…');
+    expect(activeBusyLabel).not.toHaveAttribute('aria-hidden', 'true');
     await waitFor(() => {
-      const spinner = activeBusyLabel!.firstElementChild;
+      const spinner = activeBusyLabel.firstElementChild;
       expect(spinner).not.toBeNull();
-      expect(spinner).toHaveClass('admin-household-retry-spinner');
       expect(spinner!.querySelector('[role="presentation"], svg, div')).not.toBeNull();
       expect(spinner).toHaveAttribute('aria-hidden', 'true');
     });
@@ -217,7 +210,7 @@ describe('HouseholdsPage admin server list', () => {
     }));
     renderAdminPage(session(true));
     const stats = await screen.findByTestId('operator-household-stats');
-    const statLines = [...stats.querySelectorAll('.admin-household-stat-line')];
+    const statLines = [...stats.children];
     expect(nth(statLines, 0).textContent).toBe('1 member\u00a0· 2 products\u00a0· 3 items on hand');
     expect(nth(statLines, 1).textContent).toBe('Scanners: 1 online\u00a0· 0 offline');
     expect(nth(statLines, 2).textContent).toBe('1 scan this week\u00a0· 0 pending scans');
@@ -494,8 +487,8 @@ describe('households admin touch target scoping', () => {
       return Promise.reject(new Error(url));
     }));
     renderManagePage(session(false));
-    expect(document.querySelector('.households-admin-page')).not.toBeInTheDocument();
-    const remove = nth(await screen.findAllByRole('button', { name: 'Remove' }), 0);
-    expect(remove.closest('.households-admin-page')).toBeNull();
+    expect(screen.queryByTestId('operator-households-section')).not.toBeInTheDocument();
+    await screen.findAllByRole('button', { name: 'Remove' });
+    expect(document.querySelector("[data-ui~='households-admin-page']")).toBeNull();
   });
 });

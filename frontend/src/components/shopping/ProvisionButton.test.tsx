@@ -628,7 +628,7 @@ describe('ProvisionButton check-row undo window (ledger advance is not reversibl
     renderButton();
     fireEvent.click(screen.getByRole('button', { name: 'Send to Kroger' }));
     const panel = await screen.findByRole('status', { name: 'Cart send result' });
-    const row = within(panel).getByText('Oats').closest('.provision-check-row') as HTMLElement;
+    const row = within(panel).getByRole('group', { name: 'Oats' });
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     try {
       fireEvent.click(within(panel).getByRole('button', { name: "It's not: Oats" }));
@@ -736,7 +736,7 @@ describe('ProvisionButton check-row undo window (ledger advance is not reversibl
     fireEvent.click(within(panel).getByRole('button', { name: "It's in my cart: Oats" }));
     fireEvent.click(screen.getByRole('button', { name: 'Send to Kroger' }));
     await waitFor(() => expect(screen.getByText("One item didn't save. Fix it below, then send again.")).toBeInTheDocument());
-    const row = within(panel).getByText('Oats').closest('.provision-check-row') as HTMLElement;
+    const row = within(panel).getByRole('group', { name: 'Oats' });
     await waitFor(() => expect(within(row).getByRole('button', { name: 'Try again: Oats' })).toHaveFocus());
     expect(api.order).toEqual(['export', 'resolve']);
     expect(screen.getByRole('button', { name: 'Send to Kroger' })).toBeEnabled();
@@ -749,7 +749,7 @@ describe('ProvisionButton check-row undo window (ledger advance is not reversibl
     const panel = await screen.findByRole('status', { name: 'Cart send result' });
     fireEvent.click(within(panel).getByRole('button', { name: "It's in my cart: Oats" }));
     fireEvent.click(within(panel).getByRole('button', { name: 'Dismiss cart send result' }));
-    const row = within(panel).getByText('Oats').closest('.provision-check-row') as HTMLElement;
+    const row = within(panel).getByRole('group', { name: 'Oats' });
     expect(await within(row).findByText("Couldn't save that.")).toBeInTheDocument();
     await waitFor(() => expect(within(row).getByRole('button', { name: 'Try again: Oats' })).toHaveFocus());
     expect(screen.getByRole('status', { name: 'Cart send result' })).toBe(panel);
@@ -771,7 +771,7 @@ describe('ProvisionButton check-row undo window (ledger advance is not reversibl
     renderButton();
     fireEvent.click(screen.getByRole('button', { name: 'Send to Kroger' }));
     const panel = await screen.findByRole('status', { name: 'Cart send result' });
-    const row = within(panel).getByText('Oats').closest('.provision-check-row') as HTMLElement;
+    const row = within(panel).getByRole('group', { name: 'Oats' });
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     try {
       fireEvent.click(within(panel).getByRole('button', { name: "It's in my cart: Oats" }));
@@ -817,7 +817,7 @@ describe('ProvisionButton check-row undo window (ledger advance is not reversibl
     fireEvent.click(within(panel).getByRole('button', { name: "It's in my cart: Oats" }));
     fireEvent.click(screen.getByRole('button', { name: 'Send to Kroger' }));
     await waitFor(() => expect(screen.getByText("One item didn't save. Fix it below, then send again.")).toBeInTheDocument());
-    const row = within(panel).getByText('Oats').closest('.provision-check-row') as HTMLElement;
+    const row = within(panel).getByRole('group', { name: 'Oats' });
     fireEvent.click(within(row).getByRole('button', { name: 'Try again: Oats' }));
     await waitFor(() => expect(within(panel).getByText('Marked as in your cart')).toBeInTheDocument());
     expect(within(panel).queryByRole('button', { name: 'Undo: Oats' })).not.toBeInTheDocument();
@@ -1033,7 +1033,7 @@ describe('ProvisionButton blocked send and failed saves (63cf468 review)', () =>
     sendNow();
     const retry = await within(panel).findByRole('button', { name: 'Try again: Oats' });
     await waitFor(() => expect(document.activeElement).toBe(retry));
-    const row = retry.closest('.provision-check-row') as HTMLElement;
+    const row = within(panel).getByRole('group', { name: 'Oats' });
     fireEvent.click(retry);
     await waitFor(() => expect(within(panel).getByText('Marked as in your cart')).toBeInTheDocument());
     await nextFrame();
@@ -1051,7 +1051,7 @@ describe('ProvisionButton blocked send and failed saves (63cf468 review)', () =>
       fireEvent.click(within(panel).getByRole('button', { name: "It's in my cart: Jam" }));
       sendNow();
       await waitFor(() => expect(screen.getByText(ONE_HINT)).toBeInTheDocument());
-      const jamRow = within(panel).getByText('Jam').closest('.provision-check-row');
+      const jamRow = within(panel).getByRole('group', { name: 'Jam' });
       await waitFor(() => expect(scrolled).toContain(jamRow));
     } finally {
       spy.mockRestore();

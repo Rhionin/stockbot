@@ -431,7 +431,6 @@ describe('GroupDetailPage', () => {
     expect(stock).toHaveAttribute('aria-valuemax', '48');
     expect(stock).toHaveAttribute('aria-valuetext', '18.3 oz on hand');
     expect(screen.queryByText(/≈/)).not.toBeInTheDocument();
-    expect(document.querySelector('.bin-fill')).not.toBeNull();
     expect(screen.getByText('18.3 oz canister, 1 on hand')).toBeInTheDocument();
     expect(screen.getByText('Barcode: 052000338881')).toBeInTheDocument();
     expect(screen.getByText('50.9 oz canister, none on hand')).toBeInTheDocument();
@@ -442,7 +441,7 @@ describe('GroupDetailPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(await screen.findByRole('button', { name: '3 mo' })).toBeInTheDocument();
-    expect(document.querySelector('.bin-fill')).toBeNull();
+    expect(screen.getByRole('meter', { name: 'Stock on hand' })).toHaveAttribute('aria-valuenow', '0');
   });
 
   it('recomputes the other end from the consumption rate', async () => {
@@ -497,7 +496,7 @@ describe('GroupDetailPage', () => {
     await waitFor(() => expect(saved).toEqual([{ kind: 'months', value: 6, expectedVersion: 'v-test' }]));
     expect(screen.getByRole('button', { name: '6 mo' })).toBeInTheDocument();
     expect(screen.getByText('≈ 6 mo')).toBeInTheDocument();
-    expect(document.querySelector('.bin-fill')).not.toBeNull();
+    expect(screen.getByRole('meter', { name: 'Stock on hand' })).toBeInTheDocument();
   });
 
   it('splits don\'t-restock products out of the rotation and saves favor variety', async () => {
