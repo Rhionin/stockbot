@@ -33,30 +33,29 @@ const (
 
 // config holds the optional configuration for NewHandler.
 type config struct {
-	tripPlanner                trip.BoundaryPlanner
-	broadcaster                *events.Broadcaster
-	statusFn                   func() scanlistener.Status
-	scannerConfig              ScannerConfig
-	registry                   *cart.Registry
-	ledger                     *cart.Ledger
-	providerEnv                ProviderEnv
-	retailer                   shopping.RetailerDealConfig
-	contributor                product.UpstreamContributor
-	scannerMode                *scannerMode
-	deployHookSecret           string
-	deployHookPath             string
-	syncToken                  string
-	readDB                     *sql.DB
-	listCoalescer              *shopping.ListCoalescer
-	push                       push.Config
-	sentryTunnel               SentryTunnelConfig
-	sentryBrowser              SentryBrowserConfig
-	streamShutdown             *StreamShutdown
-	accountsSvc                *auth.Service
-	site                       app.RuntimeConfig
-	gate                       *accounts
-	krogerAppAfterSaveTestHook func() error
-	hosting                    Hosting
+	tripPlanner      trip.BoundaryPlanner
+	broadcaster      *events.Broadcaster
+	statusFn         func() scanlistener.Status
+	scannerConfig    ScannerConfig
+	registry         *cart.Registry
+	ledger           *cart.Ledger
+	providerEnv      ProviderEnv
+	retailer         shopping.RetailerDealConfig
+	contributor      product.UpstreamContributor
+	scannerMode      *scannerMode
+	deployHookSecret string
+	deployHookPath   string
+	syncToken        string
+	readDB           *sql.DB
+	listCoalescer    *shopping.ListCoalescer
+	push             push.Config
+	sentryTunnel     SentryTunnelConfig
+	sentryBrowser    SentryBrowserConfig
+	streamShutdown   *StreamShutdown
+	accountsSvc      *auth.Service
+	site             app.RuntimeConfig
+	gate             *accounts
+	hosting          Hosting
 }
 
 // Option is a functional option for NewHandler.
