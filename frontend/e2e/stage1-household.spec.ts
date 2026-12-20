@@ -54,7 +54,6 @@ test.describe('stage-1 household screens', () => {
     await page.getByRole('button', { name: 'Menu' }).click()
     await page.getByRole('menuitem', { name: 'Household', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Pantry' })).toBeVisible()
-    await expect(page.getByRole('combobox', { name: 'Household' })).toBeVisible()
     await shot(page, 'switcher', width)
     await expect(page.getByRole('button', { name: 'Make owner' })).toBeVisible()
     await page.getByRole('button', { name: 'Create invite' }).click()
@@ -93,7 +92,7 @@ test.describe('stage-1 household screens', () => {
     await expect(scannersSection.getByRole('button', { name: 'Connect a scanner' })).toHaveCount(1)
 
     await page.getByRole('button', { name: 'Menu' }).click()
-    await page.getByRole('menuitem', { name: 'Other households' }).click()
+    await page.getByRole('menuitem', { name: 'Switch household' }).click()
     await expect(page.getByRole('heading', { name: 'Households', exact: true })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Your households' })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Start a household' })).toBeVisible()
@@ -199,7 +198,7 @@ test('owner renames household and operator sees admin households list', async ({
   await expect(page.getByRole('heading', { name: 'Cupboard' })).toBeVisible()
 
   await page.getByRole('button', { name: 'Menu' }).click()
-  await page.getByRole('menuitem', { name: 'Other households' }).click()
+  await page.getByRole('menuitem', { name: 'Switch household' }).click()
   await expect(page.getByTestId('operator-households-section')).toHaveCount(0)
 
   stage.operator = true
@@ -224,7 +223,7 @@ test('shows contract admin-only copy when operator households access is denied',
   await page.getByRole('button', { name: 'Sign in' }).click()
   await page.getByRole('button', { name: 'Menu' }).click()
   const denied = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/operator/households' && r.status() === 403)
-  await page.getByRole('menuitem', { name: 'Other households' }).click()
+  await page.getByRole('menuitem', { name: 'Switch household' }).click()
   // Pin the fixture body to the contract sentence too; the UI maps by code, so the body is otherwise unobserved.
   expect(await (await denied).json()).toEqual({ error: 'Only an admin can do this.', code: 'forbidden_operator' })
   const section = page.getByTestId('operator-households-section')

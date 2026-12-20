@@ -28,7 +28,6 @@ import App from '../../App';
 import { AppMenu } from '../shell/AppMenu';
 import { HouseholdsPage } from './HouseholdsPage';
 import { extractInviteCode } from './inviteCode';
-import { HouseholdSwitcher } from './HouseholdSwitcher';
 import { useLiveHint } from './liveHints';
 
 const PAIRING = formatPairingCode('23456789');
@@ -358,57 +357,6 @@ describe('household management', () => {
     unmount();
   });
 
-  it('switches the active household', async () => {
-    const replaceAuth = vi.fn();
-    const next = session('owner');
-    next.activeHouseholdId = 'hh-2';
-    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input);
-      if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
-      if (url === '/api/auth/session/household' && init?.method === 'POST') {
-        expect(JSON.parse(String(init.body))).toEqual({ householdId: 'hh-2' });
-        return Promise.resolve(json(next));
-      }
-      return Promise.reject(new Error(url));
-    }));
-    renderStage(<HouseholdSwitcher />, session('owner'), replaceAuth);
-    fireEvent.change(screen.getByRole('combobox', { name: 'Household' }), { target: { value: 'hh-2' } });
-    await waitFor(() => expect(replaceAuth).toHaveBeenCalledWith(expect.objectContaining({ activeHouseholdId: 'hh-2' })));
-  });
-
-  it('names the multi-household switcher Household and exposes the active value', () => {
-    renderStage(<HouseholdSwitcher />, session('owner'));
-    const combobox = screen.getByRole('combobox', { name: 'Household' });
-    expect(combobox).toHaveAccessibleName('Household');
-    expect(combobox).toHaveDisplayValue('Pantry');
-    expect(combobox).not.toHaveAttribute('aria-valuetext');
-  });
-
-  it('shows one household as a name, not a menu', () => {
-    const auth = session('owner');
-    auth.households = [{ id: 'hh-1', name: 'Pantry', role: 'owner', deletedAt: null }];
-    auth.memberships = [{ householdId: 'hh-1', name: 'Pantry', role: 'owner', deletedAt: null }];
-    renderStage(<HouseholdSwitcher />, auth);
-    expect(screen.getByRole('button', { name: 'Household: Pantry' })).toHaveClass('household-switch-name');
-    expect(screen.queryByRole('combobox', { name: 'Household' })).not.toBeInTheDocument();
-    expect(document.querySelector('select')).toBeNull();
-  });
-
-  it('navigates to other households from the single-household switcher', async () => {
-    const auth = session('owner');
-    auth.households = [{ id: 'hh-1', name: 'Pantry', role: 'owner', deletedAt: null }];
-    auth.memberships = [{ householdId: 'hh-1', name: 'Pantry', role: 'owner', deletedAt: null }];
-    renderStageRoutes(<HouseholdSwitcher />, auth);
-    fireEvent.click(screen.getByRole('button', { name: 'Household: Pantry' }));
-    expect(await screen.findByRole('heading', { name: 'Your households' })).toBeVisible();
-  });
-
-  it('navigates to other households from the multi-household switcher', async () => {
-    renderStageRoutes(<HouseholdSwitcher />, session('owner'));
-    fireEvent.change(screen.getByRole('combobox', { name: 'Household' }), { target: { value: '__other_households__' } });
-    expect(await screen.findByRole('heading', { name: 'Your households' })).toBeVisible();
-  });
-
   it('hides operator-only household controls from non-operators', () => {
     renderStage(<HouseholdsPage />, session('owner'));
     const start = screen.getByRole('form', { name: 'Start a household' });
@@ -445,7 +393,7 @@ describe('household management', () => {
     await waitFor(() => expect(within(invites!).getByRole('alert')).toBeVisible());
   });
 
-  it('opens other households from the app menu', async () => {
+  it('opens the households page from Switch household in the app menu', async () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
@@ -465,7 +413,7 @@ describe('household management', () => {
       </MemoryRouter>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Other households' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Switch household' }));
     expect(await screen.findByRole('heading', { name: 'Your households' })).toBeVisible();
   });
 
@@ -488,6 +436,45 @@ describe('household management', () => {
     render(
       <App />,
     );
+    expect(await screen.findByRole('heading', { name: 'Your households' })).toBeVisible();
+    window.history.pushState({}, '', '/');
+  });
+
+  const stubAppSession = (auth: AuthSession) => {
+    vi.stubGlobal('EventSource', FakeEventSource);
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/auth/session') return Promise.resolve(json(auth));
+      if (url === '/api/config') return Promise.resolve(json({ live: 'sse', minClientVersion: { expo: '1.0.0' }, entry: 'public' }));
+      if (url === '/api/providers' || url === '/api/group-suggestions') return Promise.resolve(json([]));
+      if (url === '/api/build') return Promise.resolve(json({}));
+      if (url === '/api/scanner/config') {
+        return Promise.resolve(json({ stockInBarcode: 'STOCK_IN', stockOutBarcode: 'STOCK_OUT', currentMode: 'stock_in' }));
+      }
+      return Promise.resolve(json({}));
+    }));
+  };
+
+  it('keeps household switching out of the app header', async () => {
+    stubAppSession(session('owner'));
+    window.history.pushState({}, '', '/shopping');
+    render(<App />);
+    const banner = await screen.findByRole('banner');
+    expect(await within(banner).findByRole('button', { name: 'Menu' })).toBeVisible();
+    expect(within(banner).queryByRole('combobox')).not.toBeInTheDocument();
+    expect(within(banner).queryByRole('button', { name: /Household|Choose a household/ })).not.toBeInTheDocument();
+    window.history.pushState({}, '', '/');
+  });
+
+  it('sends a signed-in user with no household to choose one', async () => {
+    const auth = session('owner');
+    auth.households = [];
+    auth.memberships = [];
+    auth.activeHouseholdId = null;
+    stubAppSession(auth);
+    window.history.pushState({}, '', '/');
+    render(<App />);
     expect(await screen.findByRole('heading', { name: 'Your households' })).toBeVisible();
     window.history.pushState({}, '', '/');
   });
