@@ -23,11 +23,15 @@ test('a very long barcode wraps inside a phone-width scan card', async ({ page, 
 
   const cardBox = await scanCard.boundingBox()
   expect(cardBox).not.toBeNull()
-  const painted = await line.evaluate((el) => ({
-    right: el.getBoundingClientRect().right,
-    lines: el.getClientRects().length,
-    viewport: window.innerWidth,
-  }))
+  const painted = await line.evaluate((el) => {
+    const range = document.createRange()
+    range.selectNodeContents(el)
+    return {
+      right: range.getBoundingClientRect().right,
+      lines: range.getClientRects().length,
+      viewport: window.innerWidth,
+    }
+  })
   expect(painted.lines).toBeGreaterThan(1)
   expect(painted.right).toBeLessThanOrEqual(cardBox!.x + cardBox!.width)
   expect(painted.right).toBeLessThanOrEqual(painted.viewport)
