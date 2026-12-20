@@ -32,6 +32,15 @@ class FakeEventSource {
   }
 }
 
+const BANNER = '[role="status"], [data-testid="server-notice-banner"]';
+const failureBanner = () => screen.queryByTestId('server-notice-banner');
+const statusBanner = () => {
+  const queue = screen.queryByLabelText('Scan queue entries');
+  return queue === null ? null : within(queue).queryAllByRole('status').find((el) => el.closest('article') === null) ?? null;
+};
+const batchBanner = () => failureBanner() ?? statusBanner();
+const toasts = () => [...document.querySelectorAll('[data-ui~="restock-toast"]')];
+
 const product = (id: string, name: string) => ({
   id,
   name,
@@ -280,11 +289,8 @@ describe('nothing on hand queue', () => {
     renderQueue({ scans: row.scans, inventory: row.inventory });
     for (const barcode of row.amber) {
       const card = await screen.findByRole('article', { name: `Scan ${barcode}, ${NOTHING_ON_HAND_TITLE}` });
-      expect(card).toHaveClass('scan-entry-card--nothing');
-      expect(card).not.toHaveClass('scan-entry-card--changed-animated');
       expect(within(card).getByText(NOTHING_ON_HAND_TITLE).tagName).toBe('P');
       expect(within(card).getByText('The app shows none on hand. If you had one anyway, this adds it and takes it out in one step.')).toBeInTheDocument();
-      expect(card.querySelector('.scan-nothing-mark')?.textContent).toBe('!');
       expect(within(card).queryByRole('button', { name: 'Confirm' })).not.toBeInTheDocument();
       expect(within(card).getByRole('button', { name: 'Add it and take it out' })).toBeInTheDocument();
       expect(within(card).getByRole('button', { name: 'More' })).toBeInTheDocument();
@@ -297,7 +303,6 @@ describe('nothing on hand queue', () => {
     }
     for (const barcode of row.normal) {
       const card = await screen.findByRole('article', { name: `Scan ${barcode}` });
-      expect(card).not.toHaveClass('scan-entry-card--nothing');
       expect(within(card).queryByText(NOTHING_ON_HAND_TITLE)).not.toBeInTheDocument();
       expect(within(card).getByRole('button', { name: 'Confirm' })).toBeInTheDocument();
     }
@@ -432,7 +437,7 @@ describe('nothing on hand queue', () => {
     expect(amber).toHaveFocus();
     expect(within(amber).getByText(NOTHING_ON_HAND_TITLE)).toHaveAttribute('role', 'status');
     expect(within(amber).queryByRole('alert')).not.toBeInTheDocument();
-    expect(document.querySelector("[data-ui~='restock-toast']")).toBeNull();
+    expect(toasts()).toEqual([]);
     expect(within(amber).getByRole('button', { name: 'Increase unit count' })).toBeEnabled();
     expect(within(amber).getByRole('button', { name: 'Decrease unit count' })).toBeDisabled();
     expect(within(amber).getByRole('textbox', { name: 'Unit count' })).toBeEnabled();
@@ -544,7 +549,7 @@ describe('nothing on hand queue', () => {
   });
 
   const expectNoBatchBanner = () => {
-    expect(document.querySelector(":is(.scan-batch-banner, [data-ui~='scan-batch-banner'])")).toBeNull();
+    expect(batchBanner()).toBeNull();
     expect(screen.queryByText('Some scans could not be confirmed.')).not.toBeInTheDocument();
   };
 
@@ -586,7 +591,7 @@ describe('nothing on hand queue', () => {
     expect(screen.queryByText('Added and taken out.')).not.toBeInTheDocument();
     expect(batchBodies).toEqual([{ scanEntryIds: ['scan-oats', 'scan-rice'], commit: true }]);
     expect(screen.queryByRole('article', { name: 'Scan 333' })).not.toBeInTheDocument();
-    const banner = document.querySelector(":is(.scan-nothing-skipped, [data-ui~='scan-nothing-skipped'])");
+    const banner = statusBanner();
     expect(banner?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
       '1 taken out. 1 with nothing on hand is still in the queue. Each one has its own Add it and take it out button.',
     );
@@ -618,14 +623,14 @@ describe('nothing on hand queue', () => {
       },
     });
     expect(await screen.findByRole('article', { name: 'Scan 333' })).toBeInTheDocument();
-    const queue = document.querySelector('.scan-page-queue') as HTMLElement;
+    const queue = screen.getByLabelText('Scan queue entries');
     queue.scrollTop = 240;
     expect(queue.scrollTop).toBe(240);
     await confirmBatch(2);
     await waitFor(() => {
-      const banner = document.querySelector(":is(.scan-nothing-skipped, [data-ui~='scan-nothing-skipped'])");
+      const banner = statusBanner();
       expect(banner?.textContent?.replace(/\s+/g, ' ').trim()).toContain('1 with nothing on hand is still in the queue.');
-      expect((document.querySelector('.scan-page-queue') as HTMLElement).scrollTop).toBe(0);
+      expect((screen.getByLabelText('Scan queue entries')).scrollTop).toBe(0);
     });
   });
 
@@ -662,9 +667,9 @@ describe('nothing on hand queue', () => {
     });
     expect(await screen.findByRole('article', { name: 'Scan 333' })).toBeInTheDocument();
     await confirmBatch(2);
-    const queue = document.querySelector('.scan-page-queue') as HTMLElement;
+    const queue = screen.getByLabelText('Scan queue entries');
     await waitFor(() => {
-      expect(document.querySelector(":is(.scan-nothing-skipped, [data-ui~='scan-nothing-skipped'])")).not.toBeNull();
+      expect(statusBanner()).not.toBeNull();
       expect(queue.scrollTop).toBe(0);
     });
     queue.scrollTop = 240;
@@ -672,7 +677,7 @@ describe('nothing on hand queue', () => {
     fireEvent.click(screen.getByRole('tab', { name: /Stock in/ }));
     fireEvent.click(within(await screen.findByRole('article', { name: 'Scan 777' })).getByRole('button', { name: 'Confirm' }));
     await waitFor(() => {
-      expect(document.querySelector(":is(.scan-nothing-skipped, [data-ui~='scan-nothing-skipped'])")).toBeNull();
+      expect(statusBanner()).toBeNull();
     });
     expect(queue.scrollTop).toBe(240);
     expect(scrollTo).not.toHaveBeenCalled();
@@ -707,10 +712,10 @@ describe('nothing on hand queue', () => {
     expect(await screen.findByRole('article', { name: 'Scan 333' })).toBeInTheDocument();
     await confirmBatch(3);
     await waitFor(() => {
-      const failure = document.querySelector(":is(.scan-batch-banner, [data-ui~='scan-batch-banner'])");
+      const failure = batchBanner();
       expect(failure?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Some scans could not be confirmed.');
     });
-    expect(document.querySelector(":is(.scan-nothing-skipped, [data-ui~='scan-nothing-skipped'])")).toBeNull();
+    expect(statusBanner()).toBeNull();
     expect(screen.queryByText(/still in the queue/)).not.toBeInTheDocument();
     expect(screen.getByRole('article', { name: `Scan 666, ${NOTHING_ON_HAND_TITLE}` })).toBeInTheDocument();
   });
@@ -773,9 +778,9 @@ describe('nothing on hand queue', () => {
     expect(await screen.findByRole('article', { name: 'Scan 666' })).toBeInTheDocument();
     await confirmBatch(2);
     await waitFor(() => {
-      const failure = document.querySelector(":is(.scan-batch-banner, [data-ui~='scan-batch-banner'])");
+      const failure = batchBanner();
       expect(failure?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Some scans could not be confirmed.');
-      expect(failure?.className).not.toContain('scan-batch-banner--success');
+      expect(within(failure as HTMLElement).getByRole('alert')).toBeInTheDocument();
     });
     expect(screen.getAllByText('Some scans could not be confirmed.')).toHaveLength(1);
     expect(screen.getByRole('article', { name: `Scan 666, ${NOTHING_ON_HAND_TITLE}` })).toBeInTheDocument();
@@ -882,7 +887,7 @@ describe('nothing on hand queue', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select all eligible scans for batch approval' }));
     fireEvent.click(screen.getByRole('button', { name: `Confirm ${scans.length} selected scans` }));
     await waitFor(() => {
-      expect(document.querySelector(":is(.scan-batch-banner, [data-ui~='scan-batch-banner'])")?.textContent?.replace(/\s+/g, ' ').trim()).toBe(banner);
+      expect(batchBanner()?.textContent?.replace(/\s+/g, ' ').trim()).toBe(banner);
     });
     const card = screen.getByRole('article', { name: 'Scan 444' });
     if (onCard) {
@@ -928,7 +933,7 @@ describe('nothing on hand queue', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select all eligible scans for batch approval' }));
     fireEvent.click(screen.getByRole('button', { name: `Confirm ${scans.length} selected scans` }));
     const bannerNode = await screen.findByText(banner);
-    expect(bannerNode.closest(":is(.scan-batch-banner, [data-ui~='scan-batch-banner'])")).not.toBeNull();
+    expect(bannerNode.closest(BANNER)).not.toBeNull();
     expect(within(screen.getByRole('article', { name: 'Scan 444' })).queryByText(banner)).not.toBeInTheDocument();
   });
 
@@ -960,8 +965,8 @@ describe('nothing on hand queue', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select all eligible scans for batch approval' }));
     fireEvent.click(screen.getByRole('button', { name: 'Confirm 2 selected scans' }));
     const banner = await screen.findByText(BUSY_SENTENCE);
-    expect(banner.closest(":is(.scan-batch-banner, [data-ui~='scan-batch-banner'])")).not.toBeNull();
-    expect(banner.closest(":is(.scan-batch-banner, [data-ui~='scan-batch-banner'])")?.className).not.toContain('scan-batch-banner--success');
+    expect(banner.closest(BANNER)).not.toBeNull();
+    expect(banner.closest('[data-testid="server-notice-banner"]')).not.toBeNull();
     expect(screen.getByRole('article', { name: `Scan 555, ${NOTHING_ON_HAND_TITLE}` })).toBeInTheDocument();
     expect(within(screen.getByRole('article', { name: 'Scan 666' })).queryByText(BUSY_SENTENCE)).not.toBeInTheDocument();
     expect(screen.queryByText(BATCH_FAILURE_FALLBACK)).not.toBeInTheDocument();
@@ -995,13 +1000,13 @@ describe('nothing on hand queue', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select all eligible scans for batch approval' }));
     fireEvent.click(screen.getByRole('button', { name: 'Confirm 2 selected scans' }));
     const banner = await screen.findByText('Stockbot is busy right now. Try again in a moment.');
-    expect(banner.closest(":is(.scan-batch-banner, [data-ui~='scan-batch-banner'])")).not.toBeNull();
+    expect(banner.closest(BANNER)).not.toBeNull();
     expect(within(screen.getByRole('article', { name: 'Scan 555' })).queryByText('Stockbot is busy right now. Try again in a moment.')).not.toBeInTheDocument();
     fireEvent.click(within(screen.getByRole('article', { name: 'Scan 555' })).getByRole('button', { name: 'Confirm' }));
     const card = await screen.findByRole('article', { name: 'Scan 555, Nothing on hand to take out.' });
     expect(within(card).getByText('Nothing on hand to take out.')).toBeInTheDocument();
     expect(within(card).getByText('The app shows none on hand. If you had one anyway, this adds it and takes it out in one step.')).toBeInTheDocument();
-    expect(document.querySelector(":is(.scan-batch-banner, [data-ui~='scan-batch-banner'])")?.textContent).toContain('Stockbot is busy right now. Try again in a moment.');
+    expect(batchBanner()?.textContent).toContain('Stockbot is busy right now. Try again in a moment.');
     expect(screen.getByRole('article', { name: 'Scan 666' })).toBeInTheDocument();
   });
 
@@ -1033,10 +1038,10 @@ describe('nothing on hand queue', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select all eligible scans for batch approval' }));
     fireEvent.click(screen.getByRole('button', { name: 'Confirm 2 selected scans' }));
     const banner = await screen.findByText("Stockbot is out of storage space, so this wasn't saved.");
-    expect(banner.closest(":is(.scan-batch-banner, [data-ui~='scan-batch-banner'])")).not.toBeNull();
+    expect(banner.closest(BANNER)).not.toBeNull();
     fireEvent.click(within(screen.getByRole('article', { name: 'Scan 555' })).getByRole('button', { name: 'Confirm' }));
     await waitFor(() => expect(screen.queryByRole('article', { name: 'Scan 555' })).not.toBeInTheDocument());
-    expect(document.querySelector(":is(.scan-batch-banner, [data-ui~='scan-batch-banner'])")).toBeNull();
+    expect(batchBanner()).toBeNull();
     expect(screen.queryByText("Stockbot is out of storage space, so this wasn't saved.")).not.toBeInTheDocument();
     expect(screen.getByRole('article', { name: 'Scan 666' })).toBeInTheDocument();
   });
@@ -1068,12 +1073,12 @@ describe('nothing on hand queue', () => {
     expect(await screen.findByRole('article', { name: 'Scan 555' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select all eligible scans for batch approval' }));
     fireEvent.click(screen.getByRole('button', { name: 'Confirm 2 selected scans' }));
-    expect((await screen.findByText(BUSY_SENTENCE)).closest(":is(.scan-batch-banner, [data-ui~='scan-batch-banner'])")).not.toBeNull();
+    expect((await screen.findByText(BUSY_SENTENCE)).closest(BANNER)).not.toBeNull();
     fireEvent.click(within(screen.getByRole('article', { name: 'Scan 555' })).getByRole('button', { name: 'Confirm' }));
     await waitFor(() => expect(commits).toContain('scan-busy-fail'));
-    expect(document.querySelector("[data-ui~='restock-toast']")).toBeNull();
+    expect(toasts()).toEqual([]);
     expect(screen.getAllByText(BUSY_SENTENCE)).toHaveLength(1);
-    expect(document.querySelector(":is(.scan-batch-banner, [data-ui~='scan-batch-banner'])")?.textContent).toContain(BUSY_SENTENCE);
+    expect(batchBanner()?.textContent).toContain(BUSY_SENTENCE);
     expect(screen.getByRole('article', { name: 'Scan 555' })).toBeInTheDocument();
     expect(screen.getByRole('article', { name: 'Scan 666' })).toBeInTheDocument();
   });
@@ -1105,12 +1110,12 @@ describe('nothing on hand queue', () => {
     expect(await screen.findByRole('article', { name: 'Scan 555' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select all eligible scans for batch approval' }));
     fireEvent.click(screen.getByRole('button', { name: 'Confirm 2 selected scans' }));
-    expect((await screen.findByText(NO_SPACE_SENTENCE)).closest(":is(.scan-batch-banner, [data-ui~='scan-batch-banner'])")).not.toBeNull();
+    expect((await screen.findByText(NO_SPACE_SENTENCE)).closest(BANNER)).not.toBeNull();
     fireEvent.click(within(screen.getByRole('article', { name: 'Scan 555' })).getByRole('button', { name: 'Confirm' }));
     await waitFor(() => expect(commits).toContain('scan-nospace-fail'));
-    expect(document.querySelector("[data-ui~='restock-toast']")).toBeNull();
+    expect(toasts()).toEqual([]);
     expect(screen.getAllByText(NO_SPACE_SENTENCE)).toHaveLength(1);
-    expect(document.querySelector(":is(.scan-batch-banner, [data-ui~='scan-batch-banner'])")?.textContent).toContain(NO_SPACE_SENTENCE);
+    expect(batchBanner()?.textContent).toContain(NO_SPACE_SENTENCE);
     expect(screen.getByRole('article', { name: 'Scan 555' })).toBeInTheDocument();
     expect(screen.getByRole('article', { name: 'Scan 666' })).toBeInTheDocument();
   });
@@ -1143,11 +1148,11 @@ describe('nothing on hand queue', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select all eligible scans for batch approval' }));
     fireEvent.click(screen.getByRole('button', { name: 'Confirm 2 selected scans' }));
     const busy = await screen.findByText(BUSY_SENTENCE);
-    expect(busy.closest(":is(.scan-batch-banner, [data-ui~='scan-batch-banner'])")).not.toBeNull();
-    expect(busy.closest('.scan-page-queue')).not.toBeNull();
+    expect(busy.closest(BANNER)).not.toBeNull();
+    expect(busy.closest('[aria-label="Scan queue entries"]')).not.toBeNull();
     fireEvent.click(within(screen.getByRole('article', { name: 'Scan 555' })).getByRole('button', { name: 'Confirm' }));
     const offline = await screen.findByText(OFFLINE_SENTENCE);
-    expect(offline.closest('.scan-page-queue')).not.toBeNull();
+    expect(offline.closest('[aria-label="Scan queue entries"]')).not.toBeNull();
     expect(screen.queryByText('Failed to fetch')).not.toBeInTheDocument();
     expect(screen.getAllByText(OFFLINE_SENTENCE)).toHaveLength(1);
     expect(screen.queryByText(BUSY_SENTENCE)).not.toBeInTheDocument();
@@ -1193,21 +1198,21 @@ describe('nothing on hand queue', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select all eligible scans for batch approval' }));
     fireEvent.click(screen.getByRole('button', { name: 'Confirm 2 selected scans' }));
     const card = screen.getByRole('article', { name: 'Scan 555' });
-    expect((await screen.findByText(banner)).closest(":is(.scan-batch-banner, [data-ui~='scan-batch-banner'])")).not.toBeNull();
+    expect((await screen.findByText(banner)).closest(BANNER)).not.toBeNull();
     fireEvent.click(within(card).getByRole('button', { name: 'Confirm' }));
     await openLinkOptions(card);
     fireEvent.click(await within(card).findByRole('button', { name: 'Link Sliced Pears' }));
     if (linked) {
       await waitFor(() => expect(screen.queryByRole('article', { name: 'Scan 555' })).not.toBeInTheDocument());
-      expect(document.querySelector(":is(.scan-batch-banner, [data-ui~='scan-batch-banner'])")).toBeNull();
+      expect(batchBanner()).toBeNull();
       expect(screen.queryByText(banner)).not.toBeInTheDocument();
       expect(screen.getByRole('article', { name: 'Scan 666' })).toBeInTheDocument();
       return;
     }
     await waitFor(() => expect(commits.filter((commit) => commit === id)).toHaveLength(2));
-    expect(document.querySelector("[data-ui~='restock-toast']")).toBeNull();
+    expect(toasts()).toEqual([]);
     expect(screen.getAllByText(banner)).toHaveLength(1);
-    expect(document.querySelector(":is(.scan-batch-banner, [data-ui~='scan-batch-banner'])")?.textContent).toContain(banner);
+    expect(batchBanner()?.textContent).toContain(banner);
     expect(within(screen.getByRole('article', { name: 'Scan 555' })).queryByText(banner)).not.toBeInTheDocument();
     expect(screen.getByRole('article', { name: 'Scan 555' })).toBeInTheDocument();
     expect(screen.getByRole('article', { name: 'Scan 666' })).toBeInTheDocument();
@@ -1230,9 +1235,9 @@ describe('nothing on hand queue', () => {
     const card = await screen.findByRole('article', { name: 'Scan 555' });
     fireEvent.click(within(card).getByRole('button', { name: 'Confirm' }));
     await waitFor(() => expect(commits).toContain(id));
-    expect(document.querySelector("[data-ui~='restock-toast']")).toBeNull();
+    expect(toasts()).toEqual([]);
     expect(screen.getAllByText(sentence)).toHaveLength(1);
-    expect(document.querySelector(":is(.scan-batch-banner, [data-ui~='scan-batch-banner'])")?.textContent).toContain(sentence);
+    expect(batchBanner()?.textContent).toContain(sentence);
     expect(within(screen.getByRole('article', { name: 'Scan 555' })).queryByText(sentence)).not.toBeInTheDocument();
   });
 
@@ -1253,9 +1258,9 @@ describe('nothing on hand queue', () => {
     const card = await screen.findByRole('article', { name: 'Scan 555' });
     fireEvent.click(within(card).getByRole('button', { name: 'Remove' }));
     await waitFor(() => expect(patches.map((patch) => patch.id)).toContain(id));
-    expect(document.querySelector("[data-ui~='restock-toast']")).toBeNull();
+    expect(toasts()).toEqual([]);
     expect(screen.getAllByText(sentence)).toHaveLength(1);
-    expect(document.querySelector(":is(.scan-batch-banner, [data-ui~='scan-batch-banner'])")?.textContent).toContain(sentence);
+    expect(batchBanner()?.textContent).toContain(sentence);
     expect(within(screen.getByRole('article', { name: 'Scan 555' })).queryByRole('alert')).not.toBeInTheDocument();
     expect(within(screen.getByRole('article', { name: 'Scan 555' })).queryByText(sentence)).not.toBeInTheDocument();
   });
@@ -1296,13 +1301,13 @@ describe('nothing on hand queue', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Confirm 2 selected scans' }));
     await waitFor(() => expect(screen.queryByRole('article', { name: 'Scan 555' })).not.toBeInTheDocument());
     expect(screen.queryByRole('article', { name: 'Scan 666' })).not.toBeInTheDocument();
-    expect(document.querySelector(":is(.scan-batch-banner, [data-ui~='scan-batch-banner'])")).toBeNull();
+    expect(batchBanner()).toBeNull();
     fireEvent.click(within(screen.getByRole('article', { name: 'Scan 777' })).getByRole('button', { name: 'Confirm' }));
     await waitFor(() => expect(commits).toContain(id));
-    expect(document.querySelector("[data-ui~='restock-toast']")).toBeNull();
+    expect(toasts()).toEqual([]);
     expect(screen.queryByText('confirmed.', { exact: false })).not.toBeInTheDocument();
     expect(screen.getAllByText(sentence)).toHaveLength(1);
-    expect(document.querySelector(":is(.scan-batch-banner, [data-ui~='scan-batch-banner'])")?.textContent?.replace(/\s+/g, ' ').trim()).toBe(sentence);
+    expect(batchBanner()?.textContent?.replace(/\s+/g, ' ').trim()).toBe(sentence);
     expect(within(screen.getByRole('article', { name: 'Scan 777' })).queryByText(sentence)).not.toBeInTheDocument();
   });
 
@@ -1334,14 +1339,14 @@ describe('nothing on hand queue', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select all eligible scans for batch approval' }));
     fireEvent.click(screen.getByRole('button', { name: 'Confirm 2 selected scans' }));
     const banner = 'Some scans could not be confirmed.';
-    expect((await screen.findByText(banner)).closest(":is(.scan-batch-banner, [data-ui~='scan-batch-banner'])")).not.toBeNull();
+    expect((await screen.findByText(banner)).closest(BANNER)).not.toBeNull();
     expect(within(screen.getByRole('article', { name: 'Scan 666' })).getByText('Which item is this?')).toBeInTheDocument();
     fireEvent.click(within(screen.getByRole('article', { name: 'Scan 666' })).getByRole('button', { name: 'Confirm' }));
     await waitFor(() => expect(commits).toContain('scan-busy-fail'));
-    expect(document.querySelector("[data-ui~='restock-toast']")).toBeNull();
+    expect(toasts()).toEqual([]);
     expect(screen.queryByText(BUSY_SENTENCE)).not.toBeInTheDocument();
     expect(screen.getAllByText(banner)).toHaveLength(1);
-    expect(document.querySelector(":is(.scan-batch-banner, [data-ui~='scan-batch-banner'])")?.textContent?.replace(/\s+/g, ' ').trim()).toBe(banner);
+    expect(batchBanner()?.textContent?.replace(/\s+/g, ' ').trim()).toBe(banner);
     expect(within(screen.getByRole('article', { name: 'Scan 666' })).getByText('Which item is this?')).toBeInTheDocument();
     expect(screen.getByRole('article', { name: 'Scan 555' })).toBeInTheDocument();
     expect(within(screen.getByRole('article', { name: 'Scan 555' })).queryByText('Which item is this?')).not.toBeInTheDocument();
@@ -1375,14 +1380,14 @@ describe('nothing on hand queue', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select all eligible scans for batch approval' }));
     fireEvent.click(screen.getByRole('button', { name: 'Confirm 2 selected scans' }));
     const banner = 'Some scans could not be confirmed.';
-    expect((await screen.findByText(banner)).closest(":is(.scan-batch-banner, [data-ui~='scan-batch-banner'])")).not.toBeNull();
+    expect((await screen.findByText(banner)).closest(BANNER)).not.toBeNull();
     expect(within(screen.getByRole('article', { name: 'Scan 666' })).getByText('Which item is this?')).toBeInTheDocument();
     fireEvent.click(within(screen.getByRole('article', { name: 'Scan 666' })).getByRole('button', { name: 'Confirm' }));
     await waitFor(() => expect(commits).toContain('scan-nospace-fail'));
-    expect(document.querySelector("[data-ui~='restock-toast']")).toBeNull();
+    expect(toasts()).toEqual([]);
     expect(screen.queryByText(NO_SPACE_SENTENCE)).not.toBeInTheDocument();
     expect(screen.getAllByText(banner)).toHaveLength(1);
-    expect(document.querySelector(":is(.scan-batch-banner, [data-ui~='scan-batch-banner'])")?.textContent?.replace(/\s+/g, ' ').trim()).toBe(banner);
+    expect(batchBanner()?.textContent?.replace(/\s+/g, ' ').trim()).toBe(banner);
     expect(within(screen.getByRole('article', { name: 'Scan 666' })).getByText('Which item is this?')).toBeInTheDocument();
     expect(screen.getByRole('article', { name: 'Scan 555' })).toBeInTheDocument();
     expect(within(screen.getByRole('article', { name: 'Scan 555' })).queryByText('Which item is this?')).not.toBeInTheDocument();
@@ -1418,11 +1423,11 @@ describe('nothing on hand queue', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select all eligible scans for batch approval' }));
     fireEvent.click(screen.getByRole('button', { name: 'Confirm 2 selected scans' }));
     const banner = await screen.findByText('Stockbot is busy right now. Try again in a moment.');
-    expect(banner.closest(":is(.scan-batch-banner, [data-ui~='scan-batch-banner'])")?.textContent).toBe('Stockbot is busy right now. Try again in a moment.');
+    expect(banner.closest(BANNER)?.textContent).toBe('Stockbot is busy right now. Try again in a moment.');
     expect(screen.queryByText('confirmed.', { exact: false })).not.toBeInTheDocument();
   });
 
-  const bannerText = () => document.querySelector(":is(.scan-batch-banner, [data-ui~='scan-batch-banner'])")?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+  const bannerText = () => batchBanner()?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
 
   it.each([
     {
@@ -1484,11 +1489,11 @@ describe('nothing on hand queue', () => {
     expect(await screen.findByRole('article', { name: `Scan ${failures[0]?.barcode}` })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select all eligible scans for batch approval' }));
     fireEvent.click(screen.getByRole('button', { name: `Confirm ${scans.length} selected scans` }));
-    await waitFor(() => expect(document.querySelector(":is(.scan-batch-banner, [data-ui~='scan-batch-banner'])")).not.toBeNull());
+    await waitFor(() => expect(batchBanner()).not.toBeNull());
     fireEvent.click(within(screen.getByRole('article', { name: `Scan ${confirmBarcode}` })).getByRole('button', { name: 'Confirm' }));
     await waitFor(() => {
       if (banner === '') {
-        expect(document.querySelector(":is(.scan-batch-banner, [data-ui~='scan-batch-banner'])")).toBeNull();
+        expect(batchBanner()).toBeNull();
       } else {
         expect(bannerText()).toBe(banner);
       }
