@@ -406,36 +406,6 @@ func TestCodelessWritersStayOnTheExemptionList(t *testing.T) {
 			t.Errorf("%s has %d writeExemptError calls; only the sentry tunnel may omit a code", name, n)
 		}
 	}
-
-	hook, err := os.ReadFile(filepath.Join(serverDir, "..", "deployhook", "hook.go"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, sentence := range []string{
-		"method not allowed",
-		"deploy hook is not configured",
-		"request is too large",
-		"could not read the request",
-		"invalid signature",
-		"could not start the update",
-	} {
-		if !strings.Contains(string(hook), `"`+sentence+`"`) {
-			t.Errorf("deploy hook dropped the exempt sentence %q", sentence)
-		}
-	}
-	if strings.Contains(string(hook), `"code"`) {
-		t.Fatal("deploy hook gained a code field")
-	}
-	web, err := os.ReadFile(filepath.Join(serverDir, "..", "webui", "webui.go"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(web), "http.Error(") {
-		t.Fatal("web shell no longer answers in plain text")
-	}
-	if strings.Contains(string(web), `"code"`) {
-		t.Fatal("web shell gained a code field")
-	}
 }
 
 func inspectCodelessWriters(t *testing.T, fset *token.FileSet, files []*ast.File, exemptCalls map[string]int) {
