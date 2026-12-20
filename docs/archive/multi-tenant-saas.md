@@ -1,3 +1,5 @@
+Archived 2026-12-20: the AWS plan was replaced by the move to Fly.io, superseded by [docs/ops/fly-cutover.md](../ops/fly-cutover.md) and [multi-household-staged.md](../design/multi-household-staged.md).
+
 # Stockbot for more than one household: technical design (AWS, serverless)
 
 Status: Proposed for approval. Decisions: hosted on AWS + CDK; Aurora DSQL; AppSync Events push with polling fallback; region **us-west-2 (Oregon)**; AWS Organization with `stockbot-dev` and `stockbot-prod` member accounts; app at `app.stockbot.rhionin.com` (CJ, 2026-10-22).
