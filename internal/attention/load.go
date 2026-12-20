@@ -8,6 +8,7 @@ import (
 
 	"github.com/Rhionin/stockbot/internal/cart"
 	"github.com/Rhionin/stockbot/internal/shopping"
+	"github.com/Rhionin/stockbot/internal/sqlx"
 	"github.com/Rhionin/stockbot/internal/supply"
 	"github.com/Rhionin/stockbot/internal/tenant"
 )
@@ -110,7 +111,7 @@ func LoadItemProductGroups(ctx context.Context, db *sql.DB, scope tenant.Scope, 
 	if err := scope.Require(); err != nil {
 		return nil, err
 	}
-	placeholders := sqlPlaceholders(len(itemIDs))
+	placeholders := sqlx.Placeholders(len(itemIDs))
 	query := `
 		SELECT i.id, m.group_id
 		FROM items i
@@ -138,17 +139,6 @@ func LoadItemProductGroups(ctx context.Context, db *sql.DB, scope tenant.Scope, 
 		return nil, err
 	}
 	return out, invokeFault(faultAfterLoadItemProductGroups)
-}
-
-func sqlPlaceholders(n int) string {
-	if n <= 0 {
-		return ""
-	}
-	s := "?"
-	for i := 1; i < n; i++ {
-		s += ",?"
-	}
-	return s
 }
 
 // MapSendResultsByLineKey groups send rows under line keys and merges members (§6.2).
