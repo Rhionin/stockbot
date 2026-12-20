@@ -1,13 +1,15 @@
+Archived 2026-12-20: Tamagui was ruled out on 2026-12-12, superseded by [ADR-005](../design/adr-005-react-native-primitives-shared-ui.md).
+
 # ADR-002: Tamagui as the shared UI library (unification step 6 result)
 
-- Status: Superseded by [ADR-005](adr-005-react-native-primitives-shared-ui.md) (the library choice). The spike evidence below stays as history.
+- Status: Superseded by [ADR-005](../design/adr-005-react-native-primitives-shared-ui.md) (the library choice). The spike evidence below stays as history.
 - Date: 2026-11-10
 - Owner: Stockbot Architect
 - Evidence: spike PR [#585](https://github.com/Rhionin/stockbot/pull/585), unmerged draft, head `3a5b62ae2e61b6a78b6405dc4a0553897087ba45`
 
 ## Current authority (2026-12-02)
 
-[ADR-004](adr-004-web-led-react-native-migration.md) governs migration direction, sequencing, and acceptance. The spike evidence and Tamagui library decision below remain historical context, not authorization to develop the rejected Expo UI or adopt it on the website. The original phone-first sequencing and the suggestion that stopping after the phone adoption is a satisfactory migration milestone are superseded.
+[ADR-004](../design/adr-004-web-led-react-native-migration.md) governs migration direction, sequencing, and acceptance. The spike evidence and Tamagui library decision below remain historical context, not authorization to develop the rejected Expo UI or adopt it on the website. The original phone-first sequencing and the suggestion that stopping after the phone adoption is a satisfactory migration milestone are superseded.
 
 The next integration must preserve an existing web component in the working `frontend/` app and prove web parity before native adoption. Tamagui remains the recorded shared-library choice, but its existing prototype components are not the design specification. Reassess the measured Vite/compiler/runtime limitations in that web integration; escalate a blocker rather than silently switching to the rejected mobile-first strategy.
 
@@ -22,7 +24,7 @@ CJ, on being asked about the library: "I'm not dead set on a framework; I'm dead
 
 The compiler still cannot extract on Vite 8, so Tamagui would add its runtime on top of react-native-web, which the web needs anyway for `Pressable` and text input. The theme requirement settles it: a migrated component has to paint with exactly what the Mantine screens around it paint. `ui/src/theme` names every value by the web app's CSS custom property, which react-native-web passes through (`var(...)`), and resolves the same names to values for native from the web theme. A Tamagui theme would have to duplicate that resolution.
 
-This amendment covers the web-derived UI (`ui/src/primitives`, `ui/src/theme`). The Tamagui prototype modules in `ui/src` stay with the rejected Expo prototype until its removal. Tamagui can still wrap these components later if a reason appears, since it renders the same primitives. How to migrate a component: [shared-ui-migration.md](shared-ui-migration.md).
+This amendment covers the web-derived UI (`ui/src/primitives`, `ui/src/theme`). The Tamagui prototype modules in `ui/src` stay with the rejected Expo prototype until its removal. Tamagui can still wrap these components later if a reason appears, since it renders the same primitives. How to migrate a component: [shared-ui-migration.md](../design/shared-ui-migration.md).
 
 ## Context
 

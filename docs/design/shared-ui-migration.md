@@ -1,15 +1,15 @@
 # Migrating web components to the shared React Native UI
 
-- Status: In progress. Authority: [ADR-004](adr-004-web-led-react-native-migration.md); library choice: [ADR-005](adr-005-react-native-primitives-shared-ui.md), formerly the [ADR-002 amendment](adr-002-tamagui-ui-library.md#amendment-2026-12-02-react-native-primitives-not-tamagui-on-the-web-derived-ui).
-- Scope: step 2 and the start of step 3 of the [readiness plan](android-readiness-plan.md). No Android shell consumes these components yet.
+- Status: Complete. Mantine was removed on 2026-12-05; every screen and the app frame render through the shared primitives. This file now documents how the primitives work and keeps the dated evidence. Authority: [ADR-004](adr-004-web-led-react-native-migration.md); library choice: [ADR-005](adr-005-react-native-primitives-shared-ui.md), formerly the [ADR-002 amendment](../archive/adr-002-tamagui-ui-library.md#amendment-2026-12-02-react-native-primitives-not-tamagui-on-the-web-derived-ui).
+- Scope: step 2 and the start of step 3 of the [readiness plan](android-readiness-plan.md), both done for the web app. No Android shell consumes these components yet.
 
 ## How it fits together
 
-The web app renders React Native components through react-native-web. Nothing else about the web app changes: same Vite entry, router, and Go serving. Every screen and the app frame now render through the primitives; Mantine remains only as the source of the theme (below).
+The web app renders React Native components through react-native-web. Nothing else about the web app changes: same Vite entry, router, and Go serving. Every screen and the app frame render through the primitives, and Mantine is gone from the repo (see "Evidence (2026-12-05, Mantine removed)").
 
 - `frontend/vite.config.ts` aliases `react-native` to `react-native-web` and prefers `.web.ts(x)` files. `frontend/tsconfig.app.json` does the same for types (`moduleSuffixes`) against React Native 0.88's real types. The native twins (files without `.web`) are in the same `include` globs, so `npm run typecheck` checks them against those types too.
 - `ui/src/theme` is the theme. Components ask for values by the web app's CSS variable name (`theme.color('--stock-color-dimmed')`, `theme.length('--stock-spacing-xs')`, `theme.rem(44)`). On the web each call returns `var(...)`, so a shared component paints with whatever `theme.css` resolves for the active scheme. On native the same names come from `nativeTheme.ts`. Both files are edited by hand; `frontend/src/sharedUi/themeContract.test.ts` fails when they disagree, and holds the contrast and brand-color rules.
-- `ui/src/primitives` holds the Mantine replacements: `Text`, `Title`, `Anchor`, `Stack`, `Group`, `Button`, `Badge`, `Alert`, `Card`, `Loader`, and the form controls `Form`, `TextInput`, `PasswordInput`, `RadioGroup`/`Radio`, and `Checkbox`. Props follow Mantine's names (`size`, `c`, `fw`, `gap`, `mt`, `variant`, `color`, `fz`, `lh`, `maw`) so a migration is mostly an import swap; text fields take `onChangeText` (React Native's) instead of an event. The rendered HTML keeps Mantine's semantics: `p`, `h1`–`h6`, `button`, `a href`, `article`, `form`, labelled `input`s, and alerts labelled by their title.
+- `ui/src/primitives` holds the primitives that replaced Mantine's components: `Text`, `Title`, `Anchor`, `Stack`, `Group`, `Button`, `Badge`, `Alert`, `Card`, `Loader`, and the form controls `Form`, `TextInput`, `PasswordInput`, `RadioGroup`/`Radio`, and `Checkbox`. Props follow Mantine's names (`size`, `c`, `fw`, `gap`, `mt`, `variant`, `color`, `fz`, `lh`, `maw`) so a migration is mostly an import swap; text fields take `onChangeText` (React Native's) instead of an event. The rendered HTML keeps Mantine's semantics: `p`, `h1`–`h6`, `button`, `a href`, `article`, `form`, labelled `input`s, and alerts labelled by their title.
 - The web app may import only `@stockbot/ui/primitives` and `@stockbot/ui/theme`. `frontend/src/importBoundary.test.ts` enforces that, and keeps the Tamagui prototype out of those folders.
 
 ## Form controls
@@ -75,73 +75,20 @@ React Native Web's `TextInput` does not forward `name` or `required`, and a brow
 
 While Mantine was still in the app, a dev-only page rendered each Mantine usage next to its shared replacement and `e2e/shared-ui-parity.spec.ts` compared them in both schemes (text runs, painted boxes, pixels, hover, focus ring, keyboard). Dropping Mantine removed the reference side, so the page and spec were deleted on 2026-12-05; they remain in git history (last present at `9b97a618`). The screen-level e2e specs and `themeContract.test.ts` are the guard now.
 
-## Migrating a component
+## Adding or changing a component
 
-1. Swap the `@mantine/core` import for `@stockbot/ui/primitives` for the pieces the primitives cover. Leave the rest (inputs, menus, modals, drawers, tables) on Mantine in the same file; a partial migration is fine.
-2. `onClick` becomes `onPress`. A button that submits a form becomes `<Button submit>` inside a `<Form onSubmit>`; the handler takes no event, so drop `event.preventDefault()`.
-3. React Native has no `className`. For each class the component used:
-   - CSS that is really the component's own look (min touch size, font, flex sizing) moves into the component's `style`, so Android gets it too. Use `theme.rem(px)` for Mantine-style rem lengths and `webStyle({...})` for properties only browsers have (`overflowWrap`, `wordBreak`).
-   - CSS that only makes sense on the web (media queries, sibling or list context, flash animations) stays in the stylesheet and targets `webHook`. `webHook="name"` renders `data-ui="name"`, and the selector becomes `[data-ui~='name']`. Where unmigrated components still use the class, list both selectors.
-   - Update tests and e2e locators that used the class to use the same `[data-ui~='name']` selector, keeping what they assert.
-4. Run the component's tests, `npx tsc -b`, `npm run lint`.
+The migration from Mantine is finished, so there is no list of screens left to move. A lint rule bans `@mantine/*` imports. These steps cover new UI and edits to existing components.
 
-## Migrated so far
+1. Build from `@stockbot/ui/primitives`. `onClick` is `onPress`. A button that submits a form is `<Button submit>` inside a `<Form onSubmit>`; the handler takes no event.
+2. React Native has no `className`. For each class a component needs:
+   - CSS that is the component's own look (min touch size, font, flex sizing) goes into the component's `style`, so Android gets it too. Use `theme.rem(px)` for rem lengths and `webStyle({...})` for properties only browsers have (`overflowWrap`, `wordBreak`).
+   - CSS that only makes sense on the web (media queries, sibling or list context, flash animations) stays in the stylesheet and targets `webHook`. `webHook="name"` renders `data-ui="name"`, and the selector becomes `[data-ui~='name']`.
+   - Tests and e2e locators use the same `[data-ui~='name']` selector.
+3. Run the component's tests, `npx tsc -b`, `npm run lint`.
 
-| Component | Notes |
-|---|---|
-| `groups/TargetConflictPrompt` | Full |
-| `inventory/OpeningBanner` | Full |
-| `product/ProvenanceBadge` | Full |
-| `queue/ProcessingScanCard` | Full; title size moved from `index.css`, list and flash CSS on `data-ui` |
-| `shopping/ZeroForTripNudge` | Full; sizing moved from `App.css` |
-| `shopping/ZeroForTripStatusBlock` | Full (its amount editor is still Mantine) |
-| `shopping/ProviderPanel` | Full |
-| `household/storeApp/KrogerAppCopyRow` | Full; grid row became a flex row |
-| `household/DevicesPage` | Layout, title, and buttons; dialogs still Mantine |
-| `household/ScannersSection` | Layout, copy, alert, and buttons; dialogs still Mantine |
-| `settings/SettingsPage` | All but the rule `Select` |
-| `diagnostics/DiagnosticsPage` | All but the tables |
-| `restock/SuggestionsPage` | All but the back link and checkboxes |
-| `product/ProductEditor` | Full |
-| `groups/GroupGoalStatusCard` | Full; the 44px fix buttons moved into styles |
-| `household/OperatorHouseholdStatBlock` | Full (its stat lines are plain markup the tests read) |
-| `queue/QrScanCard` | Buttons only; the card markup is web CSS |
-| `restock/TargetCard` | Buttons and actions row; recolored through the button override variables |
-| `restock/undo` | The toast's Undo button |
-| `restock/SuggestionsPage` (checkboxes) | Now complete except the back link |
-| `queue/ScanQueuePage` | Full except its toasts (`@mantine/notifications`, which waits for the shell). The view tabs are shared `Tabs grow` with count badges |
-| `queue/ScanSessionCard` | Full (`Card role="region"`) |
-| `queue/ScanEntryCard` | Full. A flagged entry's `article` wraps a shared `Card` (`scan-entry-card-box`), so the flash and highlight classes stay on the `article`; the product-link search is the shared `Combobox`; the unit count is a borderless `NumberInput` |
-| `queue/FlaggedEntryResolver` | Full: `Combobox` search and a `Fieldset` for the new product |
-| `scanner/CameraScanner` | Full; the manual barcode row is a shared `Form` |
-| `shell/ServerNoticeBanner` | Full: `Alert` with an icon |
-| `inventory/ItemRow`, `product/ContributeFields`, `groups/AddToGroup`, `groups/InboxPage` | Their checkboxes |
-| `auth/AccountLoginPage` | Full: form, fields, and link. The page shell (`main`, card, logo) is still web CSS |
-| `auth/SetupPage` | Full, including the recovery flow |
-| `auth/ResetPasswordPage` | Full |
-| `auth/InviteAcceptPage` | Full, with the phone touch targets; the e2e helpers accept either Mantine's or the shared controls' parts |
-| `inventory/WipeInventoryDialog` | Full: modal, form, fields, buttons |
-| `inventory/AddInstanceModal` | Full, including the date field (`TextInput type="date"`) |
-| `restock/StopDialog`, `household/storeApp/StoreLinkPreStepDialog`, `RemoveStoreAppDialog` | Full |
-| `household/PairingDialog`, `WallBarcodeSheetModal` | Full; print CSS in `kitPrint.css` targets the `modal-*` hooks. The narrow-phone check reads `useWindowDimensions` instead of Mantine's `useMediaQuery` |
-| `inventory/AddItemSheet`, `AddToGroupSheet`, `queue/FindItemSheet` | Full: shared `Drawer`, fields, and the `SheetChoice` rows |
-| `inventory/InventoryPage` | The suggestions drawer; the rest of the page is still Mantine |
-| `inventory/ItemRow`, `GroupRow`, `restock/CategoryPage`, `RestockSettings` | Their row menus (`RowMenuButton` in the inventory rows) |
-| `household/HouseholdPage`, `HouseholdsPage`, `deviceScannerShared`, `queue/StockOutInstanceSelector` | Their radio groups; `StockOutInstanceSelector` is now full |
-| `queue/BatchReviewPanel`, `scanner/BarcodeInputField`, `groups/InGroupInlineAlert`, `shopping/ShoppingListEditedTag` | Full |
-| `settings/SettingsPage`, `restock/SuggestionsPage`, `restock/TargetEditor`, `scanner/ScanDirectionToggle` | Full |
-| `groups/RulePicker`, `Seesaw`, `GroupGoalEditor`, `InboxPage`, `GroupedProductSettings` | Full |
-| `product/NetSizeFields`, `ContributeFields`, `SupplyOverride` | Full |
-| `household/HouseholdSwitcher`, `inventory/GroupSelectBar`, `inventory/ItemRow`, `shopping/ChangeAmountWithSkipConfirm` | Full |
-| `shopping/ShoppingListPage` | Its selects and number fields; the rest of the page is still Mantine |
-| `household/storeApp/KrogerAppSetupModal` | Full: both dialogs are the shared `Modal` (full screen at 600px and below), with shared fields, alert, collapse and focus handles |
-| `shell/AppMenu` | Full: shared `Menu`, `Burger` and `Indicator`; the suggestion count is a `rightSection` badge |
-| `shopping/ShoppingListPage`, `ProvisionButton`, `ProvisionResultPanel`, `TripBuyPicker` | Full; the toolbar grid, the entries table's phone and wide card layouts, and the result panel moved to `data-ui` hooks in `App.css` |
-| `inventory/InventoryPage`, `GroupRow`, `ItemInstanceList` | Full |
-| `groups/GroupDetailPage`, `BinMark`, `AddToGroup` | Full; the member menu is the shared `Menu` (`bin-member-menu`) |
-| `history/HistoryPage`, `LedgerPage` | Full |
-| `household/HouseholdsPage`, `HouseholdPage`, `deviceScannerShared`, `storeApp/StoreAppSection` | Full; the admin retry is `Button busy` |
-| `restock/CategoryPage`, `RestockSettings`, `diagnostics/DiagnosticsPage`, `settings/ScanAlertSetting`, `build/BuildStamp` | Full |
+## Migration record
+
+The per-component table that tracked the move (about 80 rows, every one "Full" by 2026-12-05) was dropped when the migration finished. `git log -- docs/design/shared-ui-migration.md` has it. The evidence sections below are kept as the dated record of what was checked.
 
 ## Evidence (2026-12-02)
 
@@ -149,7 +96,7 @@ While Mantine was still in the app, a dev-only page rendered each Mantine usage 
 - Real routes: `/settings`, `/settings/categories`, `/devices`, `/household`, `/shopping`, and `/` captured at 1280 and 390 px wide in both schemes on master and on this branch, against a fresh seeded server: 0 differing pixels in all 24 pairs.
 - Unit tests: all 1,497 frontend tests pass.
 - e2e: the specs covering the migrated surfaces pass, except failures that reproduce on master in the same local environment (`build-footer` inventory scan, `restock-targets` OS-scheme scan, `stock-out-oldest`, and the `focus-ring-a11y` household-name strict-mode locator).
-- Production bundle: JavaScript grows from 422.1 KB to 452.7 KB gzip (+30.6 KB, +7%), almost all of it the one-time react-native-web runtime. CSS is unchanged. Mantine stays in the bundle until its last use goes.
+- Production bundle: JavaScript grows from 422.1 KB to 452.7 KB gzip (+30.6 KB, +7%), almost all of it the one-time react-native-web runtime. CSS is unchanged. Mantine stayed in the bundle until its last use went (2026-12-05).
 
 ## Evidence (2026-12-03, form controls and sign-in pages)
 
