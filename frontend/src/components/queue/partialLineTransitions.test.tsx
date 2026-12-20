@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { BATCH_COMMIT_PATH, SCANNER_CONFIG_PATH, SCANNER_MODE_PATH, SCANS_PATH } from '@stockbot/shared/contract';
+import { installFakeBackend } from '../../test/fakeBackend';
 import { ScanQueuePage } from './ScanQueuePage';
 import type { ScanEntry } from '@stockbot/shared/types';
 
@@ -143,85 +145,68 @@ describe('partial line transitions', () => {
     let pendingFetches = 0;
     let batchRound = 0;
     let releaseHold = () => {};
-    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input);
-      const method = init?.method ?? 'GET';
-      if (url.includes('batch-commit') && method === 'POST') {
+    installFakeBackend()
+      .on('POST', BATCH_COMMIT_PATH, () => {
         batchRound += 1;
         if (secondBatch && batchRound === 1) {
           pending = [later];
-          return Promise.resolve(json({
+          return {
             updatedCount: 1,
             committedIds: [chips.id],
             stockOutCounts: { [chips.id]: partialCount },
-          }));
+          };
         }
         if (secondBatch && batchRound === 2) {
-          return new Promise((resolve) => {
+          return new Promise<Response>((resolve) => {
             releaseHold = () => resolve(json({ updatedCount: 1, committedIds: [later.id] }));
           });
         }
         if (mixed) {
           pending = [kept];
           const amberOnly = trigger === 'pending' || trigger === 'remove';
-          return Promise.resolve(json({
+          return {
             updatedCount: 2,
             committedIds: [chips.id],
             failedIds: [kept.id],
             failedReasons: [amberOnly ? 'Nothing on hand to take out.' : 'Choose which item this is first.'],
             failedCodes: [amberOnly ? 'none_on_hand' : 'product_unresolved'],
             stockOutCounts: { [chips.id]: partialCount },
-          }));
+          };
         }
         if (trigger !== 'keep') pending = [];
-        return Promise.resolve(json({
+        return {
           updatedCount: 1,
           committedIds: [chips.id],
           stockOutCounts: { [chips.id]: partialCount },
-        }));
-      }
-      if (url === '/api/scans' && method === 'POST') {
-        return new Promise((resolve) => {
-          releaseHold = () => resolve(json({ id: 'scan-typed', status: 'pending' }));
-        });
-      }
-      if (method === 'PATCH' && /\/api\/scans\/[^/]+$/.test(url)) {
+        };
+      })
+      .on('POST', SCANS_PATH, () => new Promise<Response>((resolve) => {
+        releaseHold = () => resolve(json({ id: 'scan-typed', status: 'pending' }));
+      }))
+      .on('PATCH', /\/api\/scans\/[^/?]+$/, () => {
         pending = [];
-        return Promise.resolve(json({ status: 'cancelled' }));
-      }
-      if (url.includes('/commit') && method === 'POST') {
-        return new Promise((resolve) => {
-          releaseHold = () => resolve(json({ id: kept.id, status: 'committed' }));
-        });
-      }
-      if (url.endsWith('/api/scanner/mode') && method === 'POST') {
-        return Promise.resolve(json({ mode }));
-      }
-      if (url.includes('status=pending')) {
+        return { status: 'cancelled' };
+      })
+      .on('POST', /\/commit/, () => new Promise<Response>((resolve) => {
+        releaseHold = () => resolve(json({ id: kept.id, status: 'committed' }));
+      }))
+      .on('POST', SCANNER_MODE_PATH, () => ({ mode }))
+      .on('GET', /status=pending/, () => {
         pendingFetches += 1;
-        return Promise.resolve(json(pending));
-      }
-      if (url.includes('status=flagged') || url.includes('status=qr')) return Promise.resolve(json([]));
-      if (url === '/api/inventory' || url.startsWith('/api/inventory?')) {
-        return Promise.resolve(json([
-          stockedShelf('prod-chips', 'Tortilla chips'),
-          stockedShelf('prod-keep', 'Kept oil'),
-          stockedShelf('prod-later', 'Rolled oats'),
-          stockedShelf('prod-new', 'New rice'),
-        ]));
-      }
-      if (url === '/api/products' || url.startsWith('/api/products?')) return Promise.resolve(json([]));
-      if (url.endsWith('/api/scanner/config')) {
-        return Promise.resolve(json({
-          stockInBarcode: 'STOCK_IN',
-          stockOutBarcode: 'STOCK_OUT',
-          currentMode: mode,
-          connected: false,
-        }));
-      }
-      return Promise.reject(new Error(`Unexpected request: ${method} ${url}`));
-    });
-    vi.stubGlobal('fetch', fetchMock);
+        return pending;
+      })
+      .on('GET', '/api/inventory', [
+        stockedShelf('prod-chips', 'Tortilla chips'),
+        stockedShelf('prod-keep', 'Kept oil'),
+        stockedShelf('prod-later', 'Rolled oats'),
+        stockedShelf('prod-new', 'New rice'),
+      ])
+      .on('GET', SCANNER_CONFIG_PATH, () => ({
+        stockInBarcode: 'STOCK_IN',
+        stockOutBarcode: 'STOCK_OUT',
+        currentMode: mode,
+        connected: false,
+      }));
 
     const leaveRef = { current: () => {} };
     const view = render(

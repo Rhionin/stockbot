@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { GroupSuggestion } from '@stockbot/shared/types';
+import { installFakeBackend, type FakeRequest } from '../../test/fakeBackend';
 import { InboxPage } from './InboxPage';
 
 const json = (body: unknown, status = 200) =>
@@ -19,7 +20,10 @@ const card: GroupSuggestion = {
 };
 
 const renderInbox = (handler: (url: string, init?: RequestInit) => Response | Promise<Response>) => {
-  vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => Promise.resolve(handler(String(input), init))));
+  const answer = (req: FakeRequest) => handler(req.url, { method: req.method, body: req.rawBody });
+  installFakeBackend()
+    .on('GET', /.*/, answer)
+    .on('POST', /.*/, answer);
   return render(
     <MemoryRouter>
       <InboxPage />
