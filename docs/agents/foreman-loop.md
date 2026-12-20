@@ -54,6 +54,8 @@ A `foreman:review` PR whose latest review run (started after the label) has comp
 - none besides `Reviewing.`, and the run ended more than a minute ago: it re-dispatches the reviewer ("ended without a verdict");
 - any other outcome (`Merged.`, `Changes requested.`): it leaves the PR alone.
 
+A `foreman:review` PR that conflicts with master (GitHub reports `mergeable: false`) never gets a review run, because GitHub doesn't start `pull_request` workflows for it; the janitor swaps the label for `foreman:changes`, comments `**[janitor]** This PR conflicts with master...` and dispatches the fixer straight away, without counting it toward the give-up limit. While GitHub is still computing `mergeable` (`null`) it does nothing.
+
 It also catches builder PRs that fell out of the loop. An open, non-draft PR from a `claude/<issue>-…` branch opened by the Claude App, with no `foreman:` label, and no builder run for the PR or its issue active or touched in the last 30 minutes, is judged by CI on its head commit:
 
 - green: the janitor labels it `foreman:review`, dispatches the reviewer and comments `**[janitor]** Handed to review (builder ended without a hand-off).`;
