@@ -465,9 +465,8 @@ class WorkflowContractTests(unittest.TestCase):
         self.workflow = load_workflow(ROOT / ".github/workflows/ci-setup-metrics.yml")
         self.job = self.workflow["jobs"]["collect"]
 
-    def test_runs_only_on_schedule_and_manual_dispatch(self):
-        self.assertEqual(set(self.workflow["on"]), {"schedule", "workflow_dispatch"})
-        self.assertEqual(len(self.workflow["on"]["schedule"]), 1)
+    def test_runs_only_on_manual_dispatch(self):
+        self.assertEqual(set(self.workflow["on"]), {"workflow_dispatch"})
 
     def test_token_scopes_are_read_for_actions_and_write_only_for_the_data_branch(self):
         self.assertEqual(self.workflow["permissions"], {"contents": "read"})
