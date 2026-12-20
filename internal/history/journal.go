@@ -3,7 +3,7 @@ package history
 import (
 	"context"
 	"database/sql"
-	"strings"
+	"github.com/Rhionin/stockbot/internal/sqlx"
 	"time"
 
 	"github.com/Rhionin/stockbot/internal/product"
@@ -214,7 +214,7 @@ func countOnHand(ctx context.Context, scope tenant.Scope, tx *sql.Tx, itemIDs []
 	}
 	query := `SELECT COUNT(*) FROM item_instances ii
 		JOIN items i ON i.id = ii.item_id AND i.household_id = ii.household_id
-		WHERE ii.household_id = ? AND ii.removed_at IS NULL AND i.shelved = 0 AND ii.item_id IN (` + placeholders(len(itemIDs)) + `)`
+		WHERE ii.household_id = ? AND ii.removed_at IS NULL AND i.shelved = 0 AND ii.item_id IN (` + sqlx.Placeholders(len(itemIDs)) + `)`
 	args := append([]any{scope.HouseholdID()}, idsAsArgs(itemIDs)...)
 	var n int
 	err := tx.QueryRowContext(ctx, query, args...).Scan(&n)
@@ -230,7 +230,7 @@ func listUses(ctx context.Context, scope tenant.Scope, tx *sql.Tx, itemIDs []str
 	}
 	query := `
 		SELECT consumed_at FROM consumption_events
-		WHERE household_id = ? AND consumed_at >= ? AND item_id IN (` + placeholders(len(itemIDs)) + `)
+		WHERE household_id = ? AND consumed_at >= ? AND item_id IN (` + sqlx.Placeholders(len(itemIDs)) + `)
 		ORDER BY consumed_at`
 	args := append([]any{scope.HouseholdID(), now.UTC().Add(-sparkDays * 24 * time.Hour)}, idsAsArgs(itemIDs)...)
 	rows, err := tx.QueryContext(ctx, query, args...)
@@ -260,7 +260,7 @@ func listMoves(ctx context.Context, scope tenant.Scope, tx *sql.Tx, itemIDs []st
 		SELECT m.id, m.direction, m.quantity, m.at, m.source, m.product_id, ` + product.DisplayNameSQL("p") + `, m.item_id
 		FROM stock_moves m
 		JOIN products p ON p.id = m.product_id
-		WHERE m.household_id = ? AND m.item_id IN (` + placeholders(len(itemIDs)) + `)
+		WHERE m.household_id = ? AND m.item_id IN (` + sqlx.Placeholders(len(itemIDs)) + `)
 		ORDER BY ` + historyListOrder + `
 		LIMIT ?`
 	args := append([]any{scope.HouseholdID(), scope.HouseholdID()}, idsAsArgs(itemIDs)...)
@@ -307,14 +307,6 @@ func loadMove(ctx context.Context, scope tenant.Scope, tx *sql.Tx, id string) (m
 	move.Tracked = tracked == 1
 	move.Unshelved = unshelved == 1
 	return move, nil
-}
-
-func placeholders(n int) string {
-	parts := make([]string, n)
-	for i := range parts {
-		parts[i] = "?"
-	}
-	return strings.Join(parts, ", ")
 }
 
 func idsAsArgs(ids []string) []any {

@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"database/sql"
+	"github.com/Rhionin/stockbot/internal/shopping/listmodel"
 	"log/slog"
 	"sort"
 	"time"
@@ -12,9 +13,7 @@ import (
 	"github.com/Rhionin/stockbot/internal/cart"
 	"github.com/Rhionin/stockbot/internal/cart/appcred"
 	"github.com/Rhionin/stockbot/internal/cart/connection"
-	"github.com/Rhionin/stockbot/internal/changes"
 	"github.com/Rhionin/stockbot/internal/inventory"
-	"github.com/Rhionin/stockbot/internal/product"
 	"github.com/Rhionin/stockbot/internal/shopping"
 	"github.com/Rhionin/stockbot/internal/store"
 	"github.com/Rhionin/stockbot/internal/supply"
@@ -116,7 +115,7 @@ func (a *listAssembler) assembleShoppingListReplan(req Request[struct{}, struct{
 	if err != nil {
 		return out, InternalError(err)
 	}
-	touched, err := batchTouched(req.Context, a.reader(), scope)
+	touched, err := listmodel.Touched(req.Context, a.reader(), scope)
 	if err != nil {
 		return out, err
 	}
@@ -126,7 +125,7 @@ func (a *listAssembler) assembleShoppingListReplan(req Request[struct{}, struct{
 	}
 	out.Items = items
 	if statusMode {
-		tripSeq, err := householdTripMeta(req.Context, a.reader(), scope)
+		tripSeq, err := listmodel.HouseholdTripSeq(req.Context, a.reader(), scope)
 		if err != nil {
 			return out, InternalError(err)
 		}
@@ -138,7 +137,7 @@ func (a *listAssembler) assembleShoppingListReplan(req Request[struct{}, struct{
 		if err != nil {
 			return out, InternalError(err)
 		}
-		skips, err := batchActiveSkips(req.Context, a.reader(), scope)
+		skips, err := listmodel.ActiveSkips(req.Context, a.reader(), scope)
 		if err != nil {
 			return out, InternalError(err)
 		}
@@ -201,11 +200,11 @@ func (a *listAssembler) assembleShoppingListReplan(req Request[struct{}, struct{
 			PlanViewEntryByKey: entryByKey,
 			ConnectionBlock:    connBlock, Sendable: sendable, ViewerIsOwner: viewerIsOwner,
 		})
-		productNames, err := batchOffListProductNames(req.Context, a.reader(), scope, planViews)
+		productNames, err := listmodel.OffListProductNames(req.Context, a.reader(), scope, planViews)
 		if err != nil {
 			return out, InternalError(err)
 		}
-		groupNames, err := batchOffListGroupNames(req.Context, a.reader(), scope, planViews)
+		groupNames, err := listmodel.OffListGroupNames(req.Context, a.reader(), scope, planViews)
 		if err != nil {
 			return out, InternalError(err)
 		}
@@ -230,7 +229,7 @@ func (a *listAssembler) assembleShoppingListReplan(req Request[struct{}, struct{
 			out.Cart[providerID] = cs
 		}
 	}
-	cur, err := changesCursor(req.Context, a.reader(), household)
+	cur, err := listmodel.ChangesCursor(req.Context, a.reader(), household)
 	if err != nil {
 		return out, err
 	}
@@ -240,7 +239,7 @@ func (a *listAssembler) assembleShoppingListReplan(req Request[struct{}, struct{
 
 func presentShoppingListReplan(req Request[struct{}, struct{}], scope tenant.Scope, provision shoppingProvision, ledgerStore *cart.Ledger, registry *cart.Registry, adjustments interface {
 	GetAdjustment(ctx context.Context, scope tenant.Scope, entryID, providerID string) (*shopping.Adjustment, error)
-}, lineCtx *store.LineStoreContext, credentials *appcred.Vault, planViews map[string]supply.LinePlanView, changes map[string]shopping.LineChange, touched map[string]listEdit, ledger map[string]cart.LedgerEntry, statusMode bool) ([]ShoppingListEntryResponse, error) {
+}, lineCtx *store.LineStoreContext, credentials *appcred.Vault, planViews map[string]supply.LinePlanView, changes map[string]shopping.LineChange, touched map[string]listmodel.Edit, ledger map[string]cart.LedgerEntry, statusMode bool) ([]ShoppingListEntryResponse, error) {
 	base, err := presentShoppingList(req, scope, provision, ledgerStore, registry, adjustments, lineCtx, credentials)
 	if err != nil {
 		return nil, err
@@ -271,11 +270,10 @@ func presentShoppingListReplan(req Request[struct{}, struct{}], scope tenant.Sco
 		base[i].CanSendToCart = lineCanSendToCart(lineCtx, row, products[row.ItemID], providerID, nil, gate)
 		if edit, ok := touched[base[i].ID]; ok {
 			base[i].Touched = true
-			base[i].Edited = &ListEditResponse{ActorUserID: edit.actor, ActorDisplayName: edit.name, At: edit.at}
+			base[i].Edited = &ListEditResponse{ActorUserID: edit.Actor, ActorDisplayName: edit.Name, At: edit.At}
 		}
 		if pv, ok := planViews[key]; ok {
 			base[i].PlanBasis = wirePlanBasis(pv)
-			base[i].Basis = masterLegacyBasis(base[i], pv, sent)
 			if base[i].Group != nil {
 				base[i].Group.UsualItemID = pv.UsualItemID
 			}
@@ -317,16 +315,6 @@ func wirePlanBasis(pv supply.LinePlanView) *ShoppingListPlanBasis {
 		},
 		RatePerMonth: pv.RatePerMonth, Replacing: pv.Replacing, Short: pv.Short,
 	}
-}
-
-// masterLegacyBasis matches master presentShoppingList: basis is omitted until master populates it.
-func masterLegacyBasis(entry ShoppingListEntryResponse, _ supply.LinePlanView, _ int) *ShoppingListBasis {
-	_ = entry
-	return nil
-}
-
-func masterLegacyBasisForOffList(_ supply.LinePlanView, _ int) *ShoppingListBasis {
-	return nil
 }
 
 func wireLineChange(ch shopping.LineChange) *ListLineChangeResponse {
@@ -372,105 +360,6 @@ func effectiveStoreID(lineCtx *store.LineStoreContext, row shopping.ShoppingList
 		return nil
 	}
 	return &id
-}
-
-// listEdit is an edit made to a list line this trip.
-type listEdit struct {
-	actor *string
-	name  *string
-	at    *string
-}
-
-// batchTouched reads the lines edited this trip. An edit from an earlier
-// trip no longer counts.
-func batchTouched(ctx context.Context, db *sql.DB, scope tenant.Scope) (map[string]listEdit, error) {
-	rows, err := db.QueryContext(ctx, `
-		SELECT id, touched_by_user_id, touched_at FROM shopping_list_items
-		WHERE household_id = ? AND purchased_at IS NULL AND `+shopping.EditActiveSQL,
-		scope.HouseholdID())
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := map[string]listEdit{}
-	actors := map[string]string{}
-	for rows.Next() {
-		var id string
-		var actor, at sql.NullString
-		if err := rows.Scan(&id, &actor, &at); err != nil {
-			return nil, err
-		}
-		var edit listEdit
-		if actor.Valid && actor.String != "" {
-			edit.actor = &actor.String
-			actors[actor.String] = ""
-		}
-		if at.Valid && at.String != "" {
-			edit.at = &at.String
-		}
-		out[id] = edit
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	resolveActorDisplayNames(ctx, db, actors)
-	for id, edit := range out {
-		if edit.actor != nil {
-			if name := actors[*edit.actor]; name != "" {
-				edit.name = &name
-				out[id] = edit
-			}
-		}
-	}
-	return out, nil
-}
-
-func changesCursor(ctx context.Context, db *sql.DB, household string) (string, error) {
-	v, err := changes.Version(ctx, db, household, changes.ScopeList)
-	if err != nil {
-		return "", err
-	}
-	return changes.Cursor(household, changes.ScopeList, v), nil
-}
-
-func householdTripMeta(ctx context.Context, db *sql.DB, scope tenant.Scope) (int, error) {
-	if faultAfterHouseholdTripMeta != nil {
-		if err := faultAfterHouseholdTripMeta(); err != nil {
-			return 0, err
-		}
-	}
-	var seq int
-	err := db.QueryRowContext(ctx, `SELECT trip_seq FROM households WHERE id = ?`, scope.HouseholdID()).Scan(&seq)
-	return seq, err
-}
-
-func batchActiveSkips(ctx context.Context, db *sql.DB, scope tenant.Scope) (map[string]struct{}, error) {
-	if faultAfterBatchActiveSkips != nil {
-		if err := faultAfterBatchActiveSkips(); err != nil {
-			return nil, err
-		}
-	}
-	rows, err := db.QueryContext(ctx, `
-		SELECT COALESCE(group_id,''), item_id FROM staged_cart_skips s
-		JOIN households h ON h.id = s.household_id
-		WHERE s.household_id = ? AND h.trip_seq < s.expires_trip`, scope.HouseholdID())
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := map[string]struct{}{}
-	for rows.Next() {
-		var groupID, itemID string
-		if err := rows.Scan(&groupID, &itemID); err != nil {
-			return nil, err
-		}
-		key := shopping.ItemLineKey(itemID)
-		if groupID != "" {
-			key = shopping.GroupLineKey(groupID)
-		}
-		out[key] = struct{}{}
-	}
-	return out, rows.Err()
 }
 
 func unpurchasedStagedMaps(rows []shopping.ShoppingListItem) (map[string]attention.StagedRow, map[string]int) {
@@ -687,114 +576,6 @@ func countReplanNotOnList(off []OffListRowResponse) int {
 	return n
 }
 
-// batchOffListProductNamesHook is a test seam to fault product name lookup without breaking household reads.
-var batchOffListProductNamesHook func(context.Context, *sql.DB, tenant.Scope, map[string]supply.LinePlanView) (map[string]string, error)
-
-func batchOffListProductNames(ctx context.Context, db *sql.DB, scope tenant.Scope, planViews map[string]supply.LinePlanView) (map[string]string, error) {
-	if faultAfterBatchOffListNames != nil {
-		if err := faultAfterBatchOffListNames(); err != nil {
-			return nil, err
-		}
-	}
-	if batchOffListProductNamesHook != nil {
-		return batchOffListProductNamesHook(ctx, db, scope, planViews)
-	}
-	ids := make([]string, 0)
-	seen := map[string]struct{}{}
-	for _, pv := range planViews {
-		if pv.ProductID == "" {
-			continue
-		}
-		if _, ok := seen[pv.ProductID]; ok {
-			continue
-		}
-		seen[pv.ProductID] = struct{}{}
-		ids = append(ids, pv.ProductID)
-	}
-	out := map[string]string{}
-	if len(ids) == 0 {
-		return out, nil
-	}
-	query := `SELECT p.id, ` + product.DisplayNameSQL("p") + ` FROM products p WHERE p.id IN (` + sqlPlaceholders(len(ids)) + `)`
-	args := make([]any, 0, 1+len(ids))
-	args = append(args, scope.HouseholdID())
-	for _, id := range ids {
-		args = append(args, id)
-	}
-	rows, err := db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var id, name string
-		if err := rows.Scan(&id, &name); err != nil {
-			return nil, err
-		}
-		out[id] = name
-	}
-	return out, rows.Err()
-}
-
-// batchOffListGroupNamesHook is a test seam to fault group name lookup without breaking household reads.
-var batchOffListGroupNamesHook func(context.Context, *sql.DB, tenant.Scope, map[string]supply.LinePlanView) (map[string]string, error)
-
-func batchOffListGroupNames(ctx context.Context, db *sql.DB, scope tenant.Scope, planViews map[string]supply.LinePlanView) (map[string]string, error) {
-	if faultAfterBatchOffListNames != nil {
-		if err := faultAfterBatchOffListNames(); err != nil {
-			return nil, err
-		}
-	}
-	if batchOffListGroupNamesHook != nil {
-		return batchOffListGroupNamesHook(ctx, db, scope, planViews)
-	}
-	ids := make([]string, 0)
-	seen := map[string]struct{}{}
-	for _, pv := range planViews {
-		if pv.GroupID == "" {
-			continue
-		}
-		if _, ok := seen[pv.GroupID]; ok {
-			continue
-		}
-		seen[pv.GroupID] = struct{}{}
-		ids = append(ids, pv.GroupID)
-	}
-	out := map[string]string{}
-	if len(ids) == 0 {
-		return out, nil
-	}
-	query := `SELECT id, name FROM product_groups WHERE household_id = ? AND id IN (` + sqlPlaceholders(len(ids)) + `)`
-	args := []any{scope.HouseholdID()}
-	for _, id := range ids {
-		args = append(args, id)
-	}
-	rows, err := db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var id, name string
-		if err := rows.Scan(&id, &name); err != nil {
-			return nil, err
-		}
-		out[id] = name
-	}
-	return out, rows.Err()
-}
-
-func sqlPlaceholders(n int) string {
-	if n <= 0 {
-		return ""
-	}
-	s := "?"
-	for i := 1; i < n; i++ {
-		s += ",?"
-	}
-	return s
-}
-
 func offListDisplayName(pv supply.LinePlanView, productNames, groupNames map[string]string) string {
 	if pv.GroupID != "" {
 		if name := groupNames[pv.GroupID]; name != "" {
@@ -841,7 +622,6 @@ func offListRow(key, name string, pv supply.LinePlanView, ch shopping.LineChange
 		row.Quantity = pv.Buy
 	}
 	row.PlanBasis = wirePlanBasis(pv)
-	row.Basis = masterLegacyBasisForOffList(pv, sent)
 	if pv.GoalBlocked != "" {
 		row.Blockers = pv.GoalBlockers
 		row.Goal = pv.Goal

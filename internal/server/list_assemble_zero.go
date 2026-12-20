@@ -3,8 +3,8 @@ package server
 import (
 	"context"
 	"database/sql"
+	"github.com/Rhionin/stockbot/internal/shopping/listmodel"
 	"log/slog"
-	"strings"
 	"time"
 
 	"github.com/Rhionin/stockbot/internal/shopping"
@@ -115,7 +115,7 @@ func applyZeroForTrip(
 			actors[*z.adj.ActorUserID] = ""
 		}
 	}
-	resolveActorDisplayNames(ctx, db, actors)
+	listmodel.ResolveActorDisplayNames(ctx, db, actors)
 	offByID := map[string]int{}
 	for i, row := range off {
 		offByID[row.ID] = i
@@ -223,34 +223,4 @@ func wireZeroForTrip(entryID, providerID string, adj *shopping.Adjustment, actor
 		z.SetAt = &raw
 	}
 	return z
-}
-
-func resolveActorDisplayNames(ctx context.Context, db *sql.DB, actors map[string]string) {
-	if len(actors) == 0 || db == nil {
-		return
-	}
-	args := make([]any, 0, len(actors))
-	placeholders := make([]string, 0, len(actors))
-	for id := range actors {
-		placeholders = append(placeholders, "?")
-		args = append(args, id)
-	}
-	q := `SELECT id, COALESCE(name, '') FROM users WHERE id IN (` + strings.Join(placeholders, ",") + `)`
-	rows, err := db.QueryContext(ctx, q, args...)
-	if err != nil {
-		slog.Warn("actor_display_names_unavailable", "err", err)
-		return
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var id, name string
-		if err := rows.Scan(&id, &name); err != nil {
-			slog.Warn("actor_display_names_unavailable", "err", err)
-			return
-		}
-		actors[id] = name
-	}
-	if err := rows.Err(); err != nil {
-		slog.Warn("actor_display_names_unavailable", "err", err)
-	}
 }

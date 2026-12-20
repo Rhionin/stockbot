@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"github.com/Rhionin/stockbot/internal/sqlx"
 	"math"
 	"sort"
 	"strings"
@@ -952,7 +953,7 @@ func (g *Groups) DealsFor(ctx context.Context, scope tenant.Scope, productIDs []
 		SELECT d.item_id, d.price_cents, d.regular_price_cents, d.label, d.source, d.updated_at
 		FROM item_deals d
 		JOIN items i ON i.id = d.item_id AND i.household_id = d.household_id
-		WHERE d.household_id = ? AND i.household_id = ? AND i.product_id IN (` + placeholders(len(ids)) + `)`
+		WHERE d.household_id = ? AND i.household_id = ? AND i.product_id IN (` + sqlx.Placeholders(len(ids)) + `)`
 	args := make([]any, 0, len(ids)+2)
 	args = append(args, scope.HouseholdID(), scope.HouseholdID())
 	for _, id := range ids {
@@ -1227,7 +1228,7 @@ func productMembers(ctx context.Context, scope tenant.Scope, q querier, ids []st
 		         LIMIT 1
 		       ), 0)
 		FROM products p
-		WHERE p.id IN (`+placeholders(len(ids))+`)
+		WHERE p.id IN (`+sqlx.Placeholders(len(ids))+`)
 		ORDER BY p.id`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("could not read supply settings: %w", err)
@@ -1266,7 +1267,7 @@ func overrideNotices(ctx context.Context, scope tenant.Scope, q querier, ids []s
 		FROM item_targets t
 		JOIN items i ON i.id = t.item_id AND i.household_id = t.household_id
 		JOIN products p ON p.id = i.product_id
-		WHERE t.household_id = ? AND i.household_id = ? AND t.value > 0 AND i.product_id IN (` + placeholders(len(ids)) + `)`
+		WHERE t.household_id = ? AND i.household_id = ? AND t.value > 0 AND i.product_id IN (` + sqlx.Placeholders(len(ids)) + `)`
 	args := make([]any, 0, len(ids)+3)
 	args = append(args, scope.HouseholdID(), scope.HouseholdID(), scope.HouseholdID())
 	for _, id := range ids {
@@ -1316,7 +1317,7 @@ func deleteOverrides(ctx context.Context, scope tenant.Scope, tx *sql.Tx, ids []
 	if len(ids) == 0 {
 		return nil
 	}
-	query := `DELETE FROM supply_overrides WHERE household_id = ? AND product_id IN (` + placeholders(len(ids)) + `)`
+	query := `DELETE FROM supply_overrides WHERE household_id = ? AND product_id IN (` + sqlx.Placeholders(len(ids)) + `)`
 	args := make([]any, 0, len(ids)+1)
 	args = append(args, scope.HouseholdID())
 	for _, id := range ids {
@@ -1326,7 +1327,7 @@ func deleteOverrides(ctx context.Context, scope tenant.Scope, tx *sql.Tx, ids []
 		return fmt.Errorf("could not update supply settings: %w", err)
 	}
 	itemQuery := `DELETE FROM item_targets WHERE household_id = ? AND value > 0 AND item_id IN (
-		SELECT id FROM items WHERE household_id = ? AND product_id IN (` + placeholders(len(ids)) + `))`
+		SELECT id FROM items WHERE household_id = ? AND product_id IN (` + sqlx.Placeholders(len(ids)) + `))`
 	itemArgs := make([]any, 0, len(ids)+2)
 	itemArgs = append(itemArgs, scope.HouseholdID(), scope.HouseholdID())
 	for _, id := range ids {
@@ -1762,13 +1763,6 @@ func parseDBTime(s string) time.Time {
 		return parsed.UTC()
 	}
 	return time.Time{}
-}
-
-func placeholders(n int) string {
-	if n <= 0 {
-		return ""
-	}
-	return strings.TrimRight(strings.Repeat("?,", n), ",")
 }
 
 func chooseIncluded(members []SuggestionMember, productIDs []string) (included, excluded []string, err error) {

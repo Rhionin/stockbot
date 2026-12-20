@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"github.com/Rhionin/stockbot/internal/shopping/listmodel"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -28,7 +29,7 @@ func TestBatchOffListPropagatesNameLookupErrors(t *testing.T) {
 		planViews := map[string]supply.LinePlanView{
 			key: {GroupID: groupID, ItemID: "item-g"},
 		}
-		_, err := batchOffListGroupNames(context.Background(), env.DB, scope, planViews)
+		_, err := listmodel.OffListGroupNames(context.Background(), env.DB, scope, planViews)
 		if err == nil {
 			t.Fatal("expected group name lookup error")
 		}
@@ -45,7 +46,7 @@ func TestBatchOffListPropagatesNameLookupErrors(t *testing.T) {
 		planViews := map[string]supply.LinePlanView{
 			key: {ProductID: "prod-offlist-err", ItemID: itemID},
 		}
-		_, err := batchOffListProductNames(context.Background(), env.DB, scope, planViews)
+		_, err := listmodel.OffListProductNames(context.Background(), env.DB, scope, planViews)
 		if err == nil {
 			t.Fatal("expected product name lookup error")
 		}
@@ -58,11 +59,11 @@ func TestBatchOffListProductNamesHookFault(t *testing.T) {
 	scope := primaryScope(t, env.DB)
 	key := shopping.ItemLineKey("item-hook")
 	planViews := map[string]supply.LinePlanView{key: {ProductID: "prod-hook", ItemID: "item-hook"}}
-	batchOffListProductNamesHook = func(context.Context, *sql.DB, tenant.Scope, map[string]supply.LinePlanView) (map[string]string, error) {
+	hookProd := func(context.Context, *sql.DB, tenant.Scope, map[string]supply.LinePlanView) (map[string]string, error) {
 		return map[string]string{"prod-hook": "Hooked"}, nil
 	}
-	t.Cleanup(func() { batchOffListProductNamesHook = nil })
-	names, err := batchOffListProductNames(context.Background(), env.DB, scope, planViews)
+	t.Cleanup(listmodel.SetProductNamesLookupForTest(hookProd))
+	names, err := listmodel.OffListProductNames(context.Background(), env.DB, scope, planViews)
 	if err != nil || names["prod-hook"] != "Hooked" {
 		t.Fatalf("hook names %#v err %v", names, err)
 	}
@@ -82,10 +83,10 @@ func TestReplanOffListNameLookupErrorHTTP(t *testing.T) {
 		VALUES ('line-grp-500', ?, ?, ?, 1, 'auto', ?, datetime('now'))`, hid, hid, itemID, groupID)
 	mustExecTest(t, env.DB, `INSERT INTO staged_cart_skips (household_id, user_id, item_id, group_id, expires_trip) VALUES (?, ?, ?, ?, 2)`,
 		hid, hid, itemID, groupID)
-	batchOffListGroupNamesHook = func(context.Context, *sql.DB, tenant.Scope, map[string]supply.LinePlanView) (map[string]string, error) {
+	hookGroup := func(context.Context, *sql.DB, tenant.Scope, map[string]supply.LinePlanView) (map[string]string, error) {
 		return nil, fmt.Errorf("injected group name fault")
 	}
-	t.Cleanup(func() { batchOffListGroupNamesHook = nil })
+	t.Cleanup(listmodel.SetGroupNamesLookupForTest(hookGroup))
 	req := httptest.NewRequest(http.MethodGet, "/api/shopping-list?status=1", nil)
 	req.Header.Set("X-Household-Id", hid)
 	rr := httptest.NewRecorder()
@@ -104,10 +105,10 @@ func TestReplanOffListProductNameLookupErrorHTTP(t *testing.T) {
 	beginUsing(t, env.DB, time.Now())
 	mustExecTest(t, env.DB, `INSERT INTO staged_cart_skips (household_id, user_id, item_id, expires_trip) VALUES (?, ?, ?, 2)`,
 		hid, hid, itemID)
-	batchOffListProductNamesHook = func(context.Context, *sql.DB, tenant.Scope, map[string]supply.LinePlanView) (map[string]string, error) {
+	hookProd := func(context.Context, *sql.DB, tenant.Scope, map[string]supply.LinePlanView) (map[string]string, error) {
 		return nil, fmt.Errorf("injected product name fault")
 	}
-	t.Cleanup(func() { batchOffListProductNamesHook = nil })
+	t.Cleanup(listmodel.SetProductNamesLookupForTest(hookProd))
 	req := httptest.NewRequest(http.MethodGet, "/api/shopping-list?status=1", nil)
 	req.Header.Set("X-Household-Id", hid)
 	rr := httptest.NewRecorder()
@@ -142,7 +143,7 @@ func TestReplanOffListProductNameLookupFailsFirstCallOnlyHTTP(t *testing.T) {
 	mustExecTest(t, env.DB, `UPDATE shopping_list_items SET id = ? WHERE household_id = ? AND item_id = ?`, lineID, hid, itemID)
 	exchangeJSON(t, handler, http.MethodPut, "/api/shopping-list/items/"+lineID+"/adjustment?provider=kroger", `{"adjustment":0}`, http.StatusOK)
 	var lookupCalls int
-	batchOffListProductNamesHook = func(context.Context, *sql.DB, tenant.Scope, map[string]supply.LinePlanView) (map[string]string, error) {
+	hookProd := func(context.Context, *sql.DB, tenant.Scope, map[string]supply.LinePlanView) (map[string]string, error) {
 		lookupCalls++
 		if lookupCalls == 1 {
 			return nil, fmt.Errorf("injected first-call-only product fault (N3e)")
@@ -150,7 +151,7 @@ func TestReplanOffListProductNameLookupFailsFirstCallOnlyHTTP(t *testing.T) {
 		t.Fatalf("unexpected second batchOffListProductNames call (N3e mutant)")
 		return nil, nil
 	}
-	t.Cleanup(func() { batchOffListProductNamesHook = nil })
+	t.Cleanup(listmodel.SetProductNamesLookupForTest(hookProd))
 	req := httptest.NewRequest(http.MethodGet, "/api/shopping-list?status=1&provider=kroger", nil)
 	req.Header.Set("X-Household-Id", hid)
 	rr := httptest.NewRecorder()
@@ -196,7 +197,7 @@ func TestReplanOffListGroupNameLookupFailsFirstCallOnlyHTTP(t *testing.T) {
 		lineID, groupID, hid)
 	exchangeJSON(t, handler, http.MethodPut, "/api/shopping-list/items/"+lineID+"/adjustment?provider=kroger", `{"adjustment":0}`, http.StatusOK)
 	var lookupCalls int
-	batchOffListGroupNamesHook = func(context.Context, *sql.DB, tenant.Scope, map[string]supply.LinePlanView) (map[string]string, error) {
+	hookGroup := func(context.Context, *sql.DB, tenant.Scope, map[string]supply.LinePlanView) (map[string]string, error) {
 		lookupCalls++
 		if lookupCalls == 1 {
 			return nil, fmt.Errorf("injected first-call-only group fault (N3c)")
@@ -204,7 +205,7 @@ func TestReplanOffListGroupNameLookupFailsFirstCallOnlyHTTP(t *testing.T) {
 		t.Fatalf("unexpected second batchOffListGroupNames call (N3c mutant)")
 		return nil, nil
 	}
-	t.Cleanup(func() { batchOffListGroupNamesHook = nil })
+	t.Cleanup(listmodel.SetGroupNamesLookupForTest(hookGroup))
 	req := httptest.NewRequest(http.MethodGet, "/api/shopping-list?status=1&provider=kroger", nil)
 	req.Header.Set("X-Household-Id", hid)
 	rr := httptest.NewRecorder()
