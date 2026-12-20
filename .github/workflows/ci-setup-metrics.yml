@@ -3,9 +3,9 @@ name: CI setup metrics
 # Reads CI logs through the Actions API (never checks out or runs inspected
 # branches), then commits a machine-readable dataset and a report to the
 # ci-setup-metrics branch. See docs/ci-setup-metrics.md.
+# Manual only: CI no longer calls ci-browser-setup.sh since the prebuilt e2e
+# image, so there is nothing new to measure each day.
 on:
-  schedule:
-    - cron: "23 10 * * *"
   workflow_dispatch:
     inputs:
       since:
@@ -41,7 +41,7 @@ jobs:
       contents: write
     steps:
       - name: Checkout the collector
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 

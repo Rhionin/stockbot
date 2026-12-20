@@ -1,0 +1,41 @@
+{
+  "hooks": {
+    "internal/app/backup.go": [
+      "snapshotCopyHook"
+    ],
+    "internal/devicingest/ingest.go": [
+      "afterDeviceStockCommitHook"
+    ],
+    "internal/shopping/listmodel/faults.go": [
+      "groupNamesHook",
+      "productNamesHook"
+    ]
+  },
+  "sleeps": {
+    "cmd/grocy-sync/main_test.go": 1,
+    "cmd/server/listen_test.go": 1,
+    "cmd/server/startup_test.go": 2,
+    "internal/auth/purge_test.go": 1,
+    "internal/cart/connection/broker_test.go": 1,
+    "internal/events/livehub_test.go": 1,
+    "internal/grocysync/grocy_integration_test.go": 1,
+    "internal/grocysync/run_test.go": 4,
+    "internal/hub/hub_test.go": 3,
+    "internal/product/refresh_test.go": 1,
+    "internal/push/household_alert_test.go": 1,
+    "internal/push/listen_lifecycle_test.go": 3,
+    "internal/server/accounts_events_review_test.go": 4,
+    "internal/server/handler_push_test.go": 3,
+    "internal/server/handler_shopping_list_replan_status_test.go": 2,
+    "internal/server/handler_shopping_list_replan_test.go": 2,
+    "internal/server/handler_shopping_list_replan_trip_test.go": 1,
+    "internal/server/handler_shopping_list_zero_adjustment_test.go": 1,
+    "internal/server/sentry_db_spans_test.go": 1,
+    "internal/server/sentry_wire_test.go": 1,
+    "internal/server/server_timing_test.go": 1,
+    "internal/server/sqlite_busy_test.go": 1,
+    "internal/shopping/adjustment_expiry_test.go": 1,
+    "internal/shopping/adjustment_zero_test.go": 1,
+    "internal/shopping/coalescer_test.go": 3
+  }
+}
