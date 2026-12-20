@@ -2027,7 +2027,8 @@ describe('ScanQueuePage', () => {
       }));
 
       await screen.findByRole('article', { name: 'Scan 444' });
-      expect(articleOrder()).toEqual(['Scan 444', 'Scan 333']);    });
+      expect(articleOrder()).toEqual(['Scan 444', 'Scan 333']);
+    });
   });
 
   describe('camera scanning', () => {
