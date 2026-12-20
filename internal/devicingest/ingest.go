@@ -12,10 +12,6 @@ import (
 	"github.com/Rhionin/stockbot/internal/tenant"
 )
 
-// afterDeviceStockCommitHook is set via export_test.go to force a failure after stock is
-// committed but before the device scan receipt is finalized, inside the ingest transaction.
-var afterDeviceStockCommitHook func() error
-
 // Attach wires queue-aware device scan handling onto the auth service.
 func Attach(svc *auth.Service, queue *scan.Queue, lookup *product.LookupService) {
 	if svc == nil || queue == nil || lookup == nil {
@@ -112,11 +108,6 @@ func queueScan(ctx context.Context, q auth.Queryer, svc *auth.Service, queue *sc
 		Barcode: item.Barcode(), Direction: item.Direction(),
 		QueuedCount: merged.UnitCount, OnHand: onHand,
 	}
-	if afterDeviceStockCommitHook != nil {
-		if err := afterDeviceStockCommitHook(); err != nil {
-			return auth.DeviceLCD{}, "", auth.AsError(err)
-		}
-	}
 	if err := svc.RecordDeviceScanReceipt(ctx, q, p, item, merged.ID, lcd); err != nil {
 		return auth.DeviceLCD{}, "", err
 	}
@@ -168,11 +159,6 @@ func commitImmediate(ctx context.Context, q auth.Queryer, svc *auth.Service, que
 		}
 	default:
 		return auth.DeviceLCD{}, "", false, auth.Validation()
-	}
-	if afterDeviceStockCommitHook != nil {
-		if err := afterDeviceStockCommitHook(); err != nil {
-			return auth.DeviceLCD{}, "", false, auth.AsError(err)
-		}
 	}
 	onHandAfter, err := svc.ProductOnHand(ctx, q, p.HouseholdID, match.ProductID)
 	if err != nil {

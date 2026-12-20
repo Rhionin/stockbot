@@ -1,16 +1,5 @@
 {
-  "hooks": {
-    "internal/app/backup.go": [
-      "snapshotCopyHook"
-    ],
-    "internal/devicingest/ingest.go": [
-      "afterDeviceStockCommitHook"
-    ],
-    "internal/shopping/listmodel/faults.go": [
-      "groupNamesHook",
-      "productNamesHook"
-    ]
-  },
+  "hooks": {},
   "sleeps": {
     "cmd/grocy-sync/main_test.go": 1,
     "cmd/server/listen_test.go": 1,
