@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Rhionin/stockbot/internal/app"
+	"github.com/Rhionin/stockbot/internal/config"
 	"gopkg.in/yaml.v3"
 )
 
@@ -49,13 +50,13 @@ func TestComposeDefaultsMatchMainGo(t *testing.T) {
 			name:           "PRODUCT_CACHE_TTL",
 			envVar:         "PRODUCT_CACHE_TTL",
 			composeDefault: extractDefault(t, pantryService.Environment["PRODUCT_CACHE_TTL"]),
-			goDefault:      defaultProductCacheTTL,
+			goDefault:      config.DefaultProductCacheTTL,
 		},
 		{
 			name:           "PRODUCT_MISS_TTL",
 			envVar:         "PRODUCT_MISS_TTL",
 			composeDefault: extractDefault(t, pantryService.Environment["PRODUCT_MISS_TTL"]),
-			goDefault:      defaultMissTTL,
+			goDefault:      config.DefaultProductMissTTL,
 		},
 		{
 			name:           "DISABLE_EXTERNAL_PRODUCT_LOOKUP",
@@ -151,16 +152,16 @@ func TestComposeDefaultsMatchMainGo(t *testing.T) {
 		cacheTTL, err := time.ParseDuration(cacheTTLStr)
 		if err != nil {
 			t.Errorf("Compose PRODUCT_CACHE_TTL %q is not a valid duration: %v", cacheTTLStr, err)
-		} else if cacheTTL != defaultProductCacheTTL {
-			t.Errorf("Parsed compose PRODUCT_CACHE_TTL %s != Go default %s", cacheTTL, defaultProductCacheTTL)
+		} else if cacheTTL != config.DefaultProductCacheTTL {
+			t.Errorf("Parsed compose PRODUCT_CACHE_TTL %s != Go default %s", cacheTTL, config.DefaultProductCacheTTL)
 		}
 
 		missTTLStr := extractDefault(t, pantryService.Environment["PRODUCT_MISS_TTL"])
 		missTTL, err := time.ParseDuration(missTTLStr)
 		if err != nil {
 			t.Errorf("Compose PRODUCT_MISS_TTL %q is not a valid duration: %v", missTTLStr, err)
-		} else if missTTL != defaultMissTTL {
-			t.Errorf("Parsed compose PRODUCT_MISS_TTL %s != Go default %s", missTTL, defaultMissTTL)
+		} else if missTTL != config.DefaultProductMissTTL {
+			t.Errorf("Parsed compose PRODUCT_MISS_TTL %s != Go default %s", missTTL, config.DefaultProductMissTTL)
 		}
 	})
 }
