@@ -8,6 +8,7 @@ import (
 	"github.com/Rhionin/stockbot/internal/attention"
 	"github.com/Rhionin/stockbot/internal/auth"
 	"github.com/Rhionin/stockbot/internal/shopping"
+	"github.com/Rhionin/stockbot/internal/shopping/listmodel"
 	"github.com/Rhionin/stockbot/internal/supply"
 )
 
@@ -47,7 +48,7 @@ func TestLoadActiveSkipsExpiryEdges(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	skips, err := batchActiveSkips(context.Background(), db, scope)
+	skips, err := listmodel.ActiveSkips(context.Background(), db, scope)
 	if err != nil {
 		t.Fatal(err)
 	}

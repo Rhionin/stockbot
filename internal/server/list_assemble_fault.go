@@ -1,14 +1,15 @@
 package server
 
-import "sync"
+import (
+	"sync"
+
+	"github.com/Rhionin/stockbot/internal/shopping/listmodel"
+)
 
 var (
 	listFaultMu                  sync.Mutex
-	faultAfterHouseholdTripMeta  func() error
-	faultAfterBatchActiveSkips   func() error
 	faultOnSupplySettingsSuccess func() error
 	faultOnSupplyPlanViewSuccess func() error
-	faultAfterBatchOffListNames  func() error
 	faultAfterConnectionRead     func() error
 )
 
@@ -28,20 +29,9 @@ func SetFaultAfterConnectionReadForTest(fn func() error) (restore func()) {
 	}
 }
 
-// SetFaultAfterHouseholdTripMetaForTest injects a fault after trip_seq is read.
+// SetFaultAfterHouseholdTripMetaForTest injects a fault before trip_seq is read.
 func SetFaultAfterHouseholdTripMetaForTest(fn func() error) (restore func()) {
-	listFaultMu.Lock()
-	prev := faultAfterHouseholdTripMeta
-	if fn != nil && prev != nil {
-		panic("a test fault hook is already installed; restore it with t.Cleanup before installing another")
-	}
-	faultAfterHouseholdTripMeta = fn
-	listFaultMu.Unlock()
-	return func() {
-		listFaultMu.Lock()
-		faultAfterHouseholdTripMeta = prev
-		listFaultMu.Unlock()
-	}
+	return listmodel.SetFaultAfterHouseholdTripMetaForTest(fn)
 }
 
 // SetFaultOnSupplySettingsSuccessForTest injects a fault after supply Settings succeeds in status mode.
@@ -76,18 +66,7 @@ func SetFaultOnSupplyPlanViewSuccessForTest(fn func() error) (restore func()) {
 	}
 }
 
-// SetFaultAfterBatchActiveSkipsForTest injects a fault after skip batch load succeeds.
+// SetFaultAfterBatchActiveSkipsForTest injects a fault before the skip batch load.
 func SetFaultAfterBatchActiveSkipsForTest(fn func() error) (restore func()) {
-	listFaultMu.Lock()
-	prev := faultAfterBatchActiveSkips
-	if fn != nil && prev != nil {
-		panic("a test fault hook is already installed; restore it with t.Cleanup before installing another")
-	}
-	faultAfterBatchActiveSkips = fn
-	listFaultMu.Unlock()
-	return func() {
-		listFaultMu.Lock()
-		faultAfterBatchActiveSkips = prev
-		listFaultMu.Unlock()
-	}
+	return listmodel.SetFaultAfterBatchActiveSkipsForTest(fn)
 }
