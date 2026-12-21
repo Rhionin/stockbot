@@ -36,6 +36,7 @@ export function WallBarcodeSheetModal({
       <Stack gap="md">
         <div
           className="kit-print-root wall-kit-print-root"
+          data-testid="wall-kit-print-root"
           data-printing={printing ? 'true' : 'false'}
         >
           <WallKitPrintSheet settings={settings} scannerName={scannerName} />
