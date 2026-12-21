@@ -425,7 +425,6 @@ export const GroupDetailPage = () => {
                   <button
                     type="button"
                     className="rule-pill"
-                    data-testid="rule-pill"
                     aria-label={group.ruleConfirmed ? `Change rule, ${ruleName}` : ruleName}
                     onClick={() => setRuleOpen(true)}
                   >
