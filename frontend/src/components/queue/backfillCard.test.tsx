@@ -74,6 +74,7 @@ const history = {
   name: 'Sour cream',
   onHand: 0,
   pace: { known: false, daysLeftKnown: false, sparkline: [] },
+  reason: { kind: 'rate', buy: 0, target: 0, need: 0, onHand: 0, months: 3, owed: 0 },
   moves: [
     {
       id: 'move-backfill',

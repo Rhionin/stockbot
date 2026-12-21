@@ -678,3 +678,107 @@ export interface StockOutItemResult {
   stockOutMoveId?: string;
   backfill?: BackfillPairMoves;
 }
+
+/** Send only the fields the person changed: size, net size and pack count are left alone when absent, and null clears a net size or pack count. Go: server.ProductWriteBody */
+export interface ProductWriteInput {
+  name: string;
+  brand?: string;
+  size?: string;
+  category: string;
+  unitOfMeasure: string;
+  contribute?: boolean;
+  contributeTo?: ExternalSource;
+  barcode?: string;
+  createItem?: boolean;
+  netAmount?: number | null;
+  netUnit?: string | null;
+  packCount?: number | null;
+}
+
+/** Go: server.ProductWriteResponse */
+export interface ProductWriteResult {
+  id: string;
+  name: string;
+  category: string;
+  unitOfMeasure: string;
+  imageUrl?: string;
+  createdAt: string;
+  source?: 'user' | 'external';
+  externalSource?: ExternalSource;
+  refreshedAt?: string;
+  nameOverridden?: boolean;
+  netBaseValue?: number;
+  netDimension?: NetDimension;
+  netSizeOrigin?: NetSizeOrigin;
+  netAmount?: number;
+  netUnit?: 'oz' | 'fl oz';
+  packCount?: number;
+  itemId?: string;
+  contribution?: ContributionReceipt;
+}
+
+/** Go: server.ProductDetailResponse */
+export interface ProductDetail {
+  id: string;
+  name: string;
+  category: string;
+  unitOfMeasure: string;
+  imageUrl?: string;
+  createdAt: string;
+  source?: 'user' | 'external';
+  externalSource?: ExternalSource;
+  refreshedAt?: string;
+  nameOverridden?: boolean;
+  netBaseValue?: number;
+  netDimension?: NetDimension;
+  netSizeOrigin?: NetSizeOrigin;
+  netAmount?: number;
+  netUnit?: 'oz' | 'fl oz';
+  packCount?: number;
+  barcodes: string[];
+}
+
+/** Go: product.ShareOutcome */
+export interface ContributionReceipt {
+  status: 'disabled' | 'already_upstream' | 'not_configured' | 'submitted' | 'failed';
+  database?: ExternalSource;
+  barcode?: string;
+  detail?: string;
+}
+
+/** Go: product.SearchHit */
+export interface ProductSearchHit {
+  productId: string;
+  itemId: string | null;
+  name: string;
+  brand?: string;
+  size?: string;
+  category?: string;
+  onHand: number;
+}
+
+/** Go: history.Move */
+export interface HistoryMove {
+  id: string;
+  direction: 'in' | 'out';
+  quantity: number;
+  at: string;
+  source: 'scan' | 'manual' | 'backfill';
+  productId: string;
+  productName: string;
+  itemId: string;
+}
+
+/** Every field of a history view. HistoryView in types.ts narrows kind, productId and shelved. Go: history.View */
+export interface HistoryViewFields {
+  kind: 'product' | 'group';
+  id: string;
+  productId?: string;
+  name: string;
+  detail?: string;
+  onHand: number;
+  shelved?: boolean;
+  pace: HistoryPace;
+  reason: PaceReason;
+  moves: HistoryMove[];
+}

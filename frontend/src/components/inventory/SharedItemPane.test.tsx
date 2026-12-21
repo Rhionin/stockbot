@@ -15,7 +15,7 @@ vi.mock('../restock/TargetEditor', () => ({ TargetEditor: ({ onSave, explain }: 
 
 function detail(id: string): ItemDetailData {
   return {
-    history: { kind: 'product', id, productId: `product-${id}`, shelved: false, name: id, onHand: 0, pace: historyPace(), moves: [] },
+    history: { kind: 'product', id, productId: `product-${id}`, shelved: false, name: id, onHand: 0, pace: historyPace(), reason: { kind: 'rate', buy: 0, target: 0, need: 0, onHand: 0, months: 0, owed: 0 }, moves: [] },
     product: { id: `product-${id}`, name: id, category: '', unitOfMeasure: 'unit', createdAt: '', barcodes: [] },
     instances: [], group: null, groups: [], restock: null, categories: [],
   };

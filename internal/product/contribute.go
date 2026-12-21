@@ -32,7 +32,7 @@ const (
 // ShareOutcome is the result of one explicit contribute request. It is omitted
 // from the product response when the request did not ask to contribute.
 type ShareOutcome struct {
-	Status   string         `json:"status"`
+	Status   string         `json:"status" tstype:"'disabled' | 'already_upstream' | 'not_configured' | 'submitted' | 'failed'"`
 	Database ExternalSource `json:"database,omitempty"`
 	Barcode  string         `json:"barcode,omitempty"`
 	Detail   string         `json:"detail,omitempty"`
