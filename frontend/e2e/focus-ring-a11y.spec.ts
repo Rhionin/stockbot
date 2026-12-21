@@ -247,7 +247,7 @@ test('provision check row focus outline meets 3:1 in dark mode', async ({ page }
   await page.getByRole('button', { name: /Send to Kroger/ }).click()
   const panel = page.getByRole('status', { name: 'Cart send result' })
   await expect(panel).toBeVisible()
-  const row = panel.locator('.provision-check-row', { hasText: 'Oats' })
+  const row = panel.getByRole('group', { name: 'Oats' })
   await expect(row).toBeVisible()
   await panel.getByRole('button', { name: "It's in my cart: Oats" }).click()
   await row.focus()

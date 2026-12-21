@@ -654,7 +654,7 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
 
   return (
     <Stack gap={6} webHook="scan-page">
-      <div className="scan-page-tools scan-toolbar">
+      <div className="scan-page-tools scan-toolbar" data-testid="scan-page-tools">
         <BarcodeInputField onScan={(barcode) => void captureBarcode(barcode)} />
         <div className="scan-toolbar-primary">
           <Title order={1} webHook="scan-toolbar-title">Scan queue</Title>

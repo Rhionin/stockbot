@@ -32,7 +32,7 @@ const raiseCount = async (page: Page, card: Locator, barcode: string) => {
 }
 
 const scrollLowCardIntoView = async (page: Page, barcode: string) => {
-  const queue = page.locator('.scan-page-queue')
+  const queue = page.getByLabel('Scan queue entries', { exact: true })
   const max = await queue.evaluate((element) => element.scrollHeight - element.clientHeight)
   expect(max).toBeGreaterThan(80)
   const card = page.getByRole('article', { name: new RegExp(`^Scan ${barcode}(,|$)`) })
@@ -96,7 +96,7 @@ const expectToastInside = async (page: Page, text: string, borderToken?: string)
 }
 
 const expectQueueClearsToast = async (page: Page) => {
-  const queue = page.locator('.scan-page-queue')
+  const queue = page.getByLabel('Scan queue entries', { exact: true })
   await queue.evaluate((element) => {
     element.scrollTop = element.scrollHeight
   })

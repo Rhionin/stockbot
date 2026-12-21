@@ -270,18 +270,20 @@ export function HouseholdsPage() {
                   style={{ alignSelf: 'flex-start' }}
                   onPress={() => { void loadOperatorHouseholds({ retry: true }); }}
                 >
-                  <span className="admin-household-retry-label-stack">
+                  <span className="admin-household-retry-label-stack" data-testid="retry-label-stack">
                     <span
                       className="admin-household-retry-label-idle"
+                      data-testid="retry-label-idle"
                       aria-hidden={operatorHouseholdsRetryLoading ? true : undefined}
                     >
                       Try again
                     </span>
                     <span
                       className="admin-household-retry-label-busy"
+                      data-testid="retry-label-busy"
                       aria-hidden={operatorHouseholdsRetryLoading ? undefined : true}
                     >
-                      <span className="admin-household-retry-spinner" aria-hidden="true">
+                      <span className="admin-household-retry-spinner" data-testid="retry-spinner" aria-hidden="true">
                         <Loader size={14} ink="currentColor" />
                       </span>
                       Trying again…

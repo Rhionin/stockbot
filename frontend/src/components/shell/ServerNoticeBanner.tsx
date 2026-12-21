@@ -65,7 +65,7 @@ export function ServerNoticeBanner({
         style={bannerStyle}
       >
         <div style={{ color: NOTICE_BANNER_TEXT }}>{shown}</div>
-        {detail !== '' && <p className="scan-batch-partial" style={{ flexShrink: 0, color: NOTICE_BANNER_TEXT }}>{detail}</p>}
+        {detail !== '' && <p className="scan-batch-partial" data-testid="scan-batch-partial" style={{ flexShrink: 0, color: NOTICE_BANNER_TEXT }}>{detail}</p>}
       </Alert>
     </div>
   );
