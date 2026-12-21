@@ -199,6 +199,7 @@ test('unknown barcode, stock-out, add as a new item, backfill, toast, undo', asy
         name: 'Sour cream',
         onHand: 0,
         pace: { known: false, daysLeftKnown: false, sparkline: [] },
+        reason: { kind: 'rate', buy: 0, target: 0, need: 0, onHand: 0, months: 3, owed: 0 },
         moves: [historyMove, { ...historyMove, id: 'move-cream-out', direction: 'out', source: 'scan' }],
       }),
     })
@@ -215,6 +216,7 @@ test('unknown barcode, stock-out, add as a new item, backfill, toast, undo', asy
         name: 'Sour cream',
         onHand: 0,
         pace: { known: false, daysLeftKnown: false, sparkline: [] },
+        reason: { kind: 'rate', buy: 0, target: 0, need: 0, onHand: 0, months: 3, owed: 0 },
         moves: [],
       }),
     })
