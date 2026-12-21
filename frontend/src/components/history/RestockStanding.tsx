@@ -60,10 +60,10 @@ export function RestockStanding({
       document.removeEventListener('keydown', escape);
     };
   }, [open]);
-  const target = reason?.target ?? 0;
-  const months = reason?.months ?? 3;
-  const measured = target > 0 && (reason?.kind === 'rate' || reason?.kind === 'fixed');
-  const learning = reason?.kind === 'replace';
+  const target = reason.target;
+  const months = reason.months;
+  const measured = target > 0 && (reason.kind === 'rate' || reason.kind === 'fixed');
+  const learning = reason.kind === 'replace';
   const short = measured ? Math.max(target - onHand, 0) : 0;
   const daysLeft = pace.daysLeftKnown && onHand > 0 ? `about ${pace.daysLeft} ${pace.daysLeft === 1 ? 'day' : 'days'} left` : '';
 
@@ -76,7 +76,7 @@ export function RestockStanding({
     ));
 
   let formula: React.ReactNode = null;
-  if (reason?.kind === 'fixed' && measured) {
+  if (reason.kind === 'fixed' && measured) {
     formula = (
       <p className="stock-math">
         <span className="stock-math-sum is-fixed">
@@ -85,7 +85,7 @@ export function RestockStanding({
         </span>
       </p>
     );
-  } else if ((reason?.kind === 'rate' && pace.known) || learning) {
+  } else if ((reason.kind === 'rate' && pace.known) || learning) {
     const known = !learning && pace.known;
     const need = formatPaceNumber(reason.need > 0 ? reason.need : target);
     const roundedUp = known && need !== String(target);

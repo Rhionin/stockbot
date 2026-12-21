@@ -111,7 +111,7 @@ export function buildSeries(view: HistoryView, now: Date): StockSeries | null {
   }
 
   const perDay = view.pace.known && view.pace.daysBetweenUses ? 1 / view.pace.daysBetweenUses : 0;
-  const target = view.reason?.target ?? 0;
+  const target = view.reason.target;
   let tail: SeriesTail | null = null;
   if (perDay > 0 && view.onHand > 0) {
     const horizon = Math.min(Math.max((nowMs - start) / 2, 14 * DAY), 90 * DAY);
