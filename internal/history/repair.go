@@ -3,12 +3,12 @@ package history
 import (
 	"context"
 	"database/sql"
-	"github.com/Rhionin/stockbot/internal/consumption"
 	"log"
 	"sort"
 	"strings"
 	"time"
 
+	"github.com/Rhionin/stockbot/internal/consumption"
 	"github.com/Rhionin/stockbot/internal/tenant"
 	"github.com/google/uuid"
 )

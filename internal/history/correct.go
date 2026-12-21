@@ -5,10 +5,10 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"github.com/Rhionin/stockbot/internal/consumption"
 	"time"
 
 	"github.com/Rhionin/stockbot/internal/changes"
+	"github.com/Rhionin/stockbot/internal/consumption"
 	"github.com/Rhionin/stockbot/internal/inventory"
 	"github.com/Rhionin/stockbot/internal/product"
 	"github.com/Rhionin/stockbot/internal/tenant"
@@ -562,13 +562,6 @@ func nullStringPtr(value sql.NullString) *string {
 		return nil
 	}
 	return &value.String
-}
-
-func nullableNull(value sql.NullString) any {
-	if !value.Valid || value.String == "" {
-		return nil
-	}
-	return value.String
 }
 
 func notEnough(onHand, want int) string {
