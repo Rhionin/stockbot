@@ -1,6 +1,6 @@
 # E2E runner image
 
-The Frontend e2e and America/Denver CI jobs run in a prebuilt image, so a runner never downloads OS packages from a live Ubuntu mirror. The #859 release failed on exactly that download: apt crawled at 42 kB/s for 14 minutes. `scripts/ci-browser-setup.sh` still bounds and retries installs for anything that needs apt at run time, but an image removes the dependency.
+The Frontend e2e CI jobs run in a prebuilt image, so a runner never downloads OS packages from a live Ubuntu mirror. The #859 release failed on exactly that download: apt crawled at 42 kB/s for 14 minutes. `scripts/ci-browser-setup.sh` still bounds and retries installs for anything that needs apt at run time, but an image removes the dependency.
 
 - `ci/e2e-runner.Dockerfile`: the official Playwright image (`mcr.microsoft.com/playwright:v<version>-noble`, pinned by digest) plus `poppler-utils` for the print ruler e2e.
 - `.github/workflows/e2e-image.yml`: builds and pushes `ghcr.io/rhionin/stockbot-e2e` on master when the Dockerfile changes, or on demand (`workflow_dispatch`). It smoke-tests the pushed image and prints the digest to pin.
@@ -10,7 +10,7 @@ Go and Node still come from `actions/setup-go` and `actions/setup-node`, which d
 
 ## Current state
 
-`e2e-shard` and `denver` in `ci.yml` run in `ghcr.io/rhionin/stockbot-e2e@sha256:<digest>` and install nothing at run time. `scripts/validate_e2e_image.py` keeps that pin honest. The GHCR package must stay readable by this repository's workflows, and pull requests from forks, and possibly Dependabot, may not be able to pull it. Confirm that on the first Dependabot Playwright bump.
+`e2e-shard` in `ci.yml` runs in `ghcr.io/rhionin/stockbot-e2e@sha256:<digest>` and install nothing at run time. `scripts/validate_e2e_image.py` keeps that pin honest. The GHCR package must stay readable by this repository's workflows, and pull requests from forks, and possibly Dependabot, may not be able to pull it. Confirm that on the first Dependabot Playwright bump.
 
 `scripts/ci-browser-setup.sh` is no longer called by `ci.yml`. It stays, with its tests, as the bounded-retry fallback if a job has to install packages at run time again.
 
