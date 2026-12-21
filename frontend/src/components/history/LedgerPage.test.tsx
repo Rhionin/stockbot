@@ -2,7 +2,9 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nth } from '@stockbot/shared/indexed';
-import type { HistoryLedger, LedgerMove } from '@stockbot/shared/types';
+import { undoPreviewPath } from '@stockbot/shared/contract';
+import type { LedgerMove } from '@stockbot/shared/types';
+import { installFakeBackend, jsonReply, type FakeBackend } from '../../test/fakeBackend';
 import { LedgerPage } from './LedgerPage';
 
 const todayAt = new Date(2026, 9, 14, 15, 0, 0);
@@ -45,31 +47,10 @@ const moves: LedgerMove[] = [
   },
 ];
 
-const getHouseholdHistory = vi.fn();
-const setMoveQuantity = vi.fn();
-const undoMove = vi.fn();
-const previewUndo = vi.fn();
-
-vi.mock('../../api/client', () => ({
-  getHouseholdHistory: (...args: unknown[]) => getHouseholdHistory(...args),
-  setMoveQuantity: (...args: unknown[]) => setMoveQuantity(...args),
-  undoMove: (...args: unknown[]) => undoMove(...args),
-  previewUndo: (...args: unknown[]) => previewUndo(...args),
-}));
-
-const filtered = (filter?: { direction?: string; q?: string }): HistoryLedger => {
-  let rows = moves;
-  if (filter?.direction === 'in' || filter?.direction === 'out') {
-    rows = rows.filter((move) => move.direction === filter.direction);
-  }
-  const query = filter?.q?.trim().toLowerCase() ?? '';
-  if (query !== '') {
-    rows = rows.filter((move) =>
-      move.productName.toLowerCase().includes(query)
-      || (move.groupName ?? '').toLowerCase().includes(query));
-  }
-  return { moves: rows };
-};
+let backend: FakeBackend;
+const seedLedger = (ledger: unknown) => backend.on('GET', '/api/history', ledger);
+const previewRequests = () => backend.requests.filter((r) => r.path.endsWith('/preview'));
+const moveRequests = (method: string) => backend.requests.filter((r) => r.method === method && r.path.startsWith('/api/moves/') && !r.path.endsWith('/preview'));
 
 const renderLedger = () => render(
   <MemoryRouter>
@@ -81,12 +62,9 @@ describe('LedgerPage', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 9, 14, 16, 0, 0));
-    getHouseholdHistory.mockReset();
-    setMoveQuantity.mockReset();
-    undoMove.mockReset();
-    previewUndo.mockReset();
-    previewUndo.mockResolvedValue({ effects: [] });
-    getHouseholdHistory.mockImplementation(async (filter?: { direction?: string; q?: string }) => filtered(filter));
+    backend = installFakeBackend()
+      .on('GET', '/api/history', { moves })
+      .on('GET', /\/api\/moves\/.*\/preview$/, { effects: [] });
   });
 
   afterEach(() => {
@@ -115,7 +93,6 @@ describe('LedgerPage', () => {
     expect(yesterdayRow).toHaveTextContent('Legumes');
     expect(yesterdayRow).toHaveTextContent('Used');
     expect(yesterdayRow).toHaveTextContent('−1');
-    expect(getHouseholdHistory).toHaveBeenCalledWith();
   });
 
   it('filters by direction and by a product or group name', async () => {
@@ -125,7 +102,7 @@ describe('LedgerPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Used' }));
     await waitFor(() => expect(screen.queryByText('Milk')).not.toBeInTheDocument());
     expect(screen.getByText('Chickpeas')).toBeInTheDocument();
-    expect(getHouseholdHistory).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('Oats')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'All' }));
     fireEvent.change(screen.getByRole('textbox', { name: 'Search products or groups' }), {
@@ -133,7 +110,7 @@ describe('LedgerPage', () => {
     });
     await waitFor(() => expect(screen.queryByText('Oats')).not.toBeInTheDocument());
     expect(screen.getByText('Chickpeas')).toBeInTheDocument();
-    expect(getHouseholdHistory).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('Milk')).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByRole('textbox', { name: 'Search products or groups' }), {
       target: { value: 'oat' },
@@ -143,8 +120,7 @@ describe('LedgerPage', () => {
   });
 
   it('changes a quantity and undoes a move with the same actions as one product', async () => {
-    setMoveQuantity.mockResolvedValue({});
-    undoMove.mockResolvedValue({});
+    backend.on('PATCH', '/api/moves/move-peas', {}).on('DELETE', '/api/moves/move-milk', {});
     renderLedger();
     await screen.findByText('Chickpeas');
 
@@ -153,44 +129,32 @@ describe('LedgerPage', () => {
     const field = screen.getByLabelText('How many units were actually used?');
     fireEvent.change(field, { target: { value: '2' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save quantity' }));
-    await vi.waitFor(() => expect(setMoveQuantity).toHaveBeenCalledWith('move-peas', 2));
+    await vi.waitFor(() => expect(moveRequests('PATCH').map((r) => r.body)).toEqual([{ quantity: 2 }]));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Change quantity' })).not.toBeInTheDocument());
 
-    expect(previewUndo).not.toHaveBeenCalled();
+    expect(previewRequests()).toEqual([]);
     fireEvent.click(screen.getByRole('button', { name: /Actions for Milk, 2 stocked in/ }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Undo this stock in' }));
     const dialog = screen.getByRole('dialog', { name: 'Undo this stock in?' });
-    expect(previewUndo).not.toHaveBeenCalled();
+    expect(previewRequests()).toEqual([]);
     expect(within(dialog).getByText(/leave the shelf/)).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Keep it' }));
-    expect(undoMove).not.toHaveBeenCalled();
+    expect(moveRequests('DELETE')).toEqual([]);
 
     fireEvent.click(screen.getByRole('button', { name: /Actions for Milk, 2 stocked in/ }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Undo this stock in' }));
     const confirm = await screen.findByRole('dialog', { name: 'Undo this stock in?' });
     fireEvent.click(within(confirm).getByRole('button', { name: 'Undo stock in' }));
-    await vi.waitFor(() => expect(undoMove).toHaveBeenCalledWith('move-milk'));
+    await vi.waitFor(() => expect(moveRequests('DELETE').map((r) => r.path)).toEqual(['/api/moves/move-milk']));
   });
 
   it('charts the filtered moves, and leaves older moves in the list', async () => {
     const flourAt = new Date(2026, 8, 1, 11, 0, 0);
-    getHouseholdHistory.mockImplementation(async (filter?: { direction?: string; q?: string }) => {
-      const base = filtered(filter);
-      if (filter?.direction === 'out' || (filter?.q && filter.q !== '')) return base;
-      return {
-        moves: [
-          {
-            id: 'move-flour',
-            direction: 'in',
-            quantity: 9,
-            at: flourAt.toISOString(),
-            source: 'manual',
-            productId: 'prod-flour',
-            productName: 'Flour',
-          },
-          ...base.moves,
-        ],
-      };
+    seedLedger({
+      moves: [
+        { id: 'move-flour', direction: 'in', quantity: 9, at: flourAt.toISOString(), source: 'manual', productId: 'prod-flour', productName: 'Flour' },
+        ...moves,
+      ],
     });
     renderLedger();
 
@@ -217,24 +181,12 @@ describe('LedgerPage', () => {
   it('starts the chart at the opening stock in when that day is inside the range', async () => {
     const setupAt = new Date(2026, 9, 1, 12, 0, 0).toISOString();
     const since = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(new Date(2026, 9, 1, 12, 0, 0));
-    getHouseholdHistory.mockImplementation(async (filter?: { direction?: string; q?: string }) => {
-      const base = filtered(filter);
-      if (filter?.direction === 'out') return { ...base, setupAt };
-      return {
-        setupAt,
-        moves: [
-          {
-            id: 'move-rice',
-            direction: 'in' as const,
-            quantity: 80,
-            at: new Date(2026, 8, 20, 9, 0, 0).toISOString(),
-            source: 'scan' as const,
-            productId: 'prod-rice',
-            productName: 'Rice',
-          },
-          ...base.moves,
-        ],
-      };
+    seedLedger({
+      setupAt,
+      moves: [
+        { id: 'move-rice', direction: 'in', quantity: 80, at: new Date(2026, 8, 20, 9, 0, 0).toISOString(), source: 'scan', productId: 'prod-rice', productName: 'Rice' },
+        ...moves,
+      ],
     });
     renderLedger();
 
@@ -286,7 +238,7 @@ describe('LedgerPage', () => {
   });
 
   it('says what to do when nothing has moved, and when a filter matches nothing', async () => {
-    getHouseholdHistory.mockResolvedValue({ moves: [] });
+    seedLedger({ moves: [] });
     renderLedger();
     expect(await screen.findByText(/No stock moves yet/)).toBeInTheDocument();
     expect(screen.queryByRole('img', { name: /Last 30 days/ })).not.toBeInTheDocument();
@@ -326,12 +278,8 @@ describe('LedgerPage', () => {
       productId: 'prod-milk',
       productName: 'Milk',
     };
-    getHouseholdHistory.mockImplementation(async (filter?: { direction?: string; q?: string }) => {
-      const outs = [pairedUse, otherUse];
-      if (filter?.direction === 'out') return { moves: outs };
-      return { moves: [backfill, ...outs] };
-    });
-    previewUndo.mockResolvedValue({
+    seedLedger({ moves: [backfill, pairedUse, otherUse] });
+    backend.on('GET', undoPreviewPath('move-bf'), {
       effects: [{
         itemId: 'item-peas',
         productId: 'prod-peas',
@@ -356,7 +304,7 @@ describe('LedgerPage', () => {
     await waitFor(() => expect(within(dialog).getByText('Chickpeas will be hidden from your inventory again, since none are on hand.')).toBeVisible());
     expect(within(dialog).queryByText(/pace|history|goes back on the shelf/)).not.toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Undo' })).toBeEnabled();
-    expect(previewUndo).toHaveBeenCalledWith('move-bf');
+    expect(previewRequests().map((r) => r.path)).toContain(undoPreviewPath('move-bf'));
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     fireEvent.click(screen.getByRole('button', { name: /Actions for Milk, 1 used/ }));
@@ -365,7 +313,7 @@ describe('LedgerPage', () => {
 
   it('leaves the hide line out when the preview says the undo does not re-shelve', async () => {
     const at = yesterdayAt.toISOString();
-    previewUndo.mockResolvedValue({
+    backend.on('GET', undoPreviewPath('move-bf'), {
       effects: [{
         itemId: 'item-peas',
         productId: 'prod-peas',
@@ -376,7 +324,7 @@ describe('LedgerPage', () => {
         reshelvesOnUndo: false,
       }],
     });
-    getHouseholdHistory.mockResolvedValue({
+    seedLedger({
       moves: [
         { id: 'move-bf', direction: 'in', quantity: 1, at, source: 'backfill', productId: 'prod-peas', productName: 'Chickpeas' },
         { id: 'move-use', direction: 'out', quantity: 1, at, source: 'scan', productId: 'prod-peas', productName: 'Chickpeas' },
@@ -387,14 +335,14 @@ describe('LedgerPage', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Undo this stock in' }));
     const dialog = screen.getByRole('dialog', { name: 'Undo "Add it and take it out"?' });
     expect(within(dialog).getByText('This removes both the add and the take-out for Chickpeas, as if neither happened.')).toBeInTheDocument();
-    await waitFor(() => expect(previewUndo).toHaveBeenCalledWith('move-bf'));
+    await waitFor(() => expect(previewRequests().map((r) => r.path)).toContain(undoPreviewPath('move-bf')));
     expect(within(dialog).getByText('Chickpeas will be hidden from your inventory again, since none are on hand.')).not.toBeVisible();
     expect(within(dialog).getByRole('button', { name: 'Undo' })).toBeEnabled();
   });
 
   it('keeps the server order when the response lists the use first', async () => {
     const at = todayAt.toISOString();
-    getHouseholdHistory.mockResolvedValue({
+    seedLedger({
       moves: [
         { id: 'out', direction: 'out', quantity: 1, at, source: 'scan', productId: 'p', productName: 'Cream' },
         { id: 'in', direction: 'in', quantity: 1, at, source: 'backfill', productId: 'p', productName: 'Cream' },
@@ -407,19 +355,19 @@ describe('LedgerPage', () => {
   });
 
   it('shows the history load error instead of an empty ledger', async () => {
-    getHouseholdHistory.mockRejectedValue(new Error('Unable to load history.'));
+    seedLedger(jsonReply({ error: 'Unable to load history.' }, 500));
     renderLedger();
     expect(await screen.findByRole('alert')).toHaveTextContent('Unable to load history.');
     expect(screen.queryByRole('listitem')).not.toBeInTheDocument();
     expect(screen.queryByText(/No stock moves yet/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Loading history')).not.toBeInTheDocument();
-    expect(previewUndo).not.toHaveBeenCalled();
+    expect(previewRequests()).toEqual([]);
   });
 
   it('keeps the loaded ledger visible when a refresh fails', async () => {
     renderLedger();
     await screen.findByText('Chickpeas');
-    getHouseholdHistory.mockRejectedValue(new Error('Unable to load history.'));
+    seedLedger(jsonReply({ error: 'Unable to load history.' }, 500));
     window.dispatchEvent(new Event('stockbot:item-changed'));
     expect(await screen.findByRole('alert')).toHaveTextContent('Unable to load history.');
     expect(screen.getByText('Chickpeas')).toBeInTheDocument();

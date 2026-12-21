@@ -1,11 +1,12 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError } from '../../api/client';
+import { undoPreviewPath } from '@stockbot/shared/contract';
 import type { HistoryView } from '@stockbot/shared/types';
 import { HistoryPage } from './HistoryPage';
 import { PaneHost } from '../inventory/PaneHost';
 import { paceReason } from '../../testFixtures/wire';
+import { installFakeBackend, jsonReply, type FakeBackend } from '../../test/fakeBackend';
 
 const view: HistoryView = {
   kind: 'product',
@@ -53,23 +54,13 @@ const view: HistoryView = {
   ],
 };
 
-const getItemHistory = vi.fn();
-const getGroupHistory = vi.fn();
-const setMoveQuantity = vi.fn();
-const undoMove = vi.fn();
-const previewUndo = vi.fn();
-
-vi.mock('../../api/client', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../api/client')>();
-  return {
-    ...actual,
-    getItemHistory: (...args: unknown[]) => getItemHistory(...args),
-    getGroupHistory: (...args: unknown[]) => getGroupHistory(...args),
-    setMoveQuantity: (...args: unknown[]) => setMoveQuantity(...args),
-    undoMove: (...args: unknown[]) => undoMove(...args),
-    previewUndo: (...args: unknown[]) => previewUndo(...args),
-  };
-});
+let backend: FakeBackend;
+const ITEM_HISTORY = '/api/items/item-1/history';
+const seedItem = (next: unknown) => backend.on('GET', ITEM_HISTORY, next);
+const previewRequests = () => backend.requests.filter((r) => r.path.endsWith('/preview'));
+const unreadablePreview = () => Promise.reject(new TypeError('Failed to fetch'));
+const moveRequests = (method: string) => backend.requests.filter((r) => r.method === method && r.path.startsWith('/api/moves/') && !r.path.endsWith('/preview'));
+const settle = () => act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
 
 const renderHistory = (path = '/inventory/item-1/history') => render(
   <MemoryRouter initialEntries={[path]}>
@@ -83,14 +74,24 @@ const renderHistory = (path = '/inventory/item-1/history') => render(
 describe('HistoryPage', () => {
   beforeEach(() => {
     localStorage.clear();
-    getItemHistory.mockReset();
-    getGroupHistory.mockReset();
-    setMoveQuantity.mockReset();
-    undoMove.mockReset();
-    previewUndo.mockReset();
-    previewUndo.mockResolvedValue({ effects: [] });
-    getItemHistory.mockResolvedValue(view);
-    getGroupHistory.mockResolvedValue({ ...view, kind: 'group', name: 'Beans' });
+    backend = installFakeBackend()
+      .on('GET', ITEM_HISTORY, view)
+      .on('GET', '/api/groups/group-1/history', { ...view, kind: 'group', name: 'Beans' })
+      .on('GET', /\/api\/moves\/.*\/preview$/, { effects: [] });
+  });
+
+  const hideLine = 'Black Beans will be hidden from your inventory again, since none are on hand.';
+  const pairBody = 'This removes both the add and the take-out for Black Beans, as if neither happened.';
+  const previewEffect = (reshelvesOnUndo: boolean, stockInMoveId = 'move-backfill') => ({
+    effects: [{
+      itemId: 'item-1',
+      productId: 'prod-1',
+      name: 'Black Beans',
+      stockInMoveId,
+      stockOutMoveId: 'move-out-pair',
+      onHand: 0,
+      reshelvesOnUndo,
+    }],
   });
 
   it('lists every inline move at once, with no filters and no show more', async () => {
@@ -98,7 +99,7 @@ describe('HistoryPage', () => {
       ...view.moves[0]!, id: `move-${index}`, quantity: index + 1,
       direction: index < 7 ? 'out' as const : 'in' as const,
     }));
-    getItemHistory.mockResolvedValue({ ...view, moves });
+    seedItem({ ...view, moves });
     render(<><MemoryRouter><HistoryPage inlineItemId="item-1" /></MemoryRouter></>);
 
     await screen.findByText('Used 1');
@@ -122,7 +123,7 @@ describe('HistoryPage', () => {
     { count: 39, shown: false },
   ])('says older moves are on the History page only when $count moves came back: $shown', async ({ count, shown }) => {
     const moves = Array.from({ length: count }, (_, index) => ({ ...view.moves[0]!, id: `move-${index}`, quantity: index + 1 }));
-    getItemHistory.mockResolvedValue({ ...view, moves });
+    seedItem({ ...view, moves });
     render(<><MemoryRouter><HistoryPage inlineItemId="item-1" /></MemoryRouter></>);
 
     await screen.findByText('Used 1');
@@ -147,7 +148,7 @@ describe('HistoryPage', () => {
   });
 
   it('marks the uses that counted and dims starting stock', async () => {
-    getItemHistory.mockResolvedValue({
+    seedItem({
       ...view,
       moves: [
         { ...view.moves[0]!, id: 'use-new', direction: 'out' as const, quantity: 1, at: '2026-10-10T12:14:00Z' },
@@ -204,7 +205,8 @@ describe('HistoryPage', () => {
   });
 
   it('saves a corrected quantity and reloads the pace', async () => {
-    setMoveQuantity.mockResolvedValue(view);
+    const corrected = { ...view, pace: { ...view.pace, daysBetweenUses: 5.5 } };
+    backend.on('PATCH', '/api/moves/move-out', () => { seedItem(corrected); return corrected; });
     renderHistory();
     await screen.findByText('Used 1');
 
@@ -214,12 +216,13 @@ describe('HistoryPage', () => {
     fireEvent.change(field, { target: { value: '2' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save quantity' }));
 
-    await vi.waitFor(() => expect(setMoveQuantity).toHaveBeenCalledWith('move-out', 2));
-    expect(getItemHistory).toHaveBeenCalledTimes(2);
+    expect(await screen.findByText('5.5')).toBeInTheDocument();
+    expect(moveRequests('PATCH').map((r) => r.body)).toEqual([{ quantity: 2 }]);
   });
 
   it('asks before undoing a move', async () => {
-    undoMove.mockResolvedValue({ ...view, moves: [view.moves[1]], onHand: 10, pace: { ...view.pace, daysBetweenUses: 4 } });
+    const afterUndo = { ...view, moves: [view.moves[1]], onHand: 10, pace: { ...view.pace, daysBetweenUses: 4 } };
+    backend.on('DELETE', '/api/moves/move-out', () => { seedItem(afterUndo); return afterUndo; });
     renderHistory();
     await screen.findByText('Used 1');
 
@@ -229,18 +232,20 @@ describe('HistoryPage', () => {
     expect(within(dialog).getByText(/goes back on the shelf/)).toBeInTheDocument();
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Keep it' }));
-    expect(undoMove).not.toHaveBeenCalled();
+    expect(moveRequests('DELETE')).toEqual([]);
 
     fireEvent.click(screen.getByRole('button', { name: /Actions for Used 1/ }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Undo this use' }));
     fireEvent.click(screen.getByRole('button', { name: 'Undo this use' }));
 
-    await vi.waitFor(() => expect(undoMove).toHaveBeenCalledWith('move-out'));
+    await waitFor(() => expect(screen.queryByText('Used 1')).not.toBeInTheDocument());
+    expect(screen.getByText('10 on hand')).toBeInTheDocument();
+    expect(moveRequests('DELETE').map((r) => r.path)).toEqual(['/api/moves/move-out']);
   });
 
   it('keeps undo on a backfill pair and does not offer a new count', async () => {
     const at = '2026-10-18T16:40:00.000Z';
-    getItemHistory.mockResolvedValue({
+    seedItem({
       ...view,
       onHand: 0,
       moves: [
@@ -248,17 +253,7 @@ describe('HistoryPage', () => {
         { id: 'move-out-pair', direction: 'out', quantity: 1, at, source: 'scan', productId: 'prod-1', productName: 'Black Beans' },
       ],
     });
-    previewUndo.mockResolvedValue({
-      effects: [{
-        itemId: 'item-1',
-        productId: 'prod-1',
-        name: 'Black Beans',
-        stockInMoveId: 'move-backfill',
-        stockOutMoveId: 'move-out-pair',
-        onHand: 0,
-        reshelvesOnUndo: true,
-      }],
-    });
+    backend.on('GET', undoPreviewPath('move-backfill'), previewEffect(true));
     renderHistory();
     expect(await screen.findByText(/Added when taking out/)).toBeInTheDocument();
 
@@ -279,21 +274,7 @@ describe('HistoryPage', () => {
     expect(within(used).queryByText(/goes back on the shelf/)).not.toBeInTheDocument();
     await waitFor(() => expect(within(used).getByText('Black Beans will be hidden from your inventory again, since none are on hand.')).toBeVisible());
     expect(within(used).getByRole('button', { name: 'Undo' })).toBeEnabled();
-    expect(previewUndo).toHaveBeenCalledWith('move-backfill');
-  });
-
-  const hideLine = 'Black Beans will be hidden from your inventory again, since none are on hand.';
-  const pairBody = 'This removes both the add and the take-out for Black Beans, as if neither happened.';
-  const previewEffect = (reshelvesOnUndo: boolean, stockInMoveId = 'move-backfill') => ({
-    effects: [{
-      itemId: 'item-1',
-      productId: 'prod-1',
-      name: 'Black Beans',
-      stockInMoveId,
-      stockOutMoveId: 'move-out-pair',
-      onHand: 0,
-      reshelvesOnUndo,
-    }],
+    expect(previewRequests().map((r) => r.path)).toContain(undoPreviewPath('move-backfill'));
   });
 
   it.each([
@@ -304,16 +285,17 @@ describe('HistoryPage', () => {
     { name: '409', settle: '409', hide: false },
     { name: 'network error', settle: 'network', hide: false },
     { name: 'no matching effect', settle: 'other', hide: false },
-  ])('shows the hide line only when the preview says the undo re-shelves ($name)', async ({ settle, hide }) => {
+  ])('shows the hide line only when the preview says the undo re-shelves ($name)', async ({ settle: outcome, hide }) => {
     const at = '2026-10-18T16:40:00.000Z';
-    if (settle === 'loading') previewUndo.mockReturnValue(new Promise(() => {}));
-    if (settle === '404') previewUndo.mockRejectedValue(new ApiError(404, 'That move is no longer in the history.'));
-    if (settle === '409') previewUndo.mockRejectedValue(new ApiError(409, '1 of these was already used. Undo that use first.'));
-    if (settle === 'network') previewUndo.mockRejectedValue(new TypeError('Failed to fetch'));
-    if (settle === 'other') previewUndo.mockResolvedValue(previewEffect(true, 'move-other'));
-    if (settle === 'true') previewUndo.mockResolvedValue(previewEffect(true));
-    if (settle === 'false') previewUndo.mockResolvedValue(previewEffect(false));
-    getItemHistory.mockResolvedValue({
+    const preview = undoPreviewPath('move-backfill');
+    if (outcome === 'loading') backend.on('GET', preview, () => new Promise(() => {}));
+    if (outcome === '404') backend.on('GET', preview, jsonReply({ error: 'That move is no longer in the history.' }, 404));
+    if (outcome === '409') backend.on('GET', preview, jsonReply({ error: '1 of these was already used. Undo that use first.' }, 409));
+    if (outcome === 'network') backend.on('GET', preview, unreadablePreview);
+    if (outcome === 'other') backend.on('GET', preview, previewEffect(true, 'move-other'));
+    if (outcome === 'true') backend.on('GET', preview, previewEffect(true));
+    if (outcome === 'false') backend.on('GET', preview, previewEffect(false));
+    seedItem({
       ...view,
       onHand: 0,
       moves: [
@@ -326,37 +308,32 @@ describe('HistoryPage', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Undo this stock in' }));
     const dialog = screen.getByRole('dialog', { name: 'Undo "Add it and take it out"?' });
     expect(within(dialog).getByText(pairBody)).toBeInTheDocument();
-    await vi.waitFor(() => expect(previewUndo).toHaveBeenCalledWith('move-backfill'));
-    if (settle !== 'loading') {
-      const pending = previewUndo.mock.results.at(-1)?.value as Promise<unknown> | undefined;
-      await act(async () => {
-        await pending?.catch(() => undefined);
-      });
-    }
+    await waitFor(() => expect(previewRequests()).toHaveLength(1));
+    if (outcome !== 'loading') await settle();
     if (hide) expect(within(dialog).getByText(hideLine)).toBeVisible();
     else expect(within(dialog).getByText(hideLine)).not.toBeVisible();
     expect(within(dialog).getByRole('button', { name: 'Undo' })).toBeEnabled();
-    if (settle === '404') expect(within(dialog).queryByText('That move is no longer in the history.')).not.toBeInTheDocument();
-    if (settle === '409') expect(within(dialog).queryByText('1 of these was already used. Undo that use first.')).not.toBeInTheDocument();
+    if (outcome === '404') expect(within(dialog).queryByText('That move is no longer in the history.')).not.toBeInTheDocument();
+    if (outcome === '409') expect(within(dialog).queryByText('1 of these was already used. Undo that use first.')).not.toBeInTheDocument();
   });
 
   it('shows the history load error and does not preview an undo', async () => {
-    getItemHistory.mockRejectedValue(new Error('Unable to load history.'));
+    seedItem(jsonReply({ error: 'Unable to load history.' }, 500));
     renderHistory();
     expect(await screen.findByRole('alert')).toHaveTextContent('Unable to load history.');
     expect(screen.queryByRole('heading', { name: 'Black Beans' })).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Loading history')).not.toBeInTheDocument();
-    expect(previewUndo).not.toHaveBeenCalled();
+    expect(previewRequests()).toEqual([]);
   });
 
   it('does not preview while the dialog is closed or for a normal move', async () => {
     renderHistory();
     await screen.findByText('Used 1');
-    expect(previewUndo).not.toHaveBeenCalled();
+    expect(previewRequests()).toEqual([]);
     fireEvent.click(screen.getByRole('button', { name: /Actions for Used 1/ }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Undo this use' }));
     expect(screen.getByRole('dialog', { name: 'Undo this use?' })).toBeInTheDocument();
-    expect(previewUndo).not.toHaveBeenCalled();
+    expect(previewRequests()).toEqual([]);
   });
 
   const gate = () => {
@@ -396,11 +373,11 @@ describe('HistoryPage', () => {
     const first = gate();
     const second = gate();
     let calls = 0;
-    previewUndo.mockImplementation(() => {
+    backend.on('GET', undoPreviewPath('move-backfill'), () => {
       calls += 1;
       return calls === 1 ? first.promise : second.promise;
     });
-    getItemHistory.mockResolvedValue(pairView());
+    seedItem(pairView());
     renderHistory();
     const opened = await openPairUndo();
     expect(within(opened).getByText(hideLine)).not.toBeVisible();
@@ -412,7 +389,7 @@ describe('HistoryPage', () => {
     }
     fireEvent.click(within(opened).getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(previewUndo).toHaveBeenCalledTimes(1);
+    expect(previewRequests()).toHaveLength(1);
 
     const again = await openPairUndo();
     expect(within(again).getByText(hideLine)).not.toBeVisible();
@@ -424,12 +401,12 @@ describe('HistoryPage', () => {
     }
     if (order === 'settled-then-404') {
       await act(async () => {
-        second.reject(new ApiError(404, 'That move is no longer in the history.'));
+        second.resolve(jsonReply({ error: 'That move is no longer in the history.' }, 404));
       });
     }
     if (order === 'settled-then-409') {
       await act(async () => {
-        second.reject(new ApiError(409, '1 of these was already used. Undo that use first.'));
+        second.resolve(jsonReply({ error: '1 of these was already used. Undo that use first.' }, 409));
       });
     }
     expect(within(again).getByText(hideLine)).not.toBeVisible();
@@ -441,22 +418,21 @@ describe('HistoryPage', () => {
       });
       expect(within(again).getByText(hideLine)).not.toBeVisible();
     }
-    expect(previewUndo).toHaveBeenCalledTimes(2);
-    expect(previewUndo.mock.calls).toEqual([['move-backfill'], ['move-backfill']]);
+    expect(previewRequests().map((r) => r.path)).toEqual([undoPreviewPath('move-backfill'), undoPreviewPath('move-backfill')]);
   });
 
   it('undoes the pair while the preview is still pending', async () => {
     const pending = gate();
-    previewUndo.mockReturnValue(pending.promise);
-    undoMove.mockResolvedValue(pairView());
-    getItemHistory.mockResolvedValue(pairView());
+    backend.on('GET', undoPreviewPath('move-backfill'), () => pending.promise);
+    backend.on('DELETE', '/api/moves/move-backfill', pairView());
+    seedItem(pairView());
     renderHistory();
     const dialog = await openPairUndo();
     expect(within(dialog).getByText('This removes both the add and the take-out for Black Beans, as if neither happened.')).toBeInTheDocument();
     expect(within(dialog).getByText('Black Beans will be hidden from your inventory again, since none are on hand.')).not.toBeVisible();
     expect(within(dialog).getByRole('button', { name: 'Undo' })).toBeEnabled();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Undo' }));
-    await vi.waitFor(() => expect(undoMove).toHaveBeenCalledWith('move-backfill'));
+    await vi.waitFor(() => expect(moveRequests('DELETE').map((r) => r.path)).toEqual(['/api/moves/move-backfill']));
     await vi.waitFor(() => expect(screen.queryByRole('dialog', { name: 'Undo "Add it and take it out"?' })).not.toBeInTheDocument());
     await act(async () => {
       pending.resolve(previewEffect(true));
@@ -465,7 +441,7 @@ describe('HistoryPage', () => {
 
   it('keeps the server order when the response lists the use first', async () => {
     const at = '2026-10-18T16:40:00.000Z';
-    getItemHistory.mockResolvedValue({
+    seedItem({
       ...view,
       moves: [
         { id: 'move-out-pair', direction: 'out', quantity: 1, at, source: 'scan', productId: 'prod-1', productName: 'Black Beans' },
@@ -480,7 +456,7 @@ describe('HistoryPage', () => {
 
   it('shows the locked-count sentence when a save is refused', async () => {
     const sentence = "This was recorded with Add it and take it out, so its count can't be changed. Undo it instead.";
-    setMoveQuantity.mockRejectedValue(Object.assign(new Error(sentence), { code: 'backfill_locked', status: 409 }));
+    backend.on('PATCH', '/api/moves/move-out', jsonReply({ error: sentence, code: 'backfill_locked' }, 409));
     renderHistory();
     await screen.findByText('Used 1');
     fireEvent.click(screen.getByRole('button', { name: /Actions for Used 1/ }));
@@ -490,7 +466,7 @@ describe('HistoryPage', () => {
   });
 
   it('says how many uses it has seen while the pace is not known yet', async () => {
-    getItemHistory.mockResolvedValue({
+    seedItem({
       ...view,
       onHand: 0,
       pace: { known: false, daysLeftKnown: false, usesSoFar: 2, usesNeeded: 3, sparkline: [] },
@@ -509,7 +485,6 @@ describe('HistoryPage', () => {
     renderHistory('/groups/group-1/history');
 
     expect(await screen.findByRole('heading', { name: 'Beans' })).toBeInTheDocument();
-    expect(getGroupHistory).toHaveBeenCalledWith('group-1');
     expect(screen.getByRole('link', { name: 'Group' })).toHaveAttribute('href', '/groups/group-1');
   });
 });
