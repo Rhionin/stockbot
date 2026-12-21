@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Rhionin/stockbot/internal/changes"
+	"github.com/Rhionin/stockbot/internal/consumption"
 	"github.com/Rhionin/stockbot/internal/inventory"
 	"github.com/Rhionin/stockbot/internal/product"
 	"github.com/Rhionin/stockbot/internal/tenant"
@@ -403,11 +404,10 @@ func addStockOutUnits(ctx context.Context, scope tenant.Scope, tx *sql.Tx, move 
 			return err
 		}
 		if move.Tracked {
-			if _, err := tx.ExecContext(ctx, `
-				INSERT INTO consumption_events (id, item_id, consumed_at, scan_entry_id, stock_move_id, household_id)
-				VALUES (?, ?, ?, ?, ?, ?)`,
-				uuid.NewString(), move.ItemID, move.At, nullableNull(move.ScanEntryID), move.ID, scope.HouseholdID(),
-			); err != nil {
+			if err := consumption.InsertTx(ctx, tx, scope, consumption.NewEvent{
+				ID: uuid.NewString(), ItemID: move.ItemID, ConsumedAt: move.At,
+				ScanEntryID: nullStringPtr(move.ScanEntryID), StockMoveID: &move.ID,
+			}); err != nil {
 				return err
 			}
 		}
@@ -469,7 +469,7 @@ func undoStockOut(ctx context.Context, scope tenant.Scope, tx *sql.Tx, move move
 	if restored < move.Quantity {
 		return &ConflictError{Message: "This use can't be undone because those units are no longer recorded."}
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM consumption_events WHERE household_id = ? AND stock_move_id = ?`, scope.HouseholdID(), move.ID); err != nil {
+	if err := consumption.DeleteByStockMoveTx(ctx, tx, scope, move.ID); err != nil {
 		return err
 	}
 	_, err = tx.ExecContext(ctx, `DELETE FROM stock_moves WHERE id = ? AND household_id = ?`, move.ID, scope.HouseholdID())
@@ -521,7 +521,7 @@ func deleteConsumptions(ctx context.Context, scope tenant.Scope, tx *sql.Tx, mov
 		return err
 	}
 	for _, id := range ids {
-		if _, err := tx.ExecContext(ctx, `DELETE FROM consumption_events WHERE id = ? AND household_id = ?`, id, scope.HouseholdID()); err != nil {
+		if err := consumption.DeleteTx(ctx, tx, scope, id); err != nil {
 			return err
 		}
 	}
@@ -557,11 +557,11 @@ func countQuery(ctx context.Context, scope tenant.Scope, tx *sql.Tx, query strin
 	return n, err
 }
 
-func nullableNull(value sql.NullString) any {
+func nullStringPtr(value sql.NullString) *string {
 	if !value.Valid || value.String == "" {
 		return nil
 	}
-	return value.String
+	return &value.String
 }
 
 func notEnough(onHand, want int) string {

@@ -1,7 +1,7 @@
 // Shared TypeScript types mirroring the backend's camelCase JSON API shapes.
 // Field-by-field verified against the Go domain structs and handler response
 // types in internal/product, internal/scan, internal/inventory,
-// internal/suggestion, internal/shopping, and internal/server.
+// internal/consumption, internal/shopping, and internal/server.
 import type { KrogerAppDisabled, ScanListEntry } from './contract';
 
 export type { KrogerAppDisabled };

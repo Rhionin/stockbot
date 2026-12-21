@@ -10,10 +10,10 @@ import (
 	"github.com/Rhionin/stockbot/internal/app"
 	"github.com/Rhionin/stockbot/internal/auth"
 	"github.com/Rhionin/stockbot/internal/cart/connection"
+	"github.com/Rhionin/stockbot/internal/consumption"
 	"github.com/Rhionin/stockbot/internal/inventory"
 	"github.com/Rhionin/stockbot/internal/product"
 	"github.com/Rhionin/stockbot/internal/shopping"
-	"github.com/Rhionin/stockbot/internal/suggestion"
 	"github.com/Rhionin/stockbot/internal/tenant"
 	"github.com/stretchr/testify/require"
 	_ "modernc.org/sqlite"
@@ -57,7 +57,7 @@ func newProvisionEnv(t *testing.T) *provisionEnv {
 	engine.SetResultRecorder(NewResultRecorder(db))
 	engine.SetShoppingList(shopping.NewStore(db))
 	engine.SetPantry(*inventory.NewPantry(db))
-	engine.SetConsumptionLog(*suggestion.NewConsumptionLog(db))
+	engine.SetConsumptionLog(*consumption.NewLog(db))
 	engine.SetCatalog(*product.NewCatalog(db))
 
 	return &provisionEnv{

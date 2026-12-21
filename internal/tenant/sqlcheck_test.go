@@ -368,3 +368,17 @@ func TestTableOwnershipItems(t *testing.T) {
 		t.Fatalf("problems = %v", problems)
 	}
 }
+
+func TestTableOwnershipConsumptionEvents(t *testing.T) {
+	root := t.TempDir()
+	writeFixture(t, root, "internal/rogue/write.go", "package p\nconst q = `DELETE FROM consumption_events WHERE household_id = ?`\n")
+	writeFixture(t, root, "internal/rogue/read.go", "package p\nconst q = `SELECT consumed_at FROM consumption_events WHERE household_id = ?`\n")
+	writeFixture(t, root, "internal/consumption/own.go", "package p\nconst q = `DELETE FROM consumption_events WHERE household_id = ?`\n")
+	problems, err := ScanRepo(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(problems) != 1 || !strings.Contains(problems[0], "internal/rogue/write.go") || !strings.Contains(problems[0], "internal/consumption") {
+		t.Fatalf("problems = %v", problems)
+	}
+}

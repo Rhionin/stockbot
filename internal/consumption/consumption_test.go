@@ -1,4 +1,4 @@
-package suggestion_test
+package consumption_test
 
 import (
 	"context"
@@ -11,15 +11,15 @@ import (
 
 	"github.com/Rhionin/stockbot/internal/app"
 	"github.com/Rhionin/stockbot/internal/auth"
+	"github.com/Rhionin/stockbot/internal/consumption"
 	"github.com/Rhionin/stockbot/internal/inventory"
 	"github.com/Rhionin/stockbot/internal/product"
-	"github.com/Rhionin/stockbot/internal/suggestion"
 	"github.com/Rhionin/stockbot/internal/tenant"
 )
 
 // newTestConsumptionLog opens an in-memory SQLite database, applies all migrations,
-// and returns a suggestion ConsumptionLog.
-func newTestConsumptionLog(t *testing.T) (*suggestion.ConsumptionLog, *sql.DB) {
+// and returns a consumption Log.
+func newTestConsumptionLog(t *testing.T) (*consumption.Log, *sql.DB) {
 	t.Helper()
 	conn, err := app.OpenSQLite(":memory:")
 	if err != nil {
@@ -29,7 +29,7 @@ func newTestConsumptionLog(t *testing.T) (*suggestion.ConsumptionLog, *sql.DB) {
 	if err := app.RunMigrations(conn); err != nil {
 		t.Fatalf("RunMigrations: %v", err)
 	}
-	return suggestion.NewConsumptionLog(conn), conn
+	return consumption.NewLog(conn), conn
 }
 
 // createTestItem creates a product and item in the DB and returns the item ID.
@@ -66,14 +66,14 @@ func TestInsertConsumptionEvent(t *testing.T) {
 
 	tests := []struct {
 		name            string
-		event           func(itemID string) suggestion.ConsumptionEvent
+		event           func(itemID string) consumption.ConsumptionEvent
 		wantIDGenerated bool
 		wantScanEntryID bool
 	}{
 		{
 			name: "explicit ID, no scan entry",
-			event: func(itemID string) suggestion.ConsumptionEvent {
-				return suggestion.ConsumptionEvent{
+			event: func(itemID string) consumption.ConsumptionEvent {
+				return consumption.ConsumptionEvent{
 					ID:         "evt-1",
 					ItemID:     itemID,
 					ConsumedAt: now,
@@ -84,8 +84,8 @@ func TestInsertConsumptionEvent(t *testing.T) {
 		},
 		{
 			name: "generate UUID when ID empty",
-			event: func(itemID string) suggestion.ConsumptionEvent {
-				return suggestion.ConsumptionEvent{
+			event: func(itemID string) consumption.ConsumptionEvent {
+				return consumption.ConsumptionEvent{
 					ItemID:     itemID,
 					ConsumedAt: now,
 				}
@@ -95,9 +95,9 @@ func TestInsertConsumptionEvent(t *testing.T) {
 		},
 		{
 			name: "with scan entry ID",
-			event: func(itemID string) suggestion.ConsumptionEvent {
+			event: func(itemID string) consumption.ConsumptionEvent {
 				scanID := "scan-abc"
-				return suggestion.ConsumptionEvent{
+				return consumption.ConsumptionEvent{
 					ItemID:      itemID,
 					ConsumedAt:  now,
 					ScanEntryID: &scanID,
@@ -162,23 +162,23 @@ func TestListConsumptionEvents(t *testing.T) {
 
 	tests := []struct {
 		name        string
-		setup       func(t *testing.T, log *suggestion.ConsumptionLog, conn *sql.DB, ctx context.Context) string // returns itemID
+		setup       func(t *testing.T, log *consumption.Log, conn *sql.DB, ctx context.Context) string // returns itemID
 		expectCount int
 		expectOrder []time.Time // consumed_at in expected ascending order
 	}{
 		{
 			name: "empty — no events",
-			setup: func(t *testing.T, log *suggestion.ConsumptionLog, conn *sql.DB, ctx context.Context) string {
+			setup: func(t *testing.T, log *consumption.Log, conn *sql.DB, ctx context.Context) string {
 				return createTestItem(t, conn, ctx, primaryScope(t, conn), "prod-1", "Milk")
 			},
 			expectCount: 0,
 		},
 		{
 			name: "single event",
-			setup: func(t *testing.T, log *suggestion.ConsumptionLog, conn *sql.DB, ctx context.Context) string {
+			setup: func(t *testing.T, log *consumption.Log, conn *sql.DB, ctx context.Context) string {
 				scope := primaryScope(t, conn)
 				itemID := createTestItem(t, conn, ctx, scope, "prod-1", "Milk")
-				_, err := log.InsertConsumptionEvent(ctx, scope, suggestion.ConsumptionEvent{
+				_, err := log.InsertConsumptionEvent(ctx, scope, consumption.ConsumptionEvent{
 					ItemID:     itemID,
 					ConsumedAt: now,
 				})
@@ -192,7 +192,7 @@ func TestListConsumptionEvents(t *testing.T) {
 		},
 		{
 			name: "multiple events ordered ascending by consumed_at",
-			setup: func(t *testing.T, log *suggestion.ConsumptionLog, conn *sql.DB, ctx context.Context) string {
+			setup: func(t *testing.T, log *consumption.Log, conn *sql.DB, ctx context.Context) string {
 				scope := primaryScope(t, conn)
 				itemID := createTestItem(t, conn, ctx, scope, "prod-1", "Milk")
 				// Insert out of order intentionally
@@ -202,7 +202,7 @@ func TestListConsumptionEvents(t *testing.T) {
 					now.Add(1 * 24 * time.Hour),
 				}
 				for _, ts := range times {
-					_, err := log.InsertConsumptionEvent(ctx, scope, suggestion.ConsumptionEvent{
+					_, err := log.InsertConsumptionEvent(ctx, scope, consumption.ConsumptionEvent{
 						ItemID:     itemID,
 						ConsumedAt: ts,
 					})
@@ -221,14 +221,14 @@ func TestListConsumptionEvents(t *testing.T) {
 		},
 		{
 			name: "filters by item — other item's events not returned",
-			setup: func(t *testing.T, log *suggestion.ConsumptionLog, conn *sql.DB, ctx context.Context) string {
+			setup: func(t *testing.T, log *consumption.Log, conn *sql.DB, ctx context.Context) string {
 				scope := primaryScope(t, conn)
 				itemID1 := createTestItem(t, conn, ctx, scope, "prod-1", "Milk")
 				itemID2 := createTestItem(t, conn, ctx, scope, "prod-2", "Bread")
 
 				// Add events to both items
 				for _, id := range []string{itemID1, itemID2} {
-					_, err := log.InsertConsumptionEvent(ctx, scope, suggestion.ConsumptionEvent{
+					_, err := log.InsertConsumptionEvent(ctx, scope, consumption.ConsumptionEvent{
 						ItemID:     id,
 						ConsumedAt: now,
 					})
@@ -290,7 +290,7 @@ func TestConsumptionEventsStayInTheirHousehold(t *testing.T) {
 	log, conn := newTestConsumptionLog(t)
 	ctx := context.Background()
 	home := primaryScope(t, conn)
-	if _, err := log.InsertConsumptionEvent(ctx, tenant.Scope{}, suggestion.ConsumptionEvent{ItemID: "missing"}); !errors.Is(err, tenant.ErrMissingHousehold) {
+	if _, err := log.InsertConsumptionEvent(ctx, tenant.Scope{}, consumption.ConsumptionEvent{ItemID: "missing"}); !errors.Is(err, tenant.ErrMissingHousehold) {
 		t.Fatalf("missing household: %v", err)
 	}
 	const cedarID = "0190bbbb-cccc-7000-8000-0000000000e5"
@@ -304,7 +304,7 @@ func TestConsumptionEventsStayInTheirHousehold(t *testing.T) {
 		t.Fatal(err)
 	}
 	itemID := createTestItem(t, conn, ctx, cedar, "cedar-oats", "Cedar oats")
-	inserted, err := log.InsertConsumptionEvent(ctx, cedar, suggestion.ConsumptionEvent{
+	inserted, err := log.InsertConsumptionEvent(ctx, cedar, consumption.ConsumptionEvent{
 		ID:         "cedar-ate",
 		ItemID:     itemID,
 		ConsumedAt: time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC),
@@ -326,7 +326,7 @@ func TestConsumptionEventsStayInTheirHousehold(t *testing.T) {
 	if len(homeTimes[itemID]) != 0 {
 		t.Fatalf("primary household counted cedar's event: %+v", homeTimes)
 	}
-	if _, err := log.InsertConsumptionEvent(ctx, home, suggestion.ConsumptionEvent{
+	if _, err := log.InsertConsumptionEvent(ctx, home, consumption.ConsumptionEvent{
 		ID:         inserted.ID,
 		ItemID:     itemID,
 		ConsumedAt: time.Date(2026, 4, 1, 0, 0, 0, 0, time.UTC),
@@ -352,7 +352,7 @@ func TestListConsumedAtByItems(t *testing.T) {
 	}
 	itemID := createTestItem(t, conn, ctx, scope, "prod-times", "Timed oats")
 	when := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	if _, err := log.InsertConsumptionEvent(ctx, scope, suggestion.ConsumptionEvent{ItemID: itemID, ConsumedAt: when}); err != nil {
+	if _, err := log.InsertConsumptionEvent(ctx, scope, consumption.ConsumptionEvent{ItemID: itemID, ConsumedAt: when}); err != nil {
 		t.Fatal(err)
 	}
 	got, err := log.ListConsumedAtByItems(ctx, scope, []string{itemID, "item-2"})
