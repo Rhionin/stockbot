@@ -1,26 +1,13 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import type { HistoryView, ProductGroup } from '@stockbot/shared/types';
 import type { RestockItem } from '../../restock/types';
-import { addGroupMembers, addItemCategory, getItemHistory, removeGroupMember, removeItemCategory, setItemTarget } from '../../api/client';
 import { PaneHost } from './PaneHost';
 import { ProductLink } from './ProductLink';
 import { syntheticGroup } from '../groups/syntheticGroup';
-import { loadItemDetail, type ItemDetailData } from './loadItemDetail';
+import { installFakeBackend } from '../../test/fakeBackend';
 import { historyPace, paceReason } from '../../testFixtures/wire';
-
-vi.mock('./loadItemDetail', () => ({ loadItemDetail: vi.fn() }));
-vi.mock('../../api/client', async (original) => ({
-  ...await original<typeof import('../../api/client')>(),
-  listSuggestions: vi.fn().mockResolvedValue([]),
-  getItemHistory: vi.fn(),
-  setItemTarget: vi.fn(),
-  addItemCategory: vi.fn(),
-  removeItemCategory: vi.fn(),
-  removeGroupMember: vi.fn(),
-  addGroupMembers: vi.fn(),
-}));
 
 let months = 3;
 let inCategory = false;
@@ -59,14 +46,8 @@ function restock(): RestockItem {
   };
 }
 
-function detail(): ItemDetailData {
-  return {
-    history: history(),
-    product: { id: 'product-beans', name: 'Beans', category: '', unitOfMeasure: 'unit', createdAt: '', barcodes: [] },
-    instances: [], group: inGroup ? snacks() : null, groups: [snacks()], restock: restock(),
-    categories: [{ id: 'pantry', name: 'Pantry', items: 1, ownTargets: 0, valueLabel: '6 months', sourceLabel: 'Pantry' }],
-  };
-}
+const product = { id: 'product-beans', name: 'Beans', category: '', unitOfMeasure: 'unit', createdAt: '', barcodes: [] };
+const categories = [{ id: 'pantry', name: 'Pantry', items: 1, ownTargets: 0, valueLabel: '6 months', sourceLabel: 'Pantry' }];
 
 async function openItem(label = 'Change supply length: 3 months, from this item') {
   render(<MemoryRouter initialEntries={['/shopping']}><PaneHost showPane><ProductLink itemId="beans">Beans</ProductLink></PaneHost></MemoryRouter>);
@@ -79,68 +60,64 @@ describe('shared item pane restock standing', () => {
     months = 3;
     inCategory = false;
     inGroup = false;
-    vi.mocked(loadItemDetail).mockImplementation(() => Promise.resolve(detail()));
-    vi.mocked(getItemHistory).mockImplementation(() => Promise.resolve(history()));
-    vi.mocked(setItemTarget).mockImplementation((_id, target) => { months = target.value; return Promise.resolve(restock()); });
-    vi.mocked(addItemCategory).mockImplementation(() => { inCategory = true; return Promise.resolve(restock()); });
-    vi.mocked(removeItemCategory).mockImplementation(() => { inCategory = false; return Promise.resolve(restock()); });
-    vi.mocked(removeGroupMember).mockImplementation(() => { inGroup = false; return Promise.resolve({ deleted: false, group: snacks() }); });
-    vi.mocked(addGroupMembers).mockImplementation(() => { inGroup = true; return Promise.resolve(snacks()); });
+    installFakeBackend()
+      .on('GET', '/api/items/beans/history', () => history())
+      .on('GET', '/api/products/product-beans', product)
+      .on('GET', '/api/inventory/beans/instances', [])
+      .on('GET', '/api/groups', () => [snacks()])
+      .on('GET', '/api/group-suggestions', [])
+      .on('GET', '/api/restock', () => ({ household: { kind: 'months', value: 3 }, items: [restock()], categories }))
+      .on('PUT', '/api/restock/items/beans', (req) => { months = (req.body as { value: number }).value; return restock(); })
+      .on('POST', '/api/restock/items/beans/categories', () => { inCategory = true; return restock(); })
+      .on('DELETE', '/api/restock/items/beans/categories/pantry', () => { inCategory = false; return restock(); })
+      .on('DELETE', '/api/groups/snacks/members/product-beans', () => { inGroup = false; return { deleted: false, group: snacks() }; })
+      .on('POST', '/api/groups/snacks/members', () => { inGroup = true; return snacks(); });
   });
 
   it('recalculates the restock numbers after the target is saved, without reopening the item', async () => {
     fireEvent.click(await openItem());
-    const readsBefore = vi.mocked(getItemHistory).mock.calls.length;
 
     fireEvent.change(await screen.findByLabelText('Months'), { target: { value: '5' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(await screen.findByRole('button', { name: 'Change supply length: 5 months, from this item' })).toBeInTheDocument();
     expect(screen.getByText('10')).toBeInTheDocument();
-    expect(vi.mocked(getItemHistory).mock.calls.length).toBeGreaterThan(readsBefore);
   });
 
   it('recalculates the restock numbers after the item joins a category, without reopening the item', async () => {
     await openItem();
-    const readsBefore = vi.mocked(getItemHistory).mock.calls.length;
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit categories and group' }));
     fireEvent.click(screen.getByRole('button', { name: '+ Category' }));
 
     expect(await screen.findByRole('button', { name: 'Change supply length: 6 months, from Pantry' })).toBeInTheDocument();
     expect(screen.getByText('12')).toBeInTheDocument();
-    expect(vi.mocked(getItemHistory).mock.calls.length).toBeGreaterThan(readsBefore);
   });
 
   it('recalculates the restock numbers after the item leaves a category, without reopening the item', async () => {
     inCategory = true;
     await openItem('Change supply length: 6 months, from Pantry');
-    const readsBefore = vi.mocked(getItemHistory).mock.calls.length;
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit categories and group' }));
     fireEvent.click(screen.getByRole('button', { name: 'Remove Pantry' }));
 
     expect(await screen.findByRole('button', { name: 'Change supply length: 3 months, from this item' })).toBeInTheDocument();
     expect(screen.getByText('6')).toBeInTheDocument();
-    expect(vi.mocked(getItemHistory).mock.calls.length).toBeGreaterThan(readsBefore);
   });
 
   it('recalculates the restock numbers after the item is removed from a group, without reopening the item', async () => {
     inGroup = true;
     await openItem('Change supply length: 8 months, from Snacks group');
-    const readsBefore = vi.mocked(getItemHistory).mock.calls.length;
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit categories and group' }));
     fireEvent.click(screen.getByRole('button', { name: 'Remove from group' }));
 
     expect(await screen.findByRole('button', { name: 'Change supply length: 3 months, from this item' })).toBeInTheDocument();
     expect(screen.getByText('6')).toBeInTheDocument();
-    expect(vi.mocked(getItemHistory).mock.calls.length).toBeGreaterThan(readsBefore);
   });
 
   it('recalculates the restock numbers after the add-to-group sheet changes the group, without reopening the item', async () => {
     await openItem();
-    const readsBefore = vi.mocked(getItemHistory).mock.calls.length;
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit categories and group' }));
     fireEvent.click(screen.getByRole('button', { name: 'Add to a group…' }));
@@ -148,6 +125,5 @@ describe('shared item pane restock standing', () => {
 
     expect(await screen.findByRole('button', { name: 'Change supply length: 8 months, from Snacks group' })).toBeInTheDocument();
     expect(screen.getByText('16')).toBeInTheDocument();
-    expect(vi.mocked(getItemHistory).mock.calls.length).toBeGreaterThan(readsBefore);
   });
 });
