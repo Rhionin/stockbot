@@ -346,7 +346,7 @@ func UnshelveItem(ctx context.Context, q interface {
 	if err := scope.Require(); err != nil {
 		return err
 	}
-	if _, err := q.ExecContext(ctx, `UPDATE items SET shelved = 0 WHERE id = ? AND household_id = ?`, itemID, scope.HouseholdID()); err != nil {
+	if err := SetShelvedTx(ctx, q, scope, itemID, false); err != nil {
 		return fmt.Errorf("could not put the item back on the shelf: %w", err)
 	}
 	return nil

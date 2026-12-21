@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Rhionin/stockbot/internal/changes"
+	"github.com/Rhionin/stockbot/internal/inventory"
 	"github.com/Rhionin/stockbot/internal/product"
 	"github.com/Rhionin/stockbot/internal/restock"
 	"github.com/Rhionin/stockbot/internal/shopping"
@@ -258,14 +259,16 @@ func wipeHousehold(ctx context.Context, scope tenant.Scope, db *sql.DB) error {
 		`DELETE FROM cart_line_results WHERE household_id = ?`,
 		`DELETE FROM attention_marks WHERE household_id = ?`,
 		`DELETE FROM stock_moves WHERE household_id = ?`,
-		// Keep the item row so its target can reattach, but hide it until a
-		// stock-in after this wipe. Inventory and the planner both skip it.
-		`UPDATE items SET shelved = 1 WHERE household_id = ?`,
 	}
 	for _, query := range statements {
 		if _, err := tx.ExecContext(ctx, query, household); err != nil {
 			return fmt.Errorf("could not wipe inventory: %w", err)
 		}
+	}
+	// Keep the item row so its target can reattach, but hide it until a
+	// stock-in after this wipe. Inventory and the planner both skip it.
+	if err := inventory.ShelveAllTx(ctx, tx, scope); err != nil {
+		return fmt.Errorf("could not wipe inventory: %w", err)
 	}
 	if err := householdsettings.Delete(ctx, tx, scope, keyStarted); err != nil {
 		return fmt.Errorf("could not wipe inventory: %w", err)

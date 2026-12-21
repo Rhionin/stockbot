@@ -201,7 +201,7 @@ func applyUndo(ctx context.Context, scope tenant.Scope, tx *sql.Tx, id string, l
 		return UndoEffect{}, err
 	}
 	if reshelve {
-		if _, err := tx.ExecContext(ctx, `UPDATE items SET shelved = 1 WHERE id = ? AND household_id = ?`, broughtBack, scope.HouseholdID()); err != nil {
+		if err := inventory.SetShelvedTx(ctx, tx, scope, broughtBack, true); err != nil {
 			return UndoEffect{}, err
 		}
 	}
