@@ -440,6 +440,10 @@ jobs:
       run:
         shell: bash
         working-directory: frontend
+    # Playwright serves the built app (vite preview) instead of the dev server,
+    # which compiled each page on its first request (playwright.config.ts).
+    env:
+      E2E_PREBUILT_WEB: '1'
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -463,6 +467,10 @@ jobs:
       - name: Build server binary
         # The checkout belongs to another user inside the container, so git cannot stamp it.
         run: go build -buildvcs=false -o ../bin/stockbot-server ../cmd/server
+
+      # About 6 seconds. The frontend job type-checks; this only bundles.
+      - name: Build the web app
+        run: npx vite build
 
       # One worker, this order. These specs share the suite database, and the
       # full run can hide a leak when another spec resets state between them.

@@ -421,6 +421,25 @@ class WorkflowContractTests(unittest.TestCase):
         # first run's killed servers reaped.
         self.assertIn("--init", jobs["e2e-shard"]["container"]["options"].split())
 
+    def test_every_playwright_run_serves_a_build_made_earlier_in_the_job(self):
+        # Without both, Playwright falls back to the Vite dev server, which
+        # compiles each page on its first request and slows the first spec.
+        job = load_workflow(ROOT / ".github/workflows/ci.yml")["jobs"]["e2e-shard"]
+        steps = job["steps"]
+        build = next((i for i, s in enumerate(steps) if s.get("run") == "npx vite build"), None)
+        self.assertIsNotNone(build, "e2e-shard must build the web app")
+        runs = [i for i, s in enumerate(steps) if "npx playwright test" in s.get("run", "")]
+        self.assertTrue(runs)
+        for i in runs:
+            with self.subTest(step=steps[i]["name"]):
+                self.assertGreater(i, build)
+                self.assertNotIn("if", steps[build], "the build must run on every shard")
+                env = {**job.get("env", {}), **steps[i].get("env", {})}
+                self.assertEqual(str(env.get("E2E_PREBUILT_WEB")), "1")
+        config = (ROOT / "frontend/playwright.config.ts").read_text()
+        self.assertIn("E2E_PREBUILT_WEB", config)
+        self.assertIn("vite preview", config)
+
     def test_every_job_has_a_deadline(self):
         # Without one, a hung step holds the release for GitHub's six-hour default.
         jobs = load_workflow(ROOT / ".github/workflows/ci.yml")["jobs"]

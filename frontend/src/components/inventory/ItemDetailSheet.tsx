@@ -184,10 +184,12 @@ export function ItemDetailSheet({
         }
       }
       if (missing) goneRef.current?.focus();
-      else titleRef.current?.focus();
+      // A #history link focuses the History heading (effect below). Focusing
+      // the title here would win the race in a production build.
+      else if (location.hash !== '#history') titleRef.current?.focus();
     });
     return () => window.clearTimeout(timer);
-  }, [opened, child, missing, item?.item.id]);
+  }, [opened, child, missing, item?.item.id, location.hash]);
 
   useEffect(() => {
     if (!opened || !item || !section) return;
