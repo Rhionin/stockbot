@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/Rhionin/stockbot/internal/api"
 	"github.com/Rhionin/stockbot/internal/scan"
 	"github.com/Rhionin/stockbot/internal/tenant"
 )
@@ -24,27 +25,22 @@ type inventoryStockOutRequest struct {
 	Backfill bool `json:"backfill,omitempty"`
 }
 
-type InventoryStockOutResponse struct {
-	StockOutMoveID string         `json:"stockOutMoveId,omitempty"`
-	Backfill       *BackfillMoves `json:"backfill,omitempty"`
-}
-
-func (h *InventoryStockOutHandler) Handle(req Request[inventoryStockOutRequest, inventoryStockOutPathParams]) (InventoryStockOutResponse, error) {
+func (h *InventoryStockOutHandler) Handle(req Request[inventoryStockOutRequest, inventoryStockOutPathParams]) (api.InventoryStockOutResponse, error) {
 	scope, err := requestScope(req.Context)
 	if err != nil {
-		return InventoryStockOutResponse{}, err
+		return api.InventoryStockOutResponse{}, err
 	}
 	at := time.Now().UTC()
 	if req.Body.Backfill {
 		result, err := h.Queue.BackfillItem(req.Context, scope, req.PathParams.ItemID, at)
 		if err != nil {
 			if errors.Is(err, scan.ErrItemNotFound) {
-				return InventoryStockOutResponse{}, NotFound("item not found")
+				return api.InventoryStockOutResponse{}, NotFound("item not found")
 			}
-			return InventoryStockOutResponse{}, commitClientError(err)
+			return api.InventoryStockOutResponse{}, commitClientError(err)
 		}
-		return InventoryStockOutResponse{
-			Backfill: &BackfillMoves{
+		return api.InventoryStockOutResponse{
+			Backfill: &api.BackfillMoves{
 				StockInMoveID:  result.StockInMoveID,
 				StockOutMoveID: result.StockOutMoveID,
 			},
@@ -53,9 +49,9 @@ func (h *InventoryStockOutHandler) Handle(req Request[inventoryStockOutRequest, 
 	moveID, err := h.Queue.StockOut(req.Context, scope, req.PathParams.ItemID, at)
 	if err != nil {
 		if errors.Is(err, scan.ErrItemNotFound) {
-			return InventoryStockOutResponse{}, NotFound("item not found")
+			return api.InventoryStockOutResponse{}, NotFound("item not found")
 		}
-		return InventoryStockOutResponse{}, commitClientError(err)
+		return api.InventoryStockOutResponse{}, commitClientError(err)
 	}
-	return InventoryStockOutResponse{StockOutMoveID: moveID}, nil
+	return api.InventoryStockOutResponse{StockOutMoveID: moveID}, nil
 }

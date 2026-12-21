@@ -3,6 +3,7 @@ package server
 import (
 	"strings"
 
+	"github.com/Rhionin/stockbot/internal/api"
 	"github.com/Rhionin/stockbot/internal/group"
 	"github.com/Rhionin/stockbot/internal/product"
 )
@@ -17,28 +18,28 @@ type updateProductPathParams struct {
 	ID string `json:"id"`
 }
 
-func (h *UpdateHandler) Handle(req Request[ProductWriteBody, updateProductPathParams]) (ProductWriteResponse, error) {
+func (h *UpdateHandler) Handle(req Request[api.ProductWriteBody, updateProductPathParams]) (api.ProductWriteResponse, error) {
 	if req.PathParams.ID == "" {
-		return ProductWriteResponse{}, BadRequest("product id is required")
+		return api.ProductWriteResponse{}, BadRequest("product id is required")
 	}
 	if req.Body.Name == "" {
-		return ProductWriteResponse{}, BadRequest("name is required")
+		return api.ProductWriteResponse{}, BadRequest("name is required")
 	}
 	if err := validateWriteContribution(req.Body); err != nil {
-		return ProductWriteResponse{}, err
+		return api.ProductWriteResponse{}, err
 	}
 
 	scope, err := requestScope(req.Context)
 	if err != nil {
-		return ProductWriteResponse{}, err
+		return api.ProductWriteResponse{}, err
 	}
 	existing, err := h.Catalog.ProductFor(req.Context, scope, req.PathParams.ID)
 	if err != nil {
-		return ProductWriteResponse{}, err
+		return api.ProductWriteResponse{}, err
 	}
 
 	if existing == nil {
-		return ProductWriteResponse{}, NotFound("product not found")
+		return api.ProductWriteResponse{}, NotFound("product not found")
 	}
 	prod := *existing
 	prod.ID = req.PathParams.ID
@@ -46,38 +47,38 @@ func (h *UpdateHandler) Handle(req Request[ProductWriteBody, updateProductPathPa
 	prod.Category = req.Body.Category
 	prod.UnitOfMeasure = req.Body.UnitOfMeasure
 	if err := applyWrittenSize(&prod, req.Body, false); err != nil {
-		return ProductWriteResponse{}, err
+		return api.ProductWriteResponse{}, err
 	}
 	if err := h.Catalog.UpdateDetails(req.Context, prod); err != nil {
-		return ProductWriteResponse{}, inputOrInternal(err)
+		return api.ProductWriteResponse{}, inputOrInternal(err)
 	}
 	// The same name leaves the public catalog name free for the next refresh.
 	// A different name stays on this household's override.
 	if strings.TrimSpace(existing.Name) != strings.TrimSpace(req.Body.Name) {
 		if err := h.Catalog.SaveDisplayName(req.Context, scope, prod.ID, req.Body.Name); err != nil {
-			return ProductWriteResponse{}, inputOrInternal(err)
+			return api.ProductWriteResponse{}, inputOrInternal(err)
 		}
 	}
 
 	stored, err := h.Catalog.ProductFor(req.Context, scope, prod.ID)
 	if err != nil {
-		return ProductWriteResponse{}, err
+		return api.ProductWriteResponse{}, err
 	}
 	if stored == nil {
-		return ProductWriteResponse{}, NotFound("product not found")
+		return api.ProductWriteResponse{}, NotFound("product not found")
 	}
 
 	// Provenance comes from the stored row so a product already loaded from
 	// upstream is not sent again.
 	outcome, err := recordWriteContribution(req.Context, scope, h.Catalog, h.Contributor, req.Body, *stored)
 	if err != nil {
-		return ProductWriteResponse{}, err
+		return api.ProductWriteResponse{}, err
 	}
 	considerGroupProduct(req.Context, scope, h.Groups, stored.ID)
-	return ProductWriteResponse{Product: *stored, Contribution: outcome}, nil
+	return api.ProductWriteResponse{Product: *stored, Contribution: outcome}, nil
 }
 
-func applyWrittenSize(prod *product.Product, body ProductWriteBody, creating bool) error {
+func applyWrittenSize(prod *product.Product, body api.ProductWriteBody, creating bool) error {
 	if err := prod.ApplyTypedSize(body.NetAmount, body.NetUnit, body.NetSizeSet, creating); err != nil {
 		return BadRequest(err.Error())
 	}
@@ -87,7 +88,7 @@ func applyWrittenSize(prod *product.Product, body ProductWriteBody, creating boo
 	return nil
 }
 
-func applySizeText(prod *product.Product, body ProductWriteBody) error {
+func applySizeText(prod *product.Product, body api.ProductWriteBody) error {
 	if !body.SizeSet {
 		return nil
 	}

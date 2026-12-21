@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Rhionin/stockbot/internal/api"
 	"github.com/Rhionin/stockbot/internal/auth"
 	"github.com/Rhionin/stockbot/internal/product"
 	"github.com/Rhionin/stockbot/internal/scan"
@@ -53,15 +54,7 @@ type ScanCreateHandler struct {
 	Modes *modeBook
 }
 
-type CreateScanRequest struct {
-	Barcode   string              `json:"barcode"`
-	Direction *scan.ScanDirection `json:"direction,omitempty"`
-	UnitCount int                 `json:"unitCount,omitzero"`
-	ExpiresAt *time.Time          `json:"expiresAt,omitempty"`
-	UserID    string              `json:"userId"`
-}
-
-func (h *ScanCreateHandler) Handle(req Request[CreateScanRequest, struct{}]) (Created, error) {
+func (h *ScanCreateHandler) Handle(req Request[api.CreateScanRequest, struct{}]) (Created, error) {
 	if req.Body.Barcode == "" {
 		return Created{}, BadRequest("barcode is required")
 	}

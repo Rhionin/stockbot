@@ -9,6 +9,7 @@ import (
 	"log"
 	"net/url"
 
+	"github.com/Rhionin/stockbot/internal/api"
 	"github.com/Rhionin/stockbot/internal/auth"
 	"github.com/Rhionin/stockbot/internal/cart"
 	"github.com/Rhionin/stockbot/internal/cart/appcred"
@@ -59,13 +60,13 @@ func (e ProviderEnv) Complete() bool {
 
 // ProviderInfo represents information about a registered provider.
 type ProviderInfo struct {
-	ID                    string                `json:"id"`
-	DisplayName           string                `json:"displayName"`
-	Status                string                `json:"status,omitempty"`
-	Capabilities          *ProviderCapabilities `json:"capabilities,omitempty"`
-	ConnectionState       string                `json:"connectionState"`
-	CredentialsConfigured bool                  `json:"credentialsConfigured"`
-	Credentials           *CredentialView       `json:"credentials,omitempty"`
+	ID                    string                    `json:"id"`
+	DisplayName           string                    `json:"displayName"`
+	Status                string                    `json:"status,omitempty"`
+	Capabilities          *api.ProviderCapabilities `json:"capabilities,omitempty"`
+	ConnectionState       string                    `json:"connectionState"`
+	CredentialsConfigured bool                      `json:"credentialsConfigured"`
+	Credentials           *api.CredentialView       `json:"credentials,omitempty"`
 }
 
 // MarshalJSON omits Kroger's disabled list entry down to id, displayName, and status.
@@ -79,24 +80,6 @@ func (p ProviderInfo) MarshalJSON() ([]byte, error) {
 	}
 	type alias ProviderInfo
 	return json.Marshal(alias(p))
-}
-
-// CredentialView is safe to return from GET. It never includes a client secret.
-type CredentialView struct {
-	ClientID    string `json:"clientId"`
-	RedirectURI string `json:"redirectUri"`
-	Modality    string `json:"modality"`
-	SecretSet   bool   `json:"secretSet"`
-	Source      string `json:"source" tstype:"'saved' | 'environment' | 'none'"`
-}
-
-// ProviderCapabilities represents the five capability dimensions of a provider.
-type ProviderCapabilities struct {
-	Auth         string `json:"auth"`
-	Delivery     string `json:"delivery"`
-	Confirmation string `json:"confirmation"`
-	Mutation     string `json:"mutation"`
-	Identity     string `json:"identity"`
 }
 
 // ListProvidersHandler handles GET /api/providers.
@@ -122,7 +105,7 @@ func (h *ListProvidersHandler) Handle(req Request[struct{}, struct{}]) ([]Provid
 			continue
 		}
 		caps := provider.Capabilities()
-		capsView := ProviderCapabilities{
+		capsView := api.ProviderCapabilities{
 			Auth:         string(caps.Auth),
 			Delivery:     string(caps.Delivery),
 			Confirmation: string(caps.Confirmation),

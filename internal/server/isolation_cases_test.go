@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Rhionin/stockbot/internal/api"
 	"github.com/Rhionin/stockbot/internal/cart"
 	"github.com/Rhionin/stockbot/internal/cart/carttest"
 	"github.com/Rhionin/stockbot/internal/product"
@@ -418,7 +419,7 @@ func setScannerMode(t *testing.T, fx *twoHouseholds, h fixtureHousehold, device,
 	}
 	assertNoLeak(t, raw, fx.Alder)
 	assertNoLeak(t, raw, fx.Birch)
-	var got ScannerModeResponse
+	var got api.ScannerModeResponse
 	if err := json.Unmarshal(raw, &got); err != nil || string(got.Mode) != mode {
 		t.Fatalf("POST /api/scans/mode %s = %s (%v)", h.Name, raw, err)
 	}
@@ -443,7 +444,7 @@ func readScannerMode(t *testing.T, fx *twoHouseholds, h fixtureHousehold, device
 	}
 	assertNoLeak(t, raw, fx.Alder)
 	assertNoLeak(t, raw, fx.Birch)
-	var got ScannerModeResponse
+	var got api.ScannerModeResponse
 	if err := json.Unmarshal(raw, &got); err != nil {
 		t.Fatalf("GET /api/scans/mode %s: %v body %s", h.Name, err, raw)
 	}

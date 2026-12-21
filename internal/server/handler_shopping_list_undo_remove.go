@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/Rhionin/stockbot/internal/api"
 	"github.com/Rhionin/stockbot/internal/inventory"
 	"github.com/Rhionin/stockbot/internal/shopping"
 	"github.com/Rhionin/stockbot/internal/supply"
@@ -26,7 +27,7 @@ type ShoppingListUndoRemoveHandler struct {
 	Supply *supply.Service
 }
 
-func (h *ShoppingListUndoRemoveHandler) Handle(req Request[struct{}, shoppingDealPath]) (*ShoppingListEntryResponse, error) {
+func (h *ShoppingListUndoRemoveHandler) Handle(req Request[struct{}, shoppingDealPath]) (*api.ShoppingListEntryResponse, error) {
 	itemID := req.PathParams.ItemID
 	if itemID == "" {
 		return nil, &HTTPError{Code: 422, Message: "itemId is required"}

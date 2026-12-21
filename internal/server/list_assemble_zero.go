@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/Rhionin/stockbot/internal/api"
 	"github.com/Rhionin/stockbot/internal/shopping"
 	"github.com/Rhionin/stockbot/internal/shopping/listmodel"
 	"github.com/Rhionin/stockbot/internal/supply"
@@ -16,7 +17,7 @@ import (
 var applyZeroForTripTestErr error
 
 type zeroForTripPending struct {
-	item ShoppingListEntryResponse
+	item api.ShoppingListEntryResponse
 	adj  *shopping.Adjustment
 }
 
@@ -26,7 +27,7 @@ type zeroForTripWork struct {
 	Pending    []zeroForTripPending
 }
 
-func lineKeyForEntry(item ShoppingListEntryResponse) string {
+func lineKeyForEntry(item api.ShoppingListEntryResponse) string {
 	key := item.LineKey
 	if key == "" {
 		key = shopping.ItemLineKey(item.ItemID)
@@ -36,7 +37,7 @@ func lineKeyForEntry(item ShoppingListEntryResponse) string {
 
 func classifyActiveZeroForTrip(
 	ctx context.Context,
-	items []ShoppingListEntryResponse,
+	items []api.ShoppingListEntryResponse,
 	providerID string,
 	adjustments interface {
 		GetAdjustment(ctx context.Context, scope tenant.Scope, entryID, providerID string) (*shopping.Adjustment, error)
@@ -68,8 +69,8 @@ func classifyActiveZeroForTrip(
 func applyZeroForTrip(
 	ctx context.Context,
 	db *sql.DB,
-	items []ShoppingListEntryResponse,
-	off []OffListRowResponse,
+	items []api.ShoppingListEntryResponse,
+	off []api.OffListRowResponse,
 	skipped map[string]struct{},
 	planViews map[string]supply.LinePlanView,
 	productNames, groupNames map[string]string,
@@ -79,7 +80,7 @@ func applyZeroForTrip(
 	},
 	scope tenant.Scope,
 	work *zeroForTripWork,
-) ([]ShoppingListEntryResponse, []OffListRowResponse, error) {
+) ([]api.ShoppingListEntryResponse, []api.OffListRowResponse, error) {
 	if applyZeroForTripTestErr != nil {
 		return nil, nil, applyZeroForTripTestErr
 	}
@@ -96,7 +97,7 @@ func applyZeroForTrip(
 		}
 		pending = classified.Pending
 	}
-	kept := make([]ShoppingListEntryResponse, 0, len(items))
+	kept := make([]api.ShoppingListEntryResponse, 0, len(items))
 	pendingIDs := map[string]struct{}{}
 	for _, z := range pending {
 		pendingIDs[z.item.ID] = struct{}{}
@@ -154,7 +155,7 @@ func applyZeroForTrip(
 			kept = append(kept, item)
 			continue
 		}
-		row := OffListRowResponse{
+		row := api.OffListRowResponse{
 			ID: key, Name: name, OffListReason: "zero_for_trip",
 			ItemID: item.ItemID, Sent: item.Sent, StoreID: item.StoreID, CanSendToCart: false,
 			PlanBasis: item.PlanBasis, Basis: item.Basis, LastChange: item.LastChange,
@@ -171,7 +172,7 @@ func applyZeroForTrip(
 	return kept, off, nil
 }
 
-func zeroForTripOffListName(item ShoppingListEntryResponse, pv supply.LinePlanView, productNames, groupNames map[string]string, key string) string {
+func zeroForTripOffListName(item api.ShoppingListEntryResponse, pv supply.LinePlanView, productNames, groupNames map[string]string, key string) string {
 	name := offListDisplayName(pv, productNames, groupNames)
 	if name == "" && item.Group != nil {
 		name = item.Group.Name
@@ -185,7 +186,7 @@ func zeroForTripOffListName(item ShoppingListEntryResponse, pv supply.LinePlanVi
 	return name
 }
 
-func shoppingListEntryLineName(item ShoppingListEntryResponse) string {
+func shoppingListEntryLineName(item api.ShoppingListEntryResponse) string {
 	if item.LineDisplayName != "" {
 		return item.LineDisplayName
 	}
@@ -208,11 +209,11 @@ func shoppingListEntryLineName(item ShoppingListEntryResponse) string {
 	return ""
 }
 
-func wireZeroForTrip(entryID, providerID string, adj *shopping.Adjustment, actors map[string]string) *OffListZeroForTripResponse {
+func wireZeroForTrip(entryID, providerID string, adj *shopping.Adjustment, actors map[string]string) *api.OffListZeroForTripResponse {
 	if adj == nil {
 		return nil
 	}
-	z := &OffListZeroForTripResponse{EntryID: entryID, ProviderID: providerID, ActorUserID: adj.ActorUserID}
+	z := &api.OffListZeroForTripResponse{EntryID: entryID, ProviderID: providerID, ActorUserID: adj.ActorUserID}
 	if adj.ActorUserID != nil {
 		if name := actors[*adj.ActorUserID]; name != "" {
 			z.ActorDisplayName = &name

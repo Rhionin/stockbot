@@ -3,18 +3,19 @@ package server
 import (
 	"testing"
 
+	"github.com/Rhionin/stockbot/internal/api"
 	"github.com/Rhionin/stockbot/internal/shopping"
 )
 
 func TestCountReplanShortNowStatusDistinctLineKeys(t *testing.T) {
 	adj := 1
-	items := []ShoppingListStatusEntryResponse{{
-		ShoppingListEntryResponse: ShoppingListEntryResponse{
+	items := []api.ShoppingListStatusEntryResponse{{
+		ShoppingListEntryResponse: api.ShoppingListEntryResponse{
 			ItemID: "i1", LineKey: shopping.ItemLineKey("i1"), Quantity: 2, Adjustment: &adj,
 		},
 		Name: "A",
 	}, {
-		ShoppingListEntryResponse: ShoppingListEntryResponse{
+		ShoppingListEntryResponse: api.ShoppingListEntryResponse{
 			ItemID: "i2", LineKey: shopping.ItemLineKey("i1"), Quantity: 3, Adjustment: &adj,
 		},
 		Name: "B",
