@@ -1,4 +1,4 @@
-package suggestion
+package consumption
 
 import (
 	"context"
@@ -10,25 +10,25 @@ import (
 
 func TestMissingHouseholdIsRefused(t *testing.T) {
 	{
-		_, err := (*ConsumptionLog)(nil).InsertConsumptionEvent(context.Background(), tenant.Scope{}, ConsumptionEvent{})
+		_, err := (*Log)(nil).InsertConsumptionEvent(context.Background(), tenant.Scope{}, ConsumptionEvent{})
 		if !errors.Is(err, tenant.ErrMissingHousehold) {
 			t.Fatalf("InsertConsumptionEvent: %v", err)
 		}
 	}
 	{
-		_, err := (*ConsumptionLog)(nil).ListConsumedAtByItems(context.Background(), tenant.Scope{}, nil)
+		_, err := (*Log)(nil).ListConsumedAtByItems(context.Background(), tenant.Scope{}, nil)
 		if !errors.Is(err, tenant.ErrMissingHousehold) {
 			t.Fatalf("ListConsumedAtByItems: %v", err)
 		}
 	}
 	{
-		_, err := (*ConsumptionLog)(nil).ListConsumptionEvents(context.Background(), tenant.Scope{}, "")
+		_, err := (*Log)(nil).ListConsumptionEvents(context.Background(), tenant.Scope{}, "")
 		if !errors.Is(err, tenant.ErrMissingHousehold) {
 			t.Fatalf("ListConsumptionEvents: %v", err)
 		}
 	}
 	{
-		_, err := (*ConsumptionLog)(nil).getByID(context.Background(), tenant.Scope{}, "")
+		_, err := (*Log)(nil).getByID(context.Background(), tenant.Scope{}, "")
 		if !errors.Is(err, tenant.ErrMissingHousehold) {
 			t.Fatalf("getByID: %v", err)
 		}

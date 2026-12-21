@@ -3,6 +3,7 @@ package history
 import (
 	"context"
 	"database/sql"
+	"github.com/Rhionin/stockbot/internal/consumption"
 	"log"
 	"sort"
 	"strings"
@@ -194,8 +195,7 @@ func ensureStockOuts(ctx context.Context, scope tenant.Scope, tx *sql.Tx) error 
 			return err
 		}
 		for _, row := range current {
-			if _, err := tx.ExecContext(ctx, `
-				UPDATE consumption_events SET stock_move_id = ? WHERE id = ? AND household_id = ?`, id, row.ID, scope.HouseholdID()); err != nil {
+			if err := consumption.SetStockMoveTx(ctx, tx, scope, row.ID, id); err != nil {
 				return err
 			}
 		}

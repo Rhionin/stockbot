@@ -1,5 +1,5 @@
-// Package suggestion records consumption events. How many units to buy is decided by the supply plan.
-package suggestion
+// Package consumption owns the consumption_events table: it records and lists the units a household used up. How many units to buy is decided by the supply plan.
+package consumption
 
 import (
 	"context"
@@ -13,7 +13,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// ConsumptionEvent records a single stock-out event for suggestion analytics.
+// ConsumptionEvent records a single stock-out event for usage analytics.
 type ConsumptionEvent struct {
 	ID          string    `json:"id"`
 	ItemID      string    `json:"itemId"`
@@ -21,19 +21,19 @@ type ConsumptionEvent struct {
 	ScanEntryID *string   `json:"scanEntryId"` // optional: links back to the scan entry that caused the consumption
 }
 
-// ConsumptionLog provides database operations for consumption events.
-type ConsumptionLog struct {
+// Log provides database operations for consumption events.
+type Log struct {
 	db *sql.DB
 }
 
-// NewConsumptionLog creates a new ConsumptionLog with the given database connection.
-func NewConsumptionLog(db *sql.DB) *ConsumptionLog {
-	return &ConsumptionLog{db: db}
+// NewLog creates a new Log with the given database connection.
+func NewLog(db *sql.DB) *Log {
+	return &Log{db: db}
 }
 
 // InsertConsumptionEvent inserts a new consumption event record.
 // If event.ID is empty, a new UUID is generated.
-func (r *ConsumptionLog) InsertConsumptionEvent(ctx context.Context, scope tenant.Scope, event ConsumptionEvent) (*ConsumptionEvent, error) {
+func (r *Log) InsertConsumptionEvent(ctx context.Context, scope tenant.Scope, event ConsumptionEvent) (*ConsumptionEvent, error) {
 	if err := scope.Require(); err != nil {
 		return nil, err
 	}
@@ -41,15 +41,12 @@ func (r *ConsumptionLog) InsertConsumptionEvent(ctx context.Context, scope tenan
 		event.ID = uuid.NewString()
 	}
 
-	_, err := r.db.ExecContext(ctx,
-		`INSERT INTO consumption_events (id, household_id, item_id, consumed_at, scan_entry_id)
-		 VALUES (?, ?, ?, ?, ?)`,
-		event.ID,
-		scope.HouseholdID(),
-		event.ItemID,
-		event.ConsumedAt,
-		nullableString(event.ScanEntryID),
-	)
+	err := InsertTx(ctx, r.db, scope, NewEvent{
+		ID:          event.ID,
+		ItemID:      event.ItemID,
+		ConsumedAt:  event.ConsumedAt,
+		ScanEntryID: event.ScanEntryID,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to insert consumption event: %w", err)
 	}
@@ -59,7 +56,7 @@ func (r *ConsumptionLog) InsertConsumptionEvent(ctx context.Context, scope tenan
 
 // ListConsumptionEvents returns all consumption events for the given itemID,
 // ordered ascending by consumed_at (oldest first).
-func (r *ConsumptionLog) ListConsumptionEvents(ctx context.Context, scope tenant.Scope, itemID string) ([]ConsumptionEvent, error) {
+func (r *Log) ListConsumptionEvents(ctx context.Context, scope tenant.Scope, itemID string) ([]ConsumptionEvent, error) {
 	if err := scope.Require(); err != nil {
 		return nil, err
 	}
@@ -91,7 +88,7 @@ func (r *ConsumptionLog) ListConsumptionEvents(ctx context.Context, scope tenant
 }
 
 // getByID fetches a single consumption event by its ID.
-func (r *ConsumptionLog) getByID(ctx context.Context, scope tenant.Scope, id string) (*ConsumptionEvent, error) {
+func (r *Log) getByID(ctx context.Context, scope tenant.Scope, id string) (*ConsumptionEvent, error) {
 	if err := scope.Require(); err != nil {
 		return nil, err
 	}
@@ -143,7 +140,7 @@ func scanConsumptionEvent(row scanner) (*ConsumptionEvent, error) {
 // One query returns (item_id, consumed_at) pairs, then we count per item's boundary.
 // Not a per-item COUNT(*) WHERE consumed_at > ? because each item has its own boundary,
 // and one query per item would serialize against SetMaxOpenConns(1).
-func (r *ConsumptionLog) ListConsumedAtByItems(ctx context.Context, scope tenant.Scope, itemIDs []string) (map[string][]time.Time, error) {
+func (r *Log) ListConsumedAtByItems(ctx context.Context, scope tenant.Scope, itemIDs []string) (map[string][]time.Time, error) {
 	if err := scope.Require(); err != nil {
 		return nil, err
 	}

@@ -11,10 +11,10 @@ import (
 
 	"github.com/Rhionin/stockbot/internal/cart/appcred"
 	"github.com/Rhionin/stockbot/internal/cart/connection"
+	"github.com/Rhionin/stockbot/internal/consumption"
 	"github.com/Rhionin/stockbot/internal/inventory"
 	"github.com/Rhionin/stockbot/internal/product"
 	"github.com/Rhionin/stockbot/internal/shopping"
-	"github.com/Rhionin/stockbot/internal/suggestion"
 	"github.com/Rhionin/stockbot/internal/tenant"
 )
 
@@ -42,7 +42,7 @@ type Engine struct {
 	tokenBroker     *connection.TokenBroker
 	shoppingList    *shopping.Store
 	pantry          inventory.Pantry
-	consumptionLog  suggestion.ConsumptionLog
+	consumptionLog  consumption.Log
 	catalog         product.Catalog
 	credentialVault *appcred.Vault
 	resultRecorder  SendResultRecorder
@@ -74,7 +74,7 @@ func (e *Engine) SetPantry(pantry inventory.Pantry) {
 }
 
 // SetConsumptionLog sets the consumption log.
-func (e *Engine) SetConsumptionLog(consumptionLog suggestion.ConsumptionLog) {
+func (e *Engine) SetConsumptionLog(consumptionLog consumption.Log) {
 	e.consumptionLog = consumptionLog
 }
 

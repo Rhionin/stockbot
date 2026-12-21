@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"github.com/Rhionin/stockbot/internal/consumption"
 	"time"
 
 	"github.com/Rhionin/stockbot/internal/changes"
@@ -234,22 +235,10 @@ func (r *Queue) backfillPair(ctx context.Context, scope tenant.Scope, tx *sql.Tx
 			continue
 		}
 		consumptionID := uuid.NewString()
-		if p.scanEntryID != nil {
-			if _, err := tx.ExecContext(ctx, `
-				INSERT INTO consumption_events (id, item_id, household_id, consumed_at, scan_entry_id)
-				VALUES (?, ?, ?, ?, ?)`,
-				consumptionID, p.itemID, scope.HouseholdID(), p.at, *p.scanEntryID,
-			); err != nil {
-				return "", "", fmt.Errorf("create consumption event: %w", err)
-			}
-		} else {
-			if _, err := tx.ExecContext(ctx, `
-				INSERT INTO consumption_events (id, item_id, household_id, consumed_at)
-				VALUES (?, ?, ?, ?)`,
-				consumptionID, p.itemID, scope.HouseholdID(), p.at,
-			); err != nil {
-				return "", "", fmt.Errorf("create consumption event: %w", err)
-			}
+		if err := consumption.InsertTx(ctx, tx, scope, consumption.NewEvent{
+			ID: consumptionID, ItemID: p.itemID, ConsumedAt: p.at, ScanEntryID: p.scanEntryID,
+		}); err != nil {
+			return "", "", fmt.Errorf("create consumption event: %w", err)
 		}
 		consumptionIDs = append(consumptionIDs, consumptionID)
 	}

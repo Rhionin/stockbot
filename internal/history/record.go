@@ -3,6 +3,7 @@ package history
 import (
 	"context"
 	"database/sql"
+	"github.com/Rhionin/stockbot/internal/consumption"
 	"time"
 
 	"github.com/Rhionin/stockbot/internal/tenant"
@@ -131,10 +132,7 @@ func AttachStockOut(ctx context.Context, scope tenant.Scope, tx *sql.Tx, note Ou
 		if consumptionID == "" {
 			continue
 		}
-		if _, err := tx.ExecContext(ctx, `
-			UPDATE consumption_events SET stock_move_id = ? WHERE id = ? AND household_id = ?`,
-			id, consumptionID, scope.HouseholdID(),
-		); err != nil {
+		if err := consumption.SetStockMoveTx(ctx, tx, scope, consumptionID, id); err != nil {
 			return "", err
 		}
 	}

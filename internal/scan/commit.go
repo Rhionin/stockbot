@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/Rhionin/stockbot/internal/consumption"
 	"time"
 
 	"github.com/Rhionin/stockbot/internal/changes"
@@ -286,15 +287,9 @@ func (r *Queue) removeStockOutUnitsTx(ctx context.Context, scope tenant.Scope, t
 			continue
 		}
 		consumptionID := uuid.NewString()
-		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO consumption_events (id, item_id, household_id, consumed_at, scan_entry_id)
-			VALUES (?, ?, ?, ?, ?)`,
-			consumptionID,
-			itemID,
-			scope.HouseholdID(),
-			at,
-			nullableString(scanEntryID),
-		); err != nil {
+		if err := consumption.InsertTx(ctx, tx, scope, consumption.NewEvent{
+			ID: consumptionID, ItemID: itemID, ConsumedAt: at, ScanEntryID: scanEntryID,
+		}); err != nil {
 			return 0, "", fmt.Errorf("create consumption event: %w", err)
 		}
 		consumptionIDs = append(consumptionIDs, consumptionID)

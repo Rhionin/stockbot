@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Rhionin/stockbot/internal/changes"
+	"github.com/Rhionin/stockbot/internal/consumption"
 	"github.com/Rhionin/stockbot/internal/inventory"
 	"github.com/Rhionin/stockbot/internal/product"
 	"github.com/Rhionin/stockbot/internal/restock"
@@ -247,11 +248,20 @@ func wipeHousehold(ctx context.Context, scope tenant.Scope, db *sql.DB) error {
 	defer tx.Rollback()
 
 	household := scope.HouseholdID()
-	statements := []string{
+	before := []string{
 		`DELETE FROM shopping_list_entry_adjustments WHERE household_id = ?`,
 		`DELETE FROM staged_cart_skips WHERE household_id = ?`,
 		`DELETE FROM shopping_list_items WHERE household_id = ?`,
-		`DELETE FROM consumption_events WHERE household_id = ?`,
+	}
+	for _, query := range before {
+		if _, err := tx.ExecContext(ctx, query, household); err != nil {
+			return fmt.Errorf("could not wipe inventory: %w", err)
+		}
+	}
+	if err := consumption.DeleteAllTx(ctx, tx, scope); err != nil {
+		return fmt.Errorf("could not wipe inventory: %w", err)
+	}
+	statements := []string{
 		`DELETE FROM item_instances WHERE household_id = ?`,
 		`DELETE FROM stock_in_events WHERE household_id = ?`,
 		`DELETE FROM stock_in_clusters WHERE household_id = ?`,
