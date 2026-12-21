@@ -1,5 +1,7 @@
 package server
 
+import "github.com/Rhionin/stockbot/internal/sentryproxy"
+
 // SentryBrowserConfig is what the web page needs to start Sentry. A DSN is
 // public by design; an empty one means the page never initialises the SDK.
 type SentryBrowserConfig struct {
@@ -12,9 +14,9 @@ type clientConfigResponse struct {
 	Sentry SentryBrowserConfig `json:"sentry"`
 }
 
-// BrowserConfig is the page's Sentry configuration, preferring
+// BrowserConfigFor is the page's Sentry configuration, preferring
 // SENTRY_BROWSER_DSN over SENTRY_DSN.
-func (s SentrySettings) BrowserConfig() SentryBrowserConfig {
+func BrowserConfigFor(s sentryproxy.Settings) SentryBrowserConfig {
 	if s.BrowserDSN == "" {
 		return SentryBrowserConfig{}
 	}

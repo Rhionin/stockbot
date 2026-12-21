@@ -1,4 +1,4 @@
-package server
+package sentryproxy
 
 import (
 	"bytes"
@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"mime"
+	"net"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -18,7 +19,8 @@ import (
 )
 
 const (
-	sentryTunnelPath        = "/api/sentry-tunnel"
+	// TunnelPath is where the page posts failure reports.
+	TunnelPath              = "/api/sentry-tunnel"
 	sentryTunnelMaxBody     = 256 * 1024
 	sentryTunnelPerIP       = 30
 	sentryTunnelGlobal      = 120
@@ -34,10 +36,10 @@ var errInvalidEnvelope = errors.New("invalid envelope")
 // errEnvelopeItemType marks an item whose type the tunnel does not forward.
 var errEnvelopeItemType = errors.New("invalid envelope item type")
 
-// SentryTunnelConfig is the allowlist for POST /api/sentry-tunnel.
+// TunnelConfig is the allowlist for POST /api/sentry-tunnel.
 // An empty host or an empty project list leaves the route hidden.
 // PublicKeys, when non-empty, must contain the envelope DSN's public key.
-type SentryTunnelConfig struct {
+type TunnelConfig struct {
 	IngestHost string
 	ProjectIDs map[string]struct{}
 	PublicKeys map[string]struct{}
@@ -47,7 +49,11 @@ type SentryTunnelConfig struct {
 	Window     time.Duration
 	MaxBody    int64
 
-	reg *telemetry.Registry
+	// ClientKey names the caller for rate limiting. Nil keys on the peer
+	// address.
+	ClientKey func(*http.Request) string
+	// Registry counts refusals and forwards; nil counts nothing.
+	Registry *telemetry.Registry
 }
 
 type sentryTunnel struct {
@@ -58,13 +64,28 @@ type sentryTunnel struct {
 	limiter    *tunnelLimiter
 	maxBody    int64
 	reg        *telemetry.Registry
+	clientKey  func(*http.Request) string
 }
 
-func newSentryTunnel(cfg SentryTunnelConfig) http.Handler {
+// writeExemptError writes a JSON error with no code. A code on a tunnel body
+// is a contract change.
+func writeExemptError(w http.ResponseWriter, status int, message string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	body, _ := json.Marshal(map[string]string{"error": message})
+	_, _ = w.Write(body)
+}
+
+// NewTunnel returns the handler for POST TunnelPath.
+func NewTunnel(cfg TunnelConfig) http.Handler {
 	host := strings.ToLower(strings.TrimSpace(cfg.IngestHost))
 	maxBody := cfg.MaxBody
 	if maxBody <= 0 {
 		maxBody = sentryTunnelMaxBody
+	}
+	clientKey := cfg.ClientKey
+	if clientKey == nil {
+		clientKey = peerKey
 	}
 	client := cfg.Client
 	if client == nil {
@@ -89,7 +110,8 @@ func newSentryTunnel(cfg SentryTunnelConfig) http.Handler {
 		client:     client,
 		limiter:    newTunnelLimiter(perIP, global, window),
 		maxBody:    maxBody,
-		reg:        cfg.reg,
+		reg:        cfg.Registry,
+		clientKey:  clientKey,
 	}
 }
 
@@ -125,7 +147,7 @@ func (h *sentryTunnel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeExemptError(w, http.StatusRequestEntityTooLarge, "Request body is too large.")
 		return
 	}
-	if retry, ok := h.limiter.allow(time.Now(), clientKey(r)); !ok {
+	if retry, ok := h.limiter.allow(time.Now(), h.clientKey(r)); !ok {
 		h.reg.ObserveTunnelRefusal(telemetry.TunnelRateLimited, "")
 		secs := int(retry.Seconds())
 		if secs < 1 {
@@ -181,7 +203,7 @@ func (h *sentryTunnel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	resp, err := h.client.Do(upstream)
 	if err != nil {
 		h.reg.ObserveTunnelRefusal(telemetry.TunnelUpstreamError, project)
-		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "The report could not be delivered."})
+		writeExemptError(w, http.StatusBadGateway, "The report could not be delivered.")
 		return
 	}
 	defer resp.Body.Close()
@@ -500,4 +522,12 @@ func (l *tunnelLimiter) retry(now time.Time, key string) time.Duration {
 		return time.Second
 	}
 	return wait
+}
+
+func peerKey(r *http.Request) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
+	}
+	return "ip:" + host
 }

@@ -1,4 +1,4 @@
-package server
+package sentryproxy
 
 import (
 	"context"
@@ -12,11 +12,19 @@ import (
 	"github.com/Rhionin/stockbot/internal/diagnostic"
 	"github.com/Rhionin/stockbot/internal/product"
 	"github.com/getsentry/sentry-go"
+	"modernc.org/sqlite"
 	sqlite3 "modernc.org/sqlite/lib"
 )
 
 const (
-	operationBreadcrumb = "stockbot.operation"
+	sqlitePrimaryBusy   = 5
+	sqlitePrimaryLocked = 6
+	sqlitePrimaryFull   = 13
+)
+
+const (
+	// OperationBreadcrumb is the category of the breadcrumb WithOperations adds.
+	OperationBreadcrumb = "stockbot.operation"
 
 	errorSQLiteBusy       = "sqlite_busy"
 	errorSQLiteLocked     = "sqlite_locked"
@@ -31,7 +39,9 @@ const (
 	errorUnknown          = "unknown"
 )
 
-func withSentryOperations(ctx context.Context) context.Context {
+// WithOperations records each diagnostic operation on ctx as a scrubbed
+// breadcrumb. It returns ctx unchanged when reporting is off.
+func WithOperations(ctx context.Context) context.Context {
 	if !sentryEnabled.Load() {
 		return ctx
 	}
@@ -52,11 +62,12 @@ func withSentryOperations(ctx context.Context) context.Context {
 		if status := sentryUpstreamStatus(err); status != 0 {
 			data["upstream_status"] = status
 		}
-		hub.AddBreadcrumb(&sentry.Breadcrumb{Category: operationBreadcrumb, Data: data}, nil)
+		hub.AddBreadcrumb(&sentry.Breadcrumb{Category: OperationBreadcrumb, Data: data}, nil)
 	})
 }
 
-func sentryErrorCategory(err error) string {
+// ErrorCategory names the kind of failure for the error_category tag.
+func ErrorCategory(err error) string {
 	if code := sqliteDriverCode(err); code != 0 {
 		switch code & 0xff {
 		case sqlitePrimaryBusy:
@@ -87,6 +98,14 @@ func sentryErrorCategory(err error) string {
 	default:
 		return errorUnknown
 	}
+}
+
+func sqliteDriverCode(err error) int {
+	var driverErr *sqlite.Error
+	if !errors.As(err, &driverErr) {
+		return 0
+	}
+	return driverErr.Code()
 }
 
 func sentryUpstreamStatus(err error) int {

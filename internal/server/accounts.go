@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"errors"
+	"github.com/Rhionin/stockbot/internal/sentryproxy"
 	"net"
 	"net/http"
 	"strings"
@@ -109,7 +110,7 @@ func (s *accounts) anonymousOpen(r *http.Request) bool {
 	case "/api/telemetry":
 		return true
 	}
-	if r.URL.Path == sentryTunnelPath {
+	if r.URL.Path == sentryproxy.TunnelPath {
 		return true
 	}
 	if reqPath := r.URL.Path; reqPath == "/api/providers/kroger/credentials" {
@@ -361,7 +362,7 @@ func sOpen(r *http.Request) bool {
 		"/brand/logo.png", "/terms", "/privacy":
 		return true
 	}
-	return r.URL.Path == sentryTunnelPath
+	return r.URL.Path == sentryproxy.TunnelPath
 }
 
 func eventStreamKey(r *http.Request) string {

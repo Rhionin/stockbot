@@ -13,20 +13,9 @@ import (
 
 	"github.com/Rhionin/stockbot/internal/app"
 	"github.com/Rhionin/stockbot/internal/product"
+	"github.com/Rhionin/stockbot/internal/sentryproxy"
 	"github.com/getsentry/sentry-go"
 )
-
-// firstLoadRoutes are the GETs the Inventory page fetches in parallel.
-var firstLoadRoutes = []string{
-	"/api/inventory",
-	"/api/products",
-	"/api/groups",
-	"/api/restock",
-	"/api/group-suggestions",
-	"/api/settings/supply",
-	"/api/scans",
-	"/api/history",
-}
 
 // tracedPantry serves the real pantry pools (one writer, a reader pool) on a
 // seeded file with Sentry tracing at 1.
@@ -40,36 +29,14 @@ func tracedPantry(t *testing.T, readConns int, opts ...Option) (http.Handler, *r
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { writer.Close(); reader.Close() })
-	prev := sentryTracesSampleRate
-	sentryTracesSampleRate = 1
-	t.Cleanup(func() { sentryTracesSampleRate = prev })
+	t.Cleanup(sentryproxy.UseTracesSampleRate(1))
 	tr := &recordTransport{}
 	useSentryTransport(t, tr)
-	if err := InitSentry(SentrySettings{DSN: fakeSentryDSN, Environment: "test", IngestHost: "o1.ingest.example"}); err != nil {
+	if err := sentryproxy.Init(sentryproxy.Settings{DSN: fakeSentryDSN, Environment: "test", IngestHost: "o1.ingest.example"}); err != nil {
 		t.Fatal(err)
 	}
 	handler, _ := NewHandler(product.NewCatalog(writer), nil, nil, writer, append(opts, WithReadDB(reader))...)
 	return handler, tr, writer, reader
-}
-
-func transactionNamed(t *testing.T, tr *recordTransport, name string) *sentry.Event {
-	t.Helper()
-	FlushSentry()
-	var found *sentry.Event
-	for _, e := range tr.snapshot() {
-		if e.Type == "transaction" && e.Transaction == name {
-			found = e
-		}
-	}
-	if found != nil {
-		return found
-	}
-	t.Fatalf("no transaction %q", name)
-	return nil
-}
-
-func spanData(s *sentry.Span, key string) string {
-	return fmt.Sprint(s.Data[key])
 }
 
 func TestRestockTransactionHasStatementAndPhaseSpans(t *testing.T) {
@@ -133,41 +100,6 @@ func TestFirstLoadRoutesDoNotQueryThroughTheWriter(t *testing.T) {
 	}
 }
 
-func TestSlowReaderShowsPoolWaitSpan(t *testing.T) {
-	handler, tr, _, reader := tracedPantry(t, 1)
-	conn, err := reader.Conn(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	var wg sync.WaitGroup
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		req := httptest.NewRequest(http.MethodGet, "/api/products", nil)
-		handler.ServeHTTP(httptest.NewRecorder(), req)
-	}()
-	time.Sleep(150 * time.Millisecond)
-	conn.Close()
-	wg.Wait()
-	tx := transactionNamed(t, tr, "GET /api/products")
-	for _, s := range tx.Spans {
-		if s.Op == "db.pool.wait" && spanData(s, "db.pool") == app.PoolReader {
-			return
-		}
-	}
-	t.Fatalf("no reader db.pool.wait span in %d spans", len(tx.Spans))
-}
-
-func pushWrites(tx *sentry.Event) int {
-	n := 0
-	for _, s := range tx.Spans {
-		if s.Op == "db.sql.query" && strings.Contains(spanData(s, "db.statement"), "INSERT INTO push_subscriptions") {
-			n++
-		}
-	}
-	return n
-}
-
 func TestRepeatedPushSubscriptionSkipsTheWrite(t *testing.T) {
 	handler, tr, _, _ := tracedPantry(t, 4, WithPush(testPushConfig(t, nil)))
 	post := func(endpoint string) {
@@ -182,7 +114,7 @@ func TestRepeatedPushSubscriptionSkipsTheWrite(t *testing.T) {
 	}
 	var txs []*sentry.Event
 	collect := func() {
-		FlushSentry()
+		sentryproxy.Flush()
 		txs = txs[:0]
 		for _, e := range tr.snapshot() {
 			if e.Type == "transaction" && e.Transaction == "POST /api/push/subscriptions" {
@@ -210,4 +142,71 @@ func TestRepeatedPushSubscriptionSkipsTheWrite(t *testing.T) {
 			t.Errorf("request %d tags = %v", i, txs[i].Tags)
 		}
 	}
+}
+
+func TestSlowReaderShowsPoolWaitSpan(t *testing.T) {
+	handler, tr, _, reader := tracedPantry(t, 1)
+	conn, err := reader.Conn(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		req := httptest.NewRequest(http.MethodGet, "/api/products", nil)
+		handler.ServeHTTP(httptest.NewRecorder(), req)
+	}()
+	time.Sleep(150 * time.Millisecond)
+	conn.Close()
+	wg.Wait()
+	tx := transactionNamed(t, tr, "GET /api/products")
+	for _, s := range tx.Spans {
+		if s.Op == "db.pool.wait" && spanData(s, "db.pool") == app.PoolReader {
+			return
+		}
+	}
+	t.Fatalf("no reader db.pool.wait span in %d spans", len(tx.Spans))
+}
+
+// firstLoadRoutes are the GETs the Inventory page fetches in parallel.
+var firstLoadRoutes = []string{
+	"/api/inventory",
+	"/api/products",
+	"/api/groups",
+	"/api/restock",
+	"/api/group-suggestions",
+	"/api/settings/supply",
+	"/api/scans",
+	"/api/history",
+}
+
+func transactionNamed(t *testing.T, tr *recordTransport, name string) *sentry.Event {
+	t.Helper()
+	sentryproxy.Flush()
+	var found *sentry.Event
+	for _, e := range tr.snapshot() {
+		if e.Type == "transaction" && e.Transaction == name {
+			found = e
+		}
+	}
+	if found != nil {
+		return found
+	}
+	t.Fatalf("no transaction %q", name)
+	return nil
+}
+
+func pushWrites(tx *sentry.Event) int {
+	n := 0
+	for _, s := range tx.Spans {
+		if s.Op == "db.sql.query" && strings.Contains(spanData(s, "db.statement"), "INSERT INTO push_subscriptions") {
+			n++
+		}
+	}
+	return n
+}
+
+func spanData(s *sentry.Span, key string) string {
+	return fmt.Sprint(s.Data[key])
 }

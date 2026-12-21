@@ -252,12 +252,6 @@ func writeError(w http.ResponseWriter, r *http.Request, status int, code, messag
 	writeStatusError(r, w, status, &HTTPError{Code: status, Message: message, ErrorCode: code})
 }
 
-// writeExemptError writes a JSON error with no code. The browser tunnel is
-// the only caller. A code on that body is a contract change.
-func writeExemptError(w http.ResponseWriter, status int, message string) {
-	writeJSON(w, status, errorPayload{Error: message})
-}
-
 // writeStatusError is the one writer for app error responses. r must not be
 // nil: a 5xx is logged and reported with its route, and a request whose own
 // context is done gets no body because the client has hung up.

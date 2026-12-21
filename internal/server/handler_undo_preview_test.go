@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/Rhionin/stockbot/internal/sentryproxy"
 	"io"
 	"log"
 	"net/http"
@@ -676,7 +677,7 @@ func TestDeadlineOnALiveRequestIsAServerError(t *testing.T) {
 	t.Cleanup(restore)
 	tr := &recordTransport{}
 	useSentryTransport(t, tr)
-	if err := InitSentry(SentrySettings{DSN: fakeSentryDSN, Environment: "test", IngestHost: "o1.ingest.example"}); err != nil {
+	if err := sentryproxy.Init(sentryproxy.Settings{DSN: fakeSentryDSN, Environment: "test", IngestHost: "o1.ingest.example"}); err != nil {
 		t.Fatal(err)
 	}
 	var buf bytes.Buffer
@@ -687,7 +688,7 @@ func TestDeadlineOnALiveRequestIsAServerError(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/api/moves/anything/preview", nil)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
-	FlushSentry()
+	sentryproxy.Flush()
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("status %d body %s", rec.Code, rec.Body.String())
 	}

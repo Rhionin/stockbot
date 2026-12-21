@@ -1,4 +1,4 @@
-package server
+package sentryproxy
 
 import (
 	"net/url"
@@ -57,7 +57,7 @@ func scrubSentryBreadcrumb(crumb *sentry.Breadcrumb) *sentry.Breadcrumb {
 	if crumb == nil {
 		return nil
 	}
-	if crumb.Category == operationBreadcrumb {
+	if crumb.Category == OperationBreadcrumb {
 		return scrubOperationBreadcrumb(crumb)
 	}
 	crumb.Message = ""
@@ -96,7 +96,7 @@ func scrubOperationBreadcrumb(crumb *sentry.Breadcrumb) *sentry.Breadcrumb {
 			data["upstream_status"] = status
 		}
 	}
-	return &sentry.Breadcrumb{Category: operationBreadcrumb, Data: data, Timestamp: crumb.Timestamp}
+	return &sentry.Breadcrumb{Category: OperationBreadcrumb, Data: data, Timestamp: crumb.Timestamp}
 }
 
 func scrubSentryRequest(req *sentry.Request) *sentry.Request {

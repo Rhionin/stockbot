@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"github.com/Rhionin/stockbot/internal/sentryproxy"
 	"net/http"
 	"time"
 
@@ -330,8 +331,9 @@ func registerSystemRoutes(apiMux *http.ServeMux, d *apiDeps) {
 	// Open before household login so a signed-out page can report a failure.
 	// syncGate also lets this path through. Nothing else is exempted with it.
 	tunnelCfg := cfg.sentryTunnel
-	tunnelCfg.reg = d.reg
-	apiMux.Handle(sentryTunnelPath, newSentryTunnel(tunnelCfg))
+	tunnelCfg.Registry = d.reg
+	tunnelCfg.ClientKey = clientKey
+	apiMux.Handle(sentryTunnelRoute, sentryproxy.NewTunnel(tunnelCfg))
 
 	apiMux.HandleFunc("GET /api/sync/snapshot", (&syncSnapshotHandler{DB: d.readDB, Token: cfg.syncToken}).ServeHTTP)
 }

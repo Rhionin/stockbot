@@ -1,81 +1,20 @@
 package server
 
-// The SDK's own HTTP transport posts to a local httptest server.
-// The DSN is fake and the host is that loopback server.
-
 import (
-	"bytes"
-	"compress/gzip"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"sort"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
+	"github.com/Rhionin/stockbot/internal/sentryproxy"
 	"github.com/getsentry/sentry-go"
 )
-
-type wireItem struct {
-	Header  map[string]any
-	Payload map[string]any
-	Raw     string
-}
-
-type wireSink struct {
-	mu    sync.Mutex
-	raw   []string
-	items []wireItem
-	paths []string
-}
-
-func (s *wireSink) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	var body io.Reader = r.Body
-	if r.Header.Get("Content-Encoding") == "gzip" {
-		zr, err := gzip.NewReader(r.Body)
-		if err == nil {
-			body = zr
-		}
-	}
-	b, _ := io.ReadAll(body)
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.paths = append(s.paths, r.URL.Path)
-	s.raw = append(s.raw, string(b))
-	lines := bytes.Split(b, []byte("\n"))
-	for i := 1; i+1 < len(lines); i += 2 {
-		var h, p map[string]any
-		_ = json.Unmarshal(lines[i], &h)
-		if err := json.Unmarshal(lines[i+1], &p); err != nil {
-			continue
-		}
-		s.items = append(s.items, wireItem{Header: h, Payload: p, Raw: string(lines[i+1])})
-	}
-	w.WriteHeader(200)
-	_, _ = w.Write([]byte(`{"id":"x"}`))
-}
-
-var wireSecrets = []string{
-	"Oat Milk", "query-secret", "cookie-secret", "auth-secret", "header-token", "header-secret",
-	"ada@example.com", "198.51.100.77", "203.0.113.77", "192.0.2.55", "stockbot.example",
-	"tag-secret", "ctx-secret", "crumb-secret", "user-secret", "span-secret", "extra-secret",
-	"deploy-signature-value", "cf-ray-value", "Ada Lovelace", "join-secret", "panic-secret",
-}
-
-func keysOf(m map[string]any) []string {
-	var out []string
-	for k := range m {
-		out = append(out, k)
-	}
-	sort.Strings(out)
-	return out
-}
 
 func TestSentryWireScrubsHouseholdText(t *testing.T) {
 	sink := &wireSink{}
@@ -84,18 +23,10 @@ func TestSentryWireScrubsHouseholdText(t *testing.T) {
 	if !strings.HasPrefix(srv.URL, "http://127.0.0.1:") && !strings.HasPrefix(srv.URL, "http://[::1]:") {
 		t.Fatalf("wire server is not loopback: %s", srv.URL)
 	}
-	prevRate := sentryTracesSampleRate
-	sentryTracesSampleRate = 1
-	t.Cleanup(func() { sentryTracesSampleRate = prevRate })
-	prevTr := sentryTestTransport
-	sentryTestTransport = nil // production path: SDK's own HTTP transport
-	t.Cleanup(func() {
-		sentryTestTransport = prevTr
-		sentryEnabled.Store(false)
-		_ = sentry.Init(sentry.ClientOptions{})
-	})
+	t.Cleanup(sentryproxy.UseTracesSampleRate(1))
+	t.Cleanup(sentryproxy.UseTestTransport(nil)) // production path: SDK's own HTTP transport
 	dsn := "http://fakepublickey@" + strings.TrimPrefix(srv.URL, "http://") + "/123"
-	if err := InitSentry(SentrySettings{DSN: dsn, Environment: "test", IngestHost: "127.0.0.1"}); err != nil {
+	if err := sentryproxy.Init(sentryproxy.Settings{DSN: dsn, Environment: "test", IngestHost: "127.0.0.1"}); err != nil {
 		t.Fatalf("init: %v", err)
 	}
 	enrich := func(r *http.Request) {
@@ -139,7 +70,7 @@ func TestSentryWireScrubsHouseholdText(t *testing.T) {
 	mux.HandleFunc("GET /api/gone", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(404) })
 	mux.HandleFunc("GET /api/teapot", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(418) })
 	mux.HandleFunc("GET /api/unavail", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(503) })
-	handler := withSentry(mux)
+	handler := sentryproxy.Middleware(mux)
 
 	do := func(method, target, body string) int {
 		req := httptest.NewRequest(method, target, strings.NewReader(body))
@@ -173,9 +104,9 @@ func TestSentryWireScrubsHouseholdText(t *testing.T) {
 		"unavail503":   do("GET", "/api/unavail", ""),
 		"unmatched405": do("DELETE", "/api/ok", ""),
 	}
-	FlushSentry()
+	sentryproxy.Flush()
 	time.Sleep(300 * time.Millisecond)
-	FlushSentry()
+	sentryproxy.Flush()
 
 	sink.mu.Lock()
 	defer sink.mu.Unlock()
@@ -308,4 +239,20 @@ func TestSentryWireScrubsHouseholdText(t *testing.T) {
 			t.Errorf("envelope header carries raw path: %s", hdr)
 		}
 	}
+}
+
+var wireSecrets = []string{
+	"Oat Milk", "query-secret", "cookie-secret", "auth-secret", "header-token", "header-secret",
+	"ada@example.com", "198.51.100.77", "203.0.113.77", "192.0.2.55", "stockbot.example",
+	"tag-secret", "ctx-secret", "crumb-secret", "user-secret", "span-secret", "extra-secret",
+	"deploy-signature-value", "cf-ray-value", "Ada Lovelace", "join-secret", "panic-secret",
+}
+
+func keysOf(m map[string]any) []string {
+	var out []string
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
 }
