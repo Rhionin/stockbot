@@ -53,7 +53,7 @@ export function ProductPhoto({
       {show ? (
         <>
           {showSkeleton && !loaded && (
-            <span className="shelf-photo-skeleton" aria-hidden="true" />
+            <span className="shelf-photo-skeleton" data-testid="photo-skeleton" aria-hidden="true" />
           )}
           <img
             src={trimmed}

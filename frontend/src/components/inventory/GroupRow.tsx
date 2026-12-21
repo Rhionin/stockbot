@@ -64,6 +64,9 @@ export function GroupRow({
                 member.itemId && highlightedItemId === member.itemId ? 'is-return' : '',
               ].filter(Boolean).join(' ')}
               id={member.itemId ? `shelf-row-${member.itemId}` : undefined}
+              role="group"
+              aria-label={member.name}
+              aria-current={member.itemId && highlightedItemId === member.itemId ? 'true' : undefined}
               onClick={(event) => {
                 const target = event.target;
                 if (target instanceof Element && target.closest('a, button, input, [role="button"], [role="menuitem"]')) return;
