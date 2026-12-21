@@ -177,11 +177,7 @@ func (r *Queue) findOrCreateItem(ctx context.Context, scope tenant.Scope, tx *sq
 	}
 
 	itemID = uuid.NewString()
-	_, err = tx.ExecContext(ctx, `
-		INSERT INTO items (id, user_id, household_id, product_id)
-		VALUES (?, ?, ?, ?)`,
-		itemID, scopeUserID(scope, userID), scope.HouseholdID(), productID,
-	)
+	err = inventory.InsertItemTx(ctx, tx, scope, scopeUserID(scope, userID), itemID, productID)
 	if err != nil {
 		return "", fmt.Errorf("create item: %w", err)
 	}

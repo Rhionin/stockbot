@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/Rhionin/stockbot/internal/changes"
+	"github.com/Rhionin/stockbot/internal/inventory"
 	"github.com/Rhionin/stockbot/internal/product"
 	"github.com/Rhionin/stockbot/internal/tenant"
 )
@@ -107,7 +108,7 @@ func DeleteItem(ctx context.Context, scope tenant.Scope, db *sql.DB, itemID stri
 	if _, err := tx.ExecContext(ctx, `DELETE FROM item_targets WHERE household_id = ? AND item_id = ?`, scope.HouseholdID(), itemID); err != nil {
 		return fmt.Errorf("could not delete the item: %w", err)
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM items WHERE household_id = ? AND id = ?`, scope.HouseholdID(), itemID); err != nil {
+	if err := inventory.DeleteItemTx(ctx, tx, scope, itemID); err != nil {
 		return fmt.Errorf("could not delete the item: %w", err)
 	}
 	if err := changes.Bump(ctx, tx, scope.HouseholdID(), changes.ScopeStock); err != nil {

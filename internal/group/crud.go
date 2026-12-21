@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/Rhionin/stockbot/internal/inventory"
 	"github.com/Rhionin/stockbot/internal/tenant"
 	"github.com/google/uuid"
 
@@ -345,8 +346,7 @@ func ensureHouseholdItem(ctx context.Context, scope tenant.Scope, q querier, pro
 		return "", fmt.Errorf("could not update the group: %w", err)
 	}
 	id = uuid.NewString()
-	if _, err := q.ExecContext(ctx, `
-		INSERT INTO items (id, household_id, user_id, product_id) VALUES (?, ?, ?, ?)`, id, scope.HouseholdID(), scope.HouseholdID(), productID); err != nil {
+	if err := inventory.InsertItemTx(ctx, q, scope, "", id, productID); err != nil {
 		return "", fmt.Errorf("could not update the group: %w", err)
 	}
 	return id, nil

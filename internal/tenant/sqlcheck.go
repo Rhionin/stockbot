@@ -360,6 +360,7 @@ var TableOwners = map[string]string{
 	"store_availability":       "internal/store",
 	"store_checks":             "internal/store",
 	"household_settings":       "internal/householdsettings",
+	"items":                    "internal/inventory",
 }
 
 // ownerExceptions are files that write an owned table outside its owner.
