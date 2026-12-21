@@ -12,7 +12,9 @@ import (
 	"github.com/Rhionin/stockbot/internal/app"
 	"github.com/Rhionin/stockbot/internal/auth"
 	"github.com/Rhionin/stockbot/internal/cart/appcred"
+	"github.com/Rhionin/stockbot/internal/cart/connection"
 	"github.com/Rhionin/stockbot/internal/cart/kroger"
+	"github.com/Rhionin/stockbot/internal/store"
 	"github.com/Rhionin/stockbot/internal/tenant"
 )
 
@@ -338,16 +340,10 @@ func (h *KrogerAppHandler) saveApp(ctx context.Context, scope tenant.Scope, acto
 		}
 		return nil
 	}
-	if _, err := tx.ExecContext(ctx, `
-		UPDATE provider_connections SET state = 'reauth_required', access_token = NULL, refresh_token = NULL,
-			access_token_expires_at = NULL, app_key = NULL, granted_scope = NULL
-		WHERE household_id = ? AND provider_id = 'kroger'`, scope.HouseholdID()); err != nil {
+	if err := connection.ResetTx(ctx, tx, scope, krogerProviderID); err != nil {
 		return InternalError(err)
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM store_availability WHERE household_id = ?`, scope.HouseholdID()); err != nil {
-		return InternalError(err)
-	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM store_checks WHERE household_id = ?`, scope.HouseholdID()); err != nil {
+	if err := store.ClearAvailabilityTx(ctx, tx, scope); err != nil {
 		return InternalError(err)
 	}
 	if err := tx.Commit(); err != nil {
@@ -370,18 +366,13 @@ func (h *KrogerAppHandler) Delete(req Request[struct{}, krogerHouseholdParams]) 
 		return api.KrogerApp{}, InternalError(err)
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(req.Context, `
-		DELETE FROM provider_app_credentials WHERE household_id = ? AND provider_id = 'kroger'`, scope.HouseholdID()); err != nil {
+	if err := appcred.DeleteTx(req.Context, tx, scope, krogerProviderID); err != nil {
 		return api.KrogerApp{}, InternalError(err)
 	}
-	if _, err := tx.ExecContext(req.Context, `
-		DELETE FROM provider_connections WHERE household_id = ? AND provider_id = 'kroger'`, scope.HouseholdID()); err != nil {
+	if err := connection.DeleteTx(req.Context, tx, scope, krogerProviderID); err != nil {
 		return api.KrogerApp{}, InternalError(err)
 	}
-	if _, err := tx.ExecContext(req.Context, `DELETE FROM store_availability WHERE household_id = ?`, scope.HouseholdID()); err != nil {
-		return api.KrogerApp{}, InternalError(err)
-	}
-	if _, err := tx.ExecContext(req.Context, `DELETE FROM store_checks WHERE household_id = ?`, scope.HouseholdID()); err != nil {
+	if err := store.ClearAvailabilityTx(req.Context, tx, scope); err != nil {
 		return api.KrogerApp{}, InternalError(err)
 	}
 	if err := tx.Commit(); err != nil {

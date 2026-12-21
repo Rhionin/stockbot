@@ -252,3 +252,26 @@ func (d *Directory) DiscardAuthState(ctx context.Context, scope tenant.Scope, pr
 		scope.HouseholdID(), provider)
 	return err
 }
+
+// ResetTx marks one provider's connection as needing reauthorization and drops
+// its tokens inside tx. The row stays so the household sees "reconnect".
+func ResetTx(ctx context.Context, tx *sql.Tx, scope tenant.Scope, provider string) error {
+	if err := scope.Require(); err != nil {
+		return err
+	}
+	_, err := tx.ExecContext(ctx, `
+		UPDATE provider_connections SET state = 'reauth_required', access_token = NULL, refresh_token = NULL,
+			access_token_expires_at = NULL, app_key = NULL, granted_scope = NULL
+		WHERE household_id = ? AND provider_id = ?`, scope.HouseholdID(), provider)
+	return err
+}
+
+// DeleteTx removes one provider's connection row inside tx.
+func DeleteTx(ctx context.Context, tx *sql.Tx, scope tenant.Scope, provider string) error {
+	if err := scope.Require(); err != nil {
+		return err
+	}
+	_, err := tx.ExecContext(ctx, `
+		DELETE FROM provider_connections WHERE household_id = ? AND provider_id = ?`, scope.HouseholdID(), provider)
+	return err
+}

@@ -609,3 +609,16 @@ func loadCheck(ctx context.Context, db *sql.DB, scope tenant.Scope, storeID stri
 	st.Failure = nullStr(failure)
 	return &st, nil
 }
+
+// ClearAvailabilityTx removes every store availability row and every store
+// check for the household inside tx.
+func ClearAvailabilityTx(ctx context.Context, tx *sql.Tx, scope tenant.Scope) error {
+	if err := scope.Require(); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM store_availability WHERE household_id = ?`, scope.HouseholdID()); err != nil {
+		return err
+	}
+	_, err := tx.ExecContext(ctx, `DELETE FROM store_checks WHERE household_id = ?`, scope.HouseholdID())
+	return err
+}
