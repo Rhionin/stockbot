@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"github.com/Rhionin/stockbot/internal/sentryproxy"
 	"net/http"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/Rhionin/stockbot/internal/cart/connection"
 	"github.com/Rhionin/stockbot/internal/cart/kroger"
 	"github.com/Rhionin/stockbot/internal/changes"
+	"github.com/Rhionin/stockbot/internal/consumption"
 	"github.com/Rhionin/stockbot/internal/deployhook"
 	"github.com/Rhionin/stockbot/internal/devicingest"
 	"github.com/Rhionin/stockbot/internal/events"
@@ -26,7 +28,6 @@ import (
 	"github.com/Rhionin/stockbot/internal/scan"
 	"github.com/Rhionin/stockbot/internal/shopping"
 	"github.com/Rhionin/stockbot/internal/store"
-	"github.com/Rhionin/stockbot/internal/suggestion"
 	"github.com/Rhionin/stockbot/internal/supply"
 	"github.com/Rhionin/stockbot/internal/telemetry"
 	"github.com/Rhionin/stockbot/internal/tenant"
@@ -278,7 +279,7 @@ func (d *apiDeps) wireCart() {
 	d.engine.SetCredentialVault(d.credentialVault)
 	d.engine.SetShoppingList(d.shoppingList)
 	d.engine.SetPantry(*d.pantry)
-	d.engine.SetConsumptionLog(*suggestion.NewConsumptionLog(d.db))
+	d.engine.SetConsumptionLog(*consumption.NewLog(d.db))
 	if d.catalog != nil {
 		d.engine.SetCatalog(*d.catalog)
 	}
@@ -330,8 +331,9 @@ func registerSystemRoutes(apiMux *http.ServeMux, d *apiDeps) {
 	// Open before household login so a signed-out page can report a failure.
 	// syncGate also lets this path through. Nothing else is exempted with it.
 	tunnelCfg := cfg.sentryTunnel
-	tunnelCfg.reg = d.reg
-	apiMux.Handle(sentryTunnelPath, newSentryTunnel(tunnelCfg))
+	tunnelCfg.Registry = d.reg
+	tunnelCfg.ClientKey = clientKey
+	apiMux.Handle(sentryTunnelRoute, sentryproxy.NewTunnel(tunnelCfg))
 
 	apiMux.HandleFunc("GET /api/sync/snapshot", (&syncSnapshotHandler{DB: d.readDB, Token: cfg.syncToken}).ServeHTTP)
 }
@@ -639,7 +641,6 @@ func wireAccounts(d *apiDeps) {
 	krogerApp := &KrogerAppHandler{
 		DB: d.db, Vault: d.credentialVault, Auth: cfg.accountsSvc,
 		Env: d.envFallback, Site: cfg.site, Kroger: d.krogerAdapter,
-		AfterCredentialSaveTestHook: cfg.krogerAppAfterSaveTestHook,
 	}
 	cfg.gate = &accounts{
 		svc:       cfg.accountsSvc,

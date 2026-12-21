@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Rhionin/stockbot/internal/api"
 	"github.com/Rhionin/stockbot/internal/group"
 	"github.com/Rhionin/stockbot/internal/product"
 )
@@ -31,7 +32,7 @@ func TestShoppingListUndoRemove(t *testing.T) {
 				lineID := stagedEntryID(env.T, handler)
 				exchangeJSON(env.T, handler, http.MethodDelete, "/api/shopping-list/items/"+lineID, ``, http.StatusOK)
 				body := exchangeJSON(env.T, handler, http.MethodPost, "/api/shopping-list/items/item-undo/undo-remove", ``, http.StatusOK)
-				var row ShoppingListEntryResponse
+				var row api.ShoppingListEntryResponse
 				if err := json.Unmarshal(body, &row); err != nil {
 					env.T.Fatal(err)
 				}
@@ -100,7 +101,7 @@ func TestShoppingListUndoRemove(t *testing.T) {
 					env.T.Fatal(err)
 				}
 				body := exchangeJSON(env.T, handler, http.MethodPost, "/api/shopping-list/items/item-kr/undo-remove", ``, http.StatusOK)
-				var row ShoppingListEntryResponse
+				var row api.ShoppingListEntryResponse
 				if err := json.Unmarshal(body, &row); err != nil {
 					env.T.Fatal(err)
 				}
@@ -108,7 +109,7 @@ func TestShoppingListUndoRemove(t *testing.T) {
 					env.T.Fatalf("undo group response: %#v", row)
 				}
 				list := exchangeJSON(env.T, handler, http.MethodGet, "/api/shopping-list", ``, http.StatusOK)
-				var rows []ShoppingListEntryResponse
+				var rows []api.ShoppingListEntryResponse
 				if err := json.Unmarshal(list, &rows); err != nil {
 					env.T.Fatal(err)
 				}

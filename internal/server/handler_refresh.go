@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"errors"
+	"github.com/Rhionin/stockbot/internal/sentryproxy"
 
 	"github.com/Rhionin/stockbot/internal/diagnostic"
 	"github.com/Rhionin/stockbot/internal/product"
@@ -35,7 +36,7 @@ func (h *RefreshHandler) Handle(req Request[struct{}, refreshProductPathParams])
 		return refreshProductResponse{}, BadRequest("product id is required")
 	}
 
-	ctx := withSentryOperations(req.Context)
+	ctx := sentryproxy.WithOperations(req.Context)
 	outcome, err := h.Refresher.Refresh(ctx, req.PathParams.ID)
 	if err != nil {
 		if errors.Is(err, product.ErrRefreshTargetMissing) {

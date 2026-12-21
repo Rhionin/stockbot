@@ -9,10 +9,10 @@ import {
 function StatLine({ text }: { text: string }) {
   const parts = splitOperatorStatLine(text);
   return (
-    <div className="admin-household-stat-line">
+    <div className="admin-household-stat-line" data-testid="stat-line">
       {keyedByOccurrence(parts, (part) => part).map(({ key, item: part }, index) => (
         <span key={key}>
-          <span className="admin-household-stat-part">
+          <span className="admin-household-stat-part" data-testid="stat-part">
             {part}
             {index < parts.length - 1 && '\u00a0·'}
           </span>

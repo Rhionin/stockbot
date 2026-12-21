@@ -74,6 +74,7 @@ const history = {
   name: 'Sour cream',
   onHand: 0,
   pace: { known: false, daysLeftKnown: false, sparkline: [] },
+  reason: { kind: 'rate', buy: 0, target: 0, need: 0, onHand: 0, months: 3, owed: 0 },
   moves: [
     {
       id: 'move-backfill',
@@ -665,8 +666,7 @@ describe('backfill card', () => {
     await waitFor(() => {
       for (const text of row.visible) expect(screen.getAllByText(text).length).toBeGreaterThan(0);
       if (row.toast !== undefined) {
-        const detail = document.querySelector('.restock-toast-detail');
-        expect(detail?.textContent).toBe(row.toast);
+        expect(within(screen.getByRole('alert')).getByText(row.toast)).toBeInTheDocument();
       }
       if (row.confirm) {
         expect(screen.getByRole('button', { name: 'Confirm' })).toBeInTheDocument();
@@ -726,8 +726,8 @@ describe('backfill card', () => {
         const posted = calls.filter((call) => call.url.endsWith('/commit') && call.method === 'POST');
         expect(posted).toHaveLength(1);
         expect(posted[0]?.body).toEqual({});
-        expect(document.querySelector("[data-ui~='restock-toast']")).toBeNull();
-        expect(screen.getByRole('article', { name: `Scan ${barcode}` })).toHaveClass('scan-entry-card--nothing');
+        expect(screen.queryByRole('button', { name: 'Dismiss notification' })).not.toBeInTheDocument();
+        expect(screen.getByRole('article', { name: `Scan ${barcode}` })).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Confirm' })).not.toBeInTheDocument();
       }
     });
@@ -830,8 +830,9 @@ describe('backfill card', () => {
     const inventoryReads = () => calls.filter((call) => call.method === 'GET' && call.url.startsWith('/api/inventory')).length;
     const beforeInventory = inventoryReads();
     const beforeOlder = olderChanged.mock.calls.length;
-    const latest = screen.getAllByText('Added and taken out.').at(-1)?.closest("[data-ui~='restock-toast']");
-    if (!(latest instanceof HTMLElement)) throw new Error('missing undo toast');
+    const latest = screen.getAllByRole('alert').at(-1);
+    if (latest === undefined) throw new Error('missing undo toast');
+    expect(within(latest).getByText('Added and taken out.')).toBeInTheDocument();
     fireEvent.click(within(latest).getByRole('button', { name: 'Undo' }));
     await waitFor(() => {
       expect(calls.some((call) => call.method === 'DELETE' && call.url === '/api/moves/move-older-in')).toBe(true);
@@ -895,11 +896,11 @@ describe('backfill card', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Add as a new item' }));
     expect(await screen.findByRole('button', { name: 'Add it and take it out' })).toBeInTheDocument();
-    expect(document.querySelector("[data-ui~='restock-toast']")).toBeNull();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Add it and take it out' }));
     await waitFor(() => {
-      const details = [...document.querySelectorAll('.restock-toast-detail')].map((node) => node.textContent);
-      expect(details).toEqual(['Added and taken out.']);
+      expect(screen.getAllByRole('alert')).toHaveLength(1);
+      expect(within(screen.getByRole('alert')).getByText('Added and taken out.')).toBeInTheDocument();
     });
   });
 

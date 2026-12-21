@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { GroupRow } from './GroupRow';
@@ -60,17 +60,17 @@ describe('GroupRow', () => {
     mount(groupRow());
 
     expect(screen.getByRole('heading', { name: 'Beans' })).toBeInTheDocument();
-    expect(document.querySelector('.shelf-note')).toHaveTextContent('Pooled group · 2 products');
-    expect(document.querySelector('.shelf-qty')).toHaveTextContent('45 oz');
-    expect(document.querySelector('.shelf-qty small')).toHaveTextContent('combined');
+    expect(screen.getByText('Pooled group · 2 products')).toBeInTheDocument();
+    expect(screen.getByText('45 oz')).toBeInTheDocument();
+    expect(screen.getByText('combined')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Expand Beans' })).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('labels a package count without "combined"', () => {
     mount(groupRow({ quantity: '3 cans', pooled: false }));
 
-    expect(document.querySelector('.shelf-qty')).toHaveTextContent('3 cans');
-    expect(document.querySelector('.shelf-qty small')).toBeNull();
+    expect(screen.getByText('3 cans')).toBeInTheDocument();
+    expect(screen.queryByText('combined')).not.toBeInTheDocument();
   });
 
   it('keeps meters, pins, history and member menus out of the row', () => {
@@ -86,14 +86,14 @@ describe('GroupRow', () => {
     const onOpenMember = vi.fn();
     mount(groupRow(), true, onOpenMember);
 
-    const black = document.getElementById('shelf-row-item-black');
-    expect(black?.querySelector('.shelf-note')).toHaveTextContent('15 oz can');
-    expect(black?.querySelector('.shelf-qty')).toHaveTextContent('2 cans');
-    const chick = document.getElementById('shelf-row-item-chick');
-    expect(chick?.querySelector('.shelf-note')).toHaveTextContent('Not restocked');
-    expect(chick?.querySelector('.shelf-qty')).toHaveTextContent('Out');
+    const black = document.getElementById('shelf-row-item-black') as HTMLElement;
+    expect(within(black).getByText('15 oz can')).toBeInTheDocument();
+    expect(within(black).getByText('2 cans')).toBeInTheDocument();
+    const chick = document.getElementById('shelf-row-item-chick') as HTMLElement;
+    expect(within(chick).getByText('Not restocked')).toBeInTheDocument();
+    expect(within(chick).getByText('Out')).toBeInTheDocument();
 
-    fireEvent.click(chick!);
+    fireEvent.click(chick);
     expect(onOpenMember).toHaveBeenCalledWith(expect.objectContaining({ itemId: 'item-chick' }));
   });
 });

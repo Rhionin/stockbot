@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/Rhionin/stockbot/internal/api"
 	"github.com/Rhionin/stockbot/internal/inventory"
 	"github.com/Rhionin/stockbot/internal/scan"
 	"github.com/Rhionin/stockbot/internal/tenant"
@@ -36,18 +37,6 @@ type commitScanRequest struct {
 	InstanceID    *string `json:"instanceId,omitempty"`
 	LinkProductID *string `json:"linkProductId,omitempty"`
 	Backfill      bool    `json:"backfill,omitempty"`
-}
-
-type BackfillMoves struct {
-	StockInMoveID  string `json:"stockInMoveId"`
-	StockOutMoveID string `json:"stockOutMoveId"`
-}
-
-type BackfillResponse struct {
-	Removed    int           `json:"removed"`
-	Backfilled int           `json:"backfilled"`
-	ItemID     string        `json:"itemId"`
-	Backfill   BackfillMoves `json:"backfill"`
 }
 
 // commitAfterCheck runs after a commit handler has accepted a pending scan
@@ -171,9 +160,9 @@ func (h *ScanCommitHandler) commitBackfill(ctx context.Context, scope tenant.Sco
 		}
 		return nil, commitClientError(err)
 	}
-	return BackfillResponse{
+	return api.BackfillResponse{
 		Removed: result.Units, Backfilled: result.Units, ItemID: result.ItemID,
-		Backfill: BackfillMoves{StockInMoveID: result.StockInMoveID, StockOutMoveID: result.StockOutMoveID},
+		Backfill: api.BackfillMoves{StockInMoveID: result.StockInMoveID, StockOutMoveID: result.StockOutMoveID},
 	}, nil
 }
 

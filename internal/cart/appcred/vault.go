@@ -266,3 +266,17 @@ func (v *Vault) Clear(ctx context.Context, scope tenant.Scope, providerID string
 	}
 	return nil
 }
+
+// DeleteTx removes the saved credentials for one provider inside tx.
+func DeleteTx(ctx context.Context, tx *sql.Tx, scope tenant.Scope, providerID string) error {
+	if err := scope.Require(); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `
+		DELETE FROM provider_app_credentials WHERE household_id = ? AND provider_id = ?`,
+		scope.HouseholdID(), providerID,
+	); err != nil {
+		return fmt.Errorf("clear provider credentials: %w", err)
+	}
+	return nil
+}

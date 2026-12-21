@@ -1,7 +1,7 @@
 // Shared TypeScript types mirroring the backend's camelCase JSON API shapes.
 // Field-by-field verified against the Go domain structs and handler response
 // types in internal/product, internal/scan, internal/inventory,
-// internal/suggestion, internal/shopping, and internal/server.
+// internal/consumption, internal/shopping, and internal/server.
 import type { KrogerAppDisabled, ScanListEntry } from './contract';
 
 export type { KrogerAppDisabled };
@@ -14,68 +14,19 @@ export interface ContributionSettings {
   configured: boolean;
 }
 
-export type ContributionStatus =
-  | 'disabled'
-  | 'already_upstream'
-  | 'not_configured'
-  | 'submitted'
-  | 'failed';
-
-export interface ContributionReceipt {
-  status: ContributionStatus;
-  database?: ExternalSource;
-  barcode?: string;
-  detail?: string;
-}
-
-export interface ProductWriteResult extends Product {
-  itemId?: string;
-  contribution?: ContributionReceipt;
-}
-
-export interface ProductDetail extends Product {
-  barcodes: string[];
-}
-
-export interface ProductWriteInput {
-  name: string;
-  brand?: string;
-  size?: string;
-  category: string;
-  unitOfMeasure: string;
-  contribute?: boolean;
-  contributeTo?: ExternalSource;
-  barcode?: string;
-  createItem?: boolean;
-  // Present only when the person changed the size. Null clears it.
-  netAmount?: number | null;
-  netUnit?: string | null;
-  packCount?: number | null;
-}
-
-export interface ProductSearchHit {
-  productId: string;
-  itemId: string | null;
-  name: string;
-  brand?: string;
-  size?: string;
-  category?: string;
-  onHand: number;
-}
+export type ContributionStatus = ContributionReceipt['status'];
 
 // Generated from the Go structs by `go run ./cmd/tsgen`. Change the Go type,
 // not these names.
 import type {
-  ExternalSource,
-  HistoryPace,
+  ContributionReceipt,
+  HistoryViewFields,
   KrogerApp,
   KrogerAppTest,
   LastSendReason,
   ItemInstance,
   NeedsAttentionReason,
-  PaceReason,
   SupplyOverride,
-  Product,
   ProductSummary,
   ProviderCapabilities,
   ProviderCredentials,
@@ -84,6 +35,12 @@ import type {
 } from './generated/api';
 export type {
   AttentionGroup,
+  ContributionReceipt,
+  HistoryMove,
+  ProductDetail,
+  ProductSearchHit,
+  ProductWriteInput,
+  ProductWriteResult,
   StockOutItemResult,
   ExternalSource,
   GroupGoalBlocker,
@@ -185,29 +142,7 @@ export type ExpiryStatus = 'ok' | 'near_expiry' | 'expired';
 
 export type ItemInstanceWithStatus = ItemInstance & { expiryStatus: ExpiryStatus };
 
-export interface HistoryMove {
-  id: string;
-  itemId: string;
-  direction: 'in' | 'out';
-  quantity: number;
-  at: string;
-  source: 'scan' | 'manual' | 'backfill';
-  productId: string;
-  productName: string;
-}
-
-interface HistoryViewBase {
-  id: string;
-  name: string;
-  detail?: string;
-  onHand: number;
-  pace: HistoryPace;
-  /** Absent only from a server older than the unified pace. */
-  reason?: PaceReason;
-  moves: HistoryMove[];
-}
-
-export type HistoryView = HistoryViewBase & (
+export type HistoryView = Omit<HistoryViewFields, 'kind' | 'productId' | 'shelved'> & (
   | { kind: 'product'; productId: string; shelved: boolean }
   | { kind: 'group'; productId?: never; shelved?: never }
 );

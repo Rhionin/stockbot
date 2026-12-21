@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/Rhionin/stockbot/internal/sentryproxy"
 	"log"
 	"log/slog"
 	"net/http"
@@ -300,7 +301,7 @@ func TestSyncSnapshotLockIsUnavailable(t *testing.T) {
 func TestBusyReportIsAWarning(t *testing.T) {
 	tr := &recordTransport{}
 	useSentryTransport(t, tr)
-	if err := InitSentry(SentrySettings{DSN: fakeSentryDSN, Environment: "test", IngestHost: "o1.ingest.example"}); err != nil {
+	if err := sentryproxy.Init(sentryproxy.Settings{DSN: fakeSentryDSN, Environment: "test", IngestHost: "o1.ingest.example"}); err != nil {
 		t.Fatalf("init: %v", err)
 	}
 	busy := realDriverBusy(t)
@@ -333,7 +334,7 @@ func TestBusyReportIsAWarning(t *testing.T) {
 func TestNoSpaceReportIsAWarning(t *testing.T) {
 	tr := &recordTransport{}
 	useSentryTransport(t, tr)
-	if err := InitSentry(SentrySettings{DSN: fakeSentryDSN, Environment: "test", IngestHost: "o1.ingest.example"}); err != nil {
+	if err := sentryproxy.Init(sentryproxy.Settings{DSN: fakeSentryDSN, Environment: "test", IngestHost: "o1.ingest.example"}); err != nil {
 		t.Fatalf("init: %v", err)
 	}
 	full := realDriverFull(t)
@@ -402,7 +403,7 @@ func TestCommitClientErrorDriverFullIs503(t *testing.T) {
 func TestSingleCommitLockIsBusyWarning(t *testing.T) {
 	tr := &recordTransport{}
 	useSentryTransport(t, tr)
-	if err := InitSentry(SentrySettings{DSN: fakeSentryDSN, Environment: "test", IngestHost: "o1.ingest.example"}); err != nil {
+	if err := sentryproxy.Init(sentryproxy.Settings{DSN: fakeSentryDSN, Environment: "test", IngestHost: "o1.ingest.example"}); err != nil {
 		t.Fatalf("init: %v", err)
 	}
 	path := filepath.Join(t.TempDir(), "pantry.db")
@@ -427,7 +428,7 @@ func TestSingleCommitLockIsBusyWarning(t *testing.T) {
 func TestSingleCommitFullIsNoSpaceWarning(t *testing.T) {
 	tr := &recordTransport{}
 	useSentryTransport(t, tr)
-	if err := InitSentry(SentrySettings{DSN: fakeSentryDSN, Environment: "test", IngestHost: "o1.ingest.example"}); err != nil {
+	if err := sentryproxy.Init(sentryproxy.Settings{DSN: fakeSentryDSN, Environment: "test", IngestHost: "o1.ingest.example"}); err != nil {
 		t.Fatalf("init: %v", err)
 	}
 	path := filepath.Join(t.TempDir(), "pantry.db")

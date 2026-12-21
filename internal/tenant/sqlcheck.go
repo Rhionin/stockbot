@@ -342,7 +342,53 @@ func scanGoFile(path, rel string) []string {
 			pos := fset.Position(lit.Pos())
 			problems = append(problems, fmt.Sprintf("%s:%d: %s", rel, pos.Line, problem))
 		}
+		for _, problem := range checkOwnership(value, rel) {
+			pos := fset.Position(lit.Pos())
+			problems = append(problems, fmt.Sprintf("%s:%d: %s", rel, pos.Line, problem))
+		}
 		return true
 	})
+	return problems
+}
+
+// TableOwners maps a table to the one package directory allowed to write it.
+// A rule about the table (what a reset clears, what a delete cascades to)
+// then lives in one place. Reads are allowed anywhere.
+var TableOwners = map[string]string{
+	"provider_app_credentials": "internal/cart/appcred",
+	"provider_connections":     "internal/cart/connection",
+	"store_availability":       "internal/store",
+	"store_checks":             "internal/store",
+	"household_settings":       "internal/householdsettings",
+	"items":                    "internal/inventory",
+	"consumption_events":       "internal/consumption",
+}
+
+// ownerExceptions are files that write an owned table outside its owner.
+// All are one-time startup fixups waiting to be retired (backlog item
+// retire-startup-fixups); remove these entries with them.
+var ownerExceptions = map[string]bool{
+	"internal/app/replan_032.go":                       true,
+	"internal/app/kroger_cutover.go":                   true,
+	"internal/app/kroger_legacy_connection_cleanup.go": true,
+}
+
+var ownedWrite = regexp.MustCompile(`(?i)\b(?:insert\s+(?:or\s+\w+\s+)?into|update|delete\s+from)\s+([a-z_][a-z0-9_]*)`)
+
+// checkOwnership reports writes to an owned table from a file outside the
+// table's owning package.
+func checkOwnership(sqlText, rel string) []string {
+	if ownerExceptions[rel] {
+		return nil
+	}
+	var problems []string
+	for _, match := range ownedWrite.FindAllStringSubmatch(sqlText, -1) {
+		table := strings.ToLower(match[1])
+		owner, owned := TableOwners[table]
+		if !owned || strings.HasPrefix(rel, owner+"/") {
+			continue
+		}
+		problems = append(problems, fmt.Sprintf("%s writes %s, which belongs to %s: %s", rel, table, owner, oneLine(sqlText)))
+	}
 	return problems
 }

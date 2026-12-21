@@ -82,6 +82,7 @@ export function TripBuyPicker({
             <label
               key={view.itemId}
               className="trip-buy-picker__option"
+              data-testid="trip-buy-option"
               htmlFor={inputId}
               data-selected={isSelected || undefined}
             >
@@ -129,6 +130,7 @@ export function TripBuyPicker({
                 </span>
                 {view.differentiator !== undefined && (
                   <span
+                    data-testid="trip-buy-diff"
                     className={
                       view.differentiatorField === 'onHand' && view.differentiator === '0 on hand'
                         ? 'trip-buy-picker__diff stock-note stock-note--out'

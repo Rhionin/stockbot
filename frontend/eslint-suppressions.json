@@ -198,15 +198,7 @@
       "count": 2
     }
   },
-  "src/components/history/HistoryPage.test.tsx": {
-    "@typescript-eslint/no-unsafe-return": {
-      "count": 5
-    }
-  },
   "src/components/history/LedgerPage.test.tsx": {
-    "@typescript-eslint/no-unsafe-return": {
-      "count": 4
-    },
     "@typescript-eslint/unbound-method": {
       "count": 1
     }
@@ -308,11 +300,6 @@
       "count": 3
     }
   },
-  "src/components/queue/FindItemSheet.test.tsx": {
-    "@typescript-eslint/no-unsafe-return": {
-      "count": 6
-    }
-  },
   "src/components/queue/FindItemSheet.tsx": {
     "@typescript-eslint/no-misused-spread": {
       "count": 1
@@ -374,7 +361,7 @@
   },
   "src/components/queue/batchConfirmOutcome.test.tsx": {
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 6
+      "count": 3
     },
     "@typescript-eslint/no-unnecessary-type-conversion": {
       "count": 1

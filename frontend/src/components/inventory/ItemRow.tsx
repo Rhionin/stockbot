@@ -77,6 +77,7 @@ export const ItemRow = memo(({
     <article
       className={highlighted ? 'shelf-row is-return' : 'shelf-row'}
       id={`shelf-row-${item.id}`}
+      aria-current={highlighted ? 'true' : undefined}
       data-stock={stock}
       onPointerDown={startHold}
       onPointerUp={clearHold}

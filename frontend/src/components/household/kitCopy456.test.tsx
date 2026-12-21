@@ -67,6 +67,13 @@ function renderStage(ui: React.ReactNode, auth: AuthSession) {
   );
 }
 
+/** The print sheet repeats some copy inside a `hidden` subtree; text queries do not skip it. */
+function onScreenText(scope: HTMLElement, text: string | RegExp) {
+  const [only, ...rest] = within(scope).getAllByText(text).filter((el) => el.closest('[hidden]') === null);
+  expect(rest).toHaveLength(0);
+  return only!;
+}
+
 function assertNoOperatorInVisibleCopy() {
   const forbidden = /\boperator\b/i;
   expect(document.body.textContent).not.toMatch(forbidden);
@@ -142,26 +149,25 @@ describe('issue #456 kit copy (table B)', () => {
     fireEvent.click(within(scannersSection).getByRole('button', { name: 'Connect a scanner' }));
     const dialog = await screen.findByRole('dialog', { name: 'Connect a scanner' });
     await waitFor(() => {
-      const screenOnly = dialog.querySelector('.pairing-screen-only');
-      expect(screenOnly).not.toBeNull();
-      expect(within(screenOnly as HTMLElement).getByText(/Scan the pairing barcode to connect/)).toBeVisible();
+      expect(onScreenText(dialog, /Scan the pairing barcode to connect/)).toBeVisible();
     });
-    const screenOnly = dialog.querySelector('.pairing-screen-only') as HTMLElement;
-    expect(within(screenOnly).getByText(setupSheetExpiryLine('2099-06-15T14:05:00.000Z'))).toBeVisible();
-    expect(within(screenOnly).getAllByRole('img', { name: new RegExp(`^Code 128 ${PAIRING.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) })).toHaveLength(1);
-    expect(within(screenOnly).queryByRole('img', { name: /^QR code / })).not.toBeInTheDocument();
-    expect(within(screenOnly).queryByText(pairingScannerScreenFallback())).not.toBeInTheDocument();
+    expect(onScreenText(dialog, setupSheetExpiryLine('2099-06-15T14:05:00.000Z'))).toBeVisible();
+    // The print sheet is hidden, so role queries only see the on-screen barcode.
+    expect(within(dialog).getAllByRole('img', { name: new RegExp(`^Code 128 ${PAIRING.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) })).toHaveLength(1);
+    expect(within(dialog).queryByRole('img', { name: /^QR code / })).not.toBeInTheDocument();
     expect(within(dialog).queryByText(/USB keyboard/)).not.toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: PRINT_PAIRING_CODE_LABEL })).toBeVisible();
-    const printRoot = dialog.querySelector('.setup-kit-print-root')!;
+    const printRoot = within(dialog).getByText('Connect your scanner').closest('[data-printing]') as HTMLElement;
     expect(printRoot).not.toBeNull();
     expect(printRoot.textContent).toContain(pairingScannerScreenFallback());
+    for (const fallback of within(dialog).queryAllByText(pairingScannerScreenFallback())) {
+      expect(printRoot.contains(fallback)).toBe(true);
+    }
     expect(printRoot).toHaveAttribute('hidden');
-    expect(within(printRoot as HTMLElement).getByText('Connect your scanner')).toBeInTheDocument();
-    expect(printRoot.querySelectorAll('svg[role="img"][aria-label^="Code 128"]')).toHaveLength(3);
+    expect(within(printRoot).getAllByLabelText(/^Code 128/, { selector: 'svg' })).toHaveLength(3);
     expect(printRoot.textContent).not.toMatch(/%%SpecCode99|Setup B/);
     expect(within(dialog.querySelector('[data-ui~=pairing-print-actions]') as HTMLElement).getAllByText(PRINT_ACTUAL_SIZE_INSTRUCTION)).toHaveLength(1);
-    expect(printRoot.querySelector('.kit-print-footer-instruction')?.textContent).toBe(PRINT_ACTUAL_SIZE_INSTRUCTION);
+    expect(within(printRoot).getByText(PRINT_ACTUAL_SIZE_INSTRUCTION).textContent).toBe(PRINT_ACTUAL_SIZE_INSTRUCTION);
     assertNoOperatorInVisibleCopy();
   });
 
@@ -204,8 +210,7 @@ describe('issue #456 kit copy (table B)', () => {
     );
     expect(await screen.findByRole('dialog', { name: 'Wall barcodes' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Print' })).toBeVisible();
-    const printRoot = screen.getByRole('dialog').querySelector('.kit-print-root')!;
-    expect(within(printRoot as HTMLElement).getByText(/Goes back to Stock out 3 minutes/)).toBeVisible();
+    expect(within(screen.getByRole('dialog')).getByText(/Goes back to Stock out 3 minutes/)).toBeVisible();
     expect(within(screen.getByRole('dialog')).getAllByText(PRINT_ACTUAL_SIZE_INSTRUCTION)).toHaveLength(1);
     assertNoOperatorInVisibleCopy();
   });
@@ -290,9 +295,7 @@ describe('issue #456 kit copy (table B)', () => {
     fireEvent.click(within(scannersSection).getByRole('button', { name: 'Connect a scanner' }));
     const pairingDialog = await screen.findByRole('dialog', { name: 'Connect a scanner' });
     await waitFor(() => {
-      const screenOnly = pairingDialog.querySelector('.pairing-screen-only');
-      expect(screenOnly).not.toBeNull();
-      expect(within(screenOnly as HTMLElement).getByText(/Scan the pairing barcode to connect/)).toBeVisible();
+      expect(onScreenText(pairingDialog, /Scan the pairing barcode to connect/)).toBeVisible();
     });
     assertNoOperatorInVisibleCopy();
     fireEvent.click(within(pairingDialog).getAllByRole('button', { name: 'Close' }).at(-1) as HTMLElement);

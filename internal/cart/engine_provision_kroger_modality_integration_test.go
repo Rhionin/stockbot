@@ -16,10 +16,10 @@ import (
 	"github.com/Rhionin/stockbot/internal/cart/appcred"
 	"github.com/Rhionin/stockbot/internal/cart/connection"
 	"github.com/Rhionin/stockbot/internal/cart/kroger"
+	"github.com/Rhionin/stockbot/internal/consumption"
 	"github.com/Rhionin/stockbot/internal/inventory"
 	"github.com/Rhionin/stockbot/internal/product"
 	"github.com/Rhionin/stockbot/internal/shopping"
-	"github.com/Rhionin/stockbot/internal/suggestion"
 	"github.com/Rhionin/stockbot/internal/tenant"
 	"github.com/stretchr/testify/require"
 	_ "modernc.org/sqlite"
@@ -237,7 +237,7 @@ func newKrogerProvisionEnv(t *testing.T) *krogerProvisionEnv {
 	engine := cart.NewEngine(registry, ledger, tokenBroker)
 	engine.SetShoppingList(shopping.NewStore(db))
 	engine.SetPantry(*inventory.NewPantry(db))
-	engine.SetConsumptionLog(*suggestion.NewConsumptionLog(db))
+	engine.SetConsumptionLog(*consumption.NewLog(db))
 	engine.SetCatalog(*product.NewCatalog(db))
 
 	return &krogerProvisionEnv{

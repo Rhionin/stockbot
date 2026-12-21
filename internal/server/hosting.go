@@ -1,6 +1,7 @@
 package server
 
 import (
+	"github.com/Rhionin/stockbot/internal/sentryproxy"
 	"net"
 	"net/http"
 	"strings"
@@ -138,7 +139,7 @@ func withFlyEdge(next http.Handler) http.Handler {
 // frozen: the deploy hook, and the two browser reports that never touch it.
 func readOnlyExempt(path string) bool {
 	switch path {
-	case "/api/deploy-hook", "/api/telemetry/client", sentryTunnelPath:
+	case "/api/deploy-hook", "/api/telemetry/client", sentryproxy.TunnelPath:
 		return true
 	}
 	return false

@@ -214,11 +214,7 @@ func TestUndoBackfillKeepsALaterUnit(t *testing.T) {
 	if err := json.Unmarshal(body, &committed); err != nil || committed.Backfill.StockInMoveID == "" {
 		t.Fatalf("backfill = %s (%v)", body, err)
 	}
-	var shelved int
-	if err := env.DB.QueryRow(`SELECT shelved FROM items WHERE id = 'item-later'`).Scan(&shelved); err != nil {
-		t.Fatal(err)
-	}
-	if shelved != 0 {
+	if !onInventory(t, handler, "item-later") {
 		t.Fatal("backfill left the item shelved")
 	}
 
@@ -226,10 +222,7 @@ func TestUndoBackfillKeepsALaterUnit(t *testing.T) {
 	exchangeJSON(t, handler, http.MethodPost, "/api/scans/scan-later-in/commit", "", http.StatusOK)
 	exchangeJSON(t, handler, http.MethodDelete, "/api/moves/"+committed.Backfill.StockInMoveID, "", http.StatusOK)
 
-	if err := env.DB.QueryRow(`SELECT shelved FROM items WHERE id = 'item-later'`).Scan(&shelved); err != nil {
-		t.Fatal(err)
-	}
-	if shelved != 0 {
+	if !onInventory(t, handler, "item-later") {
 		t.Fatal("undo shelved an item that still has a unit")
 	}
 	inventory := exchangeJSON(t, handler, http.MethodGet, "/api/inventory", "", http.StatusOK)
@@ -341,11 +334,7 @@ func TestBackfillRejectsUnlinkedAndUnitsOnHand(t *testing.T) {
 		seedScanAt(env, "scan-wiped", "prod-wiped", scan.StockOut, 1, at)
 		plain := exchangeJSON(t, handler, http.MethodPost, "/api/scans/scan-wiped/commit", "", http.StatusConflict)
 		assertCode(t, plain, "none_on_hand", "Nothing on hand to take out.")
-		var shelved int
-		if err := env.DB.QueryRow(`SELECT shelved FROM items WHERE id = 'item-wiped'`).Scan(&shelved); err != nil {
-			t.Fatal(err)
-		}
-		if shelved != 1 {
+		if onInventory(t, handler, "item-wiped") {
 			t.Fatal("stock-out unshelved the item")
 		}
 
@@ -364,10 +353,7 @@ func TestBackfillRejectsUnlinkedAndUnitsOnHand(t *testing.T) {
 		if got.Removed != 1 || got.ItemID != "item-wiped" || got.Backfill.StockInMoveID == "" || got.Backfill.StockOutMoveID == "" {
 			t.Fatalf("backfill = %+v", got)
 		}
-		if err := env.DB.QueryRow(`SELECT shelved FROM items WHERE id = 'item-wiped'`).Scan(&shelved); err != nil {
-			t.Fatal(err)
-		}
-		if shelved != 0 {
+		if !onInventory(t, handler, "item-wiped") {
 			t.Fatal("backfill left the item hidden")
 		}
 		view := productHistory(env, handler, "item-wiped")
@@ -401,10 +387,7 @@ func TestBackfillRejectsUnlinkedAndUnitsOnHand(t *testing.T) {
 		if n := mustCount(t, env.DB, `SELECT COUNT(*) FROM stock_moves WHERE item_id = 'item-wiped'`); n != 0 {
 			t.Fatalf("moves left = %d", n)
 		}
-		if err := env.DB.QueryRow(`SELECT shelved FROM items WHERE id = 'item-wiped'`).Scan(&shelved); err != nil {
-			t.Fatal(err)
-		}
-		if shelved != 1 {
+		if onInventory(t, handler, "item-wiped") {
 			t.Fatal("undo left the wiped item visible")
 		}
 		hidden := exchangeJSON(t, handler, http.MethodGet, "/api/inventory", "", http.StatusOK)
@@ -426,11 +409,7 @@ func TestBackfillRejectsUnlinkedAndUnitsOnHand(t *testing.T) {
 		}
 		seedScanAt(env, "scan-left", "prod-left", scan.StockOut, 1, at)
 		exchangeJSON(t, handler, http.MethodPost, "/api/scans/scan-left/commit", `{"backfill":true}`, http.StatusOK)
-		var shelved int
-		if err := env.DB.QueryRow(`SELECT shelved FROM items WHERE id = 'item-left'`).Scan(&shelved); err != nil {
-			t.Fatal(err)
-		}
-		if shelved != 0 {
+		if !onInventory(t, handler, "item-left") {
 			t.Fatal("backfill left the leftovers hidden")
 		}
 		if n := mustCount(t, env.DB, `SELECT COUNT(*) FROM item_instances WHERE item_id = 'item-left' AND removed_at IS NULL`); n != 2 {
@@ -473,11 +452,13 @@ func TestStockOutCreateAndLinkWritesNoStockEvents(t *testing.T) {
 	if scanBody.Status != "pending" || scanBody.ProductID != product.ID || scanBody.OnHand != 0 {
 		t.Fatalf("link = %+v", scanBody)
 	}
+	// not exposed by any endpoint: the id of an item that has no stock yet
 	var itemID string
 	if err := env.DB.QueryRow(`SELECT id FROM items WHERE product_id = ?`, product.ID).Scan(&itemID); err != nil {
 		t.Fatalf("item: %v", err)
 	}
 	assertNoStockEvents(t, env.DB, itemID, product.ID)
+	// not exposed by any endpoint: barcode override rows
 	var override string
 	if err := env.DB.QueryRow(`
 		SELECT product_id FROM barcodes WHERE barcode = '011110000000' AND source = 'user_override' AND household_id = ?`,
@@ -548,6 +529,7 @@ func TestStockOutCreateAndLinkWritesNoStockEvents(t *testing.T) {
 		if got.Status != "pending" || got.OnHand != 0 || got.UnitCount != 3 {
 			t.Fatalf("flagged stock-out link = %+v", got)
 		}
+		// not exposed by any endpoint: barcode override owner
 		var overrideUser string
 		if err := env.DB.QueryRow(`
 			SELECT user_id FROM barcodes
@@ -776,6 +758,7 @@ func TestBackfillIsHouseholdScoped(t *testing.T) {
 	if n := mustCount(t, env.DB, `SELECT COUNT(*) FROM stock_moves WHERE item_id = 'item-user-2'`); n != 0 {
 		t.Fatalf("user-2 moves = %d", n)
 	}
+	// not exposed by any endpoint: barcode override rows
 	var linked string
 	if err := env.DB.QueryRow(`
 		SELECT product_id FROM barcodes WHERE barcode = 'user-2-code' AND user_id = 'user-2'`).Scan(&linked); err != nil {
@@ -906,4 +889,24 @@ func paceOf(t *testing.T, handler http.Handler, itemID string) paceSnapshot {
 		t.Fatal(err)
 	}
 	return view.Pace
+}
+
+// onInventory reports whether the item is listed by GET /api/inventory; a shelved item is not.
+func onInventory(t *testing.T, handler http.Handler, itemID string) bool {
+	t.Helper()
+	body := exchangeJSON(t, handler, http.MethodGet, "/api/inventory", "", http.StatusOK)
+	var rows []struct {
+		Item struct {
+			ID string `json:"id"`
+		} `json:"item"`
+	}
+	if err := json.Unmarshal(body, &rows); err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range rows {
+		if row.Item.ID == itemID {
+			return true
+		}
+	}
+	return false
 }

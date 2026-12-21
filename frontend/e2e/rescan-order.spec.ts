@@ -2,7 +2,7 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 import { createKnownProduct, resetToStockIn, scanBarcode } from './helpers'
 
 const articleLabels = (page: Page) =>
-  page.locator('.scan-page-queue article').evaluateAll((nodes) =>
+  page.getByLabel('Scan queue entries', { exact: true }).locator('article').evaluateAll((nodes) =>
     nodes.map((node) => node.getAttribute('aria-label')))
 
 // Other specs in this run share the database, so older cards may sit below.

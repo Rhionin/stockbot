@@ -3,6 +3,7 @@ package server
 import (
 	"bytes"
 	"context"
+	stdjson "encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -11,6 +12,7 @@ import (
 	"regexp"
 	"strconv"
 
+	"github.com/Rhionin/stockbot/internal/auth"
 	"github.com/Rhionin/stockbot/internal/clientmsg"
 	"github.com/go-json-experiment/json"
 )
@@ -37,6 +39,11 @@ type Created struct {
 // SeeOther redirects the browser. Location must not carry a credential.
 type SeeOther struct {
 	Location string
+}
+
+// NoStoreJSON is a 200 response the browser must not cache.
+type NoStoreJSON struct {
+	Value any
 }
 
 // NoContent is a 204 response with an empty body.
@@ -67,27 +74,50 @@ type handlerFunc[TBody, TPathParams, TResp any] func(req Request[TBody, TPathPar
 // Errors are converted to HTTP status codes via httpStatusFromError.
 // The pattern is extracted from r.Pattern at runtime (Go 1.22+).
 func HandleJSON[TBody, TPathParams, TResp any](fn handlerFunc[TBody, TPathParams, TResp]) http.HandlerFunc {
+	return handleJSON(fn, bodyStandard)
+}
+
+// bodyMode picks how a wrapped route treats its request body.
+type bodyMode int
+
+const (
+	// bodyStandard reads an optional body and answers a bad one with
+	// "invalid request body".
+	bodyStandard bodyMode = iota
+	// bodyAccounts is the accounts API's contract: the body must be one valid
+	// JSON value within the size limit, and any failure is the plain
+	// validation sentence.
+	bodyAccounts
+	// bodyAccountsOptional is bodyAccounts, except an empty body is allowed.
+	bodyAccountsOptional
+	// bodyIgnored never reads the body.
+	bodyIgnored
+)
+
+func handleJSON[TBody, TPathParams, TResp any](fn handlerFunc[TBody, TPathParams, TResp], mode bodyMode) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var body TBody
 
-		if r.ContentLength > maxJSONBodyBytes {
-			writeError(w, r, http.StatusBadRequest, codePayloadTooLarge, "request body is too large")
-			return
-		}
-		r.Body = http.MaxBytesReader(w, r.Body, maxJSONBodyBytes)
-		raw, err := io.ReadAll(r.Body)
-		if err != nil {
-			var tooLarge *http.MaxBytesError
-			if errors.As(err, &tooLarge) {
-				writeError(w, r, http.StatusBadRequest, codePayloadTooLarge, "request body is too large")
+		switch mode {
+		case bodyIgnored:
+		case bodyAccountsOptional:
+			r.Body = http.MaxBytesReader(w, r.Body, maxJSONBodyBytes)
+			raw, err := io.ReadAll(r.Body)
+			if err == nil && len(raw) > 0 {
+				err = stdjson.Unmarshal(raw, &body)
+			}
+			if err != nil {
+				writeAccounts(w, r, &auth.Error{Code: auth.CodeValidation, Message: auth.SentenceValidation})
 				return
 			}
-			writeError(w, r, http.StatusBadRequest, codeValidation, fmt.Sprintf("invalid request body: %v", err))
-			return
-		}
-		if len(raw) > 0 {
-			if err := json.Unmarshal(raw, &body); err != nil {
-				writeError(w, r, http.StatusBadRequest, codeValidation, fmt.Sprintf("invalid request body: %v", err))
+		case bodyAccounts:
+			r.Body = http.MaxBytesReader(w, r.Body, maxJSONBodyBytes)
+			if err := stdjson.NewDecoder(r.Body).Decode(&body); err != nil {
+				writeAccounts(w, r, &auth.Error{Code: auth.CodeValidation, Message: auth.SentenceValidation})
+				return
+			}
+		default:
+			if !readStandardBody(w, r, &body) {
 				return
 			}
 		}
@@ -111,29 +141,66 @@ func HandleJSON[TBody, TPathParams, TResp any](fn handlerFunc[TBody, TPathParams
 			writeStatusError(r, w, httpStatusFromError(err), err)
 			return
 		}
-
-		if redir, ok := any(resp).(SeeOther); ok {
-			http.Redirect(w, r, redir.Location, http.StatusSeeOther)
-			return
-		}
-		if _, ok := any(resp).(NoContent); ok {
-			w.WriteHeader(http.StatusNoContent)
-			return
-		}
-
-		status := http.StatusOK
-		var respData any = resp
-
-		if created, ok := any(resp).(Created); ok {
-			status = http.StatusCreated
-			respData = created.Value
-		}
-
-		if ns, ok := respData.(interface{ NoStore() bool }); ok && ns.NoStore() {
-			w.Header().Set("Cache-Control", "no-store")
-		}
-		writeJSON(w, status, respData)
+		writeResponse(w, r, any(resp))
 	}
+}
+
+func readStandardBody(w http.ResponseWriter, r *http.Request, body any) bool {
+	if r.ContentLength > maxJSONBodyBytes {
+		writeError(w, r, http.StatusBadRequest, codePayloadTooLarge, "request body is too large")
+		return false
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, maxJSONBodyBytes)
+	raw, err := io.ReadAll(r.Body)
+	if err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			writeError(w, r, http.StatusBadRequest, codePayloadTooLarge, "request body is too large")
+			return false
+		}
+		writeError(w, r, http.StatusBadRequest, codeValidation, fmt.Sprintf("invalid request body: %v", err))
+		return false
+	}
+	if len(raw) > 0 {
+		if err := json.Unmarshal(raw, body); err != nil {
+			writeError(w, r, http.StatusBadRequest, codeValidation, fmt.Sprintf("invalid request body: %v", err))
+			return false
+		}
+	}
+	return true
+}
+
+func writeResponse(w http.ResponseWriter, r *http.Request, resp any) {
+	if self, ok := resp.(respondFunc); ok {
+		self(w, r)
+		return
+	}
+	if redir, ok := resp.(SeeOther); ok {
+		http.Redirect(w, r, redir.Location, http.StatusSeeOther)
+		return
+	}
+	if _, ok := resp.(NoContent); ok {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+
+	status := http.StatusOK
+	respData := resp
+
+	if ns, ok := resp.(NoStoreJSON); ok {
+		w.Header().Set("Cache-Control", "no-store")
+		respData = ns.Value
+	}
+
+	if created, ok := resp.(Created); ok {
+		status = http.StatusCreated
+		respData = created.Value
+	}
+
+	if ns, ok := respData.(interface{ NoStore() bool }); ok && ns.NoStore() {
+		w.Header().Set("Cache-Control", "no-store")
+	}
+	writeJSON(w, status, respData)
 }
 
 // parsePathParams extracts path parameters from the request using the pattern.
@@ -183,12 +250,6 @@ func writeJSON(w http.ResponseWriter, status int, data interface{}) {
 // writeError writes a JSON error response with a fixed sentence and code.
 func writeError(w http.ResponseWriter, r *http.Request, status int, code, message string) {
 	writeStatusError(r, w, status, &HTTPError{Code: status, Message: message, ErrorCode: code})
-}
-
-// writeExemptError writes a JSON error with no code. The browser tunnel is
-// the only caller. A code on that body is a contract change.
-func writeExemptError(w http.ResponseWriter, status int, message string) {
-	writeJSON(w, status, errorPayload{Error: message})
 }
 
 // writeStatusError is the one writer for app error responses. r must not be

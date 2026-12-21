@@ -12,6 +12,7 @@ import (
 	"github.com/Rhionin/stockbot/internal/auth"
 	"github.com/Rhionin/stockbot/internal/clientmsg"
 	"github.com/Rhionin/stockbot/internal/product"
+	"github.com/Rhionin/stockbot/internal/sentryproxy"
 	"github.com/getsentry/sentry-go"
 )
 
@@ -99,12 +100,10 @@ func TestSentrySharedBusySentinel(t *testing.T) {
 
 func useUnsampledSentry(t *testing.T) *recordTransport {
 	t.Helper()
-	previous := sentryTracesSampleRate
-	sentryTracesSampleRate = 0
-	t.Cleanup(func() { sentryTracesSampleRate = previous })
+	t.Cleanup(sentryproxy.UseTracesSampleRate(0))
 	transport := &recordTransport{}
 	useSentryTransport(t, transport)
-	if err := InitSentry(SentrySettings{DSN: fakeSentryDSN}); err != nil {
+	if err := sentryproxy.Init(sentryproxy.Settings{DSN: fakeSentryDSN}); err != nil {
 		t.Fatal(err)
 	}
 	return transport
@@ -135,7 +134,7 @@ func assertSentrySteps(t *testing.T, event *sentry.Event, want ...string) []*sen
 	var steps []*sentry.Breadcrumb
 	var got []string
 	for _, crumb := range event.Breadcrumbs {
-		if crumb.Category == operationBreadcrumb {
+		if crumb.Category == sentryproxy.OperationBreadcrumb {
 			steps = append(steps, crumb)
 			got = append(got, fmt.Sprintf("%s=%s", crumb.Data["operation"], crumb.Data["result"]))
 			if duration, ok := crumb.Data["duration_ms"].(int64); !ok || duration < 0 {
@@ -147,32 +146,4 @@ func assertSentrySteps(t *testing.T, event *sentry.Event, want ...string) []*sen
 		t.Fatalf("operation breadcrumbs = %v, want %v", got, want)
 	}
 	return steps
-}
-
-func TestScrubSentryRejectsBogusOperationMetadata(t *testing.T) {
-	const marker = "household metadata"
-	event := scrubSentryEvent(&sentry.Event{
-		Tags: map[string]string{"error_category": marker, "error_operation": marker},
-		Breadcrumbs: []*sentry.Breadcrumb{
-			{Category: operationBreadcrumb, Data: map[string]any{"operation": marker, "result": "ok"}},
-			{Category: operationBreadcrumb, Data: map[string]any{"operation": "group.suggestions.seed", "result": marker}},
-			{Category: operationBreadcrumb, Type: marker, Message: marker, Data: map[string]any{
-				"operation": "product.refresh.upstream", "result": "error", "duration_ms": marker,
-				"upstream_status": 600, "body": marker,
-			}},
-			{Category: operationBreadcrumb, Data: map[string]any{
-				"operation": "product.refresh.upstream", "result": "error", "duration_ms": int64(-1),
-				"upstream_status": marker,
-			}},
-		},
-	})
-	if len(event.Tags) != 0 || len(event.Breadcrumbs) != 2 {
-		t.Fatalf("scrubbed tags = %v, breadcrumbs = %v", event.Tags, event.Breadcrumbs)
-	}
-	for _, crumb := range event.Breadcrumbs {
-		if len(crumb.Data) != 2 || crumb.Data["operation"] != "product.refresh.upstream" || crumb.Data["result"] != "error" ||
-			crumb.Message != "" || crumb.Type != "" {
-			t.Errorf("scrubbed breadcrumb = %#v", crumb)
-		}
-	}
 }

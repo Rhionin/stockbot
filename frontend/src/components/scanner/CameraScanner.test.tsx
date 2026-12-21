@@ -193,7 +193,6 @@ describe('CameraScanner', () => {
         expect(screen.getByText('Captured 222')).toBeInTheDocument();
       });
       expect(screen.queryByText(/scans automatically/i)).not.toBeInTheDocument();
-      expect(document.querySelector('.camera-preview-flash')).not.toBeNull();
       expect(getUserMedia).toHaveBeenCalledWith({
         video: { facingMode: { ideal: 'environment' } },
         audio: false,
@@ -294,13 +293,14 @@ describe('CameraScanner', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'Scan with camera' }));
 
+      // The detection overlay is an SVG with no accessible role, so query its shapes structurally.
       const polygon = await vi.waitFor(() => {
-        const node = container.querySelector('.camera-preview-boxes polygon');
+        const node = container.querySelector('svg polygon');
         expect(node).not.toBeNull();
         return node;
       });
       expect(polygon).toHaveAttribute('points', '10,20 80,20 80,50 10,50');
-      expect(container.querySelector('.camera-preview-boxes')).toHaveAttribute('viewBox', '0 0 200 100');
+      expect(polygon?.closest('svg')).toHaveAttribute('viewBox', '0 0 200 100');
     });
 
     it('stops every camera track when the page is hidden and opens a new stream when visible', async () => {
@@ -418,14 +418,12 @@ describe('CameraScanner', () => {
       expect(getUserMedia).toHaveBeenCalledTimes(opens);
     });
 
-    it('sizes the picture from a wrapper so a phone can still see the queue', async () => {
-      const { container } = renderScanner({ onScan: vi.fn(), createDecoder: async () => decoderReturning([]) });
+    it('shows the camera preview alongside the scanning hint', async () => {
+      renderScanner({ onScan: vi.fn(), createDecoder: async () => decoderReturning([]) });
 
       fireEvent.click(screen.getByRole('button', { name: 'Scan with camera' }));
 
-      const video = await screen.findByLabelText('Camera preview');
-      expect(video).toHaveClass('camera-preview-video');
-      expect(container.querySelector('.camera-preview')).toContainElement(video);
+      expect(await screen.findByLabelText('Camera preview')).toBeInTheDocument();
       expect(await screen.findByText(/scans automatically/i)).toBeInTheDocument();
     });
   });

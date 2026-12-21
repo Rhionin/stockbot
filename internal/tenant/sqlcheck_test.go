@@ -290,3 +290,95 @@ func moduleRoot(t *testing.T) string {
 		dir = parent
 	}
 }
+
+func writeFixture(t *testing.T, root, rel, body string) {
+	t.Helper()
+	path := filepath.Join(root, rel)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+const ownedWriteSQL = "package p\nconst q = `UPDATE provider_connections SET state = 'x' WHERE household_id = ?`\n"
+
+func TestTableOwnershipRejectsWriteOutsideOwner(t *testing.T) {
+	root := t.TempDir()
+	writeFixture(t, root, "internal/server/rogue.go", ownedWriteSQL)
+	problems, err := ScanRepo(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(problems) != 1 || !strings.Contains(problems[0], "provider_connections") || !strings.Contains(problems[0], "internal/cart/connection") {
+		t.Fatalf("problems = %v", problems)
+	}
+}
+
+func TestTableOwnershipAllowsOwnerReadsAndExceptions(t *testing.T) {
+	root := t.TempDir()
+	writeFixture(t, root, "internal/cart/connection/own.go", ownedWriteSQL)
+	writeFixture(t, root, "internal/server/read.go", "package p\nconst q = `SELECT state FROM provider_connections WHERE household_id = ?`\n")
+	writeFixture(t, root, "internal/app/kroger_cutover.go", ownedWriteSQL)
+	writeFixture(t, root, "internal/app/kroger_legacy_connection_cleanup.go", "package p\nconst q = `DELETE FROM provider_connections WHERE household_id = ?`\n")
+	problems, err := ScanRepo(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(problems) != 0 {
+		t.Fatalf("problems = %v", problems)
+	}
+}
+
+func TestTableOwnershipHouseholdSettings(t *testing.T) {
+	root := t.TempDir()
+	writeFixture(t, root, "internal/rogue/write.go", "package p\nconst q = `INSERT INTO household_settings (household_id, key, value) VALUES (?, ?, ?)`\n")
+	writeFixture(t, root, "internal/rogue/delete.go", "package p\nconst q = `DELETE FROM household_settings WHERE household_id = ? AND key = ?`\n")
+	writeFixture(t, root, "internal/rogue/read.go", "package p\nconst q = `SELECT value FROM household_settings WHERE household_id = ? AND key = ?`\n")
+	writeFixture(t, root, "internal/householdsettings/own.go", "package p\nconst q = `DELETE FROM household_settings WHERE household_id = ? AND key = ?`\n")
+	writeFixture(t, root, "internal/app/replan_032.go", "package p\nconst q = `INSERT INTO household_settings (household_id, key, value) VALUES (?, ?, ?)`\n")
+	problems, err := ScanRepo(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(problems) != 2 {
+		t.Fatalf("problems = %v", problems)
+	}
+	for _, p := range problems {
+		if !strings.Contains(p, "internal/rogue/write.go") && !strings.Contains(p, "internal/rogue/delete.go") {
+			t.Fatalf("unexpected problem %q", p)
+		}
+		if !strings.Contains(p, "internal/householdsettings") {
+			t.Fatalf("problem does not name the owner: %q", p)
+		}
+	}
+}
+
+func TestTableOwnershipItems(t *testing.T) {
+	root := t.TempDir()
+	writeFixture(t, root, "internal/rogue/write.go", "package p\nconst q = `UPDATE items SET shelved = 1 WHERE household_id = ?`\n")
+	writeFixture(t, root, "internal/rogue/read.go", "package p\nconst q = `SELECT id FROM items WHERE household_id = ?`\n")
+	writeFixture(t, root, "internal/inventory/own.go", "package p\nconst q = `DELETE FROM items WHERE household_id = ? AND id = ?`\n")
+	problems, err := ScanRepo(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(problems) != 1 || !strings.Contains(problems[0], "internal/rogue/write.go") || !strings.Contains(problems[0], "internal/inventory") {
+		t.Fatalf("problems = %v", problems)
+	}
+}
+
+func TestTableOwnershipConsumptionEvents(t *testing.T) {
+	root := t.TempDir()
+	writeFixture(t, root, "internal/rogue/write.go", "package p\nconst q = `DELETE FROM consumption_events WHERE household_id = ?`\n")
+	writeFixture(t, root, "internal/rogue/read.go", "package p\nconst q = `SELECT consumed_at FROM consumption_events WHERE household_id = ?`\n")
+	writeFixture(t, root, "internal/consumption/own.go", "package p\nconst q = `DELETE FROM consumption_events WHERE household_id = ?`\n")
+	problems, err := ScanRepo(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(problems) != 1 || !strings.Contains(problems[0], "internal/rogue/write.go") || !strings.Contains(problems[0], "internal/consumption") {
+		t.Fatalf("problems = %v", problems)
+	}
+}

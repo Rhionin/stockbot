@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"github.com/Rhionin/stockbot/internal/sentryproxy"
 	"log"
 	"net/http"
 	"os"
@@ -244,8 +245,8 @@ func start(stop <-chan struct{}) error {
 		log.Println("product contribution: not signed in; opted-in products stay in this pantry")
 	}
 
-	sentrySettings := server.LoadSentrySettings(cfg.Getenv)
-	if err := server.InitSentry(sentrySettings); err != nil || sentrySettings.DSN == "" {
+	sentrySettings := sentryproxy.LoadSettings(cfg.Getenv)
+	if err := sentryproxy.Init(sentrySettings); err != nil || sentrySettings.DSN == "" {
 		log.Print("sentry: error reporting is off")
 	} else {
 		log.Print("sentry: error reporting is on")
@@ -258,7 +259,7 @@ func start(stop <-chan struct{}) error {
 		server.WithHosting(hosting),
 		server.WithBroadcaster(broadcaster),
 		server.WithSentryTunnel(sentrySettings.TunnelConfig()),
-		server.WithSentryBrowser(sentrySettings.BrowserConfig()),
+		server.WithSentryBrowser(server.BrowserConfigFor(sentrySettings)),
 		server.WithStreamShutdown(streams),
 		server.WithScannerConfig(server.ScannerConfig{
 			StockInBarcode:  cfg.StockInBarcode,
@@ -321,7 +322,7 @@ func start(stop <-chan struct{}) error {
 		go listener.Run(context.Background())
 	}
 
-	if err := runHTTPServers(listeners.servers, listeners.serveErr, stop, server.FlushSentry); err != nil {
+	if err := runHTTPServers(listeners.servers, listeners.serveErr, stop, sentryproxy.Flush); err != nil {
 		return fmt.Errorf("listen: %w", err)
 	}
 	return nil

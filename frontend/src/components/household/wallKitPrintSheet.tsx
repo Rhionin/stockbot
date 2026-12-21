@@ -24,7 +24,7 @@ export function SetupWallCardPanels({
         </p>
         <h2 className="kit-wall-panel-title">Taking things off the shelf</h2>
         <PrintableBarcode value="STOCK-OUT" moduleMm={moduleMm} heightMm={heightMm} />
-        <p className="kit-wall-panel-copy">{wallBarcodeStockOutCopy(settings)}</p>
+        <p className="kit-wall-panel-copy" data-testid="wall-panel-copy">{wallBarcodeStockOutCopy(settings)}</p>
       </section>
       <section className="kit-wall-panel kit-wall-panel-in">
         <p className="kit-wall-mode-word">
@@ -33,7 +33,7 @@ export function SetupWallCardPanels({
         </p>
         <h2 className="kit-wall-panel-title">Putting groceries away</h2>
         <PrintableBarcode value="STOCK-IN" moduleMm={moduleMm} heightMm={heightMm} />
-        <p className="kit-wall-panel-copy">{wallBarcodeStockInCopy(settings)}</p>
+        <p className="kit-wall-panel-copy" data-testid="wall-panel-copy">{wallBarcodeStockInCopy(settings)}</p>
       </section>
     </div>
   );

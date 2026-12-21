@@ -129,7 +129,7 @@ test.describe('shopping list row layout on a phone', () => {
     const stepperLefts: number[] = []
     for (let i = 0; i < 4; i += 1) {
       const row = await rows.nth(i).boundingBox()
-      const stepper = await rows.nth(i).locator('.amount-stepper').boundingBox()
+      const stepper = await rows.nth(i).getByRole('group', { name: /^Amount for / }).boundingBox()
       expect(row).not.toBeNull()
       expect(stepper).not.toBeNull()
       heights.push(row!.height)
@@ -137,10 +137,10 @@ test.describe('shopping list row layout on a phone', () => {
       expect(stepper!.width).toBeCloseTo(132, 0)
     }
     await page.getByRole('button', { name: /Skipped this trip/ }).click()
-    const skipped = page.locator('.shopping-not-on-list-row')
+    const skipped = page.getByTestId('shopping-not-on-list-row')
     await expect(skipped).toHaveCount(1)
     const skippedBox = await skipped.boundingBox()
-    const skippedStepper = await skipped.locator('.amount-stepper').boundingBox()
+    const skippedStepper = await skipped.getByRole('group', { name: /^Amount for / }).boundingBox()
     expect(skippedBox).not.toBeNull()
     expect(skippedStepper).not.toBeNull()
     heights.push(skippedBox!.height)
@@ -157,7 +157,7 @@ test.describe('shopping list row thumbnails', () => {
     await expect(rows).toHaveCount(4)
     await expect(page.getByText(longName)).toBeVisible()
     await page.getByRole('button', { name: /Skipped this trip/ }).click()
-    const all = page.locator('[data-ui~="shopping-row"], .shopping-not-on-list-row')
+    const all = page.locator('[data-ui~="shopping-row"]').or(page.getByTestId('shopping-not-on-list-row'))
     await expect(all).toHaveCount(5)
     const heights: number[] = []
     for (let i = 0; i < 5; i += 1) heights.push((await all.nth(i).boundingBox())!.height)

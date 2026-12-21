@@ -6,17 +6,12 @@ import (
 	"math"
 	"time"
 
+	"github.com/Rhionin/stockbot/internal/api"
 	"github.com/Rhionin/stockbot/internal/group"
 	"github.com/Rhionin/stockbot/internal/restock"
 	"github.com/Rhionin/stockbot/internal/supply"
 	"github.com/Rhionin/stockbot/internal/tenant"
 )
-
-type SupplySettingsResponse struct {
-	Months     int    `json:"months"`
-	Opening    bool   `json:"opening"`
-	WipePhrase string `json:"wipePhrase"`
-}
 
 type supplyMonthsRequest struct {
 	Months int `json:"months"`
@@ -26,11 +21,6 @@ type supplyOverrideRequest struct {
 	WindowMonths *int  `json:"windowMonths"`
 	Quantity     *int  `json:"quantity"`
 	Clear        *bool `json:"clear"`
-}
-
-type SupplyOverrideResponse struct {
-	WindowMonths *int `json:"windowMonths,omitempty"`
-	Quantity     *int `json:"quantity,omitempty"`
 }
 
 type onboardingCompleteResponse struct {
@@ -46,7 +36,7 @@ type SupplySettingsGetHandler struct {
 	Supply *supply.Service
 }
 
-func (h *SupplySettingsGetHandler) Handle(req Request[struct{}, struct{}]) (*SupplySettingsResponse, error) {
+func (h *SupplySettingsGetHandler) Handle(req Request[struct{}, struct{}]) (*api.SupplySettingsResponse, error) {
 	scope, err := requestScope(req.Context)
 	if err != nil {
 		return nil, err
@@ -63,7 +53,7 @@ type SupplySettingsPutHandler struct {
 	Supply *supply.Service
 }
 
-func (h *SupplySettingsPutHandler) Handle(req Request[supplyMonthsRequest, struct{}]) (*SupplySettingsResponse, error) {
+func (h *SupplySettingsPutHandler) Handle(req Request[supplyMonthsRequest, struct{}]) (*api.SupplySettingsResponse, error) {
 	scope, err := requestScope(req.Context)
 	if err != nil {
 		return nil, err
@@ -88,7 +78,7 @@ type SupplyOverrideGetHandler struct {
 	Groups  *group.Groups
 }
 
-func (h *SupplyOverrideGetHandler) Handle(req Request[struct{}, productIDParams]) (*SupplyOverrideResponse, error) {
+func (h *SupplyOverrideGetHandler) Handle(req Request[struct{}, productIDParams]) (*api.SupplyOverrideResponse, error) {
 	scope, err := requestScope(req.Context)
 	if err != nil {
 		return nil, err
@@ -112,7 +102,7 @@ type SupplyOverridePutHandler struct {
 	Groups  *group.Groups
 }
 
-func (h *SupplyOverridePutHandler) Handle(req Request[supplyOverrideRequest, productIDParams]) (*SupplyOverrideResponse, error) {
+func (h *SupplyOverridePutHandler) Handle(req Request[supplyOverrideRequest, productIDParams]) (*api.SupplyOverrideResponse, error) {
 	scope, err := requestScope(req.Context)
 	if err != nil {
 		return nil, err
@@ -204,16 +194,16 @@ func refuseGroupedOverride(ctx context.Context, scope tenant.Scope, groups *grou
 	return restockError(&restock.InGroupError{GroupID: groupID, GroupName: groupName})
 }
 
-func settingsResponse(settings supply.Settings) *SupplySettingsResponse {
-	return &SupplySettingsResponse{
+func settingsResponse(settings supply.Settings) *api.SupplySettingsResponse {
+	return &api.SupplySettingsResponse{
 		Months:     int(settings.Months),
 		Opening:    settings.Opening,
 		WipePhrase: settings.WipePhrase,
 	}
 }
 
-func targetAsOverride(target *restock.Target) *SupplyOverrideResponse {
-	resp := &SupplyOverrideResponse{}
+func targetAsOverride(target *restock.Target) *api.SupplyOverrideResponse {
+	resp := &api.SupplyOverrideResponse{}
 	if target == nil || target.Value <= 0 {
 		return resp
 	}

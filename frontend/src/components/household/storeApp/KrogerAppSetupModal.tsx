@@ -524,7 +524,7 @@ export function KrogerAppSetupModal({
             {krogerAppCopy.stepsDisclosure}
           </Button>
           <Collapse expanded={stepsOpen}>
-            <div className="store-app-step-nav">
+            <div className="store-app-step-nav" data-testid="store-app-step-nav">
               {Array.from({ length: TOTAL_STEPS }, (_, i) => i + 1).map((n) => {
                 const allowed = n <= step || done.includes(n);
                 return (

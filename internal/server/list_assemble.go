@@ -7,6 +7,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/Rhionin/stockbot/internal/api"
 	"github.com/Rhionin/stockbot/internal/attention"
 	"github.com/Rhionin/stockbot/internal/auth"
 	"github.com/Rhionin/stockbot/internal/cart"
@@ -43,15 +44,15 @@ type listAssembler struct {
 }
 
 type assembledList struct {
-	Items           []ShoppingListEntryResponse
-	StatusItems     []ShoppingListStatusEntryResponse
-	OffList         []OffListRowResponse
-	Stores          []ShoppingListStoreInfo
-	AttentionGroups []AttentionGroupResponse
-	StoreDisabled   *StoreDisabledResponse
+	Items           []api.ShoppingListEntryResponse
+	StatusItems     []api.ShoppingListStatusEntryResponse
+	OffList         []api.OffListRowResponse
+	Stores          []api.ShoppingListStoreInfo
+	AttentionGroups []api.AttentionGroupResponse
+	StoreDisabled   *api.StoreDisabledResponse
 	LastTripEndedAt *string
 	LastTripEndedBy *string
-	Cart            map[string]CartStateResponse
+	Cart            map[string]api.CartStateResponse
 	Cursor          string
 	ListStale       bool
 }
@@ -174,7 +175,7 @@ func (a *listAssembler) assembleShoppingListReplan(req Request[struct{}, struct{
 		entryByKey := planViewEntryIDs(planViews, provision.Rows)
 		switchOn := providerID == "kroger" && a.ProviderEnv.Disabled
 		if switchOn {
-			out.StoreDisabled = &StoreDisabledResponse{ProviderID: providerID}
+			out.StoreDisabled = &api.StoreDisabledResponse{ProviderID: providerID}
 		}
 		gate := providerGate(req.Context, scope, a.Registry, a.Credentials)
 		connBlock := ""
@@ -220,7 +221,7 @@ func (a *listAssembler) assembleShoppingListReplan(req Request[struct{}, struct{
 			off[i].NeedsAttention = wireNeedsAttention(perLine[key])
 		}
 		out.Stores = listStoreInfos(lineCtx)
-		out.Cart = map[string]CartStateResponse{}
+		out.Cart = map[string]api.CartStateResponse{}
 		if providerID != "" {
 			cs, err := a.cartState(req.Context, scope, providerID, ledger, now)
 			if err != nil {
@@ -239,7 +240,7 @@ func (a *listAssembler) assembleShoppingListReplan(req Request[struct{}, struct{
 
 func presentShoppingListReplan(req Request[struct{}, struct{}], scope tenant.Scope, provision shoppingProvision, ledgerStore *cart.Ledger, registry *cart.Registry, adjustments interface {
 	GetAdjustment(ctx context.Context, scope tenant.Scope, entryID, providerID string) (*shopping.Adjustment, error)
-}, lineCtx *store.LineStoreContext, credentials *appcred.Vault, planViews map[string]supply.LinePlanView, changes map[string]shopping.LineChange, touched map[string]listmodel.Edit, ledger map[string]cart.LedgerEntry, statusMode bool) ([]ShoppingListEntryResponse, error) {
+}, lineCtx *store.LineStoreContext, credentials *appcred.Vault, planViews map[string]supply.LinePlanView, changes map[string]shopping.LineChange, touched map[string]listmodel.Edit, ledger map[string]cart.LedgerEntry, statusMode bool) ([]api.ShoppingListEntryResponse, error) {
 	base, err := presentShoppingList(req, scope, provision, ledgerStore, registry, adjustments, lineCtx, credentials)
 	if err != nil {
 		return nil, err
@@ -270,7 +271,7 @@ func presentShoppingListReplan(req Request[struct{}, struct{}], scope tenant.Sco
 		base[i].CanSendToCart = lineCanSendToCart(lineCtx, row, products[row.ItemID], providerID, nil, gate)
 		if edit, ok := touched[base[i].ID]; ok {
 			base[i].Touched = true
-			base[i].Edited = &ListEditResponse{ActorUserID: edit.Actor, ActorDisplayName: edit.Name, At: edit.At}
+			base[i].Edited = &api.ListEditResponse{ActorUserID: edit.Actor, ActorDisplayName: edit.Name, At: edit.At}
 		}
 		if pv, ok := planViews[key]; ok {
 			base[i].PlanBasis = wirePlanBasis(pv)
@@ -289,7 +290,7 @@ func presentShoppingListReplan(req Request[struct{}, struct{}], scope tenant.Sco
 	return base, nil
 }
 
-func listEntryLineDisplayName(entry ShoppingListEntryResponse, inv inventory.Item) string {
+func listEntryLineDisplayName(entry api.ShoppingListEntryResponse, inv inventory.Item) string {
 	if entry.Group != nil && entry.Group.Name != "" {
 		return entry.Group.Name
 	}
@@ -306,10 +307,10 @@ func listEntryLineDisplayName(entry ShoppingListEntryResponse, inv inventory.Ite
 	return ""
 }
 
-func wirePlanBasis(pv supply.LinePlanView) *ShoppingListPlanBasis {
-	return &ShoppingListPlanBasis{
+func wirePlanBasis(pv supply.LinePlanView) *api.ShoppingListPlanBasis {
+	return &api.ShoppingListPlanBasis{
 		OnHand: pv.OnHand, OnHandAmount: pv.OnHandAmount, Unit: pv.Unit,
-		Target: ShoppingPlanTarget{
+		Target: api.ShoppingPlanTarget{
 			Kind: pv.Target.Kind, Value: pv.Target.Value, Par: pv.Target.Par,
 			Goal: pv.Target.Goal, Unit: pv.Target.Unit,
 		},
@@ -317,8 +318,8 @@ func wirePlanBasis(pv supply.LinePlanView) *ShoppingListPlanBasis {
 	}
 }
 
-func wireLineChange(ch shopping.LineChange) *ListLineChangeResponse {
-	resp := &ListLineChangeResponse{
+func wireLineChange(ch shopping.LineChange) *api.ListLineChangeResponse {
+	resp := &api.ListLineChangeResponse{
 		Effect: ch.Effect, Cause: ch.Cause,
 		FromQty: ch.FromQty, ToQty: ch.ToQty, N: ch.N,
 		ActorUserID: ch.ActorUserID, ActorDisplayName: ch.ActorDisplayName,
@@ -330,23 +331,23 @@ func wireLineChange(ch shopping.LineChange) *ListLineChangeResponse {
 	return resp
 }
 
-func wireNeedsAttention(na *attention.NeedsAttention) *NeedsAttentionResponse {
+func wireNeedsAttention(na *attention.NeedsAttention) *api.NeedsAttentionResponse {
 	if na == nil {
 		return nil
 	}
 	others := attention.FormatReasons(na.Others)
-	fix := NeedsAttentionFixResponse{
+	fix := api.NeedsAttentionFixResponse{
 		Code: na.Fix.Code, Allowed: na.Fix.Allowed, Who: nil,
-		Target: NeedsAttentionFixTarget{
+		Target: api.NeedsAttentionFixTarget{
 			EntryID: na.Fix.Target.EntryID, ItemID: na.Fix.Target.ItemID,
 			GroupID: na.Fix.Target.GroupID, ProductID: na.Fix.Target.ProductID,
 			ProviderID: na.Fix.Target.ProviderID,
 		},
 	}
 	if na.Fix.Who != nil {
-		fix.Who = &NeedsAttentionWho{Role: na.Fix.Who.Role}
+		fix.Who = &api.NeedsAttentionWho{Role: na.Fix.Who.Role}
 	}
-	return &NeedsAttentionResponse{
+	return &api.NeedsAttentionResponse{
 		Reason: string(na.Reason), Detail: na.Detail, Others: others, Stuck: na.Stuck, Fix: fix,
 	}
 }
@@ -422,8 +423,8 @@ func planViewEntryIDs(planViews map[string]supply.LinePlanView, rows []shopping.
 	return out
 }
 
-func wireStatusItems(items []ShoppingListEntryResponse, perLine map[string]*attention.NeedsAttention, planViews map[string]supply.LinePlanView, productNames, groupNames map[string]string) []ShoppingListStatusEntryResponse {
-	out := make([]ShoppingListStatusEntryResponse, len(items))
+func wireStatusItems(items []api.ShoppingListEntryResponse, perLine map[string]*attention.NeedsAttention, planViews map[string]supply.LinePlanView, productNames, groupNames map[string]string) []api.ShoppingListStatusEntryResponse {
+	out := make([]api.ShoppingListStatusEntryResponse, len(items))
 	for i, item := range items {
 		key := item.LineKey
 		if key == "" {
@@ -440,7 +441,7 @@ func wireStatusItems(items []ShoppingListEntryResponse, perLine map[string]*atte
 		if name == "" {
 			name = shoppingListEntryLineName(item)
 		}
-		out[i] = ShoppingListStatusEntryResponse{
+		out[i] = api.ShoppingListStatusEntryResponse{
 			ShoppingListEntryResponse: item,
 			Name:                      name,
 			NeedsAttention:            wireNeedsAttention(perLine[key]),
@@ -449,7 +450,7 @@ func wireStatusItems(items []ShoppingListEntryResponse, perLine map[string]*atte
 	return out
 }
 
-func buildOffListAndGroups(planViews map[string]supply.LinePlanView, changes map[string]shopping.LineChange, provision shoppingProvision, perLine map[string]*attention.NeedsAttention, groups []attention.AttentionGroup, skipped map[string]struct{}, opening bool, lineCtx *store.LineStoreContext, ledger map[string]cart.LedgerEntry, providerID string, productNames, groupNames map[string]string) ([]OffListRowResponse, []AttentionGroupResponse) {
+func buildOffListAndGroups(planViews map[string]supply.LinePlanView, changes map[string]shopping.LineChange, provision shoppingProvision, perLine map[string]*attention.NeedsAttention, groups []attention.AttentionGroup, skipped map[string]struct{}, opening bool, lineCtx *store.LineStoreContext, ledger map[string]cart.LedgerEntry, providerID string, productNames, groupNames map[string]string) ([]api.OffListRowResponse, []api.AttentionGroupResponse) {
 	staged := map[string]struct{}{}
 	for _, row := range provision.Rows {
 		key := shopping.ItemLineKey(row.ItemID)
@@ -458,7 +459,7 @@ func buildOffListAndGroups(planViews map[string]supply.LinePlanView, changes map
 		}
 		staged[key] = struct{}{}
 	}
-	var off []OffListRowResponse
+	var off []api.OffListRowResponse
 	addOff := func(key string) {
 		if _, on := staged[key]; on {
 			return
@@ -511,9 +512,9 @@ func buildOffListAndGroups(planViews map[string]supply.LinePlanView, changes map
 		}
 	}
 	sort.Slice(off, func(i, j int) bool { return off[i].ID < off[j].ID })
-	wireGroups := make([]AttentionGroupResponse, len(groups))
+	wireGroups := make([]api.AttentionGroupResponse, len(groups))
 	for i, g := range groups {
-		wireGroups[i] = AttentionGroupResponse{
+		wireGroups[i] = api.AttentionGroupResponse{
 			Reason: string(g.Reason), Detail: g.Detail, Count: g.Count, Stuck: g.Stuck, RowKeys: g.RowKeys,
 		}
 	}
@@ -542,7 +543,7 @@ func offListReason(key string, pv supply.LinePlanView, ch shopping.LineChange, n
 	return ""
 }
 
-func countReplanShortNowStatus(items []ShoppingListStatusEntryResponse) int {
+func countReplanShortNowStatus(items []api.ShoppingListStatusEntryResponse) int {
 	seen := map[string]struct{}{}
 	n := 0
 	for _, item := range items {
@@ -562,7 +563,7 @@ func countReplanShortNowStatus(items []ShoppingListStatusEntryResponse) int {
 	return n
 }
 
-func countReplanNotOnList(off []OffListRowResponse) int {
+func countReplanNotOnList(off []api.OffListRowResponse) int {
 	n := 0
 	for _, row := range off {
 		if row.NeedsAttention != nil {
@@ -590,21 +591,21 @@ func offListDisplayName(pv supply.LinePlanView, productNames, groupNames map[str
 	return ""
 }
 
-func findOffList(rows []OffListRowResponse, id string) (OffListRowResponse, bool) {
+func findOffList(rows []api.OffListRowResponse, id string) (api.OffListRowResponse, bool) {
 	for _, r := range rows {
 		if r.ID == id {
 			return r, true
 		}
 	}
-	return OffListRowResponse{}, false
+	return api.OffListRowResponse{}, false
 }
 
-func offListRow(key, name string, pv supply.LinePlanView, ch shopping.LineChange, na *attention.NeedsAttention, offListReason string, lineCtx *store.LineStoreContext, ledger map[string]cart.LedgerEntry, providerID string) OffListRowResponse {
+func offListRow(key, name string, pv supply.LinePlanView, ch shopping.LineChange, na *attention.NeedsAttention, offListReason string, lineCtx *store.LineStoreContext, ledger map[string]cart.LedgerEntry, providerID string) api.OffListRowResponse {
 	sent := 0
 	if pv.ItemID != "" && providerID != "" {
 		sent = ledger[pv.ItemID].Requested
 	}
-	row := OffListRowResponse{
+	row := api.OffListRowResponse{
 		ID: key, Name: name, OffListReason: offListReason, Sent: sent,
 		CanSendToCart: false, NeedsAttention: wireNeedsAttention(na),
 		StoreID: effectiveStoreID(lineCtx, shopping.ShoppingListItem{ItemID: pv.ItemID}, pv.ProductID),
@@ -632,11 +633,11 @@ func offListRow(key, name string, pv supply.LinePlanView, ch shopping.LineChange
 	return row
 }
 
-func listStoreInfos(lineCtx *store.LineStoreContext) []ShoppingListStoreInfo {
+func listStoreInfos(lineCtx *store.LineStoreContext) []api.ShoppingListStoreInfo {
 	if lineCtx == nil || !lineCtx.HasStores() {
-		return []ShoppingListStoreInfo{}
+		return []api.ShoppingListStoreInfo{}
 	}
-	return []ShoppingListStoreInfo{}
+	return []api.ShoppingListStoreInfo{}
 }
 
 // connectionBlock reads the household's connection for providerID once and maps it
@@ -711,19 +712,19 @@ func readerOr(read, write *sql.DB) *sql.DB {
 }
 
 // cartState says whether the next send starts a new cart or adds to an open one.
-func (a *listAssembler) cartState(ctx context.Context, scope tenant.Scope, providerID string, ledger map[string]cart.LedgerEntry, now time.Time) (CartStateResponse, error) {
+func (a *listAssembler) cartState(ctx context.Context, scope tenant.Scope, providerID string, ledger map[string]cart.LedgerEntry, now time.Time) (api.CartStateResponse, error) {
 	state, err := cart.ReadCartState(ctx, a.reader(), scope, cart.ProviderID(providerID))
 	if err != nil {
-		return CartStateResponse{}, err
+		return api.CartStateResponse{}, err
 	}
 	if state.Stale(now, cartRestartAfter) {
-		return CartStateResponse{State: "new", RestartReason: cart.RestartStale}, nil
+		return api.CartStateResponse{State: "new", RestartReason: cart.RestartStale}, nil
 	}
 	sent := cart.LedgerSentLines(ledger)
 	if sent == 0 {
-		return CartStateResponse{State: "new", RestartReason: state.RestartReason}, nil
+		return api.CartStateResponse{State: "new", RestartReason: state.RestartReason}, nil
 	}
-	resp := CartStateResponse{State: "open", SentLines: sent}
+	resp := api.CartStateResponse{State: "open", SentLines: sent}
 	if !state.OpenSince.IsZero() {
 		resp.OpenSince = state.OpenSince.UTC().Format(time.RFC3339)
 	}

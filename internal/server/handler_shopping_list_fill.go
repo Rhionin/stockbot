@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"time"
 
+	"github.com/Rhionin/stockbot/internal/api"
 	"github.com/Rhionin/stockbot/internal/cart"
 	"github.com/Rhionin/stockbot/internal/cart/appcred"
 	"github.com/Rhionin/stockbot/internal/shopping"
@@ -30,7 +31,7 @@ type ShoppingListFillHandler struct {
 	DB          *sql.DB
 }
 
-func (h *ShoppingListFillHandler) Handle(req Request[struct{}, struct{}]) ([]ShoppingListEntryResponse, error) {
+func (h *ShoppingListFillHandler) Handle(req Request[struct{}, struct{}]) ([]api.ShoppingListEntryResponse, error) {
 	scope, err := requestScope(req.Context)
 	if err != nil {
 		return nil, InternalError(err)

@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Rhionin/stockbot/internal/api"
 	"github.com/Rhionin/stockbot/internal/auth"
 	"github.com/Rhionin/stockbot/internal/events"
 	"github.com/Rhionin/stockbot/internal/scan"
@@ -185,15 +186,11 @@ type scannerModeRequest struct {
 	DeviceID string             `json:"deviceId"`
 }
 
-type ScannerModeResponse struct {
-	Mode scan.ScanDirection `json:"mode"`
-}
-
-func (h *ScannerModeHandler) Handle(req Request[scannerModeRequest, struct{}]) (ScannerModeResponse, error) {
+func (h *ScannerModeHandler) Handle(req Request[scannerModeRequest, struct{}]) (api.ScannerModeResponse, error) {
 	switch req.Body.Mode {
 	case scan.StockIn, scan.StockOut:
 	default:
-		return ScannerModeResponse{}, BadRequest("mode must be stock_in or stock_out")
+		return api.ScannerModeResponse{}, BadRequest("mode must be stock_in or stock_out")
 	}
 	device := req.Body.DeviceID
 	if device == "" && req.RawRequest != nil {
@@ -201,22 +198,22 @@ func (h *ScannerModeHandler) Handle(req Request[scannerModeRequest, struct{}]) (
 	}
 	mode, err := h.pick(req.Context, device)
 	if err != nil {
-		return ScannerModeResponse{}, err
+		return api.ScannerModeResponse{}, err
 	}
 	mode.Set(req.Body.Mode)
-	return ScannerModeResponse{Mode: req.Body.Mode}, nil
+	return api.ScannerModeResponse{Mode: req.Body.Mode}, nil
 }
 
-func (h *ScannerModeHandler) Get(req Request[struct{}, struct{}]) (ScannerModeResponse, error) {
+func (h *ScannerModeHandler) Get(req Request[struct{}, struct{}]) (api.ScannerModeResponse, error) {
 	device := ""
 	if req.RawRequest != nil {
 		device = req.RawRequest.URL.Query().Get("deviceId")
 	}
 	mode, err := h.pick(req.Context, device)
 	if err != nil {
-		return ScannerModeResponse{}, err
+		return api.ScannerModeResponse{}, err
 	}
-	return ScannerModeResponse{Mode: mode.Get()}, nil
+	return api.ScannerModeResponse{Mode: mode.Get()}, nil
 }
 
 func (h *ScannerModeHandler) pick(ctx context.Context, device string) (*scannerMode, error) {

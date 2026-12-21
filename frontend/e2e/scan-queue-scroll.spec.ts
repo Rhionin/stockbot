@@ -11,7 +11,7 @@ const items = [
 ]
 
 const articleLabels = (page: Page) =>
-  page.locator('.scan-page-queue article').evaluateAll((nodes) =>
+  page.getByLabel('Scan queue entries', { exact: true }).locator('article').evaluateAll((nodes) =>
     nodes.map((node) => node.getAttribute('aria-label')))
 
 test('desktop scan queue scrolls to the bottom and keeps newest-first order after reload', async ({ page, request }) => {
@@ -40,7 +40,7 @@ test('desktop scan queue scrolls to the bottom and keeps newest-first order afte
   await page.reload()
   await expect.poll(() => articleLabels(page)).toEqual(newestFirst)
 
-  const queue = page.locator('.scan-page-queue')
+  const queue = page.getByLabel('Scan queue entries', { exact: true })
   const metrics = await queue.evaluate((element) => ({
     scrollHeight: element.scrollHeight,
     clientHeight: element.clientHeight,
@@ -103,11 +103,11 @@ const touchSwipe = async (page: Page, fromX: number, fromY: number, toY: number)
 }
 
 const swipeQueue = async (page: Page) => {
-  const queue = page.locator('.scan-page-queue')
+  const queue = page.getByLabel('Scan queue entries', { exact: true })
   const box = await queue.boundingBox()
   if (box === null) throw new Error('scan queue has no box')
   const before = await queue.evaluate((element) => element.scrollTop)
-  const articles = page.locator('.scan-page-queue article')
+  const articles = page.getByLabel('Scan queue entries', { exact: true }).locator('article')
   const viewportHeight = page.viewportSize()?.height ?? 0
   let markerIndex = -1
   for (let index = 0; index < await articles.count(); index += 1) {
@@ -162,21 +162,21 @@ test.describe('phone touch scroll', () => {
       await scanBarcode(page, item.barcode)
     }
 
-    const queue = page.locator('.scan-page-queue')
+    const queue = page.getByLabel('Scan queue entries', { exact: true })
     await expect.poll(() => queue.evaluate((element) => element.scrollHeight > element.clientHeight + 1)).toBe(true)
     await expect(page.locator("[data-ui~='scan-session-card']").first()).toHaveAttribute('data-ui', /scan-session-card--expanded/)
     await expect.poll(() => page.locator("[data-ui~='scan-session-card']").first().evaluate((element) => getComputedStyle(element).overflowY)).toBe('clip')
     await expect.poll(() => page.locator("[data-ui~='app-shell-main']").evaluate((element) => getComputedStyle(element).overflowY)).toBe('hidden')
-    await expect(page.locator('.scan-page-queue article').first()).toHaveAttribute(
+    await expect(page.getByLabel('Scan queue entries', { exact: true }).locator('article').first()).toHaveAttribute(
       'aria-label',
       `Scan ${phoneItems[phoneItems.length - 1].barcode}`,
     )
 
     await swipeQueue(page)
 
-    await page.locator('.scan-session-toggle').first().click()
+    await page.getByLabel(/^Scan session/).first().getByRole('button').first().click()
     await expect(page.locator("[data-ui~='scan-session-card--expanded']")).toHaveCount(0)
-    await page.locator('.scan-session-toggle').first().click()
+    await page.getByLabel(/^Scan session/).first().getByRole('button').first().click()
     await expect(page.locator("[data-ui~='scan-session-card--expanded']")).toHaveCount(1)
     await queue.evaluate((element) => {
       element.scrollTop = 0

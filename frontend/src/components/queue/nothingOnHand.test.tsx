@@ -39,7 +39,7 @@ const statusBanner = () => {
   return queue === null ? null : within(queue).queryAllByRole('status').find((el) => el.closest('article') === null) ?? null;
 };
 const batchBanner = () => failureBanner() ?? statusBanner();
-const toasts = () => [...document.querySelectorAll('[data-ui~="restock-toast"]')];
+const toasts = () => screen.queryAllByRole('button', { name: 'Dismiss notification' });
 
 const product = (id: string, name: string) => ({
   id,

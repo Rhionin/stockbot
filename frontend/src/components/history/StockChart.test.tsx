@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { HistoryView } from '@stockbot/shared/types';
 import { StockChart } from './StockChart';
@@ -31,21 +31,24 @@ function chart(unit?: string, onHand = 3) {
   if (series === null) throw new Error('expected a series');
   render(<StockChart series={series} targetLabel="target 5" unit={unit} />);
   const group = screen.getByRole('group', { name: 'Stock on hand over time' });
-  const live = () => group.querySelector('.stock-chart-sr')?.textContent ?? '';
+  const live = () => group.querySelector('[aria-live="polite"]')?.textContent ?? '';
   return { group, live };
 }
+
+const windows = (group: HTMLElement | undefined) => group?.querySelectorAll('.stock-chart-window'); // SVG chart internal, no accessible equivalent
+const uses = (group: HTMLElement | undefined) => Array.from(group?.querySelectorAll('.stock-chart-use') ?? []); // SVG chart internal, no accessible equivalent
 
 describe('StockChart', () => {
   it('labels the axis with the item’s unit, not a fixed word', () => {
     const { group } = chart('carton');
-    const axis = Array.from(group.querySelectorAll('svg text')).map((node) => node.textContent);
-    expect(axis).toContain('carton');
-    expect(axis).not.toContain('jars');
+    expect(within(group).getByText('carton')).toBeInTheDocument();
+    expect(within(group).queryByText('jars')).not.toBeInTheDocument();
   });
 
   it('leaves the axis unlabeled without a unit', () => {
     const { group } = chart();
-    expect(Array.from(group.querySelectorAll('svg text')).map((node) => node.textContent)).not.toContain('jars');
+    expect(within(group).queryByText('jars')).not.toBeInTheDocument();
+    expect(within(group).queryByText('carton')).not.toBeInTheDocument();
   });
 
   it('reads today on focus and clears on Escape and blur', () => {
@@ -114,14 +117,14 @@ describe('StockChart', () => {
 
     it('tints the window and numbers each counted use', () => {
       const group = counted([1, 1]);
-      expect(group.querySelectorAll('.stock-chart-window')).toHaveLength(1);
-      const marks = Array.from(group.querySelectorAll('.stock-chart-use'));
+      expect(windows(group)).toHaveLength(1);
+      const marks = uses(group);
       expect(marks.map((mark) => mark.textContent)).toEqual(['1', '2']);
     });
 
     it('marks counted uses without digits when one used more than a unit', () => {
       const group = counted([2, 1]);
-      const marks = Array.from(group.querySelectorAll('.stock-chart-use'));
+      const marks = uses(group);
       expect(marks).toHaveLength(2);
       expect(marks.map((mark) => mark.textContent)).toEqual(['', '']);
     });
@@ -131,8 +134,8 @@ describe('StockChart', () => {
       if (series === null) throw new Error('expected a series');
       render(<StockChart series={series} targetLabel="target 5" />);
       const group = screen.getAllByRole('group', { name: 'Stock on hand over time' }).at(-1);
-      expect(group?.querySelectorAll('.stock-chart-window')).toHaveLength(0);
-      expect(group?.querySelectorAll('.stock-chart-use')).toHaveLength(0);
+      expect(windows(group)).toHaveLength(0);
+      expect(uses(group)).toHaveLength(0);
     });
   });
 
@@ -146,7 +149,7 @@ describe('StockChart', () => {
     ];
     const series = buildSeries(base, NOW);
     if (series === null) throw new Error('expected a series');
-    const { container } = render(<StockChart series={series} targetLabel="target 5" />);
-    expect(container.querySelectorAll('.stock-chart-use')).toHaveLength(2);
+    render(<StockChart series={series} targetLabel="target 5" />);
+    expect(uses(screen.getByRole('group', { name: 'Stock on hand over time' }))).toHaveLength(2);
   });
 });

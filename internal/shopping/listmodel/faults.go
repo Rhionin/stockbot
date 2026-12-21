@@ -1,22 +1,11 @@
 package listmodel
 
-import (
-	"context"
-	"database/sql"
-	"sync"
-
-	"github.com/Rhionin/stockbot/internal/supply"
-	"github.com/Rhionin/stockbot/internal/tenant"
-)
-
-type nameLookup func(context.Context, *sql.DB, tenant.Scope, map[string]supply.LinePlanView) (map[string]string, error)
+import "sync"
 
 var (
 	faultMu                     sync.Mutex
 	faultAfterHouseholdTripMeta func() error
 	faultAfterBatchActiveSkips  func() error
-	productNamesHook            nameLookup
-	groupNamesHook              nameLookup
 )
 
 func swapFault[T any](slot *T, fn T, isNil func(T) bool) (restore func()) {
@@ -35,15 +24,8 @@ func swapFault[T any](slot *T, fn T, isNil func(T) bool) (restore func()) {
 }
 
 func errFaultNil(f func() error) bool { return f == nil }
-func lookupNil(f nameLookup) bool     { return f == nil }
 
 func currentFault(slot *func() error) func() error {
-	faultMu.Lock()
-	defer faultMu.Unlock()
-	return *slot
-}
-
-func currentLookup(slot *nameLookup) nameLookup {
 	faultMu.Lock()
 	defer faultMu.Unlock()
 	return *slot
@@ -57,14 +39,4 @@ func SetFaultAfterHouseholdTripMetaForTest(fn func() error) (restore func()) {
 // SetFaultAfterBatchActiveSkipsForTest injects a fault before the skip batch load.
 func SetFaultAfterBatchActiveSkipsForTest(fn func() error) (restore func()) {
 	return swapFault(&faultAfterBatchActiveSkips, fn, errFaultNil)
-}
-
-// SetProductNamesLookupForTest replaces the off-list product name lookup.
-func SetProductNamesLookupForTest(fn func(context.Context, *sql.DB, tenant.Scope, map[string]supply.LinePlanView) (map[string]string, error)) (restore func()) {
-	return swapFault(&productNamesHook, nameLookup(fn), lookupNil)
-}
-
-// SetGroupNamesLookupForTest replaces the off-list group name lookup.
-func SetGroupNamesLookupForTest(fn func(context.Context, *sql.DB, tenant.Scope, map[string]supply.LinePlanView) (map[string]string, error)) (restore func()) {
-	return swapFault(&groupNamesHook, nameLookup(fn), lookupNil)
 }

@@ -98,9 +98,10 @@ export function Code128Mark({ value, quietZone = false }: { value: string; quiet
   return (
     <div
       className="code128-quiet-zone"
+      data-testid="barcode-quiet-zone"
       data-barcode-hidden={layout.showBarcode ? 'false' : 'true'}
     >
-      <div className="pairing-code128-frame" ref={measureRef}>
+      <div className="pairing-code128-frame" data-testid="barcode-frame" ref={measureRef}>
         {svg}
       </div>
       {showHint && (

@@ -36,23 +36,36 @@ const SETUP_MIN_BODY_PT = 11
 const SETUP_MIN_BARCODE_CAPTION_PT = 12
 const SETUP_MIN_MODE_PT = 28
 
+// The print roots have no accessible name and stay hidden until Print is pressed,
+// so a test id is the only handle on them.
+function setupPrintRoot(page: import('@playwright/test').Page) {
+  return page.getByTestId('setup-kit-print-root').and(page.locator('[data-printing="true"]'))
+}
+
+function wallPrintRootOf(page: import('@playwright/test').Page) {
+  return page.getByTestId('wall-kit-print-root').and(page.locator('[data-printing="true"]'))
+}
+
 async function assertSetupSheetPrintTypeMinimums(printRoot: import('@playwright/test').Locator) {
-  const readPt = async (selector: string) => {
-    const px = await printRoot.locator(selector).first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
+  const readPt = async (target: import('@playwright/test').Locator) => {
+    const px = await target.first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
     return px / PT_TO_CSS_PX
   }
-  expect(await readPt('.kit-print-body-sm')).toBeGreaterThanOrEqual(SETUP_MIN_BODY_PT - 0.05)
-  expect(await readPt('.kit-wall-mode-word')).toBeGreaterThanOrEqual(SETUP_MIN_MODE_PT - 0.05)
-  expect(await readPt('.printable-barcode-caption')).toBeGreaterThanOrEqual(SETUP_MIN_BARCODE_CAPTION_PT - 0.05)
-  expect(await readPt('.kit-print-footer-instruction')).toBeGreaterThanOrEqual(SETUP_MIN_BODY_PT - 0.05)
-  expect(await readPt('.kit-wall-panel-copy')).toBeGreaterThanOrEqual(SETUP_MIN_BODY_PT - 0.05)
-  expect(await readPt('.kit-print-footer-meta')).toBeGreaterThanOrEqual(SETUP_MIN_BODY_PT - 0.05)
-  expect(await readPt('.kit-print-ruler-caption')).toBeGreaterThanOrEqual(SETUP_MIN_BODY_PT - 0.05)
-  const weight = await printRoot.locator('.kit-wall-mode-word').first().evaluate(
+  const bodyCopy = printRoot.getByText(SCREEN_FALLBACK_COPY)
+  const modeWord = printRoot.getByText(/^↑ STOCK OUT/)
+  const barcodeCaption = printRoot.getByText('STOCK-OUT', { exact: true })
+  expect(await readPt(bodyCopy)).toBeGreaterThanOrEqual(SETUP_MIN_BODY_PT - 0.05)
+  expect(await readPt(modeWord)).toBeGreaterThanOrEqual(SETUP_MIN_MODE_PT - 0.05)
+  expect(await readPt(barcodeCaption)).toBeGreaterThanOrEqual(SETUP_MIN_BARCODE_CAPTION_PT - 0.05)
+  expect(await readPt(printRoot.getByTestId('print-footer-instruction'))).toBeGreaterThanOrEqual(SETUP_MIN_BODY_PT - 0.05)
+  expect(await readPt(printRoot.getByTestId('wall-panel-copy'))).toBeGreaterThanOrEqual(SETUP_MIN_BODY_PT - 0.05)
+  expect(await readPt(printRoot.getByTestId('print-footer-meta'))).toBeGreaterThanOrEqual(SETUP_MIN_BODY_PT - 0.05)
+  expect(await readPt(printRoot.getByTestId('print-ruler-caption'))).toBeGreaterThanOrEqual(SETUP_MIN_BODY_PT - 0.05)
+  const weight = await modeWord.first().evaluate(
     (el) => getComputedStyle(el).fontWeight,
   )
   expect(Number(weight)).toBeGreaterThanOrEqual(700)
-  const mono = await printRoot.locator('.printable-barcode-caption').first().evaluate(
+  const mono = await barcodeCaption.first().evaluate(
     (el) => getComputedStyle(el).fontFamily,
   )
   expect(mono.toLowerCase()).toMatch(/mono|consolas|menlo/)
@@ -117,7 +130,7 @@ async function assertRenderedQuietModules(svg: import('@playwright/test').Locato
 }
 
 async function assertPrintRuler50mm(printRoot: import('@playwright/test').Locator) {
-  const rulerMm = await printRoot.locator('.kit-print-ruler').evaluate(
+  const rulerMm = await printRoot.getByTestId('print-ruler').evaluate(
     (el) => el.getBoundingClientRect().width / (96 / 25.4),
   )
   expect(rulerMm).toBeGreaterThanOrEqual(49.5)
@@ -142,18 +155,18 @@ async function assertOnScreenPairingBarcode(page: import('@playwright/test').Pag
     await expect(page.getByRole('dialog', { name: 'Connect a scanner' })).not.toHaveAttribute('data-full-screen')
   }
 
-  const quietZone = dialog.locator('.pairing-screen-only .code128-quiet-zone')
+  const quietZone = dialog.getByTestId('barcode-quiet-zone')
   const hidden = await quietZone.getAttribute('data-barcode-hidden')
   if (hidden === 'true') {
-    await expect(dialog.locator('.pairing-screen-only svg.pairing-code128')).toHaveCount(0)
+    await expect(dialog.getByRole('img', { name: /^Code 128/ })).toHaveCount(0)
     await expect(dialog.getByText(PAIRING_ON_SCREEN_TOO_SMALL_HINT)).toBeVisible()
-    await expect(dialog.locator('[data-ui~=pairing-spaced]')).toBeVisible()
+    await expect(dialog.getByLabel('Pairing code', { exact: true })).toBeVisible()
     return
   }
 
-  const svg = dialog.locator('.pairing-screen-only svg.pairing-code128')
+  const svg = dialog.getByRole('img', { name: /^Code 128/ })
   await expect(svg).toBeVisible()
-  const frame = dialog.locator('.pairing-code128-frame')
+  const frame = dialog.getByTestId('barcode-frame')
   const metrics = await svg.evaluate((el) => {
     const quiet = Number(el.getAttribute('data-quiet-modules'))
     const barModules = Number(el.getAttribute('data-modules'))
@@ -207,7 +220,7 @@ async function assertPairingBarcodeModulePx(
   expectedModuleDevicePx: number,
   expectHint: boolean,
 ) {
-  const svg = dialog.locator('.pairing-screen-only svg.pairing-code128')
+  const svg = dialog.getByRole('img', { name: /^Code 128/ })
   await expect(svg).toBeVisible()
   await expect(svg).toHaveAttribute('data-module-device-px', String(expectedModuleDevicePx))
   await expect(svg).toHaveAttribute('data-quiet-modules', '10')
@@ -216,7 +229,7 @@ async function assertPairingBarcodeModulePx(
   } else {
     await expect(dialog.getByText(PAIRING_ON_SCREEN_TOO_SMALL_HINT)).toHaveCount(0)
   }
-  const frame = dialog.locator('.pairing-code128-frame')
+  const frame = dialog.getByTestId('barcode-frame')
   await expect(frame.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).resolves.toBe(true)
   await assertRenderedQuietModules(svg)
 }
@@ -225,12 +238,12 @@ async function assertPairingBarcodeModuleAbove(
   dialog: import('@playwright/test').Locator,
   minModuleDevicePx: number,
 ) {
-  const svg = dialog.locator('.pairing-screen-only svg.pairing-code128')
+  const svg = dialog.getByRole('img', { name: /^Code 128/ })
   await expect(svg).toBeVisible()
   const moduleDevicePx = Number(await svg.getAttribute('data-module-device-px'))
   expect(moduleDevicePx).toBeGreaterThan(minModuleDevicePx)
   await expect(dialog.getByText(PAIRING_ON_SCREEN_TOO_SMALL_HINT)).toHaveCount(0)
-  const frame = dialog.locator('.pairing-code128-frame')
+  const frame = dialog.getByTestId('barcode-frame')
   await expect(frame.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).resolves.toBe(true)
   await assertRenderedQuietModules(svg)
 }
@@ -346,14 +359,14 @@ test('on-screen pairing barcode hides the symbol when the frame is too narrow', 
   await install(page)
   await signInAndOpenHouseholdScannerPairing(page)
   const dialog = page.getByRole('dialog', { name: 'Connect a scanner' })
-  const quietZone = dialog.locator('.pairing-screen-only .code128-quiet-zone')
+  const quietZone = dialog.getByTestId('barcode-quiet-zone')
   await quietZone.evaluate((el) => {
     el.style.width = '180px'
     el.style.maxWidth = '180px'
   })
   await expect(quietZone).toHaveAttribute('data-barcode-hidden', 'true', { timeout: 5000 })
-  await expect(dialog.locator('.pairing-screen-only svg.pairing-code128')).toHaveCount(0)
-  await expect(dialog.locator('[data-ui~=pairing-spaced]')).toBeVisible()
+  await expect(dialog.getByRole('img', { name: /^Code 128/ })).toHaveCount(0)
+  await expect(dialog.getByLabel('Pairing code', { exact: true })).toBeVisible()
   await expect(dialog.getByText(PAIRING_ON_SCREEN_TOO_SMALL_HINT)).toBeVisible()
 })
 
@@ -365,11 +378,11 @@ test('at 230px viewport shows full pairing code text without barcode when symbol
   await install(page)
   await signInAndOpenHouseholdScannerPairing(page)
   const dialog = page.getByRole('dialog', { name: 'Connect a scanner' })
-  const quietZone = dialog.locator('.pairing-screen-only .code128-quiet-zone')
+  const quietZone = dialog.getByTestId('barcode-quiet-zone')
   await expect(quietZone).toHaveAttribute('data-barcode-hidden', 'true')
-  await expect(dialog.locator('.pairing-screen-only svg.pairing-code128')).toHaveCount(0)
+  await expect(dialog.getByRole('img', { name: /^Code 128/ })).toHaveCount(0)
   await expect(dialog.getByText(PAIRING_ON_SCREEN_TOO_SMALL_HINT)).toBeVisible()
-  const pairingCode = dialog.locator('[data-ui~=pairing-spaced]')
+  const pairingCode = dialog.getByLabel('Pairing code', { exact: true })
   await expect(pairingCode).toHaveText(SPACED_PAIRING)
   await expect(pairingCode.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).resolves.toBe(true)
   await expect(pairingCode.evaluate((el) => {
@@ -393,8 +406,8 @@ for (const dpr of [1] as const) {
     await signInAndOpenHouseholdScannerPairing(page)
     const dialog = page.getByRole('dialog', { name: 'Connect a scanner' })
     await expect(dialog).toBeVisible()
-    const frame = dialog.locator('.pairing-code128-frame');
-    const svg = dialog.locator('.pairing-screen-only svg.pairing-code128');
+    const frame = dialog.getByTestId('barcode-frame');
+    const svg = dialog.getByRole('img', { name: /^Code 128/ });
     await expect(svg).toBeVisible()
 
     const layout = await frame.evaluate((host) => {
@@ -442,22 +455,22 @@ test('setup sheet prints one Letter/A4 page through the real Print button', asyn
   await signInAndOpenHouseholdScannerPairing(page)
   const pairingDialog = page.getByRole('dialog', { name: 'Connect a scanner' })
   await expect(pairingDialog).toBeVisible()
-  await expect(pairingDialog.locator('.pairing-screen-only').first()).not.toContainText(SCREEN_FALLBACK_COPY)
-  await expect(pairingDialog.locator('.setup-kit-print-root')).toContainText(SCREEN_FALLBACK_COPY)
-  await expect(pairingDialog.locator('.pairing-screen-only svg.pairing-code128')).toBeVisible()
+  await expect(pairingDialog.getByTestId('setup-kit-print-root')).toContainText(SCREEN_FALLBACK_COPY)
+  await expect(pairingDialog.getByText(SCREEN_FALLBACK_COPY)).toBeHidden()
+  await expect(pairingDialog.getByRole('img', { name: /^Code 128/ })).toBeVisible()
   await stubWindowPrint(page)
   await page.getByRole('button', { name: 'Print setup & wall sheet' }).click()
-  const printRoot = page.locator('.setup-kit-print-root[data-printing="true"]')
+  const printRoot = setupPrintRoot(page)
   await expect(printRoot).toBeVisible()
   await expect(printRoot).not.toHaveAttribute('hidden')
-  await expect(page.locator('.setup-kit-print-root svg[data-barcode]').first()).toBeAttached()
+  await expect(printRoot.getByRole('img', { name: /^Code 128/ }).first()).toBeAttached()
   await page.emulateMedia({ media: 'print' })
   await page.setViewportSize({ width: PRINT_LAYOUT_VIEWPORT_WIDTH, height: 900 })
   await assertNoDocumentHorizontalOverflow(page)
   const rootHeight = await printRoot.evaluate((el) => el.getBoundingClientRect().height)
   expect(rootHeight).toBeGreaterThan(100)
-  const hintBottom = await printRoot.locator('.kit-print-footer-instruction').evaluate((el) => el.getBoundingClientRect().bottom)
-  const rulerTop = await printRoot.locator('.kit-print-ruler').evaluate((el) => el.getBoundingClientRect().top)
+  const hintBottom = await printRoot.getByTestId('print-footer-instruction').evaluate((el) => el.getBoundingClientRect().bottom)
+  const rulerTop = await printRoot.getByTestId('print-ruler').evaluate((el) => el.getBoundingClientRect().top)
   expect(rulerTop).toBeGreaterThanOrEqual(hintBottom - 0.5)
   await assertPrintRuler50mm(printRoot)
   const sheetText = await printRoot.evaluate((el) => el.textContent ?? '')
@@ -467,7 +480,7 @@ test('setup sheet prints one Letter/A4 page through the real Print button', asyn
   expect(sheetText).toMatch(/Print at Actual size/)
   expect(sheetText).toContain(PAIRING_SCANNER_SCREEN_FALLBACK)
   expect(SCREEN_FALLBACK_COPY).toBe(PAIRING_SCANNER_SCREEN_FALLBACK)
-  for (const svg of await page.locator('.setup-kit-print-root svg[data-barcode]').all()) {
+  for (const svg of await printRoot.getByRole('img', { name: /^Code 128/ }).all()) {
     const box = await svg.boundingBox()
     const barModules = Number(await svg.getAttribute('data-modules'))
     const totalModules = Number(await svg.getAttribute('data-total-modules') ?? barModules)
@@ -488,7 +501,7 @@ test('setup sheet prints one Letter/A4 page through the real Print button', asyn
     await page.emulateMedia({ media: 'screen' })
     await stubWindowPrint(page)
     await page.getByRole('button', { name: 'Print setup & wall sheet' }).click()
-    await expect(page.locator('.setup-kit-print-root[data-printing="true"]')).toBeVisible()
+    await expect(setupPrintRoot(page)).toBeVisible()
     await page.emulateMedia({ media: 'print' })
     await page.setViewportSize({ width: PRINT_LAYOUT_VIEWPORT_WIDTH, height: 900 })
     await assertNoDocumentHorizontalOverflow(page)
@@ -503,7 +516,7 @@ test('setup sheet print layout fits at 390px without horizontal overflow', async
   await signInAndOpenHouseholdScannerPairing(page)
   await stubWindowPrint(page)
   await page.getByRole('button', { name: 'Print setup & wall sheet' }).click()
-  await expect(page.locator('.setup-kit-print-root[data-printing="true"]')).toBeVisible()
+  await expect(setupPrintRoot(page)).toBeVisible()
   await page.emulateMedia({ media: 'print' })
   await assertNoDocumentHorizontalOverflow(page)
   await page.emulateMedia({ media: 'screen' })
@@ -517,7 +530,7 @@ test('collapsed wall sheet prints one Letter/A4 page through the real Print butt
   const wallSheet = await signInOpenWallSheet(page)
   await stubWindowPrint(page)
   await wallSheet.getByRole('button', { name: 'Print' }).click()
-  const wallPrintRoot = page.locator('.wall-kit-print-root[data-printing="true"]')
+  const wallPrintRoot = wallPrintRootOf(page)
   await expect(wallPrintRoot).toBeVisible()
   await page.emulateMedia({ media: 'print' })
   await page.setViewportSize({ width: PRINT_LAYOUT_VIEWPORT_WIDTH, height: 900 })
@@ -537,7 +550,7 @@ test('collapsed wall sheet prints one Letter/A4 page through the real Print butt
     await page.emulateMedia({ media: 'screen' })
     await stubWindowPrint(page)
     await wallSheet.getByRole('button', { name: 'Print' }).click()
-    await expect(page.locator('.wall-kit-print-root[data-printing="true"]')).toBeVisible()
+    await expect(wallPrintRootOf(page)).toBeVisible()
     await page.emulateMedia({ media: 'print' })
     await page.setViewportSize({ width: PRINT_LAYOUT_VIEWPORT_WIDTH, height: 900 })
     await assertNoDocumentHorizontalOverflow(page)
@@ -555,7 +568,7 @@ test('wall sheet print includes expanded Symcode on one page', async ({ page }) 
   await expect(wallSheet.getByRole('img', { name: 'Code 128 %%SpecCode99' })).toBeVisible()
   await stubWindowPrint(page)
   await wallSheet.getByRole('button', { name: 'Print' }).click()
-  const wallPrintRoot = page.locator('.wall-kit-print-root[data-printing="true"]')
+  const wallPrintRoot = wallPrintRootOf(page)
   await expect(wallPrintRoot).toBeVisible()
   await page.emulateMedia({ media: 'print' })
   await page.setViewportSize({ width: PRINT_LAYOUT_VIEWPORT_WIDTH, height: 900 })
@@ -564,9 +577,9 @@ test('wall sheet print includes expanded Symcode on one page', async ({ page }) 
   expect(wallText).toMatch(/SpecCode99|%%SpecCode99/)
   expect(wallText).toMatch(/Storage room/)
   expect(wallText).toMatch(/Print at Actual size/)
-  await expect(wallPrintRoot.locator('.kit-print-footer-instruction')).toContainText('Print at Actual size')
-  await expect(wallPrintRoot.locator('.kit-print-ruler')).toBeVisible()
-  await expect(wallPrintRoot.locator('.kit-print-ruler-caption')).toContainText(RULER_CAPTION_SNIPPET)
+  await expect(wallPrintRoot.getByTestId('print-footer-instruction')).toContainText('Print at Actual size')
+  await expect(wallPrintRoot.getByTestId('print-ruler')).toBeVisible()
+  await expect(wallPrintRoot.getByTestId('print-ruler-caption')).toContainText(RULER_CAPTION_SNIPPET)
   await assertPrintRuler50mm(wallPrintRoot)
   for (const format of ['Letter', 'A4'] as const) {
     const pdf = Buffer.from(await page.pdf({ format, ...PDF_PRINT_OPTIONS }))
@@ -577,7 +590,7 @@ test('wall sheet print includes expanded Symcode on one page', async ({ page }) 
     await page.emulateMedia({ media: 'screen' })
     await stubWindowPrint(page)
     await wallSheet.getByRole('button', { name: 'Print' }).click()
-    await expect(page.locator('.wall-kit-print-root[data-printing="true"]')).toBeVisible()
+    await expect(wallPrintRootOf(page)).toBeVisible()
     await page.emulateMedia({ media: 'print' })
     await page.setViewportSize({ width: PRINT_LAYOUT_VIEWPORT_WIDTH, height: 900 })
     await assertNoDocumentHorizontalOverflow(page)
@@ -592,7 +605,7 @@ test('print media hides app chrome on the setup sheet', async ({ page }) => {
   await signInAndOpenHouseholdScannerPairing(page)
   await stubWindowPrint(page)
   await page.getByRole('button', { name: 'Print setup & wall sheet' }).click()
-  await expect(page.locator('.setup-kit-print-root[data-printing="true"]')).toBeVisible()
+  await expect(setupPrintRoot(page)).toBeVisible()
   await page.emulateMedia({ media: 'print' })
   await expect(page.getByRole('button', { name: 'Menu' })).toBeHidden()
   await expect(page.getByRole('dialog', { name: 'Connect a scanner' }).locator('[data-ui~=modal-header]')).toBeHidden()

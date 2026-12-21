@@ -4,9 +4,9 @@ import { buildSeries } from './stockSeries';
 import './history.css';
 
 function targetWords(view: HistoryView): string {
-  const target = view.reason?.target ?? 0;
+  const target = view.reason.target;
   if (target <= 0) return '';
-  return view.reason?.kind === 'fixed' ? `you keep ${target}` : `target ${target}`;
+  return view.reason.kind === 'fixed' ? `you keep ${target}` : `target ${target}`;
 }
 
 /** The stock chart an item's history opens with, when there is enough to draw. */

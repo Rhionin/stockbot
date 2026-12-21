@@ -37,16 +37,16 @@ export type GroupRule = 'same_as_ran_out' | 'favorite' | 'best_deal' | 'favor_va
 /** Go: supply.ReasonKind */
 export type PaceReasonKind = 'none' | 'opening' | 'dont_restock' | 'manual' | 'in_group' | 'fixed' | 'goal' | 'rate' | 'replace';
 
-/** Go: server.KrogerAppStatus */
+/** Go: api.KrogerAppStatus */
 export type KrogerAppStatus = 'not_set_up' | 'ready_to_connect' | 'connected' | 'needs_reconnect';
 
-/** Go: server.KrogerAppProductAccess */
+/** Go: api.KrogerAppProductAccess */
 export type KrogerAppProductAccess = 'true' | 'false' | 'unknown';
 
-/** Go: server.KrogerAppTestCode */
+/** Go: api.KrogerAppTestCode */
 export type KrogerAppTestCode = 'wrong_keys' | 'redirect_mismatch' | 'kroger_unreachable' | 'no_product_access';
 
-/** Go: server.GroupView */
+/** Go: api.GroupView */
 export interface ProductGroup {
   id: string;
   name: string;
@@ -132,7 +132,7 @@ export interface Product {
   packCount?: number;
 }
 
-/** Go: server.ShoppingListPlanBasis */
+/** Go: api.ShoppingListPlanBasis */
 export interface ShoppingListPlanBasis {
   onHand: number;
   onHandAmount?: number;
@@ -143,7 +143,7 @@ export interface ShoppingListPlanBasis {
   short: number;
 }
 
-/** Go: server.ListLineChangeResponse */
+/** Go: api.ListLineChangeResponse */
 export interface ListLineChange {
   effect: ListLineEffect;
   reason?: ListTakenOffReason;
@@ -157,14 +157,14 @@ export interface ListLineChange {
   tripSeq: number;
 }
 
-/** Go: server.ListEditResponse */
+/** Go: api.ListEditResponse */
 export interface ShoppingLineEdited {
   actorUserId: string | null;
   actorDisplayName: string | null;
   at: string | null;
 }
 
-/** Go: server.NeedsAttentionFixTarget */
+/** Go: api.NeedsAttentionFixTarget */
 export interface NeedsAttentionFixTarget {
   entryId: string | null;
   itemId: string | null;
@@ -173,7 +173,7 @@ export interface NeedsAttentionFixTarget {
   providerId: string | null;
 }
 
-/** Go: server.NeedsAttentionFixResponse */
+/** Go: api.NeedsAttentionFixResponse */
 export interface NeedsAttentionFix {
   code: NeedsAttentionFixCode;
   allowed: boolean;
@@ -181,7 +181,7 @@ export interface NeedsAttentionFix {
   target: NeedsAttentionFixTarget;
 }
 
-/** Wire needsAttention on status=1 rows. Go: server.NeedsAttentionResponse */
+/** Wire needsAttention on status=1 rows. Go: api.NeedsAttentionResponse */
 export interface NeedsAttention {
   reason: NeedsAttentionReason;
   detail?: string;
@@ -270,7 +270,7 @@ export interface InventoryItem {
   group?: InventoryGroup;
 }
 
-/** Go: server.ShoppingListBasis */
+/** Go: api.ShoppingListBasis */
 export interface ShoppingListBasis {
   mode: ReplenishmentMode;
   targetQuantity?: number;
@@ -279,7 +279,7 @@ export interface ShoppingListBasis {
   requested: number;
 }
 
-/** Go: server.ShoppingListGroupMemberResponse */
+/** Go: api.ShoppingListGroupMemberResponse */
 export interface ShoppingListGroupMember {
   itemId: string;
   productId: string;
@@ -294,7 +294,7 @@ export interface ShoppingListGroupMember {
   barcodes?: string[];
 }
 
-/** Go: server.ShoppingListGroupResponse */
+/** Go: api.ShoppingListGroupResponse */
 export interface ShoppingListGroup {
   id: string;
   name: string;
@@ -353,7 +353,7 @@ export interface OffListGoal {
   unit: GroupGoalUnit;
 }
 
-/** Go: server.ShoppingListStoreInfo */
+/** Go: api.ShoppingListStoreInfo */
 export interface ShoppingListStore {
   id: string;
   name: string;
@@ -361,7 +361,7 @@ export interface ShoppingListStore {
   canSendToCart: boolean;
 }
 
-/** Go: server.OffListZeroForTripResponse */
+/** Go: api.OffListZeroForTripResponse */
 export interface OffListZeroForTrip {
   entryId: string;
   providerId: string;
@@ -370,7 +370,7 @@ export interface OffListZeroForTrip {
   setAt: string | null;
 }
 
-/** id is always line_key; zero_for_trip uses Skipped for this trip copy on the client. Go: server.OffListRowResponse */
+/** id is always line_key; zero_for_trip uses Skipped for this trip copy on the client. Go: api.OffListRowResponse */
 export interface OffListRow {
   id: string;
   itemId?: string;
@@ -391,7 +391,7 @@ export interface OffListRow {
   goal?: OffListGoal;
 }
 
-/** Batched rows sharing one (reason, detail) on GET ?status=1. Go: server.AttentionGroupResponse */
+/** Batched rows sharing one (reason, detail) on GET ?status=1. Go: api.AttentionGroupResponse */
 export interface AttentionGroup {
   reason: NeedsAttentionReason;
   detail?: string;
@@ -400,12 +400,12 @@ export interface AttentionGroup {
   rowKeys: string[];
 }
 
-/** Go: server.StoreDisabledResponse */
+/** Go: api.StoreDisabledResponse */
 export interface StoreDisabled {
   providerId: string;
 }
 
-/** GET ?status=1 items[] row: the list entry plus the server's name and needsAttention. Go: server.ShoppingListStatusEntryResponse */
+/** GET ?status=1 items[] row: the list entry plus the server's name and needsAttention. Go: api.ShoppingListStatusEntryResponse */
 export interface ShoppingListStatusEntry {
   id: string;
   itemId: string;
@@ -431,7 +431,7 @@ export interface ShoppingListStatusEntry {
   needsAttention: NeedsAttention | null;
 }
 
-/** Whether the next send to a provider starts a new cart or adds to the open one. Go: server.CartStateResponse */
+/** Whether the next send to a provider starts a new cart or adds to the open one. Go: api.CartStateResponse */
 export interface CartState {
   state: 'new' | 'open';
   openSince?: string;
@@ -439,7 +439,7 @@ export interface CartState {
   restartReason?: 'put_away' | 'stale';
 }
 
-/** GET ?status=1 response body. Go: server.ShoppingListStatusResponse */
+/** GET ?status=1 response body. Go: api.ShoppingListStatusResponse */
 export interface ShoppingListStatusResponse {
   cursor: string;
   listStale: boolean;
@@ -453,7 +453,7 @@ export interface ShoppingListStatusResponse {
   cart: Record<string, CartState>;
 }
 
-/** One items[] row of GET /api/shopping-list. Auto-derived rows have an empty id. Go: server.ShoppingListEntryResponse */
+/** One items[] row of GET /api/shopping-list. Auto-derived rows have an empty id. Go: api.ShoppingListEntryResponse */
 export interface ShoppingListEntry {
   id: string;
   itemId: string;
@@ -527,7 +527,7 @@ export interface HistoryLedger {
   setupAt?: string;
 }
 
-/** Go: server.ProviderCapabilities */
+/** Go: api.ProviderCapabilities */
 export interface ProviderCapabilities {
   auth: string;
   delivery: string;
@@ -536,7 +536,7 @@ export interface ProviderCapabilities {
   identity: string;
 }
 
-/** Non-secret view of a provider's application credentials. The client secret is never included. Go: server.CredentialView */
+/** Non-secret view of a provider's application credentials. The client secret is never included. Go: api.CredentialView */
 export interface ProviderCredentials {
   clientId: string;
   redirectUri: string;
@@ -545,7 +545,7 @@ export interface ProviderCredentials {
   source: 'saved' | 'environment' | 'none';
 }
 
-/** Go: server.KrogerApp */
+/** Go: api.KrogerApp */
 export interface KrogerApp {
   configured: boolean;
   clientIdLast4: string | null;
@@ -556,7 +556,7 @@ export interface KrogerApp {
   canManage: boolean;
 }
 
-/** Go: server.KrogerAppTest */
+/** Go: api.KrogerAppTest */
 export interface KrogerAppTest {
   ok: boolean;
   code?: KrogerAppTestCode;
@@ -595,20 +595,20 @@ export interface StoresListResponse {
   canConnect: boolean;
 }
 
-/** Go: server.SupplySettingsResponse */
+/** Go: api.SupplySettingsResponse */
 export interface SupplySettings {
   months: number;
   opening: boolean;
   wipePhrase: string;
 }
 
-/** Go: server.SupplyOverrideResponse */
+/** Go: api.SupplyOverrideResponse */
 export interface SupplyOverride {
   windowMonths?: number;
   quantity?: number;
 }
 
-/** One line of GET /api/shopping-list/send-results, as the server writes it. contract.ts checks its hand-written LastSend against this. Go: server.ShoppingListSendResultRow */
+/** One line of GET /api/shopping-list/send-results, as the server writes it. contract.ts checks its hand-written LastSend against this. Go: api.ShoppingListSendResultRow */
 export interface ShoppingListSendResultRow {
   itemId: string;
   entryId: string | null;
@@ -619,7 +619,7 @@ export interface ShoppingListSendResultRow {
   attemptedAt: string;
 }
 
-/** Go: server.CreateScanRequest */
+/** Go: api.CreateScanRequest */
 export interface CreateScanEntryInput {
   barcode: string;
   direction?: ScanDirection;
@@ -628,7 +628,7 @@ export interface CreateScanEntryInput {
   userId: string;
 }
 
-/** backfill is accepted and ignored; this client omits it. Go: server.BatchCommitRequest */
+/** backfill is accepted and ignored; this client omits it. Go: api.BatchCommitRequest */
 export interface BatchCommitInput {
   scanEntryIds: string[];
   direction?: ScanDirection;
@@ -638,13 +638,13 @@ export interface BatchCommitInput {
   backfill?: boolean;
 }
 
-/** Go: server.StockOutCount */
+/** Go: api.StockOutCount */
 export interface StockOutCount {
   removedCount: number;
   requestedCount: number;
 }
 
-/** Go: server.BatchCommitResponse */
+/** Go: api.BatchCommitResponse */
 export interface BatchCommitResponse {
   updatedCount: number;
   committedIds?: string[];
@@ -654,18 +654,18 @@ export interface BatchCommitResponse {
   stockOutCounts?: Record<string, StockOutCount>;
 }
 
-/** Go: server.ScannerModeResponse */
+/** Go: api.ScannerModeResponse */
 export interface SetScannerModeResponse {
   mode: ScanDirection;
 }
 
-/** stockInMoveId is the stock-in (source backfill). stockOutMoveId is the stock-out (source scan). DELETE /api/moves/{id} accepts either id and removes the pair. Go: server.BackfillMoves */
+/** stockInMoveId is the stock-in (source backfill). stockOutMoveId is the stock-out (source scan). DELETE /api/moves/{id} accepts either id and removes the pair. Go: api.BackfillMoves */
 export interface BackfillPairMoves {
   stockInMoveId: string;
   stockOutMoveId: string;
 }
 
-/** Every field is present on a successful backfill commit. Go: server.BackfillResponse */
+/** Every field is present on a successful backfill commit. Go: api.BackfillResponse */
 export interface BackfillCommitResponse {
   removed: number;
   backfilled: number;
@@ -673,8 +673,112 @@ export interface BackfillCommitResponse {
   backfill: BackfillPairMoves;
 }
 
-/** Go: server.InventoryStockOutResponse */
+/** Go: api.InventoryStockOutResponse */
 export interface StockOutItemResult {
   stockOutMoveId?: string;
   backfill?: BackfillPairMoves;
+}
+
+/** Send only the fields the person changed: size, net size and pack count are left alone when absent, and null clears a net size or pack count. Go: api.ProductWriteBody */
+export interface ProductWriteInput {
+  name: string;
+  brand?: string;
+  size?: string;
+  category: string;
+  unitOfMeasure: string;
+  contribute?: boolean;
+  contributeTo?: ExternalSource;
+  barcode?: string;
+  createItem?: boolean;
+  netAmount?: number | null;
+  netUnit?: string | null;
+  packCount?: number | null;
+}
+
+/** Go: api.ProductWriteResponse */
+export interface ProductWriteResult {
+  id: string;
+  name: string;
+  category: string;
+  unitOfMeasure: string;
+  imageUrl?: string;
+  createdAt: string;
+  source?: 'user' | 'external';
+  externalSource?: ExternalSource;
+  refreshedAt?: string;
+  nameOverridden?: boolean;
+  netBaseValue?: number;
+  netDimension?: NetDimension;
+  netSizeOrigin?: NetSizeOrigin;
+  netAmount?: number;
+  netUnit?: 'oz' | 'fl oz';
+  packCount?: number;
+  itemId?: string;
+  contribution?: ContributionReceipt;
+}
+
+/** Go: api.ProductDetailResponse */
+export interface ProductDetail {
+  id: string;
+  name: string;
+  category: string;
+  unitOfMeasure: string;
+  imageUrl?: string;
+  createdAt: string;
+  source?: 'user' | 'external';
+  externalSource?: ExternalSource;
+  refreshedAt?: string;
+  nameOverridden?: boolean;
+  netBaseValue?: number;
+  netDimension?: NetDimension;
+  netSizeOrigin?: NetSizeOrigin;
+  netAmount?: number;
+  netUnit?: 'oz' | 'fl oz';
+  packCount?: number;
+  barcodes: string[];
+}
+
+/** Go: product.ShareOutcome */
+export interface ContributionReceipt {
+  status: 'disabled' | 'already_upstream' | 'not_configured' | 'submitted' | 'failed';
+  database?: ExternalSource;
+  barcode?: string;
+  detail?: string;
+}
+
+/** Go: product.SearchHit */
+export interface ProductSearchHit {
+  productId: string;
+  itemId: string | null;
+  name: string;
+  brand?: string;
+  size?: string;
+  category?: string;
+  onHand: number;
+}
+
+/** Go: history.Move */
+export interface HistoryMove {
+  id: string;
+  direction: 'in' | 'out';
+  quantity: number;
+  at: string;
+  source: 'scan' | 'manual' | 'backfill';
+  productId: string;
+  productName: string;
+  itemId: string;
+}
+
+/** Every field of a history view. HistoryView in types.ts narrows kind, productId and shelved. Go: history.View */
+export interface HistoryViewFields {
+  kind: 'product' | 'group';
+  id: string;
+  productId?: string;
+  name: string;
+  detail?: string;
+  onHand: number;
+  shelved?: boolean;
+  pace: HistoryPace;
+  reason: PaceReason;
+  moves: HistoryMove[];
 }

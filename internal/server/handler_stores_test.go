@@ -71,10 +71,7 @@ func checkStoreForeignID(t *testing.T, fx *twoHouseholds) {
 
 func checkStoresListScoped(t *testing.T, fx *twoHouseholds) {
 	t.Helper()
-	var alderBefore int
-	if err := fx.DB.QueryRow(`SELECT COUNT(*) FROM stores WHERE household_id = ?`, fx.Alder.ID).Scan(&alderBefore); err != nil {
-		t.Fatal(err)
-	}
+	alderBefore := countListedStores(t, fx)
 	alderStoreID := seedFixtureStore(t, fx.DB, fx.Alder.ID, "Alder Visible Q7")
 	birchStoreID := seedFixtureStore(t, fx.DB, fx.Birch.ID, "Hidden Birch Q7")
 	wantCount := alderBefore + 1
@@ -203,19 +200,7 @@ func TestStoresHandlers(t *testing.T) {
 				expectedStatus: http.StatusOK,
 			},
 			afterRequest: func(env testEnv) {
-				var ids []string
-				rows, err := env.DB.Query(`SELECT id FROM stores WHERE household_id = ? ORDER BY position`, primaryScope(t, env.DB).HouseholdID())
-				if err != nil {
-					t.Fatal(err)
-				}
-				for rows.Next() {
-					var id string
-					if err := rows.Scan(&id); err != nil {
-						t.Fatal(err)
-					}
-					ids = append(ids, id)
-				}
-				rows.Close()
+				ids := listStoreIDs(t, env)
 				if len(ids) != 3 {
 					t.Fatalf("stores %d", len(ids))
 				}
@@ -257,20 +242,7 @@ func TestStoresHandlers(t *testing.T) {
 				expectedStatus: http.StatusOK,
 			},
 			afterRequest: func(env testEnv) {
-				hid := primaryScope(t, env.DB).HouseholdID()
-				var ids []string
-				rows, err := env.DB.Query(`SELECT id FROM stores WHERE household_id = ? ORDER BY position`, hid)
-				if err != nil {
-					t.Fatal(err)
-				}
-				for rows.Next() {
-					var id string
-					if err := rows.Scan(&id); err != nil {
-						t.Fatal(err)
-					}
-					ids = append(ids, id)
-				}
-				rows.Close()
+				ids := listStoreIDs(t, env)
 				if len(ids) != 2 {
 					t.Fatalf("stores %d", len(ids))
 				}
@@ -296,11 +268,7 @@ func TestStoresHandlers(t *testing.T) {
 				seedFixtureStore(t, env.DB, hid, "Dup Order Q7")
 			},
 			afterRequest: func(env testEnv) {
-				var id string
-				err := env.DB.QueryRow(`SELECT id FROM stores WHERE household_id = ? LIMIT 1`, primaryScope(t, env.DB).HouseholdID()).Scan(&id)
-				if err != nil {
-					t.Fatal(err)
-				}
+				id := listStoreIDs(t, env)[0]
 				handler := handlerFromEnv(env)
 				executeExchange(t, handler, httpExchange{
 					method:         http.MethodPut,
@@ -467,6 +435,7 @@ func TestStoreRemovalPreviewMatchesDelete(t *testing.T) {
 				expectedStatus: http.StatusNoContent,
 			})
 			hid := primaryScope(t, env.DB).HouseholdID()
+			// Rows for a removed store are not exposed by any endpoint, so the cascade is checked directly.
 			var avail, checks, choices, overrides int
 			if err := env.DB.QueryRow(`SELECT COUNT(*) FROM store_availability WHERE store_id = ?`, id).Scan(&avail); err != nil || avail != 0 {
 				t.Fatalf("availability left %d err %v", avail, err)
@@ -481,11 +450,13 @@ func TestStoreRemovalPreviewMatchesDelete(t *testing.T) {
 				SELECT COUNT(*) FROM shopping_list_items WHERE household_id = ? AND run_store_id = ?`, hid, id).Scan(&overrides); err != nil || overrides != 0 {
 				t.Fatalf("run overrides left %d", overrides)
 			}
+			// not exposed by any endpoint: the stored default survives in settings even though the list hides a missing store
 			var defaultRows int
 			if err := env.DB.QueryRow(`
 				SELECT COUNT(*) FROM household_settings WHERE household_id = ? AND key = 'default_store_id' AND value = ?`, hid, id).Scan(&defaultRows); err != nil || defaultRows != 0 {
 				t.Fatalf("default still set %d", defaultRows)
 			}
+			// not exposed by any endpoint: trips of a removed store
 			var trips int
 			if err := env.DB.QueryRow(`SELECT COUNT(*) FROM store_trips WHERE store_id = ?`, id).Scan(&trips); err != nil || trips != 1 {
 				t.Fatalf("trips kept %d err %v", trips, err)
@@ -530,4 +501,45 @@ func TestStoreOrderAndDefault(t *testing.T) {
 			})
 		},
 	}})
+}
+
+// listStoreIDs returns the store ids GET /api/stores lists, in list order.
+func listStoreIDs(t *testing.T, env testEnv) []string {
+	t.Helper()
+	rec := httptest.NewRecorder()
+	handlerFromEnv(env).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/stores", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /api/stores status %d body %s", rec.Code, rec.Body.String())
+	}
+	var parsed struct {
+		Stores []struct {
+			ID string `json:"id"`
+		} `json:"stores"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &parsed); err != nil {
+		t.Fatalf("decode stores list: %v", err)
+	}
+	ids := make([]string, 0, len(parsed.Stores))
+	for _, st := range parsed.Stores {
+		ids = append(ids, st.ID)
+	}
+	return ids
+}
+
+func countListedStores(t *testing.T, fx *twoHouseholds) int {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodGet, "/api/stores", nil)
+	stampHousehold(t, req, fx.Alder)
+	rec := httptest.NewRecorder()
+	fx.Handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /api/stores status %d body %s", rec.Code, rec.Body.String())
+	}
+	var parsed struct {
+		Stores []struct{} `json:"stores"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &parsed); err != nil {
+		t.Fatalf("decode stores list: %v", err)
+	}
+	return len(parsed.Stores)
 }

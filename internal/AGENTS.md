@@ -43,7 +43,7 @@ Use `exchanges()` for `afterRequest` whenever the effect is observable via the H
 
 ## Database Setup in Tests
 
-Use `app.RunMigrations(conn)` to initialize test databases—never duplicate the schema inline. In a test binary, `RunMigrations` on an empty `:memory:` database loads one shared, fully migrated copy instead of replaying every migration (`internal/app/migrate_clone.go`), so every such database has the same primary household id. File databases, partial runs (`RunMigrationsThrough`) and tests that replace a migration hook still replay for real, except that in `internal/server` `openMigratedDB` starts a new file database as a copy of one migrated file, so open file databases there with `openMigratedDB` rather than replaying migrations yourself. That matters most under `go test -race`, where each replay costs about ten times as much. The `newTestPantry` helper in `internal/inventory/inventory_test.go` is the canonical pattern for the inventory package. Other packages follow the same convention (see `newTestCatalog` in `internal/product/product_test.go`, `newTestQueue` in `internal/scan/scan_test.go`, `newTestConsumptionLog` in `internal/suggestion/suggestion_test.go`).
+Use `app.RunMigrations(conn)` to initialize test databases—never duplicate the schema inline. In a test binary, `RunMigrations` on an empty `:memory:` database loads one shared, fully migrated copy instead of replaying every migration (`internal/app/migrate_clone.go`), so every such database has the same primary household id. File databases, partial runs (`RunMigrationsThrough`) and tests that replace a migration hook still replay for real, except that in `internal/server` `openMigratedDB` starts a new file database as a copy of one migrated file, so open file databases there with `openMigratedDB` rather than replaying migrations yourself. That matters most under `go test -race`, where each replay costs about ten times as much. The `newTestPantry` helper in `internal/inventory/inventory_test.go` is the canonical pattern for the inventory package. Other packages follow the same convention (see `newTestCatalog` in `internal/product/product_test.go`, `newTestQueue` in `internal/scan/scan_test.go`, `newTestConsumptionLog` in `internal/consumption/consumption_test.go`).
 
 ## Streaming responses in tests
 
@@ -58,7 +58,7 @@ Data-access types are named for *what* they store, not *how* they store it — n
 | `product`     | `Catalog`          | `NewCatalog`           |
 | `inventory`   | `Pantry`           | `NewPantry`            |
 | `scan`        | `Queue`            | `NewQueue`             |
-| `suggestion`  | `ConsumptionLog`   | `NewConsumptionLog`    |
+| `consumption` | `Log`              | `NewLog`               |
 | `shopping`    | `Store`            | `NewStore`             |
 
 `shopping.Store` is acceptable because it's namespaced by the `shopping` package (there's no ambiguity about what it stores) and that package has only one data-access type. Outside its own package, or in a handler struct field, disambiguate by what it holds — e.g. a handler depending on the shopping store names the field `ShoppingList`, not `Store`. Local variables follow the same rule: `catalog`, `pantry`, `scanQueue`, `consumptionLog`, `shoppingList` — never `repo` or generic `store`.

@@ -152,7 +152,7 @@ test.describe('shopping trip buy picker', () => {
     await stubShoppingApis(page)
     await page.goto('/shopping')
     await openPickSheet(page)
-    const tile = page.locator('.trip-buy-picker .shelf-photo-fallback').first()
+    const tile = page.getByRole('group', { name: 'This trip, buy' }).getByTestId('shelf-photo-fallback').first()
     await expect(tile).toBeVisible()
     const styles = await tile.evaluate((el) => {
       const computed = getComputedStyle(el)
@@ -163,7 +163,7 @@ test.describe('shopping trip buy picker', () => {
     })
     expect(styles.backgroundColor).toBe('rgb(241, 243, 245)')
     expect(styles.borderTopWidth).toBe('1px')
-    const photo = page.locator('.trip-buy-picker .shelf-photo').first()
+    const photo = page.getByRole('group', { name: 'This trip, buy' }).getByTestId('shelf-photo').first()
     const box = await photo.evaluate((el) => {
       const style = getComputedStyle(el)
       const rect = el.getBoundingClientRect()
@@ -200,7 +200,7 @@ test.describe('shopping trip buy picker', () => {
     await stubShoppingApis(page)
     await page.goto('/shopping')
     await openPickSheet(page)
-    const radios = page.locator('.trip-buy-picker__option')
+    const radios = page.getByTestId('trip-buy-option')
     await expect(radios.first()).toBeVisible()
     const first = await radios.nth(0).boundingBox()
     const second = await radios.nth(1).boundingBox()
@@ -260,7 +260,7 @@ test.describe('shopping trip buy picker', () => {
       await stubShoppingApis(page, { members: fallbackMembers })
       await page.goto('/shopping')
       await openPickSheet(page)
-      const diff = page.locator('.trip-buy-picker__diff').first()
+      const diff = page.getByTestId('trip-buy-diff').first()
       await expect(diff).toHaveText(TRIP_BUY_SAME_NAME_SENTENCE)
       const metrics = await diff.evaluate((el) => ({
         scrollWidth: el.scrollWidth,

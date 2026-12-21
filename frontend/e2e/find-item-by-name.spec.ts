@@ -9,7 +9,7 @@ test.describe('find item by name', () => {
     const searchPrefix = unique.slice(0, 6)
     const toastFor = (detail: string) =>
       page.locator("[data-ui~='restock-toast']").filter({
-        has: page.locator('.restock-toast-detail').getByText(detail, { exact: true }),
+        has: page.getByText(detail, { exact: true }),
       })
 
     await page.goto('/inventory')

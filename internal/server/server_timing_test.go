@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"github.com/Rhionin/stockbot/internal/sentryproxy"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -54,7 +55,7 @@ func TestServerTimingSkipsStreamTunnelAndPages(t *testing.T) {
 		w.(http.Flusher).Flush()
 		_, _ = w.Write([]byte(": hi\n\n"))
 	}))
-	for _, path := range []string{"/api/events", sentryTunnelPath, "/", "/health"} {
+	for _, path := range []string{"/api/events", sentryproxy.TunnelPath, "/", "/health"} {
 		sr := newStreamRecorder()
 		h.ServeHTTP(sr, httptest.NewRequest(http.MethodGet, path, nil))
 		if got := sr.Header().Get("Server-Timing"); got != "" {

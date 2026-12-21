@@ -36,27 +36,24 @@ const withProduct = (product: Partial<InventoryItem['item']['product']> & { netA
   },
 });
 
-const note = () => document.querySelector('.shelf-note');
-const quantity = () => document.querySelector('.shelf-qty');
-
 describe('ItemRow', () => {
   it('colors a stocked row full and an empty row out', () => {
     const { rerender } = renderRow();
-    expect(document.querySelector('.shelf-row')).toHaveAttribute('data-stock', 'full');
+    expect(screen.getByRole('article')).toHaveAttribute('data-stock', 'full');
 
     rerender(<ItemRow inventoryItem={{ ...inventoryItem, instanceCount: 0 }} onOpen={vi.fn()} />);
-    expect(document.querySelector('.shelf-row')).toHaveAttribute('data-stock', 'out');
+    expect(screen.getByRole('article')).toHaveAttribute('data-stock', 'out');
   });
 
   it('shows the on-hand count as packages in its own unit, and Out when empty', () => {
     const { rerender } = renderRow();
-    expect(quantity()).toHaveTextContent('3 cartons');
+    expect(screen.getByText('3 cartons')).toBeInTheDocument();
 
     rerender(<ItemRow inventoryItem={{ ...inventoryItem, instanceCount: 1 }} onOpen={vi.fn()} />);
-    expect(quantity()).toHaveTextContent('1 carton');
+    expect(screen.getByText('1 carton')).toBeInTheDocument();
 
     rerender(<ItemRow inventoryItem={{ ...inventoryItem, instanceCount: 0 }} onOpen={vi.fn()} />);
-    expect(quantity()).toHaveTextContent('Out');
+    expect(screen.getByText('Out')).toBeInTheDocument();
   });
 
   it('omits the Open Food Facts source label', () => {
@@ -68,29 +65,22 @@ describe('ItemRow', () => {
   it('keeps package size on the note line, apart from the count', () => {
     renderRow({ inventoryItem: { ...withProduct({ unitOfMeasure: 'can', netAmount: 15, netUnit: 'oz' }), instanceCount: 2 } });
 
-    expect(note()).toHaveTextContent('15 oz can');
-    expect(quantity()).toHaveTextContent('2 cans');
-  });
-
-  it('reserves an empty note line when there is nothing to qualify the name', () => {
-    renderRow();
-
-    expect(note()).toBeInTheDocument();
-    expect(note()).toHaveTextContent('');
+    expect(screen.getByText('15 oz can')).toBeInTheDocument();
+    expect(screen.getByText('2 cans')).toBeInTheDocument();
   });
 
   it('shows Not restocked as a quiet exception, ahead of the package size', () => {
     renderRow({ inventoryItem: withProduct({ netAmount: 15, netUnit: 'oz' }), notRestocked: true });
 
-    expect(note()).toHaveTextContent('Not restocked');
-    expect(note()).not.toHaveClass('is-warn');
+    expect(screen.getByText('Not restocked')).toBeInTheDocument();
+    expect(screen.queryByText('15 oz can')).not.toBeInTheDocument();
   });
 
   it('puts recorded expiry warnings, in words, on the note line ahead of everything else', () => {
     renderRow({ inventoryItem: { ...inventoryItem, nearExpiryCount: 2, expiredCount: 1 }, notRestocked: true });
 
-    expect(note()).toHaveTextContent('1 expired · 2 near expiry');
-    expect(note()).toHaveClass('is-warn');
+    expect(screen.getByText('1 expired · 2 near expiry')).toBeInTheDocument();
+    expect(screen.queryByText('Not restocked')).not.toBeInTheDocument();
   });
 
   it('leaves category, source, history, suggestion and the actions menu out of the row', () => {

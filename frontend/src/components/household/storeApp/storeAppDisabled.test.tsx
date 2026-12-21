@@ -97,7 +97,7 @@ async function expectRowHidden() {
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(document.body.textContent).not.toContain('RAW-SERVER-DISABLED');
   expect(screen.queryByText(storeDisabledSentence)).not.toBeInTheDocument();
-  expect(document.querySelector('.store-app-section')).toBeNull();
+  expect(screen.queryByRole('region', { name: krogerAppCopy.rowTitle })).toBeNull();
 }
 
 describe('store_disabled hides the store app row', () => {

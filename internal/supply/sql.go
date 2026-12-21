@@ -10,10 +10,14 @@ import (
 	"time"
 
 	"github.com/Rhionin/stockbot/internal/changes"
+	"github.com/Rhionin/stockbot/internal/consumption"
+	"github.com/Rhionin/stockbot/internal/inventory"
 	"github.com/Rhionin/stockbot/internal/product"
 	"github.com/Rhionin/stockbot/internal/restock"
 	"github.com/Rhionin/stockbot/internal/shopping"
 	"github.com/Rhionin/stockbot/internal/tenant"
+
+	"github.com/Rhionin/stockbot/internal/householdsettings"
 )
 
 const (
@@ -117,14 +121,7 @@ func completeOpening(ctx context.Context, scope tenant.Scope, db *sql.DB, now ti
 		return Phase{}, fmt.Errorf("could not save the supply start date: %w", err)
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO household_settings (household_id, key, value)
-		SELECT ?, ?, ?
-		WHERE NOT EXISTS (
-			SELECT 1 FROM household_settings WHERE household_id = ? AND key = ?
-		)`,
-		household, keyStarted, stamp, household, keyStarted,
-	); err != nil {
+	if err := householdsettings.InsertIfAbsent(ctx, tx, scope, keyStarted, stamp); err != nil {
 		return Phase{}, fmt.Errorf("could not save the supply start date: %w", err)
 	}
 	if err := changes.Bump(ctx, tx, household, changes.ScopeStock); err != nil {
@@ -150,11 +147,7 @@ func writeMonths(ctx context.Context, scope tenant.Scope, db *sql.DB, months Mon
 		{keyTargetKind, string(restock.KindMonths)},
 		{keyTargetValue, strconv.Itoa(int(months))},
 	} {
-		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO household_settings (household_id, key, value) VALUES (?, ?, ?)
-			ON CONFLICT(household_id, key) DO UPDATE SET value = excluded.value`,
-			household, setting.key, setting.value,
-		); err != nil {
+		if err := householdsettings.Set(ctx, tx, scope, setting.key, setting.value); err != nil {
 			return fmt.Errorf("could not save the supply length: %w", err)
 		}
 	}
@@ -255,11 +248,20 @@ func wipeHousehold(ctx context.Context, scope tenant.Scope, db *sql.DB) error {
 	defer tx.Rollback()
 
 	household := scope.HouseholdID()
-	statements := []string{
+	before := []string{
 		`DELETE FROM shopping_list_entry_adjustments WHERE household_id = ?`,
 		`DELETE FROM staged_cart_skips WHERE household_id = ?`,
 		`DELETE FROM shopping_list_items WHERE household_id = ?`,
-		`DELETE FROM consumption_events WHERE household_id = ?`,
+	}
+	for _, query := range before {
+		if _, err := tx.ExecContext(ctx, query, household); err != nil {
+			return fmt.Errorf("could not wipe inventory: %w", err)
+		}
+	}
+	if err := consumption.DeleteAllTx(ctx, tx, scope); err != nil {
+		return fmt.Errorf("could not wipe inventory: %w", err)
+	}
+	statements := []string{
 		`DELETE FROM item_instances WHERE household_id = ?`,
 		`DELETE FROM stock_in_events WHERE household_id = ?`,
 		`DELETE FROM stock_in_clusters WHERE household_id = ?`,
@@ -267,16 +269,18 @@ func wipeHousehold(ctx context.Context, scope tenant.Scope, db *sql.DB) error {
 		`DELETE FROM cart_line_results WHERE household_id = ?`,
 		`DELETE FROM attention_marks WHERE household_id = ?`,
 		`DELETE FROM stock_moves WHERE household_id = ?`,
-		// Keep the item row so its target can reattach, but hide it until a
-		// stock-in after this wipe. Inventory and the planner both skip it.
-		`UPDATE items SET shelved = 1 WHERE household_id = ?`,
 	}
 	for _, query := range statements {
 		if _, err := tx.ExecContext(ctx, query, household); err != nil {
 			return fmt.Errorf("could not wipe inventory: %w", err)
 		}
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM household_settings WHERE household_id = ? AND key = ?`, household, keyStarted); err != nil {
+	// Keep the item row so its target can reattach, but hide it until a
+	// stock-in after this wipe. Inventory and the planner both skip it.
+	if err := inventory.ShelveAllTx(ctx, tx, scope); err != nil {
+		return fmt.Errorf("could not wipe inventory: %w", err)
+	}
+	if err := householdsettings.Delete(ctx, tx, scope, keyStarted); err != nil {
 		return fmt.Errorf("could not wipe inventory: %w", err)
 	}
 	if err := changes.Bump(ctx, tx, household, changes.ScopeStock, changes.ScopeList); err != nil {

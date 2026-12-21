@@ -4,6 +4,7 @@ package server
 import (
 	"context"
 	"database/sql"
+	"github.com/Rhionin/stockbot/internal/sentryproxy"
 	"net/http"
 	"strings"
 
@@ -33,30 +34,29 @@ const (
 
 // config holds the optional configuration for NewHandler.
 type config struct {
-	tripPlanner                trip.BoundaryPlanner
-	broadcaster                *events.Broadcaster
-	statusFn                   func() scanlistener.Status
-	scannerConfig              ScannerConfig
-	registry                   *cart.Registry
-	ledger                     *cart.Ledger
-	providerEnv                ProviderEnv
-	retailer                   shopping.RetailerDealConfig
-	contributor                product.UpstreamContributor
-	scannerMode                *scannerMode
-	deployHookSecret           string
-	deployHookPath             string
-	syncToken                  string
-	readDB                     *sql.DB
-	listCoalescer              *shopping.ListCoalescer
-	push                       push.Config
-	sentryTunnel               SentryTunnelConfig
-	sentryBrowser              SentryBrowserConfig
-	streamShutdown             *StreamShutdown
-	accountsSvc                *auth.Service
-	site                       app.RuntimeConfig
-	gate                       *accounts
-	krogerAppAfterSaveTestHook func() error
-	hosting                    Hosting
+	tripPlanner      trip.BoundaryPlanner
+	broadcaster      *events.Broadcaster
+	statusFn         func() scanlistener.Status
+	scannerConfig    ScannerConfig
+	registry         *cart.Registry
+	ledger           *cart.Ledger
+	providerEnv      ProviderEnv
+	retailer         shopping.RetailerDealConfig
+	contributor      product.UpstreamContributor
+	scannerMode      *scannerMode
+	deployHookSecret string
+	deployHookPath   string
+	syncToken        string
+	readDB           *sql.DB
+	listCoalescer    *shopping.ListCoalescer
+	push             push.Config
+	sentryTunnel     sentryproxy.TunnelConfig
+	sentryBrowser    SentryBrowserConfig
+	streamShutdown   *StreamShutdown
+	accountsSvc      *auth.Service
+	site             app.RuntimeConfig
+	gate             *accounts
+	hosting          Hosting
 }
 
 // Option is a functional option for NewHandler.
@@ -178,7 +178,7 @@ func WithStreamShutdown(s *StreamShutdown) Option {
 
 // WithSentryTunnel enables POST /api/sentry-tunnel. An empty host or an
 // empty project list leaves the route looking like it is not there.
-func WithSentryTunnel(cfg SentryTunnelConfig) Option {
+func WithSentryTunnel(cfg sentryproxy.TunnelConfig) Option {
 	return func(c *config) {
 		c.sentryTunnel = cfg
 	}
@@ -225,8 +225,8 @@ func NewHandler(
 
 	// Create root mux that composes API routes with web UI
 	root := http.NewServeMux()
-	jsonAPI := recordRoutePattern(apiErrors(apiMux))
-	rawAPI := recordRoutePattern(apiMux)
+	jsonAPI := sentryproxy.RecordRoutePattern(apiErrors(apiMux))
+	rawAPI := sentryproxy.RecordRoutePattern(apiMux)
 	root.Handle("/api", jsonAPI)
 	root.Handle("/api/", jsonAPI)
 	root.Handle("/health", rawAPI)
@@ -254,7 +254,7 @@ func NewHandler(
 	// refused before session checks, while snapshot/event reads set
 	// syncAuthKey and bypass the gate above.
 	handler = syncGate(syncToken, handler)
-	inner := withServerTiming(withSentry(observeHTTP(reg, secureHeaders(withPoolWait(poolsFor(db, readDB), handler)))))
+	inner := withServerTiming(sentryproxy.Middleware(observeHTTP(reg, secureHeaders(sentryproxy.WithPoolWait(poolsFor(db, readDB), handler)))))
 	return cfg.hosting.wrap(inner), scanQueue
 }
 

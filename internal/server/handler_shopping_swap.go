@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/Rhionin/stockbot/internal/api"
 	"github.com/Rhionin/stockbot/internal/shopping"
 	"github.com/Rhionin/stockbot/internal/tenant"
 )
@@ -21,7 +22,7 @@ type shoppingSwapRequest struct {
 	ItemID string `json:"itemId"`
 }
 
-func (h *ShoppingListSwapHandler) Handle(req Request[shoppingSwapRequest, shoppingListItemPathParams]) (*ShoppingListEntryResponse, error) {
+func (h *ShoppingListSwapHandler) Handle(req Request[shoppingSwapRequest, shoppingListItemPathParams]) (*api.ShoppingListEntryResponse, error) {
 	if req.Body.ItemID == "" {
 		return nil, &HTTPError{Code: 422, Message: "Choose a product in this group."}
 	}

@@ -13,7 +13,6 @@ import (
 
 	"github.com/Rhionin/stockbot/internal/app"
 	"github.com/Rhionin/stockbot/internal/auth"
-	"github.com/Rhionin/stockbot/internal/changes"
 	"github.com/Rhionin/stockbot/internal/scan"
 )
 
@@ -41,62 +40,24 @@ func registerAccounts(apiMux *http.ServeMux, cfg *config) {
 	if gate == nil {
 		gate = &accounts{}
 	}
-	apiMux.HandleFunc("GET /api/config", gate.serveConfig)
-	apiMux.HandleFunc("GET /api/auth/session", gate.serveSession)
-	apiMux.HandleFunc("POST /api/auth/login", gate.serveLogin)
-	apiMux.HandleFunc("POST /api/auth/logout", gate.serveLogout)
-	apiMux.HandleFunc("DELETE /api/sessions/{id}", gate.serveRevokeSession)
-	apiMux.HandleFunc("POST /api/auth/reset", gate.serveReset)
-	apiMux.HandleFunc("POST /api/auth/session/household", gate.serveSwitchHousehold)
+	apiMux.HandleFunc("GET /api/config", publicJSON(gate, gate.config))
+	apiMux.HandleFunc("GET /api/auth/session", publicJSON(gate, gate.session))
+	apiMux.HandleFunc("POST /api/auth/login", publicJSON(gate, gate.login))
+	apiMux.HandleFunc("POST /api/auth/logout", publicJSON(gate, gate.logout))
+	apiMux.HandleFunc("DELETE /api/sessions/{id}", accountJSON(gate, gate.revokeSession))
+	apiMux.HandleFunc("POST /api/auth/reset", publicJSON(gate, gate.reset))
+	gate.registerHouseholdRoutes(apiMux)
 	apiMux.HandleFunc("GET /api/auth/login", gate.serveHostedOnly)
 	apiMux.HandleFunc("GET /api/auth/callback", gate.serveHostedOnly)
-	apiMux.HandleFunc("GET /api/households", gate.serveListHouseholds)
-	apiMux.HandleFunc("POST /api/households", gate.serveCreateHousehold)
-	apiMux.HandleFunc("GET /api/households/{id}", gate.serveGetHousehold)
-	apiMux.HandleFunc("PATCH /api/households/{id}", gate.serveRenameHousehold)
-	apiMux.HandleFunc("DELETE /api/households/{id}", gate.serveDeleteHousehold)
-	apiMux.HandleFunc("POST /api/households/{id}/restore", gate.serveRestoreHousehold)
-	apiMux.HandleFunc("GET /api/households/{id}/members", gate.serveListMembers)
-	apiMux.HandleFunc("PATCH /api/households/{id}/members/{userId}", gate.serveChangeRole)
-	apiMux.HandleFunc("DELETE /api/households/{id}/members/{userId}", gate.serveRemoveMember)
-	apiMux.HandleFunc("POST /api/households/{id}/members/{userId}/reset-link", gate.serveResetLink)
-	apiMux.HandleFunc("GET /api/household/settings", gate.serveSettings)
-	apiMux.HandleFunc("PATCH /api/household/settings", gate.servePatchSettings)
-	apiMux.HandleFunc("POST /api/invites", gate.serveCreateInvite)
-	apiMux.HandleFunc("GET /api/invites", gate.serveListInvites)
-	apiMux.HandleFunc("POST /api/invites/{id}/revoke", gate.serveRevokeInvite)
-	apiMux.HandleFunc("POST /api/invites/preview", gate.servePreviewInvite)
-	apiMux.HandleFunc("POST /api/invites/accept", gate.serveAcceptInvite)
-	apiMux.HandleFunc("POST /api/operator/household-invites", gate.serveOperatorInvite)
-	apiMux.HandleFunc("GET /api/operator/alerts", gate.serveOperatorAlerts)
-	apiMux.HandleFunc("GET /api/operator/households", gate.serveOperatorHouseholds)
-	apiMux.HandleFunc("POST /api/devices/pair", gate.serveStartPairing)
-	apiMux.HandleFunc("GET /api/devices/pair/{id}", gate.servePairingStatus)
-	apiMux.HandleFunc("POST /api/devices/pair/complete", gate.serveCompletePairing)
-	apiMux.HandleFunc("GET /api/devices", gate.serveListDevices)
-	apiMux.HandleFunc("PATCH /api/devices/{id}", gate.servePatchDevice)
-	apiMux.HandleFunc("DELETE /api/devices/{id}", gate.serveRevokeDevice)
-	apiMux.HandleFunc("POST /api/device/scans", gate.serveDeviceScans)
-	apiMux.HandleFunc("POST /api/device/heartbeat", gate.serveHeartbeat)
-	apiMux.HandleFunc("POST /api/device/token/rotate", gate.serveRotateToken)
-	apiMux.HandleFunc("DELETE /api/me", gate.serveDeleteAccount)
-	apiMux.HandleFunc("POST /api/export", gate.serveCreateExport)
-	apiMux.HandleFunc("GET /api/export/{id}", gate.serveExportStatus)
-	apiMux.HandleFunc("GET /api/export/{id}/download", gate.serveExportZip)
-	apiMux.HandleFunc("GET /api/export/{id}/stockbot-export.json", gate.serveExportJSON)
-	apiMux.HandleFunc("GET /api/export/{id}/items.csv", gate.serveExportItems)
-	apiMux.HandleFunc("GET /api/export/{id}/shopping-list.csv", gate.serveExportShopping)
-	// The contract names the export routes under /api/household/exports too;
-	// the app uses /api/export. Both reach the same handlers, so keep the pair
-	// in step until the contract drops one.
-	apiMux.HandleFunc("POST /api/household/exports", gate.serveCreateExport)
-	apiMux.HandleFunc("GET /api/household/exports/{id}", gate.serveExportStatus)
-	apiMux.HandleFunc("GET /api/household/exports/{id}/download", gate.serveExportZip)
-	apiMux.HandleFunc("GET /api/households/{id}/export", gate.serveHouseholdExport)
-	apiMux.HandleFunc("GET /api/households/{id}/kroger-app", gate.serveGetKrogerApp)
-	apiMux.HandleFunc("PUT /api/households/{id}/kroger-app", gate.servePutKrogerApp)
-	apiMux.HandleFunc("DELETE /api/households/{id}/kroger-app", gate.serveDeleteKrogerApp)
-	apiMux.HandleFunc("POST /api/households/{id}/kroger-app/test", gate.serveTestKrogerApp)
+	apiMux.HandleFunc("POST /api/invites/preview", publicJSON(gate, gate.previewInvite))
+	apiMux.HandleFunc("POST /api/invites/accept", publicJSON(gate, gate.acceptInvite))
+	apiMux.HandleFunc("POST /api/devices/pair/complete", publicJSON(gate, gate.completePairing))
+	apiMux.HandleFunc("POST /api/device/scans", deviceJSON(gate, gate.deviceScans))
+	apiMux.HandleFunc("POST /api/device/heartbeat", deviceJSON(gate, gate.heartbeat))
+	apiMux.HandleFunc("POST /api/device/token/rotate", publicJSON(gate, gate.rotateToken))
+	apiMux.HandleFunc("DELETE /api/me", accountJSON(gate, gate.deleteAccount))
+	gate.registerExportRoutes(apiMux)
+	gate.registerKrogerAppRoutes(apiMux)
 	apiMux.HandleFunc("POST /api/household/import/uploads", gate.serveHostedOnly)
 	apiMux.HandleFunc("POST /api/import", gate.serveHostedOnly)
 	apiMux.HandleFunc("GET /api/import/{id}", gate.serveHostedOnly)
@@ -178,10 +139,7 @@ func (s *accounts) serveHostedOnly(w http.ResponseWriter, r *http.Request) {
 	writeAccounts(w, r, &auth.Error{Code: auth.CodeNotFound, Message: auth.SentenceNotFound})
 }
 
-func (s *accounts) serveConfig(w http.ResponseWriter, r *http.Request) {
-	if s.unavailable(w, r) {
-		return
-	}
+func (s *accounts) config(req Request[noBody, noBody], _ auth.Principal) (any, error) {
 	body := struct {
 		Live             string `json:"live"`
 		MinClientVersion struct {
@@ -194,27 +152,22 @@ func (s *accounts) serveConfig(w http.ResponseWriter, r *http.Request) {
 		AppBaseURL: s.site.AppBaseURL,
 	}
 	body.MinClientVersion.Expo = s.site.ExpoMinVersion
-	if entry, ok := app.EntryFrom(r.Context()); ok {
+	if entry, ok := app.EntryFrom(req.Context); ok {
 		body.Entry = string(entry)
 	}
-	writeJSON(w, http.StatusOK, body)
+	return body, nil
 }
 
-func (s *accounts) serveSession(w http.ResponseWriter, r *http.Request) {
-	if s.unavailable(w, r) {
-		return
-	}
-	p, ok := auth.PrincipalFrom(r.Context())
+func (s *accounts) session(req Request[noBody, noBody], _ auth.Principal) (any, error) {
+	p, ok := auth.PrincipalFrom(req.Context)
 	if !ok || p.Kind == "" {
-		writeJSON(w, http.StatusOK, auth.SessionView{Kind: "signed_out", Memberships: []auth.SessionHousehold{}, Households: []auth.HouseholdCard{}})
-		return
+		return auth.SessionView{Kind: "signed_out", Memberships: []auth.SessionHousehold{}, Households: []auth.HouseholdCard{}}, nil
 	}
-	view, err := s.svc.View(r.Context(), p)
+	view, err := s.svc.View(req.Context, p)
 	if err != nil {
-		writeAccounts(w, r, err)
-		return
+		return nil, err
 	}
-	writeJSON(w, http.StatusOK, view)
+	return view, nil
 }
 
 type loginBody struct {
@@ -222,47 +175,41 @@ type loginBody struct {
 	Password string `json:"password"`
 }
 
-func (s *accounts) serveLogin(w http.ResponseWriter, r *http.Request) {
-	if s.unavailable(w, r) {
-		return
-	}
-	var body loginBody
-	if !readAccounts(w, r, &body) {
-		return
-	}
+func (s *accounts) login(req Request[loginBody, noBody], _ auth.Principal) (any, error) {
+	body := req.Body
+	r := req.RawRequest
 	if _, ok := normalizeLoginEmail(body.Email); !ok {
-		writeAccounts(w, r, &auth.Error{Code: auth.CodeValidation, Message: auth.SentenceValidation, Field: "email"})
-		return
+		return nil, &auth.Error{Code: auth.CodeValidation, Message: auth.SentenceValidation, Field: "email"}
 	}
 	if len(body.Password) < 10 {
-		writeAccounts(w, r, &auth.Error{Code: auth.CodeValidation, Message: auth.SentencePasswordShort, Field: "password"})
-		return
+		return nil, &auth.Error{Code: auth.CodeValidation, Message: auth.SentencePasswordShort, Field: "password"}
 	}
 	if len(body.Password) > 256 {
-		writeAccounts(w, r, &auth.Error{Code: auth.CodeValidation, Message: auth.SentenceValidation, Field: "password"})
-		return
+		return nil, &auth.Error{Code: auth.CodeValidation, Message: auth.SentenceValidation, Field: "password"}
 	}
 	ip := accountsClientIP(r)
 	if err := s.svc.BlockLoginIP(ip); err != nil {
-		writeAccounts(w, r, err)
-		return
+		return nil, err
 	}
 	if err := s.svc.BlockLoginEmail(body.Email); err != nil {
-		writeAccounts(w, r, err)
-		return
+		return nil, err
 	}
-	view, err := s.svc.LoginAccount(r.Context(), body.Email, body.Password, sessionKindFor(r))
+	view, err := s.svc.LoginAccount(req.Context, body.Email, body.Password, sessionKindFor(r))
 	if err != nil {
 		var ae *auth.Error
 		if errors.As(err, &ae) && ae.Count {
 			_ = s.svc.FailLoginIP(ip)
 			_ = s.svc.FailLoginEmail(body.Email)
 		}
-		writeAccounts(w, r, err)
-		return
+		return nil, err
 	}
 	s.svc.ClearLogin(ip, body.Email)
-	s.publishSession(w, r, view, http.StatusOK)
+	return s.sessionResponse(view, http.StatusOK), nil
+}
+
+// sessionResponse sets the session cookie and answers with the session.
+func (s *accounts) sessionResponse(view auth.SessionView, status int) respondFunc {
+	return func(w http.ResponseWriter, r *http.Request) { s.publishSession(w, r, view, status) }
 }
 
 func normalizeLoginEmail(raw string) (string, bool) {
@@ -273,27 +220,23 @@ func normalizeLoginEmail(raw string) (string, bool) {
 	return email, true
 }
 
-func (s *accounts) serveLogout(w http.ResponseWriter, r *http.Request) {
-	if s.unavailable(w, r) {
-		return
+func (s *accounts) logout(req Request[noBody, noBody], _ auth.Principal) (any, error) {
+	if token := presentedToken(req.RawRequest, s.site); token != "" {
+		_ = s.svc.RevokeSession(req.Context, token)
 	}
-	if token := presentedToken(r, s.site); token != "" {
-		_ = s.svc.RevokeSession(r.Context(), token)
-	}
-	s.clearCookie(w)
-	w.WriteHeader(http.StatusNoContent)
+	return s.clearedSession(), nil
 }
 
-func (s *accounts) serveRevokeSession(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.account(w, r)
-	if !ok {
-		return
+// clearedSession drops the session cookie and answers 204.
+func (s *accounts) clearedSession() respondFunc {
+	return func(w http.ResponseWriter, _ *http.Request) {
+		s.clearCookie(w)
+		w.WriteHeader(http.StatusNoContent)
 	}
-	if err := s.svc.RevokeSessionByID(r.Context(), p.UserID, r.PathValue("id")); err != nil {
-		writeAccounts(w, r, err)
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *accounts) revokeSession(req Request[noBody, idPath], p auth.Principal) (NoContent, error) {
+	return NoContent{}, s.svc.RevokeSessionByID(req.Context, p.UserID, req.PathParams.ID)
 }
 
 type resetBody struct {
@@ -301,77 +244,31 @@ type resetBody struct {
 	Password string `json:"password"`
 }
 
-func (s *accounts) serveReset(w http.ResponseWriter, r *http.Request) {
-	if s.unavailable(w, r) {
-		return
-	}
-	var body resetBody
-	if !readAccounts(w, r, &body) {
-		return
-	}
+func (s *accounts) reset(req Request[resetBody, noBody], _ auth.Principal) (any, error) {
+	body := req.Body
 	if body.Code == "" || len(body.Password) < 10 || len(body.Password) > 256 {
 		field := ""
 		if len(body.Password) < 10 {
 			field = "password"
 		}
-		writeAccounts(w, r, &auth.Error{Code: auth.CodeValidation, Message: auth.SentenceValidation, Field: field})
-		return
+		return nil, &auth.Error{Code: auth.CodeValidation, Message: auth.SentenceValidation, Field: field}
 	}
-	ip := accountsClientIP(r)
+	ip := accountsClientIP(req.RawRequest)
 	if err := s.svc.BlockResetIP(ip); err != nil {
-		writeAccounts(w, r, err)
-		return
+		return nil, err
 	}
-	view, err := s.svc.ResetPassword(r.Context(), body.Code, body.Password, sessionKindFor(r))
+	view, err := s.svc.ResetPassword(req.Context, body.Code, body.Password, sessionKindFor(req.RawRequest))
 	if countsAttempt(err) || err == nil {
 		_ = s.svc.NoteResetIP(ip)
 	}
 	if err != nil {
-		writeAccounts(w, r, err)
-		return
+		return nil, err
 	}
-	s.publishSession(w, r, view, http.StatusOK)
+	return s.sessionResponse(view, http.StatusOK), nil
 }
 
 type switchBody struct {
 	HouseholdID string `json:"householdId"`
-}
-
-func (s *accounts) serveSwitchHousehold(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.account(w, r)
-	if !ok {
-		return
-	}
-	var body switchBody
-	if !readAccounts(w, r, &body) {
-		return
-	}
-	token := presentedToken(r, s.site)
-	view, err := s.svc.SwitchHousehold(r.Context(), token, body.HouseholdID)
-	if err != nil {
-		writeAccounts(w, r, err)
-		return
-	}
-	_ = p
-	writeJSON(w, http.StatusOK, view)
-}
-
-func (s *accounts) serveListHouseholds(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.account(w, r)
-	if !ok {
-		return
-	}
-	list, err := s.svc.ListHouseholds(r.Context(), p.UserID)
-	if err != nil {
-		writeAccounts(w, r, err)
-		return
-	}
-	if list == nil {
-		list = []auth.SessionHousehold{}
-	}
-	writeJSON(w, http.StatusOK, struct {
-		Households []auth.SessionHousehold `json:"households"`
-	}{Households: list})
 }
 
 type createHouseholdBody struct {
@@ -380,270 +277,25 @@ type createHouseholdBody struct {
 	InviteCode  string `json:"inviteCode"`
 }
 
-func (s *accounts) serveCreateHousehold(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.account(w, r)
-	if !ok {
-		return
-	}
-	var body createHouseholdBody
-	if !readAccounts(w, r, &body) {
-		return
-	}
-	ip := accountsClientIP(r)
-	if err := s.svc.BlockInviteIP(ip); err != nil {
-		writeAccounts(w, r, err)
-		return
-	}
-	token := presentedToken(r, s.site)
-	detail, err := s.svc.CreateHousehold(r.Context(), p.UserID, token, body.Name, body.RestockMode, body.InviteCode)
-	if err == nil || countsAttempt(err) {
-		_ = s.svc.NoteInviteIP(ip)
-	}
-	if err != nil {
-		writeAccounts(w, r, err)
-		return
-	}
-	writeJSON(w, http.StatusCreated, struct {
-		ID   string `json:"id"`
-		Name string `json:"name"`
-		Role string `json:"role"`
-	}{ID: detail.ID, Name: detail.Name, Role: "owner"})
-}
-
-func (s *accounts) serveGetHousehold(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.account(w, r)
-	if !ok {
-		return
-	}
-	detail, err := s.svc.GetHousehold(r.Context(), p.UserID, r.PathValue("id"))
-	if err != nil {
-		writeAccounts(w, r, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, detail)
-}
-
 type nameBody struct {
 	Name string `json:"name"`
-}
-
-func (s *accounts) serveRenameHousehold(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.account(w, r)
-	if !ok {
-		return
-	}
-	var body nameBody
-	if !readAccounts(w, r, &body) {
-		return
-	}
-	detail, err := s.svc.RenameHousehold(r.Context(), p.UserID, r.PathValue("id"), body.Name)
-	if err != nil {
-		writeAccounts(w, r, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, detail)
 }
 
 type confirmBody struct {
 	Confirmation string `json:"confirmation"`
 }
 
-func (s *accounts) serveDeleteHousehold(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.account(w, r)
-	if !ok {
-		return
-	}
-	var body confirmBody
-	if !readAccounts(w, r, &body) {
-		return
-	}
-	detail, err := s.svc.DeleteHousehold(r.Context(), p.UserID, r.PathValue("id"), body.Confirmation)
-	if err != nil {
-		writeAccounts(w, r, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, detail)
-}
-
-func (s *accounts) serveRestoreHousehold(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.account(w, r)
-	if !ok {
-		return
-	}
-	detail, err := s.svc.RestoreHousehold(r.Context(), p.UserID, r.PathValue("id"))
-	if err != nil {
-		writeAccounts(w, r, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, detail)
-}
-
-func (s *accounts) serveListMembers(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.account(w, r)
-	if !ok {
-		return
-	}
-	members, err := s.svc.ListMembers(r.Context(), p.UserID, r.PathValue("id"))
-	if err != nil {
-		writeAccounts(w, r, err)
-		return
-	}
-	if members == nil {
-		members = []auth.Member{}
-	}
-	writeJSON(w, http.StatusOK, struct {
-		Members []auth.Member `json:"members"`
-	}{Members: members})
-}
-
 type roleBody struct {
 	Role string `json:"role"`
-}
-
-func (s *accounts) serveChangeRole(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.account(w, r)
-	if !ok {
-		return
-	}
-	var body roleBody
-	if !readAccounts(w, r, &body) {
-		return
-	}
-	member, err := s.svc.ChangeRole(r.Context(), p.UserID, r.PathValue("id"), r.PathValue("userId"), body.Role)
-	if err != nil {
-		writeAccounts(w, r, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, member)
-}
-
-func (s *accounts) serveRemoveMember(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.account(w, r)
-	if !ok {
-		return
-	}
-	if err := s.svc.RemoveMember(r.Context(), p.UserID, r.PathValue("id"), r.PathValue("userId")); err != nil {
-		writeAccounts(w, r, err)
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
-}
-
-func (s *accounts) serveResetLink(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.account(w, r)
-	if !ok {
-		return
-	}
-	link, err := s.svc.CreateResetLink(r.Context(), p.UserID, r.PathValue("id"), r.PathValue("userId"), p.Operator)
-	if err != nil {
-		writeAccounts(w, r, err)
-		return
-	}
-	writeJSON(w, http.StatusCreated, struct {
-		URL       string `json:"url"`
-		ExpiresAt string `json:"expiresAt"`
-	}{URL: s.site.AbsoluteURL("/reset/" + link.Code), ExpiresAt: link.ExpiresAt})
-}
-
-func (s *accounts) serveSettings(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.account(w, r)
-	if !ok {
-		return
-	}
-	if p.HouseholdID == "" {
-		writeAccounts(w, r, &auth.Error{Code: auth.CodeValidation, Message: auth.SentenceValidation, Field: householdHeader})
-		return
-	}
-	settings, err := s.svc.Settings(r.Context(), p.HouseholdID)
-	if err != nil {
-		writeAccounts(w, r, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, settings)
 }
 
 type settingsBody struct {
 	RestockMode string `json:"restockMode"`
 }
 
-func (s *accounts) servePatchSettings(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.account(w, r)
-	if !ok {
-		return
-	}
-	var body settingsBody
-	if !readAccounts(w, r, &body) {
-		return
-	}
-	settings, err := s.svc.UpdateRestock(r.Context(), p.UserID, p.HouseholdID, body.RestockMode)
-	if err != nil {
-		writeAccounts(w, r, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, settings)
-}
-
 type inviteCreateBody struct {
 	Email string `json:"email"`
 	Role  string `json:"role"`
-}
-
-func (s *accounts) serveCreateInvite(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.account(w, r)
-	if !ok {
-		return
-	}
-	var body inviteCreateBody
-	if r.ContentLength != 0 || r.Body != nil {
-		raw, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
-		if err != nil {
-			writeAccounts(w, r, &auth.Error{Code: auth.CodeValidation, Message: auth.SentenceValidation})
-			return
-		}
-		if len(raw) > 0 {
-			if err := json.Unmarshal(raw, &body); err != nil {
-				writeAccounts(w, r, &auth.Error{Code: auth.CodeValidation, Message: auth.SentenceValidation})
-				return
-			}
-		}
-	}
-	created, err := s.svc.CreateJoinInvite(r.Context(), p.UserID, p.HouseholdID, body.Role)
-	if err != nil {
-		writeAccounts(w, r, err)
-		return
-	}
-	created.URL = s.site.AbsoluteURL("/invite/" + created.Code)
-	writeJSON(w, http.StatusCreated, created)
-}
-
-func (s *accounts) serveListInvites(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.account(w, r)
-	if !ok {
-		return
-	}
-	list, err := s.svc.ListInvites(r.Context(), p.UserID, p.HouseholdID)
-	if err != nil {
-		writeAccounts(w, r, err)
-		return
-	}
-	if list == nil {
-		list = []auth.InviteSummary{}
-	}
-	writeJSON(w, http.StatusOK, struct {
-		Invites []auth.InviteSummary `json:"invites"`
-	}{Invites: list})
-}
-
-func (s *accounts) serveRevokeInvite(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.account(w, r)
-	if !ok {
-		return
-	}
-	if err := s.svc.RevokeInvite(r.Context(), p.UserID, revokeHouseholdID(r, p.HouseholdID), r.PathValue("id"), p.Operator); err != nil {
-		writeAccounts(w, r, err)
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
 }
 
 // revokeHouseholdID is the household a join invite must belong to.
@@ -664,32 +316,22 @@ type codeBody struct {
 	Code string `json:"code"`
 }
 
-func (s *accounts) servePreviewInvite(w http.ResponseWriter, r *http.Request) {
-	if s.unavailable(w, r) {
-		return
+func (s *accounts) previewInvite(req Request[codeBody, noBody], _ auth.Principal) (any, error) {
+	if strings.TrimSpace(req.Body.Code) == "" {
+		return nil, &auth.Error{Code: auth.CodeValidation, Message: auth.SentenceValidation}
 	}
-	var body codeBody
-	if !readAccounts(w, r, &body) {
-		return
-	}
-	if strings.TrimSpace(body.Code) == "" {
-		writeAccounts(w, r, &auth.Error{Code: auth.CodeValidation, Message: auth.SentenceValidation})
-		return
-	}
-	ip := accountsClientIP(r)
+	ip := accountsClientIP(req.RawRequest)
 	if err := s.svc.BlockInviteIP(ip); err != nil {
-		writeAccounts(w, r, err)
-		return
+		return nil, err
 	}
-	preview, err := s.svc.PreviewInvite(r.Context(), body.Code)
+	preview, err := s.svc.PreviewInvite(req.Context, req.Body.Code)
 	if err == nil || countsAttempt(err) {
 		_ = s.svc.NoteInviteIP(ip)
 	}
 	if err != nil {
-		writeAccounts(w, r, err)
-		return
+		return nil, err
 	}
-	writeJSON(w, http.StatusOK, preview)
+	return preview, nil
 }
 
 type acceptBody struct {
@@ -710,26 +352,18 @@ type acceptHouse struct {
 	RestockMode string `json:"restockMode"`
 }
 
-func (s *accounts) serveAcceptInvite(w http.ResponseWriter, r *http.Request) {
-	if s.unavailable(w, r) {
-		return
-	}
-	var body acceptBody
-	if !readAccounts(w, r, &body) {
-		return
-	}
+func (s *accounts) acceptInvite(req Request[acceptBody, noBody], _ auth.Principal) (any, error) {
+	body := req.Body
+	r := req.RawRequest
 	if len(body.Role) > 0 && string(body.Role) != "null" {
-		writeAccounts(w, r, &auth.Error{Code: auth.CodeValidation, Message: auth.SentenceValidation, Field: "role"})
-		return
+		return nil, &auth.Error{Code: auth.CodeValidation, Message: auth.SentenceValidation, Field: "role"}
 	}
 	if strings.TrimSpace(body.Code) == "" {
-		writeAccounts(w, r, &auth.Error{Code: auth.CodeValidation, Message: auth.SentenceValidation})
-		return
+		return nil, &auth.Error{Code: auth.CodeValidation, Message: auth.SentenceValidation}
 	}
 	ip := accountsClientIP(r)
 	if err := s.svc.BlockInviteIP(ip); err != nil {
-		writeAccounts(w, r, err)
-		return
+		return nil, err
 	}
 	var name, email, password, house, restock string
 	if body.Account != nil {
@@ -739,28 +373,29 @@ func (s *accounts) serveAcceptInvite(w http.ResponseWriter, r *http.Request) {
 		house, restock = body.Household.Name, body.Household.RestockMode
 	}
 	signedIn := ""
-	if p, ok := auth.PrincipalFrom(r.Context()); ok && p.Kind == "account" {
+	if p, ok := auth.PrincipalFrom(req.Context); ok && p.Kind == "account" {
 		signedIn = p.UserID
 	}
-	result, err := s.svc.AcceptInvite(r.Context(), signedIn, body.Code, name, email, password, house, restock, sessionKindFor(r))
+	result, err := s.svc.AcceptInvite(req.Context, signedIn, body.Code, name, email, password, house, restock, sessionKindFor(r))
 	if err == nil || countsAttempt(err) {
 		_ = s.svc.NoteInviteIP(ip)
 	}
 	if err != nil {
-		writeAccounts(w, r, err)
-		return
+		return nil, err
 	}
-	token := result.Session.Token
-	if !expoClient(r) {
-		result.Session.Token = ""
-	}
-	s.setCookie(w, r, token)
-	writeJSON(w, http.StatusOK, struct {
-		auth.SessionView
-		HouseholdID string `json:"householdId"`
-		Name        string `json:"name"`
-		Role        string `json:"role"`
-	}{SessionView: result.Session, HouseholdID: result.HouseholdID, Name: result.Name, Role: result.Role})
+	return respondFunc(func(w http.ResponseWriter, r *http.Request) {
+		token := result.Session.Token
+		if !expoClient(r) {
+			result.Session.Token = ""
+		}
+		s.setCookie(w, r, token)
+		writeJSON(w, http.StatusOK, struct {
+			auth.SessionView
+			HouseholdID string `json:"householdId"`
+			Name        string `json:"name"`
+			Role        string `json:"role"`
+		}{SessionView: result.Session, HouseholdID: result.HouseholdID, Name: result.Name, Role: result.Role})
+	}), nil
 }
 
 // rejectOperatorInviteBody rejects a role, unknown fields, and invalid JSON.
@@ -795,50 +430,6 @@ func rejectOperatorInviteBody(r *http.Request) error {
 	return nil
 }
 
-func (s *accounts) serveOperatorInvite(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.account(w, r)
-	if !ok {
-		return
-	}
-	if err := rejectOperatorInviteBody(r); err != nil {
-		writeAccounts(w, r, err)
-		return
-	}
-	created, err := s.svc.CreateStartInvite(r.Context(), p.UserID, p.Operator)
-	if err != nil {
-		writeAccounts(w, r, err)
-		return
-	}
-	created.URL = s.site.AbsoluteURL("/invite/" + created.Code)
-	writeJSON(w, http.StatusCreated, created)
-}
-
-func (s *accounts) serveStartPairing(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.account(w, r)
-	if !ok {
-		return
-	}
-	code, err := s.svc.StartPairing(r.Context(), p.UserID, p.HouseholdID)
-	if err != nil {
-		writeAccounts(w, r, err)
-		return
-	}
-	writeJSON(w, http.StatusCreated, code)
-}
-
-func (s *accounts) servePairingStatus(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.account(w, r)
-	if !ok {
-		return
-	}
-	status, err := s.svc.PairingStatus(r.Context(), p.UserID, p.HouseholdID, r.PathValue("id"))
-	if err != nil {
-		writeAccounts(w, r, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, status)
-}
-
 type completePairBody struct {
 	Code  string `json:"code"`
 	Label string `json:"label"`
@@ -849,34 +440,25 @@ type completePairBody struct {
 	} `json:"hub"`
 }
 
-func (s *accounts) serveCompletePairing(w http.ResponseWriter, r *http.Request) {
-	if s.unavailable(w, r) {
-		return
-	}
-	var body completePairBody
-	if !readAccounts(w, r, &body) {
-		return
-	}
+func (s *accounts) completePairing(req Request[completePairBody, noBody], _ auth.Principal) (any, error) {
+	body := req.Body
 	if strings.TrimSpace(body.Code) == "" {
-		writeAccounts(w, r, &auth.Error{Code: auth.CodeValidation, Message: auth.SentenceValidation})
-		return
+		return nil, &auth.Error{Code: auth.CodeValidation, Message: auth.SentenceValidation}
 	}
-	ip := accountsClientIP(r)
+	ip := accountsClientIP(req.RawRequest)
 	if err := s.svc.BlockPairIP(ip); err != nil {
-		writeAccounts(w, r, err)
-		return
+		return nil, err
 	}
 	var hubKind, hubVersion, bootID string
 	if body.Hub != nil {
 		hubKind, hubVersion, bootID = body.Hub.Kind, body.Hub.Version, body.Hub.BootID
 	}
-	paired, err := s.svc.CompletePairing(r.Context(), body.Code, body.Label, hubKind, hubVersion, bootID)
+	paired, err := s.svc.CompletePairing(req.Context, body.Code, body.Label, hubKind, hubVersion, bootID)
 	if err == nil || countsAttempt(err) {
 		_ = s.svc.NotePairIP(ip)
 	}
 	if err != nil {
-		writeAccounts(w, r, err)
-		return
+		return nil, err
 	}
 	resp := struct {
 		DeviceID         string `json:"deviceId"`
@@ -886,19 +468,18 @@ func (s *accounts) serveCompletePairing(w http.ResponseWriter, r *http.Request) 
 		Config           any    `json:"config,omitempty"`
 		HeartbeatSeconds int    `json:"heartbeatSeconds,omitempty"`
 	}{DeviceID: paired.DeviceID, Label: paired.Label, Token: paired.Token}
-	if name, err := s.svc.HouseholdName(r.Context(), paired.HouseholdID); err == nil {
+	if name, err := s.svc.HouseholdName(req.Context, paired.HouseholdID); err == nil {
 		resp.HouseholdName = name
 	}
 	if paired.Hub {
-		cfg, err := s.svc.HubConfigForDevice(r.Context(), paired.HouseholdID, paired.DeviceID, s.stockIn, s.stockOut)
+		cfg, err := s.svc.HubConfigForDevice(req.Context, paired.HouseholdID, paired.DeviceID, s.stockIn, s.stockOut)
 		if err != nil {
-			writeAccounts(w, r, err)
-			return
+			return nil, err
 		}
 		resp.Config = cfg
 		resp.HeartbeatSeconds = 60
 	}
-	writeJSON(w, http.StatusCreated, resp)
+	return Created{Value: resp}, nil
 }
 
 func (s *accounts) deviceHubConfig(ctx context.Context, householdID, deviceID string) auth.DeviceHubConfig {
@@ -927,89 +508,6 @@ func (s *accounts) hubConfigLegacy() auth.DeviceHubConfig {
 	return cfg
 }
 
-func (s *accounts) serveListDevices(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.account(w, r)
-	if !ok {
-		return
-	}
-	list, err := s.svc.ListDevices(r.Context(), p.UserID, p.HouseholdID)
-	if err != nil {
-		writeAccounts(w, r, err)
-		return
-	}
-	if list == nil {
-		list = []auth.DeviceView{}
-	}
-	since := strings.TrimSpace(r.URL.Query().Get("since"))
-	if since == "" {
-		writeJSON(w, http.StatusOK, struct {
-			Devices []auth.DeviceView `json:"devices"`
-		}{Devices: list})
-		return
-	}
-	out, err := changes.Compare(r.Context(), s.db(), p.HouseholdID, changes.ScopeDevices, since)
-	if err != nil {
-		writeAccounts(w, r, err)
-		return
-	}
-	w.Header().Set("Cache-Control", "no-store")
-	if !out.Changed {
-		writeJSON(w, http.StatusOK, struct {
-			Cursor  string `json:"cursor"`
-			Changed bool   `json:"changed"`
-		}{Cursor: out.Cursor, Changed: false})
-		return
-	}
-	writeJSON(w, http.StatusOK, struct {
-		Cursor  string            `json:"cursor"`
-		Changed bool              `json:"changed"`
-		Devices []auth.DeviceView `json:"devices"`
-	}{Cursor: out.Cursor, Changed: true, Devices: list})
-}
-
-func (s *accounts) servePatchDevice(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.account(w, r)
-	if !ok {
-		return
-	}
-	var body struct {
-		Label                   *string `json:"label"`
-		Name                    *string `json:"name"`
-		DefaultDirection        *string `json:"defaultDirection"`
-		InactivityRevertSeconds *int    `json:"inactivityRevertSeconds"`
-		CommitMode              *string `json:"commitMode"`
-	}
-	if !readAccounts(w, r, &body) {
-		return
-	}
-	if body.Label == nil && body.Name != nil && strings.TrimSpace(*body.Name) != "" {
-		body.Label = body.Name
-	}
-	device, err := s.svc.UpdateDevice(r.Context(), p.UserID, p.HouseholdID, r.PathValue("id"), auth.UpdateDevicePatch{
-		Label:                   body.Label,
-		DefaultDirection:        body.DefaultDirection,
-		InactivityRevertSeconds: body.InactivityRevertSeconds,
-		CommitMode:              body.CommitMode,
-	})
-	if err != nil {
-		writeAccounts(w, r, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, device)
-}
-
-func (s *accounts) serveRevokeDevice(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.account(w, r)
-	if !ok {
-		return
-	}
-	if err := s.svc.RevokeDevice(r.Context(), p.UserID, p.HouseholdID, r.PathValue("id")); err != nil {
-		writeAccounts(w, r, err)
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
-}
-
 func (s *accounts) devicePrincipal(w http.ResponseWriter, r *http.Request) (auth.Principal, bool) {
 	if s.unavailable(w, r) {
 		return auth.Principal{}, false
@@ -1022,30 +520,22 @@ func (s *accounts) devicePrincipal(w http.ResponseWriter, r *http.Request) (auth
 	return p, true
 }
 
-func (s *accounts) serveDeviceScans(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.devicePrincipal(w, r)
-	if !ok {
-		return
-	}
-	body, err := io.ReadAll(io.LimitReader(r.Body, deviceScanLimit+1))
+func (s *accounts) deviceScans(req Request[noBody, noBody], p auth.Principal) (any, error) {
+	body, err := io.ReadAll(io.LimitReader(req.RawRequest.Body, deviceScanLimit+1))
 	if err != nil {
-		writeAccounts(w, r, &auth.Error{Code: auth.CodeValidation, Message: auth.SentenceValidation})
-		return
+		return nil, &auth.Error{Code: auth.CodeValidation, Message: auth.SentenceValidation}
 	}
 	if len(body) > deviceScanLimit {
-		writeAccounts(w, r, &auth.Error{Code: auth.CodeTooLarge, Message: auth.SentenceTooLarge})
-		return
+		return nil, &auth.Error{Code: auth.CodeTooLarge, Message: auth.SentenceTooLarge}
 	}
 	var raw map[string]json.RawMessage
 	if err := json.Unmarshal(body, &raw); err != nil {
-		writeAccounts(w, r, &auth.Error{Code: auth.CodeValidation, Message: auth.SentenceValidation})
-		return
+		return nil, &auth.Error{Code: auth.CodeValidation, Message: auth.SentenceValidation}
 	}
 	_, hasScans := raw["scans"]
 	_, hasID := raw["id"]
 	if hasScans && hasID {
-		writeAccounts(w, r, &auth.Error{Code: auth.CodeValidation, Message: auth.SentenceValidation})
-		return
+		return nil, &auth.Error{Code: auth.CodeValidation, Message: auth.SentenceValidation}
 	}
 	if hasScans {
 		var batch struct {
@@ -1061,26 +551,23 @@ func (s *accounts) serveDeviceScans(w http.ResponseWriter, r *http.Request) {
 			DroppedCount int `json:"droppedCount"`
 		}
 		if err := json.Unmarshal(body, &batch); err != nil || batch.DroppedCount < 0 {
-			writeAccounts(w, r, &auth.Error{Code: auth.CodeValidation, Message: auth.SentenceValidation})
-			return
+			return nil, &auth.Error{Code: auth.CodeValidation, Message: auth.SentenceValidation}
 		}
 		items := make([]auth.ScanInput, 0, len(batch.Scans))
 		for _, item := range batch.Scans {
 			items = append(items, scanInputFrom(item.ID, item.Barcode, item.ScannedAt, item.Direction, item.UnitCount, false, item.AgeMs, item.BootID))
 		}
-		results, err := s.svc.IngestScans(r.Context(), p, items, batch.DroppedCount)
+		results, err := s.svc.IngestScans(req.Context, p, items, batch.DroppedCount)
 		if err != nil {
-			writeAccounts(w, r, err)
-			return
+			return nil, err
 		}
 		if results == nil {
 			results = []auth.ScanResult{}
 		}
-		writeJSON(w, http.StatusOK, struct {
+		return struct {
 			Results []auth.ScanResult    `json:"results"`
 			Config  auth.DeviceHubConfig `json:"config"`
-		}{Results: results, Config: s.deviceHubConfig(r.Context(), p.HouseholdID, p.DeviceID)})
-		return
+		}{Results: results, Config: s.deviceHubConfig(req.Context, p.HouseholdID, p.DeviceID)}, nil
 	}
 	var one struct {
 		ID        string          `json:"id"`
@@ -1093,34 +580,28 @@ func (s *accounts) serveDeviceScans(w http.ResponseWriter, r *http.Request) {
 		BootID    string          `json:"bootId"`
 	}
 	if err := json.Unmarshal(body, &one); err != nil {
-		writeAccounts(w, r, &auth.Error{Code: auth.CodeValidation, Message: auth.SentenceValidation})
-		return
+		return nil, &auth.Error{Code: auth.CodeValidation, Message: auth.SentenceValidation}
 	}
 	item := scanInputFrom(one.ID, one.Barcode, one.ScannedAt, one.Direction, one.UnitCount, one.Heartbeat, one.AgeMs, one.BootID)
 	if rejectSingleScan(item) {
-		writeAccounts(w, r, &auth.Error{Code: auth.CodeValidation, Message: auth.SentenceValidation})
-		return
+		return nil, &auth.Error{Code: auth.CodeValidation, Message: auth.SentenceValidation}
 	}
-	results, err := s.svc.IngestScans(r.Context(), p, []auth.ScanInput{item}, 0)
+	results, err := s.svc.IngestScans(req.Context, p, []auth.ScanInput{item}, 0)
 	if err != nil {
-		writeAccounts(w, r, err)
-		return
+		return nil, err
 	}
 	if len(results) == 0 {
-		writeAccounts(w, r, &auth.Error{Code: auth.CodeValidation, Message: auth.SentenceValidation})
-		return
+		return nil, &auth.Error{Code: auth.CodeValidation, Message: auth.SentenceValidation}
 	}
 	if results[0].Status == "rejected" {
 		msg := auth.SentenceValidation
 		if results[0].Message != "" {
 			msg = results[0].Message
 		}
-		writeAccounts(w, r, &auth.Error{Code: auth.CodeValidation, Message: msg})
-		return
+		return nil, &auth.Error{Code: auth.CodeValidation, Message: msg}
 	}
 	if results[0].Status == "conflict" {
-		writeAccounts(w, r, &auth.Error{Code: auth.CodeConflict, Message: "scan id already used with different payload"})
-		return
+		return nil, &auth.Error{Code: auth.CodeConflict, Message: "scan id already used with different payload"}
 	}
 	status := results[0].Status
 	if status == "created" {
@@ -1128,7 +609,7 @@ func (s *accounts) serveDeviceScans(w http.ResponseWriter, r *http.Request) {
 	}
 	out := results[0]
 	out.Status = status
-	writeJSON(w, http.StatusOK, out)
+	return out, nil
 }
 
 func scanInputFrom(id, barcode string, scannedAt json.RawMessage, direction *string, unit int, heartbeat bool, age *int64, bootID string) auth.ScanInput {
@@ -1202,29 +683,20 @@ type heartbeatBody struct {
 	Diagnostics  []auth.DeviceDiagnosticInput `json:"diagnostics"`
 }
 
-func (s *accounts) serveHeartbeat(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.devicePrincipal(w, r)
-	if !ok {
-		return
+func (s *accounts) heartbeat(req Request[heartbeatBody, noBody], p auth.Principal) (any, error) {
+	body := req.Body
+	if err := s.svc.ReceiveDeviceDiagnostics(req.Context, p, body.Diagnostics); err != nil {
+		return nil, err
 	}
-	var body heartbeatBody
-	if !readAccounts(w, r, &body) {
-		return
-	}
-	if err := s.svc.ReceiveDeviceDiagnostics(r.Context(), p, body.Diagnostics); err != nil {
-		writeAccounts(w, r, err)
-		return
-	}
-	rotate, err := s.svc.Heartbeat(r.Context(), p, auth.Heartbeat{
+	rotate, err := s.svc.Heartbeat(req.Context, p, auth.Heartbeat{
 		Version: body.Version, BootID: body.BootID, UptimeS: body.UptimeS,
 		Queued: body.Queued, Dropped: body.DroppedCount, ClockSynced: body.ClockSynced,
 		Rollback: body.Rollback, BatteryPct: body.BatteryPct, Charging: body.Charging,
 	})
 	if err != nil {
-		writeAccounts(w, r, err)
-		return
+		return nil, err
 	}
-	writeJSON(w, http.StatusOK, struct {
+	return struct {
 		ServerTime          string               `json:"serverTime"`
 		Config              auth.DeviceHubConfig `json:"config"`
 		HeartbeatSeconds    int                  `json:"heartbeatSeconds"`
@@ -1232,87 +704,32 @@ func (s *accounts) serveHeartbeat(w http.ResponseWriter, r *http.Request) {
 		DiagnosticsAccepted bool                 `json:"diagnosticsAccepted"`
 	}{
 		ServerTime:          s.svc.Now().UTC().Format("2006-01-02T15:04:05Z"),
-		Config:              s.deviceHubConfig(r.Context(), p.HouseholdID, p.DeviceID),
+		Config:              s.deviceHubConfig(req.Context, p.HouseholdID, p.DeviceID),
 		HeartbeatSeconds:    60,
 		RotateToken:         rotate,
 		DiagnosticsAccepted: true,
-	})
+	}, nil
 }
 
-func (s *accounts) serveRotateToken(w http.ResponseWriter, r *http.Request) {
-	if s.unavailable(w, r) {
-		return
-	}
-	token := bearerToken(r)
-	next, err := s.svc.RotateDeviceToken(r.Context(), token)
+func (s *accounts) rotateToken(req Request[noBody, noBody], _ auth.Principal) (any, error) {
+	next, err := s.svc.RotateDeviceToken(req.Context, bearerToken(req.RawRequest))
 	if err != nil {
-		writeAccounts(w, r, err)
-		return
+		return nil, err
 	}
-	writeJSON(w, http.StatusOK, struct {
+	return struct {
 		Token      string `json:"token"`
 		GraceUntil string `json:"graceUntil,omitempty"`
-	}{Token: next.Token, GraceUntil: next.GraceUntil})
+	}{Token: next.Token, GraceUntil: next.GraceUntil}, nil
 }
 
-func (s *accounts) serveOperatorHouseholds(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.account(w, r)
-	if !ok {
-		return
+func (s *accounts) deleteAccount(req Request[confirmBody, noBody], p auth.Principal) (any, error) {
+	if err := s.svc.DeleteAccount(req.Context, p.UserID, req.Body.Confirmation); err != nil {
+		return nil, err
 	}
-	if !p.Operator {
-		writeAccounts(w, r, auth.OperatorForbidden())
-		return
+	if token := presentedToken(req.RawRequest, s.site); token != "" {
+		_ = s.svc.RevokeSession(req.Context, token)
 	}
-	list, err := s.svc.ListAllHouseholdsForOperator(r.Context())
-	if err != nil {
-		writeAccounts(w, r, err)
-		return
-	}
-	if list == nil {
-		list = []auth.OperatorHouseholdSummary{}
-	}
-	writeJSON(w, http.StatusOK, struct {
-		Households []auth.OperatorHouseholdSummary `json:"households"`
-	}{Households: list})
-}
-
-func (s *accounts) serveOperatorAlerts(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.account(w, r)
-	if !ok {
-		return
-	}
-	list, err := s.svc.ListOperatorAlerts(r.Context(), p.UserID)
-	if err != nil {
-		writeAccounts(w, r, err)
-		return
-	}
-	if list == nil {
-		list = []auth.OperatorAlert{}
-	}
-	writeJSON(w, http.StatusOK, struct {
-		Alerts []auth.OperatorAlert `json:"alerts"`
-	}{Alerts: list})
-}
-
-func (s *accounts) serveDeleteAccount(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.account(w, r)
-	if !ok {
-		return
-	}
-	var body confirmBody
-	if !readAccounts(w, r, &body) {
-		return
-	}
-	if err := s.svc.DeleteAccount(r.Context(), p.UserID, body.Confirmation); err != nil {
-		writeAccounts(w, r, err)
-		return
-	}
-	if token := presentedToken(r, s.site); token != "" {
-		_ = s.svc.RevokeSession(r.Context(), token)
-	}
-	s.clearCookie(w)
-	w.WriteHeader(http.StatusNoContent)
+	return s.clearedSession(), nil
 }
 
 func (s *accounts) serveSetupPage(w http.ResponseWriter, r *http.Request, next http.Handler) {

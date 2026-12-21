@@ -48,6 +48,10 @@ NO_VERDICT_COMMENT = f"{COMMENT_PREFIX} Re-dispatched the reviewer: its last run
 HANDOFF_COMMENT = "{prefix} Re-dispatched the {role}: its hand-off didn't start a job."
 ORPHAN_REVIEW_COMMENT = f"{COMMENT_PREFIX} Handed to review (builder ended without a hand-off)."
 ORPHAN_CHANGES_COMMENT = f"{COMMENT_PREFIX} CI is red and the builder ended without a hand-off; sent to the fixer."
+CONFLICT_COMMENT = (
+    f"{COMMENT_PREFIX} This PR conflicts with master, so its review can't start; "
+    "sent to the fixer to merge master in."
+)
 GAVE_UP_COMMENT = f"{COMMENT_PREFIX} Re-dispatched twice in 24 hours without progress; needs a person."
 # The builder workflow's own end-of-run step posts as the builder would, and
 # marks its comments so a later run can count them.
@@ -321,6 +325,21 @@ def plan(items, build_runs, review_runs, now):
                     active_builders += 1
                 decisions.append({"number": number, **found})
             continue
+        if item["is_pr"] and "foreman:review" in item["labels"] and not item.get("draft") and "mergeable" in item:
+            if item["mergeable"] is None:
+                decisions.append({"number": number, "action": "skip", "reason": "mergeability not known yet"})
+                continue
+            if item["mergeable"] is False:
+                if active_builders >= MAX_BUILDERS:
+                    decisions.append({"number": number, "action": "skip",
+                                      "reason": f"{MAX_BUILDERS} builders already active; waiting for the next run"})
+                    continue
+                active_builders += 1
+                decisions.append({"number": number, "action": "label", "label": "foreman:changes",
+                                  "remove": "foreman:review", "comment": CONFLICT_COMMENT,
+                                  "workflow": BUILD_WORKFLOW, "inputs": {"number": str(number), "mode": "fix"},
+                                  "reason": "conflicts with master"})
+                continue
         rule, reason = rule_for(item, now, build_runs, review_runs)
         if rule is None:
             decisions.append({"number": number, "action": "skip", "reason": reason})
@@ -365,6 +384,8 @@ def apply_decisions(decisions, client, dry_run):
             print(f"#{n}: label {d['label']} ({d['reason']})")
             labelled += 1
             if not dry_run:
+                if d.get("remove"):
+                    client.remove_label(n, d["remove"])
                 client.add_labels(n, [d["label"]])
                 client.dispatch(d["workflow"], d["inputs"])
                 client.comment(n, d["comment"])
@@ -469,6 +490,7 @@ def gather_items(client, now):
     for number, issue in raw.items():
         labels = [lb["name"] for lb in issue.get("labels", [])]
         is_pr = "pull_request" in issue
+        pull = client.pull(number) if is_pr else {}
         label_times = {}
         for event in client.label_events(number):
             if event.get("event") == "labeled" and event.get("label", {}).get("name") in labels:
@@ -493,7 +515,8 @@ def gather_items(client, now):
             "number": number,
             "title": issue.get("title", ""),
             "is_pr": is_pr,
-            "draft": bool(client.pull(number).get("draft")) if is_pr else False,
+            "draft": bool(pull.get("draft")),
+            **({"mergeable": pull.get("mergeable")} if is_pr else {}),
             "labels": labels,
             "label_times": label_times,
             "janitor_comment_times": janitor_times,

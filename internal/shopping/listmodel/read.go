@@ -180,9 +180,6 @@ func scanNames(rows *sql.Rows, err error) (map[string]string, error) {
 
 // OffListProductNames maps product ids on the plan views to display names.
 func OffListProductNames(ctx context.Context, db *sql.DB, scope tenant.Scope, planViews map[string]supply.LinePlanView) (map[string]string, error) {
-	if hook := currentLookup(&productNamesHook); hook != nil {
-		return hook(ctx, db, scope, planViews)
-	}
 	ids := distinctIDs(planViews, func(pv supply.LinePlanView) string { return pv.ProductID })
 	if len(ids) == 0 {
 		return map[string]string{}, nil
@@ -195,9 +192,6 @@ func OffListProductNames(ctx context.Context, db *sql.DB, scope tenant.Scope, pl
 
 // OffListGroupNames maps group ids on the plan views to group names.
 func OffListGroupNames(ctx context.Context, db *sql.DB, scope tenant.Scope, planViews map[string]supply.LinePlanView) (map[string]string, error) {
-	if hook := currentLookup(&groupNamesHook); hook != nil {
-		return hook(ctx, db, scope, planViews)
-	}
 	ids := distinctIDs(planViews, func(pv supply.LinePlanView) string { return pv.GroupID })
 	if len(ids) == 0 {
 		return map[string]string{}, nil

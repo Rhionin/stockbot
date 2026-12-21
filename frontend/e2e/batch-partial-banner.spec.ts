@@ -182,7 +182,7 @@ const expectSuccessBanner = async (page: Page, line: string) => {
 
 const expectFailureWithPartial = async (page: Page, line: string, head = fallback) => {
   const failure = failureBanner(page)
-  const partial = failure.locator('.scan-batch-partial')
+  const partial = failure.getByTestId('scan-batch-partial')
   await expect(failure).toHaveCount(1)
   await expect(failure).toContainText(head)
   await expect(partial).toHaveCount(1)

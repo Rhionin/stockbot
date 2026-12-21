@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 
+	"github.com/Rhionin/stockbot/internal/api"
 	"github.com/Rhionin/stockbot/internal/product"
 	"github.com/Rhionin/stockbot/internal/tenant"
 )
@@ -112,36 +113,31 @@ type productDetailPathParams struct {
 	ID string `json:"id"`
 }
 
-type productDetailResponse struct {
-	product.Product
-	Barcodes []string `json:"barcodes"`
-}
-
 type ProductGetHandler struct {
 	Catalog *product.Catalog
 }
 
-func (h *ProductGetHandler) Handle(req Request[struct{}, productDetailPathParams]) (productDetailResponse, error) {
+func (h *ProductGetHandler) Handle(req Request[struct{}, productDetailPathParams]) (api.ProductDetailResponse, error) {
 	if req.PathParams.ID == "" {
-		return productDetailResponse{}, BadRequest("product id is required")
+		return api.ProductDetailResponse{}, BadRequest("product id is required")
 	}
 	scope, err := requestScope(req.Context)
 	if err != nil {
-		return productDetailResponse{}, err
+		return api.ProductDetailResponse{}, err
 	}
 	prod, err := h.Catalog.ProductFor(req.Context, scope, req.PathParams.ID)
 	if err != nil {
-		return productDetailResponse{}, err
+		return api.ProductDetailResponse{}, err
 	}
 	if prod == nil {
-		return productDetailResponse{}, NotFound("product not found")
+		return api.ProductDetailResponse{}, NotFound("product not found")
 	}
 	barcodes, err := h.Catalog.BarcodesForProduct(req.Context, scope, prod.ID)
 	if err != nil {
-		return productDetailResponse{}, err
+		return api.ProductDetailResponse{}, err
 	}
 	if barcodes == nil {
 		barcodes = []string{}
 	}
-	return productDetailResponse{Product: *prod, Barcodes: barcodes}, nil
+	return api.ProductDetailResponse{Product: *prod, Barcodes: barcodes}, nil
 }

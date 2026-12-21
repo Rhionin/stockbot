@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/Rhionin/stockbot/internal/app"
+	"github.com/Rhionin/stockbot/internal/sentryproxy"
 )
 
 func TestSentryTunnelTelemetry(t *testing.T) {
@@ -17,7 +18,7 @@ func TestSentryTunnelTelemetry(t *testing.T) {
 
 	type tunnelCase struct {
 		name        string
-		cfg         SentryTunnelConfig
+		cfg         sentryproxy.TunnelConfig
 		contentType string
 		body        string
 		wantStatus  int
@@ -26,13 +27,13 @@ func TestSentryTunnelTelemetry(t *testing.T) {
 	}
 	cases := []tunnelCase{
 		{name: "content type", contentType: "application/json", body: envelope(goodDSN), wantStatus: http.StatusBadRequest, wantReason: "content_type"},
-		{name: "too large", cfg: SentryTunnelConfig{MaxBody: 40}, body: envelope(goodDSN), wantStatus: http.StatusRequestEntityTooLarge, wantReason: "too_large"},
+		{name: "too large", cfg: sentryproxy.TunnelConfig{MaxBody: 40}, body: envelope(goodDSN), wantStatus: http.StatusRequestEntityTooLarge, wantReason: "too_large"},
 		{name: "invalid envelope", body: "not an envelope", wantStatus: http.StatusBadRequest, wantReason: "invalid_envelope"},
 		{name: "dsn host", body: envelope("https://secretkey@evil.example/123"), wantStatus: http.StatusForbidden, wantReason: "dsn_host", wantProject: "123"},
 		{name: "project not listed", body: envelope("https://secretkey@o1.ingest.example/999"), wantStatus: http.StatusForbidden, wantReason: "project_not_listed", wantProject: "999"},
-		{name: "public key", cfg: SentryTunnelConfig{PublicKeys: map[string]struct{}{"otherkey": {}}}, body: envelope(goodDSN), wantStatus: http.StatusForbidden, wantReason: "public_key", wantProject: "123"},
+		{name: "public key", cfg: sentryproxy.TunnelConfig{PublicKeys: map[string]struct{}{"otherkey": {}}}, body: envelope(goodDSN), wantStatus: http.StatusForbidden, wantReason: "public_key", wantProject: "123"},
 		{name: "item type", body: profileEnvelope, wantStatus: http.StatusBadRequest, wantReason: "item_type", wantProject: "123"},
-		{name: "upstream error", cfg: SentryTunnelConfig{Client: &http.Client{Transport: roundTripperFunc(func(*http.Request) (*http.Response, error) {
+		{name: "upstream error", cfg: sentryproxy.TunnelConfig{Client: &http.Client{Transport: roundTripperFunc(func(*http.Request) (*http.Response, error) {
 			return nil, errors.New("connection refused")
 		})}}, body: envelope(goodDSN), wantStatus: http.StatusBadGateway, wantReason: "upstream_error", wantProject: "123"},
 	}
@@ -106,7 +107,7 @@ func TestSentryTunnelTelemetry(t *testing.T) {
 			w.WriteHeader(http.StatusNoContent)
 		}))
 		t.Cleanup(upstream.Close)
-		handler, _ := setupTestWithContributor(t, nil, WithSentryTunnel(SentryTunnelConfig{
+		handler, _ := setupTestWithContributor(t, nil, WithSentryTunnel(sentryproxy.TunnelConfig{
 			IngestHost: "o1.ingest.example",
 			ProjectIDs: map[string]struct{}{"123": {}},
 			Client:     &http.Client{Transport: rewriteHost(upstream.URL)},
@@ -135,7 +136,7 @@ func TestSentryTunnelTelemetry(t *testing.T) {
 			w.WriteHeader(http.StatusNoContent)
 		}))
 		t.Cleanup(upstream.Close)
-		handler, _ := setupTestWithContributor(t, nil, WithSentryTunnel(SentryTunnelConfig{
+		handler, _ := setupTestWithContributor(t, nil, WithSentryTunnel(sentryproxy.TunnelConfig{
 			IngestHost: "o1.ingest.example",
 			ProjectIDs: map[string]struct{}{"123": {}},
 			Client:     &http.Client{Transport: rewriteHost(upstream.URL)},
@@ -156,16 +157,6 @@ func TestSentryTunnelTelemetry(t *testing.T) {
 	})
 }
 
-func postTunnelPublic(handler http.Handler, body, contentType string) *httptest.ResponseRecorder {
-	req := httptest.NewRequest(http.MethodPost, sentryTunnelPath, strings.NewReader(body))
-	req.Header.Set("Content-Type", contentType)
-	req.RemoteAddr = "203.0.113.8:1234"
-	req = req.WithContext(app.WithEntry(req.Context(), app.EntryPublic))
-	rec := httptest.NewRecorder()
-	handler.ServeHTTP(rec, req)
-	return rec
-}
-
 func TestTelemetryNamesMatchedRoutes(t *testing.T) {
 	handler, _ := setupTestWithDB(t)
 
@@ -181,4 +172,14 @@ func TestTelemetryNamesMatchedRoutes(t *testing.T) {
 	if counts["GET /api/inventory"] != 1 || counts["GET unmatched"] != 1 {
 		t.Fatalf("routes = %+v", counts)
 	}
+}
+
+func postTunnelPublic(handler http.Handler, body, contentType string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(http.MethodPost, sentryproxy.TunnelPath, strings.NewReader(body))
+	req.Header.Set("Content-Type", contentType)
+	req.RemoteAddr = "203.0.113.8:1234"
+	req = req.WithContext(app.WithEntry(req.Context(), app.EntryPublic))
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	return rec
 }

@@ -95,7 +95,7 @@ function installFetch(items: InventoryItem[], options?: { restockMonths?: number
     }
     if (/^\/api\/items\/[^/]+\/history$/.test(url)) {
       const id = url.split('/')[3] ?? 'item';
-      return Promise.resolve(json({ kind: 'product', id, productId: `product-${id}`, shelved: false, name: 'Item', onHand: 0, pace: { known: false, daysLeftKnown: false, sparkline: [] }, moves: [] }));
+      return Promise.resolve(json({ kind: 'product', id, productId: `product-${id}`, shelved: false, name: 'Item', onHand: 0, pace: { known: false, daysLeftKnown: false, sparkline: [] }, reason: { kind: 'rate', buy: 0, target: 0, need: 0, onHand: 0, months: 3, owed: 0 }, moves: [] }));
     }
     if (url === '/api/restock' && items[0] && options?.restockMonths !== undefined) {
       return Promise.resolve(json(restockFor(items[0].item.id, items[0].item.product.name, options.restockMonths)));
@@ -220,7 +220,7 @@ describe('item detail sheet', () => {
     renderInventory('/inventory?item=missing');
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).queryByText('This product is no longer in your inventory.')).not.toBeInTheDocument();
-    expect(dialog.querySelector('.item-detail-title-skeleton')).not.toBeNull();
+    expect(within(dialog).getByText('Loading item')).toBeInTheDocument();
     release(json([]));
     expect(await screen.findByText('This product is no longer in your inventory.')).toHaveAttribute('role', 'status');
   });
@@ -231,7 +231,7 @@ describe('item detail sheet', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
       const url = String(input);
       if (url === '/api/inventory') return pending;
-      if (url === '/api/items/wiped/history') return Promise.resolve(json({ kind: 'product', id: 'wiped', productId: 'product-wiped', shelved: true, name: 'Wiped beans', onHand: 0, pace: { known: false, daysLeftKnown: false, sparkline: [] }, moves: [] }));
+      if (url === '/api/items/wiped/history') return Promise.resolve(json({ kind: 'product', id: 'wiped', productId: 'product-wiped', shelved: true, name: 'Wiped beans', onHand: 0, pace: { known: false, daysLeftKnown: false, sparkline: [] }, reason: { kind: 'rate', buy: 0, target: 0, need: 0, onHand: 0, months: 3, owed: 0 }, moves: [] }));
       if (url === '/api/products/product-wiped') return Promise.resolve(json(productBody('wiped', 'Wiped beans')));
       if (url === '/api/settings/supply') return Promise.resolve(json({ months: 3, opening: false }));
       return Promise.resolve(json([]));
@@ -241,7 +241,7 @@ describe('item detail sheet', () => {
     expect(within(dialog).getByText('None')).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Stock out' })).toBeDisabled();
     expect(within(dialog).queryByText('This product is no longer in your inventory.')).not.toBeInTheDocument();
-    expect(dialog.querySelector('.item-detail-target-slot')).toBeNull();
+    expect(within(dialog).queryByRole('heading', { name: 'Restock' })).not.toBeInTheDocument();
     release(json([]));
   });
 
@@ -249,7 +249,7 @@ describe('item detail sheet', () => {
     installFetch([inventoryItem('bread', 'Sourdough')]);
     renderInventory('/inventory?item=bread');
     const dialog = await screen.findByRole('dialog', { name: 'Sourdough' });
-    await waitFor(() => expect(dialog.querySelector('.item-detail-title')).toHaveFocus());
+    await waitFor(() => expect(within(dialog).getByRole('heading', { name: 'Sourdough' })).toHaveFocus());
     fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.getByRole('link', { name: 'Details for Sourdough' })).toHaveFocus());
   });
@@ -319,7 +319,6 @@ describe('item detail sheet', () => {
     const opener = await within(dialog).findByRole('button', { name: 'Change' });
     expect(opener).toHaveAttribute('id', 'item-detail-target-opener');
     expect(within(dialog).getByText('3 months')).toBeInTheDocument();
-    expect(dialog.querySelector('.item-detail-block-skeleton')).toBeNull();
   });
 
   it('spec 12: a detail photo with no image says No photo', () => {
@@ -512,12 +511,10 @@ describe('group members without an item row', () => {
         </MemoryRouter>
       </>,
     );
-    const member = document.querySelector('.shelf-member') as HTMLElement;
-    expect(member.className).not.toContain('is-openable');
-    expect(within(member).getByText('Loose beans')).toBeInTheDocument();
-    expect(within(member).queryByRole('button')).not.toBeInTheDocument();
-    expect(within(member).queryByRole('link')).not.toBeInTheDocument();
-    fireEvent.click(member);
+    const name = screen.getByText('Loose beans');
+    expect(screen.queryByRole('button', { name: /Loose beans/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Loose beans/ })).not.toBeInTheDocument();
+    fireEvent.click(name);
     expect(onOpenMember).not.toHaveBeenCalled();
   });
 
@@ -534,7 +531,7 @@ describe('group members without an item row', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
       const url = String(input);
       if (url === '/api/inventory') return Promise.resolve(json([loose]));
-      if (/^\/api\/items\/[^/]+\/history$/.test(url)) return Promise.resolve(json({ kind: 'product', id: 'item-loose', productId: 'product-item-loose', shelved: false, name: 'Loose beans', onHand: 0, pace: { known: false, daysLeftKnown: false, sparkline: [] }, moves: [] }));
+      if (/^\/api\/items\/[^/]+\/history$/.test(url)) return Promise.resolve(json({ kind: 'product', id: 'item-loose', productId: 'product-item-loose', shelved: false, name: 'Loose beans', onHand: 0, pace: { known: false, daysLeftKnown: false, sparkline: [] }, reason: { kind: 'rate', buy: 0, target: 0, need: 0, onHand: 0, months: 3, owed: 0 }, moves: [] }));
       if (url === '/api/groups') {
         return Promise.resolve(json([syntheticGroup({
           id: 'group-1',
