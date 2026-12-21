@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"testing"
 
+	"github.com/Rhionin/stockbot/internal/api"
 	"github.com/Rhionin/stockbot/internal/app"
 	"github.com/Rhionin/stockbot/internal/auth"
 	"github.com/Rhionin/stockbot/internal/shopping"
@@ -13,8 +14,8 @@ import (
 )
 
 func TestApplyZeroForTripEarlyExit(t *testing.T) {
-	items := []ShoppingListEntryResponse{{ID: "l1", ItemID: "i1", CanSendToCart: true, Adjustment: intPtr(0)}}
-	off := []OffListRowResponse{{ID: "item:i1"}}
+	items := []api.ShoppingListEntryResponse{{ID: "l1", ItemID: "i1", CanSendToCart: true, Adjustment: intPtr(0)}}
+	off := []api.OffListRowResponse{{ID: "item:i1"}}
 	gotItems, gotOff, err := applyZeroForTrip(context.Background(), nil, items, off, nil, nil, nil, nil, "", nil, tenant.Scope{}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -54,8 +55,8 @@ func TestApplyZeroForTripTagsExistingOffRow(t *testing.T) {
 	}
 	store := shopping.NewStore(conn)
 	adj := 0
-	items := []ShoppingListEntryResponse{{ID: lineID, ItemID: itemID, LineKey: key, CanSendToCart: true, Adjustment: &adj}}
-	off := []OffListRowResponse{{ID: key, OffListReason: "taken_off", Name: "P2"}}
+	items := []api.ShoppingListEntryResponse{{ID: lineID, ItemID: itemID, LineKey: key, CanSendToCart: true, Adjustment: &adj}}
+	off := []api.OffListRowResponse{{ID: key, OffListReason: "taken_off", Name: "P2"}}
 	kept, out, err := applyZeroForTrip(context.Background(), conn, items, off, nil, map[string]supply.LinePlanView{key: {ProductID: "p2"}},
 		map[string]string{"p2": "P2"}, nil, "kroger", store, scope, nil)
 	if err != nil {
@@ -99,8 +100,8 @@ func TestApplyZeroForTripRemovedOffRowUntouched(t *testing.T) {
 	}
 	store := shopping.NewStore(conn)
 	adj := 0
-	items := []ShoppingListEntryResponse{{ID: lineID, ItemID: itemID, LineKey: key, CanSendToCart: true, Adjustment: &adj}}
-	off := []OffListRowResponse{{ID: key, OffListReason: "removed", Name: "P3"}}
+	items := []api.ShoppingListEntryResponse{{ID: lineID, ItemID: itemID, LineKey: key, CanSendToCart: true, Adjustment: &adj}}
+	off := []api.OffListRowResponse{{ID: key, OffListReason: "removed", Name: "P3"}}
 	kept, out, err := applyZeroForTrip(context.Background(), conn, items, off, nil, map[string]supply.LinePlanView{key: {}},
 		nil, nil, "kroger", store, scope, nil)
 	if err != nil {
@@ -129,7 +130,7 @@ func seedClassifyLine(t *testing.T, conn *sql.DB, hid, itemID, lineID, prodID st
 func assertClassifyBoth(t *testing.T, store *shopping.Store, scope tenant.Scope, key, lineID, itemID string, wireAdj int) {
 	t.Helper()
 	z := wireAdj
-	items := []ShoppingListEntryResponse{{
+	items := []api.ShoppingListEntryResponse{{
 		ID: lineID, ItemID: itemID, LineKey: key, Adjustment: &z, CanSendToCart: true,
 	}}
 	work, err := classifyActiveZeroForTrip(context.Background(), items, "kroger", store, scope)
@@ -147,7 +148,7 @@ func assertClassifyBoth(t *testing.T, store *shopping.Store, scope tenant.Scope,
 func assertClassifyNeither(t *testing.T, store *shopping.Store, scope tenant.Scope, key, lineID, itemID string, wireAdj int) {
 	t.Helper()
 	z := wireAdj
-	items := []ShoppingListEntryResponse{{
+	items := []api.ShoppingListEntryResponse{{
 		ID: lineID, ItemID: itemID, LineKey: key, Adjustment: &z, CanSendToCart: true,
 	}}
 	work, err := classifyActiveZeroForTrip(context.Background(), items, "kroger", store, scope)
@@ -317,7 +318,7 @@ func TestClassifyActiveZeroForTripExemptKeys(t *testing.T) {
 		}
 		store := shopping.NewStore(conn)
 		z := 0
-		items := []ShoppingListEntryResponse{
+		items := []api.ShoppingListEntryResponse{
 			{ID: lineID, ItemID: itemID, LineKey: key, Adjustment: &z, CanSendToCart: false},
 		}
 		work, err := classifyActiveZeroForTrip(context.Background(), items, "kroger", store, scope)
@@ -340,7 +341,7 @@ func tripSeqFor(t *testing.T, conn *sql.DB, hid string) int {
 }
 
 // wireOnlyZeroForTripExemptKeys is the SDET planted mutant: wire Adjustment==0 with no GetAdjustment.
-func wireOnlyZeroForTripExemptKeys(items []ShoppingListEntryResponse) map[string]struct{} {
+func wireOnlyZeroForTripExemptKeys(items []api.ShoppingListEntryResponse) map[string]struct{} {
 	out := map[string]struct{}{}
 	for _, item := range items {
 		if item.Adjustment == nil || *item.Adjustment != 0 || !item.CanSendToCart {
@@ -355,7 +356,7 @@ func assertClassifyStaleWireZeroExcluded(t *testing.T, conn *sql.DB, scope tenan
 	t.Helper()
 	store := shopping.NewStore(conn)
 	z := 0
-	items := []ShoppingListEntryResponse{{
+	items := []api.ShoppingListEntryResponse{{
 		ID: lineID, ItemID: itemID, LineKey: key, Adjustment: &z, CanSendToCart: true,
 	}}
 	work, err := classifyActiveZeroForTrip(context.Background(), items, "kroger", store, scope)
@@ -470,10 +471,10 @@ func TestApplyZeroForTripMemberNameFallback(t *testing.T) {
 	}
 	store := shopping.NewStore(conn)
 	adj := 0
-	items := []ShoppingListEntryResponse{{
+	items := []api.ShoppingListEntryResponse{{
 		ID: lineID, ItemID: itemID, LineKey: key, CanSendToCart: true, Adjustment: &adj,
-		Group: &ShoppingListGroupResponse{
-			Members: []ShoppingListGroupMemberResponse{{ItemID: itemID, Name: "Member Label"}},
+		Group: &api.ShoppingListGroupResponse{
+			Members: []api.ShoppingListGroupMemberResponse{{ItemID: itemID, Name: "Member Label"}},
 		},
 	}}
 	kept, off, err := applyZeroForTrip(context.Background(), conn, items, nil, nil,
@@ -514,7 +515,7 @@ func TestApplyZeroForTripPropagatesGetAdjustmentError(t *testing.T) {
 	}
 	store := shopping.NewStore(conn)
 	adj := 0
-	items := []ShoppingListEntryResponse{{ID: lineID, ItemID: itemID, LineKey: key, CanSendToCart: true, Adjustment: &adj}}
+	items := []api.ShoppingListEntryResponse{{ID: lineID, ItemID: itemID, LineKey: key, CanSendToCart: true, Adjustment: &adj}}
 	if err := conn.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -527,29 +528,29 @@ func TestApplyZeroForTripPropagatesGetAdjustmentError(t *testing.T) {
 
 func TestZeroForTripOffListNameFallbacks(t *testing.T) {
 	key := "item:i1"
-	if got := zeroForTripOffListName(ShoppingListEntryResponse{LineDisplayName: "Hand Added"}, supply.LinePlanView{ItemID: "i1"}, nil, nil, key); got != "Hand Added" {
+	if got := zeroForTripOffListName(api.ShoppingListEntryResponse{LineDisplayName: "Hand Added"}, supply.LinePlanView{ItemID: "i1"}, nil, nil, key); got != "Hand Added" {
 		t.Fatalf("line display %q", got)
 	}
-	if got := zeroForTripOffListName(ShoppingListEntryResponse{
+	if got := zeroForTripOffListName(api.ShoppingListEntryResponse{
 		ItemID: "i1",
-		Group:  &ShoppingListGroupResponse{ID: "g1", Name: "GP"},
+		Group:  &api.ShoppingListGroupResponse{ID: "g1", Name: "GP"},
 	}, supply.LinePlanView{ItemID: "i1", GroupID: "g1"}, nil, map[string]string{"g1": "GP"}, key); got != "GP" {
 		t.Fatalf("group name %q", got)
 	}
-	if got := zeroForTripOffListName(ShoppingListEntryResponse{ItemID: "i1"}, supply.LinePlanView{ItemID: "i1"}, nil, nil, key); got != "" {
+	if got := zeroForTripOffListName(api.ShoppingListEntryResponse{ItemID: "i1"}, supply.LinePlanView{ItemID: "i1"}, nil, nil, key); got != "" {
 		t.Fatalf("unnamed %q", got)
 	}
-	if got := zeroForTripOffListName(ShoppingListEntryResponse{ItemID: "i1"}, supply.LinePlanView{ItemID: "i1", ProductID: "p1"},
+	if got := zeroForTripOffListName(api.ShoppingListEntryResponse{ItemID: "i1"}, supply.LinePlanView{ItemID: "i1", ProductID: "p1"},
 		map[string]string{"p1": key}, nil, key); got != "" {
 		t.Fatalf("name==key must drop (FB5), got %q", got)
 	}
 }
 
 func TestShoppingListEntryLineNamePrefersMatchingMember(t *testing.T) {
-	got := shoppingListEntryLineName(ShoppingListEntryResponse{
+	got := shoppingListEntryLineName(api.ShoppingListEntryResponse{
 		ItemID: "item-zft-mem2",
-		Group: &ShoppingListGroupResponse{
-			Members: []ShoppingListGroupMemberResponse{
+		Group: &api.ShoppingListGroupResponse{
+			Members: []api.ShoppingListGroupMemberResponse{
 				{ItemID: "other", Name: "Wrong Member"},
 				{ItemID: "item-zft-mem2", Name: "Right Member"},
 			},

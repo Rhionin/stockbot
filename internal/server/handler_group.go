@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"errors"
+	"github.com/Rhionin/stockbot/internal/api"
 	"github.com/Rhionin/stockbot/internal/sentryproxy"
 	"math"
 	"net/http"
@@ -166,16 +167,7 @@ func (h *GroupHandler) Create(req Request[createGroupBody, struct{}]) (Created, 
 	return Created{Value: view}, nil
 }
 
-// GroupView is one group plus its pace and the household default it follows
-// when it has no goal. Usage is null until there is a pace.
-type GroupView struct {
-	group.Group   `json:",inline"`
-	Usage         *supply.Usage `json:"usage"`
-	DefaultKind   string        `json:"defaultKind" tstype:"GroupDefaultKind"`
-	DefaultMonths int           `json:"defaultMonths"`
-}
-
-func (h *GroupHandler) Get(req Request[struct{}, groupIDParams]) (*GroupView, error) {
+func (h *GroupHandler) Get(req Request[struct{}, groupIDParams]) (*api.GroupView, error) {
 	scope, err := requestScope(req.Context)
 	if err != nil {
 		return nil, err
@@ -187,7 +179,7 @@ func (h *GroupHandler) Get(req Request[struct{}, groupIDParams]) (*GroupView, er
 	return h.withUsage(req.Context, scope, view)
 }
 
-func (h *GroupHandler) Patch(req Request[patchGroupBody, groupIDParams]) (*GroupView, error) {
+func (h *GroupHandler) Patch(req Request[patchGroupBody, groupIDParams]) (*api.GroupView, error) {
 	scope, err := requestScope(req.Context)
 	if err != nil {
 		return nil, err
@@ -272,7 +264,7 @@ func (h *GroupHandler) PutRule(req Request[ruleBody, groupIDParams]) (*group.Gro
 	return &view, nil
 }
 
-func (h *GroupHandler) PutTarget(req Request[targetBody, groupIDParams]) (*GroupView, error) {
+func (h *GroupHandler) PutTarget(req Request[targetBody, groupIDParams]) (*api.GroupView, error) {
 	scope, err := requestScope(req.Context)
 	if err != nil {
 		return nil, err
@@ -301,12 +293,12 @@ func (h *GroupHandler) syncList(ctx context.Context) error {
 	return nil
 }
 
-func (h *GroupHandler) withUsage(ctx context.Context, scope tenant.Scope, view group.Group) (*GroupView, error) {
+func (h *GroupHandler) withUsage(ctx context.Context, scope tenant.Scope, view group.Group) (*api.GroupView, error) {
 	usage, err := h.groupUsage(ctx, scope, view.ID)
 	if err != nil {
 		return nil, InternalError(err)
 	}
-	out := &GroupView{Group: view, Usage: usage, DefaultKind: supply.DefaultKindMonths, DefaultMonths: int(supply.DefaultMonths)}
+	out := &api.GroupView{Group: view, Usage: usage, DefaultKind: supply.DefaultKindMonths, DefaultMonths: int(supply.DefaultMonths)}
 	if h.Supply != nil {
 		kind, months, err := h.Supply.GroupDefault(ctx, scope)
 		if err != nil {

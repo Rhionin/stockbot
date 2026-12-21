@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/Rhionin/stockbot/internal/api"
 	"github.com/Rhionin/stockbot/internal/shopping"
 	"github.com/Rhionin/stockbot/internal/tenant"
 )
@@ -21,7 +22,7 @@ type shoppingListItemUpdateRequest struct {
 	Purchased bool `json:"purchased"`
 }
 
-func (h *ShoppingListItemUpdateHandler) Handle(req Request[shoppingListItemUpdateRequest, shoppingListItemPathParams]) (*ShoppingListEntryResponse, error) {
+func (h *ShoppingListItemUpdateHandler) Handle(req Request[shoppingListItemUpdateRequest, shoppingListItemPathParams]) (*api.ShoppingListEntryResponse, error) {
 	id := req.PathParams.ID
 	scope, err := requestScope(req.Context)
 	if err != nil {

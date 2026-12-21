@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Rhionin/stockbot/internal/api"
 	"github.com/Rhionin/stockbot/internal/app"
 	"github.com/Rhionin/stockbot/internal/auth"
 	"github.com/Rhionin/stockbot/internal/cart/appcred"
@@ -42,63 +43,15 @@ type krogerAppTestBody struct {
 	ClientSecret string `json:"clientSecret"`
 }
 
-// KrogerAppStatus is where a household stands with its store app.
-type KrogerAppStatus string
-
-const (
-	KrogerAppNotSetUp       KrogerAppStatus = "not_set_up"
-	KrogerAppReadyToConnect KrogerAppStatus = "ready_to_connect"
-	KrogerAppConnected      KrogerAppStatus = "connected"
-	KrogerAppNeedsReconnect KrogerAppStatus = "needs_reconnect"
-)
-
-// KrogerAppProductAccess says whether the saved keys can read products.
-type KrogerAppProductAccess string
-
-const (
-	ProductAccessYes     KrogerAppProductAccess = "true"
-	ProductAccessNo      KrogerAppProductAccess = "false"
-	ProductAccessUnknown KrogerAppProductAccess = "unknown"
-)
-
-// KrogerAppTestCode names why a key test failed or came back limited.
-type KrogerAppTestCode string
-
-const (
-	// TestRedirectMismatch is reserved: the key test does not return it yet, but
-	// the setup screen already handles it.
-	TestRedirectMismatch  KrogerAppTestCode = "redirect_mismatch"
-	TestWrongKeys         KrogerAppTestCode = "wrong_keys"
-	TestKrogerUnreachable KrogerAppTestCode = "kroger_unreachable"
-	TestNoProductAccess   KrogerAppTestCode = "no_product_access"
-)
-
-// KrogerApp is the GET shape for a household store app.
-type KrogerApp struct {
-	Configured    bool                   `json:"configured"`
-	ClientIDLast4 *string                `json:"clientIdLast4"`
-	RedirectURI   *string                `json:"redirectUri"`
-	Modality      *string                `json:"modality"`
-	ProductAccess KrogerAppProductAccess `json:"productAccess"`
-	Status        KrogerAppStatus        `json:"status"`
-	CanManage     bool                   `json:"canManage"`
-}
-
 // KrogerAppDisabled is returned when DISABLE_KROGER is set.
 type KrogerAppDisabled struct {
 	Status string `json:"status"`
 }
 
-// KrogerAppTest is the test result payload.
-type KrogerAppTest struct {
-	OK   bool              `json:"ok"`
-	Code KrogerAppTestCode `json:"code,omitempty"`
-}
-
 // KrogerAppSaved is the PUT response.
 type KrogerAppSaved struct {
-	KrogerApp
-	Test KrogerAppTest `json:"test"`
+	api.KrogerApp
+	Test api.KrogerAppTest `json:"test"`
 }
 
 func (h *KrogerAppHandler) serverRedirectURI() string {
@@ -137,26 +90,26 @@ func (h *KrogerAppHandler) requireOwner(ctx context.Context, householdID string)
 	return requireHouseholdOwner(ctx, h.Auth, householdID)
 }
 
-func productAccessString(v *int) KrogerAppProductAccess {
+func productAccessString(v *int) api.KrogerAppProductAccess {
 	if v == nil {
-		return ProductAccessUnknown
+		return api.ProductAccessUnknown
 	}
 	if *v == 1 {
-		return ProductAccessYes
+		return api.ProductAccessYes
 	}
-	return ProductAccessNo
+	return api.ProductAccessNo
 }
 
-func (h *KrogerAppHandler) buildView(ctx context.Context, scope tenant.Scope, canManage bool) (KrogerApp, error) {
-	view := KrogerApp{
+func (h *KrogerAppHandler) buildView(ctx context.Context, scope tenant.Scope, canManage bool) (api.KrogerApp, error) {
+	view := api.KrogerApp{
 		Configured:    false,
-		ProductAccess: ProductAccessUnknown,
-		Status:        KrogerAppNotSetUp,
+		ProductAccess: api.ProductAccessUnknown,
+		Status:        api.KrogerAppNotSetUp,
 		CanManage:     canManage,
 	}
 	saved, ok, err := h.Vault.Load(ctx, scope, krogerProviderID)
 	if err != nil {
-		return KrogerApp{}, InternalError(err)
+		return api.KrogerApp{}, InternalError(err)
 	}
 	if !ok {
 		if uri := h.serverRedirectURI(); uri != "" {
@@ -185,18 +138,18 @@ func (h *KrogerAppHandler) buildView(ctx context.Context, scope tenant.Scope, ca
 	view.ProductAccess = productAccessString(saved.ProductAccess)
 	view.Status, err = h.deriveStatus(ctx, scope)
 	if err != nil {
-		return KrogerApp{}, InternalError(err)
+		return api.KrogerApp{}, InternalError(err)
 	}
 	return view, nil
 }
 
-func (h *KrogerAppHandler) deriveStatus(ctx context.Context, scope tenant.Scope) (KrogerAppStatus, error) {
+func (h *KrogerAppHandler) deriveStatus(ctx context.Context, scope tenant.Scope) (api.KrogerAppStatus, error) {
 	saved, ok, err := h.Vault.Load(ctx, scope, krogerProviderID)
 	if err != nil {
 		return "", err
 	}
 	if !ok {
-		return KrogerAppNotSetUp, nil
+		return api.KrogerAppNotSetUp, nil
 	}
 	appKey := appcred.AppKey(saved.ClientID)
 	var connected, reauth, stale int
@@ -210,12 +163,12 @@ func (h *KrogerAppHandler) deriveStatus(ctx context.Context, scope tenant.Scope)
 		return "", err
 	}
 	if connected > 0 {
-		return KrogerAppConnected, nil
+		return api.KrogerAppConnected, nil
 	}
 	if reauth > 0 || stale > 0 {
-		return KrogerAppNeedsReconnect, nil
+		return api.KrogerAppNeedsReconnect, nil
 	}
-	return KrogerAppReadyToConnect, nil
+	return api.KrogerAppReadyToConnect, nil
 }
 
 // Get handles GET /api/households/{id}/kroger-app.
@@ -258,7 +211,7 @@ func (h *KrogerAppHandler) noteKrogerTest(householdID string) error {
 	return nil
 }
 
-func (h *KrogerAppHandler) runTest(ctx context.Context, clientID, secret, redirectURI string) KrogerAppTest {
+func (h *KrogerAppHandler) runTest(ctx context.Context, clientID, secret, redirectURI string) api.KrogerAppTest {
 	baseURL := kroger.BaseURL
 	var transport http.RoundTripper
 	if h.Kroger != nil {
@@ -266,17 +219,17 @@ func (h *KrogerAppHandler) runTest(ctx context.Context, clientID, secret, redire
 		transport = h.Kroger.PublicTransport()
 	}
 	ok, rawCode, _ := kroger.TestAppKeys(ctx, baseURL, transport, clientID, secret, redirectURI)
-	code := KrogerAppTestCode(rawCode)
+	code := api.KrogerAppTestCode(rawCode)
 	if !ok {
 		if code == "" {
-			code = TestWrongKeys
+			code = api.TestWrongKeys
 		}
-		return KrogerAppTest{OK: false, Code: code}
+		return api.KrogerAppTest{OK: false, Code: code}
 	}
 	if code != "" {
-		return KrogerAppTest{OK: true, Code: code}
+		return api.KrogerAppTest{OK: true, Code: code}
 	}
-	return KrogerAppTest{OK: true}
+	return api.KrogerAppTest{OK: true}
 }
 
 // Put handles PUT /api/households/{id}/kroger-app.
@@ -320,7 +273,7 @@ func (h *KrogerAppHandler) Put(req Request[krogerAppPutBody, krogerHouseholdPara
 		if err != nil {
 			return KrogerAppSaved{}, err
 		}
-		return KrogerAppSaved{KrogerApp: view, Test: KrogerAppTest{OK: true}}, nil
+		return KrogerAppSaved{KrogerApp: view, Test: api.KrogerAppTest{OK: true}}, nil
 	}
 	if clientID == "" || secret == "" {
 		return KrogerAppSaved{}, BadRequest("Client ID and client secret are required.")
@@ -339,7 +292,7 @@ func (h *KrogerAppHandler) Put(req Request[krogerAppPutBody, krogerHouseholdPara
 	test := h.runTest(req.Context, clientID, secret, redirectURI)
 	if !test.OK {
 		switch test.Code {
-		case TestKrogerUnreachable:
+		case api.TestKrogerUnreachable:
 			return KrogerAppSaved{}, StoreAppUnreachable()
 		default:
 			return KrogerAppSaved{}, StoreAppKeysRejected()
@@ -347,7 +300,7 @@ func (h *KrogerAppHandler) Put(req Request[krogerAppPutBody, krogerHouseholdPara
 	}
 
 	var productAccess *int
-	if test.Code == TestNoProductAccess {
+	if test.Code == api.TestNoProductAccess {
 		zero := 0
 		productAccess = &zero
 	} else {
@@ -404,63 +357,63 @@ func (h *KrogerAppHandler) saveApp(ctx context.Context, scope tenant.Scope, acto
 }
 
 // Delete handles DELETE /api/households/{id}/kroger-app.
-func (h *KrogerAppHandler) Delete(req Request[struct{}, krogerHouseholdParams]) (KrogerApp, error) {
+func (h *KrogerAppHandler) Delete(req Request[struct{}, krogerHouseholdParams]) (api.KrogerApp, error) {
 	scope, p, err := h.requireOwner(req.Context, req.PathParams.ID)
 	if err != nil {
-		return KrogerApp{}, err
+		return api.KrogerApp{}, err
 	}
 	if h.Env.Disabled {
-		return KrogerApp{}, StoreDisabled()
+		return api.KrogerApp{}, StoreDisabled()
 	}
 	tx, err := h.DB.BeginTx(req.Context, nil)
 	if err != nil {
-		return KrogerApp{}, InternalError(err)
+		return api.KrogerApp{}, InternalError(err)
 	}
 	defer tx.Rollback()
 	if _, err := tx.ExecContext(req.Context, `
 		DELETE FROM provider_app_credentials WHERE household_id = ? AND provider_id = 'kroger'`, scope.HouseholdID()); err != nil {
-		return KrogerApp{}, InternalError(err)
+		return api.KrogerApp{}, InternalError(err)
 	}
 	if _, err := tx.ExecContext(req.Context, `
 		DELETE FROM provider_connections WHERE household_id = ? AND provider_id = 'kroger'`, scope.HouseholdID()); err != nil {
-		return KrogerApp{}, InternalError(err)
+		return api.KrogerApp{}, InternalError(err)
 	}
 	if _, err := tx.ExecContext(req.Context, `DELETE FROM store_availability WHERE household_id = ?`, scope.HouseholdID()); err != nil {
-		return KrogerApp{}, InternalError(err)
+		return api.KrogerApp{}, InternalError(err)
 	}
 	if _, err := tx.ExecContext(req.Context, `DELETE FROM store_checks WHERE household_id = ?`, scope.HouseholdID()); err != nil {
-		return KrogerApp{}, InternalError(err)
+		return api.KrogerApp{}, InternalError(err)
 	}
 	if err := tx.Commit(); err != nil {
-		return KrogerApp{}, InternalError(err)
+		return api.KrogerApp{}, InternalError(err)
 	}
 	return h.buildView(req.Context, scope, p.Role == "owner")
 }
 
 // Test handles POST /api/households/{id}/kroger-app/test.
-func (h *KrogerAppHandler) Test(req Request[krogerAppTestBody, krogerHouseholdParams]) (KrogerAppTest, error) {
+func (h *KrogerAppHandler) Test(req Request[krogerAppTestBody, krogerHouseholdParams]) (api.KrogerAppTest, error) {
 	scope, _, err := h.requireOwner(req.Context, req.PathParams.ID)
 	if err != nil {
-		return KrogerAppTest{}, err
+		return api.KrogerAppTest{}, err
 	}
 	if h.Env.Disabled {
-		return KrogerAppTest{}, StoreDisabled()
+		return api.KrogerAppTest{}, StoreDisabled()
 	}
 	clientID := strings.TrimSpace(req.Body.ClientID)
 	secret := strings.TrimSpace(req.Body.ClientSecret)
 	if clientID == "" && secret == "" {
 		saved, ok, err := h.Vault.Load(req.Context, scope, krogerProviderID)
 		if err != nil {
-			return KrogerAppTest{}, InternalError(err)
+			return api.KrogerAppTest{}, InternalError(err)
 		}
 		if !ok {
-			return KrogerAppTest{}, KrogerNotConnected("not_configured")
+			return api.KrogerAppTest{}, KrogerNotConnected("not_configured")
 		}
 		if err := h.blockKrogerTest(scope.HouseholdID()); err != nil {
-			return KrogerAppTest{}, err
+			return api.KrogerAppTest{}, err
 		}
 		if err := h.noteKrogerTest(scope.HouseholdID()); err != nil {
-			return KrogerAppTest{}, err
+			return api.KrogerAppTest{}, err
 		}
 		clientID, secret = saved.ClientID, saved.ClientSecret
 		redirectURI := saved.RedirectURI
@@ -470,7 +423,7 @@ func (h *KrogerAppHandler) Test(req Request[krogerAppTestBody, krogerHouseholdPa
 		test := h.runTest(req.Context, clientID, secret, redirectURI)
 		if test.OK {
 			var pa *int
-			if test.Code == TestNoProductAccess {
+			if test.Code == api.TestNoProductAccess {
 				z := 0
 				pa = &z
 			} else {
@@ -483,19 +436,19 @@ func (h *KrogerAppHandler) Test(req Request[krogerAppTestBody, krogerHouseholdPa
 				RedirectURI: saved.RedirectURI, Modality: saved.Modality, ActorUserID: saved.ActorUserID,
 				ProductAccess: pa, ProductAccessAt: now,
 			}); err != nil {
-				return KrogerAppTest{}, InternalError(err)
+				return api.KrogerAppTest{}, InternalError(err)
 			}
 		}
 		return test, nil
 	}
 	if clientID == "" || secret == "" {
-		return KrogerAppTest{}, BadRequest("Client ID and client secret are required.")
+		return api.KrogerAppTest{}, BadRequest("Client ID and client secret are required.")
 	}
 	if err := h.blockKrogerTest(scope.HouseholdID()); err != nil {
-		return KrogerAppTest{}, err
+		return api.KrogerAppTest{}, err
 	}
 	if err := h.noteKrogerTest(scope.HouseholdID()); err != nil {
-		return KrogerAppTest{}, err
+		return api.KrogerAppTest{}, err
 	}
 	return h.runTest(req.Context, clientID, secret, h.serverRedirectURI()), nil
 }

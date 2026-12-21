@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Rhionin/stockbot/internal/api"
 	"github.com/Rhionin/stockbot/internal/auth"
 	"github.com/Rhionin/stockbot/internal/cart"
 	"github.com/Rhionin/stockbot/internal/cart/appcred"
@@ -65,14 +66,14 @@ func (h *ShoppingListGetHandler) Handle(req Request[struct{}, struct{}]) (change
 		return changeView{}, err
 	}
 	if built.Items == nil {
-		built.Items = []ShoppingListEntryResponse{}
+		built.Items = []api.ShoppingListEntryResponse{}
 	}
 	if statusMode && since == "" {
 		items := built.StatusItems
 		if items == nil {
-			items = []ShoppingListStatusEntryResponse{}
+			items = []api.ShoppingListStatusEntryResponse{}
 		}
-		body := ShoppingListStatusResponse{
+		body := api.ShoppingListStatusResponse{
 			Cursor: built.Cursor, ListStale: built.ListStale, Items: items,
 			OffList: built.OffList, Stores: built.Stores, AttentionGroups: built.AttentionGroups,
 			StoreDisabled: built.StoreDisabled, LastTripEndedAt: built.LastTripEndedAt, LastTripEndedBy: built.LastTripEndedBy,
@@ -87,9 +88,9 @@ func (h *ShoppingListGetHandler) Handle(req Request[struct{}, struct{}]) (change
 	if statusMode && view.Changed && since != "" {
 		items := built.StatusItems
 		if items == nil {
-			items = []ShoppingListStatusEntryResponse{}
+			items = []api.ShoppingListStatusEntryResponse{}
 		}
-		body := ShoppingListStatusResponse{
+		body := api.ShoppingListStatusResponse{
 			Cursor: built.Cursor, ListStale: built.ListStale, Items: items,
 			OffList: built.OffList, Stores: built.Stores, AttentionGroups: built.AttentionGroups,
 			StoreDisabled: built.StoreDisabled, LastTripEndedAt: built.LastTripEndedAt, LastTripEndedBy: built.LastTripEndedBy,
@@ -107,7 +108,7 @@ func (h *ShoppingListGetHandler) Handle(req Request[struct{}, struct{}]) (change
 
 func presentShoppingList(req Request[struct{}, struct{}], scope tenant.Scope, provision shoppingProvision, ledgerStore *cart.Ledger, registry *cart.Registry, adjustments interface {
 	GetAdjustment(ctx context.Context, scope tenant.Scope, entryID, providerID string) (*shopping.Adjustment, error)
-}, lineCtx *store.LineStoreContext, credentials *appcred.Vault) ([]ShoppingListEntryResponse, error) {
+}, lineCtx *store.LineStoreContext, credentials *appcred.Vault) ([]api.ShoppingListEntryResponse, error) {
 	providerID := targetProviderID(req, scope, registry, credentials)
 	itemByID := make(map[string]inventory.Item, len(provision.Items))
 	products := productIDByItemID(provision.Items)
@@ -135,7 +136,7 @@ func presentShoppingList(req Request[struct{}, struct{}], scope tenant.Scope, pr
 	}
 
 	gate := providerGate(req.Context, scope, registry, credentials)
-	resp := make([]ShoppingListEntryResponse, 0, len(rows))
+	resp := make([]api.ShoppingListEntryResponse, 0, len(rows))
 	for _, row := range rows {
 		cartLine := lineCanSendToCart(lineCtx, row, products[row.ItemID], providerID, nil, gate)
 		computed := row.Quantity
@@ -161,7 +162,7 @@ func presentShoppingList(req Request[struct{}, struct{}], scope tenant.Scope, pr
 				provisionQty = adj.Quantity
 			}
 		}
-		entry := ShoppingListEntryResponse{
+		entry := api.ShoppingListEntryResponse{
 			ID: row.ID, ItemID: row.ItemID, Quantity: provisionQty, Source: row.Source, Note: row.Note,
 			Provider: lineProvider, ComputedQuantity: computed, Adjustment: adjustment,
 			Group: shoppingGroupResponse(&row),

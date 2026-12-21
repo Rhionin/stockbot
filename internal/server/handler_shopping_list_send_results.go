@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Rhionin/stockbot/internal/api"
 	"github.com/Rhionin/stockbot/internal/cart"
 	"github.com/Rhionin/stockbot/internal/cart/appcred"
 	"github.com/Rhionin/stockbot/internal/tenant"
@@ -22,20 +23,9 @@ type ShoppingListSendResultsHandler struct {
 	Credentials *appcred.Vault
 }
 
-// ShoppingListSendResultRow is one line of GET /api/shopping-list/send-results.
-type ShoppingListSendResultRow struct {
-	ItemID      string            `json:"itemId"`
-	EntryID     *string           `json:"entryId"`
-	ProviderID  string            `json:"providerId"`
-	Status      cart.PublicStatus `json:"status"`
-	Reason      cart.PublicReason `json:"reason,omitempty"`
-	Quantity    int               `json:"quantity"`
-	AttemptedAt string            `json:"attemptedAt"`
-}
-
 type shoppingListSendResultsResponse struct {
-	RetentionDays int                         `json:"retentionDays"`
-	Results       []ShoppingListSendResultRow `json:"results"`
+	RetentionDays int                             `json:"retentionDays"`
+	Results       []api.ShoppingListSendResultRow `json:"results"`
 }
 
 func (h *ShoppingListSendResultsHandler) Handle(req Request[struct{}, struct{}]) (*shoppingListSendResultsResponse, error) {
@@ -59,7 +49,7 @@ func (h *ShoppingListSendResultsHandler) Handle(req Request[struct{}, struct{}])
 
 	resp := &shoppingListSendResultsResponse{
 		RetentionDays: int(cart.SendResultRetention / (24 * time.Hour)),
-		Results:       []ShoppingListSendResultRow{},
+		Results:       []api.ShoppingListSendResultRow{},
 	}
 	if h.SendResults == nil || provider == "" {
 		return resp, nil
@@ -133,7 +123,7 @@ func parseSendResultsItemIDs(query url.Values) (map[string]struct{}, error) {
 	return seen, nil
 }
 
-func buildSendResultEntries(rows map[string]cart.StoredSendResult, itemFilter map[string]struct{}) []ShoppingListSendResultRow {
+func buildSendResultEntries(rows map[string]cart.StoredSendResult, itemFilter map[string]struct{}) []api.ShoppingListSendResultRow {
 	keys := make([]string, 0, len(rows))
 	for itemID := range rows {
 		if itemFilter != nil {
@@ -152,10 +142,10 @@ func buildSendResultEntries(rows map[string]cart.StoredSendResult, itemFilter ma
 		return keys[i] < keys[j]
 	})
 
-	out := make([]ShoppingListSendResultRow, 0, len(keys))
+	out := make([]api.ShoppingListSendResultRow, 0, len(keys))
 	for _, itemID := range keys {
 		row := rows[itemID]
-		entry := ShoppingListSendResultRow{
+		entry := api.ShoppingListSendResultRow{
 			ItemID:      itemID,
 			ProviderID:  row.ProviderID,
 			Status:      row.Status,

@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/Rhionin/stockbot/internal/api"
 	"github.com/Rhionin/stockbot/internal/auth"
 	"github.com/Rhionin/stockbot/internal/cart"
 	"github.com/Rhionin/stockbot/internal/cart/appcred"
@@ -32,7 +33,7 @@ type ProviderCredentialDeleteHandler struct {
 	ProvidersHandler
 }
 
-func (h *ProviderCredentialPutHandler) Handle(req Request[providerCredentialBody, providerCredentialParams]) (*CredentialView, error) {
+func (h *ProviderCredentialPutHandler) Handle(req Request[providerCredentialBody, providerCredentialParams]) (*api.CredentialView, error) {
 	if req.PathParams.ProviderID == "kroger" {
 		return nil, NotFound("provider is not registered")
 	}
@@ -103,7 +104,7 @@ func (h *ProviderCredentialPutHandler) Handle(req Request[providerCredentialBody
 	if h.Registry != nil {
 		h.Registry.SetCredentialsConfigured(provider.ID(), true)
 	}
-	view := CredentialView{
+	view := api.CredentialView{
 		ClientID:    clientID,
 		RedirectURI: redirectURI,
 		Modality:    modality,
@@ -113,7 +114,7 @@ func (h *ProviderCredentialPutHandler) Handle(req Request[providerCredentialBody
 	return &view, nil
 }
 
-func (h *ProviderCredentialDeleteHandler) Handle(req Request[struct{}, providerCredentialParams]) (*CredentialView, error) {
+func (h *ProviderCredentialDeleteHandler) Handle(req Request[struct{}, providerCredentialParams]) (*api.CredentialView, error) {
 	if req.PathParams.ProviderID == "kroger" {
 		return nil, NotFound("provider is not registered")
 	}
@@ -197,29 +198,29 @@ func (h *ProvidersHandler) credentialSink(providerID string) (cart.Provider, car
 	return provider, sink, nil
 }
 
-func (h *ProvidersHandler) credentialView(ctx context.Context, scope tenant.Scope, provider cart.Provider) (CredentialView, error) {
+func (h *ProvidersHandler) credentialView(ctx context.Context, scope tenant.Scope, provider cart.Provider) (api.CredentialView, error) {
 	providerID := string(provider.ID())
 
 	primaryScope := scope
 	if h.Auth != nil {
 		ps, err := h.Auth.Primary(ctx)
 		if err != nil {
-			return CredentialView{}, err
+			return api.CredentialView{}, err
 		}
 		primaryScope = ps
 	}
 
 	if scope.HouseholdID() != primaryScope.HouseholdID() {
-		return CredentialView{Source: "none", Modality: "PICKUP"}, nil
+		return api.CredentialView{Source: "none", Modality: "PICKUP"}, nil
 	}
 
 	if h.Credentials != nil {
 		saved, ok, err := h.Credentials.Public(ctx, scope, providerID)
 		if err != nil {
-			return CredentialView{}, err
+			return api.CredentialView{}, err
 		}
 		if ok {
-			return CredentialView{
+			return api.CredentialView{
 				ClientID:    saved.ClientID,
 				RedirectURI: saved.RedirectURI,
 				Modality:    saved.Modality,
@@ -231,7 +232,7 @@ func (h *ProvidersHandler) credentialView(ctx context.Context, scope tenant.Scop
 
 	sink, ok := provider.(cart.AppCredentialSink)
 	if !ok {
-		return CredentialView{Source: "none", Modality: "PICKUP"}, nil
+		return api.CredentialView{Source: "none", Modality: "PICKUP"}, nil
 	}
 	snap := sink.PublicAppCredentials()
 	source := "none"
@@ -242,7 +243,7 @@ func (h *ProvidersHandler) credentialView(ctx context.Context, scope tenant.Scop
 	if modality == "" {
 		modality = "PICKUP"
 	}
-	return CredentialView{
+	return api.CredentialView{
 		ClientID:    snap.ClientID,
 		RedirectURI: snap.RedirectURI,
 		Modality:    modality,
