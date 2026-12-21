@@ -58,7 +58,7 @@ for (const viewport of viewports) {
       await expect(page.getByText(sentence)).toBeVisible()
       const box = await bannerBox(page)
       if (surface.name === 'queue') {
-        const queue = await page.locator('.scan-page-queue').boundingBox()
+        const queue = await page.getByLabel('Scan queue entries', { exact: true }).boundingBox()
         const heading = await page.getByRole('heading', { name: 'Scan queue' }).boundingBox()
         expect(queue).not.toBeNull()
         expect(heading).not.toBeNull()

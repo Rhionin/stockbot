@@ -590,7 +590,7 @@ export const ShoppingListPage = () => {
 
   return (
     <Stack gap="sm" webHook="page-wide">
-      <div className="shopping-toolbar">
+      <div className="shopping-toolbar" data-testid="shopping-toolbar">
         <Title order={1} size="h3" webHook="shopping-toolbar-title">Shopping list</Title>
         <div className="shopping-toolbar-actions">
           <ActionIcon
@@ -755,7 +755,7 @@ export const ShoppingListPage = () => {
                     const entryId = zft?.entryId ?? '';
                     const providerId = zft?.providerId ?? targetProvider?.id ?? '';
                     return (
-                      <article key={rowKey} className="shopping-not-on-list-row shopping-row" data-row-key={rowKey}>
+                      <article key={rowKey} className="shopping-not-on-list-row shopping-row" data-testid="shopping-not-on-list-row" data-row-key={rowKey}>
                         <ZeroForTripStatusBlock
                           row={row}
                           title={lineTitle}

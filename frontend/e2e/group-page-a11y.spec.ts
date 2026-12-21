@@ -45,7 +45,7 @@ function contrast(foreground: string, background: string) {
 }
 
 async function expectListColors(page: Page) {
-  const row = page.locator('.shelf-row').first()
+  const row = page.getByRole('article').first()
   const sample = await row.evaluate((el) => {
     const name = el.querySelector('.shelf-name')
     const meta = el.querySelector('.shelf-note')
@@ -140,9 +140,9 @@ test('group page meets axe in light and dark', async ({ page, request }) => {
   expect(ring.outlineStyle).not.toBe('none')
   expect(parseFloat(ring.outlineWidth)).toBeGreaterThanOrEqual(2)
   await page.keyboard.press('Enter')
-  await expect(page.locator('.group-goal-editor')).toBeVisible()
+  await expect(page.getByRole('radiogroup', { name: 'KEEP ON HAND' })).toBeVisible()
   await page.getByRole('button', { name: 'Cancel' }).click()
-  await expect(page.locator('.group-goal-editor')).toHaveCount(0)
+  await expect(page.getByRole('radiogroup', { name: 'KEEP ON HAND' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: '48 oz', exact: true })).toBeVisible()
 
   const goal = await tabTo(page, '48 oz')
@@ -158,7 +158,7 @@ test('group page meets axe in light and dark', async ({ page, request }) => {
   await page.goto(`/groups/${emptyGroup.id}`)
   await expect(page.getByRole('heading', { name: 'Loose contrast powder' })).toBeVisible()
   await expect(page.getByRole('button', { name: '3 mo default', exact: true })).toBeVisible()
-  await expect(page.locator('p.seesaw-caption', { hasText: 'KEEP ON HAND' })).toBeVisible()
+  await expect(page.getByText('KEEP ON HAND', { exact: true })).toBeVisible()
   await expect(page.getByRole('meter', { name: 'Stock on hand' })).toHaveAttribute('aria-valuetext', 'No sizes listed')
   await expectClean(page)
 
@@ -177,7 +177,7 @@ test('group page meets axe in light and dark', async ({ page, request }) => {
   await expect(page.getByRole('heading', { name: 'Inventory' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Groups', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('searchbox', { name: 'Search products or groups' })).toBeVisible()
-  await expect(page.locator('.shelf-list')).toHaveAttribute('aria-busy', 'false')
+  await expect(page.getByRole('region', { name: 'Inventory' })).toHaveAttribute('aria-busy', 'false')
   await expectClean(page)
   await expectListColors(page)
 
@@ -219,7 +219,7 @@ test('group page meets axe in light and dark', async ({ page, request }) => {
   await expect(page.getByRole('heading', { name: 'Not restocked' })).toBeVisible()
   await expect(page.getByText('⊘ no restock')).toBeVisible()
   await expect(page.getByText(/Next up: .* · rotates through 2/)).toBeVisible()
-  const asideInk = await page.locator('.bin-member.is-aside .bin-member-name').evaluate((el) => {
+  const asideInk = await page.getByRole('article').filter({ has: page.getByText('⊘ no restock') }).getByTestId('bin-member-name').evaluate((el) => {
     const color = getComputedStyle(el).color
     let background = getComputedStyle(document.body).backgroundColor
     let node = el.parentElement

@@ -76,7 +76,7 @@ test('add an inventory item to a group, and open a group just created', async ({
   const sesameCard = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Sesame snacks' }) })
   await sesameCard.getByRole('button', { name: 'Expand Sesame snacks' }).click()
   await expect(sesameCard.getByText('Rice crackers')).toBeVisible()
-  await expect(sesameCard.locator('.shelf-member').getByText('1 box', { exact: true })).toBeVisible()
+  await expect(sesameCard.getByText('1 box', { exact: true })).toBeVisible()
 
   await sesameCard.getByRole('link', { name: 'Details for Rice crackers' }).click()
   await crackersPane.getByRole('button', { name: 'Edit categories and group', exact: true }).click()

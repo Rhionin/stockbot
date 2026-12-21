@@ -31,7 +31,7 @@ export function GroupGoalReadPills({
 
   if (target?.kind === 'dont_restock') {
     return (
-      <div className="group-goal-read">
+      <div className="group-goal-read" data-testid="group-goal-read">
         <p className="group-goal-dont-copy">{groupGoalCopy.groupDontRestock(group.name)}</p>
         <ButtonGoal type="button" onClick={onOpenEditor} label={groupGoalCopy.e12} ref={goalRef}>
           {groupGoalCopy.e12}
@@ -42,7 +42,7 @@ export function GroupGoalReadPills({
 
   if (resolved.target === null && resolved.defaultKind === 'dont_restock') {
     return (
-      <div className="group-goal-read">
+      <div className="group-goal-read" data-testid="group-goal-read">
         <ButtonGoal
           type="button"
           onClick={onOpenEditor}
@@ -86,7 +86,7 @@ export function GroupGoalReadPills({
   }
 
   return (
-    <div className="group-goal-read seesaw-row">
+    <div className="group-goal-read seesaw-row" data-testid="group-goal-read">
       <div className="seesaw-end">
         <ButtonGoal
           type="button"

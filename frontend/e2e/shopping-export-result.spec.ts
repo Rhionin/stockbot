@@ -596,7 +596,7 @@ test('saving keeps the row height and focus in the row; Try again takes focus an
   await openShoppingAndSend(page)
   const panel = page.getByRole('status', { name: 'Cart send result' })
   await panel.getByRole('button', { name: "It's in my cart: Oats" }).click()
-  const row = panel.locator('.provision-check-row', { hasText: 'Oats' })
+  const row = panel.getByRole('group', { name: 'Oats' })
   const undo = panel.getByRole('button', { name: 'Undo: Oats' })
   await expect(undo).toBeFocused()
   const before = (await row.boundingBox())?.height ?? 0

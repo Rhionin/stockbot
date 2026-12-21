@@ -84,6 +84,7 @@ function OnHandLabel({ text, percent }: { text: string; percent: number }) {
     <p
       ref={ref}
       aria-hidden="true"
+      data-testid="bin-caption"
       className={place ? `bin-caption is-in-${place.region}` : 'bin-caption'}
       style={{
         left: place ? place.left : 0,
@@ -130,6 +131,7 @@ export function BinMark({
   ));
   const fill = segments.length > 0 && (
     <div
+      data-testid="bin-fill"
       className={across ? 'bin-fill bin-fill-across' : 'bin-fill'}
       style={across ? { width: `${percent}%` } : { height: `${percent}%` }}
       aria-hidden="true"
@@ -147,7 +149,7 @@ export function BinMark({
   }
 
   return (
-    <div className="bin bin-hero">
+    <div className="bin bin-hero" data-testid="bin-hero">
       <div className="bin-head">
         <div className="bin-head-name">
           <h1 className="bin-name">{name}</h1>

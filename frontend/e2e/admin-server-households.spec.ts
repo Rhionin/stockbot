@@ -84,7 +84,7 @@ const NAV_LINK_NAMES = ['Scan Queue', 'Inventory', 'History', 'Shopping List'] a
 
 /** Box checks miss a label that overflows its link and is cut off by the nav. */
 async function assertNavLabelsFit(page: Page) {
-  const nav = page.locator('.app-nav')
+  const nav = page.getByRole('navigation', { name: 'Sections' })
   await expect(nav.evaluate((el) => el.scrollWidth <= el.clientWidth + 0.5)).resolves.toBe(true)
   for (const name of NAV_LINK_NAMES) {
     const fits = await page.getByRole('link', { name }).evaluate((link) => {
@@ -142,7 +142,7 @@ async function assertInviteInputCornersFocus(page: Page) {
   const passwordInput = page.getByRole('textbox', { name: 'Password', exact: true })
   const toggle = page.locator(PASSWORD_TOGGLE)
   await expect(passwordInput).toBeVisible()
-  const passwordBox = await page.locator(`.invite-accept-page ${PASSWORD_FIELD}`).boundingBox()
+  const passwordBox = await page.getByRole('main').locator(PASSWORD_FIELD).boundingBox()
   expect(passwordBox).not.toBeNull()
   const leftCorners = [
     [passwordBox!.x + inset, passwordBox!.y + inset],
@@ -172,7 +172,7 @@ async function assertInviteInputCornersFocus(page: Page) {
 }
 
 async function assertPasswordToggleInsideField(page: Page) {
-  const field = page.locator(`.invite-accept-page ${PASSWORD_FIELD}`)
+  const field = page.getByRole('main').locator(PASSWORD_FIELD)
   const toggle = page.locator(PASSWORD_TOGGLE)
   const fieldBox = await field.boundingBox()
   const button = await toggle.boundingBox()
@@ -343,7 +343,7 @@ async function routeInviteStartPreview(page: Page) {
 }
 
 async function assertInviteAcceptTouchTargets(page: Page) {
-  const root = page.locator('.invite-accept-page')
+  const root = page.getByRole('main')
   for (const locator of [
     root.getByRole('button'),
     root.locator(RADIO_BODY),
@@ -414,7 +414,7 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 1280, hei
     await expect(stats).toContainText('Scanners: 2 online · 1 offline')
     await expect(stats).toContainText('5 scans this week · 0 pending scans')
     await expect(stats).toContainText('Last activity')
-    for (const part of await stats.locator('.admin-household-stat-part').all()) {
+    for (const part of await stats.getByTestId('stat-part').all()) {
       await expect(part).toHaveCSS('white-space', 'nowrap')
     }
     await expectNoMemberPii(page)
@@ -458,9 +458,9 @@ test('admin households wrap stat lines at 320x844', async ({ page }) => {
   }])
   await page.goto('/households')
   const stats = page.getByTestId('operator-household-stats')
-  const inventoryLine = stats.locator('.admin-household-stat-line').first()
+  const inventoryLine = stats.getByTestId('stat-line').first()
   await expect(inventoryLine).toContainText('1234 members · 5678 products · 91011 items on hand')
-  const partTops = await inventoryLine.locator('.admin-household-stat-part').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top))
+  const partTops = await inventoryLine.getByTestId('stat-part').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top))
   expect(partTops.length).toBeGreaterThanOrEqual(2)
   expect(partTops[partTops.length - 1]).toBeGreaterThan(partTops[0] + 1)
   await assertNoHorizontalScroll(page)
@@ -560,7 +560,7 @@ for (const viewportWidth of [390, 320]) {
     await openAdmin(page, viewportWidth, 844)
     await page.goto('/')
     await page.addStyleTag({ content: 'html { font-size: 125% !important; }' })
-    const nav = page.locator('.app-nav')
+    const nav = page.getByRole('navigation', { name: 'Sections' })
     await expect(nav).toHaveCSS('overflow-x', 'auto')
     await assertDocumentAndMainNoHorizontalScroll(page)
     for (const name of NAV_LINK_NAMES) {
@@ -626,7 +626,7 @@ test('app header control layout matches master at 1280x800', async ({ page }) =>
   const inventory = await page.getByRole('link', { name: 'Inventory' }).boundingBox()
   const history = await page.getByRole('link', { name: 'History' }).boundingBox()
   const shopping = await page.getByRole('link', { name: 'Shopping List' }).boundingBox()
-  const header = await page.locator('.app-header').boundingBox()
+  const header = await page.getByTestId('app-header').boundingBox()
   expect(header).not.toBeNull()
   expect(header!.height).toBeLessThanOrEqual(52)
   expectBoxLayout('Menu', menu, { x: 768.73, width: 42, height: 42 }, 0.5, 1)
@@ -657,10 +657,10 @@ test('invite accept control layout matches master at 1280x800', async ({ page })
   const name = await page.getByRole('textbox', { name: 'Name', exact: true }).boundingBox()
   const email = await page.getByRole('textbox', { name: 'Email', exact: true }).boundingBox()
   const passwordInner = await page.getByRole('textbox', { name: 'Password', exact: true }).boundingBox()
-  const passwordWrap = await page.locator(`.invite-accept-page ${PASSWORD_FIELD}`).boundingBox()
+  const passwordWrap = await page.getByRole('main').locator(PASSWORD_FIELD).boundingBox()
   const household = await page.getByRole('textbox', { name: 'Household name', exact: true }).boundingBox()
   const create = await page.getByRole('button', { name: 'Create household' }).boundingBox()
-  const radioBody = await page.locator(`.invite-accept-page ${RADIO_BODY}`).first().boundingBox()
+  const radioBody = await page.getByRole('main').locator(RADIO_BODY).first().boundingBox()
   const toggle = await page.locator(PASSWORD_TOGGLE).boundingBox()
   const fieldPin = { x: 459, width: 362, height: 33.75 }
   expectBoxLayout('Name', name, fieldPin)
@@ -720,7 +720,7 @@ async function assertTryAgainButtonSizing(
 ) {
   const tryAgain = section.getByRole('button', { name: 'Try again' })
   await expect(tryAgain).toHaveAccessibleName('Try again')
-  await expect(tryAgain.locator('.admin-household-retry-label-stack span').nth(1)).toHaveAttribute('aria-hidden', 'true')
+  await expect(tryAgain.getByTestId('retry-label-busy')).toHaveAttribute('aria-hidden', 'true')
   const idleMinWidth = await tryAgain.evaluate((el) => getComputedStyle(el).minWidth)
   // getComputedStyle reports min-width in px (e.g. 172.5px), never rem, so match the unset values.
   expect(['auto', '0px'], 'Try again uses content width, not a fixed min-width').toContain(idleMinWidth)
@@ -736,16 +736,16 @@ async function assertTryAgainButtonSizing(
       range.selectNodeContents(node)
       return range.getBoundingClientRect().width
     }
-    const idleLabel = el.querySelector('.admin-household-retry-label-idle')
-    const busyLabel = el.querySelector('.admin-household-retry-label-busy')
+    const idleLabel = el.querySelector('[data-testid="retry-label-idle"]')
+    const busyLabel = el.querySelector('[data-testid="retry-label-busy"]')
     const labelWidths = [idleLabel ? ink(idleLabel) : 0, busyLabel ? ink(busyLabel) : 0]
     return px(cs.borderLeftWidth) + px(cs.paddingLeft) + px(cs.paddingRight) + px(cs.borderRightWidth)
       + Math.max(...labelWidths)
   })
   expect(Math.abs(idleBox!.width - contentWidth), 'Try again width follows the widest stacked label').toBeLessThanOrEqual(0.5)
   await expect(tryAgain.evaluate((el) => {
-    const idle = el.querySelector('.admin-household-retry-label-idle')
-    const stack = el.querySelector('.admin-household-retry-label-stack')
+    const idle = el.querySelector('[data-testid="retry-label-idle"]')
+    const stack = el.querySelector('[data-testid="retry-label-stack"]')
     if (!idle || !stack) return false
     const range = document.createRange()
     range.selectNodeContents(idle)
@@ -756,8 +756,8 @@ async function assertTryAgainButtonSizing(
     const rightSpace = buttonBox.right - text.right
     return Math.abs(leftSpace - rightSpace) <= 1
   }), 'Idle Try again text is centered in the button').resolves.toBe(true)
-  await expect(tryAgain.locator('.admin-household-retry-label-busy .admin-household-retry-spinner').evaluate((el) => {
-    const busy = el.closest('.admin-household-retry-label-busy') as HTMLElement | null
+  await expect(tryAgain.getByTestId('retry-spinner').evaluate((el) => {
+    const busy = el.closest('[data-testid="retry-label-busy"]') as HTMLElement | null
     return busy !== null && getComputedStyle(busy).visibility === 'hidden'
   }), 'Idle Try again hides the busy spinner').resolves.toBe(true)
   if (captureScreenshots) {
@@ -769,19 +769,19 @@ async function assertTryAgainButtonSizing(
   await expect(busyButton).toHaveAttribute('data-busy', '')
   await expect(busyButton).toHaveAttribute('aria-busy', 'true')
   await expect(busyButton).toBeDisabled()
-  await expect(busyButton.locator('.admin-household-retry-label-stack span').first()).toHaveAttribute('aria-hidden', 'true')
-  const activeBusyLabel = busyButton.locator('.admin-household-retry-label-busy')
+  await expect(busyButton.getByTestId('retry-label-idle')).toHaveAttribute('aria-hidden', 'true')
+  const activeBusyLabel = busyButton.getByTestId('retry-label-busy')
   await expect(activeBusyLabel.evaluate((el) => {
     const style = getComputedStyle(el)
     return { opacity: style.opacity, visibility: style.visibility }
   })).resolves.toEqual({ opacity: '1', visibility: 'visible' })
-  await expect(busyButton.locator('.admin-household-retry-label-busy .admin-household-retry-spinner').evaluate((el) => {
+  await expect(busyButton.getByTestId('retry-spinner').evaluate((el) => {
     const box = el.getBoundingClientRect()
-    const busy = el.closest('.admin-household-retry-label-busy') as HTMLElement | null
+    const busy = el.closest('[data-testid="retry-label-busy"]') as HTMLElement | null
     const busyStyle = busy ? getComputedStyle(busy) : getComputedStyle(el)
     return box.width > 0 && box.height > 0 && busyStyle.visibility === 'visible'
   }), 'Busy Try again shows a visible spinner').resolves.toBe(true)
-  const busySpinner = busyButton.locator('.admin-household-retry-label-busy .admin-household-retry-spinner')
+  const busySpinner = busyButton.getByTestId('retry-spinner')
   await expect(busySpinner, 'Busy spinner itself is visible').toBeVisible()
   await expect(busySpinner).toHaveAttribute('aria-hidden', 'true')
   await expect(busySpinner.evaluate((el) => {

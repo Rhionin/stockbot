@@ -71,7 +71,7 @@ function MemberRows({
     <article key={member.productId} className={member.noRestock ? 'bin-member is-aside' : 'bin-member'}>
       <span className="bin-swatch" style={{ background: binColor(palette, member.productId) }} aria-hidden="true" />
       <div className="bin-member-copy">
-        <p className="bin-member-name"><ProductLink itemId={member.itemId}>{member.name}</ProductLink></p>
+        <p className="bin-member-name" data-testid="bin-member-name"><ProductLink itemId={member.itemId}>{member.name}</ProductLink></p>
         {member.noRestock && <span className="bin-restock-tag">⊘ no restock</span>}
         <Text size="sm" c="dimmed">{memberLine(member)}</Text>
         {(member.barcodes ?? []).length > 0 && (

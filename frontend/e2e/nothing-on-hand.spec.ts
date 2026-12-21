@@ -135,7 +135,7 @@ for (const shot of shots) {
     }
 
     if (shot.width === 390) {
-      await page.locator('.scan-page-queue').evaluate((node) => {
+      await page.getByLabel('Scan queue entries', { exact: true }).evaluate((node) => {
         const queue = node as HTMLElement
         const filler = document.createElement('div')
         filler.setAttribute('data-scroll-spacer', 'true')
@@ -148,7 +148,7 @@ for (const shot of shots) {
     await expect(page.locator("[data-ui~='scan-nothing-skipped']")).toHaveText(banner)
     if (shot.width === 390) {
       await expect(page.locator("[data-ui~='scan-nothing-skipped']")).toBeInViewport()
-      const toolbar = await page.locator('.scan-page-tools').boundingBox()
+      const toolbar = await page.getByTestId('scan-page-tools').boundingBox()
       const bannerBox = await page.locator("[data-ui~='scan-nothing-skipped']").boundingBox()
       expect(toolbar !== null && bannerBox !== null && bannerBox.y >= toolbar.y + toolbar.height - 1).toBe(true)
       await page.locator('[data-scroll-spacer]').evaluate((node) => node.remove())

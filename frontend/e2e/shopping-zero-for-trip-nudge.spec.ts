@@ -349,7 +349,7 @@ async function openOffList(page: import('@playwright/test').Page) {
   });
   const toggle = page.getByRole('button', { name: /Skipped this trip/ });
   await toggle.click();
-  const statusRow = page.locator('.shopping-not-on-list-row').first();
+  const statusRow = page.getByTestId('shopping-not-on-list-row').first();
   await expect(statusRow.getByText("Don't want")).toBeVisible();
   await expect(statusRow.getByRole('textbox', { name: /Amount for/ })).toBeVisible();
   await expect.poll(async () => statusRow.evaluate((el) => {

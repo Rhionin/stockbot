@@ -168,7 +168,7 @@ test('store app touch targets meet 44px minimum', async ({ page }) => {
     await page.getByRole('button', { name: krogerAppCopy.next }).click()
   }
   await page.getByRole('button', { name: krogerAppCopy.stepsDisclosure }).click()
-  const stepNavButtons = page.locator('.store-app-step-nav button')
+  const stepNavButtons = page.getByTestId('store-app-step-nav').getByRole('button')
   await expect(stepNavButtons).toHaveCount(7)
   for (const navButton of await stepNavButtons.all()) {
     await expectMinTargetSize(navButton)
