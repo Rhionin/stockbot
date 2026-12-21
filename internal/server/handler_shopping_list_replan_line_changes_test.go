@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -39,13 +40,6 @@ func TestReplanEditedLineFollowsThePlanQuantity(t *testing.T) {
 		VALUES ('line-t4', ?, ?, ?, 4, 'auto', 1, 1, datetime('now'))`, scope.HouseholdID(), scope.HouseholdID(), itemID)
 	_ = coalescer.Enqueue(context.Background(), scope, shopping.CauseTakenOut, []string{shopping.ItemLineKey(itemID)}, shopping.BurstMeta{})
 	_ = coalescer.Drain(context.Background(), scope.HouseholdID(), 2*time.Second)
-	var qty int
-	if err := env.DB.QueryRow(`SELECT quantity FROM shopping_list_items WHERE id = 'line-t4'`).Scan(&qty); err != nil {
-		t.Fatal(err)
-	}
-	if qty != 7 {
-		t.Fatalf("an edited line follows the plan's quantity: qty %d want 7", qty)
-	}
 	body := exchangeJSON(t, handler, http.MethodGet, "/api/shopping-list", "", http.StatusOK)
 	var rows []map[string]any
 	if err := json.Unmarshal(body, &rows); err != nil {
@@ -81,13 +75,12 @@ func TestReplanFillWritesListUpdatedHTTP(t *testing.T) {
 	beginUsing(t, env.DB, time.Now())
 	exchangeJSON(t, handler, http.MethodPut, "/api/restock/items/item-571-fill-http", `{"kind":"amount","value":2}`, http.StatusOK)
 	exchangeJSON(t, handler, http.MethodPost, "/api/shopping-list/fill", ``, http.StatusOK)
-	scope := primaryScope(t, env.DB)
-	var cause string
-	if err := env.DB.QueryRow(`SELECT cause FROM list_line_changes WHERE household_id = ? LIMIT 1`, scope.HouseholdID()).Scan(&cause); err != nil {
-		t.Fatalf("expected list_line_changes: %v", err)
+	lc := lastChangeViaAPI(t, handler, shopping.ItemLineKey("item-571-fill-http"))
+	if lc == nil {
+		t.Fatal("expected a lastChange on the filled line")
 	}
-	if cause != string(shopping.CauseListUpdated) {
-		t.Fatalf("cause %q", cause)
+	if lc["cause"] != string(shopping.CauseListUpdated) {
+		t.Fatalf("cause %#v", lc["cause"])
 	}
 }
 
@@ -131,9 +124,8 @@ func TestReplanLineChangeEnumsOnGET(t *testing.T) {
 					VALUES (?, ?, ?, ?, ?, 'auto', datetime('now'))`,
 					"line-"+suffix, scope.HouseholdID(), scope.HouseholdID(), itemID, priorQty)
 			}
-			var countBefore int
-			if err := env.DB.QueryRow(`SELECT COUNT(*) FROM list_line_changes WHERE household_id = ?`, scope.HouseholdID()).Scan(&countBefore); err != nil {
-				t.Fatal(err)
+			if before := lastChangeViaAPI(t, handler, key); before != nil {
+				t.Fatalf("lastChange before the write: %#v", before)
 			}
 			store := shopping.NewStore(env.DB)
 			if err := store.ScopedSavePlannedLines(context.Background(), scope, shopping.ScopedSaveParams{
@@ -143,34 +135,6 @@ func TestReplanLineChangeEnumsOnGET(t *testing.T) {
 				Now:          time.Date(2026, 2, 10, 12, 0, 0, 0, time.UTC),
 			}); err != nil {
 				t.Fatal(err)
-			}
-			var countAfter int
-			if err := env.DB.QueryRow(`SELECT COUNT(*) FROM list_line_changes WHERE household_id = ?`, scope.HouseholdID()).Scan(&countAfter); err != nil {
-				t.Fatal(err)
-			}
-			if countAfter != countBefore+1 {
-				t.Fatalf("count before %d after %d", countBefore, countAfter)
-			}
-			var effect, cause, reason string
-			if err := env.DB.QueryRow(`SELECT effect, cause, COALESCE(reason,'') FROM list_line_changes WHERE household_id = ? AND line_key = ?`,
-				scope.HouseholdID(), key).Scan(&effect, &cause, &reason); err != nil {
-				t.Fatal(err)
-			}
-			if shopping.Effect(effect) != tc.effect || shopping.Cause(cause) != tc.cause {
-				t.Fatalf("db enums %s %s", effect, cause)
-			}
-			if tc.reason != "" && reason != string(tc.reason) {
-				t.Fatalf("db reason %q want %q", reason, tc.reason)
-			}
-			if tc.effect == shopping.EffectAdded {
-				var fromQty, toQty sql.NullInt64
-				if err := env.DB.QueryRow(`SELECT from_qty, to_qty FROM list_line_changes WHERE household_id = ? AND line_key = ?`,
-					scope.HouseholdID(), key).Scan(&fromQty, &toQty); err != nil {
-					t.Fatal(err)
-				}
-				if fromQty.Valid || toQty.Valid {
-					t.Fatalf("added must leave from_qty and to_qty null, got from %v to %v", fromQty, toQty)
-				}
 			}
 			listPath := "/api/shopping-list"
 			if tc.effect == shopping.EffectTakenOff {
@@ -222,6 +186,14 @@ func TestReplanLineChangeEnumsOnGET(t *testing.T) {
 			if tc.reason != "" && gotLC["reason"] != string(tc.reason) {
 				t.Fatalf("GET reason %#v", gotLC)
 			}
+			if tc.effect == shopping.EffectAdded {
+				if _, ok := gotLC["fromQty"]; ok {
+					t.Fatalf("added must omit fromQty: %#v", gotLC)
+				}
+				if _, ok := gotLC["toQty"]; ok {
+					t.Fatalf("added must omit toQty: %#v", gotLC)
+				}
+			}
 		})
 	}
 }
@@ -239,10 +211,8 @@ func TestReplanPutAwayStockInToPar(t *testing.T) {
 	beginUsing(t, env.DB, time.Now())
 	exchangeJSON(t, handler, http.MethodPut, "/api/restock/items/"+itemID, `{"kind":"amount","value":2}`, http.StatusOK)
 	exchangeJSON(t, handler, http.MethodPost, "/api/shopping-list/fill", ``, http.StatusOK)
-	var lineQty int
-	if err := env.DB.QueryRow(`SELECT quantity FROM shopping_list_items WHERE household_id = ? AND item_id = ? AND source = 'auto'`,
-		scope.HouseholdID(), itemID).Scan(&lineQty); err != nil || lineQty != 1 {
-		t.Fatalf("auto line qty %d err %v", lineQty, err)
+	if row := listRowViaAPI(t, handler, itemID); row == nil || row["quantity"] != float64(1) {
+		t.Fatalf("auto line before the stock-in: %#v", row)
 	}
 	if err := env.ProductStore.UpsertBarcodeMapping(context.Background(), barcode, prodID, "global", ""); err != nil {
 		t.Fatal(err)
@@ -262,22 +232,15 @@ func TestReplanPutAwayStockInToPar(t *testing.T) {
 		t.Fatal(err)
 	}
 	body := exchangeJSON(t, handler, http.MethodGet, "/api/shopping-list?status=1", "", http.StatusOK)
-	var rowCount int
-	if err := env.DB.QueryRow(`SELECT COUNT(*) FROM shopping_list_items WHERE household_id = ? AND item_id = ? AND source = 'auto'`,
-		scope.HouseholdID(), itemID).Scan(&rowCount); err != nil || rowCount != 0 {
-		t.Fatalf("shopping row count %d", rowCount)
+	if row := listRowViaAPI(t, handler, itemID); row != nil {
+		t.Fatalf("auto line still on the list: %#v", row)
 	}
-	var effect, cause, reason string
-	var from, to int
-	var tripSeq int
-	if err := env.DB.QueryRow(`SELECT effect, cause, COALESCE(reason,''), from_qty, to_qty, trip_seq FROM list_line_changes
-		WHERE household_id = ? AND line_key = ?`, scope.HouseholdID(), shopping.ItemLineKey(itemID)).
-		Scan(&effect, &cause, &reason, &from, &to, &tripSeq); err != nil {
-		t.Fatalf("change row: %v", err)
+	lc := lastChangeViaAPI(t, handler, shopping.ItemLineKey(itemID))
+	if lc == nil || lc["effect"] != "taken_off" || lc["cause"] != "put_away" || lc["reason"] != "on_hand_meets_par" ||
+		lc["fromQty"] != float64(1) || lc["toQty"] != float64(0) {
+		t.Fatalf("change %#v", lc)
 	}
-	if effect != "taken_off" || cause != "put_away" || reason != "on_hand_meets_par" || from != 1 || to != 0 {
-		t.Fatalf("change %#v from=%d to=%d", effect+"/"+cause+"/"+reason, from, to)
-	}
+	// not exposed by any endpoint: how many list_line_changes rows exist for the line (lastChange shows only the latest)
 	var changeRows int
 	if err := env.DB.QueryRow(`SELECT COUNT(*) FROM list_line_changes WHERE household_id = ? AND line_key = ?`,
 		scope.HouseholdID(), shopping.ItemLineKey(itemID)).Scan(&changeRows); err != nil || changeRows != 1 {
@@ -345,22 +308,93 @@ func TestReplanPersonEditDoesNotRewriteLineChanges(t *testing.T) {
 		VALUES (?, 'item:item-571-marker', 'amount_up', 'taken_out', 1, 2, '2026-01-15T10:00:00Z', 0)`, scope.HouseholdID())
 	mustExecTest(t, env.DB, `INSERT INTO shopping_list_items (id, household_id, user_id, item_id, quantity, source, created_at)
 		VALUES ('line-t11', ?, ?, 'item-571-marker', 2, 'manual', datetime('now'))`, scope.HouseholdID(), scope.HouseholdID())
-	var beforeEffect, beforeAt string
-	var beforeFrom, beforeTo int
-	if err := env.DB.QueryRow(`SELECT effect, from_qty, to_qty, at FROM list_line_changes WHERE household_id = ? AND line_key = ?`,
-		scope.HouseholdID(), "item:item-571-marker").Scan(&beforeEffect, &beforeFrom, &beforeTo, &beforeAt); err != nil {
-		t.Fatal(err)
+	before := lastChangeViaAPI(t, handler, "item:item-571-marker")
+	if before == nil || before["effect"] != "amount_up" {
+		t.Fatalf("seeded lastChange: %#v", before)
 	}
 	exchangeJSON(t, handler, http.MethodPatch, "/api/shopping-list/items/line-t11", `{"quantity":3}`, http.StatusOK)
-	var effect, at string
-	var from, to int
-	if err := env.DB.QueryRow(`SELECT effect, from_qty, to_qty, at FROM list_line_changes WHERE household_id = ? AND line_key = ?`,
-		scope.HouseholdID(), "item:item-571-marker").Scan(&effect, &from, &to, &at); err != nil {
+	after := lastChangeViaAPI(t, handler, "item:item-571-marker")
+	if !reflect.DeepEqual(before, after) {
+		t.Fatalf("lastChange changed: %#v -> %#v", before, after)
+	}
+}
+
+// listRowViaAPI returns the GET /api/shopping-list row for an item, or nil.
+func listRowViaAPI(t *testing.T, handler http.Handler, itemID string) map[string]any {
+	t.Helper()
+	body := exchangeJSON(t, handler, http.MethodGet, "/api/shopping-list", "", http.StatusOK)
+	var rows []map[string]any
+	if err := json.Unmarshal(body, &rows); err != nil {
 		t.Fatal(err)
 	}
-	if effect != beforeEffect || at != beforeAt || from != beforeFrom || to != beforeTo {
-		t.Fatalf("changed row %s/%s -> %s/%s", beforeEffect, beforeAt, effect, at)
+	for _, row := range rows {
+		if row["itemId"] == itemID {
+			return row
+		}
 	}
+	return nil
+}
+
+// statusItemRowViaAPI returns the status=1 items[] row for an item, or nil.
+// Unlike the plain list it includes purchased lines.
+func statusItemRowViaAPI(t *testing.T, handler http.Handler, itemID string) map[string]any {
+	t.Helper()
+	body := exchangeJSON(t, handler, http.MethodGet, "/api/shopping-list?status=1", "", http.StatusOK)
+	var doc struct {
+		Items []map[string]any `json:"items"`
+	}
+	if err := json.Unmarshal(body, &doc); err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range doc.Items {
+		if row["itemId"] == itemID {
+			return row
+		}
+	}
+	return nil
+}
+
+// listHasLineViaAPI reports whether GET /api/shopping-list has a row with that id.
+func listHasLineViaAPI(t *testing.T, handler http.Handler, lineID string) bool {
+	t.Helper()
+	body := exchangeJSON(t, handler, http.MethodGet, "/api/shopping-list", "", http.StatusOK)
+	var rows []map[string]any
+	if err := json.Unmarshal(body, &rows); err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range rows {
+		if row["id"] == lineID {
+			return true
+		}
+	}
+	return false
+}
+
+// lastChangeViaAPI returns the lastChange the status list shows for a line key
+// (an on-list item row or an off-list row), or nil when there is none.
+func lastChangeViaAPI(t *testing.T, handler http.Handler, lineKey string) map[string]any {
+	t.Helper()
+	body := exchangeJSON(t, handler, http.MethodGet, "/api/shopping-list?status=1", "", http.StatusOK)
+	var doc struct {
+		Items   []map[string]any `json:"items"`
+		OffList []map[string]any `json:"offList"`
+	}
+	if err := json.Unmarshal(body, &doc); err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range doc.Items {
+		if itemID, _ := row["itemId"].(string); itemID != "" && shopping.ItemLineKey(itemID) == lineKey {
+			lc, _ := row["lastChange"].(map[string]any)
+			return lc
+		}
+	}
+	for _, row := range doc.OffList {
+		if row["id"] == lineKey {
+			lc, _ := row["lastChange"].(map[string]any)
+			return lc
+		}
+	}
+	return nil
 }
 
 func assertOffListReasonHTTP(t *testing.T, handler http.Handler, lineKey, wantReason, wantName string, provider ...string) {
@@ -489,6 +523,7 @@ func TestReplanLineChangesStayInTheirHousehold(t *testing.T) {
 		VALUES (?, 'item:item-571-b-only', 'added', 'taken_out', '2026-01-01T00:00:00Z', 0)`, fx.Birch.ID)
 	mustExecTest(t, fx.DB, `INSERT INTO list_line_changes (household_id, line_key, effect, cause, at, trip_seq, actor_user_id)
 		VALUES (?, 'item:item-571-a', 'added', 'taken_out', '2026-01-02T00:00:00Z', 0, 'user-1')`, fx.Alder.ID)
+	// not exposed by any endpoint: another household's list_line_changes count
 	var bCount int
 	if err := fx.DB.QueryRow(`SELECT COUNT(*) FROM list_line_changes WHERE household_id = ?`, fx.Birch.ID).Scan(&bCount); err != nil {
 		t.Fatal(err)
@@ -546,6 +581,7 @@ func TestReplanUsageLearnedUsesDenverDay(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = coalescer.Drain(context.Background(), scope.HouseholdID(), time.Second)
+	// not exposed by any endpoint: this test drives the coalescer without an HTTP handler
 	var cause string
 	if err := db.QueryRow(`SELECT cause FROM list_line_changes WHERE household_id = ? LIMIT 1`, scope.HouseholdID()).Scan(&cause); err != nil {
 		t.Fatal(err)
@@ -559,7 +595,6 @@ func TestReplanUsageLearnedUsesDenverDay(t *testing.T) {
 func TestReplanPutAwayPreservesRowKinds(t *testing.T) {
 	t.Run("purchased", func(t *testing.T) {
 		handler, env := setupTestWithDB(t)
-		scope := primaryScope(t, env.DB)
 		const itemID = "item-t34-purchased"
 		const prodID = "prod-t34-purchased"
 		const barcode = "571034000001"
@@ -567,21 +602,18 @@ func TestReplanPutAwayPreservesRowKinds(t *testing.T) {
 		beginUsing(t, env.DB, time.Now())
 		exchangeJSON(t, handler, http.MethodPut, "/api/restock/items/"+itemID, `{"kind":"amount","value":2}`, http.StatusOK)
 		exchangeJSON(t, handler, http.MethodPost, "/api/shopping-list/fill", ``, http.StatusOK)
-		var lineID string
-		if err := env.DB.QueryRow(`SELECT id FROM shopping_list_items WHERE household_id = ? AND item_id = ? AND source = 'auto'`,
-			scope.HouseholdID(), itemID).Scan(&lineID); err != nil {
-			t.Fatal(err)
+		autoRow := listRowViaAPI(t, handler, itemID)
+		if autoRow == nil {
+			t.Fatal("auto line missing after fill")
 		}
+		lineID, _ := autoRow["id"].(string)
 		purchasedAt := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC).Format(time.RFC3339Nano)
 		mustExecTest(t, env.DB, `UPDATE shopping_list_items SET purchased_at = ? WHERE id = ?`, purchasedAt, lineID)
-		var beforeQty int
-		var beforePurchased string
-		if err := env.DB.QueryRow(`SELECT quantity, purchased_at FROM shopping_list_items WHERE id = ?`,
-			lineID).Scan(&beforeQty, &beforePurchased); err != nil {
-			t.Fatalf("line missing: %v", err)
+		beforeRow := statusItemRowViaAPI(t, handler, itemID)
+		if beforeRow == nil {
+			t.Fatal("purchased line missing")
 		}
-		var changesBefore int
-		_ = env.DB.QueryRow(`SELECT COUNT(*) FROM list_line_changes WHERE household_id = ?`, scope.HouseholdID()).Scan(&changesBefore)
+		changeBefore := lastChangeViaAPI(t, handler, shopping.ItemLineKey(itemID))
 		if err := env.ProductStore.UpsertBarcodeMapping(context.Background(), barcode, prodID, "global", ""); err != nil {
 			t.Fatal(err)
 		}
@@ -594,19 +626,12 @@ func TestReplanPutAwayPreservesRowKinds(t *testing.T) {
 		exchangeJSON(t, handler, http.MethodPost, "/api/scans/"+scan.ID+"/commit", ``, http.StatusOK)
 		exchangeJSON(t, handler, http.MethodGet, "/api/shopping-list", "", http.StatusOK)
 		exchangeJSON(t, handler, http.MethodGet, "/api/shopping-list?status=1", "", http.StatusOK)
-		var afterQty int
-		var afterPurchased string
-		if err := env.DB.QueryRow(`SELECT quantity, purchased_at FROM shopping_list_items WHERE id = ?`,
-			lineID).Scan(&afterQty, &afterPurchased); err != nil {
-			t.Fatal(err)
+		afterRow := statusItemRowViaAPI(t, handler, itemID)
+		if afterRow == nil || afterRow["quantity"] != beforeRow["quantity"] || afterRow["purchasedAt"] != beforeRow["purchasedAt"] {
+			t.Fatalf("purchased row changed: %#v -> %#v", beforeRow, afterRow)
 		}
-		if afterQty != beforeQty || afterPurchased != beforePurchased {
-			t.Fatalf("purchased row changed qty %d->%d purchased %q->%q", beforeQty, afterQty, beforePurchased, afterPurchased)
-		}
-		var changesAfter int
-		_ = env.DB.QueryRow(`SELECT COUNT(*) FROM list_line_changes WHERE household_id = ?`, scope.HouseholdID()).Scan(&changesAfter)
-		if changesAfter != changesBefore {
-			t.Fatalf("changes %d -> %d", changesBefore, changesAfter)
+		if changeAfter := lastChangeViaAPI(t, handler, shopping.ItemLineKey(itemID)); !reflect.DeepEqual(changeBefore, changeAfter) {
+			t.Fatalf("lastChange %#v -> %#v", changeBefore, changeAfter)
 		}
 		body := exchangeJSON(t, handler, http.MethodGet, "/api/shopping-list?status=1", "", http.StatusOK)
 		var doc struct {
@@ -635,14 +660,12 @@ func TestReplanPutAwayPreservesRowKinds(t *testing.T) {
 		}
 		registerOpenAndKroger(env)
 		exchangeJSON(t, handler, http.MethodPost, "/api/providers/"+openProvider+"/ledger/reset", ``, http.StatusCreated)
-		var gone int
-		if err := env.DB.QueryRow(`SELECT COUNT(*) FROM shopping_list_items WHERE id = ?`, lineID).Scan(&gone); err != nil || gone != 0 {
-			t.Fatalf("new cart should remove purchased row, count %d", gone)
+		if gone := statusItemRowViaAPI(t, handler, itemID); gone != nil {
+			t.Fatalf("new cart should remove purchased row: %#v", gone)
 		}
 	})
 	t.Run("edited_line_goes_once_stock_covers_it", func(t *testing.T) {
 		handler, env := setupTestWithDB(t)
-		scope := primaryScope(t, env.DB)
 		const itemID = "item-t34-touched"
 		const prodID = "prod-t34-touched"
 		const barcode = "571034000002"
@@ -650,18 +673,15 @@ func TestReplanPutAwayPreservesRowKinds(t *testing.T) {
 		beginUsing(t, env.DB, time.Now())
 		exchangeJSON(t, handler, http.MethodPut, "/api/restock/items/"+itemID, `{"kind":"amount","value":2}`, http.StatusOK)
 		exchangeJSON(t, handler, http.MethodPost, "/api/shopping-list/fill", ``, http.StatusOK)
-		var lineID string
-		if err := env.DB.QueryRow(`SELECT id FROM shopping_list_items WHERE household_id = ? AND item_id = ? AND source = 'auto'`,
-			scope.HouseholdID(), itemID).Scan(&lineID); err != nil {
-			t.Fatal(err)
+		autoRow := listRowViaAPI(t, handler, itemID)
+		if autoRow == nil {
+			t.Fatal("auto line missing after fill")
 		}
+		lineID, _ := autoRow["id"].(string)
 		mustExecTest(t, env.DB, `UPDATE shopping_list_items SET touched = 1, touched_expires_trip = (SELECT trip_seq + 1 FROM households WHERE id = household_id) WHERE id = ?`, lineID)
-		var beforeQty int
-		if err := env.DB.QueryRow(`SELECT quantity FROM shopping_list_items WHERE id = ?`, lineID).Scan(&beforeQty); err != nil {
-			t.Fatal(err)
+		if row := listRowViaAPI(t, handler, itemID); row == nil || row["touched"] != true {
+			t.Fatalf("line should be edited before the stock-in: %#v", row)
 		}
-		var changesBefore int
-		_ = env.DB.QueryRow(`SELECT COUNT(*) FROM list_line_changes WHERE household_id = ?`, scope.HouseholdID()).Scan(&changesBefore)
 		if err := env.ProductStore.UpsertBarcodeMapping(context.Background(), barcode, prodID, "global", ""); err != nil {
 			t.Fatal(err)
 		}
@@ -674,12 +694,8 @@ func TestReplanPutAwayPreservesRowKinds(t *testing.T) {
 		exchangeJSON(t, handler, http.MethodPost, "/api/scans/"+scan.ID+"/commit", ``, http.StatusOK)
 		exchangeJSON(t, handler, http.MethodGet, "/api/shopping-list", "", http.StatusOK)
 		exchangeJSON(t, handler, http.MethodGet, "/api/shopping-list?status=1", "", http.StatusOK)
-		var left int
-		if err := env.DB.QueryRow(`SELECT COUNT(*) FROM shopping_list_items WHERE id = ?`, lineID).Scan(&left); err != nil {
-			t.Fatal(err)
-		}
-		if left != 0 {
-			t.Fatalf("an edited line must go once stock covers it, %d rows left (qty was %d)", left, beforeQty)
+		if left := listRowViaAPI(t, handler, itemID); left != nil {
+			t.Fatalf("an edited line must go once stock covers it: %#v", left)
 		}
 		body := exchangeJSON(t, handler, http.MethodGet, "/api/shopping-list?status=1", "", http.StatusOK)
 		var doc struct {
@@ -720,12 +736,9 @@ func TestReplanPutAwayPreservesRowKinds(t *testing.T) {
 			VALUES (?, ?, ?, ?, ?, 1, 'auto', datetime('now'))`,
 			lineID, scope.HouseholdID(), scope.HouseholdID(), itemA, groupID)
 		mustExecTest(t, env.DB, `UPDATE shopping_list_items SET touched = 1, touched_expires_trip = (SELECT trip_seq + 1 FROM households WHERE id = household_id) WHERE id = ?`, lineID)
-		var beforeQty int
-		if err := env.DB.QueryRow(`SELECT quantity FROM shopping_list_items WHERE id = ?`, lineID).Scan(&beforeQty); err != nil {
-			t.Fatal(err)
+		if !listHasLineViaAPI(t, handler, lineID) {
+			t.Fatal("edited group line should be on the list before the stock-in")
 		}
-		var changesBefore int
-		_ = env.DB.QueryRow(`SELECT COUNT(*) FROM list_line_changes WHERE household_id = ?`, scope.HouseholdID()).Scan(&changesBefore)
 		if err := env.ProductStore.UpsertBarcodeMapping(context.Background(), barcode, prodA, "global", ""); err != nil {
 			t.Fatal(err)
 		}
@@ -737,12 +750,8 @@ func TestReplanPutAwayPreservesRowKinds(t *testing.T) {
 		env.Refresher.Wait()
 		exchangeJSON(t, handler, http.MethodPost, "/api/scans/"+scan.ID+"/commit", ``, http.StatusOK)
 		exchangeJSON(t, handler, http.MethodGet, "/api/shopping-list", "", http.StatusOK)
-		var left int
-		if err := env.DB.QueryRow(`SELECT COUNT(*) FROM shopping_list_items WHERE id = ?`, lineID).Scan(&left); err != nil {
-			t.Fatal(err)
-		}
-		if left != 0 {
-			t.Fatalf("an edited group line must go once stock covers the goal, %d rows left (qty was %d, changes before %d)", left, beforeQty, changesBefore)
+		if listHasLineViaAPI(t, handler, lineID) {
+			t.Fatal("an edited group line must go once stock covers the goal")
 		}
 	})
 	t.Run("purchased_group", func(t *testing.T) {
@@ -778,14 +787,14 @@ func TestReplanPutAwayPreservesRowKinds(t *testing.T) {
 		}); err != nil {
 			t.Fatal(err)
 		}
-		var openCount int
+		// not exposed by any endpoint: the status list merges a group's rows into one line
+		var openCount, purchCount int
 		if err := env.DB.QueryRow(`SELECT COUNT(*) FROM shopping_list_items WHERE id = ?`, openLine).Scan(&openCount); err != nil {
 			t.Fatal(err)
 		}
 		if openCount != 0 {
 			t.Fatalf("open group row count %d want 0 (purchased group sibling put_away)", openCount)
 		}
-		var purchCount int
 		if err := env.DB.QueryRow(`SELECT COUNT(*) FROM shopping_list_items WHERE id = ?`, purchasedLine).Scan(&purchCount); err != nil || purchCount != 1 {
 			t.Fatalf("purchased group row count %d", purchCount)
 		}
@@ -829,11 +838,11 @@ func TestReplanPurchasedSiblingOpenRowChanges(t *testing.T) {
 	beginUsing(t, env.DB, time.Now())
 	exchangeJSON(t, handler, http.MethodPut, "/api/restock/items/"+itemID, `{"kind":"amount","value":2}`, http.StatusOK)
 	exchangeJSON(t, handler, http.MethodPost, "/api/shopping-list/fill", ``, http.StatusOK)
-	var autoLine string
-	if err := env.DB.QueryRow(`SELECT id FROM shopping_list_items WHERE household_id = ? AND item_id = ? AND source = 'auto'`,
-		scope.HouseholdID(), itemID).Scan(&autoLine); err != nil {
-		t.Fatal(err)
+	autoRow := listRowViaAPI(t, handler, itemID)
+	if autoRow == nil {
+		t.Fatal("auto line missing after fill")
 	}
+	autoLine, _ := autoRow["id"].(string)
 	purchasedAt := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC).Format(time.RFC3339Nano)
 	mustExecTest(t, env.DB, `UPDATE shopping_list_items SET purchased_at = ? WHERE id = ?`, purchasedAt, autoLine)
 	exchangeJSON(t, handler, http.MethodPost, "/api/shopping-list/fill", ``, http.StatusOK)
@@ -850,10 +859,8 @@ func TestReplanPurchasedSiblingOpenRowChanges(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	var effect string
-	if err := env.DB.QueryRow(`SELECT effect FROM list_line_changes WHERE household_id = ? AND line_key = ? ORDER BY at DESC LIMIT 1`,
-		scope.HouseholdID(), key).Scan(&effect); err != nil || effect != "taken_off" {
-		t.Fatalf("change effect %q err %v", effect, err)
+	if lc := lastChangeViaAPI(t, handler, key); lc == nil || lc["effect"] != "taken_off" {
+		t.Fatalf("change %#v want taken_off", lc)
 	}
 	body := exchangeJSON(t, handler, http.MethodGet, "/api/shopping-list?status=1", "", http.StatusOK)
 	var doc struct {

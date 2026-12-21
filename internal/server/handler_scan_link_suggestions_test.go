@@ -21,7 +21,7 @@ func TestLinkSuggestionsMatchTheNoItemCommitAndWriteNothing(t *testing.T) {
 	handler, env := setupTestWithDB(t)
 	seedLinkCard(env)
 	before := domainSnapshot(t, env.DB)
-	beforeScan := scanRow(t, env.DB, "scan-pears")
+	beforeScan := scanViaAPI(t, handler, "scan-pears")
 
 	body := exchangeJSON(t, handler, http.MethodGet, "/api/scans/scan-pears/link-suggestions", "", http.StatusOK)
 	var listed struct {
@@ -44,8 +44,8 @@ func TestLinkSuggestionsMatchTheNoItemCommitAndWriteNothing(t *testing.T) {
 	if got := domainSnapshot(t, env.DB); got != before {
 		t.Fatalf("GET changed stored rows:\n%s", got)
 	}
-	if got := scanRow(t, env.DB, "scan-pears"); got != beforeScan {
-		t.Fatalf("scan changed from %s to %s", beforeScan, got)
+	if got := scanViaAPI(t, handler, "scan-pears"); !reflect.DeepEqual(got, beforeScan) {
+		t.Fatalf("scan changed from %#v to %#v", beforeScan, got)
 	}
 
 	commitBody := exchangeJSON(t, handler, http.MethodPost, "/api/scans/scan-pears/commit", "", http.StatusConflict)
@@ -316,6 +316,8 @@ func seedLinkCard(env testEnv) {
 	seedLooseScan(env, "scan-pears", "011110828385", scan.StockOut, 1, &productID, scan.Pending, now)
 }
 
+// domainSnapshot dumps every domain table so a test can prove a request wrote
+// nothing; not exposed by any endpoint: the combined raw rows and sqlite_sequence.
 func domainSnapshot(t *testing.T, db *sql.DB) string {
 	t.Helper()
 	queries := []struct{ title, query string }{
@@ -394,13 +396,19 @@ func domainSnapshot(t *testing.T, db *sql.DB) string {
 	return b.String()
 }
 
-func scanRow(t *testing.T, db *sql.DB, id string) string {
+// scanViaAPI returns the GET /api/scans entry with that id, failing when it is not listed.
+func scanViaAPI(t *testing.T, handler http.Handler, id string) map[string]any {
 	t.Helper()
-	var status, productID, committed string
-	if err := db.QueryRow(`
-		SELECT status, COALESCE(product_id, ''), COALESCE(committed_at, '')
-		FROM scan_entries WHERE id = ?`, id).Scan(&status, &productID, &committed); err != nil {
-		t.Fatal(err)
+	body := exchangeJSON(t, handler, http.MethodGet, "/api/scans", "", http.StatusOK)
+	var scans []map[string]any
+	if err := json.Unmarshal(body, &scans); err != nil {
+		t.Fatalf("scan list %s: %v", body, err)
 	}
-	return status + "|" + productID + "|" + committed
+	for _, entry := range scans {
+		if entry["id"] == id {
+			return entry
+		}
+	}
+	t.Fatalf("scan %s not in GET /api/scans: %s", id, body)
+	return nil
 }
