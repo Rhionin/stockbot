@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"sync"
 	"testing"
 	"time"
@@ -42,21 +43,15 @@ func testReplanZeroAdjustmentAdvanceFaultRollback(t *testing.T) {
 	exchangeJSON(t, handler, http.MethodPut, "/api/shopping-list/items/"+lineID+"/adjustment?provider=kroger",
 		`{"adjustment":0}`, http.StatusOK)
 
+	// not exposed by any endpoint: trip_seq and the stored adjustment's expires_trip
 	var tripBefore int
 	if err := env.DB.QueryRow(`SELECT trip_seq FROM households WHERE id = ?`, hid).Scan(&tripBefore); err != nil {
 		t.Fatal(err)
 	}
-	var changesBefore int
-	if err := env.DB.QueryRow(`SELECT COUNT(*) FROM list_line_changes WHERE household_id = ?`, hid).Scan(&changesBefore); err != nil {
-		t.Fatal(err)
-	}
-	var adjBefore int
-	if err := env.DB.QueryRow(`SELECT COUNT(*) FROM shopping_list_entry_adjustments WHERE household_id = ? AND entry_id = ?`,
-		hid, lineID).Scan(&adjBefore); err != nil {
-		t.Fatal(err)
-	}
-	if adjBefore != 1 {
-		t.Fatalf("adjustment rows before fault %d want 1", adjBefore)
+	changeBefore := lastChangeViaAPI(t, handler, lineKey)
+	zeroBefore := zeroForTripViaAPI(t, handler, lineKey)
+	if zeroBefore == nil {
+		t.Fatal("the zeroed line should be off the list for the trip before the fault")
 	}
 	adjSnap, err := snapshotZeroAdjustmentRow(t, env.DB, hid, lineID)
 	if err != nil {
@@ -147,20 +142,11 @@ func testReplanZeroAdjustmentAdvanceFaultRollback(t *testing.T) {
 	if tripAfter != tripBefore {
 		t.Fatalf("trip_seq %d -> %d after rollback", tripBefore, tripAfter)
 	}
-	var changesAfter int
-	if err := env.DB.QueryRow(`SELECT COUNT(*) FROM list_line_changes WHERE household_id = ?`, hid).Scan(&changesAfter); err != nil {
-		t.Fatal(err)
+	if changeAfter := lastChangeViaAPI(t, handler, lineKey); !reflect.DeepEqual(changeAfter, changeBefore) {
+		t.Fatalf("lastChange %#v -> %#v", changeBefore, changeAfter)
 	}
-	if changesAfter != changesBefore {
-		t.Fatalf("list_line_changes %d -> %d", changesBefore, changesAfter)
-	}
-	var adjAfter int
-	if err := env.DB.QueryRow(`SELECT COUNT(*) FROM shopping_list_entry_adjustments WHERE household_id = ? AND entry_id = ?`,
-		hid, lineID).Scan(&adjAfter); err != nil {
-		t.Fatal(err)
-	}
-	if adjAfter != adjBefore {
-		t.Fatalf("lapsed zero adjustment deleted on failed advance: %d -> %d", adjBefore, adjAfter)
+	if zeroAfter := zeroForTripViaAPI(t, handler, lineKey); !reflect.DeepEqual(zeroAfter, zeroBefore) {
+		t.Fatalf("lapsed zero adjustment changed on failed advance: %#v -> %#v", zeroBefore, zeroAfter)
 	}
 	adjAfterSnap, err := snapshotZeroAdjustmentRow(t, env.DB, hid, lineID)
 	if err != nil {
@@ -169,14 +155,25 @@ func testReplanZeroAdjustmentAdvanceFaultRollback(t *testing.T) {
 	if adjAfterSnap != adjSnap {
 		t.Fatalf("adjustment row changed on rollback: before %q after %q", adjSnap, adjAfterSnap)
 	}
-	var nextTripAfter int
-	if err := env.DB.QueryRow(`SELECT COUNT(*) FROM list_line_changes WHERE household_id = ? AND trip_seq = ? AND line_key = ? AND cause = 'new_trip'`,
-		hid, tripBefore+1, lineKey).Scan(&nextTripAfter); err != nil {
+}
+
+// zeroForTripViaAPI returns the zeroForTrip block of the off-list row for a line key, or nil.
+func zeroForTripViaAPI(t *testing.T, handler http.Handler, lineKey string) map[string]any {
+	t.Helper()
+	body := exchangeJSON(t, handler, http.MethodGet, "/api/shopping-list?status=1&provider=kroger", "", http.StatusOK)
+	var doc struct {
+		OffList []map[string]any `json:"offList"`
+	}
+	if err := json.Unmarshal(body, &doc); err != nil {
 		t.Fatal(err)
 	}
-	if nextTripAfter != 0 {
-		t.Fatalf("wrote new_trip boundary for zero line on rolled-back advance")
+	for _, row := range doc.OffList {
+		if row["id"] == lineKey {
+			zft, _ := row["zeroForTrip"].(map[string]any)
+			return zft
+		}
 	}
+	return nil
 }
 
 type zeroAdjSnapshot string
@@ -318,15 +315,15 @@ func TestZeroAdjustmentMassStockInFaultRollback(t *testing.T) {
 	base := time.Date(2026, 1, 10, 10, 0, 0, 0, time.UTC)
 	mustExecTest(t, env.DB, `INSERT INTO staged_cart_skips (household_id, user_id, item_id, expires_trip, removed_at)
 		VALUES (?, ?, 'item-pa-skip', 9, ?)`, hid, hid, base.Add(20*time.Minute).Format(time.RFC3339Nano))
-	var tripBefore, adjBefore, changesBefore int
+	// not exposed by any endpoint: trip_seq and the stored adjustment's expires_trip
+	var tripBefore int
 	if err := env.DB.QueryRow(`SELECT trip_seq FROM households WHERE id = ?`, hid).Scan(&tripBefore); err != nil {
 		t.Fatal(err)
 	}
-	if err := env.DB.QueryRow(`SELECT COUNT(*) FROM shopping_list_entry_adjustments WHERE entry_id = ?`, lineID).Scan(&adjBefore); err != nil {
-		t.Fatal(err)
-	}
-	if err := env.DB.QueryRow(`SELECT COUNT(*) FROM list_line_changes WHERE household_id = ?`, hid).Scan(&changesBefore); err != nil {
-		t.Fatal(err)
+	changeBefore := lastChangeViaAPI(t, handler, lineKey)
+	zeroBefore := zeroForTripViaAPI(t, handler, lineKey)
+	if zeroBefore == nil {
+		t.Fatal("the zeroed line should be off the list for the trip before the fault")
 	}
 	adjSnap := snapshotAdjustmentRow(t, env.DB, hid, lineID)
 
@@ -354,18 +351,18 @@ func TestZeroAdjustmentMassStockInFaultRollback(t *testing.T) {
 	}
 	_ = tx.Rollback()
 
-	var tripAfter, adjAfter, changesAfter int
+	var tripAfter int
 	if err := env.DB.QueryRow(`SELECT trip_seq FROM households WHERE id = ?`, hid).Scan(&tripAfter); err != nil {
 		t.Fatal(err)
 	}
-	if err := env.DB.QueryRow(`SELECT COUNT(*) FROM shopping_list_entry_adjustments WHERE entry_id = ?`, lineID).Scan(&adjAfter); err != nil {
-		t.Fatal(err)
+	if tripAfter != tripBefore {
+		t.Fatalf("trip_seq %d -> %d after rollback", tripBefore, tripAfter)
 	}
-	if err := env.DB.QueryRow(`SELECT COUNT(*) FROM list_line_changes WHERE household_id = ?`, hid).Scan(&changesAfter); err != nil {
-		t.Fatal(err)
+	if changeAfter := lastChangeViaAPI(t, handler, lineKey); !reflect.DeepEqual(changeAfter, changeBefore) {
+		t.Fatalf("lastChange %#v -> %#v", changeBefore, changeAfter)
 	}
-	if tripAfter != tripBefore || adjAfter != adjBefore || changesAfter != changesBefore {
-		t.Fatalf("rollback trip %d->%d adj %d->%d changes %d->%d", tripBefore, tripAfter, adjBefore, adjAfter, changesBefore, changesAfter)
+	if zeroAfter := zeroForTripViaAPI(t, handler, lineKey); !reflect.DeepEqual(zeroAfter, zeroBefore) {
+		t.Fatalf("zero adjustment changed on fault rollback: %#v -> %#v", zeroBefore, zeroAfter)
 	}
 	if snapshotAdjustmentRow(t, env.DB, hid, lineID) != adjSnap {
 		t.Fatal("adjustment row changed on fault rollback")

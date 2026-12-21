@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"testing"
 	"time"
@@ -537,13 +538,16 @@ func insertStockMove(env testEnv, id, itemID, productID, direction string, quant
 	}
 }
 
+// historyMoveID returns the id of the newest move in a direction, read from the household history.
 func historyMoveID(env testEnv, direction string) string {
 	env.T.Helper()
-	var id string
-	err := env.DB.QueryRow(`
-		SELECT id FROM stock_moves WHERE direction = ? ORDER BY at DESC, id DESC LIMIT 1`, direction).Scan(&id)
-	if err != nil {
-		env.T.Fatalf("move id %s: %v", direction, err)
+	body := exchangeJSON(env.T, handlerFromEnv(env), http.MethodGet, "/api/history?direction="+direction, "", http.StatusOK)
+	var view historyView
+	if err := json.Unmarshal(body, &view); err != nil {
+		env.T.Fatalf("history %s: %v", body, err)
 	}
-	return id
+	if len(view.Moves) == 0 {
+		env.T.Fatalf("no %s move in history: %s", direction, body)
+	}
+	return view.Moves[0].ID
 }

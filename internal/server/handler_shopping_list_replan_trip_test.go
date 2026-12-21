@@ -32,6 +32,7 @@ func TestReplanTripAdvanceClearsOldChanges(t *testing.T) {
 	exchangeJSON(t, handler, http.MethodPost, "/api/shopping-list/fill", ``, http.StatusOK)
 	mustExecTest(t, env.DB, `INSERT INTO staged_cart_skips (household_id, user_id, item_id, expires_trip) VALUES (?, ?, 'item-571-c', 1)`, hid, hid)
 	exchangeJSON(t, handler, http.MethodPost, "/api/providers/"+openProvider+"/ledger/reset", ``, http.StatusCreated)
+	// not exposed by any endpoint: trip_seq, changes from earlier trips and boundary rows for lines that are not on the list
 	var seq int
 	if err := env.DB.QueryRow(`SELECT trip_seq FROM households WHERE id = ?`, hid).Scan(&seq); err != nil {
 		t.Fatal(err)
@@ -68,12 +69,13 @@ func TestReplanNewTripBoundaryAfterHTTPRemove(t *testing.T) {
 	beginUsing(t, env.DB, time.Now())
 	setSupplyQuantity(t, env.DB, "prod-571-remove-boundary", 4)
 	exchangeJSON(t, handler, http.MethodPost, "/api/shopping-list/fill", ``, http.StatusOK)
-	var lineID string
-	if err := env.DB.QueryRow(`SELECT id FROM shopping_list_items WHERE household_id = ? AND item_id = ? AND source = 'auto'`,
-		hid, itemID).Scan(&lineID); err != nil {
-		t.Fatalf("fill should stage auto line: %v", err)
+	autoRow := listRowViaAPI(t, handler, itemID)
+	if autoRow == nil {
+		t.Fatal("fill should stage auto line")
 	}
+	lineID, _ := autoRow["id"].(string)
 	exchangeJSON(t, handler, http.MethodDelete, "/api/shopping-list/items/"+lineID, ``, http.StatusOK)
+	// not exposed by any endpoint: staged_cart_skips and the boundary row for a removed line
 	var removedAt sql.NullString
 	if err := env.DB.QueryRow(`SELECT removed_at FROM staged_cart_skips WHERE household_id = ? AND item_id = ?`, hid, itemID).Scan(&removedAt); err != nil {
 		t.Fatalf("expected remove skip row: %v", err)
@@ -133,6 +135,7 @@ func TestReplanPutAwayTripAdvanceClearsOldChanges(t *testing.T) {
 	if err := tx.Commit(); err != nil {
 		t.Fatal(err)
 	}
+	// not exposed by any endpoint: trip_seq, changes from earlier trips and boundary rows for lines that are not on the list
 	var seq int
 	if err := env.DB.QueryRow(`SELECT trip_seq FROM households WHERE id = ?`, hid).Scan(&seq); err != nil {
 		t.Fatal(err)
@@ -196,11 +199,11 @@ func testReplanTripFaultRollback(t *testing.T, putAway bool) {
 	mustExecTest(t, env.DB, `INSERT INTO shopping_list_items (id, household_id, user_id, item_id, quantity, source, purchased_at, created_at)
 		VALUES (?, ?, ?, ?, 2, 'auto', '2026-02-01T00:00:00Z', datetime('now'))`, purchLine, hid, hid, purchItem)
 	mustExecTest(t, env.DB, `INSERT INTO staged_cart_skips (household_id, user_id, item_id, expires_trip) VALUES (?, ?, 'item-571-c', 1)`, hid, hid)
-	var purchQty int
-	var purchAt string
-	if err := env.DB.QueryRow(`SELECT quantity, purchased_at FROM shopping_list_items WHERE id = ?`, purchLine).Scan(&purchQty, &purchAt); err != nil {
-		t.Fatal(err)
+	purchBefore := statusItemRowViaAPI(t, handler, purchItem)
+	if purchBefore == nil {
+		t.Fatal("purchased line missing before the fault")
 	}
+	// not exposed by any endpoint: list_line_changes count and trip_seq
 	var changesBefore int
 	if err := env.DB.QueryRow(`SELECT COUNT(*) FROM list_line_changes WHERE household_id = ?`, hid).Scan(&changesBefore); err != nil {
 		t.Fatal(err)
@@ -285,12 +288,8 @@ func testReplanTripFaultRollback(t *testing.T, putAway bool) {
 	if changesAfter != changesBefore {
 		t.Fatalf("list_line_changes %d -> %d", changesBefore, changesAfter)
 	}
-	var afterQty int
-	var afterPurchased string
-	if err := env.DB.QueryRow(`SELECT quantity, purchased_at FROM shopping_list_items WHERE id = ?`, purchLine).Scan(&afterQty, &afterPurchased); err != nil {
-		t.Fatal(err)
-	}
-	if afterQty != purchQty || afterPurchased != purchAt {
-		t.Fatalf("purchased row changed on rollback")
+	purchAfter := statusItemRowViaAPI(t, handler, purchItem)
+	if purchAfter == nil || purchAfter["quantity"] != purchBefore["quantity"] || purchAfter["purchasedAt"] != purchBefore["purchasedAt"] {
+		t.Fatalf("purchased row changed on rollback: %#v -> %#v", purchBefore, purchAfter)
 	}
 }
