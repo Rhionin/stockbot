@@ -532,6 +532,9 @@ func countListedStores(t *testing.T, fx *twoHouseholds) int {
 	stampHousehold(t, req, fx.Alder)
 	rec := httptest.NewRecorder()
 	fx.Handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /api/stores status %d body %s", rec.Code, rec.Body.String())
+	}
 	var parsed struct {
 		Stores []struct{} `json:"stores"`
 	}
