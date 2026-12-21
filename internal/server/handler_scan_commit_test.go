@@ -174,19 +174,16 @@ func TestScanCommitStockIn(t *testing.T) {
 				path:           "/api/scans/scan-7/commit",
 				expectedStatus: http.StatusOK,
 			},
-			afterRequest: func(env testEnv) {
-				// Item ID reuse is internal state not exposed by any API endpoint.
-				var itemID string
-				if err := env.DB.QueryRowContext(context.Background(),
-					`SELECT id FROM items WHERE user_id = ? AND product_id = ?`,
-					"user-7", "prod-7",
-				).Scan(&itemID); err != nil {
-					env.T.Fatalf("get item id: %v", err)
-				}
-				if itemID != "item-existing" {
-					env.T.Errorf("expected existing item ID 'item-existing', got %q (commit must not create a duplicate)", itemID)
-				}
-			},
+			afterRequest: exchanges(httpExchange{
+				method:         "GET",
+				path:           "/api/inventory",
+				expectedStatus: http.StatusOK,
+				assertions: []assertion{
+					{path: "$[0].item.id", value: "item-existing"},
+					{path: "$[0].instanceCount", value: float64(1)},
+					{path: "$[1]", absent: true},
+				},
+			}),
 		},
 		{
 			name: "error when status is not pending",
@@ -916,6 +913,7 @@ func TestScanResolveFlaggedEntry(t *testing.T) {
 				expectedStatus: http.StatusOK,
 			},
 			afterRequest: func(env testEnv) {
+				// not exposed by any endpoint: barcode override rows
 				var productID string
 				household := primaryScope(env.T, env.DB).HouseholdID()
 				if err := env.DB.QueryRowContext(context.Background(),
