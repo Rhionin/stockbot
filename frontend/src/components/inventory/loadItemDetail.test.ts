@@ -11,7 +11,7 @@ vi.mock('../../api/client', () => ({
 describe('loadItemDetail', () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    vi.mocked(getItemHistory).mockResolvedValue({ kind: 'product', id: 'item', productId: 'product', shelved: false, name: 'Beans', onHand: 0, pace: historyPace(), moves: [] });
+    vi.mocked(getItemHistory).mockResolvedValue({ kind: 'product', id: 'item', productId: 'product', shelved: false, name: 'Beans', onHand: 0, pace: historyPace(), reason: { kind: 'rate', buy: 0, target: 0, need: 0, onHand: 0, months: 0, owed: 0 }, moves: [] });
     vi.mocked(getProduct).mockResolvedValue({ id: 'product', name: 'Beans', category: '', unitOfMeasure: 'can', createdAt: '', barcodes: [] });
     vi.mocked(listItemInstances).mockResolvedValue([]);
     vi.mocked(listGroups).mockResolvedValue([]);
@@ -28,7 +28,7 @@ describe('loadItemDetail', () => {
   });
 
   it('opens a wiped item without requesting a restock block', async () => {
-    vi.mocked(getItemHistory).mockResolvedValue({ kind: 'product', id: 'item', productId: 'product', shelved: true, name: 'Beans', onHand: 0, pace: historyPace(), moves: [] });
+    vi.mocked(getItemHistory).mockResolvedValue({ kind: 'product', id: 'item', productId: 'product', shelved: true, name: 'Beans', onHand: 0, pace: historyPace(), reason: { kind: 'rate', buy: 0, target: 0, need: 0, onHand: 0, months: 0, owed: 0 }, moves: [] });
     const result = await loadItemDetail('item');
     expect(result.product.name).toBe('Beans');
     expect(result.restock).toBeNull();

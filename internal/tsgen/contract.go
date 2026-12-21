@@ -109,6 +109,13 @@ func Contract() Config {
 			DeclOf[server.BackfillMoves]("BackfillPairMoves", "stockInMoveId is the stock-in (source backfill). stockOutMoveId is the stock-out (source scan). DELETE /api/moves/{id} accepts either id and removes the pair."),
 			DeclOf[server.BackfillResponse]("BackfillCommitResponse", "Every field is present on a successful backfill commit."),
 			DeclOf[server.InventoryStockOutResponse]("StockOutItemResult", ""),
+			DeclOf[server.ProductWriteBody]("ProductWriteInput", "Send only the fields the person changed: size, net size and pack count are left alone when absent, and null clears a net size or pack count."),
+			DeclOf[server.ProductWriteResponse]("ProductWriteResult", ""),
+			DeclOf[server.ProductDetailResponse]("ProductDetail", ""),
+			DeclOf[product.ShareOutcome]("ContributionReceipt", ""),
+			DeclOf[product.SearchHit]("ProductSearchHit", ""),
+			DeclOf[history.Move]("HistoryMove", ""),
+			DeclOf[history.View]("HistoryViewFields", "Every field of a history view. HistoryView in types.ts narrows kind, productId and shelved."),
 		},
 	}
 }

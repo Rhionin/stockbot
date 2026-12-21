@@ -95,7 +95,7 @@ function installFetch(items: InventoryItem[], options?: { restockMonths?: number
     }
     if (/^\/api\/items\/[^/]+\/history$/.test(url)) {
       const id = url.split('/')[3] ?? 'item';
-      return Promise.resolve(json({ kind: 'product', id, productId: `product-${id}`, shelved: false, name: 'Item', onHand: 0, pace: { known: false, daysLeftKnown: false, sparkline: [] }, moves: [] }));
+      return Promise.resolve(json({ kind: 'product', id, productId: `product-${id}`, shelved: false, name: 'Item', onHand: 0, pace: { known: false, daysLeftKnown: false, sparkline: [] }, reason: { kind: 'rate', buy: 0, target: 0, need: 0, onHand: 0, months: 3, owed: 0 }, moves: [] }));
     }
     if (url === '/api/restock' && items[0] && options?.restockMonths !== undefined) {
       return Promise.resolve(json(restockFor(items[0].item.id, items[0].item.product.name, options.restockMonths)));
@@ -231,7 +231,7 @@ describe('item detail sheet', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
       const url = String(input);
       if (url === '/api/inventory') return pending;
-      if (url === '/api/items/wiped/history') return Promise.resolve(json({ kind: 'product', id: 'wiped', productId: 'product-wiped', shelved: true, name: 'Wiped beans', onHand: 0, pace: { known: false, daysLeftKnown: false, sparkline: [] }, moves: [] }));
+      if (url === '/api/items/wiped/history') return Promise.resolve(json({ kind: 'product', id: 'wiped', productId: 'product-wiped', shelved: true, name: 'Wiped beans', onHand: 0, pace: { known: false, daysLeftKnown: false, sparkline: [] }, reason: { kind: 'rate', buy: 0, target: 0, need: 0, onHand: 0, months: 3, owed: 0 }, moves: [] }));
       if (url === '/api/products/product-wiped') return Promise.resolve(json(productBody('wiped', 'Wiped beans')));
       if (url === '/api/settings/supply') return Promise.resolve(json({ months: 3, opening: false }));
       return Promise.resolve(json([]));
@@ -531,7 +531,7 @@ describe('group members without an item row', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
       const url = String(input);
       if (url === '/api/inventory') return Promise.resolve(json([loose]));
-      if (/^\/api\/items\/[^/]+\/history$/.test(url)) return Promise.resolve(json({ kind: 'product', id: 'item-loose', productId: 'product-item-loose', shelved: false, name: 'Loose beans', onHand: 0, pace: { known: false, daysLeftKnown: false, sparkline: [] }, moves: [] }));
+      if (/^\/api\/items\/[^/]+\/history$/.test(url)) return Promise.resolve(json({ kind: 'product', id: 'item-loose', productId: 'product-item-loose', shelved: false, name: 'Loose beans', onHand: 0, pace: { known: false, daysLeftKnown: false, sparkline: [] }, reason: { kind: 'rate', buy: 0, target: 0, need: 0, onHand: 0, months: 3, owed: 0 }, moves: [] }));
       if (url === '/api/groups') {
         return Promise.resolve(json([syntheticGroup({
           id: 'group-1',

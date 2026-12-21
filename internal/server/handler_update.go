@@ -17,28 +17,28 @@ type updateProductPathParams struct {
 	ID string `json:"id"`
 }
 
-func (h *UpdateHandler) Handle(req Request[productWriteBody, updateProductPathParams]) (productWriteResponse, error) {
+func (h *UpdateHandler) Handle(req Request[ProductWriteBody, updateProductPathParams]) (ProductWriteResponse, error) {
 	if req.PathParams.ID == "" {
-		return productWriteResponse{}, BadRequest("product id is required")
+		return ProductWriteResponse{}, BadRequest("product id is required")
 	}
 	if req.Body.Name == "" {
-		return productWriteResponse{}, BadRequest("name is required")
+		return ProductWriteResponse{}, BadRequest("name is required")
 	}
 	if err := validateWriteContribution(req.Body); err != nil {
-		return productWriteResponse{}, err
+		return ProductWriteResponse{}, err
 	}
 
 	scope, err := requestScope(req.Context)
 	if err != nil {
-		return productWriteResponse{}, err
+		return ProductWriteResponse{}, err
 	}
 	existing, err := h.Catalog.ProductFor(req.Context, scope, req.PathParams.ID)
 	if err != nil {
-		return productWriteResponse{}, err
+		return ProductWriteResponse{}, err
 	}
 
 	if existing == nil {
-		return productWriteResponse{}, NotFound("product not found")
+		return ProductWriteResponse{}, NotFound("product not found")
 	}
 	prod := *existing
 	prod.ID = req.PathParams.ID
@@ -46,38 +46,38 @@ func (h *UpdateHandler) Handle(req Request[productWriteBody, updateProductPathPa
 	prod.Category = req.Body.Category
 	prod.UnitOfMeasure = req.Body.UnitOfMeasure
 	if err := applyWrittenSize(&prod, req.Body, false); err != nil {
-		return productWriteResponse{}, err
+		return ProductWriteResponse{}, err
 	}
 	if err := h.Catalog.UpdateDetails(req.Context, prod); err != nil {
-		return productWriteResponse{}, inputOrInternal(err)
+		return ProductWriteResponse{}, inputOrInternal(err)
 	}
 	// The same name leaves the public catalog name free for the next refresh.
 	// A different name stays on this household's override.
 	if strings.TrimSpace(existing.Name) != strings.TrimSpace(req.Body.Name) {
 		if err := h.Catalog.SaveDisplayName(req.Context, scope, prod.ID, req.Body.Name); err != nil {
-			return productWriteResponse{}, inputOrInternal(err)
+			return ProductWriteResponse{}, inputOrInternal(err)
 		}
 	}
 
 	stored, err := h.Catalog.ProductFor(req.Context, scope, prod.ID)
 	if err != nil {
-		return productWriteResponse{}, err
+		return ProductWriteResponse{}, err
 	}
 	if stored == nil {
-		return productWriteResponse{}, NotFound("product not found")
+		return ProductWriteResponse{}, NotFound("product not found")
 	}
 
 	// Provenance comes from the stored row so a product already loaded from
 	// upstream is not sent again.
 	outcome, err := recordWriteContribution(req.Context, scope, h.Catalog, h.Contributor, req.Body, *stored)
 	if err != nil {
-		return productWriteResponse{}, err
+		return ProductWriteResponse{}, err
 	}
 	considerGroupProduct(req.Context, scope, h.Groups, stored.ID)
-	return productWriteResponse{Product: *stored, Contribution: outcome}, nil
+	return ProductWriteResponse{Product: *stored, Contribution: outcome}, nil
 }
 
-func applyWrittenSize(prod *product.Product, body productWriteBody, creating bool) error {
+func applyWrittenSize(prod *product.Product, body ProductWriteBody, creating bool) error {
 	if err := prod.ApplyTypedSize(body.NetAmount, body.NetUnit, body.NetSizeSet, creating); err != nil {
 		return BadRequest(err.Error())
 	}
@@ -87,7 +87,7 @@ func applyWrittenSize(prod *product.Product, body productWriteBody, creating boo
 	return nil
 }
 
-func applySizeText(prod *product.Product, body productWriteBody) error {
+func applySizeText(prod *product.Product, body ProductWriteBody) error {
 	if !body.SizeSet {
 		return nil
 	}
