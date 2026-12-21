@@ -19,21 +19,39 @@ type accountHandler[TBody, TPathParams, TResp any] func(req Request[TBody, TPath
 // and any failure is the plain validation sentence. auth errors keep their
 // own status and code.
 func accountJSON[TBody, TPathParams, TResp any](s *accounts, fn accountHandler[TBody, TPathParams, TResp]) http.HandlerFunc {
-	mode := bodyAccounts
-	if _, none := any(*new(TBody)).(noBody); none {
-		mode = bodyIgnored
-	}
-	return accountRoute(s, fn, mode)
+	return guardedRoute(s, s.account, fn, accountsBodyMode[TBody]())
 }
 
 // accountJSONOptional is accountJSON for a body that may be left out.
 func accountJSONOptional[TBody, TPathParams, TResp any](s *accounts, fn accountHandler[TBody, TPathParams, TResp]) http.HandlerFunc {
-	return accountRoute(s, fn, bodyAccountsOptional)
+	return guardedRoute(s, s.account, fn, bodyAccountsOptional)
 }
 
-func accountRoute[TBody, TPathParams, TResp any](s *accounts, fn accountHandler[TBody, TPathParams, TResp], mode bodyMode) http.HandlerFunc {
+// deviceJSON is accountJSON for a route that needs a paired device.
+func deviceJSON[TBody, TPathParams, TResp any](s *accounts, fn accountHandler[TBody, TPathParams, TResp]) http.HandlerFunc {
+	return guardedRoute(s, s.devicePrincipal, fn, accountsBodyMode[TBody]())
+}
+
+// publicJSON is accountJSON for a route anyone may call. The handler gets an
+// empty principal.
+func publicJSON[TBody, TPathParams, TResp any](s *accounts, fn accountHandler[TBody, TPathParams, TResp]) http.HandlerFunc {
+	return guardedRoute(s, s.publicGuard, fn, accountsBodyMode[TBody]())
+}
+
+func accountsBodyMode[TBody any]() bodyMode {
+	if _, none := any(*new(TBody)).(noBody); none {
+		return bodyIgnored
+	}
+	return bodyAccounts
+}
+
+func (s *accounts) publicGuard(w http.ResponseWriter, r *http.Request) (auth.Principal, bool) {
+	return auth.Principal{}, !s.unavailable(w, r)
+}
+
+func guardedRoute[TBody, TPathParams, TResp any](s *accounts, guard func(http.ResponseWriter, *http.Request) (auth.Principal, bool), fn accountHandler[TBody, TPathParams, TResp], mode bodyMode) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		p, ok := s.account(w, r)
+		p, ok := guard(w, r)
 		if !ok {
 			return
 		}
@@ -42,4 +60,16 @@ func accountRoute[TBody, TPathParams, TResp any](s *accounts, fn accountHandler[
 			return resp, accountsHTTPError(err)
 		}, mode).ServeHTTP(w, r)
 	}
+}
+
+// respondFunc is a response that writes itself, for routes that set a cookie,
+// send a file or answer with a status the wrapper has no type for.
+type respondFunc func(w http.ResponseWriter, r *http.Request)
+
+func jsonStatus(status int, value any) respondFunc {
+	return func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, status, value) }
+}
+
+func attachment(contentType, filename string, body []byte) respondFunc {
+	return func(w http.ResponseWriter, _ *http.Request) { writeAttachment(w, contentType, filename, body) }
 }

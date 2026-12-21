@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"sync"
@@ -33,33 +34,49 @@ type exportJobs struct {
 	building map[string]int
 }
 
-func (s *accounts) serveCreateExport(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.ownerHousehold(w, r, "")
-	if !ok {
-		return
-	}
-	if !s.beginExport(w, r, p.HouseholdID) {
-		return
-	}
-	defer s.endExport(p.HouseholdID)
-	bundle, ok := s.buildExport(w, r, p.HouseholdID)
-	if !ok {
-		return
-	}
-	job := s.saveExport(p.HouseholdID, bundle)
-	writeJSON(w, http.StatusAccepted, struct {
-		JobID  string `json:"jobId"`
-		Status string `json:"status"`
-	}{JobID: job.id, Status: "ready"})
+func (s *accounts) registerExportRoutes(apiMux *http.ServeMux) {
+	apiMux.HandleFunc("POST /api/export", accountJSON(s, s.createExport))
+	apiMux.HandleFunc("GET /api/export/{id}", accountJSON(s, s.exportStatus))
+	apiMux.HandleFunc("GET /api/export/{id}/download", accountJSON(s, s.exportFile("application/zip", "stockbot-export.zip", func(b export.Bundle) []byte { return b.Zip })))
+	apiMux.HandleFunc("GET /api/export/{id}/stockbot-export.json", accountJSON(s, s.exportFile("application/json", "stockbot-export.json", func(b export.Bundle) []byte { return b.JSON })))
+	apiMux.HandleFunc("GET /api/export/{id}/items.csv", accountJSON(s, s.exportFile("text/csv; charset=utf-8", "items.csv", func(b export.Bundle) []byte { return b.ItemsCSV })))
+	apiMux.HandleFunc("GET /api/export/{id}/shopping-list.csv", accountJSON(s, s.exportFile("text/csv; charset=utf-8", "shopping-list.csv", func(b export.Bundle) []byte { return b.ShoppingCSV })))
+	// The contract names the export routes under /api/household/exports too;
+	// the app uses /api/export. Both reach the same handlers, so keep the pair
+	// in step until the contract drops one.
+	apiMux.HandleFunc("POST /api/household/exports", accountJSON(s, s.createExport))
+	apiMux.HandleFunc("GET /api/household/exports/{id}", accountJSON(s, s.exportStatus))
+	apiMux.HandleFunc("GET /api/household/exports/{id}/download", accountJSON(s, s.exportFile("application/zip", "stockbot-export.zip", func(b export.Bundle) []byte { return b.Zip })))
+	apiMux.HandleFunc("GET /api/households/{id}/export", accountJSON(s, s.householdExport))
 }
 
-func (s *accounts) serveExportStatus(w http.ResponseWriter, r *http.Request) {
-	job, ok := s.exportForOwner(w, r)
-	if !ok {
-		return
+func (s *accounts) createExport(req Request[noBody, noBody], p auth.Principal) (any, error) {
+	p, err := s.ownerHousehold(req.Context, p, "")
+	if err != nil {
+		return nil, err
+	}
+	if err := s.beginExport(p.HouseholdID); err != nil {
+		return nil, err
+	}
+	defer s.endExport(p.HouseholdID)
+	bundle, err := s.buildExport(req.Context, p.HouseholdID)
+	if err != nil {
+		return nil, err
+	}
+	job := s.saveExport(p.HouseholdID, bundle)
+	return jsonStatus(http.StatusAccepted, struct {
+		JobID  string `json:"jobId"`
+		Status string `json:"status"`
+	}{JobID: job.id, Status: "ready"}), nil
+}
+
+func (s *accounts) exportStatus(req Request[noBody, idPath], p auth.Principal) (any, error) {
+	job, err := s.exportForOwner(req.Context, p, req.PathParams.ID)
+	if err != nil {
+		return nil, err
 	}
 	expires := job.expires.UTC().Format(time.RFC3339)
-	writeJSON(w, http.StatusOK, struct {
+	return struct {
 		JobID     string `json:"jobId"`
 		Status    string `json:"status"`
 		JSONURL   string `json:"jsonUrl"`
@@ -70,115 +87,74 @@ func (s *accounts) serveExportStatus(w http.ResponseWriter, r *http.Request) {
 		JSONURL:   "/api/export/" + job.id + "/stockbot-export.json",
 		CSVURL:    "/api/export/" + job.id + "/items.csv",
 		ExpiresAt: expires,
-	})
+	}, nil
 }
 
-func (s *accounts) serveExportZip(w http.ResponseWriter, r *http.Request) {
-	job, ok := s.exportForOwner(w, r)
-	if !ok {
-		return
+// exportFile serves one file of a saved export as a download. Streaming a
+// file does not fit the JSON writer, so the route answers with an attachment.
+func (s *accounts) exportFile(contentType, filename string, pick func(export.Bundle) []byte) accountHandler[noBody, idPath, any] {
+	return func(req Request[noBody, idPath], p auth.Principal) (any, error) {
+		job, err := s.exportForOwner(req.Context, p, req.PathParams.ID)
+		if err != nil {
+			return nil, err
+		}
+		if err := s.auditExport(req.Context, job.householdID); err != nil {
+			return nil, err
+		}
+		return attachment(contentType, filename, pick(job.bundle)), nil
 	}
-	if !s.auditExport(w, r, job.householdID) {
-		return
-	}
-	writeAttachment(w, "application/zip", "stockbot-export.zip", job.bundle.Zip)
 }
 
-func (s *accounts) serveExportJSON(w http.ResponseWriter, r *http.Request) {
-	job, ok := s.exportForOwner(w, r)
-	if !ok {
-		return
+func (s *accounts) householdExport(req Request[noBody, idPath], p auth.Principal) (any, error) {
+	p, err := s.ownerHousehold(req.Context, p, req.PathParams.ID)
+	if err != nil {
+		return nil, err
 	}
-	if !s.auditExport(w, r, job.householdID) {
-		return
+	bundle, err := s.buildExport(req.Context, p.HouseholdID)
+	if err != nil {
+		return nil, err
 	}
-	writeAttachment(w, "application/json", "stockbot-export.json", job.bundle.JSON)
+	if err := s.auditExport(req.Context, p.HouseholdID); err != nil {
+		return nil, err
+	}
+	return attachment("application/zip", "stockbot-export.zip", bundle.Zip), nil
 }
 
-func (s *accounts) serveExportItems(w http.ResponseWriter, r *http.Request) {
-	job, ok := s.exportForOwner(w, r)
-	if !ok {
-		return
-	}
-	if !s.auditExport(w, r, job.householdID) {
-		return
-	}
-	writeAttachment(w, "text/csv; charset=utf-8", "items.csv", job.bundle.ItemsCSV)
-}
-
-func (s *accounts) serveExportShopping(w http.ResponseWriter, r *http.Request) {
-	job, ok := s.exportForOwner(w, r)
-	if !ok {
-		return
-	}
-	if !s.auditExport(w, r, job.householdID) {
-		return
-	}
-	writeAttachment(w, "text/csv; charset=utf-8", "shopping-list.csv", job.bundle.ShoppingCSV)
-}
-
-func (s *accounts) serveHouseholdExport(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.ownerHousehold(w, r, r.PathValue("id"))
-	if !ok {
-		return
-	}
-	bundle, ok := s.buildExport(w, r, p.HouseholdID)
-	if !ok {
-		return
-	}
-	if !s.auditExport(w, r, p.HouseholdID) {
-		return
-	}
-	writeAttachment(w, "application/zip", "stockbot-export.zip", bundle.Zip)
-}
-
-func (s *accounts) ownerHousehold(w http.ResponseWriter, r *http.Request, householdID string) (auth.Principal, bool) {
-	p, ok := s.account(w, r)
-	if !ok {
-		return auth.Principal{}, false
-	}
+func (s *accounts) ownerHousehold(ctx context.Context, p auth.Principal, householdID string) (auth.Principal, error) {
 	if householdID == "" {
 		householdID = p.HouseholdID
 	}
 	if householdID == "" {
-		writeAccounts(w, r, &auth.Error{Code: auth.CodeValidation, Message: auth.SentenceValidation, Field: householdHeader})
-		return auth.Principal{}, false
+		return auth.Principal{}, &auth.Error{Code: auth.CodeValidation, Message: auth.SentenceValidation, Field: householdHeader}
 	}
-	if err := s.svc.ExportAllowed(r.Context(), p.UserID, householdID); err != nil {
-		writeAccounts(w, r, err)
-		return auth.Principal{}, false
+	if err := s.svc.ExportAllowed(ctx, p.UserID, householdID); err != nil {
+		return auth.Principal{}, err
 	}
 	p.HouseholdID = householdID
 	p.Role = "owner"
-	return p, true
+	return p, nil
 }
 
-func (s *accounts) buildExport(w http.ResponseWriter, r *http.Request, householdID string) (export.Bundle, bool) {
-	bundle, err := export.Build(r.Context(), s.db(), householdID, s.svc.Now())
-	if err != nil {
-		if errors.Is(err, export.ErrNotFound) {
-			writeAccounts(w, r, &auth.Error{Code: auth.CodeNotFound, Message: auth.SentenceNotFound})
-			return export.Bundle{}, false
-		}
-		writeAccounts(w, r, err)
-		return export.Bundle{}, false
+func (s *accounts) buildExport(ctx context.Context, householdID string) (export.Bundle, error) {
+	bundle, err := export.Build(ctx, s.db(), householdID, s.svc.Now())
+	if errors.Is(err, export.ErrNotFound) {
+		return export.Bundle{}, &auth.Error{Code: auth.CodeNotFound, Message: auth.SentenceNotFound}
 	}
-	return bundle, true
+	return bundle, err
 }
 
-func (s *accounts) beginExport(w http.ResponseWriter, r *http.Request, householdID string) bool {
+func (s *accounts) beginExport(householdID string) error {
 	s.exports.mu.Lock()
 	defer s.exports.mu.Unlock()
 	s.sweepExportsLocked()
 	if s.exports.building[householdID] > 0 || s.exportCountLocked(householdID) >= maxHouseholdExports || s.exportCountLocked("") >= maxServerExports {
-		writeAccounts(w, r, auth.AsError(auth.ErrBusy))
-		return false
+		return auth.AsError(auth.ErrBusy)
 	}
 	if s.exports.building == nil {
 		s.exports.building = map[string]int{}
 	}
 	s.exports.building[householdID]++
-	return true
+	return nil
 }
 
 func (s *accounts) endExport(householdID string) {
@@ -211,34 +187,24 @@ func (s *accounts) sweepExportsLocked() {
 	}
 }
 
-func (s *accounts) auditExport(w http.ResponseWriter, r *http.Request, householdID string) bool {
-	p, ok := auth.PrincipalFrom(r.Context())
+func (s *accounts) auditExport(ctx context.Context, householdID string) error {
+	p, ok := auth.PrincipalFrom(ctx)
 	actor := ""
 	if ok {
 		actor = p.UserID
 	}
-	if err := s.svc.RecordExport(r.Context(), "account", actor, householdID); err != nil {
-		writeAccounts(w, r, err)
-		return false
-	}
-	return true
+	return s.svc.RecordExport(ctx, "account", actor, householdID)
 }
 
-func (s *accounts) exportForOwner(w http.ResponseWriter, r *http.Request) (*savedExport, bool) {
-	p, ok := s.account(w, r)
+func (s *accounts) exportForOwner(ctx context.Context, p auth.Principal, id string) (*savedExport, error) {
+	job, ok := s.lookupExport(id)
 	if !ok {
-		return nil, false
+		return nil, &auth.Error{Code: auth.CodeNotFound, Message: auth.SentenceNotFound}
 	}
-	job, ok := s.lookupExport(r.PathValue("id"))
-	if !ok {
-		writeAccounts(w, r, &auth.Error{Code: auth.CodeNotFound, Message: auth.SentenceNotFound})
-		return nil, false
+	if err := s.svc.ExportAllowed(ctx, p.UserID, job.householdID); err != nil {
+		return nil, err
 	}
-	if err := s.svc.ExportAllowed(r.Context(), p.UserID, job.householdID); err != nil {
-		writeAccounts(w, r, err)
-		return nil, false
-	}
-	return job, true
+	return job, nil
 }
 
 func (s *accounts) saveExport(householdID string, bundle export.Bundle) *savedExport {

@@ -171,6 +171,10 @@ func readStandardBody(w http.ResponseWriter, r *http.Request, body any) bool {
 }
 
 func writeResponse(w http.ResponseWriter, r *http.Request, resp any) {
+	if self, ok := resp.(respondFunc); ok {
+		self(w, r)
+		return
+	}
 	if redir, ok := resp.(SeeOther); ok {
 		http.Redirect(w, r, redir.Location, http.StatusSeeOther)
 		return
