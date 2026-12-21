@@ -457,7 +457,7 @@ These responses have no `code`.
 
 | Response | Reason |
 | --- | --- |
-| `POST /api/sentry-tunnel` (`internal/server/sentry_tunnel.go`) | Passthrough. The page does not branch on these bodies. A code would change a tunnel that forwards an upstream status. |
+| `POST /api/sentry-tunnel` (`internal/sentryproxy/sentry_tunnel.go`) | Passthrough. The page does not branch on these bodies. A code would change a tunnel that forwards an upstream status. |
 | `POST /api/deploy-hook` (`internal/deployhook/hook.go`) | Not called by the web or mobile app. The issue names this exemption. Bodies stay `method not allowed`, `deploy hook is not configured`, `request is too large`, `could not read the request`, `invalid signature`, and `could not start the update`. |
 | Web shell on a non-`/api` path (`internal/webui/webui.go:88`, `:133`, `:168`, `:186`) | Plain text the browser treats as a document or an asset: 405 `Method Not Allowed`, 500 with the generic sentence, and 404 `404 page not found`. |
 | `GET /brand/logo.png`, `GET /terms`, `GET /privacy` | The login page loads the logo as an image. These handlers return the file. A wrong method is the router's plain text on a non-`/api` path. A code would replace the image or the page. |

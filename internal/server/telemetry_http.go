@@ -1,7 +1,7 @@
 package server
 
 import (
-	"context"
+	"github.com/Rhionin/stockbot/internal/sentryproxy"
 	"net/http"
 	"strings"
 	"time"
@@ -38,12 +38,8 @@ func observeHTTP(reg *telemetry.Registry, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
 		// Middleware clones the request, so the mux's pattern comes back in
-		// the holder recordRoutePattern fills. withSentry may have set one up.
-		holder, ok := r.Context().Value(sentryPatternKey{}).(*sentryPatternHolder)
-		if !ok {
-			holder = &sentryPatternHolder{}
-			r = r.WithContext(context.WithValue(r.Context(), sentryPatternKey{}, holder))
-		}
+		// the holder sentryproxy.RecordRoutePattern fills. Middleware may have set one up.
+		r, holder := sentryproxy.PatternFrom(r)
 		rec := &recordingResponseWriter{ResponseWriter: w, status: http.StatusOK}
 		var firstByte time.Duration
 		rec.onHeader = func(status int, at time.Time) {
@@ -57,7 +53,7 @@ func observeHTTP(reg *telemetry.Registry, next http.Handler) http.Handler {
 			reg.ObserveStreamClose()
 			return
 		}
-		reg.ObserveHTTPFirstByte(routeKey(r, holder.get()), rec.status, time.Since(start), firstByte)
+		reg.ObserveHTTPFirstByte(routeKey(r, holder.Get()), rec.status, time.Since(start), firstByte)
 	})
 }
 

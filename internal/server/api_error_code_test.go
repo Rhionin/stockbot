@@ -1,6 +1,7 @@
 package server
 
 import (
+	"github.com/Rhionin/stockbot/internal/sentryproxy"
 	"go/ast"
 	"go/token"
 	"io"
@@ -59,7 +60,7 @@ func TestAPIJSONErrorsCarryACode(t *testing.T) {
 		if err != nil || !strings.HasPrefix(path, "/api") {
 			continue
 		}
-		if path == sentryTunnelPath {
+		if path == sentryproxy.TunnelPath {
 			continue
 		}
 		seenAPI++
@@ -99,7 +100,7 @@ func TestAPIJSONErrorsCarryACode(t *testing.T) {
 	readOnly := callAPI(syncHandler, http.MethodPost, "/api/products", `{"name":"Nope"}`, header("Authorization", "Bearer "+token))
 	assertCodedJSON(t, "POST /api/products with sync token", readOnly, codeSyncReadOnly)
 
-	sentry := callAPI(handler, http.MethodPost, sentryTunnelPath, "")
+	sentry := callAPI(handler, http.MethodPost, sentryproxy.TunnelPath, "")
 	if sentry.Code != http.StatusNotFound {
 		t.Fatalf("sentry = %d %s", sentry.Code, sentry.Body.String())
 	}
@@ -393,18 +394,13 @@ func TestCodelessWritersStayOnTheExemptionList(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if strings.Contains(string(text), `map[string]string{"error"`) && entry.Name() != "sentry_tunnel.go" {
+			if strings.Contains(string(text), `map[string]string{"error"`) {
 				t.Errorf("%s builds a JSON error map with no code", entry.Name())
 			}
 		}
 	}
-	if exemptCalls["sentry_tunnel.go"] == 0 {
-		t.Fatal("sentry tunnel no longer uses writeExemptError")
-	}
 	for name, n := range exemptCalls {
-		if name != "sentry_tunnel.go" {
-			t.Errorf("%s has %d writeExemptError calls; only the sentry tunnel may omit a code", name, n)
-		}
+		t.Errorf("%s has %d writeExemptError calls; only the sentry tunnel may omit a code", name, n)
 	}
 }
 

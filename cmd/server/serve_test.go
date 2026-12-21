@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"errors"
+	"github.com/Rhionin/stockbot/internal/sentryproxy"
 	"io"
 	"net"
 	"net/http"
@@ -46,7 +47,7 @@ func TestRunHTTPServerFlushesWhenStopped(t *testing.T) {
 	done := make(chan error, 1)
 	go func() {
 		done <- runHTTPServer(srv, serveErr, stop, func() {
-			server.FlushSentry()
+			sentryproxy.Flush()
 			close(flushed)
 		})
 	}()
@@ -93,7 +94,7 @@ func TestFlushSentryRunsAfterShutdownReturns(t *testing.T) {
 			default:
 				t.Errorf("FlushSentry ran before Shutdown returned")
 			}
-			server.FlushSentry()
+			sentryproxy.Flush()
 			close(flushed)
 		})
 	}()
@@ -147,7 +148,7 @@ func TestShutdownTimeoutClosesLingeringConnection(t *testing.T) {
 	done := make(chan error, 1)
 	go func() {
 		done <- runHTTPServer(srv, serveErr, stop, func() {
-			server.FlushSentry()
+			sentryproxy.Flush()
 			flushed = true
 		})
 	}()
@@ -211,7 +212,7 @@ func TestSSEClientDisconnectsOnShutdown(t *testing.T) {
 	close(stop)
 	done := make(chan error, 1)
 	go func() {
-		done <- runHTTPServer(srv, serveErr, stop, server.FlushSentry)
+		done <- runHTTPServer(srv, serveErr, stop, sentryproxy.Flush)
 	}()
 	select {
 	case err := <-done:
@@ -233,7 +234,7 @@ func TestRunHTTPServerFlushesOnListenError(t *testing.T) {
 	serveErr := make(chan error, 1)
 	serveErr <- errors.New("listen failed")
 	err := runHTTPServer(&http.Server{}, serveErr, make(chan struct{}), func() {
-		server.FlushSentry()
+		sentryproxy.Flush()
 		flushed = true
 	})
 	if err == nil {

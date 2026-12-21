@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"crypto/subtle"
+	"github.com/Rhionin/stockbot/internal/sentryproxy"
 	"net/http"
 	"strings"
 )
@@ -25,7 +26,7 @@ func syncGate(token string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// The browser tunnel is not a sync call. A sync token must not
 		// block it, and this exemption does not apply to any other path.
-		if r.URL.Path == sentryTunnelPath {
+		if r.URL.Path == sentryproxy.TunnelPath {
 			next.ServeHTTP(w, r)
 			return
 		}

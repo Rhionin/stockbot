@@ -1,6 +1,7 @@
 package server
 
 import (
+	"github.com/Rhionin/stockbot/internal/sentryproxy"
 	"net/http"
 	"strconv"
 	"strings"
@@ -30,5 +31,5 @@ func wantsServerTiming(path string) bool {
 	if !strings.HasPrefix(path, "/api/") {
 		return false
 	}
-	return path != "/api/events" && path != sentryTunnelPath
+	return path != "/api/events" && path != sentryproxy.TunnelPath
 }
