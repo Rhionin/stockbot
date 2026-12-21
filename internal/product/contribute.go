@@ -14,6 +14,8 @@ import (
 	"github.com/Rhionin/stockbot/internal/tenant"
 	"github.com/go-json-experiment/json"
 	"github.com/google/uuid"
+
+	"github.com/Rhionin/stockbot/internal/householdsettings"
 )
 
 const contributionSettingKey = "contribute_products"
@@ -178,11 +180,7 @@ func (r *Catalog) SetContributionEnabled(ctx context.Context, scope tenant.Scope
 	if enabled {
 		value = "true"
 	}
-	_, err := r.db.ExecContext(ctx, `
-		INSERT INTO household_settings (household_id, key, value) VALUES (?, ?, ?)
-		ON CONFLICT(household_id, key) DO UPDATE SET value = excluded.value`,
-		scope.HouseholdID(), contributionSettingKey, value)
-	if err != nil {
+	if err := householdsettings.Set(ctx, r.db, scope, contributionSettingKey, value); err != nil {
 		return fmt.Errorf("could not save contribution setting: %w", err)
 	}
 	return nil
