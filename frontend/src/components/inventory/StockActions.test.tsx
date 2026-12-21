@@ -1,17 +1,12 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ToastHost } from '@stockbot/ui/primitives';
+import { installFakeBackend } from '../../test/fakeBackend';
 import { StockActions } from './StockActions';
 
-const addItemInstance = vi.fn<(...args: unknown[]) => unknown>();
-const stockOutItem = vi.fn<(...args: unknown[]) => unknown>();
-const undoMove = vi.fn<(...args: unknown[]) => unknown>();
-
-vi.mock('../../api/client', () => ({
-  addItemInstance: (...args: unknown[]) => addItemInstance(...args),
-  stockOutItem: (...args: unknown[]) => stockOutItem(...args),
-  undoMove: (...args: unknown[]) => undoMove(...args),
-}));
+const backend = () => installFakeBackend().on('DELETE', /^\/api\/moves\//, {});
+const sent = (b: ReturnType<typeof installFakeBackend>, method: string, path: string) =>
+  b.requests.filter((r) => r.method === method && r.path === path);
 
 const mount = (onHand = 2) => {
   const onHandChange = vi.fn();
@@ -25,12 +20,8 @@ const mount = (onHand = 2) => {
 };
 
 describe('StockActions', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    undoMove.mockResolvedValue({});
-  });
-
   it('shows the on-hand count in its unit beside Stock in and Stock out, with no date field', () => {
+    backend();
     mount(2);
 
     expect(screen.getByText('2 cartons')).toBeInTheDocument();
@@ -41,6 +32,7 @@ describe('StockActions', () => {
   });
 
   it('disables Stock out and says why when nothing is on hand', () => {
+    backend();
     mount(0);
 
     const stockOut = screen.getByRole('button', { name: 'Stock out' });
@@ -50,6 +42,7 @@ describe('StockActions', () => {
   });
 
   it('shows the count with both actions off while details load, and sends nothing when pressed', () => {
+    const fake = backend();
     render(<StockActions itemId="item-1" productName="Milk" onHand={2} unit="carton" onHandChange={vi.fn()} disabled />);
 
     expect(screen.getByText('2 cartons')).toBeInTheDocument();
@@ -59,45 +52,44 @@ describe('StockActions', () => {
     expect(stockOut).toBeDisabled();
     fireEvent.click(stockIn);
     fireEvent.click(stockOut);
-    expect(addItemInstance).not.toHaveBeenCalled();
-    expect(stockOutItem).not.toHaveBeenCalled();
+    expect(fake.requests).toEqual([]);
   });
 
   it('stocks in one unit without a date and undoes it through its own move', async () => {
-    addItemInstance.mockResolvedValue({ id: 'inst-1', itemId: 'item-1', moveId: 'move-in-1' });
+    const fake = backend().on('POST', '/api/inventory/item-1/instances', { id: 'inst-1', itemId: 'item-1', moveId: 'move-in-1' });
     const { onHandChange } = mount(2);
 
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Stock in' })); });
-    expect(addItemInstance).toHaveBeenCalledWith('item-1');
     expect(onHandChange).toHaveBeenLastCalledWith(1);
     expect(await screen.findByText('Added 1 Milk.')).toBeInTheDocument();
+    expect(sent(fake, 'POST', '/api/inventory/item-1/instances')[0]?.body).toEqual({});
 
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Undo' })); });
-    expect(undoMove).toHaveBeenCalledWith('move-in-1');
     await waitFor(() => expect(onHandChange).toHaveBeenLastCalledWith(-1));
+    expect(sent(fake, 'DELETE', '/api/moves/move-in-1')).toHaveLength(1);
   });
 
   it('stocks out one unit and undoes that use', async () => {
-    stockOutItem.mockResolvedValue({ stockOutMoveId: 'move-out-1' });
+    const fake = backend().on('POST', '/api/inventory/item-1/stock-out', { stockOutMoveId: 'move-out-1' });
     const { onHandChange } = mount(2);
 
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Stock out' })); });
-    expect(stockOutItem).toHaveBeenCalledWith('item-1');
     expect(onHandChange).toHaveBeenLastCalledWith(-1);
     expect(await screen.findByText('Took out 1 Milk.')).toBeInTheDocument();
+    expect(sent(fake, 'POST', '/api/inventory/item-1/stock-out')).toHaveLength(1);
 
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Undo' })); });
-    expect(undoMove).toHaveBeenCalledWith('move-out-1');
     await waitFor(() => expect(onHandChange).toHaveBeenLastCalledWith(1));
+    expect(sent(fake, 'DELETE', '/api/moves/move-out-1')).toHaveLength(1);
   });
 
   it('offers no Undo when the server returns no move to undo', async () => {
-    addItemInstance.mockResolvedValue({ id: 'inst-1', itemId: 'item-1' });
+    const fake = backend().on('POST', '/api/inventory/item-1/instances', { id: 'inst-1', itemId: 'item-1' });
     mount(2);
 
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Stock in' })); });
     expect(await screen.findByText('Added 1 Milk.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
-    expect(undoMove).not.toHaveBeenCalled();
+    expect(fake.requests.filter((r) => r.method === 'DELETE')).toEqual([]);
   });
 });
