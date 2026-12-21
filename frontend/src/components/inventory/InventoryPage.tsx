@@ -630,10 +630,11 @@ const InventoryContent = () => {
         </Stack>
       )}
       {(loading && error === '' && !offlineLoad) || (filter !== 'categories' && rows.length > 0) ? (
-        <div className="shelf-list" aria-busy={loading} aria-label="Inventory">
+        <div className="shelf-list" role="region" aria-busy={loading} aria-label="Inventory">
           {loading && error === '' && !offlineLoad && (
             <div
               className="shelf-placeholder"
+              data-testid="shelf-placeholder"
               aria-hidden="true"
               style={placeholderHeight > 0 ? { height: `${placeholderHeight}px` } : undefined}
             />

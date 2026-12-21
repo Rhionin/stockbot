@@ -130,6 +130,7 @@ export function PairingDialog({
           </div>
           <div
             className="kit-print-root setup-kit-print-root"
+            data-testid="setup-kit-print-root"
             data-printing={printing ? 'true' : 'false'}
             hidden={!printing}
           >
