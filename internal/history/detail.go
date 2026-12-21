@@ -12,7 +12,7 @@ import (
 
 // View is the history screen for one product or one group.
 type View struct {
-	Kind      string `json:"kind"`
+	Kind      string `json:"kind" tstype:"'product' | 'group'"`
 	ID        string `json:"id"`
 	ProductID string `json:"productId,omitempty"`
 	Name      string `json:"name"`
@@ -28,10 +28,10 @@ type View struct {
 // Move is one stock in or stock out on the trail.
 type Move struct {
 	ID          string `json:"id"`
-	Direction   string `json:"direction"`
+	Direction   string `json:"direction" tstype:"'in' | 'out'"`
 	Quantity    int    `json:"quantity"`
 	At          string `json:"at"`
-	Source      string `json:"source"`
+	Source      string `json:"source" tstype:"'scan' | 'manual' | 'backfill'"`
 	ProductID   string `json:"productId"`
 	ProductName string `json:"productName"`
 	ItemID      string `json:"itemId"`

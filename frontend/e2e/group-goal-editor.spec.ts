@@ -45,8 +45,8 @@ async function capture(page: import('@playwright/test').Page, name: string, widt
     window.localStorage.setItem('stockbot-color-scheme', value);
     document.documentElement.setAttribute('data-color-scheme', value);
   }, scheme);
-  await expect(page.locator('.group-goal-read')).toBeVisible();
-  expect(await page.locator('.group-goal-read').evaluate((el) => {
+  await expect(page.getByTestId('group-goal-read')).toBeVisible();
+  expect(await page.getByTestId('group-goal-read').evaluate((el) => {
     const bounds = el.getBoundingClientRect();
     return [...el.querySelectorAll('.seesaw-pill')].every((pill) => {
       const box = pill.getBoundingClientRect();
@@ -77,7 +77,7 @@ test.describe('group goal editor (mocked API)', () => {
     });
 
     await page.goto('/groups/g-juice-mock');
-    await expect(page.locator('.keep-on-hand-block .seesaw-caption')).toBeVisible();
+    await expect(page.getByText('KEEP ON HAND', { exact: true }).first()).toBeVisible();
     await page.getByRole('button', { name: '3 mo default' }).click();
     await page.getByRole('radio', { name: /Number of items/ }).click();
     await page.getByRole('textbox', { name: 'Items' }).fill('2');

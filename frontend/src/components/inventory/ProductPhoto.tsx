@@ -49,7 +49,7 @@ export function ProductPhoto({
   const photoClass = ['shelf-photo', stacked ? 'is-stack' : '', detail ? 'is-detail' : ''].filter(Boolean).join(' ');
 
   return (
-    <span className={photoClass}>
+    <span className={photoClass} data-testid="shelf-photo">
       {show ? (
         <>
           {showSkeleton && !loaded && (
@@ -67,11 +67,11 @@ export function ProductPhoto({
           />
         </>
       ) : decorative ? (
-        <span className="shelf-photo-fallback" aria-hidden="true">
+        <span className="shelf-photo-fallback" data-testid="shelf-photo-fallback" aria-hidden="true">
           {fallbackContent}
         </span>
       ) : (
-        <span className="shelf-photo-fallback" role="img" aria-label={`No photo of ${name}`}>
+        <span className="shelf-photo-fallback" data-testid="shelf-photo-fallback" role="img" aria-label={`No photo of ${name}`}>
           {fallbackContent}
           {detail && <span className="shelf-photo-caption">No photo</span>}
         </span>

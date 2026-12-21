@@ -191,7 +191,7 @@ test.beforeAll(async ({ request }) => {
 })
 
 async function assertShoppingToolbarStacked(page: Page, viewportWidth: number) {
-  const toolbar = page.locator('.shopping-toolbar')
+  const toolbar = page.getByTestId('shopping-toolbar')
   await expect(toolbar).toBeVisible()
   const send = page.getByRole('button', { name: /Send to/ })
   const refresh = page.getByRole('button', { name: 'Update the list' })

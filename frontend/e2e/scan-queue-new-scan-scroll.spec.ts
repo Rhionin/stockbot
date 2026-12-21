@@ -33,7 +33,7 @@ const markerTopInQueue = async (page: Page, marker: Locator) =>
   }, { markerAria: (await marker.getAttribute('aria-label')) ?? '' })
 
 const parkMidViewport = async (page: Page, markerBarcode: string) => {
-  const queue = page.locator('.scan-page-queue')
+  const queue = page.getByLabel('Scan queue entries', { exact: true })
   const max = await queue.evaluate((element) => element.scrollHeight - element.clientHeight)
   expect(max).toBeGreaterThan(120)
   const marker = page.getByRole('article', { name: `Scan ${markerBarcode}`, exact: true })
@@ -86,7 +86,7 @@ for (const viewport of viewports) {
         await scanBarcode(page, item.barcode)
       }
 
-      const queue = page.locator('.scan-page-queue')
+      const queue = page.getByLabel('Scan queue entries', { exact: true })
       await expect.poll(() => queue.evaluate((element) => element.scrollHeight > element.clientHeight + 1)).toBe(true)
 
       const markerCard = await parkMidViewport(page, marker.barcode)
@@ -94,7 +94,7 @@ for (const viewport of viewports) {
 
       await scanBarcode(page, incoming.barcode)
       await expect(page.getByRole('article', { name: `Scan ${incoming.barcode}`, exact: true })).toBeVisible()
-      await expect(page.locator('.scan-page-queue article').first()).toHaveAttribute(
+      await expect(page.getByLabel('Scan queue entries', { exact: true }).locator('article').first()).toHaveAttribute(
         'aria-label',
         `Scan ${incoming.barcode}`,
       )

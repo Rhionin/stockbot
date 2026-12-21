@@ -40,7 +40,7 @@ test('step 7 connect shows connect-failed on authorize errors', async ({ page })
     body: JSON.stringify({ code: 'validation', error: 'bad' }),
   }))
   await page.goto('/household')
-  const connectButton = page.locator('.store-app-section').getByRole('button', { name: krogerAppCopy.rowConnect, exact: true })
+  const connectButton = page.getByRole('region', { name: krogerAppCopy.rowTitle }).getByRole('button', { name: krogerAppCopy.rowConnect, exact: true })
   await expect(connectButton).toBeVisible()
   await connectButton.click()
   await expect(page.getByRole('alert')).toContainText("Couldn't connect your Test Kroger account")

@@ -84,7 +84,7 @@ function SignedInApp() {
       <ScanAlertHost />
       <div className="app-shell" data-ui="app-shell">
           <header className="app-shell-header" data-ui="app-shell-header">
-            <div className="app-header">
+            <div className="app-header" data-testid="app-header">
               <div className="app-header-brand">
                 <Title order={3} size="h4" webHook="app-header-wordmark"><img className="app-header-mark" src="/mark.svg" alt="" width={28} height={28} />{"Stockbot"}</Title>
               </div>

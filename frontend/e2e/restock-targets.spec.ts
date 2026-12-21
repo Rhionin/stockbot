@@ -256,7 +256,7 @@ test('phone width keeps the default pill and the not-restocked filter inside', a
 
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto(`/groups/${body.id}`)
-  const pill = page.locator('.seesaw-pill', { has: page.locator('.seesaw-default') })
+  const pill = page.getByRole('button', { name: /3 mo default/ })
   await expect(pill).toBeVisible()
   await expect(pill).toContainText('3 mo')
   const pillBox = await pill.boundingBox()

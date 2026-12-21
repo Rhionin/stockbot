@@ -19,6 +19,7 @@ const historyOf = (itemId: string, name: string, quantity: number): HistoryView 
   pace: {
     known: false, usesSoFar: 1, usesNeeded: 3, trackingSince: '2026-08-01T00:00:00Z', sparkline: [],
   } as unknown as HistoryView['pace'],
+  reason: { kind: 'rate', buy: 0, target: 0, need: 0, onHand: 0, months: 0, owed: 0 },
   moves: [move(`move-${itemId}`, itemId, quantity)],
 });
 

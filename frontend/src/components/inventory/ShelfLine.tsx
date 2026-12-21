@@ -6,7 +6,7 @@ import type { RowNote } from './shelf';
  */
 export function ShelfNote({ note }: { note: RowNote }) {
   return (
-    <p className={note.warn ? 'shelf-note is-warn' : 'shelf-note'} title={note.text === '' ? undefined : note.text}>
+    <p className={note.warn ? 'shelf-note is-warn' : 'shelf-note'} data-testid="shelf-note" title={note.text === '' ? undefined : note.text}>
       {note.text}
     </p>
   );
@@ -14,7 +14,7 @@ export function ShelfNote({ note }: { note: RowNote }) {
 
 export function ShelfQuantity({ value, caption }: { value: string; caption?: string }) {
   return (
-    <p className="shelf-qty">
+    <p className="shelf-qty" data-testid="shelf-qty">
       <span>{value}</span>
       {caption && <small>{caption}</small>}
     </p>

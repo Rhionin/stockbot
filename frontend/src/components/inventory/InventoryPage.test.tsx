@@ -99,7 +99,7 @@ const restockSnapshot = (items: RestockItem[]) => ({
 // Answers the reads an open item pane makes, so a test can drive pane actions.
 const paneResponse = (url: string, items: InventoryItem[]): Response | null => {
   const history = url.match(/^\/api\/items\/([^/]+)\/history$/);
-  if (history) return jsonResponse({ kind: 'product', id: history[1], productId: `product-${history[1]}`, shelved: false, name: '', onHand: 1, pace: { known: false, daysLeftKnown: false, sparkline: [] }, moves: [] });
+  if (history) return jsonResponse({ kind: 'product', id: history[1], productId: `product-${history[1]}`, shelved: false, name: '', onHand: 1, pace: { known: false, daysLeftKnown: false, sparkline: [] }, reason: { kind: 'rate', buy: 0, target: 0, need: 0, onHand: 0, months: 3, owed: 0 }, moves: [] });
   if (/^\/api\/inventory\/[^/]+\/instances$/.test(url)) return jsonResponse([]);
   const product = items.find((entry) => url === `/api/products/${entry.item.productId}`);
   if (product) return jsonResponse({ ...product.item.product, createdAt: '2026-01-01T00:00:00Z', barcodes: [] });
@@ -182,7 +182,7 @@ describe('InventoryPage', () => {
     const fetchMock = vi.fn((input: RequestInfo | URL) => {
       const url = String(input);
       const history = url.match(/^\/api\/items\/([^/]+)\/history$/);
-      if (history) return Promise.resolve(jsonResponse({ kind: 'product', id: history[1], productId: `product-${history[1]}`, shelved: false, name: '', onHand: 1, pace: { known: false, daysLeftKnown: false, sparkline: [] }, moves: [] }));
+      if (history) return Promise.resolve(jsonResponse({ kind: 'product', id: history[1], productId: `product-${history[1]}`, shelved: false, name: '', onHand: 1, pace: { known: false, daysLeftKnown: false, sparkline: [] }, reason: { kind: 'rate', buy: 0, target: 0, need: 0, onHand: 0, months: 3, owed: 0 }, moves: [] }));
       if (url === '/api/groups') return Promise.resolve(jsonResponse([]));
       if (url === '/api/restock') return Promise.resolve(jsonResponse(restockSnapshot([])));
       if (url === '/api/inventory') {
@@ -304,7 +304,7 @@ describe('InventoryPage', () => {
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       const history = url.match(/^\/api\/items\/([^/]+)\/history$/);
-      if (history) return Promise.resolve(jsonResponse({ kind: 'product', id: history[1], productId: `product-${history[1]}`, shelved: false, name: '', onHand: onHand, pace: { known: false, daysLeftKnown: false, sparkline: [] }, moves: [] }));
+      if (history) return Promise.resolve(jsonResponse({ kind: 'product', id: history[1], productId: `product-${history[1]}`, shelved: false, name: '', onHand: onHand, pace: { known: false, daysLeftKnown: false, sparkline: [] }, reason: { kind: 'rate', buy: 0, target: 0, need: 0, onHand: 0, months: 3, owed: 0 }, moves: [] }));
       if (url === '/api/groups') return Promise.resolve(jsonResponse([]));
       if (url === '/api/restock') return Promise.resolve(jsonResponse(restockSnapshot([])));
       const method = init?.method ?? 'GET';
@@ -393,7 +393,7 @@ describe('InventoryPage', () => {
     const fetchMock = vi.fn((input: RequestInfo | URL) => {
       const url = String(input);
       const history = url.match(/^\/api\/items\/([^/]+)\/history$/);
-      if (history) return Promise.resolve(jsonResponse({ kind: 'product', id: history[1], productId: `product-${history[1]}`, shelved: false, name: '', onHand: 1, pace: { known: false, daysLeftKnown: false, sparkline: [] }, moves: [] }));
+      if (history) return Promise.resolve(jsonResponse({ kind: 'product', id: history[1], productId: `product-${history[1]}`, shelved: false, name: '', onHand: 1, pace: { known: false, daysLeftKnown: false, sparkline: [] }, reason: { kind: 'rate', buy: 0, target: 0, need: 0, onHand: 0, months: 3, owed: 0 }, moves: [] }));
       if (url === '/api/groups') return Promise.resolve(jsonResponse([]));
       if (url === '/api/restock') return Promise.resolve(jsonResponse(restockSnapshot([])));
       if (url === '/api/inventory') {
@@ -700,7 +700,7 @@ describe('InventoryPage', () => {
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       const history = url.match(/^\/api\/items\/([^/]+)\/history$/);
-      if (history) return Promise.resolve(jsonResponse({ kind: 'product', id: history[1], productId: `product-${history[1]}`, shelved: false, name: '', onHand: 1, pace: { known: false, daysLeftKnown: false, sparkline: [] }, moves: [] }));
+      if (history) return Promise.resolve(jsonResponse({ kind: 'product', id: history[1], productId: `product-${history[1]}`, shelved: false, name: '', onHand: 1, pace: { known: false, daysLeftKnown: false, sparkline: [] }, reason: { kind: 'rate', buy: 0, target: 0, need: 0, onHand: 0, months: 3, owed: 0 }, moves: [] }));
       const method = init?.method ?? 'GET';
       if (url === '/api/settings/supply') {
         return Promise.resolve(jsonResponse({ months: 3, opening: false, wipePhrase: 'WIPE INVENTORY' }));

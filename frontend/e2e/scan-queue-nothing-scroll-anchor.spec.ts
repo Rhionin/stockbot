@@ -35,7 +35,7 @@ const itemsFor = (width: number, repeat: number) => Array.from({ length: 12 }, (
 }))
 
 const parkFirstFullyVisibleWithBelow = async (page: Page, barcode: string) => {
-  const queue = page.locator('.scan-page-queue')
+  const queue = page.getByLabel('Scan queue entries', { exact: true })
   const card = page.getByRole('article', { name: new RegExp(`^Scan ${barcode}(,|$)`) })
   const max = await queue.evaluate((element) => element.scrollHeight - element.clientHeight)
   expect(max).toBeGreaterThan(100)
@@ -167,7 +167,7 @@ for (const viewport of viewports) {
         })
       })
 
-      const queue = page.locator('.scan-page-queue')
+      const queue = page.getByLabel('Scan queue entries', { exact: true })
       await expect.poll(() => queue.evaluate((element) => element.scrollHeight > element.clientHeight + 1)).toBe(true)
 
       const failureCard = await parkFirstFullyVisibleWithBelow(page, failureBarcode)

@@ -16,12 +16,12 @@ export function PaceWhy({
   caret: number;
   onHistory: () => void;
 }) {
-  const months = view.reason?.months ?? 3;
+  const months = view.reason.months;
   const why = paceWhy(view.pace, months);
-  const target = view.reason?.target ?? 0;
-  const need = view.reason?.need;
-  const exact = need === undefined ? null : formatPaceNumber(need);
-  const rounded = why.sum !== null && exact !== null && target > 0 && exact !== String(target) ? exact : null;
+  const target = view.reason.target;
+  const need = view.reason.need;
+  const exact = formatPaceNumber(need);
+  const rounded = why.sum !== null && target > 0 && exact !== String(target) ? exact : null;
   return (
     <div id={id} className="pace-why" role="region" aria-label={why.title} style={{ '--pace-why-caret': `${caret}px` } as React.CSSProperties}>
       <h4 className="pace-why-title">{why.title}</h4>
