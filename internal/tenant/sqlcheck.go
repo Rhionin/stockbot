@@ -359,12 +359,14 @@ var TableOwners = map[string]string{
 	"provider_connections":     "internal/cart/connection",
 	"store_availability":       "internal/store",
 	"store_checks":             "internal/store",
+	"household_settings":       "internal/householdsettings",
 }
 
 // ownerExceptions are files that write an owned table outside its owner.
-// Both are one-time startup fixups waiting to be retired (backlog item
+// All are one-time startup fixups waiting to be retired (backlog item
 // retire-startup-fixups); remove these entries with them.
 var ownerExceptions = map[string]bool{
+	"internal/app/replan_032.go":                       true,
 	"internal/app/kroger_cutover.go":                   true,
 	"internal/app/kroger_legacy_connection_cleanup.go": true,
 }

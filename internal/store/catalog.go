@@ -10,6 +10,8 @@ import (
 	"github.com/Rhionin/stockbot/internal/changes"
 	"github.com/Rhionin/stockbot/internal/tenant"
 	"github.com/google/uuid"
+
+	"github.com/Rhionin/stockbot/internal/householdsettings"
 )
 
 // Catalog stores household grocery stores.
@@ -327,9 +329,7 @@ func (c *Catalog) SetDefault(ctx context.Context, scope tenant.Scope, storeID *s
 	}
 	defer tx.Rollback()
 	if storeID == nil || strings.TrimSpace(*storeID) == "" {
-		if _, err := tx.ExecContext(ctx, `
-			DELETE FROM household_settings WHERE household_id = ? AND key = ?`,
-			scope.HouseholdID(), settingDefaultStoreID); err != nil {
+		if err := householdsettings.Delete(ctx, tx, scope, settingDefaultStoreID); err != nil {
 			return StoresResponse{}, fmt.Errorf("could not set the default store: %w", err)
 		}
 	} else {
@@ -342,10 +342,7 @@ func (c *Catalog) SetDefault(ctx context.Context, scope tenant.Scope, storeID *s
 			}
 			return StoresResponse{}, fmt.Errorf("could not set the default store: %w", err)
 		}
-		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO household_settings (household_id, key, value) VALUES (?, ?, ?)
-			ON CONFLICT(household_id, key) DO UPDATE SET value = excluded.value`,
-			scope.HouseholdID(), settingDefaultStoreID, id); err != nil {
+		if err := householdsettings.Set(ctx, tx, scope, settingDefaultStoreID, id); err != nil {
 			return StoresResponse{}, fmt.Errorf("could not set the default store: %w", err)
 		}
 	}
@@ -415,10 +412,7 @@ func (c *Catalog) deleteStoreTx(ctx context.Context, tx *sql.Tx, scope tenant.Sc
 		scope.HouseholdID(), id); err != nil {
 		return fmt.Errorf("could not remove the store: %w", err)
 	}
-	if _, err := tx.ExecContext(ctx, `
-		DELETE FROM household_settings
-		WHERE household_id = ? AND key = ? AND value = ?`,
-		scope.HouseholdID(), settingDefaultStoreID, id); err != nil {
+	if err := householdsettings.DeleteIfValue(ctx, tx, scope, settingDefaultStoreID, id); err != nil {
 		return fmt.Errorf("could not remove the store: %w", err)
 	}
 	res, err := tx.ExecContext(ctx, `

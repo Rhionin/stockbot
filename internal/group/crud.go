@@ -9,6 +9,8 @@ import (
 
 	"github.com/Rhionin/stockbot/internal/tenant"
 	"github.com/google/uuid"
+
+	"github.com/Rhionin/stockbot/internal/householdsettings"
 )
 
 // List returns every group, with members. It reads the groups and all their
@@ -440,10 +442,7 @@ func (g *Groups) SetDefaultRule(ctx context.Context, scope tenant.Scope, rule st
 		return fmt.Errorf("could not save the default rule: %w", err)
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO household_settings (household_id, key, value) VALUES (?, ?, ?)
-		ON CONFLICT(household_id, key) DO UPDATE SET value = excluded.value`,
-		scope.HouseholdID(), settingRule, rule); err != nil {
+	if err := householdsettings.Set(ctx, tx, scope, settingRule, rule); err != nil {
 		return fmt.Errorf("could not save the default rule: %w", err)
 	}
 	if err := g.commitStock(ctx, tx, scope.HouseholdID()); err != nil {

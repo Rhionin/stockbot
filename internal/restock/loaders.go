@@ -8,6 +8,8 @@ import (
 
 	"github.com/Rhionin/stockbot/internal/product"
 	"github.com/Rhionin/stockbot/internal/tenant"
+
+	"github.com/Rhionin/stockbot/internal/householdsettings"
 )
 
 type tagPair struct {
@@ -297,11 +299,7 @@ func putSetting(ctx context.Context, scope tenant.Scope, q Queryer, key, value s
 	if err := scope.Require(); err != nil {
 		return err
 	}
-	_, err := q.ExecContext(ctx, `
-		INSERT INTO household_settings (household_id, key, value) VALUES (?, ?, ?)
-		ON CONFLICT (household_id, key) DO UPDATE SET value = excluded.value`,
-		scope.HouseholdID(), key, value)
-	if err != nil {
+	if err := householdsettings.Set(ctx, q, scope, key, value); err != nil {
 		return fmt.Errorf("could not save the household default: %w", err)
 	}
 	return nil

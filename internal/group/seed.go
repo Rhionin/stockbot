@@ -10,6 +10,8 @@ import (
 	"github.com/Rhionin/stockbot/internal/product"
 	"github.com/Rhionin/stockbot/internal/tenant"
 	"github.com/google/uuid"
+
+	"github.com/Rhionin/stockbot/internal/householdsettings"
 )
 
 const seededSetting = "group_suggestions_seeded_v1"
@@ -61,9 +63,7 @@ func (g *Groups) Seed(ctx context.Context, scope tenant.Scope) error {
 	if _, err := seedSuggestions(ctx, scope, tx); err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO household_settings (household_id, key, value) VALUES (?, ?, '1')`,
-		scope.HouseholdID(), seededSetting); err != nil {
+	if err := householdsettings.Insert(ctx, tx, scope, seededSetting, "1"); err != nil {
 		return fmt.Errorf("could not prepare group suggestions: %w", err)
 	}
 	if err := tx.Commit(); err != nil {

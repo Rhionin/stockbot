@@ -330,3 +330,27 @@ func TestTableOwnershipAllowsOwnerReadsAndExceptions(t *testing.T) {
 		t.Fatalf("problems = %v", problems)
 	}
 }
+
+func TestTableOwnershipHouseholdSettings(t *testing.T) {
+	root := t.TempDir()
+	writeFixture(t, root, "internal/rogue/write.go", "package p\nconst q = `INSERT INTO household_settings (household_id, key, value) VALUES (?, ?, ?)`\n")
+	writeFixture(t, root, "internal/rogue/delete.go", "package p\nconst q = `DELETE FROM household_settings WHERE household_id = ? AND key = ?`\n")
+	writeFixture(t, root, "internal/rogue/read.go", "package p\nconst q = `SELECT value FROM household_settings WHERE household_id = ? AND key = ?`\n")
+	writeFixture(t, root, "internal/householdsettings/own.go", "package p\nconst q = `DELETE FROM household_settings WHERE household_id = ? AND key = ?`\n")
+	writeFixture(t, root, "internal/app/replan_032.go", "package p\nconst q = `INSERT INTO household_settings (household_id, key, value) VALUES (?, ?, ?)`\n")
+	problems, err := ScanRepo(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(problems) != 2 {
+		t.Fatalf("problems = %v", problems)
+	}
+	for _, p := range problems {
+		if !strings.Contains(p, "internal/rogue/write.go") && !strings.Contains(p, "internal/rogue/delete.go") {
+			t.Fatalf("unexpected problem %q", p)
+		}
+		if !strings.Contains(p, "internal/householdsettings") {
+			t.Fatalf("problem does not name the owner: %q", p)
+		}
+	}
+}

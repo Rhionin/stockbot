@@ -11,6 +11,8 @@ import (
 
 	"github.com/Rhionin/stockbot/internal/tenant"
 	"github.com/google/uuid"
+
+	"github.com/Rhionin/stockbot/internal/householdsettings"
 )
 
 // DisplayNameSQL is the name one household sees for a product alias.
@@ -80,13 +82,7 @@ func (r *Catalog) SaveBrand(ctx context.Context, scope tenant.Scope, productID, 
 		return fmt.Errorf("a product id is required")
 	}
 	brand = strings.TrimSpace(brand)
-	_, err := r.db.ExecContext(ctx, `
-		INSERT INTO household_settings (household_id, key, value)
-		VALUES (?, ?, ?)
-		ON CONFLICT (household_id, key) DO UPDATE SET value = excluded.value`,
-		scope.HouseholdID(), productBrandSettingKey(productID), brand,
-	)
-	if err != nil {
+	if err := householdsettings.Set(ctx, r.db, scope, productBrandSettingKey(productID), brand); err != nil {
 		return fmt.Errorf("could not save the product brand: %w", err)
 	}
 	return nil

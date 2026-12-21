@@ -14,6 +14,8 @@ import (
 	"github.com/Rhionin/stockbot/internal/restock"
 	"github.com/Rhionin/stockbot/internal/shopping"
 	"github.com/Rhionin/stockbot/internal/tenant"
+
+	"github.com/Rhionin/stockbot/internal/householdsettings"
 )
 
 const (
@@ -117,14 +119,7 @@ func completeOpening(ctx context.Context, scope tenant.Scope, db *sql.DB, now ti
 		return Phase{}, fmt.Errorf("could not save the supply start date: %w", err)
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO household_settings (household_id, key, value)
-		SELECT ?, ?, ?
-		WHERE NOT EXISTS (
-			SELECT 1 FROM household_settings WHERE household_id = ? AND key = ?
-		)`,
-		household, keyStarted, stamp, household, keyStarted,
-	); err != nil {
+	if err := householdsettings.InsertIfAbsent(ctx, tx, scope, keyStarted, stamp); err != nil {
 		return Phase{}, fmt.Errorf("could not save the supply start date: %w", err)
 	}
 	if err := changes.Bump(ctx, tx, household, changes.ScopeStock); err != nil {
@@ -150,11 +145,7 @@ func writeMonths(ctx context.Context, scope tenant.Scope, db *sql.DB, months Mon
 		{keyTargetKind, string(restock.KindMonths)},
 		{keyTargetValue, strconv.Itoa(int(months))},
 	} {
-		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO household_settings (household_id, key, value) VALUES (?, ?, ?)
-			ON CONFLICT(household_id, key) DO UPDATE SET value = excluded.value`,
-			household, setting.key, setting.value,
-		); err != nil {
+		if err := householdsettings.Set(ctx, tx, scope, setting.key, setting.value); err != nil {
 			return fmt.Errorf("could not save the supply length: %w", err)
 		}
 	}
@@ -276,7 +267,7 @@ func wipeHousehold(ctx context.Context, scope tenant.Scope, db *sql.DB) error {
 			return fmt.Errorf("could not wipe inventory: %w", err)
 		}
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM household_settings WHERE household_id = ? AND key = ?`, household, keyStarted); err != nil {
+	if err := householdsettings.Delete(ctx, tx, scope, keyStarted); err != nil {
 		return fmt.Errorf("could not wipe inventory: %w", err)
 	}
 	if err := changes.Bump(ctx, tx, household, changes.ScopeStock, changes.ScopeList); err != nil {
