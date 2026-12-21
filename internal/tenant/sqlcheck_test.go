@@ -290,3 +290,43 @@ func moduleRoot(t *testing.T) string {
 		dir = parent
 	}
 }
+
+func writeFixture(t *testing.T, root, rel, body string) {
+	t.Helper()
+	path := filepath.Join(root, rel)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+const ownedWriteSQL = "package p\nconst q = `UPDATE provider_connections SET state = 'x' WHERE household_id = ?`\n"
+
+func TestTableOwnershipRejectsWriteOutsideOwner(t *testing.T) {
+	root := t.TempDir()
+	writeFixture(t, root, "internal/server/rogue.go", ownedWriteSQL)
+	problems, err := ScanRepo(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(problems) != 1 || !strings.Contains(problems[0], "provider_connections") || !strings.Contains(problems[0], "internal/cart/connection") {
+		t.Fatalf("problems = %v", problems)
+	}
+}
+
+func TestTableOwnershipAllowsOwnerReadsAndExceptions(t *testing.T) {
+	root := t.TempDir()
+	writeFixture(t, root, "internal/cart/connection/own.go", ownedWriteSQL)
+	writeFixture(t, root, "internal/server/read.go", "package p\nconst q = `SELECT state FROM provider_connections WHERE household_id = ?`\n")
+	writeFixture(t, root, "internal/app/kroger_cutover.go", ownedWriteSQL)
+	writeFixture(t, root, "internal/app/kroger_legacy_connection_cleanup.go", "package p\nconst q = `DELETE FROM provider_connections WHERE household_id = ?`\n")
+	problems, err := ScanRepo(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(problems) != 0 {
+		t.Fatalf("problems = %v", problems)
+	}
+}
