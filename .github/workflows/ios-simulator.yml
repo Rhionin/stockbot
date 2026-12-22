@@ -45,6 +45,12 @@ jobs:
           node-version-file: frontend/.nvmrc
       - name: Install JavaScript dependencies
         run: npm ci
+      - name: Use the newest installed Xcode
+        # The image's default Xcode can be older than Expo's minimum.
+        run: |
+          xcode="$(find /Applications -maxdepth 1 -name 'Xcode_*.app' | sort -V | tail -n 1)"
+          sudo xcode-select -s "$xcode"
+          xcodebuild -version
       - name: Generate the iOS project
         # No google-services.json here, so scan alerts stay off (ADR-007).
         run: npx expo prebuild --platform ios
@@ -58,8 +64,13 @@ jobs:
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
-            | tail -n 40
-          test "${PIPESTATUS[0]}" -eq 0
+            > xcodebuild.log 2>&1 || {
+              # The full log is tens of thousands of lines; show what failed.
+              grep -n -E 'error:|fatal|Command .* failed|\*\* BUILD FAILED' xcodebuild.log | head -n 60
+              tail -n 60 xcodebuild.log
+              exit 1
+            }
+          tail -n 5 xcodebuild.log
         shell: bash
       - name: Zip the app and report its size
         run: |
