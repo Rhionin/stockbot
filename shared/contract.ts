@@ -860,15 +860,6 @@ export interface RenameDeviceRequest {
   label: string;
 }
 
-export interface HostedCreateScanRequest {
-  /** Client UUID. Deduped on (household, user, id). A replay returns the original entry. */
-  id?: string;
-  barcode: string;
-  direction?: ScanDirection;
-  unitCount?: number;
-  expiresAt?: string;
-}
-
 export interface HostedScanEntry {
   id: string;
   barcode: string;
@@ -887,12 +878,6 @@ export interface HostedScanEntry {
 export type ScanChanges =
   | { cursor: string; changed: false }
   | { cursor: string; changed: true; scans: HostedScanEntry[] };
-
-/** Committed and cancelled history. `since` does not apply. `nextBefore` is the next `before` query. */
-export interface ScanHistoryPage {
-  scans: HostedScanEntry[];
-  nextBefore: string | null;
-}
 
 export interface HostedInventoryItem extends Omit<InventoryItem, 'item'> {
   item: Omit<Item, 'userId'>;

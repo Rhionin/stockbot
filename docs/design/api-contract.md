@@ -1177,7 +1177,7 @@ Phone camera or a keyboard wedge in the browser. Same body as today's create, wi
 |---|---|
 | X-Household-Id | Required |
 | Request | Query `since` (scope cursor) for the queue, or `status` plus `limit` and `before` for history. `status` is `pending`, `flagged`, `committed`, `cancelled`, or `qr`. `userId` is not a query parameter. |
-| Response | Queue: `200` `ScanChanges`. Unchanged sends `Cache-Control: no-store`. History: `200` `ScanHistoryPage`. |
+| Response | Queue: `200` `ScanChanges`. Unchanged sends `Cache-Control: no-store`. History: `200` `{ scans: HostedScanEntry[], nextBefore: string \| null }`, where `nextBefore` is the next `before` query and `since` does not apply. |
 | Errors | `unauthorized`, `validation`, `not_found` |
 
 An omitted `status` returns the queue the Scan screen shows today: pending, flagged, and qr. Decided by PM in [the review comment](https://github.com/Rhionin/stockbot/pull/364#issuecomment-6357031445). `since` applies to that queue. The cursor is the `scans` scope cursor, not a cursor per status.
