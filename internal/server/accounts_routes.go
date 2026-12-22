@@ -11,6 +11,7 @@ import (
 
 	"database/sql"
 
+	"github.com/Rhionin/stockbot/internal/api"
 	"github.com/Rhionin/stockbot/internal/app"
 	"github.com/Rhionin/stockbot/internal/auth"
 	"github.com/Rhionin/stockbot/internal/scan"
@@ -161,7 +162,7 @@ func (s *accounts) config(req Request[noBody, noBody], _ auth.Principal) (any, e
 func (s *accounts) session(req Request[noBody, noBody], _ auth.Principal) (any, error) {
 	p, ok := auth.PrincipalFrom(req.Context)
 	if !ok || p.Kind == "" {
-		return auth.SessionView{Kind: "signed_out", Memberships: []auth.SessionHousehold{}, Households: []auth.HouseholdCard{}}, nil
+		return auth.SessionView{SessionState: auth.SessionState{Kind: "signed_out", Memberships: []auth.SessionHousehold{}, Households: []auth.HouseholdCard{}}}, nil
 	}
 	view, err := s.svc.View(req.Context, p)
 	if err != nil {
@@ -170,12 +171,7 @@ func (s *accounts) session(req Request[noBody, noBody], _ auth.Principal) (any, 
 	return view, nil
 }
 
-type loginBody struct {
-	Email    string `json:"email"`
-	Password string `json:"password"`
-}
-
-func (s *accounts) login(req Request[loginBody, noBody], _ auth.Principal) (any, error) {
+func (s *accounts) login(req Request[api.LoginRequest, noBody], _ auth.Principal) (any, error) {
 	body := req.Body
 	r := req.RawRequest
 	if _, ok := normalizeLoginEmail(body.Email); !ok {
@@ -239,12 +235,7 @@ func (s *accounts) revokeSession(req Request[noBody, idPath], p auth.Principal) 
 	return NoContent{}, s.svc.RevokeSessionByID(req.Context, p.UserID, req.PathParams.ID)
 }
 
-type resetBody struct {
-	Code     string `json:"code"`
-	Password string `json:"password"`
-}
-
-func (s *accounts) reset(req Request[resetBody, noBody], _ auth.Principal) (any, error) {
+func (s *accounts) reset(req Request[api.ResetPasswordRequest, noBody], _ auth.Principal) (any, error) {
 	body := req.Body
 	if body.Code == "" || len(body.Password) < 10 || len(body.Password) > 256 {
 		field := ""
@@ -267,35 +258,8 @@ func (s *accounts) reset(req Request[resetBody, noBody], _ auth.Principal) (any,
 	return s.sessionResponse(view, http.StatusOK), nil
 }
 
-type switchBody struct {
-	HouseholdID string `json:"householdId"`
-}
-
-type createHouseholdBody struct {
-	Name        string `json:"name"`
-	RestockMode string `json:"restockMode"`
-	InviteCode  string `json:"inviteCode"`
-}
-
-type nameBody struct {
-	Name string `json:"name"`
-}
-
-type confirmBody struct {
-	Confirmation string `json:"confirmation"`
-}
-
-type roleBody struct {
-	Role string `json:"role"`
-}
-
 type settingsBody struct {
 	RestockMode string `json:"restockMode"`
-}
-
-type inviteCreateBody struct {
-	Email string `json:"email"`
-	Role  string `json:"role"`
 }
 
 // revokeHouseholdID is the household a join invite must belong to.
@@ -334,22 +298,10 @@ func (s *accounts) previewInvite(req Request[codeBody, noBody], _ auth.Principal
 	return preview, nil
 }
 
+// acceptBody adds the role the route refuses: the invite already stores it.
 type acceptBody struct {
-	Code      string          `json:"code"`
-	Account   *acceptAccount  `json:"account"`
-	Household *acceptHouse    `json:"household"`
-	Role      json.RawMessage `json:"role"`
-}
-
-type acceptAccount struct {
-	Name     string `json:"name"`
-	Email    string `json:"email"`
-	Password string `json:"password"`
-}
-
-type acceptHouse struct {
-	Name        string `json:"name"`
-	RestockMode string `json:"restockMode"`
+	api.AcceptInviteRequest
+	Role json.RawMessage `json:"role"`
 }
 
 func (s *accounts) acceptInvite(req Request[acceptBody, noBody], _ auth.Principal) (any, error) {
@@ -389,12 +341,7 @@ func (s *accounts) acceptInvite(req Request[acceptBody, noBody], _ auth.Principa
 			result.Session.Token = ""
 		}
 		s.setCookie(w, r, token)
-		writeJSON(w, http.StatusOK, struct {
-			auth.SessionView
-			HouseholdID string `json:"householdId"`
-			Name        string `json:"name"`
-			Role        string `json:"role"`
-		}{SessionView: result.Session, HouseholdID: result.HouseholdID, Name: result.Name, Role: result.Role})
+		writeJSON(w, http.StatusOK, api.AcceptInviteResponse{SessionView: result.Session, HouseholdID: result.HouseholdID, Name: result.Name, Role: result.Role})
 	}), nil
 }
 
@@ -722,7 +669,7 @@ func (s *accounts) rotateToken(req Request[noBody, noBody], _ auth.Principal) (a
 	}{Token: next.Token, GraceUntil: next.GraceUntil}, nil
 }
 
-func (s *accounts) deleteAccount(req Request[confirmBody, noBody], p auth.Principal) (any, error) {
+func (s *accounts) deleteAccount(req Request[api.DeleteAccountRequest, noBody], p auth.Principal) (any, error) {
 	if err := s.svc.DeleteAccount(req.Context, p.UserID, req.Body.Confirmation); err != nil {
 		return nil, err
 	}

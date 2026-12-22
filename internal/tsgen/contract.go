@@ -3,6 +3,7 @@ package tsgen
 import (
 	"github.com/Rhionin/stockbot/internal/api"
 	"github.com/Rhionin/stockbot/internal/attention"
+	"github.com/Rhionin/stockbot/internal/auth"
 	"github.com/Rhionin/stockbot/internal/cart"
 	"github.com/Rhionin/stockbot/internal/group"
 	"github.com/Rhionin/stockbot/internal/history"
@@ -32,7 +33,8 @@ func Contract() Config {
 		Header:    contractHeader,
 		Externals: []External{},
 		TypeImports: map[string][]string{
-			"../types": {"ListTakenOffReason", "NeedsAttentionFixCode", "NetDimension", "NetSizeOrigin", "GroupDefaultKind", "GroupGoalBlockerReason", "GroupGoalKind", "GroupGoalStatus", "GroupGoalUnit", "SuggestionKind"},
+			"../contract": {"RestockMode"},
+			"../types":    {"ListTakenOffReason", "NeedsAttentionFixCode", "NetDimension", "NetSizeOrigin", "GroupDefaultKind", "GroupGoalBlockerReason", "GroupGoalKind", "GroupGoalStatus", "GroupGoalUnit", "SuggestionKind"},
 		},
 		Enums: []Enum{
 			EnumOf("ScanDirection", scan.StockIn, scan.StockOut),
@@ -48,6 +50,8 @@ func Contract() Config {
 			EnumOf("PaceReasonKind", supply.ReasonNone, supply.ReasonOpening, supply.ReasonDontRestock, supply.ReasonManual, supply.ReasonInGroup, supply.ReasonFixed, supply.ReasonGoal, supply.ReasonRate, supply.ReasonReplace),
 			EnumOf("KrogerAppStatus", api.KrogerAppNotSetUp, api.KrogerAppReadyToConnect, api.KrogerAppConnected, api.KrogerAppNeedsReconnect),
 			EnumOf("KrogerAppProductAccess", api.ProductAccessYes, api.ProductAccessNo, api.ProductAccessUnknown),
+			EnumOf("HouseholdRole", api.RoleOwner, api.RoleMember),
+			EnumOf("SessionKind", api.SessionSignedOut, api.SessionAccount),
 			EnumOf("KrogerAppTestCode", api.TestWrongKeys, api.TestRedirectMismatch, api.TestKrogerUnreachable, api.TestNoProductAccess),
 		},
 		Decls: []Decl{
@@ -115,6 +119,35 @@ func Contract() Config {
 			DeclOf[product.ShareOutcome]("ContributionReceipt", ""),
 			DeclOf[product.SearchHit]("ProductSearchHit", ""),
 			DeclOf[history.Move]("HistoryMove", ""),
+			DeclOf[auth.SessionUser]("SessionUser", ""),
+			DeclOf[auth.SessionHousehold]("SessionHousehold", ""),
+			DeclOf[auth.HouseholdCard]("SessionHouseholdCard", "The switcher row: a SessionHousehold with id instead of householdId."),
+			DeclOf[auth.SessionState]("AuthSession", ""),
+			DeclOf[auth.SessionView]("LoginResponse", "Web sets the session cookie. Expo also receives token (sbs_…)."),
+			DeclOf[api.LoginRequest]("LoginRequest", ""),
+			DeclOf[api.SwitchHouseholdRequest]("SwitchHouseholdRequest", ""),
+			DeclOf[api.ResetPasswordRequest]("ResetPasswordRequest", ""),
+			DeclOf[api.ResetLinkCreated]("ResetLinkCreated", ""),
+			DeclOf[auth.Household]("Household", ""),
+			DeclOf[api.HouseholdDeletedResponse]("HouseholdDeleted", ""),
+			DeclOf[api.CreateHouseholdRequest]("CreateHouseholdRequest", ""),
+			DeclOf[api.CreateHouseholdResponse]("CreateHouseholdResponse", ""),
+			DeclOf[api.RenameHouseholdRequest]("RenameHouseholdRequest", ""),
+			DeclOf[api.DeleteHouseholdRequest]("DeleteHouseholdRequest", ""),
+			DeclOf[api.HouseholdListResponse]("HouseholdListResponse", ""),
+			DeclOf[auth.Member]("Member", ""),
+			DeclOf[api.MemberListResponse]("MemberListResponse", ""),
+			DeclOf[api.ChangeRoleRequest]("ChangeRoleRequest", ""),
+			DeclOf[api.InviteCreateRequest]("InviteCreateRequest", ""),
+			DeclOf[auth.InviteCreated]("InviteCreated", "id, code and a server-built url (APP_BASE_URL/invite/code). role is the role stored at create; accept echoes it."),
+			DeclOf[auth.InviteSummary]("InviteSummary", ""),
+			DeclOf[api.InviteListResponse]("InviteListResponse", ""),
+			DeclOf[api.AcceptInviteAccount]("AcceptInviteAccount", ""),
+			DeclOf[api.AcceptInviteHousehold]("AcceptInviteHousehold", ""),
+			DeclOf[api.AcceptInviteRequest]("AcceptInviteRequest", ""),
+			DeclOf[api.AcceptInviteResponse]("AcceptInviteResponse", ""),
+			DeclOf[auth.InvitePreview]("InvitePreview", ""),
+			DeclOf[api.DeleteAccountRequest]("DeleteAccountRequest", ""),
 			DeclOf[history.View]("HistoryViewFields", "Every field of a history view. HistoryView in types.ts narrows kind, productId and shelved."),
 		},
 	}

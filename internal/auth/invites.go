@@ -13,7 +13,7 @@ type InviteCreated struct {
 	Code      string  `json:"code"`
 	URL       string  `json:"url"`
 	Email     *string `json:"email"`
-	Role      string  `json:"role"`
+	Role      string  `json:"role" tstype:"HouseholdRole"`
 	ExpiresAt string  `json:"expiresAt"`
 }
 
@@ -21,16 +21,16 @@ type InviteCreated struct {
 type InviteSummary struct {
 	ID        string  `json:"id"`
 	Email     *string `json:"email"`
-	Role      string  `json:"role"`
+	Role      string  `json:"role" tstype:"HouseholdRole"`
 	CreatedBy string  `json:"createdBy"`
 	ExpiresAt string  `json:"expiresAt"`
-	Status    string  `json:"status"`
+	Status    string  `json:"status" tstype:"'open' | 'revoked' | 'used' | 'expired'"`
 }
 
 // InvitePreview is what a code shows before it is accepted.
 type InvitePreview struct {
-	Kind          string  `json:"kind"`
-	Role          string  `json:"role"`
+	Kind          string  `json:"kind" tstype:"'start_household' | 'join_household'"`
+	Role          string  `json:"role" tstype:"HouseholdRole"`
 	HouseholdName *string `json:"householdName,omitempty"`
 	InvitedBy     *string `json:"invitedBy,omitempty"`
 	ExpiresAt     string  `json:"expiresAt"`
@@ -483,7 +483,7 @@ func (s *Service) CreateHousehold(ctx context.Context, userID, sessionToken, nam
 	if err := tx.Commit(); err != nil {
 		return HouseholdDetail{}, AsError(err)
 	}
-	return HouseholdDetail{ID: id, Name: name, Role: "owner"}, nil
+	return HouseholdDetail{Household: Household{ID: id, Name: name, Role: "owner"}}, nil
 }
 
 func (s *Service) openInvite(ctx context.Context, code string, consume bool) (inviteRow, error) {
