@@ -353,7 +353,7 @@ func TestLoadCartRegistryLogsCredentialSource(t *testing.T) {
 	if strings.Contains(out, "using saved row for household") {
 		t.Fatalf("loadCartRegistry should not apply saved rows to adapter: %q", out)
 	}
-	if !strings.Contains(out, "cutover seeding only") {
+	if !strings.Contains(out, "deploy-time app credentials loaded") {
 		t.Fatalf("log missing cutover seeding message: %q", out)
 	}
 	if strings.Contains(out, "using saved row for household") {
@@ -369,7 +369,7 @@ func TestLoadCartRegistryLogsCredentialSource(t *testing.T) {
 	if !strings.Contains(out, "without deploy-time app credentials") {
 		t.Fatalf("log missing none configured: %q", out)
 	}
-	if strings.Contains(out, "cutover seeding only") {
+	if strings.Contains(out, "deploy-time app credentials loaded") {
 		t.Fatalf("log should not claim env when unset: %q", out)
 	}
 }
@@ -405,7 +405,7 @@ func TestLoadCartRegistryUnusableSavedRowLogsEnvironment(t *testing.T) {
 	if registry.CredentialsConfigured("kroger") {
 		t.Fatalf("registry flag must stay false: %q", out)
 	}
-	if !strings.Contains(out, "cutover seeding only") {
+	if !strings.Contains(out, "deploy-time app credentials loaded") {
 		t.Fatalf("log missing cutover seeding when saved row was not applied: %q", out)
 	}
 	if strings.Contains(out, "using saved row") {

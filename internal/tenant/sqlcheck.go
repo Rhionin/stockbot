@@ -364,23 +364,11 @@ var TableOwners = map[string]string{
 	"consumption_events":       "internal/consumption",
 }
 
-// ownerExceptions are files that write an owned table outside its owner.
-// All are one-time startup fixups waiting to be retired (backlog item
-// retire-startup-fixups); remove these entries with them.
-var ownerExceptions = map[string]bool{
-	"internal/app/replan_032.go":                       true,
-	"internal/app/kroger_cutover.go":                   true,
-	"internal/app/kroger_legacy_connection_cleanup.go": true,
-}
-
 var ownedWrite = regexp.MustCompile(`(?i)\b(?:insert\s+(?:or\s+\w+\s+)?into|update|delete\s+from)\s+([a-z_][a-z0-9_]*)`)
 
 // checkOwnership reports writes to an owned table from a file outside the
 // table's owning package.
 func checkOwnership(sqlText, rel string) []string {
-	if ownerExceptions[rel] {
-		return nil
-	}
 	var problems []string
 	for _, match := range ownedWrite.FindAllStringSubmatch(sqlText, -1) {
 		table := strings.ToLower(match[1])

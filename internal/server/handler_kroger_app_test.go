@@ -261,19 +261,6 @@ func TestKrogerAppOwnerSaveAndForeignHousehold404(t *testing.T) {
 	}
 }
 
-func TestKrogerAppCutoverRunsAtStartup(t *testing.T) {
-	db := openMigratedDB(t, filepath.Join(t.TempDir(), "cutover-start.db"))
-	if err := app.RunKrogerAppCutover(t.Context(), db, app.KrogerCutoverEnv{
-		ClientID: "cut-client", ClientSecret: "cut-secret", RedirectURI: "https://cut.example/cb",
-	}); err != nil {
-		t.Fatal(err)
-	}
-	var n int
-	if err := db.QueryRow(`SELECT COUNT(*) FROM app_settings WHERE key = 'kroger_app_cutover_v1' AND value = '1'`).Scan(&n); err != nil || n != 1 {
-		t.Fatalf("flag count=%d err=%v", n, err)
-	}
-}
-
 func TestKrogerAppPutModalityOnly(t *testing.T) {
 	caller, _, primary, _ := setupKrogerAppOperator(t)
 	caller.house = primary

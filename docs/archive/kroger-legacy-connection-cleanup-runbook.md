@@ -1,3 +1,5 @@
+> Retired Dec 2026: the production startup report showed this cleanup done.
+
 # Kroger legacy `provider_connections` cleanup (issue #545)
 
 Production applies this cleanup **only** by shipping the server binary that runs `RunKrogerLegacyConnectionCleanup` after migrations and after `RunKrogerAppCutover` (`cmd/server/main.go`). There is **no** separate operator script: the same transactional and idempotency guarantees apply only on process startup.
