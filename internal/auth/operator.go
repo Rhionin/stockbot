@@ -108,7 +108,7 @@ func (s *Service) attachOperatorDeviceCounts(ctx context.Context, households []O
 		if err := rows.Scan(&houseID, &deviceID, &kind, &seen, &revoked); err != nil {
 			return AsError(err)
 		}
-		if strings.TrimSpace(revoked) != "" {
+		if strings.TrimSpace(revoked) != "" || (s.hideDirect && kind == string(DeviceKindDirect)) {
 			continue
 		}
 		if s.deviceOnlineAt(now, deviceID, kind, seen) {
