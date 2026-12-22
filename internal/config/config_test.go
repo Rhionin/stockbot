@@ -55,7 +55,7 @@ func TestKrogerSettings(t *testing.T) {
 		}
 	}
 	c := Load(env(map[string]string{"DISABLE_KROGER": " true ", "KROGER_CLIENT_ID": " id ", "KROGER_MODALITY": " delivery "}))
-	if !c.Kroger.Disabled || c.Kroger.ClientID != "id" || c.Kroger.ModalityRaw != "delivery" {
+	if !c.Kroger.Disabled || c.Kroger.ClientID != "id" || c.Kroger.Modality != "DELIVERY" {
 		t.Fatalf("kroger = %+v", c.Kroger)
 	}
 }
@@ -71,8 +71,8 @@ func TestDefaultsAndEmptyValues(t *testing.T) {
 	if c.ExternalLookupDisabled {
 		t.Fatal("external lookup should default on")
 	}
-	c = Load(env(map[string]string{"DB_PATH": "/x.db", "PANTRY_READ_CONNS": "40", "DISABLE_EXTERNAL_PRODUCT_LOOKUP": "true", "HEADLESS_USER_ID": "u1"}))
-	if c.DBPath != "/x.db" || c.ReadConns != 16 || !c.ExternalLookupDisabled || c.RetiredScannerUserID != "u1" {
+	c = Load(env(map[string]string{"DB_PATH": "/x.db", "PANTRY_READ_CONNS": "40", "DISABLE_EXTERNAL_PRODUCT_LOOKUP": "true"}))
+	if c.DBPath != "/x.db" || c.ReadConns != 16 || !c.ExternalLookupDisabled {
 		t.Fatalf("explicit = %+v", c)
 	}
 }

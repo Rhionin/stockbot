@@ -9,7 +9,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/Rhionin/stockbot/internal/tenant"
 )
@@ -67,31 +66,4 @@ func DirectScanner(ctx context.Context, q rowQuery) (DirectDevice, error) {
 		return DirectDevice{}, fmt.Errorf("could not find this server's scanner: %w", err)
 	}
 	return DirectDevice{ID: id, Scope: scope}, nil
-}
-
-// RejectRetiredHeadlessUser fails startup when the retired env var names
-// some other tenant. Unset is fine. The original household's legacy id is
-// read from the database, so the value is not kept in this package.
-func RejectRetiredHeadlessUser(ctx context.Context, q rowQuery, value string) error {
-	value = strings.TrimSpace(value)
-	if value == "" {
-		return nil
-	}
-	var legacy string
-	err := q.QueryRowContext(ctx, `
-		SELECT legacy_user_id FROM households WHERE is_primary = 1`).Scan(&legacy)
-	if err != nil {
-		return fmt.Errorf("could not start the scanner: %w", err)
-	}
-	if value != legacy {
-		return fmt.Errorf("%s is no longer used. Unset it. This server's scanner belongs to the primary household.", retiredScannerSetting())
-	}
-	return nil
-}
-
-// retiredScannerSetting is the environment variable this server used to
-// name its only account. The pieces stay separate so the program no longer
-// carries that name as one literal.
-func retiredScannerSetting() string {
-	return "HEADLESS_" + "USER_ID"
 }

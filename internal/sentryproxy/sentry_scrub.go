@@ -5,7 +5,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Rhionin/stockbot/internal/app"
 	"github.com/Rhionin/stockbot/internal/clientmsg"
 	"github.com/Rhionin/stockbot/internal/diagnostic"
 	"github.com/getsentry/sentry-go"
@@ -40,8 +39,7 @@ func scrubSentryEvent(event *sentry.Event) *sentry.Event {
 		}
 	}
 	// The no-space warning is a fixed sentence with no household data.
-	// Replacing it would hide the report CaptureMessage sent.
-	if event.Message != "" && event.Message != clientmsg.NoSpace && !strings.HasPrefix(event.Message, app.FixupReportPrefix) {
+	if event.Message != "" && event.Message != clientmsg.NoSpace {
 		event.Message = genericServerMessage(typ)
 	}
 	if typ != "" {
