@@ -49,6 +49,8 @@ module.exports = {
     // TestFlight build needs an Apple Developer account.
     ios: {
       bundleIdentifier: 'app.stockbot',
+      // ios-testflight.yml sets this from the workflow run number.
+      ...(process.env.STOCKBOT_IOS_BUILD_NUMBER ? { buildNumber: process.env.STOCKBOT_IOS_BUILD_NUMBER } : {}),
       supportsTablet: false,
       infoPlist: {
         NSCameraUsageDescription: 'Stockbot uses the camera to scan barcodes.',

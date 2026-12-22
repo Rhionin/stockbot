@@ -16,7 +16,16 @@ The Expo project in `android-shell/` also builds for iOS. It's the same app on b
 ## Build and release
 
 - `ios-simulator.yml` builds an unsigned app for the iPhone simulator on a macOS runner and uploads it as the `stockbot-ios-simulator` artifact. That needs no Apple account. It proves the shared code and the native modules compile for iOS on every change to the shell, `ui/` or `shared/`.
-- **Installing on a real iPhone, TestFlight and the App Store** all need the Apple Developer Program, which costs US$99 a year and is CJ's to join. Signing, provisioning and App Store Connect setup come after that, and are recorded here when they happen.
+- **Runner and Xcode:** the macOS 26 Intel runner with Xcode 26.6. Expo 58 targets Xcode 27, which GitHub's images don't have yet. Xcode 26.0 to 26.3 reject a strict-concurrency line in Expo's `expo-modules-jsi`, while 26.4.1 and 26.6 build it. The Intel runner is used because GitHub's arm64 macOS pool twice gave the job no runner.
+- **Installing on a real iPhone, TestFlight and the App Store** all need the Apple Developer Program, which costs US$99 a year. CJ agreed to join on 2026-12-22.
+- **`ios-testflight.yml`** builds a signed app and uploads it to TestFlight. It only runs when started by hand. It signs automatically through an App Store Connect API key, so Xcode creates and renews the certificate and profile, and no certificate is stored in the repo. Until the setup exists, it stops after its first step and lists what is missing.
+- **CJ's setup, in order (each step in GitHub or Apple's sites, never through chat):**
+  1. Enrol in the Apple Developer Program.
+  2. In App Store Connect, create the app with bundle id `app.stockbot`.
+  3. Create a Team API key with the App Manager role, then add `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8_B64` (the `.p8` file, base64-encoded) as repository Actions secrets.
+  4. Add the Team ID as the repository Actions variable `APPLE_TEAM_ID`.
+  5. After the first upload, add yourself as an internal tester in TestFlight.
+- **Scan alerts on iPhone** need an APNs key later. That's a separate decision.
 
 ## Consequences
 

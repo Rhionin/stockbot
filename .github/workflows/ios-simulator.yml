@@ -39,14 +39,11 @@ jobs:
     # the macOS 15 image has.
     runs-on: macos-26-intel
     timeout-minutes: 60
-    # Trial: Xcode 26.0-26.3 reject expo-modules-jsi 58.0.24 (a strict
-    # concurrency error in Expo's own source; Expo 58 targets Xcode 27, which
-    # GitHub's images don't have yet). Find an Xcode that builds it, then pin
-    # that one and drop the matrix.
-    strategy:
-      fail-fast: false
-      matrix:
-        xcode: ['26.6', '26.4.1']
+    # Xcode 26.0 to 26.3 reject expo-modules-jsi 58.0.24 with a strict
+    # concurrency error in Expo's own source (Expo 58 targets Xcode 27, which
+    # GitHub's images don't have yet). 26.4.1 and 26.6 build it.
+    env:
+      XCODE: '26.6'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -54,9 +51,7 @@ jobs:
           node-version-file: frontend/.nvmrc
       - name: Install JavaScript dependencies
         run: npm ci
-      - name: Use Xcode ${{ matrix.xcode }}
-        env:
-          XCODE: ${{ matrix.xcode }}
+      - name: Use Xcode ${{ env.XCODE }}
         run: |
           sudo xcode-select -s "/Applications/Xcode_${XCODE}.app"
           xcodebuild -version
@@ -87,6 +82,6 @@ jobs:
           echo "iOS simulator app: $(du -h stockbot-ios-simulator.zip | cut -f1) zipped, unsigned, push alerts: off" | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: stockbot-ios-simulator-xcode-${{ matrix.xcode }}
+          name: stockbot-ios-simulator
           path: android-shell/stockbot-ios-simulator.zip
           retention-days: 30
