@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/Rhionin/stockbot/internal/api"
 	"github.com/Rhionin/stockbot/internal/auth"
 	"github.com/Rhionin/stockbot/internal/changes"
 )
@@ -62,7 +63,7 @@ func (s *accounts) registerHouseholdRoutes(apiMux *http.ServeMux) {
 	apiMux.HandleFunc("DELETE /api/devices/{id}", accountJSON(s, s.revokeDevice))
 }
 
-func (s *accounts) switchHousehold(req Request[switchBody, noBody], _ auth.Principal) (auth.SessionView, error) {
+func (s *accounts) switchHousehold(req Request[api.SwitchHouseholdRequest, noBody], _ auth.Principal) (auth.SessionView, error) {
 	return s.svc.SwitchHousehold(req.Context, presentedToken(req.RawRequest, s.site), req.Body.HouseholdID)
 }
 
@@ -74,12 +75,10 @@ func (s *accounts) listHouseholds(req Request[noBody, noBody], p auth.Principal)
 	if list == nil {
 		list = []auth.SessionHousehold{}
 	}
-	return struct {
-		Households []auth.SessionHousehold `json:"households"`
-	}{Households: list}, nil
+	return api.HouseholdListResponse{Households: list}, nil
 }
 
-func (s *accounts) createHousehold(req Request[createHouseholdBody, noBody], p auth.Principal) (any, error) {
+func (s *accounts) createHousehold(req Request[api.CreateHouseholdRequest, noBody], p auth.Principal) (any, error) {
 	r := req.RawRequest
 	ip := accountsClientIP(r)
 	if err := s.svc.BlockInviteIP(ip); err != nil {
@@ -93,23 +92,23 @@ func (s *accounts) createHousehold(req Request[createHouseholdBody, noBody], p a
 	if err != nil {
 		return nil, err
 	}
-	return Created{Value: struct {
-		ID   string `json:"id"`
-		Name string `json:"name"`
-		Role string `json:"role"`
-	}{ID: detail.ID, Name: detail.Name, Role: "owner"}}, nil
+	return Created{Value: api.CreateHouseholdResponse{ID: detail.ID, Name: detail.Name, Role: string(api.RoleOwner)}}, nil
 }
 
 func (s *accounts) getHousehold(req Request[noBody, idPath], p auth.Principal) (auth.HouseholdDetail, error) {
 	return s.svc.GetHousehold(req.Context, p.UserID, req.PathParams.ID)
 }
 
-func (s *accounts) renameHousehold(req Request[nameBody, idPath], p auth.Principal) (auth.HouseholdDetail, error) {
+func (s *accounts) renameHousehold(req Request[api.RenameHouseholdRequest, idPath], p auth.Principal) (auth.HouseholdDetail, error) {
 	return s.svc.RenameHousehold(req.Context, p.UserID, req.PathParams.ID, req.Body.Name)
 }
 
-func (s *accounts) deleteHousehold(req Request[confirmBody, idPath], p auth.Principal) (auth.HouseholdDetail, error) {
-	return s.svc.DeleteHousehold(req.Context, p.UserID, req.PathParams.ID, req.Body.Confirmation)
+func (s *accounts) deleteHousehold(req Request[api.DeleteHouseholdRequest, idPath], p auth.Principal) (api.HouseholdDeletedResponse, error) {
+	detail, err := s.svc.DeleteHousehold(req.Context, p.UserID, req.PathParams.ID, req.Body.Confirmation)
+	if err != nil {
+		return api.HouseholdDeletedResponse{}, err
+	}
+	return api.HouseholdDeletedResponse{Household: detail.Household, Message: detail.Message}, nil
 }
 
 func (s *accounts) restoreHousehold(req Request[noBody, idPath], p auth.Principal) (auth.HouseholdDetail, error) {
@@ -124,12 +123,10 @@ func (s *accounts) listMembers(req Request[noBody, idPath], p auth.Principal) (a
 	if members == nil {
 		members = []auth.Member{}
 	}
-	return struct {
-		Members []auth.Member `json:"members"`
-	}{Members: members}, nil
+	return api.MemberListResponse{Members: members}, nil
 }
 
-func (s *accounts) changeRole(req Request[roleBody, memberPath], p auth.Principal) (auth.Member, error) {
+func (s *accounts) changeRole(req Request[api.ChangeRoleRequest, memberPath], p auth.Principal) (auth.Member, error) {
 	return s.svc.ChangeRole(req.Context, p.UserID, req.PathParams.ID, req.PathParams.UserID, req.Body.Role)
 }
 
@@ -142,10 +139,7 @@ func (s *accounts) resetLink(req Request[noBody, memberPath], p auth.Principal) 
 	if err != nil {
 		return nil, err
 	}
-	return Created{Value: struct {
-		URL       string `json:"url"`
-		ExpiresAt string `json:"expiresAt"`
-	}{URL: s.site.AbsoluteURL("/reset/" + link.Code), ExpiresAt: link.ExpiresAt}}, nil
+	return Created{Value: api.ResetLinkCreated{URL: s.site.AbsoluteURL("/reset/" + link.Code), ExpiresAt: link.ExpiresAt}}, nil
 }
 
 func (s *accounts) settings(req Request[noBody, noBody], p auth.Principal) (auth.HouseholdSettings, error) {
@@ -159,7 +153,7 @@ func (s *accounts) patchSettings(req Request[settingsBody, noBody], p auth.Princ
 	return s.svc.UpdateRestock(req.Context, p.UserID, p.HouseholdID, req.Body.RestockMode)
 }
 
-func (s *accounts) createInvite(req Request[inviteCreateBody, noBody], p auth.Principal) (any, error) {
+func (s *accounts) createInvite(req Request[api.InviteCreateRequest, noBody], p auth.Principal) (any, error) {
 	created, err := s.svc.CreateJoinInvite(req.Context, p.UserID, p.HouseholdID, req.Body.Role)
 	if err != nil {
 		return nil, err
@@ -176,9 +170,7 @@ func (s *accounts) listInvites(req Request[noBody, noBody], p auth.Principal) (a
 	if list == nil {
 		list = []auth.InviteSummary{}
 	}
-	return struct {
-		Invites []auth.InviteSummary `json:"invites"`
-	}{Invites: list}, nil
+	return api.InviteListResponse{Invites: list}, nil
 }
 
 func (s *accounts) revokeInvite(req Request[noBody, idPath], p auth.Principal) (NoContent, error) {

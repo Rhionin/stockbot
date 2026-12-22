@@ -3,6 +3,8 @@
 // both call these same routes.
 import type { BackfillCommitResponse, BackfillPairMoves, BatchCommitInput, BatchCommitResponse, CreateScanEntryInput, LastSendReason, SetScannerModeResponse, ShoppingListSendResultRow, StockOutCount } from './generated/api';
 export type { BackfillCommitResponse, BackfillPairMoves, BatchCommitInput, BatchCommitResponse, CreateScanEntryInput, SetScannerModeResponse, StockOutCount };
+import type { AcceptInviteAccount, AcceptInviteHousehold, AcceptInviteRequest, AcceptInviteResponse, AuthSession, ChangeRoleRequest, CreateHouseholdRequest, CreateHouseholdResponse, DeleteAccountRequest, DeleteHouseholdRequest, Household, HouseholdDeleted, HouseholdListResponse, HouseholdRole, InviteCreateRequest, InviteCreated, InviteListResponse, InvitePreview, InviteSummary, LoginRequest, LoginResponse, Member, MemberListResponse, RenameHouseholdRequest, ResetLinkCreated, ResetPasswordRequest, SessionHousehold, SessionHouseholdCard, SessionKind, SessionUser, SwitchHouseholdRequest } from './generated/api';
+export type { AcceptInviteAccount, AcceptInviteHousehold, AcceptInviteRequest, AcceptInviteResponse, AuthSession, ChangeRoleRequest, CreateHouseholdRequest, CreateHouseholdResponse, DeleteAccountRequest, DeleteHouseholdRequest, Household, HouseholdDeleted, HouseholdListResponse, HouseholdRole, InviteCreateRequest, InviteCreated, InviteListResponse, InvitePreview, InviteSummary, LoginRequest, LoginResponse, Member, MemberListResponse, RenameHouseholdRequest, ResetLinkCreated, ResetPasswordRequest, SessionHousehold, SessionHouseholdCard, SessionKind, SessionUser, SwitchHouseholdRequest };
 import type { InventoryItem, Item, PantryLinkSuggestion, ProductSummary, ProvisionFailedReason, ProvisionReport, ProvisionResultStatus, ProvisionSkipReason, ProvisionUnknownReason, ScanDirection, ScanStatus, ShoppingListEntry, ShoppingListExportResultEntry, TargetConflictMember } from './types';
 
 export interface HouseholdSession {
@@ -775,8 +777,6 @@ export function subscribeOfflineBanner(listener: () => void): () => void {
 
 export type HouseholdHeaderName = 'X-Household-Id';
 
-export type HouseholdRole = 'owner' | 'member';
-
 /** GET /api/households/{id}/kroger-app when DISABLE_KROGER is set. */
 export interface KrogerAppDisabled {
   status: 'disabled';
@@ -844,150 +844,6 @@ export interface HostedErrorBody {
   field?: string;
   members?: unknown;
   suggestions?: unknown;
-}
-
-export type SessionKind = 'signed_out' | 'account';
-
-export interface SessionHousehold {
-  householdId: string;
-  name: string;
-  role: HouseholdRole;
-  /** Set while the household is inside the restore window. */
-  deletedAt: string | null;
-}
-
-export interface AuthSession {
-  /** Null when nobody is signed in. */
-  user: { id: string; email: string; name: string } | null;
-  kind: SessionKind;
-  /** #364 list. `householdId` is the membership id. */
-  memberships: SessionHousehold[];
-  /** Switcher list. Same rows as `memberships`, with `id` instead of `householdId`. */
-  households: { id: string; name: string; role: HouseholdRole; deletedAt: string | null }[];
-  activeHouseholdId: string | null;
-  operator: boolean;
-}
-
-export interface LoginRequest {
-  email?: string;
-  password?: string;
-}
-
-/** Web sets the session cookie. Expo also receives `token` (`sbs_…`). */
-export interface LoginResponse extends AuthSession {
-  token?: string;
-}
-
-export interface SwitchHouseholdRequest {
-  householdId: string;
-}
-
-export interface ResetPasswordRequest {
-  code: string;
-  password: string;
-}
-
-export interface ResetLinkCreated {
-  url: string;
-  expiresAt: string;
-}
-
-export interface Household {
-  id: string;
-  name: string;
-  role: HouseholdRole;
-  deletedAt: string | null;
-  purgeAt: string | null;
-}
-
-export interface HouseholdDeleted extends Household {
-  message: 'Your household will be permanently deleted after 30 days. Backup copies are cleared within two weeks after that.';
-}
-
-export interface CreateHouseholdResponse {
-  id: string;
-  name: string;
-  role: 'owner';
-}
-
-export interface RenameHouseholdRequest {
-  name: string;
-}
-
-export interface DeleteHouseholdRequest {
-  confirmation: string;
-}
-
-export interface HouseholdListResponse {
-  households: AuthSession['memberships'];
-}
-
-export interface Member {
-  userId: string;
-  email: string;
-  role: HouseholdRole;
-}
-
-export interface MemberListResponse {
-  members: Member[];
-}
-
-export interface ChangeRoleRequest {
-  role: HouseholdRole;
-}
-
-export interface InviteCreateRequest {
-  email?: string;
-  /** Stored at create. Omit for member. Only an owner may send owner. */
-  role?: 'member' | 'owner';
-}
-
-export interface InviteCreated {
-  id: string;
-  code: string;
-  /** Server-built `<APP_BASE_URL>/invite/<code>`. APP_BASE_URL is per-stage config. */
-  url: string;
-  email: string | null;
-  /** The role stored at create. Accept echoes this and cannot change it. */
-  role: 'member' | 'owner';
-  expiresAt: string;
-}
-
-export interface InviteSummary {
-  id: string;
-  email: string | null;
-  role: 'member' | 'owner';
-  createdBy: string;
-  expiresAt: string;
-  status: 'open' | 'revoked' | 'used' | 'expired';
-}
-
-export interface InviteListResponse {
-  invites: InviteSummary[];
-}
-
-/** No `role` field. The role was stored when the invite was created. */
-export interface AcceptInviteRequest {
-  code: string;
-  account?: { name: string; email: string; password: string };
-  household?: { name: string; restockMode?: RestockMode };
-}
-
-/** LoginResponse plus the #364 accept fields. `token` is set only when `account` was sent. */
-export interface AcceptInviteResponse extends LoginResponse {
-  householdId: string;
-  name: string;
-  /** Echo of the role stored on the invite. Accept cannot choose or raise it. */
-  role: 'member' | 'owner';
-}
-
-export interface InvitePreview {
-  kind: 'start_household' | 'join_household';
-  /** Echo of the role stored at create. */
-  role: 'member' | 'owner';
-  householdName?: string;
-  invitedBy?: string;
-  expiresAt: string;
 }
 
 export interface PairingCode {
@@ -1217,13 +1073,6 @@ export type ShoppingListChanges =
 
 export type RestockMode = 'auto' | 'ask_restock' | 'ask_hold';
 
-export interface CreateHouseholdRequest {
-  name: string;
-  restockMode?: RestockMode;
-  /** Stage 1 requires a start_household code. Later stages may omit it. */
-  inviteCode?: string;
-}
-
 /** GET and PATCH /api/household/settings. State only: never the password or its hash. */
 export interface HouseholdSettings {
   restockMode: RestockMode;
@@ -1378,10 +1227,6 @@ export interface ImportJob {
   importId: string;
   status: ImportJobStatus;
   warnings: string[];
-}
-
-export interface DeleteAccountRequest {
-  confirmation: string;
 }
 
 export type LiveTransport = 'sse' | 'poll' | 'push';
