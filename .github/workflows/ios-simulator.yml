@@ -34,17 +34,19 @@ defaults:
 jobs:
   simulator:
     name: Build for the iPhone simulator
-    # Intel, not macos-latest: GitHub's arm64 macOS pool twice failed to give
-    # this job a runner (capacity). The simulator build is the same on both.
-    runs-on: macos-15-intel
+    # Intel, not arm64: GitHub's arm64 macOS pool twice failed to give this job
+    # a runner (capacity). macOS 26 because Expo 58 needs a newer Xcode than
+    # the macOS 15 image has.
+    runs-on: macos-26-intel
     timeout-minutes: 60
-    # Trial: Xcode 26.3's Swift rejects expo-modules-jsi 58.0.24 (a strict
-    # concurrency error in Expo's own source). Find the newest Xcode that
-    # builds it, then pin that one and drop the matrix.
+    # Trial: Xcode 26.0-26.3 reject expo-modules-jsi 58.0.24 (a strict
+    # concurrency error in Expo's own source; Expo 58 targets Xcode 27, which
+    # GitHub's images don't have yet). Find an Xcode that builds it, then pin
+    # that one and drop the matrix.
     strategy:
       fail-fast: false
       matrix:
-        xcode: ['26.2', '26.1.1', '26.0.1']
+        xcode: ['26.6', '26.4.1']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
