@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Rhionin/stockbot/internal/shopping"
+	"github.com/Rhionin/stockbot/internal/shopping/listmodel"
 )
 
 func TestReplanZeroForTripLineDisplayNameHTTP(t *testing.T) {
@@ -41,8 +42,8 @@ func TestReplanApplyZeroForTripErrorNoPartialBodyHTTP(t *testing.T) {
 		lineID, primaryScope(t, env.DB).HouseholdID(), itemID)
 	exchangeJSON(t, handler, http.MethodPut, "/api/shopping-list/items/"+lineID+"/adjustment?provider=kroger",
 		`{"adjustment":0}`, http.StatusOK)
-	applyZeroForTripTestErr = fmt.Errorf("injected applyZeroForTrip fault (G2)")
-	t.Cleanup(func() { applyZeroForTripTestErr = nil })
+	restore := listmodel.SetFaultApplyZeroForTripForTest(func() error { return fmt.Errorf("injected applyZeroForTrip fault (G2)") })
+	t.Cleanup(restore)
 	scope := primaryScope(t, env.DB)
 	req := httptest.NewRequest(http.MethodGet, "/api/shopping-list?status=1&provider=kroger", nil)
 	req.Header.Set("X-Household-Id", scope.HouseholdID())

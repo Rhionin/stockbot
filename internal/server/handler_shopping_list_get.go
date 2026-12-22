@@ -14,6 +14,7 @@ import (
 	"github.com/Rhionin/stockbot/internal/cart/connection"
 	"github.com/Rhionin/stockbot/internal/inventory"
 	"github.com/Rhionin/stockbot/internal/shopping"
+	"github.com/Rhionin/stockbot/internal/shopping/listmodel"
 	"github.com/Rhionin/stockbot/internal/store"
 	"github.com/Rhionin/stockbot/internal/supply"
 	"github.com/Rhionin/stockbot/internal/tenant"
@@ -111,7 +112,7 @@ func presentShoppingList(req Request[struct{}, struct{}], scope tenant.Scope, pr
 }, lineCtx *store.LineStoreContext, credentials *appcred.Vault) ([]api.ShoppingListEntryResponse, error) {
 	providerID := targetProviderID(req, scope, registry, credentials)
 	itemByID := make(map[string]inventory.Item, len(provision.Items))
-	products := productIDByItemID(provision.Items)
+	products := listmodel.ProductIDByItemID(provision.Items)
 	for _, item := range provision.Items {
 		itemByID[item.ID] = item
 	}

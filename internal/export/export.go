@@ -35,10 +35,10 @@ type Bundle struct {
 // group, and category ids are the household's own ids, unchanged. Product ids
 // stay the catalog ids the household already stored. Import remaps products.
 type Document struct {
-	SchemaVersion     int                `json:"schemaVersion"`
+	SchemaVersion     int                `json:"schemaVersion" tstype:"1"`
 	ImportID          string             `json:"importId"`
 	ExportedAt        string             `json:"exportedAt"`
-	Source            string             `json:"source"`
+	Source            string             `json:"source" tstype:"'hosted' | 'pi'"`
 	HouseholdName     string             `json:"householdName"`
 	LegacyUserID      string             `json:"legacyUserId,omitempty"`
 	Products          []Product          `json:"products"`
@@ -85,7 +85,7 @@ type ItemInstance struct {
 	StockInAt     string  `json:"stockInAt"`
 	ExpiresAt     *string `json:"expiresAt"`
 	RemovedAt     *string `json:"removedAt"`
-	RemovalReason *string `json:"removalReason"`
+	RemovalReason *string `json:"removalReason" tstype:"'consumed' | 'expired' | 'manual' | null"`
 	CreatedAt     string  `json:"createdAt"`
 }
 
@@ -94,10 +94,10 @@ type ScanEntry struct {
 	ID          string  `json:"id"`
 	Barcode     string  `json:"barcode"`
 	ScannedAt   string  `json:"scannedAt"`
-	Direction   *string `json:"direction"`
+	Direction   *string `json:"direction" tstype:"ScanDirection | null"`
 	UnitCount   int     `json:"unitCount"`
 	ExpiresAt   *string `json:"expiresAt"`
-	Status      string  `json:"status"`
+	Status      string  `json:"status" tstype:"ScanStatus"`
 	ProductID   *string `json:"productId"`
 	CommittedAt *string `json:"committedAt"`
 	CreatedAt   string  `json:"createdAt"`
@@ -108,7 +108,7 @@ type ShoppingListItem struct {
 	ID          string  `json:"id"`
 	ItemID      string  `json:"itemId"`
 	Quantity    int     `json:"quantity"`
-	Source      string  `json:"source"`
+	Source      string  `json:"source" tstype:"'manual' | 'auto'"`
 	PurchasedAt *string `json:"purchasedAt"`
 	CreatedAt   string  `json:"createdAt"`
 }
@@ -118,10 +118,10 @@ type StockMove struct {
 	ID          string  `json:"id"`
 	ItemID      string  `json:"itemId"`
 	ProductID   string  `json:"productId"`
-	Direction   string  `json:"direction"`
+	Direction   string  `json:"direction" tstype:"'in' | 'out'"`
 	Quantity    int     `json:"quantity"`
 	At          string  `json:"at"`
-	Source      string  `json:"source"`
+	Source      string  `json:"source" tstype:"'scan' | 'manual'"`
 	ScanEntryID *string `json:"scanEntryId"`
 	CreatedAt   string  `json:"createdAt"`
 }
@@ -142,7 +142,7 @@ type Category struct {
 
 // Settings is the allowlist. channel_key is never a field.
 type Settings struct {
-	RestockMode   string            `json:"restockMode"`
+	RestockMode   string            `json:"restockMode" tstype:"RestockMode"`
 	SupplyDefault string            `json:"supplyDefault"`
 	ProductBrands map[string]string `json:"productBrands,omitempty"`
 }
