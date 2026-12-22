@@ -84,15 +84,6 @@ func (s *accounts) account(w http.ResponseWriter, r *http.Request) (auth.Princip
 	return p, true
 }
 
-func readAccounts(w http.ResponseWriter, r *http.Request, dst any) bool {
-	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
-	if err := json.NewDecoder(r.Body).Decode(dst); err != nil {
-		writeAccounts(w, r, &auth.Error{Code: auth.CodeValidation, Message: auth.SentenceValidation})
-		return false
-	}
-	return true
-}
-
 func countsAttempt(err error) bool {
 	var ae *auth.Error
 	if !errors.As(err, &ae) || ae == nil {
@@ -652,29 +643,29 @@ type setupBody struct {
 }
 
 func (s *accounts) serveSetupPost(w http.ResponseWriter, r *http.Request) {
-	var body setupBody
-	if !readAccounts(w, r, &body) {
-		return
-	}
+	handleJSON(func(req Request[setupBody, noBody]) (struct{}, error) {
+		return struct{}{}, accountsHTTPError(s.redeemSetup(req))
+	}, bodyAccounts).ServeHTTP(w, r)
+}
+
+func (s *accounts) redeemSetup(req Request[setupBody, noBody]) error {
+	body := req.Body
 	recover := body.NewPassword != ""
 	if body.SetupCode == "" || body.Email == "" || (recover && (body.Password != "" || strings.TrimSpace(body.Name) != "")) || (!recover && (body.Password == "" || strings.TrimSpace(body.Name) == "")) {
-		writeAccounts(w, r, &auth.Error{Code: auth.CodeValidation, Message: auth.SentenceValidation})
-		return
+		return &auth.Error{Code: auth.CodeValidation, Message: auth.SentenceValidation}
 	}
-	ip := accountsClientIP(r)
+	ip := accountsClientIP(req.RawRequest)
 	if err := s.svc.BlockLoginIP(ip); err != nil {
-		writeAccounts(w, r, err)
-		return
+		return err
 	}
-	err := s.svc.RedeemSetup(r.Context(), body.SetupCode, body.Name, body.Email, body.Password, body.NewPassword)
+	err := s.svc.RedeemSetup(req.Context, body.SetupCode, body.Name, body.Email, body.Password, body.NewPassword)
 	if err != nil {
 		var ae *auth.Error
 		if errors.As(err, &ae) && ae.Code == auth.CodeNotFound {
 			_ = s.svc.FailLoginIP(ip)
 		}
-		writeAccounts(w, r, err)
-		return
+		return err
 	}
 	s.svc.ClearLogin(ip, "")
-	writeJSON(w, http.StatusOK, struct{}{})
+	return nil
 }

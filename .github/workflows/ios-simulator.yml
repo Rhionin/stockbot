@@ -1,0 +1,87 @@
+# Builds the iOS host (the same Expo project as android-shell/, ADR-007) for
+# the iPhone simulator. No Apple account or signing is needed. A device or
+# TestFlight build is a later step. The .app is uploaded so it can be dragged
+# onto a simulator.
+name: iOS simulator
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - android-shell/**
+      - ui/**
+      - shared/**
+      - .github/workflows/ios-simulator.yml
+  pull_request:
+    paths:
+      - android-shell/**
+      - ui/**
+      - shared/**
+      - .github/workflows/ios-simulator.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-simulator-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: android-shell
+
+jobs:
+  simulator:
+    name: Build for the iPhone simulator
+    # Intel, not arm64: GitHub's arm64 macOS pool twice failed to give this job
+    # a runner (capacity). macOS 26 because Expo 58 needs a newer Xcode than
+    # the macOS 15 image has.
+    runs-on: macos-26-intel
+    timeout-minutes: 60
+    # Xcode 26.0 to 26.3 reject expo-modules-jsi 58.0.24 with a strict
+    # concurrency error in Expo's own source (Expo 58 targets Xcode 27, which
+    # GitHub's images don't have yet). 26.4.1 and 26.6 build it.
+    env:
+      XCODE: '26.6'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: frontend/.nvmrc
+      - name: Install JavaScript dependencies
+        run: npm ci
+      - name: Use Xcode ${{ env.XCODE }}
+        run: |
+          sudo xcode-select -s "/Applications/Xcode_${XCODE}.app"
+          xcodebuild -version
+      - name: Generate the iOS project
+        # No google-services.json here, so scan alerts stay off (ADR-007).
+        run: npx expo prebuild --platform ios
+      - name: Build the simulator app
+        run: |
+          xcodebuild \
+            -workspace ios/Stockbot.xcworkspace \
+            -scheme Stockbot \
+            -configuration Release \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            > xcodebuild.log 2>&1 || {
+              # The full log is tens of thousands of lines; show what failed.
+              grep -n -E 'error:|fatal|Command .* failed|\*\* BUILD FAILED' xcodebuild.log | head -n 60
+              tail -n 60 xcodebuild.log
+              exit 1
+            }
+          tail -n 5 xcodebuild.log
+        shell: bash
+      - name: Zip the app and report its size
+        run: |
+          ditto -c -k --keepParent build/Build/Products/Release-iphonesimulator/Stockbot.app stockbot-ios-simulator.zip
+          echo "iOS simulator app: $(du -h stockbot-ios-simulator.zip | cut -f1) zipped, unsigned, push alerts: off" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: stockbot-ios-simulator
+          path: android-shell/stockbot-ios-simulator.zip
+          retention-days: 30
