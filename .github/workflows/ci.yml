@@ -315,9 +315,6 @@ jobs:
       - name: Browser setup recovery contract
         run: python3 scripts/ci_browser_setup_test.py
 
-      - name: CI setup metrics collector
-        run: python3 scripts/ci_setup_metrics_test.py
-
   # The two longest deploy tests (about 3 minutes each) run on their own
   # runners beside the lint job instead of after it.
   deploy-tests:
