@@ -11,6 +11,7 @@ import (
 	"github.com/Rhionin/stockbot/internal/cart/appcred"
 	"github.com/Rhionin/stockbot/internal/cart/connection"
 	"github.com/Rhionin/stockbot/internal/shopping"
+	"github.com/Rhionin/stockbot/internal/shopping/listmodel"
 	"github.com/Rhionin/stockbot/internal/store"
 	"github.com/Rhionin/stockbot/internal/tenant"
 )
@@ -222,7 +223,7 @@ func (h *ShoppingListExportHandler) Handle(req Request[shoppingListExportRequest
 	if err != nil {
 		return nil, InternalError(err)
 	}
-	products := productIDByItemID(provision.Items)
+	products := listmodel.ProductIDByItemID(provision.Items)
 	scoped := exportScopeFromItemIDs(req.Body.ItemIDs)
 
 	if err := validateExportItemIDs(provision, scoped); err != nil {

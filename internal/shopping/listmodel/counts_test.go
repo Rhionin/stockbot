@@ -1,4 +1,4 @@
-package server
+package listmodel
 
 import (
 	"testing"
@@ -20,7 +20,7 @@ func TestCountReplanShortNowStatusDistinctLineKeys(t *testing.T) {
 		},
 		Name: "B",
 	}}
-	if n := countReplanShortNowStatus(items); n != 1 {
+	if n := CountShortNowStatus(items); n != 1 {
 		t.Fatalf("shortNow %d want 1", n)
 	}
 }

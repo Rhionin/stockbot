@@ -6,19 +6,10 @@ import (
 	"strings"
 
 	"github.com/Rhionin/stockbot/internal/cart"
-	"github.com/Rhionin/stockbot/internal/inventory"
 	"github.com/Rhionin/stockbot/internal/shopping"
 	"github.com/Rhionin/stockbot/internal/store"
 	"github.com/Rhionin/stockbot/internal/tenant"
 )
-
-func productIDByItemID(items []inventory.Item) map[string]string {
-	out := make(map[string]string, len(items))
-	for _, item := range items {
-		out[item.ID] = item.ProductID
-	}
-	return out
-}
 
 func exportScopeFromItemIDs(itemIDs []string) map[string]struct{} {
 	if len(itemIDs) == 0 {
