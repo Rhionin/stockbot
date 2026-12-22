@@ -21,15 +21,15 @@ type PairingHub struct {
 }
 
 // CompletePairingResponse answers POST /api/devices/pair/complete. config and
-// heartbeatSeconds are set for hubs only; a device that is not a hub gets
-// heartbeatSeconds 0.
+// heartbeatSeconds are set for hubs only; both are left out for a device that
+// is not a hub.
 type CompletePairingResponse struct {
 	DeviceID         string                `json:"deviceId"`
 	Label            string                `json:"label,omitempty"`
 	Token            string                `json:"token"`
 	HouseholdName    string                `json:"householdName,omitempty"`
 	Config           *auth.DeviceHubConfig `json:"config,omitempty"`
-	HeartbeatSeconds int                   `json:"heartbeatSeconds"`
+	HeartbeatSeconds int                   `json:"heartbeatSeconds,omitzero" tstype:"60"`
 }
 
 // UpdateDeviceRequest is PATCH /api/devices/{id}. name is the older spelling of label.

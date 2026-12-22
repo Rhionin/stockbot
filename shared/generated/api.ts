@@ -1041,7 +1041,7 @@ export interface CompletePairingResponse {
   token: string;
   householdName?: string;
   config?: DeviceHubConfig;
-  heartbeatSeconds: number;
+  heartbeatSeconds?: 60;
 }
 
 /** Go: auth.DeviceView */
