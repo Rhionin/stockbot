@@ -1,10 +1,14 @@
+import { Platform } from 'react-native'
 import Constants from 'expo-constants'
 import * as Notifications from 'expo-notifications'
 import { CHANNEL_ID, type PushReply, type PushRequest } from '@stockbot/shared/androidBridge'
 
 // app.config.js sets this when google-services.json was present at build
 // time. Without it Firebase is not part of the app and cannot hand out a token.
-export const pushEnabled = (Constants.expoConfig?.extra as { pushEnabled?: unknown } | undefined)?.pushEnabled === true
+// iOS never pushes until an APNs key exists (ADR-007).
+export const pushEnabled =
+  Platform.OS !== 'ios' &&
+  (Constants.expoConfig?.extra as { pushEnabled?: unknown } | undefined)?.pushEnabled === true
 
 export const appVersion = Constants.expoConfig?.version ?? ''
 

@@ -106,8 +106,9 @@ export function responseUrl(response: unknown): unknown {
 }
 
 /** bridgeScript runs before the page loads and tells it what this app can do. */
-export function bridgeScript(push: 'fcm' | 'none', version: string): string {
-  return `window.StockbotShell = ${JSON.stringify({ platform: 'android', push, version })}; true;`;
+export function bridgeScript(push: 'fcm' | 'none', version: string, platform: string = 'android'): string {
+  const known = platform === 'ios' ? 'ios' : 'android';
+  return `window.StockbotShell = ${JSON.stringify({ platform: known, push, version })}; true;`;
 }
 
 /** replyScript delivers a reply to the page as an event. The reply is JSON, never spliced in as code. */
