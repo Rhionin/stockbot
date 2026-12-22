@@ -127,6 +127,16 @@ func (p *presence) dueOffline(now time.Time, window time.Duration) []string {
 	return out
 }
 
+// DeviceKind is what a paired device is.
+type DeviceKind string
+
+const (
+	DeviceKindPiHub   DeviceKind = "pi_hub"
+	DeviceKindBoxHub  DeviceKind = "box_hub"
+	DeviceKindDirect  DeviceKind = "direct"
+	DeviceKindScanner DeviceKind = "esp32_scanner"
+)
+
 // PairingCode is a new code a hub can type.
 type PairingCode struct {
 	Code         string `json:"code"`
@@ -140,7 +150,7 @@ type PairingCode struct {
 // PairingStatus is the poll payload.
 type PairingStatus struct {
 	PairingID string  `json:"pairingId"`
-	Status    string  `json:"status"`
+	Status    string  `json:"status" tstype:"'pending' | 'complete' | 'expired'"`
 	ExpiresAt string  `json:"expiresAt"`
 	DeviceID  *string `json:"deviceId,omitempty"`
 }
@@ -153,16 +163,16 @@ type DeviceView struct {
 	CreatedAt               string             `json:"createdAt"`
 	LastSeenAt              *string            `json:"lastSeenAt"`
 	RevokedAt               *string            `json:"revokedAt"`
-	Kind                    string             `json:"kind"`
+	Kind                    string             `json:"kind" tstype:"DeviceKind"`
 	Online                  bool               `json:"online"`
 	Queued                  *int               `json:"queued,omitempty"`
 	QueuedScans             *int               `json:"queuedScans,omitempty"`
 	DroppedTotal            int                `json:"droppedTotal"`
 	DroppedCount            int                `json:"droppedCount"`
 	Version                 string             `json:"version,omitempty"`
-	DefaultDirection        string             `json:"defaultDirection"`
+	DefaultDirection        string             `json:"defaultDirection" tstype:"'stock_in' | 'stock_out'"`
 	InactivityRevertSeconds int                `json:"inactivityRevertSeconds"`
-	CommitMode              string             `json:"commitMode"`
+	CommitMode              string             `json:"commitMode" tstype:"'queue' | 'immediate'"`
 	BatteryPct              *int               `json:"batteryPct,omitempty"`
 	Charging                *bool              `json:"charging,omitempty"`
 	Diagnostics             []DeviceDiagnostic `json:"diagnostics,omitempty"`
@@ -218,16 +228,16 @@ type ScanInput struct {
 // ScanResult is one item outcome.
 type ScanResult struct {
 	ID          string  `json:"id"`
-	Status      string  `json:"status"`
-	Code        string  `json:"code,omitempty"`
+	Status      string  `json:"status" tstype:"'created' | 'duplicate' | 'conflict' | 'rejected'"`
+	Code        string  `json:"code,omitempty" tstype:"'validation'"`
 	Cursor      string  `json:"cursor,omitempty"`
 	ScanID      string  `json:"scanId,omitempty"`
 	Message     string  `json:"-"`
-	ScanStatus  string  `json:"scanStatus,omitempty"`
+	ScanStatus  string  `json:"scanStatus,omitempty" tstype:"'queued' | 'committed' | 'flagged'"`
 	Known       *bool   `json:"known,omitempty"`
 	ProductName *string `json:"productName,omitempty"`
 	Barcode     string  `json:"barcode,omitempty"`
-	Direction   string  `json:"direction,omitempty"`
+	Direction   string  `json:"direction,omitempty" tstype:"ScanDirection"`
 	QueuedCount *int    `json:"queuedCount,omitempty"`
 	OnHand      *int    `json:"onHand,omitempty"`
 	Delta       *int    `json:"delta,omitempty"`

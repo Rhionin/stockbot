@@ -13,17 +13,20 @@ const (
 	defaultInactivityRevertS = 300
 )
 
+// DeviceControlBarcodes are the two barcodes that switch a scanner's direction.
+type DeviceControlBarcodes struct {
+	StockIn  string `json:"stockIn"`
+	StockOut string `json:"stockOut"`
+}
+
 // DeviceHubConfig is the scanner-facing configuration blob.
 type DeviceHubConfig struct {
 	Label           string `json:"label"`
-	ControlBarcodes struct {
-		StockIn  string `json:"stockIn"`
-		StockOut string `json:"stockOut"`
-	} `json:"controlBarcodes"`
+	ControlBarcodes DeviceControlBarcodes `json:"controlBarcodes"`
 	IdleSeconds             int    `json:"idleSeconds"`
-	DefaultDirection        string `json:"defaultDirection"`
+	DefaultDirection        string `json:"defaultDirection" tstype:"'stock_in' | 'stock_out'"`
 	InactivityRevertSeconds int    `json:"inactivityRevertSeconds"`
-	CommitMode              string `json:"commitMode"`
+	CommitMode              string `json:"commitMode" tstype:"'queue' | 'immediate'"`
 	ConfigVersion           int    `json:"configVersion"`
 }
 

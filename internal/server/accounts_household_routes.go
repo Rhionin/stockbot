@@ -18,18 +18,6 @@ type memberPath struct {
 	UserID string `json:"userId"`
 }
 
-type devicePatchBody struct {
-	Label                   *string `json:"label"`
-	Name                    *string `json:"name"`
-	DefaultDirection        *string `json:"defaultDirection"`
-	InactivityRevertSeconds *int    `json:"inactivityRevertSeconds"`
-	CommitMode              *string `json:"commitMode"`
-}
-
-type deviceListBody struct {
-	Devices []auth.DeviceView `json:"devices"`
-}
-
 type deviceChangesBody struct {
 	Cursor  string            `json:"cursor"`
 	Changed bool              `json:"changed"`
@@ -240,7 +228,7 @@ func (s *accounts) listDevices(req Request[noBody, noBody], p auth.Principal) (a
 	}
 	since := strings.TrimSpace(req.RawRequest.URL.Query().Get("since"))
 	if since == "" {
-		return deviceListBody{Devices: list}, nil
+		return api.DeviceListResponse{Devices: list}, nil
 	}
 	out, err := changes.Compare(req.Context, s.db(), p.HouseholdID, changes.ScopeDevices, since)
 	if err != nil {
@@ -252,7 +240,7 @@ func (s *accounts) listDevices(req Request[noBody, noBody], p auth.Principal) (a
 	return NoStoreJSON{Value: deviceChangesBody{Cursor: out.Cursor, Changed: true, Devices: list}}, nil
 }
 
-func (s *accounts) patchDevice(req Request[devicePatchBody, idPath], p auth.Principal) (auth.DeviceView, error) {
+func (s *accounts) patchDevice(req Request[api.UpdateDeviceRequest, idPath], p auth.Principal) (auth.DeviceView, error) {
 	body := req.Body
 	if body.Label == nil && body.Name != nil && strings.TrimSpace(*body.Name) != "" {
 		body.Label = body.Name

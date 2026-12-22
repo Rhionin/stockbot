@@ -101,6 +101,11 @@ const device = (overrides: Partial<Device>): Device => ({
   revokedAt: null,
   kind: 'pi_hub',
   online: true,
+  droppedTotal: 0,
+  droppedCount: 0,
+  defaultDirection: 'stock_out',
+  inactivityRevertSeconds: 180,
+  commitMode: 'queue',
   ...overrides,
 });
 

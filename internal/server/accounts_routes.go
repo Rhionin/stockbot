@@ -377,17 +377,7 @@ func rejectOperatorInviteBody(r *http.Request) error {
 	return nil
 }
 
-type completePairBody struct {
-	Code  string `json:"code"`
-	Label string `json:"label"`
-	Hub   *struct {
-		Kind    string `json:"kind"`
-		Version string `json:"version"`
-		BootID  string `json:"bootId"`
-	} `json:"hub"`
-}
-
-func (s *accounts) completePairing(req Request[completePairBody, noBody], _ auth.Principal) (any, error) {
+func (s *accounts) completePairing(req Request[api.CompletePairingRequest, noBody], _ auth.Principal) (any, error) {
 	body := req.Body
 	if strings.TrimSpace(body.Code) == "" {
 		return nil, &auth.Error{Code: auth.CodeValidation, Message: auth.SentenceValidation}
@@ -407,14 +397,7 @@ func (s *accounts) completePairing(req Request[completePairBody, noBody], _ auth
 	if err != nil {
 		return nil, err
 	}
-	resp := struct {
-		DeviceID         string `json:"deviceId"`
-		Label            string `json:"label,omitempty"`
-		Token            string `json:"token"`
-		HouseholdName    string `json:"householdName,omitempty"`
-		Config           any    `json:"config,omitempty"`
-		HeartbeatSeconds int    `json:"heartbeatSeconds,omitempty"`
-	}{DeviceID: paired.DeviceID, Label: paired.Label, Token: paired.Token}
+	resp := api.CompletePairingResponse{DeviceID: paired.DeviceID, Label: paired.Label, Token: paired.Token}
 	if name, err := s.svc.HouseholdName(req.Context, paired.HouseholdID); err == nil {
 		resp.HouseholdName = name
 	}
@@ -423,7 +406,7 @@ func (s *accounts) completePairing(req Request[completePairBody, noBody], _ auth
 		if err != nil {
 			return nil, err
 		}
-		resp.Config = cfg
+		resp.Config = &cfg
 		resp.HeartbeatSeconds = 60
 	}
 	return Created{Value: resp}, nil
@@ -485,18 +468,7 @@ func (s *accounts) deviceScans(req Request[noBody, noBody], p auth.Principal) (a
 		return nil, &auth.Error{Code: auth.CodeValidation, Message: auth.SentenceValidation}
 	}
 	if hasScans {
-		var batch struct {
-			Scans []struct {
-				ID        string          `json:"id"`
-				Barcode   string          `json:"barcode"`
-				ScannedAt json.RawMessage `json:"scannedAt"`
-				Direction *string         `json:"direction"`
-				UnitCount int             `json:"unitCount"`
-				AgeMs     *int64          `json:"ageMs"`
-				BootID    string          `json:"bootId"`
-			} `json:"scans"`
-			DroppedCount int `json:"droppedCount"`
-		}
+		var batch api.DeviceScanBatchRequest
 		if err := json.Unmarshal(body, &batch); err != nil || batch.DroppedCount < 0 {
 			return nil, &auth.Error{Code: auth.CodeValidation, Message: auth.SentenceValidation}
 		}
@@ -511,21 +483,9 @@ func (s *accounts) deviceScans(req Request[noBody, noBody], p auth.Principal) (a
 		if results == nil {
 			results = []auth.ScanResult{}
 		}
-		return struct {
-			Results []auth.ScanResult    `json:"results"`
-			Config  auth.DeviceHubConfig `json:"config"`
-		}{Results: results, Config: s.deviceHubConfig(req.Context, p.HouseholdID, p.DeviceID)}, nil
+		return api.DeviceScanBatchResponse{Results: results, Config: s.deviceHubConfig(req.Context, p.HouseholdID, p.DeviceID)}, nil
 	}
-	var one struct {
-		ID        string          `json:"id"`
-		Barcode   string          `json:"barcode"`
-		ScannedAt json.RawMessage `json:"scannedAt"`
-		Direction *string         `json:"direction"`
-		UnitCount int             `json:"unitCount"`
-		Heartbeat bool            `json:"heartbeat"`
-		AgeMs     *int64          `json:"ageMs"`
-		BootID    string          `json:"bootId"`
-	}
+	var one api.DeviceScanRequest
 	if err := json.Unmarshal(body, &one); err != nil {
 		return nil, &auth.Error{Code: auth.CodeValidation, Message: auth.SentenceValidation}
 	}
@@ -556,7 +516,7 @@ func (s *accounts) deviceScans(req Request[noBody, noBody], p auth.Principal) (a
 	}
 	out := results[0]
 	out.Status = status
-	return out, nil
+	return api.NewDeviceScanResponse(out), nil
 }
 
 func scanInputFrom(id, barcode string, scannedAt json.RawMessage, direction *string, unit int, heartbeat bool, age *int64, bootID string) auth.ScanInput {
@@ -617,20 +577,7 @@ func printableScan(value string) bool {
 	return true
 }
 
-type heartbeatBody struct {
-	Version      string                       `json:"version"`
-	BootID       string                       `json:"bootId"`
-	UptimeS      int                          `json:"uptimeS"`
-	Queued       int                          `json:"queued"`
-	DroppedCount int                          `json:"droppedCount"`
-	ClockSynced  bool                         `json:"clockSynced"`
-	Rollback     bool                         `json:"rollback"`
-	BatteryPct   *int                         `json:"batteryPct"`
-	Charging     *bool                        `json:"charging"`
-	Diagnostics  []auth.DeviceDiagnosticInput `json:"diagnostics"`
-}
-
-func (s *accounts) heartbeat(req Request[heartbeatBody, noBody], p auth.Principal) (any, error) {
+func (s *accounts) heartbeat(req Request[api.DeviceHeartbeatRequest, noBody], p auth.Principal) (any, error) {
 	body := req.Body
 	if err := s.svc.ReceiveDeviceDiagnostics(req.Context, p, body.Diagnostics); err != nil {
 		return nil, err
@@ -643,13 +590,7 @@ func (s *accounts) heartbeat(req Request[heartbeatBody, noBody], p auth.Principa
 	if err != nil {
 		return nil, err
 	}
-	return struct {
-		ServerTime          string               `json:"serverTime"`
-		Config              auth.DeviceHubConfig `json:"config"`
-		HeartbeatSeconds    int                  `json:"heartbeatSeconds"`
-		RotateToken         bool                 `json:"rotateToken"`
-		DiagnosticsAccepted bool                 `json:"diagnosticsAccepted"`
-	}{
+	return api.DeviceHeartbeatResponse{
 		ServerTime:          s.svc.Now().UTC().Format("2006-01-02T15:04:05Z"),
 		Config:              s.deviceHubConfig(req.Context, p.HouseholdID, p.DeviceID),
 		HeartbeatSeconds:    60,
@@ -663,10 +604,7 @@ func (s *accounts) rotateToken(req Request[noBody, noBody], _ auth.Principal) (a
 	if err != nil {
 		return nil, err
 	}
-	return struct {
-		Token      string `json:"token"`
-		GraceUntil string `json:"graceUntil,omitempty"`
-	}{Token: next.Token, GraceUntil: next.GraceUntil}, nil
+	return api.RotatedDeviceToken{Token: next.Token, GraceUntil: next.GraceUntil}, nil
 }
 
 func (s *accounts) deleteAccount(req Request[api.DeleteAccountRequest, noBody], p auth.Principal) (any, error) {
