@@ -8,8 +8,8 @@ import (
 
 // CompletePairingRequest is POST /api/devices/pair/complete.
 type CompletePairingRequest struct {
-	Code  string `json:"code"`
-	Label string `json:"label,omitempty"`
+	Code  string      `json:"code"`
+	Label string      `json:"label,omitempty"`
 	Hub   *PairingHub `json:"hub,omitempty"`
 }
 
