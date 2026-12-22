@@ -50,6 +50,9 @@ export type HouseholdRole = 'owner' | 'member';
 /** Go: api.SessionKind */
 export type SessionKind = 'signed_out' | 'account';
 
+/** Go: auth.DeviceKind */
+export type DeviceKind = 'pi_hub' | 'box_hub' | 'direct' | 'esp32_scanner';
+
 /** Go: api.KrogerAppTestCode */
 export type KrogerAppTestCode = 'wrong_keys' | 'redirect_mismatch' | 'kroger_unreachable' | 'no_product_access';
 
@@ -980,6 +983,219 @@ export interface InvitePreview {
   householdName?: string;
   invitedBy?: string;
   expiresAt: string;
+}
+
+/** Go: auth.PairingCode */
+export interface PairingCode {
+  code: string;
+  qrPayload: string;
+  expiresAt: string;
+  pairingId: string;
+  barcodeValue: string;
+  qrValue: string;
+}
+
+/** Go: auth.PairingStatus */
+export interface PairingLookup {
+  pairingId: string;
+  status: 'pending' | 'complete' | 'expired';
+  expiresAt: string;
+  deviceId?: string;
+}
+
+/** Go: api.CompletePairingRequest */
+export interface CompletePairingRequest {
+  code: string;
+  label?: string;
+  hub?: PairingHub;
+}
+
+/** Go: api.PairingHub */
+export interface PairingHub {
+  kind: 'pi_hub' | 'box_hub' | 'esp32_scanner';
+  version: string;
+  bootId: string;
+}
+
+/** Go: auth.DeviceControlBarcodes */
+export interface DeviceControlBarcodes {
+  stockIn: string;
+  stockOut: string;
+}
+
+/** Go: auth.DeviceHubConfig */
+export interface DeviceHubConfig {
+  label: string;
+  controlBarcodes: DeviceControlBarcodes;
+  idleSeconds: number;
+  defaultDirection: 'stock_in' | 'stock_out';
+  inactivityRevertSeconds: number;
+  commitMode: 'queue' | 'immediate';
+  configVersion: number;
+}
+
+/** Go: api.CompletePairingResponse */
+export interface CompletePairingResponse {
+  deviceId: string;
+  label?: string;
+  token: string;
+  householdName?: string;
+  config?: DeviceHubConfig;
+  heartbeatSeconds?: 60;
+}
+
+/** Go: auth.DeviceView */
+export interface Device {
+  id: string;
+  label: string;
+  name?: string;
+  createdAt: string;
+  lastSeenAt: string | null;
+  revokedAt: string | null;
+  kind: DeviceKind;
+  online: boolean;
+  queued?: number;
+  queuedScans?: number;
+  droppedTotal: number;
+  droppedCount: number;
+  version?: string;
+  defaultDirection: 'stock_in' | 'stock_out';
+  inactivityRevertSeconds: number;
+  commitMode: 'queue' | 'immediate';
+  batteryPct?: number;
+  charging?: boolean;
+  diagnostics?: DeviceDiagnostic[];
+}
+
+/** Go: auth.DeviceDiagnostic */
+export interface DeviceDiagnostic {
+  id: string;
+  bootId: string;
+  code: string;
+  uptimeS: number;
+  receivedAt: string;
+}
+
+/** One firmware event a heartbeat reports. Go: auth.DeviceDiagnosticInput */
+export interface DeviceDiagnosticInput {
+  id: string;
+  bootId: string;
+  code: string;
+  uptimeS: number;
+}
+
+/** Go: api.UpdateDeviceRequest */
+export interface UpdateDeviceRequest {
+  label?: string;
+  name?: string;
+  defaultDirection?: 'stock_in' | 'stock_out';
+  inactivityRevertSeconds?: number;
+  commitMode?: 'queue' | 'immediate';
+}
+
+/** Go: api.DeviceListResponse */
+export interface DeviceListResponse {
+  devices: Device[];
+}
+
+/** Go: api.DeviceScanRequest */
+export interface DeviceScanRequest {
+  id: string;
+  barcode?: string;
+  scannedAt?: string;
+  direction?: ScanDirection;
+  unitCount?: number;
+  heartbeat?: boolean;
+  ageMs?: number;
+  bootId?: string;
+}
+
+/** Go: api.DeviceScanResponse */
+export interface DeviceScanResponse {
+  id: string;
+  status: 'accepted' | 'duplicate';
+  code?: string;
+  cursor?: string;
+  scanId?: string;
+  scanStatus?: 'queued' | 'committed' | 'flagged';
+  known?: boolean;
+  productName?: string;
+  barcode?: string;
+  direction?: ScanDirection;
+  queuedCount?: number;
+  onHand?: number;
+  delta?: number;
+  backfilled?: boolean;
+}
+
+/** Go: api.DeviceScanBatchItem */
+export interface DeviceScanBatchItem {
+  id: string;
+  barcode?: string;
+  scannedAt?: string;
+  direction?: ScanDirection;
+  unitCount?: number;
+  ageMs?: number;
+  bootId?: string;
+}
+
+/** Go: api.DeviceScanBatchRequest */
+export interface DeviceScanBatchRequest {
+  scans: DeviceScanBatchItem[];
+  droppedCount?: number;
+}
+
+/** One item of a batch answer. Go: auth.ScanResult */
+export interface DeviceScanBatchResult {
+  id: string;
+  status: 'created' | 'duplicate' | 'conflict' | 'rejected';
+  code?: 'validation';
+  cursor?: string;
+  scanId?: string;
+  scanStatus?: 'queued' | 'committed' | 'flagged';
+  known?: boolean;
+  productName?: string;
+  barcode?: string;
+  direction?: ScanDirection;
+  queuedCount?: number;
+  onHand?: number;
+  delta?: number;
+  backfilled?: boolean;
+}
+
+/** Go: api.DeviceScanBatchResponse */
+export interface DeviceScanBatchResponse {
+  results: DeviceScanBatchResult[];
+  config: DeviceHubConfig;
+}
+
+/** Go: api.DeviceHeartbeatRequest */
+export interface DeviceHeartbeatRequest {
+  version: string;
+  bootId: string;
+  uptimeS: number;
+  queued: number;
+  droppedCount?: number;
+  clockSynced: boolean;
+  rollback?: boolean;
+  batteryPct?: number;
+  charging?: boolean;
+  diagnostics?: DeviceDiagnosticInput[];
+}
+
+/** Go: api.DeviceHeartbeatResponse */
+export interface DeviceHeartbeatResponse {
+  serverTime: string;
+  config: DeviceHubConfig;
+  heartbeatSeconds: 60;
+  rotateToken: boolean;
+  diagnosticsAccepted: boolean;
+}
+
+/** Go: api.RotatedDeviceToken */
+export interface RotatedDeviceToken {
+  token: string;
+  graceUntil?: string;
 }
 
 /** Go: api.DeleteAccountRequest */

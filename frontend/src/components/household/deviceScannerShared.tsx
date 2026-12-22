@@ -22,7 +22,7 @@ function hosted(error: unknown, fallback: string): string {
 }
 
 function displayName(device: Device): string {
-  return device.label?.trim() || deviceUntitledLabel(device.kind);
+  return device.label.trim() || deviceUntitledLabel(device.kind);
 }
 
 function seen(device: Device): string {
@@ -101,9 +101,9 @@ export function DeviceScannerList({
         {devices.map((device) => {
           const pill = batteryPill(device);
           const settingsDisabled = savingDeviceId === device.id;
-          const commitMode = device.commitMode ?? 'queue';
-          const defaultDirection = device.defaultDirection ?? 'stock_out';
-          const inactivityRevertSeconds = device.inactivityRevertSeconds ?? 300;
+          const commitMode = device.commitMode;
+          const defaultDirection = device.defaultDirection;
+          const inactivityRevertSeconds = device.inactivityRevertSeconds;
           return (
             <li
               key={device.id}
@@ -210,7 +210,7 @@ export function DeviceScannerList({
                       onPress={() => {
                         setRenameId(device.id);
                         setRenameKind(device.kind);
-                        setLabel(device.label ?? '');
+                        setLabel(device.label);
                       }}
                     >
                       Rename

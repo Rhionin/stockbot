@@ -89,6 +89,16 @@ func TestAccountsDeviceAPI(t *testing.T) {
 	if hub.Code != http.StatusCreated || strings.Contains(hub.Body.String(), c.house) || !strings.Contains(hub.Body.String(), `"heartbeatSeconds":60`) || !strings.Contains(hub.Body.String(), `"config"`) {
 		t.Fatalf("hub complete %d %s", hub.Code, hub.Body.String())
 	}
+	plainPair := c.authed(http.MethodPost, "/api/devices/pair", map[string]any{})
+	var plainCode auth.PairingCode
+	if err := json.Unmarshal(plainPair.Body.Bytes(), &plainCode); err != nil {
+		t.Fatal(err)
+	}
+	nonHub := c.anon(http.MethodPost, "/api/devices/pair/complete", map[string]any{"code": plainCode.Code, "label": "Phone"}, app.EntryPublic)
+	if nonHub.Code != http.StatusCreated || strings.Contains(nonHub.Body.String(), "heartbeatSeconds") || strings.Contains(nonHub.Body.String(), `"config"`) ||
+		!strings.Contains(nonHub.Body.String(), `"deviceId"`) || !strings.Contains(nonHub.Body.String(), `"token"`) {
+		t.Fatalf("non-hub complete %d %s", nonHub.Code, nonHub.Body.String())
+	}
 	var paired struct {
 		DeviceID string `json:"deviceId"`
 		Token    string `json:"token"`

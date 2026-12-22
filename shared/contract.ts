@@ -5,6 +5,8 @@ import type { BackfillCommitResponse, BackfillPairMoves, BatchCommitInput, Batch
 export type { BackfillCommitResponse, BackfillPairMoves, BatchCommitInput, BatchCommitResponse, CreateScanEntryInput, SetScannerModeResponse, StockOutCount };
 import type { AcceptInviteAccount, AcceptInviteHousehold, AcceptInviteRequest, AcceptInviteResponse, AuthSession, ChangeRoleRequest, CreateHouseholdRequest, CreateHouseholdResponse, DeleteAccountRequest, DeleteHouseholdRequest, Household, HouseholdDeleted, HouseholdListResponse, HouseholdRole, InviteCreateRequest, InviteCreated, InviteListResponse, InvitePreview, InviteSummary, LoginRequest, LoginResponse, Member, MemberListResponse, RenameHouseholdRequest, ResetLinkCreated, ResetPasswordRequest, SessionHousehold, SessionHouseholdCard, SessionKind, SessionUser, SwitchHouseholdRequest } from './generated/api';
 export type { AcceptInviteAccount, AcceptInviteHousehold, AcceptInviteRequest, AcceptInviteResponse, AuthSession, ChangeRoleRequest, CreateHouseholdRequest, CreateHouseholdResponse, DeleteAccountRequest, DeleteHouseholdRequest, Household, HouseholdDeleted, HouseholdListResponse, HouseholdRole, InviteCreateRequest, InviteCreated, InviteListResponse, InvitePreview, InviteSummary, LoginRequest, LoginResponse, Member, MemberListResponse, RenameHouseholdRequest, ResetLinkCreated, ResetPasswordRequest, SessionHousehold, SessionHouseholdCard, SessionKind, SessionUser, SwitchHouseholdRequest };
+import type { CompletePairingRequest, CompletePairingResponse, Device, DeviceDiagnostic, DeviceDiagnosticInput, DeviceHeartbeatRequest, DeviceHeartbeatResponse, DeviceHubConfig, DeviceKind, DeviceListResponse, DeviceScanBatchItem, DeviceScanBatchRequest, DeviceScanBatchResponse, DeviceScanBatchResult, DeviceScanRequest, DeviceScanResponse, PairingCode, PairingHub, PairingLookup, RotatedDeviceToken, UpdateDeviceRequest } from './generated/api';
+export type { CompletePairingRequest, CompletePairingResponse, Device, DeviceDiagnostic, DeviceDiagnosticInput, DeviceHeartbeatRequest, DeviceHeartbeatResponse, DeviceHubConfig, DeviceKind, DeviceListResponse, DeviceScanBatchItem, DeviceScanBatchRequest, DeviceScanBatchResponse, DeviceScanBatchResult, DeviceScanRequest, DeviceScanResponse, PairingCode, PairingHub, PairingLookup, RotatedDeviceToken, UpdateDeviceRequest };
 import type { InventoryItem, Item, PantryLinkSuggestion, ProductSummary, ProvisionFailedReason, ProvisionReport, ProvisionResultStatus, ProvisionSkipReason, ProvisionUnknownReason, ScanDirection, ScanStatus, ShoppingListEntry, ShoppingListExportResultEntry, TargetConflictMember } from './types';
 
 export interface HouseholdSession {
@@ -846,178 +848,12 @@ export interface HostedErrorBody {
   suggestions?: unknown;
 }
 
-export interface PairingCode {
-  code: string;
-  qrPayload: string;
-  expiresAt: string;
-  /** Poll id for GET /api/devices/pair/{pairingId}. */
-  pairingId: string;
-  /** Same text as `code`, drawn as Code 128, and the typed-code fallback. */
-  barcodeValue: string;
-  /** Same text as `qrPayload`, drawn as QR. */
-  qrValue: string;
-}
-
-export interface PairingLookup {
-  pairingId: string;
-  status: 'pending' | 'complete' | 'expired';
-  expiresAt: string;
-  deviceId?: string;
-}
-
-export interface CompletePairingRequest {
-  code: string;
-  label?: string;
-  hub?: { kind: 'pi_hub' | 'box_hub' | 'esp32_scanner'; version: string; bootId: string };
-}
-
-export interface DeviceHubConfig {
-  label?: string;
-  controlBarcodes: { stockIn: string; stockOut: string };
-  idleSeconds: number;
-  defaultDirection?: 'stock_in' | 'stock_out';
-  inactivityRevertSeconds?: number;
-  commitMode?: 'queue' | 'immediate';
-  configVersion: number;
-}
-
-export interface CompletePairingResponse {
-  deviceId: string;
-  token: string;
-  config?: DeviceHubConfig;
-  heartbeatSeconds?: 60;
-}
-
-export type DeviceKind = 'pi_hub' | 'box_hub' | 'direct' | 'esp32_scanner';
-
 /** Captive-portal SSID prefix for ESP32 scanner setup APs. Must match firmware `kScannerSetupApPrefix`. */
 export const SCANNER_SETUP_SSID_PREFIX = 'Scanner-Setup-';
 
-export interface Device {
-  id: string;
-  label: string | null;
-  createdAt: string;
-  /** In-memory last contact. The database row is written on a status flip or every 5 minutes. */
-  lastSeenAt: string | null;
-  revokedAt: string | null;
-  kind: DeviceKind;
-  /** Server-computed from the in-memory lastSeenAt: within 300 seconds. */
-  online: boolean;
-  /** Last heartbeat queue depth. The hub disconnect confirm uses it as N. */
-  queued?: number;
-  defaultDirection?: 'stock_in' | 'stock_out';
-  inactivityRevertSeconds?: number;
-  commitMode?: 'queue' | 'immediate';
-  batteryPct?: number | null;
-  charging?: boolean | null;
-  diagnostics?: DeviceDiagnostic[];
-}
-
-export interface DeviceDiagnostic {
-  id: string;
-  bootId: string;
-  code: string;
-  uptimeS: number;
-  receivedAt: string;
-}
-
-export interface UpdateDeviceRequest {
-  label?: string;
-  defaultDirection?: 'stock_in' | 'stock_out';
-  inactivityRevertSeconds?: number;
-  commitMode?: 'queue' | 'immediate';
-}
-
-/** @deprecated Use UpdateDeviceRequest */
+/** @deprecated Use UpdateDeviceRequest. No Go struct decodes this; PATCH /api/devices/{id} reads UpdateDeviceRequest. */
 export interface RenameDeviceRequest {
   label: string;
-}
-
-export interface DeviceListResponse {
-  devices: Device[];
-}
-
-export interface DeviceScanRequest {
-  id: string;
-  barcode?: string;
-  scannedAt?: string;
-  direction?: ScanDirection;
-  unitCount?: number;
-  heartbeat?: boolean;
-}
-
-export interface DeviceScanResponse {
-  id: string;
-  /** `accepted` is the single-body form of a batch item's `created`. */
-  status: 'accepted' | 'duplicate';
-  cursor: string;
-  scanStatus?: 'queued' | 'committed' | 'flagged';
-  known?: boolean;
-  productName?: string | null;
-  barcode?: string;
-  direction?: ScanDirection;
-  queuedCount?: number;
-  delta?: number;
-  onHand?: number;
-  backfilled?: boolean;
-}
-
-/** Stage 1 batch on POST /api/device/scans. A body is a batch when it has `scans`. Both `scans` and `id` is validation. */
-export interface DeviceScanBatchRequest {
-  scans: {
-    id: string;
-    barcode?: string;
-    scannedAt?: string;
-    direction?: ScanDirection;
-    unitCount?: number;
-    ageMs?: number;
-    bootId?: string;
-  }[];
-  droppedCount?: number;
-}
-
-export interface DeviceScanBatchResponse {
-  results: {
-    id: string;
-    status: 'created' | 'duplicate' | 'conflict' | 'rejected';
-    /** Present only when status is `rejected`. */
-    code?: 'validation';
-    scanStatus?: 'queued' | 'committed' | 'flagged';
-    known?: boolean;
-    productName?: string | null;
-    barcode?: string;
-    direction?: ScanDirection;
-    queuedCount?: number;
-    delta?: number;
-    onHand?: number;
-    backfilled?: boolean;
-  }[];
-  config: DeviceHubConfig;
-}
-
-export interface DeviceHeartbeatRequest {
-  version: string;
-  bootId: string;
-  uptimeS: number;
-  queued: number;
-  droppedCount?: number;
-  clockSynced: boolean;
-  batteryPct?: number;
-  charging?: boolean;
-  diagnostics?: Pick<DeviceDiagnostic, 'id' | 'bootId' | 'code' | 'uptimeS'>[];
-}
-
-export interface DeviceHeartbeatResponse {
-  serverTime: string;
-  config: DeviceHubConfig;
-  heartbeatSeconds: 60;
-  rotateToken: boolean;
-  diagnosticsAccepted?: boolean;
-  update?: { version: string; url: string; sha256: string; sig: string };
-}
-
-export interface RotatedDeviceToken {
-  token: string;
 }
 
 export interface HostedCreateScanRequest {

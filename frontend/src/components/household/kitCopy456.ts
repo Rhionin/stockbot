@@ -127,8 +127,8 @@ export function resolveWallBarcodeSettings(
   const [firstScanner, ...otherScanners] = scanners;
   if (firstScanner === undefined) return defaultWallBarcodeSettings();
   const settingsFor = (row: (typeof scanners)[number]): WallBarcodeSettings => ({
-    inactivityRevertSeconds: row.inactivityRevertSeconds ?? 300,
-    defaultDirection: row.defaultDirection ?? 'stock_out',
+    inactivityRevertSeconds: row.inactivityRevertSeconds,
+    defaultDirection: row.defaultDirection,
   });
   if (otherScanners.length === 0) return settingsFor(firstScanner);
   const first = settingsFor(firstScanner);

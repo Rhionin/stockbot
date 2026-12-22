@@ -27,7 +27,7 @@ export function WallBarcodeSheetModal({
   const scannerName = useMemo(() => {
     const scanners = devices.filter((row) => row.kind === 'esp32_scanner' && row.revokedAt == null);
     const [only] = scanners;
-    if (scanners.length === 1 && only) return only.label?.trim() || undefined;
+    if (scanners.length === 1 && only) return only.label.trim() || undefined;
     return undefined;
   }, [devices]);
 
