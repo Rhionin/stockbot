@@ -15,6 +15,8 @@ go run ./cmd/server
 
 ## Configuration
 
+Every variable, with its default and whether it is secret, is listed in [docs/environment.md](../../docs/environment.md).
+
 | Environment Variable | Default | Description |
 |---------------------|---------|-------------|
 | `ADDR` | `:8080` | The one listen address. `LAN_LISTEN_ADDR` fills it only when `ADDR` is empty. `PUBLIC_LISTEN_ADDR` is ignored |
