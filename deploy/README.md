@@ -548,7 +548,7 @@ Recreating the container briefly drops the scanner session, but the listener rec
 
 ## Configuration
 
-All configuration is handled through environment variables in `/opt/pantry/.env`. Copy from `.env.example` and modify as needed. [docs/environment.md](../docs/environment.md) lists every variable the server, hub, Grocy sync and backup programs read.
+All configuration is handled through environment variables in `/opt/pantry/.env`. Copy from `.env.example` and modify as needed:
 
 | Variable | Default | Description |
 |----------|---------|-------------|
