@@ -2,7 +2,6 @@
 // The Go types named on each declaration are the source. Change those, then
 // run the generator; a Go test fails while this file is out of date.
 
-import type { RestockMode } from "../contract";
 import type { GroupDefaultKind, GroupGoalBlockerReason, GroupGoalKind, GroupGoalStatus, GroupGoalUnit, ListTakenOffReason, NeedsAttentionFixCode, NetDimension, NetSizeOrigin, SuggestionKind } from "../types";
 
 /** Go: scan.ScanDirection */
@@ -49,6 +48,9 @@ export type HouseholdRole = 'owner' | 'member';
 
 /** Go: api.SessionKind */
 export type SessionKind = 'signed_out' | 'account';
+
+/** Go: auth.RestockMode */
+export type RestockMode = 'auto' | 'ask_restock' | 'ask_hold';
 
 /** Go: auth.DeviceKind */
 export type DeviceKind = 'pi_hub' | 'box_hub' | 'direct' | 'esp32_scanner';
@@ -627,6 +629,18 @@ export interface ShoppingListSendResultRow {
   reason?: LastSendReason;
   quantity: number;
   attemptedAt: string;
+}
+
+/** GET and PATCH /api/household/settings. State only: never the password or its hash. Go: auth.HouseholdSettings */
+export interface HouseholdSettings {
+  restockMode: RestockMode;
+}
+
+/** Go: api.CommitScanRequest */
+export interface CommitScanRequest {
+  instanceId?: string;
+  linkProductId?: string;
+  backfill?: boolean;
 }
 
 /** Go: api.CreateScanRequest */
