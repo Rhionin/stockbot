@@ -35,12 +35,6 @@ type ShoppingListExportHandler struct {
 	Now          func() time.Time
 }
 
-// cartRestartAfter is how long an open Kroger cart can go without a send
-// before the next send starts a new one. By then the earlier lines have almost
-// certainly been checked out or expired, and topping up would send only the
-// difference to a cart that no longer holds them.
-const cartRestartAfter = 7 * 24 * time.Hour
-
 func (h *ShoppingListExportHandler) now() time.Time {
 	if h.Now != nil {
 		return h.Now()
@@ -200,7 +194,7 @@ func (h *ShoppingListExportHandler) Handle(req Request[shoppingListExportRequest
 		return nil, InternalError(err)
 	}
 	if h.Coalescer != nil {
-		if !h.Coalescer.Drain(req.Context, scope.HouseholdID(), listDrainTimeout) {
+		if !h.Coalescer.Drain(req.Context, scope.HouseholdID(), listmodel.DrainTimeout) {
 			deadline := time.Now().Add(2 * time.Second)
 			fresh := false
 			for time.Now().Before(deadline) {
@@ -215,11 +209,11 @@ func (h *ShoppingListExportHandler) Handle(req Request[shoppingListExportRequest
 		}
 	}
 
-	provision, err := loadShoppingSnapshot(req.Context, scope, h.Pantry, h.ShoppingList)
+	provision, err := listmodel.LoadSnapshot(req.Context, scope, h.Pantry, h.ShoppingList)
 	if err != nil {
 		return nil, InternalError(err)
 	}
-	lineCtx, err := loadLineStoreContext(req.Context, h.DB, scope)
+	lineCtx, err := listmodel.LoadLineStoreContext(req.Context, h.DB, scope)
 	if err != nil {
 		return nil, InternalError(err)
 	}
@@ -236,12 +230,12 @@ func (h *ShoppingListExportHandler) Handle(req Request[shoppingListExportRequest
 	providerID := cart.ProviderID(req.Body.Provider)
 	providerInferred := false
 	if providerID == "" && req.Body.Provider == "" {
-		if id, ok := soleHouseholdConfiguredProvider(req.Context, scope, h.Registry, h.Credentials); ok {
+		if id, ok := listmodel.SoleConfiguredProvider(req.Context, scope, h.Registry, h.Credentials); ok {
 			providerID = cart.ProviderID(id)
 			providerInferred = true
 		}
 	}
-	gate := providerGate(req.Context, scope, h.Registry, h.Credentials)
+	gate := listmodel.ProviderGate(req.Context, scope, h.Registry, h.Credentials)
 	if err := validateScopedExportCart(provision, lineCtx, string(providerID), scoped, products, gate); err != nil {
 		return nil, err
 	}
@@ -331,7 +325,7 @@ func (h *ShoppingListExportHandler) Handle(req Request[shoppingListExportRequest
 		ScopedItemIDs: scoped,
 		CanSendToCart: func(itemID, productID string, runStoreID *string) bool {
 			row := shopping.ShoppingListItem{ItemID: itemID, RunStoreID: runStoreID}
-			return lineCanSendToCart(lineCtx, row, productID, targetProvider, nil, gate)
+			return listmodel.LineCanSendToCart(lineCtx, row, productID, targetProvider, nil, gate)
 		},
 	})
 	startedNewCart, restartReason, err := h.prepareCart(req.Context, scope, providerID, req.Body.Fresh)
@@ -407,7 +401,7 @@ func planExportLines(provision shoppingProvision, lineCtx *store.LineStoreContex
 			}
 		}
 		if providerID != "" {
-			if !lineCanSendToCart(lineCtx, entry, products[entry.ItemID], providerID, nil, gate) {
+			if !listmodel.LineCanSendToCart(lineCtx, entry, products[entry.ItemID], providerID, nil, gate) {
 				continue
 			}
 		}

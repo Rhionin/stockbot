@@ -28,8 +28,8 @@ func reportServerError(r *http.Request, err error) {
 	}
 	cause := err
 	var httpErr *HTTPError
-	if errors.As(err, &httpErr) && httpErr.reportCause != nil {
-		cause = httpErr.reportCause
+	if errors.As(err, &httpErr) && httpErr.ReportCause != nil {
+		cause = httpErr.ReportCause
 	}
 	hub.WithScope(func(scope *sentry.Scope) {
 		scope.SetTag("error_category", sentryproxy.ErrorCategory(cause))

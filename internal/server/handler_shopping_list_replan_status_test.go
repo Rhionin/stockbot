@@ -16,6 +16,7 @@ import (
 	"github.com/Rhionin/stockbot/internal/changes"
 	"github.com/Rhionin/stockbot/internal/inventory"
 	"github.com/Rhionin/stockbot/internal/shopping"
+	"github.com/Rhionin/stockbot/internal/shopping/listmodel"
 )
 
 // --- T4 touched line (HTTP) ---
@@ -857,12 +858,12 @@ func TestReplanBasisStableShape(t *testing.T) {
 	scope := primaryScope(t, env.DB)
 	pantry := inventory.NewPantry(env.DB)
 	shoppingList := shopping.NewStore(env.DB)
-	provision, err := loadShoppingSnapshot(context.Background(), scope, pantry, shoppingList)
+	provision, err := listmodel.LoadSnapshot(context.Background(), scope, pantry, shoppingList)
 	if err != nil {
 		t.Fatal(err)
 	}
 	ledger := cart.NewLedger(env.DB)
-	masterRows, err := presentShoppingList(req, scope, provision, ledger, env.Registry, nil, nil, nil)
+	masterRows, err := listmodel.PresentList(context.Background(), scope, listmodel.TargetProviderID(context.Background(), scope, providerQuery(req), env.Registry, nil), provision, ledger, env.Registry, nil, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
