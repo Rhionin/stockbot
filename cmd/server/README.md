@@ -48,7 +48,6 @@ Every variable, with its default and whether it is secret, is listed in [docs/en
 | `PRODUCT_OPENER_PASSWORD` | empty | Password for that account. Never invent one |
 | `STOCK_IN_CONTROL_BARCODE` | `STOCK_IN` | Barcode to switch to stock-in mode |
 | `STOCK_OUT_CONTROL_BARCODE` | `STOCK_OUT` | Barcode to switch to stock-out mode |
-| `HEADLESS_USER_ID` | `user-1` | User ID for headless scan operations |
 | `SENTRY_DSN` | empty | Error reporting. Empty disables it and makes no network calls |
 | `SENTRY_ENVIRONMENT` | empty | Sent with errors when `SENTRY_DSN` is set. Empty means `production` |
 | `SENTRY_TUNNEL_PROJECT_IDS` | empty | Comma-separated project ids the browser tunnel may forward. Empty hides `POST /api/sentry-tunnel` |
