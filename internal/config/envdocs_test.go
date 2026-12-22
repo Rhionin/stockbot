@@ -22,9 +22,7 @@ var envReaders = map[string]bool{
 }
 
 // envExempt lists names the scan cannot see as literals.
-var envExempt = map[string]string{
-	"HEADLESS_USER_ID": "retired variable built by concatenation so the program no longer carries it as one literal",
-}
+var envExempt = map[string]string{}
 
 var envName = regexp.MustCompile(`^[A-Z][A-Z0-9_]+$`)
 

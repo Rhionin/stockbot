@@ -77,7 +77,7 @@ func loadCartRegistry(db *sql.DB) (*cart.Registry, *cart.Ledger, server.Provider
 	if !configured && !disabled {
 		log.Println("Kroger provider registered without deploy-time app credentials; households configure their own store app in settings")
 	} else if configured && !disabled {
-		log.Println("Kroger deploy-time app credentials loaded for cutover seeding only")
+		log.Println("Kroger deploy-time app credentials loaded")
 	}
 	return registry, ledger, envCreds
 }
@@ -144,28 +144,6 @@ func start(stop <-chan struct{}) error {
 		return fmt.Errorf("run migrations: %w", err)
 	}
 	log.Println("migrations applied")
-	cutoverEnv := app.KrogerCutoverEnv{
-		ClientID:     cfg.Kroger.ClientID,
-		ClientSecret: cfg.Kroger.ClientSecret,
-		RedirectURI:  cfg.Kroger.RedirectURI,
-		Modality:     cfg.Kroger.ModalityRaw,
-	}
-	if cutoverEnv.RedirectURI == "" && site.AppBaseURL != "" {
-		cutoverEnv.RedirectURI = site.AbsoluteURL("/api/providers/kroger/callback")
-	}
-	fixupReport := ""
-	if report, err := app.CheckStartupFixups(context.Background(), sqlDB, cfg.RetiredScannerUserID); err != nil {
-		log.Printf("startup fixups: could not check: %s", err.Error())
-	} else {
-		fixupReport = report.String()
-		log.Print(fixupReport)
-	}
-	if err := app.RunKrogerAppCutover(context.Background(), sqlDB, cutoverEnv); err != nil {
-		return fmt.Errorf("kroger app cutover: %w", err)
-	}
-	if err := app.RunKrogerLegacyConnectionCleanup(context.Background(), sqlDB); err != nil {
-		return fmt.Errorf("kroger legacy connection cleanup: %w", err)
-	}
 	directory := auth.NewService(sqlDB, cfg.SetupDir)
 	if err := directory.Boot(context.Background()); err != nil {
 		log.Printf("setup code: %s", err.Error())
@@ -173,18 +151,12 @@ func start(stop <-chan struct{}) error {
 	if _, err := product.BackfillNetSizes(context.Background(), sqlDB); err != nil {
 		return fmt.Errorf("backfill product sizes: %w", err)
 	}
-	if err := auth.RejectRetiredHeadlessUser(context.Background(), sqlDB, cfg.RetiredScannerUserID); err != nil {
-		return fmt.Errorf("scan listener: %w", err)
-	}
 	primary, err := auth.PrimaryScope(context.Background(), sqlDB)
 	if err != nil {
 		return fmt.Errorf("household: %w", err)
 	}
 	if err := group.NewGroups(sqlDB).Seed(context.Background(), primary); err != nil {
 		return fmt.Errorf("seed group suggestions: %w", err)
-	}
-	if err := app.ReplanAfterGroupGoals(context.Background(), sqlDB, time.Now(), server.HouseholdListPlanner(sqlDB)); err != nil {
-		return fmt.Errorf("refresh lists after group goals: %w", err)
 	}
 
 	catalog := product.NewCatalog(sqlDB)
@@ -257,9 +229,6 @@ func start(stop <-chan struct{}) error {
 		log.Print("sentry: error reporting is off")
 	} else {
 		log.Print("sentry: error reporting is on")
-	}
-	if fixupReport != "" {
-		sentryproxy.ReportInfo(fixupReport)
 	}
 
 	pushCfg := loadPushConfig()

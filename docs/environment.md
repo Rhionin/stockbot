@@ -65,7 +65,6 @@ The backup program also reads a 0400 settings file (not the environment) with `R
 | `SCANNER_DEVICE` | `/dev/input/pantry-scanner` | no | Barcode scanner device path |
 | `STOCK_IN_CONTROL_BARCODE` | `STOCK_IN` | no | Barcode that switches scanning to stock-in |
 | `STOCK_OUT_CONTROL_BARCODE` | `STOCK_OUT` | no | Barcode that switches scanning to stock-out |
-| `HEADLESS_USER_ID` | retired | no | No longer used. The server warns when it is set. Unset it |
 
 ## Push
 

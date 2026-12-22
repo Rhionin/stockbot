@@ -61,34 +61,6 @@ func TestPrimaryAndDirectScannerStayOnHouseholdOne(t *testing.T) {
 	}
 }
 
-func TestRejectRetiredHeadlessUser(t *testing.T) {
-	db := openAuthDB(t)
-	ctx := context.Background()
-	if err := RejectRetiredHeadlessUser(ctx, db, ""); err != nil {
-		t.Fatal(err)
-	}
-	if err := RejectRetiredHeadlessUser(ctx, db, "   "); err != nil {
-		t.Fatal(err)
-	}
-	var legacy string
-	if err := db.QueryRow(`SELECT legacy_user_id FROM households WHERE is_primary = 1`).Scan(&legacy); err != nil {
-		t.Fatal(err)
-	}
-	if legacy == "" {
-		t.Fatal("primary household has no legacy id")
-	}
-	if err := RejectRetiredHeadlessUser(ctx, db, legacy); err != nil {
-		t.Fatal(err)
-	}
-	if err := RejectRetiredHeadlessUser(ctx, db, " "+legacy+" "); err != nil {
-		t.Fatal(err)
-	}
-	err := RejectRetiredHeadlessUser(ctx, db, "someone-else")
-	if err == nil || !strings.Contains(err.Error(), "HEADLESS_USER_ID") {
-		t.Fatalf("err %v", err)
-	}
-}
-
 func TestPrimaryScopeMissingHousehold(t *testing.T) {
 	db := openAuthDB(t)
 	if _, err := db.Exec(`DELETE FROM devices`); err != nil {
