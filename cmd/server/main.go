@@ -153,6 +153,13 @@ func start(stop <-chan struct{}) error {
 	if cutoverEnv.RedirectURI == "" && site.AppBaseURL != "" {
 		cutoverEnv.RedirectURI = site.AbsoluteURL("/api/providers/kroger/callback")
 	}
+	fixupReport := ""
+	if report, err := app.CheckStartupFixups(context.Background(), sqlDB, cfg.RetiredScannerUserID); err != nil {
+		log.Printf("startup fixups: could not check: %s", err.Error())
+	} else {
+		fixupReport = report.String()
+		log.Print(fixupReport)
+	}
 	if err := app.RunKrogerAppCutover(context.Background(), sqlDB, cutoverEnv); err != nil {
 		return fmt.Errorf("kroger app cutover: %w", err)
 	}
@@ -250,6 +257,9 @@ func start(stop <-chan struct{}) error {
 		log.Print("sentry: error reporting is off")
 	} else {
 		log.Print("sentry: error reporting is on")
+	}
+	if fixupReport != "" {
+		sentryproxy.ReportInfo(fixupReport)
 	}
 
 	pushCfg := loadPushConfig()

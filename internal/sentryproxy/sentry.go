@@ -410,3 +410,16 @@ func WithPoolWait(pools map[string]*sql.DB, next http.Handler) http.Handler {
 		next.ServeHTTP(w, r)
 	})
 }
+
+// ReportInfo sends text as one info-level message. It does nothing when
+// reporting is off. The scrubber keeps messages that start with an
+// allowed prefix; text must carry no household data.
+func ReportInfo(text string) {
+	if !sentryEnabled.Load() {
+		return
+	}
+	sentry.WithScope(func(scope *sentry.Scope) {
+		scope.SetLevel(sentry.LevelInfo)
+		sentry.CaptureMessage(text)
+	})
+}
