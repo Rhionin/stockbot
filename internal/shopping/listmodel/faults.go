@@ -6,6 +6,7 @@ var (
 	faultMu                     sync.Mutex
 	faultAfterHouseholdTripMeta func() error
 	faultAfterBatchActiveSkips  func() error
+	faultApplyZeroForTrip       func() error
 )
 
 func swapFault[T any](slot *T, fn T, isNil func(T) bool) (restore func()) {
@@ -39,4 +40,9 @@ func SetFaultAfterHouseholdTripMetaForTest(fn func() error) (restore func()) {
 // SetFaultAfterBatchActiveSkipsForTest injects a fault before the skip batch load.
 func SetFaultAfterBatchActiveSkipsForTest(fn func() error) (restore func()) {
 	return swapFault(&faultAfterBatchActiveSkips, fn, errFaultNil)
+}
+
+// SetFaultApplyZeroForTripForTest makes ApplyZeroForTrip fail, for a handler test that checks the list request fails cleanly.
+func SetFaultApplyZeroForTripForTest(fn func() error) (restore func()) {
+	return swapFault(&faultApplyZeroForTrip, fn, errFaultNil)
 }
