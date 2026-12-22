@@ -9,6 +9,7 @@ import (
 	"github.com/Rhionin/stockbot/internal/cart/appcred"
 	"github.com/Rhionin/stockbot/internal/cart/connection"
 	"github.com/Rhionin/stockbot/internal/shopping"
+	"github.com/Rhionin/stockbot/internal/shopping/listmodel"
 	"github.com/Rhionin/stockbot/internal/supply"
 	"github.com/Rhionin/stockbot/internal/tenant"
 )
@@ -54,13 +55,13 @@ func (h *ShoppingListSummaryHandler) Handle(req Request[struct{}, struct{}]) (Sh
 	if err != nil {
 		return ShoppingListSummaryResponse{}, err
 	}
-	short := countReplanShortNowStatus(built.StatusItems)
+	short := listmodel.CountShortNowStatus(built.StatusItems)
 	attention := 0
 	for _, g := range built.AttentionGroups {
 		attention += g.Count
 	}
 	return ShoppingListSummaryResponse{
-		ShortNow: short, NeedsAttention: attention, NotOnList: countReplanNotOnList(built.OffList),
+		ShortNow: short, NeedsAttention: attention, NotOnList: listmodel.CountNotOnList(built.OffList),
 		Cursor: built.Cursor, ListStale: built.ListStale, AttentionGroups: built.AttentionGroups,
 		LastTripEndedAt: built.LastTripEndedAt, LastTripEndedBy: built.LastTripEndedBy, StoreDisabled: built.StoreDisabled,
 	}, nil

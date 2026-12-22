@@ -3,8 +3,6 @@ package server
 import (
 	"context"
 	"database/sql"
-	"log/slog"
-	"sort"
 	"time"
 
 	"github.com/Rhionin/stockbot/internal/api"
@@ -147,8 +145,8 @@ func (a *listAssembler) assembleShoppingListReplan(req Request[struct{}, struct{
 		if err != nil {
 			return out, InternalError(err)
 		}
-		stagedByItem, unpurchasedStaged := unpurchasedStagedMaps(provision.Rows)
-		itemIDs := sendItemIDs(sendRows)
+		stagedByItem, unpurchasedStaged := listmodel.UnpurchasedStagedMaps(provision.Rows)
+		itemIDs := listmodel.SendItemIDs(sendRows)
 		itemGroups, err := attention.LoadItemProductGroups(req.Context, a.reader(), scope, itemIDs)
 		if err != nil {
 			return out, InternalError(err)
@@ -165,14 +163,14 @@ func (a *listAssembler) assembleShoppingListReplan(req Request[struct{}, struct{
 			}
 			opening = settings.Opening
 		}
-		zftWork, err := classifyActiveZeroForTrip(req.Context, out.Items, providerID, a.Adjustments, scope)
+		zftWork, err := listmodel.ClassifyActiveZeroForTrip(req.Context, out.Items, providerID, a.Adjustments, scope)
 		if err != nil {
 			return out, InternalError(err)
 		}
 		if activeZero == nil {
 			activeZero = map[string]struct{}{}
 		}
-		entryByKey := planViewEntryIDs(planViews, provision.Rows)
+		entryByKey := listmodel.PlanViewEntryIDs(planViews, provision.Rows)
 		switchOn := providerID == "kroger" && a.ProviderEnv.Disabled
 		if switchOn {
 			out.StoreDisabled = &api.StoreDisabledResponse{ProviderID: providerID}
@@ -192,7 +190,7 @@ func (a *listAssembler) assembleShoppingListReplan(req Request[struct{}, struct{
 			if err != nil {
 				return out, InternalError(err)
 			}
-			sendable = sendableLineKeys(lineCtx, provision, planViews, unpurchasedStaged, providerID, gate)
+			sendable = listmodel.SendableLineKeys(lineCtx, provision.Items, provision.Rows, planViews, unpurchasedStaged, providerID, gate)
 		}
 		perLine, groups := attention.Evaluate(attention.EvaluateInput{
 			TripSeq: tripSeq, Marks: marks, SendByLine: sendByLine,
@@ -209,18 +207,18 @@ func (a *listAssembler) assembleShoppingListReplan(req Request[struct{}, struct{
 		if err != nil {
 			return out, InternalError(err)
 		}
-		off, wireGroups := buildOffListAndGroups(planViews, changes, provision, perLine, groups, skips, opening, lineCtx, ledger, providerID, productNames, groupNames)
-		out.Items, off, err = applyZeroForTrip(req.Context, a.reader(), out.Items, off, skips, planViews, productNames, groupNames, providerID, a.Adjustments, scope, &zftWork)
+		off, wireGroups := listmodel.BuildOffListAndGroups(planViews, changes, provision.Rows, perLine, groups, skips, opening, lineCtx, ledger, providerID, productNames, groupNames)
+		out.Items, off, err = listmodel.ApplyZeroForTrip(req.Context, a.reader(), out.Items, off, skips, planViews, productNames, groupNames, providerID, a.Adjustments, scope, &zftWork)
 		if err != nil {
 			return out, InternalError(err)
 		}
 		out.OffList, out.AttentionGroups = off, wireGroups
-		out.StatusItems = wireStatusItems(out.Items, perLine, planViews, productNames, groupNames)
+		out.StatusItems = listmodel.WireStatusItems(out.Items, perLine, planViews, productNames, groupNames)
 		for i := range off {
 			key := off[i].ID
-			off[i].NeedsAttention = wireNeedsAttention(perLine[key])
+			off[i].NeedsAttention = listmodel.WireNeedsAttention(perLine[key])
 		}
-		out.Stores = listStoreInfos(lineCtx)
+		out.Stores = listmodel.StoreInfos(lineCtx)
 		out.Cart = map[string]api.CartStateResponse{}
 		if providerID != "" {
 			cs, err := a.cartState(req.Context, scope, providerID, ledger, now)
@@ -247,7 +245,7 @@ func presentShoppingListReplan(req Request[struct{}, struct{}], scope tenant.Sco
 	}
 	providerID := targetProviderID(req, scope, registry, credentials)
 	gate := providerGate(req.Context, scope, registry, credentials)
-	products := productIDByItemID(provision.Items)
+	products := listmodel.ProductIDByItemID(provision.Items)
 	invByItem := map[string]inventory.Item{}
 	for _, it := range provision.Items {
 		invByItem[it.ID] = it
@@ -267,377 +265,27 @@ func presentShoppingListReplan(req Request[struct{}, struct{}], scope tenant.Sco
 			sent = ledger[row.ItemID].Requested
 		}
 		base[i].Sent = sent
-		base[i].StoreID = effectiveStoreID(lineCtx, row, products[row.ItemID])
+		base[i].StoreID = listmodel.EffectiveStoreID(lineCtx, row, products[row.ItemID])
 		base[i].CanSendToCart = lineCanSendToCart(lineCtx, row, products[row.ItemID], providerID, nil, gate)
 		if edit, ok := touched[base[i].ID]; ok {
 			base[i].Touched = true
 			base[i].Edited = &api.ListEditResponse{ActorUserID: edit.Actor, ActorDisplayName: edit.Name, At: edit.At}
 		}
 		if pv, ok := planViews[key]; ok {
-			base[i].PlanBasis = wirePlanBasis(pv)
+			base[i].PlanBasis = listmodel.WirePlanBasis(pv)
 			if base[i].Group != nil {
 				base[i].Group.UsualItemID = pv.UsualItemID
 			}
 		}
 		if ch, ok := changes[key]; ok {
-			base[i].LastChange = wireLineChange(ch)
+			base[i].LastChange = listmodel.WireLineChange(ch)
 		}
 		base[i].LineKey = key
 		if statusMode {
-			base[i].LineDisplayName = listEntryLineDisplayName(base[i], invByItem[base[i].ItemID])
+			base[i].LineDisplayName = listmodel.EntryLineDisplayName(base[i], invByItem[base[i].ItemID])
 		}
 	}
 	return base, nil
-}
-
-func listEntryLineDisplayName(entry api.ShoppingListEntryResponse, inv inventory.Item) string {
-	if entry.Group != nil && entry.Group.Name != "" {
-		return entry.Group.Name
-	}
-	if inv.Product != nil && inv.Product.Name != "" {
-		return inv.Product.Name
-	}
-	if entry.Group != nil {
-		for _, m := range entry.Group.Members {
-			if m.ItemID == entry.ItemID && m.Name != "" {
-				return m.Name
-			}
-		}
-	}
-	return ""
-}
-
-func wirePlanBasis(pv supply.LinePlanView) *api.ShoppingListPlanBasis {
-	return &api.ShoppingListPlanBasis{
-		OnHand: pv.OnHand, OnHandAmount: pv.OnHandAmount, Unit: pv.Unit,
-		Target: api.ShoppingPlanTarget{
-			Kind: pv.Target.Kind, Value: pv.Target.Value, Par: pv.Target.Par,
-			Goal: pv.Target.Goal, Unit: pv.Target.Unit,
-		},
-		RatePerMonth: pv.RatePerMonth, Replacing: pv.Replacing, Short: pv.Short,
-	}
-}
-
-func wireLineChange(ch shopping.LineChange) *api.ListLineChangeResponse {
-	resp := &api.ListLineChangeResponse{
-		Effect: ch.Effect, Cause: ch.Cause,
-		FromQty: ch.FromQty, ToQty: ch.ToQty, N: ch.N,
-		ActorUserID: ch.ActorUserID, ActorDisplayName: ch.ActorDisplayName,
-		At: ch.At.UTC().Format(time.RFC3339Nano), TripSeq: ch.TripSeq,
-	}
-	if ch.Reason != "" {
-		resp.Reason = string(ch.Reason)
-	}
-	return resp
-}
-
-func wireNeedsAttention(na *attention.NeedsAttention) *api.NeedsAttentionResponse {
-	if na == nil {
-		return nil
-	}
-	others := attention.FormatReasons(na.Others)
-	fix := api.NeedsAttentionFixResponse{
-		Code: na.Fix.Code, Allowed: na.Fix.Allowed, Who: nil,
-		Target: api.NeedsAttentionFixTarget{
-			EntryID: na.Fix.Target.EntryID, ItemID: na.Fix.Target.ItemID,
-			GroupID: na.Fix.Target.GroupID, ProductID: na.Fix.Target.ProductID,
-			ProviderID: na.Fix.Target.ProviderID,
-		},
-	}
-	if na.Fix.Who != nil {
-		fix.Who = &api.NeedsAttentionWho{Role: na.Fix.Who.Role}
-	}
-	return &api.NeedsAttentionResponse{
-		Reason: string(na.Reason), Detail: na.Detail, Others: others, Stuck: na.Stuck, Fix: fix,
-	}
-}
-
-func effectiveStoreID(lineCtx *store.LineStoreContext, row shopping.ShoppingListItem, productID string) *string {
-	if lineCtx == nil {
-		return nil
-	}
-	id := lineCtx.LineStore(row.RunStoreID, productID)
-	if id == "" {
-		return nil
-	}
-	return &id
-}
-
-func unpurchasedStagedMaps(rows []shopping.ShoppingListItem) (map[string]attention.StagedRow, map[string]int) {
-	byItem := map[string]attention.StagedRow{}
-	byKey := map[string]int{}
-	for _, row := range rows {
-		if row.PurchasedAt != nil {
-			continue
-		}
-		key := shopping.ItemLineKey(row.ItemID)
-		if row.GroupID != "" {
-			key = shopping.GroupLineKey(row.GroupID)
-		}
-		if row.Quantity >= 1 {
-			if cur, ok := byKey[key]; !ok || row.Quantity > cur {
-				byKey[key] = row.Quantity
-			}
-		}
-		if row.Quantity >= 1 {
-			byItem[row.ItemID] = attention.StagedRow{ItemID: row.ItemID, GroupID: row.GroupID, Qty: row.Quantity}
-		}
-	}
-	return byItem, byKey
-}
-
-func sendItemIDs(rows []attention.SendResultRow) []string {
-	seen := map[string]struct{}{}
-	var ids []string
-	for _, row := range rows {
-		if _, ok := seen[row.ItemID]; ok {
-			continue
-		}
-		seen[row.ItemID] = struct{}{}
-		ids = append(ids, row.ItemID)
-	}
-	return ids
-}
-
-func planViewEntryIDs(planViews map[string]supply.LinePlanView, rows []shopping.ShoppingListItem) map[string]attention.PlanEntryIDs {
-	out := map[string]attention.PlanEntryIDs{}
-	for key, pv := range planViews {
-		out[key] = attention.PlanEntryIDs{ItemID: pv.ItemID, GroupID: pv.GroupID}
-	}
-	for _, row := range rows {
-		if row.PurchasedAt != nil || row.ID == "" {
-			continue
-		}
-		key := shopping.ItemLineKey(row.ItemID)
-		if row.GroupID != "" {
-			key = shopping.GroupLineKey(row.GroupID)
-		}
-		ids := out[key]
-		ids.ItemID = row.ItemID
-		if row.GroupID != "" {
-			ids.GroupID = row.GroupID
-		}
-		ids.EntryID = row.ID
-		out[key] = ids
-	}
-	return out
-}
-
-func wireStatusItems(items []api.ShoppingListEntryResponse, perLine map[string]*attention.NeedsAttention, planViews map[string]supply.LinePlanView, productNames, groupNames map[string]string) []api.ShoppingListStatusEntryResponse {
-	out := make([]api.ShoppingListStatusEntryResponse, len(items))
-	for i, item := range items {
-		key := item.LineKey
-		if key == "" {
-			key = shopping.ItemLineKey(item.ItemID)
-		}
-		pv := planViews[key]
-		if pv.ItemID == "" {
-			pv.ItemID = item.ItemID
-		}
-		if item.Group != nil && pv.GroupID == "" {
-			pv.GroupID = item.Group.ID
-		}
-		name := offListDisplayName(pv, productNames, groupNames)
-		if name == "" {
-			name = shoppingListEntryLineName(item)
-		}
-		out[i] = api.ShoppingListStatusEntryResponse{
-			ShoppingListEntryResponse: item,
-			Name:                      name,
-			NeedsAttention:            wireNeedsAttention(perLine[key]),
-		}
-	}
-	return out
-}
-
-func buildOffListAndGroups(planViews map[string]supply.LinePlanView, changes map[string]shopping.LineChange, provision shoppingProvision, perLine map[string]*attention.NeedsAttention, groups []attention.AttentionGroup, skipped map[string]struct{}, opening bool, lineCtx *store.LineStoreContext, ledger map[string]cart.LedgerEntry, providerID string, productNames, groupNames map[string]string) ([]api.OffListRowResponse, []api.AttentionGroupResponse) {
-	staged := map[string]struct{}{}
-	for _, row := range provision.Rows {
-		key := shopping.ItemLineKey(row.ItemID)
-		if row.GroupID != "" {
-			key = shopping.GroupLineKey(row.GroupID)
-		}
-		staged[key] = struct{}{}
-	}
-	var off []api.OffListRowResponse
-	addOff := func(key string) {
-		if _, on := staged[key]; on {
-			return
-		}
-		pv := planViews[key]
-		ch := changes[key]
-		na := perLine[key]
-		reason := offListReason(key, pv, ch, na, skipped, opening, nil)
-		if reason == "" {
-			return
-		}
-		if _, already := findOffList(off, key); already {
-			return
-		}
-		name := offListDisplayName(pv, productNames, groupNames)
-		if name == key {
-			name = ""
-		}
-		if name == "" {
-			slog.Warn("off_list_row_unnamed", "line_key", key)
-		}
-		off = append(off, offListRow(key, name, pv, ch, na, reason, lineCtx, ledger, providerID))
-	}
-	for key := range skipped {
-		addOff(key)
-	}
-	if opening {
-		for key, pv := range planViews {
-			if pv.Buy <= 0 {
-				continue
-			}
-			addOff(key)
-		}
-	}
-	for key, ch := range changes {
-		if ch.Effect != shopping.EffectTakenOff {
-			continue
-		}
-		addOff(key)
-	}
-	for key, na := range perLine {
-		if na == nil {
-			continue
-		}
-		addOff(key)
-	}
-	for key, pv := range planViews {
-		if pv.GoalBlocked != "" {
-			addOff(key)
-		}
-	}
-	sort.Slice(off, func(i, j int) bool { return off[i].ID < off[j].ID })
-	wireGroups := make([]api.AttentionGroupResponse, len(groups))
-	for i, g := range groups {
-		wireGroups[i] = api.AttentionGroupResponse{
-			Reason: string(g.Reason), Detail: g.Detail, Count: g.Count, Stuck: g.Stuck, RowKeys: g.RowKeys,
-		}
-	}
-	return off, wireGroups
-}
-
-func offListReason(key string, pv supply.LinePlanView, ch shopping.LineChange, na *attention.NeedsAttention, skipped map[string]struct{}, opening bool, zeroForTrip map[string]struct{}) string {
-	if _, ok := skipped[key]; ok {
-		return "removed"
-	}
-	if _, ok := zeroForTrip[key]; ok {
-		return "zero_for_trip"
-	}
-	if ch.Effect == shopping.EffectTakenOff {
-		return "taken_off"
-	}
-	if opening && pv.Buy > 0 {
-		return "opening"
-	}
-	if pv.GoalBlocked != "" {
-		return pv.GoalBlocked
-	}
-	if na != nil {
-		return "not_on_list"
-	}
-	return ""
-}
-
-func countReplanShortNowStatus(items []api.ShoppingListStatusEntryResponse) int {
-	seen := map[string]struct{}{}
-	n := 0
-	for _, item := range items {
-		if item.Quantity <= 0 || item.NeedsAttention != nil {
-			continue
-		}
-		key := item.LineKey
-		if key == "" {
-			key = shopping.ItemLineKey(item.ItemID)
-		}
-		if _, dup := seen[key]; dup {
-			continue
-		}
-		seen[key] = struct{}{}
-		n++
-	}
-	return n
-}
-
-func countReplanNotOnList(off []api.OffListRowResponse) int {
-	n := 0
-	for _, row := range off {
-		if row.NeedsAttention != nil {
-			continue
-		}
-		switch row.OffListReason {
-		case "removed", "opening", "taken_off", "zero_for_trip", supply.GoalBlockedSizeMissing, supply.GoalBlockedUnitsMismatch:
-			n++
-		}
-	}
-	return n
-}
-
-func offListDisplayName(pv supply.LinePlanView, productNames, groupNames map[string]string) string {
-	if pv.GroupID != "" {
-		if name := groupNames[pv.GroupID]; name != "" {
-			return name
-		}
-	}
-	if pv.ProductID != "" {
-		if name := productNames[pv.ProductID]; name != "" {
-			return name
-		}
-	}
-	return ""
-}
-
-func findOffList(rows []api.OffListRowResponse, id string) (api.OffListRowResponse, bool) {
-	for _, r := range rows {
-		if r.ID == id {
-			return r, true
-		}
-	}
-	return api.OffListRowResponse{}, false
-}
-
-func offListRow(key, name string, pv supply.LinePlanView, ch shopping.LineChange, na *attention.NeedsAttention, offListReason string, lineCtx *store.LineStoreContext, ledger map[string]cart.LedgerEntry, providerID string) api.OffListRowResponse {
-	sent := 0
-	if pv.ItemID != "" && providerID != "" {
-		sent = ledger[pv.ItemID].Requested
-	}
-	row := api.OffListRowResponse{
-		ID: key, Name: name, OffListReason: offListReason, Sent: sent,
-		CanSendToCart: false, NeedsAttention: wireNeedsAttention(na),
-		StoreID: effectiveStoreID(lineCtx, shopping.ShoppingListItem{ItemID: pv.ItemID}, pv.ProductID),
-	}
-	if pv.ItemID != "" {
-		row.ItemID = pv.ItemID
-	}
-	if pv.GroupID != "" {
-		row.GroupID = pv.GroupID
-	}
-	if pv.ProductID != "" {
-		row.ProductID = pv.ProductID
-	}
-	if pv.Buy > 0 {
-		row.Quantity = pv.Buy
-	}
-	row.PlanBasis = wirePlanBasis(pv)
-	if pv.GoalBlocked != "" {
-		row.Blockers = pv.GoalBlockers
-		row.Goal = pv.Goal
-	}
-	if ch.LineKey != "" {
-		row.LastChange = wireLineChange(ch)
-	}
-	return row
-}
-
-func listStoreInfos(lineCtx *store.LineStoreContext) []api.ShoppingListStoreInfo {
-	if lineCtx == nil || !lineCtx.HasStores() {
-		return []api.ShoppingListStoreInfo{}
-	}
-	return []api.ShoppingListStoreInfo{}
 }
 
 // connectionBlock reads the household's connection for providerID once and maps it
@@ -658,47 +306,6 @@ func (a *listAssembler) connectionBlock(ctx context.Context, scope tenant.Scope,
 		return "", InternalError(err)
 	}
 	return cart.ConnectionBlock(provider.Capabilities().Auth, conn), nil
-}
-
-// sendableLineKeys returns the line keys whose line may be sent to providerID's
-// cart, resolved from the unpurchased staged row when there is one and from the
-// plan view's product otherwise.
-func sendableLineKeys(lineCtx *store.LineStoreContext, provision shoppingProvision, planViews map[string]supply.LinePlanView, unpurchasedStaged map[string]int, providerID string, gate store.ProviderGate) map[string]struct{} {
-	products := productIDByItemID(provision.Items)
-	stagedByKey := map[string]shopping.ShoppingListItem{}
-	for _, row := range provision.Rows {
-		if row.PurchasedAt != nil || row.Quantity < 1 {
-			continue
-		}
-		key := shopping.ItemLineKey(row.ItemID)
-		if row.GroupID != "" {
-			key = shopping.GroupLineKey(row.GroupID)
-		}
-		if _, ok := stagedByKey[key]; !ok {
-			stagedByKey[key] = row
-		}
-	}
-	keys := map[string]struct{}{}
-	for key := range planViews {
-		keys[key] = struct{}{}
-	}
-	for key := range unpurchasedStaged {
-		keys[key] = struct{}{}
-	}
-	out := map[string]struct{}{}
-	for key := range keys {
-		var runStoreID *string
-		productID := planViews[key].ProductID
-		if row, ok := stagedByKey[key]; ok {
-			runStoreID = row.RunStoreID
-			productID = products[row.ItemID]
-		}
-		storeID := lineCtx.LineStore(runStoreID, productID)
-		if store.CanSendToCart(lineCtx, storeID, providerID, gate) {
-			out[key] = struct{}{}
-		}
-	}
-	return out
 }
 
 func (a *listAssembler) reader() *sql.DB { return readerOr(a.ReadDB, a.DB) }

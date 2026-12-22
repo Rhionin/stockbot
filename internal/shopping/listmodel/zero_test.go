@@ -1,4 +1,4 @@
-package server
+package listmodel
 
 import (
 	"context"
@@ -16,7 +16,7 @@ import (
 func TestApplyZeroForTripEarlyExit(t *testing.T) {
 	items := []api.ShoppingListEntryResponse{{ID: "l1", ItemID: "i1", CanSendToCart: true, Adjustment: intPtr(0)}}
 	off := []api.OffListRowResponse{{ID: "item:i1"}}
-	gotItems, gotOff, err := applyZeroForTrip(context.Background(), nil, items, off, nil, nil, nil, nil, "", nil, tenant.Scope{}, nil)
+	gotItems, gotOff, err := ApplyZeroForTrip(context.Background(), nil, items, off, nil, nil, nil, nil, "", nil, tenant.Scope{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +57,7 @@ func TestApplyZeroForTripTagsExistingOffRow(t *testing.T) {
 	adj := 0
 	items := []api.ShoppingListEntryResponse{{ID: lineID, ItemID: itemID, LineKey: key, CanSendToCart: true, Adjustment: &adj}}
 	off := []api.OffListRowResponse{{ID: key, OffListReason: "taken_off", Name: "P2"}}
-	kept, out, err := applyZeroForTrip(context.Background(), conn, items, off, nil, map[string]supply.LinePlanView{key: {ProductID: "p2"}},
+	kept, out, err := ApplyZeroForTrip(context.Background(), conn, items, off, nil, map[string]supply.LinePlanView{key: {ProductID: "p2"}},
 		map[string]string{"p2": "P2"}, nil, "kroger", store, scope, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -102,7 +102,7 @@ func TestApplyZeroForTripRemovedOffRowUntouched(t *testing.T) {
 	adj := 0
 	items := []api.ShoppingListEntryResponse{{ID: lineID, ItemID: itemID, LineKey: key, CanSendToCart: true, Adjustment: &adj}}
 	off := []api.OffListRowResponse{{ID: key, OffListReason: "removed", Name: "P3"}}
-	kept, out, err := applyZeroForTrip(context.Background(), conn, items, off, nil, map[string]supply.LinePlanView{key: {}},
+	kept, out, err := ApplyZeroForTrip(context.Background(), conn, items, off, nil, map[string]supply.LinePlanView{key: {}},
 		nil, nil, "kroger", store, scope, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -133,7 +133,7 @@ func assertClassifyBoth(t *testing.T, store *shopping.Store, scope tenant.Scope,
 	items := []api.ShoppingListEntryResponse{{
 		ID: lineID, ItemID: itemID, LineKey: key, Adjustment: &z, CanSendToCart: true,
 	}}
-	work, err := classifyActiveZeroForTrip(context.Background(), items, "kroger", store, scope)
+	work, err := ClassifyActiveZeroForTrip(context.Background(), items, "kroger", store, scope)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -151,7 +151,7 @@ func assertClassifyNeither(t *testing.T, store *shopping.Store, scope tenant.Sco
 	items := []api.ShoppingListEntryResponse{{
 		ID: lineID, ItemID: itemID, LineKey: key, Adjustment: &z, CanSendToCart: true,
 	}}
-	work, err := classifyActiveZeroForTrip(context.Background(), items, "kroger", store, scope)
+	work, err := ClassifyActiveZeroForTrip(context.Background(), items, "kroger", store, scope)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -321,7 +321,7 @@ func TestClassifyActiveZeroForTripExemptKeys(t *testing.T) {
 		items := []api.ShoppingListEntryResponse{
 			{ID: lineID, ItemID: itemID, LineKey: key, Adjustment: &z, CanSendToCart: false},
 		}
-		work, err := classifyActiveZeroForTrip(context.Background(), items, "kroger", store, scope)
+		work, err := ClassifyActiveZeroForTrip(context.Background(), items, "kroger", store, scope)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -359,7 +359,7 @@ func assertClassifyStaleWireZeroExcluded(t *testing.T, conn *sql.DB, scope tenan
 	items := []api.ShoppingListEntryResponse{{
 		ID: lineID, ItemID: itemID, LineKey: key, Adjustment: &z, CanSendToCart: true,
 	}}
-	work, err := classifyActiveZeroForTrip(context.Background(), items, "kroger", store, scope)
+	work, err := ClassifyActiveZeroForTrip(context.Background(), items, "kroger", store, scope)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -477,7 +477,7 @@ func TestApplyZeroForTripMemberNameFallback(t *testing.T) {
 			Members: []api.ShoppingListGroupMemberResponse{{ItemID: itemID, Name: "Member Label"}},
 		},
 	}}
-	kept, off, err := applyZeroForTrip(context.Background(), conn, items, nil, nil,
+	kept, off, err := ApplyZeroForTrip(context.Background(), conn, items, nil, nil,
 		map[string]supply.LinePlanView{key: {ItemID: itemID}}, map[string]string{}, nil, "kroger", store, scope, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -519,7 +519,7 @@ func TestApplyZeroForTripPropagatesGetAdjustmentError(t *testing.T) {
 	if err := conn.Close(); err != nil {
 		t.Fatal(err)
 	}
-	_, _, err = applyZeroForTrip(context.Background(), conn, items, nil, nil, map[string]supply.LinePlanView{key: {}},
+	_, _, err = ApplyZeroForTrip(context.Background(), conn, items, nil, nil, map[string]supply.LinePlanView{key: {}},
 		nil, nil, "kroger", store, scope, nil)
 	if err == nil {
 		t.Fatal("expected GetAdjustment error")
