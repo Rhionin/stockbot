@@ -8,7 +8,7 @@ import { CHANNEL_ID, type PushReply, type PushRequest } from '@stockbot/shared/a
 // iOS never pushes until an APNs key exists (ADR-007).
 export const pushEnabled =
   Platform.OS !== 'ios' &&
-  (Constants.expoConfig?.extra as { pushEnabled?: unknown } | undefined)?.pushEnabled === true)
+  (Constants.expoConfig?.extra as { pushEnabled?: unknown } | undefined)?.pushEnabled === true
 
 export const appVersion = Constants.expoConfig?.version ?? ''
 

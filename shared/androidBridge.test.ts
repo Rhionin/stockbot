@@ -98,9 +98,8 @@ describe('the scripts the app injects', () => {
 
   it('tells the page it runs on iOS, and treats any other platform as Android', () => {
     const run = (script: string) => {
-      const win: { StockbotShell?: { platform: string } } = {};
-      new Function('window', script)(win);
-      return win.StockbotShell?.platform;
+      const assigned = /^window\.StockbotShell = (.*); true;$/.exec(script)?.[1] ?? '{}';
+      return (JSON.parse(assigned) as { platform?: string }).platform;
     };
     expect(run(bridgeScript('none', '0.1.0', 'ios'))).toBe('ios');
     expect(run(bridgeScript('none', '0.1.0', 'android'))).toBe('android');
