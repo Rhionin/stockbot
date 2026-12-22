@@ -53,10 +53,12 @@ func TestOneEndpointSubscribesToTwoHouseholds(t *testing.T) {
 
 	var mu sync.Mutex
 	var sent []string
+	posted := make(chan struct{}, 8)
 	cfg := Config{Settle: time.Millisecond, Post: func(_ context.Context, sub Subscription, _ []byte) (int, error) {
 		mu.Lock()
 		sent = append(sent, sub.Endpoint+"@"+sub.UserID)
 		mu.Unlock()
+		posted <- struct{}{}
 		return 201, nil
 	}}
 	sender := NewSender(subs, cfg)
@@ -67,15 +69,10 @@ func TestOneEndpointSubscribesToTwoHouseholds(t *testing.T) {
 	b.PublishScanProcessingFailedEvent(scan.ProcessingFailure{
 		ID: "fail-north", HouseholdID: otherID, Barcode: "1111111", Message: "try again",
 	})
-	deadline := time.Now().Add(2 * time.Second)
-	for time.Now().Before(deadline) {
-		mu.Lock()
-		n := len(sent)
-		mu.Unlock()
-		if n > 0 {
-			break
-		}
-		time.Sleep(10 * time.Millisecond)
+	select {
+	case <-posted:
+	case <-time.After(10 * time.Second):
+		t.Fatal("no alert was sent")
 	}
 	mu.Lock()
 	defer mu.Unlock()

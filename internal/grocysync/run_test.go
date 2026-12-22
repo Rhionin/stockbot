@@ -81,11 +81,7 @@ func TestRunReconcilesUntilCancelled(t *testing.T) {
 	defer log.SetOutput(prev)
 	done := make(chan error, 1)
 	go func() { done <- Run(ctx, cfg) }()
-	deadline := time.Now().Add(3 * time.Second)
-	for time.Now().Before(deadline) && fake.count(http.MethodPost, "/objects/locations") == 0 {
-		time.Sleep(20 * time.Millisecond)
-	}
-	time.Sleep(2500 * time.Millisecond)
+	fake.waitForCall(t, http.MethodPost, "/objects/locations")
 	cancel()
 	select {
 	case err := <-done:
@@ -134,10 +130,7 @@ func TestRunContinuesWhenGrocyVersionIsUnreadable(t *testing.T) {
 			Loc:         time.UTC,
 		})
 	}()
-	deadline := time.Now().Add(3 * time.Second)
-	for time.Now().Before(deadline) && fake.count(http.MethodPost, "/objects/locations") == 0 {
-		time.Sleep(20 * time.Millisecond)
-	}
+	fake.waitForCall(t, http.MethodPost, "/objects/locations")
 	cancel()
 	select {
 	case err := <-done:
@@ -203,14 +196,26 @@ func TestLoopStopsWhenCancelled(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer m.Close()
-	pantry := NewPantryClient(srv.URL, "tok")
+	asked := make(chan struct{}, 8)
+	pantrySrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/snapshot") {
+			asked <- struct{}{}
+		}
+		<-r.Context().Done()
+	}))
+	defer pantrySrv.Close()
+	pantry := NewPantryClient(pantrySrv.URL, "tok")
 	rec := &Reconciler{Pantry: pantry, Grocy: api, Map: m, Now: time.Now, Loc: time.UTC}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() {
-		done <- loop(ctx, time.Hour, rec, pantry)
+		done <- loop(ctx, time.Hour, time.Millisecond, rec, pantry)
 	}()
-	time.Sleep(50 * time.Millisecond)
+	select {
+	case <-asked:
+	case <-time.After(10 * time.Second):
+		t.Fatal("loop never reconciled")
+	}
 	cancel()
 	select {
 	case err := <-done:
@@ -218,6 +223,57 @@ func TestLoopStopsWhenCancelled(t *testing.T) {
 			t.Fatal(err)
 		}
 	case <-time.After(3 * time.Second):
+		t.Fatal("loop did not stop")
+	}
+}
+
+func TestLoopReconcilesAgainAfterAPantryEvent(t *testing.T) {
+	fake := newFakeGrocy()
+	grocy := fake.server()
+	defer grocy.Close()
+	snapshots := make(chan struct{}, 8)
+	pantrySrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/snapshot") {
+			snapshots <- struct{}{}
+			_ = json.NewEncoder(w).Encode(syncsnap.Snapshot{})
+			return
+		}
+		_, _ = w.Write([]byte("data: {}\n\n"))
+		if f, ok := w.(http.Flusher); ok {
+			f.Flush()
+		}
+		<-r.Context().Done()
+	}))
+	defer pantrySrv.Close()
+	api, err := NewAPI(grocy.URL, fake.key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := OpenMap(filepath.Join(t.TempDir(), "map.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.Close()
+	pantry := NewPantryClient(pantrySrv.URL, "tok")
+	rec := &Reconciler{Pantry: pantry, Grocy: api, Map: m, Now: time.Now, Loc: time.UTC}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { done <- loop(ctx, time.Hour, time.Millisecond, rec, pantry) }()
+	for i := range 2 {
+		select {
+		case <-snapshots:
+		case <-time.After(10 * time.Second):
+			t.Fatalf("pantry snapshot %d was never read", i+1)
+		}
+	}
+	cancel()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(10 * time.Second):
 		t.Fatal("loop did not stop")
 	}
 }

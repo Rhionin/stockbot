@@ -2,7 +2,6 @@ package push
 
 import (
 	"context"
-	"sync"
 	"testing"
 	"time"
 
@@ -16,12 +15,9 @@ func TestListenDropsEventsForAnUnknownHousehold(t *testing.T) {
 	if err := subs.Save(context.Background(), primary, sampleSub("https://push.example/primary")); err != nil {
 		t.Fatal(err)
 	}
-	var mu sync.Mutex
-	sent := 0
+	posted := make(chan struct{}, 8)
 	sender := NewSender(subs, Config{Settle: time.Millisecond, Post: func(context.Context, Subscription, []byte) (int, error) {
-		mu.Lock()
-		sent++
-		mu.Unlock()
+		posted <- struct{}{}
 		return 201, nil
 	}})
 	b := events.NewBroadcaster()
@@ -37,18 +33,15 @@ func TestListenDropsEventsForAnUnknownHousehold(t *testing.T) {
 	b.PublishScanProcessingFailedEvent(scan.ProcessingFailure{
 		ID: "fail-primary", HouseholdID: primary.HouseholdID(), Barcode: "2222222", Message: "try again",
 	})
-	count := func() int {
-		mu.Lock()
-		defer mu.Unlock()
-		return sent
+	select {
+	case <-posted:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the primary household's alert was never sent")
 	}
-	deadline := time.Now().Add(2 * time.Second)
-	for count() == 0 && time.Now().Before(deadline) {
-		time.Sleep(10 * time.Millisecond)
-	}
-	time.Sleep(200 * time.Millisecond)
-	if got := count(); got != 1 {
-		t.Fatalf("alerts sent = %d, want only the primary household's", got)
+	// The listener handles events in order, so the unknown household's event
+	// was already dropped before the primary alert went out.
+	if got := len(posted); got != 0 {
+		t.Fatalf("alerts sent after the primary's = %d, want only the primary household's", got)
 	}
 }
 
@@ -61,14 +54,15 @@ func TestListenStopsWhenItsContextEnds(t *testing.T) {
 	b := events.NewBroadcaster()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	Listen(ctx, primary, b, sender, nil)
+	stopped := Listen(ctx, primary, b, sender, nil)
 	if got := b.SubscriberCount(); got != 1 {
 		t.Fatalf("subscribers while listening = %d, want 1", got)
 	}
 	cancel()
-	deadline := time.Now().Add(2 * time.Second)
-	for b.SubscriberCount() != 0 && time.Now().Before(deadline) {
-		time.Sleep(10 * time.Millisecond)
+	select {
+	case <-stopped:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the listener did not stop")
 	}
 	if got := b.SubscriberCount(); got != 0 {
 		t.Fatalf("subscribers after the context ended = %d, want 0", got)
