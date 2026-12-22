@@ -198,7 +198,7 @@ test('restock headings follow the app theme when the OS scheme differs', async (
     await expectContrast(page, '.restock-settings h2')
     await expectToken(restockHeading, '--stock-color-text')
     await expectToken(categoriesHeading, '--stock-color-text')
-    const link = page.locator('.restock-row .name a').first()
+    const link = page.getByRole('link', { name: 'Produce', exact: true })
     await expect(link).toBeVisible()
     await expectContrast(page, '.restock-row .name a')
     const colors = await link.evaluate((el) => {

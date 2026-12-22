@@ -142,6 +142,7 @@ export const ScanEntryCard = ({
         : 'scan-entry-card--changed-animated',
     justCaptured ? 'scan-entry-card--just-captured' : undefined,
   ].filter(Boolean).join(' ');
+  const motionState = justCaptured || (!blocked && showChangeIndicator && !prefersReducedMotion()) ? 'animating' : 'idle';
   const productName = entry.product?.name ?? (addedName !== '' ? addedName : 'Unknown product');
   const hint = entry.groupHint;
   const rememberedPack = pack.remembered;
@@ -665,14 +666,14 @@ export const ScanEntryCard = ({
 
   if (flatRow) {
     return (
-      <article ref={articleRef} tabIndex={-1} className={changeIndicatorClass} aria-label={articleLabel}>
+      <article ref={articleRef} tabIndex={-1} className={changeIndicatorClass} data-motion={motionState} aria-label={articleLabel}>
         {queueItem}
       </article>
     );
   }
 
   return (
-    <article ref={articleRef} tabIndex={-1} className={changeIndicatorClass} aria-label={articleLabel}>
+    <article ref={articleRef} tabIndex={-1} className={changeIndicatorClass} data-motion={motionState} aria-label={articleLabel}>
       <Card withBorder padding="xs" radius="md" webHook="scan-entry-card-box">
         {queueItem}
       </Card>
