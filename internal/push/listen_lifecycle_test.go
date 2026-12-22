@@ -2,6 +2,7 @@ package push
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -15,9 +16,9 @@ func TestListenDropsEventsForAnUnknownHousehold(t *testing.T) {
 	if err := subs.Save(context.Background(), primary, sampleSub("https://push.example/primary")); err != nil {
 		t.Fatal(err)
 	}
-	posted := make(chan struct{}, 8)
-	sender := NewSender(subs, Config{Settle: time.Millisecond, Post: func(context.Context, Subscription, []byte) (int, error) {
-		posted <- struct{}{}
+	posted := make(chan string, 8)
+	sender := NewSender(subs, Config{Settle: time.Millisecond, Post: func(_ context.Context, _ Subscription, payload []byte) (int, error) {
+		posted <- string(payload)
 		return 201, nil
 	}})
 	b := events.NewBroadcaster()
@@ -33,15 +34,21 @@ func TestListenDropsEventsForAnUnknownHousehold(t *testing.T) {
 	b.PublishScanProcessingFailedEvent(scan.ProcessingFailure{
 		ID: "fail-primary", HouseholdID: primary.HouseholdID(), Barcode: "2222222", Message: "try again",
 	})
+	var payload string
 	select {
-	case <-posted:
+	case payload = <-posted:
 	case <-time.After(10 * time.Second):
 		t.Fatal("the primary household's alert was never sent")
 	}
-	// The listener handles events in order, so the unknown household's event
-	// was already dropped before the primary alert went out.
-	if got := len(posted); got != 0 {
-		t.Fatalf("alerts sent after the primary's = %d, want only the primary household's", got)
+	// The listener handles events in order, so a leaked unknown-household event
+	// would already be handled by now and appear in (or merge into) this notice.
+	if !strings.Contains(payload, "fail-primary") {
+		t.Fatalf("notice %s does not name the primary household's failure", payload)
+	}
+	for _, leaked := range []string{"1111111", "fail-unknown"} {
+		if strings.Contains(payload, leaked) {
+			t.Fatalf("notice %s includes the unknown household's failure (%s)", payload, leaked)
+		}
 	}
 }
 
