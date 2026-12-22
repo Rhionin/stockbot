@@ -201,6 +201,8 @@ func start(stop <-chan struct{}) error {
 		}
 	}
 
+	directory.SetDirectScannerAttached(listenerOK)
+
 	// One mode for the HTTP switch and the headless listener. It publishes
 	// scanner_mode, including the idle return to scan-out, and keeps the
 	// health status on the same direction the next scan will use.

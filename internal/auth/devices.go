@@ -530,6 +530,9 @@ func (s *Service) ListDevices(ctx context.Context, userID, householdID string) (
 			&d.DefaultDirection, &d.InactivityRevertSeconds, &d.CommitMode, &battery, &charging); err != nil {
 			return nil, AsError(err)
 		}
+		if s.hideDirect && d.Kind == string(DeviceKindDirect) {
+			continue
+		}
 		if battery.Valid {
 			v := int(battery.Int64)
 			d.BatteryPct = &v
