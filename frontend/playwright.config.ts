@@ -46,7 +46,12 @@ export default defineConfig({
       timeout: 120_000,
     },
     {
-      command: `VITE_API_PROXY_TARGET=${apiURL} npm run dev -- --host 127.0.0.1`,
+      // CI builds the app once per shard and serves dist/ (E2E_PREBUILT_WEB=1).
+      // The dev server compiles each page on its first request, which made the
+      // first spec of a run slow and flaky. Preview inherits server.proxy.
+      command: process.env['E2E_PREBUILT_WEB'] === '1'
+        ? `VITE_API_PROXY_TARGET=${apiURL} npx vite preview --host 127.0.0.1 --port 5173 --strictPort`
+        : `VITE_API_PROXY_TARGET=${apiURL} npm run dev -- --host 127.0.0.1`,
       url: webURL,
       reuseExistingServer: false,
       timeout: 120_000,
