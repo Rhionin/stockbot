@@ -40,6 +40,8 @@ export const SCANS_PATH = '/api/scans';
 // with nothing left are 0, and a removed unit is not counted.
 import type { ScanListEntry } from './generated/api';
 export type { ScanListEntry };
+import type { CommitScanRequest, HouseholdSettings, RestockMode } from './generated/api';
+export type { CommitScanRequest, HouseholdSettings, RestockMode };
 export const BATCH_COMMIT_PATH = '/api/scans/batch-commit';
 export const SCANNER_CONFIG_PATH = '/api/scanner/config';
 export const SCANNER_MODE_PATH = '/api/scanner/mode';
@@ -890,11 +892,6 @@ export interface ScanHistoryPage {
   nextBefore: string | null;
 }
 
-export interface CommitScanRequest {
-  instanceId?: string;
-  linkProductId?: string;
-}
-
 export interface HostedInventoryItem extends Omit<InventoryItem, 'item'> {
   item: Omit<Item, 'userId'>;
 }
@@ -906,13 +903,6 @@ export type InventoryChanges =
 export type ShoppingListChanges =
   | { cursor: string; changed: false }
   | { cursor: string; changed: true; items: ShoppingListEntry[] };
-
-export type RestockMode = 'auto' | 'ask_restock' | 'ask_hold';
-
-/** GET and PATCH /api/household/settings. State only: never the password or its hash. */
-export interface HouseholdSettings {
-  restockMode: RestockMode;
-}
 
 export interface ExportProductV1 {
   /** Source id inside the file. Import does not insert this id into the shared catalog. */

@@ -33,8 +33,7 @@ func Contract() Config {
 		Header:    contractHeader,
 		Externals: []External{},
 		TypeImports: map[string][]string{
-			"../contract": {"RestockMode"},
-			"../types":    {"ListTakenOffReason", "NeedsAttentionFixCode", "NetDimension", "NetSizeOrigin", "GroupDefaultKind", "GroupGoalBlockerReason", "GroupGoalKind", "GroupGoalStatus", "GroupGoalUnit", "SuggestionKind"},
+			"../types": {"ListTakenOffReason", "NeedsAttentionFixCode", "NetDimension", "NetSizeOrigin", "GroupDefaultKind", "GroupGoalBlockerReason", "GroupGoalKind", "GroupGoalStatus", "GroupGoalUnit", "SuggestionKind"},
 		},
 		Enums: []Enum{
 			EnumOf("ScanDirection", scan.StockIn, scan.StockOut),
@@ -52,6 +51,7 @@ func Contract() Config {
 			EnumOf("KrogerAppProductAccess", api.ProductAccessYes, api.ProductAccessNo, api.ProductAccessUnknown),
 			EnumOf("HouseholdRole", api.RoleOwner, api.RoleMember),
 			EnumOf("SessionKind", api.SessionSignedOut, api.SessionAccount),
+			EnumOf("RestockMode", auth.RestockAuto, auth.RestockAsk, auth.RestockAskHold),
 			EnumOf("DeviceKind", auth.DeviceKindPiHub, auth.DeviceKindBoxHub, auth.DeviceKindDirect, auth.DeviceKindScanner),
 			EnumOf("KrogerAppTestCode", api.TestWrongKeys, api.TestRedirectMismatch, api.TestKrogerUnreachable, api.TestNoProductAccess),
 		},
@@ -106,6 +106,8 @@ func Contract() Config {
 			DeclOf[api.SupplySettingsResponse]("SupplySettings", ""),
 			DeclOf[api.SupplyOverrideResponse]("SupplyOverride", ""),
 			DeclOf[api.ShoppingListSendResultRow]("ShoppingListSendResultRow", "One line of GET /api/shopping-list/send-results, as the server writes it. contract.ts checks its hand-written LastSend against this."),
+			DeclOf[auth.HouseholdSettings]("HouseholdSettings", "GET and PATCH /api/household/settings. State only: never the password or its hash."),
+			DeclOf[api.CommitScanRequest]("CommitScanRequest", ""),
 			DeclOf[api.CreateScanRequest]("CreateScanEntryInput", ""),
 			DeclOf[api.BatchCommitRequest]("BatchCommitInput", "backfill is accepted and ignored; this client omits it."),
 			DeclOf[api.StockOutCount]("StockOutCount", ""),

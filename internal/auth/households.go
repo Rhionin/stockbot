@@ -24,7 +24,7 @@ type Household struct {
 
 // HouseholdSettings is the state a member can read.
 type HouseholdSettings struct {
-	RestockMode string `json:"restockMode"`
+	RestockMode string `json:"restockMode" tstype:"RestockMode"`
 }
 
 // Member is one person in a household.
