@@ -145,37 +145,47 @@ type SessionUser struct {
 
 // SessionHousehold is one membership on the session payload.
 type SessionHousehold struct {
-	HouseholdID string  `json:"householdId"`
-	Name        string  `json:"name"`
-	Role        string  `json:"role"`
-	DeletedAt   *string `json:"deletedAt"`
+	HouseholdID string `json:"householdId"`
+	Name        string `json:"name"`
+	Role        string `json:"role" tstype:"HouseholdRole"`
+	// DeletedAt is set while the household is inside the restore window.
+	DeletedAt *string `json:"deletedAt"`
 }
 
 // HouseholdCard is the same membership with the switcher field name.
 type HouseholdCard struct {
 	ID        string  `json:"id"`
 	Name      string  `json:"name"`
-	Role      string  `json:"role"`
+	Role      string  `json:"role" tstype:"HouseholdRole"`
 	DeletedAt *string `json:"deletedAt"`
 }
 
-// SessionView is GET /api/auth/session and the login payload, without the token.
+// SessionState is GET /api/auth/session: who is signed in and which households they belong to.
+type SessionState struct {
+	// User is null when nobody is signed in.
+	User *SessionUser `json:"user"`
+	Kind string       `json:"kind" tstype:"SessionKind"`
+	// Memberships is the membership list; householdId is the membership id.
+	Memberships []SessionHousehold `json:"memberships"`
+	// Households is the switcher list: the same rows as Memberships with id instead of householdId.
+	Households        []HouseholdCard `json:"households"`
+	ActiveHouseholdID *string         `json:"activeHouseholdId"`
+	Operator          bool            `json:"operator"`
+}
+
+// SessionView is the login payload: the session plus, for Expo clients, the session token.
 type SessionView struct {
-	User              *SessionUser       `json:"user"`
-	Kind              string             `json:"kind"`
-	Memberships       []SessionHousehold `json:"memberships"`
-	Households        []HouseholdCard    `json:"households"`
-	ActiveHouseholdID *string            `json:"activeHouseholdId"`
-	Operator          bool               `json:"operator"`
-	Token             string             `json:"token,omitempty"`
+	SessionState `json:",inline"`
+	// Token is the sbs_ session token. The web sets a cookie instead, so it is absent there.
+	Token string `json:"token,omitempty"`
 }
 
 func emptySession(kind string) SessionView {
-	return SessionView{
+	return SessionView{SessionState: SessionState{
 		Kind:        kind,
 		Memberships: []SessionHousehold{},
 		Households:  []HouseholdCard{},
-	}
+	}}
 }
 
 // Authenticate checks the local directory. A missing account and a wrong
