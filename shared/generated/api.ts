@@ -2,7 +2,6 @@
 // The Go types named on each declaration are the source. Change those, then
 // run the generator; a Go test fails while this file is out of date.
 
-import type { RestockMode } from "../contract";
 import type { GroupDefaultKind, GroupGoalBlockerReason, GroupGoalKind, GroupGoalStatus, GroupGoalUnit, ListTakenOffReason, NeedsAttentionFixCode, NetDimension, NetSizeOrigin, SuggestionKind } from "../types";
 
 /** Go: scan.ScanDirection */
@@ -49,6 +48,9 @@ export type HouseholdRole = 'owner' | 'member';
 
 /** Go: api.SessionKind */
 export type SessionKind = 'signed_out' | 'account';
+
+/** Go: auth.RestockMode */
+export type RestockMode = 'auto' | 'ask_restock' | 'ask_hold';
 
 /** Go: auth.DeviceKind */
 export type DeviceKind = 'pi_hub' | 'box_hub' | 'direct' | 'esp32_scanner';
@@ -629,6 +631,18 @@ export interface ShoppingListSendResultRow {
   attemptedAt: string;
 }
 
+/** GET and PATCH /api/household/settings. State only: never the password or its hash. Go: auth.HouseholdSettings */
+export interface HouseholdSettings {
+  restockMode: RestockMode;
+}
+
+/** Go: api.CommitScanRequest */
+export interface CommitScanRequest {
+  instanceId?: string;
+  linkProductId?: string;
+  backfill?: boolean;
+}
+
 /** Go: api.CreateScanRequest */
 export interface CreateScanEntryInput {
   barcode: string;
@@ -1201,6 +1215,135 @@ export interface RotatedDeviceToken {
 /** Go: api.DeleteAccountRequest */
 export interface DeleteAccountRequest {
   confirmation: string;
+}
+
+/** Go: export.Product */
+export interface ExportProductV1 {
+  id: string;
+  name: string;
+  category: string;
+  unitOfMeasure: string;
+  barcodes: string[];
+}
+
+/** Go: export.BarcodeOverride */
+export interface ExportBarcodeOverrideV1 {
+  barcode: string;
+  productId: string;
+}
+
+/** Go: export.Item */
+export interface ExportItemV1 {
+  id: string;
+  productId: string;
+  category: string | null;
+  group: string | null;
+  stockTarget: number | null;
+  createdAt: string;
+}
+
+/** Go: export.ItemInstance */
+export interface ExportItemInstanceV1 {
+  id: string;
+  itemId: string;
+  stockInAt: string;
+  expiresAt: string | null;
+  removedAt: string | null;
+  removalReason: 'consumed' | 'expired' | 'manual' | null;
+  createdAt: string;
+}
+
+/** Go: export.ShoppingListItem */
+export interface ExportShoppingListItemV1 {
+  id: string;
+  itemId: string;
+  quantity: number;
+  source: 'manual' | 'auto';
+  purchasedAt: string | null;
+  createdAt: string;
+}
+
+/** Go: export.StockMove */
+export interface ExportStockMoveV1 {
+  id: string;
+  itemId: string;
+  productId: string;
+  direction: 'in' | 'out';
+  quantity: number;
+  at: string;
+  source: 'scan' | 'manual';
+  scanEntryId: string | null;
+  createdAt: string;
+}
+
+/** Go: export.Group */
+export interface ExportGroupV1 {
+  id: string;
+  name: string;
+  productIds: string[];
+}
+
+/** Go: export.Category */
+export interface ExportCategoryV1 {
+  id: string;
+  name: string;
+  itemIds: string[];
+}
+
+/** Go: export.Settings */
+export interface ExportSettingsV1 {
+  restockMode: RestockMode;
+  supplyDefault: string;
+  productBrands?: Record<string, string>;
+}
+
+/** Go: export.ScanEntry */
+export interface ExportScanEntryV1 {
+  id: string;
+  barcode: string;
+  scannedAt: string;
+  direction: ScanDirection | null;
+  unitCount: number;
+  expiresAt: string | null;
+  status: ScanStatus;
+  productId: string | null;
+  committedAt: string | null;
+  createdAt: string;
+}
+
+/** Go: export.Document */
+export interface ExportDocumentV1 {
+  schemaVersion: 1;
+  importId: string;
+  exportedAt: string;
+  source: 'hosted' | 'pi';
+  householdName: string;
+  legacyUserId?: string;
+  products: ExportProductV1[];
+  barcodeOverrides: ExportBarcodeOverrideV1[];
+  items: ExportItemV1[];
+  itemInstances: ExportItemInstanceV1[];
+  scanEntries: ExportScanEntryV1[];
+  shoppingListItems: ExportShoppingListItemV1[];
+  stockMoves: ExportStockMoveV1[];
+  groups: ExportGroupV1[];
+  categories: ExportCategoryV1[];
+  settings: ExportSettingsV1;
+}
+
+/** Go: api.ExportJobCreated */
+export interface ExportJobCreated {
+  jobId: string;
+  status: 'pending' | 'ready';
+}
+
+/** Go: api.ExportJobResponse */
+export interface ExportJob {
+  jobId: string;
+  status: 'pending' | 'ready' | 'failed';
+  jsonUrl: string;
+  csvUrl: string;
+  expiresAt: string;
 }
 
 /** Every field of a history view. HistoryView in types.ts narrows kind, productId and shelved. Go: history.View */

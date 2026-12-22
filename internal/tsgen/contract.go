@@ -5,6 +5,7 @@ import (
 	"github.com/Rhionin/stockbot/internal/attention"
 	"github.com/Rhionin/stockbot/internal/auth"
 	"github.com/Rhionin/stockbot/internal/cart"
+	"github.com/Rhionin/stockbot/internal/export"
 	"github.com/Rhionin/stockbot/internal/group"
 	"github.com/Rhionin/stockbot/internal/history"
 	"github.com/Rhionin/stockbot/internal/inventory"
@@ -33,8 +34,7 @@ func Contract() Config {
 		Header:    contractHeader,
 		Externals: []External{},
 		TypeImports: map[string][]string{
-			"../contract": {"RestockMode"},
-			"../types":    {"ListTakenOffReason", "NeedsAttentionFixCode", "NetDimension", "NetSizeOrigin", "GroupDefaultKind", "GroupGoalBlockerReason", "GroupGoalKind", "GroupGoalStatus", "GroupGoalUnit", "SuggestionKind"},
+			"../types": {"ListTakenOffReason", "NeedsAttentionFixCode", "NetDimension", "NetSizeOrigin", "GroupDefaultKind", "GroupGoalBlockerReason", "GroupGoalKind", "GroupGoalStatus", "GroupGoalUnit", "SuggestionKind"},
 		},
 		Enums: []Enum{
 			EnumOf("ScanDirection", scan.StockIn, scan.StockOut),
@@ -52,6 +52,7 @@ func Contract() Config {
 			EnumOf("KrogerAppProductAccess", api.ProductAccessYes, api.ProductAccessNo, api.ProductAccessUnknown),
 			EnumOf("HouseholdRole", api.RoleOwner, api.RoleMember),
 			EnumOf("SessionKind", api.SessionSignedOut, api.SessionAccount),
+			EnumOf("RestockMode", auth.RestockAuto, auth.RestockAsk, auth.RestockAskHold),
 			EnumOf("DeviceKind", auth.DeviceKindPiHub, auth.DeviceKindBoxHub, auth.DeviceKindDirect, auth.DeviceKindScanner),
 			EnumOf("KrogerAppTestCode", api.TestWrongKeys, api.TestRedirectMismatch, api.TestKrogerUnreachable, api.TestNoProductAccess),
 		},
@@ -106,6 +107,8 @@ func Contract() Config {
 			DeclOf[api.SupplySettingsResponse]("SupplySettings", ""),
 			DeclOf[api.SupplyOverrideResponse]("SupplyOverride", ""),
 			DeclOf[api.ShoppingListSendResultRow]("ShoppingListSendResultRow", "One line of GET /api/shopping-list/send-results, as the server writes it. contract.ts checks its hand-written LastSend against this."),
+			DeclOf[auth.HouseholdSettings]("HouseholdSettings", "GET and PATCH /api/household/settings. State only: never the password or its hash."),
+			DeclOf[api.CommitScanRequest]("CommitScanRequest", ""),
 			DeclOf[api.CreateScanRequest]("CreateScanEntryInput", ""),
 			DeclOf[api.BatchCommitRequest]("BatchCommitInput", "backfill is accepted and ignored; this client omits it."),
 			DeclOf[api.StockOutCount]("StockOutCount", ""),
@@ -170,6 +173,19 @@ func Contract() Config {
 			DeclOf[api.DeviceHeartbeatResponse]("DeviceHeartbeatResponse", ""),
 			DeclOf[api.RotatedDeviceToken]("RotatedDeviceToken", ""),
 			DeclOf[api.DeleteAccountRequest]("DeleteAccountRequest", ""),
+			DeclOf[export.Product]("ExportProductV1", ""),
+			DeclOf[export.BarcodeOverride]("ExportBarcodeOverrideV1", ""),
+			DeclOf[export.Item]("ExportItemV1", ""),
+			DeclOf[export.ItemInstance]("ExportItemInstanceV1", ""),
+			DeclOf[export.ShoppingListItem]("ExportShoppingListItemV1", ""),
+			DeclOf[export.StockMove]("ExportStockMoveV1", ""),
+			DeclOf[export.Group]("ExportGroupV1", ""),
+			DeclOf[export.Category]("ExportCategoryV1", ""),
+			DeclOf[export.Settings]("ExportSettingsV1", ""),
+			DeclOf[export.ScanEntry]("ExportScanEntryV1", ""),
+			DeclOf[export.Document]("ExportDocumentV1", ""),
+			DeclOf[api.ExportJobCreated]("ExportJobCreated", ""),
+			DeclOf[api.ExportJobResponse]("ExportJob", ""),
 			DeclOf[history.View]("HistoryViewFields", "Every field of a history view. HistoryView in types.ts narrows kind, productId and shelved."),
 		},
 	}

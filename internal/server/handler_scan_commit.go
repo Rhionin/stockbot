@@ -33,11 +33,7 @@ type commitScanResponse struct {
 	RequestedCount *int `json:"requestedCount,omitempty"`
 }
 
-type commitScanRequest struct {
-	InstanceID    *string `json:"instanceId,omitempty"`
-	LinkProductID *string `json:"linkProductId,omitempty"`
-	Backfill      bool    `json:"backfill,omitempty"`
-}
+type commitScanRequest = api.CommitScanRequest
 
 // commitAfterCheck runs after a commit handler has accepted a pending scan
 // and before the commit transaction. Tests use it to overlap two requests
