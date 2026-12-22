@@ -34,7 +34,9 @@ defaults:
 jobs:
   simulator:
     name: Build for the iPhone simulator
-    runs-on: macos-latest
+    # Intel, not macos-latest: GitHub's arm64 macOS pool twice failed to give
+    # this job a runner (capacity). The simulator build is the same on both.
+    runs-on: macos-15-intel
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
