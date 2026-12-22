@@ -5,6 +5,7 @@ import (
 	"github.com/Rhionin/stockbot/internal/attention"
 	"github.com/Rhionin/stockbot/internal/auth"
 	"github.com/Rhionin/stockbot/internal/cart"
+	"github.com/Rhionin/stockbot/internal/export"
 	"github.com/Rhionin/stockbot/internal/group"
 	"github.com/Rhionin/stockbot/internal/history"
 	"github.com/Rhionin/stockbot/internal/inventory"
@@ -172,6 +173,19 @@ func Contract() Config {
 			DeclOf[api.DeviceHeartbeatResponse]("DeviceHeartbeatResponse", ""),
 			DeclOf[api.RotatedDeviceToken]("RotatedDeviceToken", ""),
 			DeclOf[api.DeleteAccountRequest]("DeleteAccountRequest", ""),
+			DeclOf[export.Product]("ExportProductV1", ""),
+			DeclOf[export.BarcodeOverride]("ExportBarcodeOverrideV1", ""),
+			DeclOf[export.Item]("ExportItemV1", ""),
+			DeclOf[export.ItemInstance]("ExportItemInstanceV1", ""),
+			DeclOf[export.ShoppingListItem]("ExportShoppingListItemV1", ""),
+			DeclOf[export.StockMove]("ExportStockMoveV1", ""),
+			DeclOf[export.Group]("ExportGroupV1", ""),
+			DeclOf[export.Category]("ExportCategoryV1", ""),
+			DeclOf[export.Settings]("ExportSettingsV1", ""),
+			DeclOf[export.ScanEntry]("ExportScanEntryV1", ""),
+			DeclOf[export.Document]("ExportDocumentV1", ""),
+			DeclOf[api.ExportJobCreated]("ExportJobCreated", ""),
+			DeclOf[api.ExportJobResponse]("ExportJob", ""),
 			DeclOf[history.View]("HistoryViewFields", "Every field of a history view. HistoryView in types.ts narrows kind, productId and shelved."),
 		},
 	}

@@ -42,6 +42,8 @@ import type { ScanListEntry } from './generated/api';
 export type { ScanListEntry };
 import type { CommitScanRequest, HouseholdSettings, RestockMode } from './generated/api';
 export type { CommitScanRequest, HouseholdSettings, RestockMode };
+import type { ExportBarcodeOverrideV1, ExportCategoryV1, ExportDocumentV1, ExportGroupV1, ExportItemInstanceV1, ExportItemV1, ExportJob, ExportJobCreated, ExportProductV1, ExportScanEntryV1, ExportSettingsV1, ExportShoppingListItemV1, ExportStockMoveV1 } from './generated/api';
+export type { ExportBarcodeOverrideV1, ExportCategoryV1, ExportDocumentV1, ExportGroupV1, ExportItemInstanceV1, ExportItemV1, ExportJob, ExportJobCreated, ExportProductV1, ExportScanEntryV1, ExportSettingsV1, ExportShoppingListItemV1, ExportStockMoveV1 };
 export const BATCH_COMMIT_PATH = '/api/scans/batch-commit';
 export const SCANNER_CONFIG_PATH = '/api/scanner/config';
 export const SCANNER_MODE_PATH = '/api/scanner/mode';
@@ -888,127 +890,6 @@ export type InventoryChanges =
 export type ShoppingListChanges =
   | { cursor: string; changed: false }
   | { cursor: string; changed: true; items: ShoppingListEntry[] };
-
-export interface ExportProductV1 {
-  /** Source id inside the file. Import does not insert this id into the shared catalog. */
-  id: string;
-  name: string;
-  category: string;
-  unitOfMeasure: string;
-  barcodes: string[];
-}
-
-export interface ExportBarcodeOverrideV1 {
-  barcode: string;
-  productId: string;
-}
-
-export interface ExportItemV1 {
-  id: string;
-  productId: string;
-  category: string | null;
-  group: string | null;
-  /** Spreadsheet column "stock target" on items.csv. */
-  stockTarget: number | null;
-  createdAt: string;
-}
-
-export interface ExportItemInstanceV1 {
-  id: string;
-  itemId: string;
-  stockInAt: string;
-  expiresAt: string | null;
-  removedAt: string | null;
-  removalReason: 'consumed' | 'expired' | 'manual' | null;
-  createdAt: string;
-}
-
-export interface ExportShoppingListItemV1 {
-  id: string;
-  itemId: string;
-  quantity: number;
-  source: 'manual' | 'auto';
-  purchasedAt: string | null;
-  createdAt: string;
-}
-
-export interface ExportStockMoveV1 {
-  id: string;
-  itemId: string;
-  productId: string;
-  direction: 'in' | 'out';
-  quantity: number;
-  at: string;
-  source: 'scan' | 'manual';
-  scanEntryId: string | null;
-  createdAt: string;
-}
-
-export interface ExportGroupV1 {
-  id: string;
-  name: string;
-  productIds: string[];
-}
-
-export interface ExportCategoryV1 {
-  id: string;
-  name: string;
-  itemIds: string[];
-}
-
-/** Allowlist. channel_key is never a field. */
-export interface ExportSettingsV1 {
-  restockMode?: RestockMode;
-  supplyDefault?: string;
-}
-
-/** Flat scan row. productId is the file's product id and is remapped on import. */
-export interface ExportScanEntryV1 {
-  id: string;
-  barcode: string;
-  scannedAt: string;
-  direction: ScanDirection | null;
-  unitCount: number;
-  expiresAt: string | null;
-  status: ScanStatus;
-  productId: string | null;
-  committedAt: string | null;
-  createdAt: string;
-}
-
-export interface ExportDocumentV1 {
-  schemaVersion: 1;
-  importId: string;
-  exportedAt: string;
-  source: 'hosted' | 'pi';
-  householdName: string;
-  /** Optional. Absent on a Pi snapshot means the Pi user user-1. */
-  legacyUserId?: string;
-  products: ExportProductV1[];
-  barcodeOverrides: ExportBarcodeOverrideV1[];
-  items: ExportItemV1[];
-  itemInstances: ExportItemInstanceV1[];
-  scanEntries: ExportScanEntryV1[];
-  shoppingListItems: ExportShoppingListItemV1[];
-  stockMoves: ExportStockMoveV1[];
-  groups: ExportGroupV1[];
-  categories: ExportCategoryV1[];
-  settings: ExportSettingsV1;
-}
-
-export interface ExportJobCreated {
-  jobId: string;
-  /** Pi returns `ready`. Stage 3 returns `pending`. */
-  status: 'pending' | 'ready';
-}
-
-export interface ExportJob {
-  jobId: string;
-  status: 'pending' | 'ready' | 'failed';
-  jsonUrl: string | null;
-  csvUrl: string | null;
-  expiresAt: string | null;
-}
 
 export interface ImportUploadRequest {
   contentLength: number;
