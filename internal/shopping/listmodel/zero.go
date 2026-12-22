@@ -1,4 +1,4 @@
-package server
+package listmodel
 
 import (
 	"context"
@@ -8,21 +8,17 @@ import (
 
 	"github.com/Rhionin/stockbot/internal/api"
 	"github.com/Rhionin/stockbot/internal/shopping"
-	"github.com/Rhionin/stockbot/internal/shopping/listmodel"
 	"github.com/Rhionin/stockbot/internal/supply"
 	"github.com/Rhionin/stockbot/internal/tenant"
 )
-
-// applyZeroForTripTestErr is a test-only fault injector (G2 lock).
-var applyZeroForTripTestErr error
 
 type zeroForTripPending struct {
 	item api.ShoppingListEntryResponse
 	adj  *shopping.Adjustment
 }
 
-// zeroForTripWork is the single active person-set 0 pass (§8 exemption + placement).
-type zeroForTripWork struct {
+// ZeroForTripWork is the single active person-set 0 pass (§8 exemption + placement).
+type ZeroForTripWork struct {
 	ExemptKeys map[string]struct{}
 	Pending    []zeroForTripPending
 }
@@ -35,7 +31,7 @@ func lineKeyForEntry(item api.ShoppingListEntryResponse) string {
 	return key
 }
 
-func classifyActiveZeroForTrip(
+func ClassifyActiveZeroForTrip(
 	ctx context.Context,
 	items []api.ShoppingListEntryResponse,
 	providerID string,
@@ -43,8 +39,8 @@ func classifyActiveZeroForTrip(
 		GetAdjustment(ctx context.Context, scope tenant.Scope, entryID, providerID string) (*shopping.Adjustment, error)
 	},
 	scope tenant.Scope,
-) (zeroForTripWork, error) {
-	out := zeroForTripWork{ExemptKeys: map[string]struct{}{}}
+) (ZeroForTripWork, error) {
+	out := ZeroForTripWork{ExemptKeys: map[string]struct{}{}}
 	if providerID == "" || adjustments == nil {
 		return out, nil
 	}
@@ -54,7 +50,7 @@ func classifyActiveZeroForTrip(
 		}
 		adj, err := adjustments.GetAdjustment(ctx, scope, item.ID, providerID)
 		if err != nil {
-			return zeroForTripWork{}, err
+			return ZeroForTripWork{}, err
 		}
 		if adj == nil || adj.Quantity != 0 {
 			continue
@@ -66,7 +62,7 @@ func classifyActiveZeroForTrip(
 	return out, nil
 }
 
-func applyZeroForTrip(
+func ApplyZeroForTrip(
 	ctx context.Context,
 	db *sql.DB,
 	items []api.ShoppingListEntryResponse,
@@ -79,10 +75,12 @@ func applyZeroForTrip(
 		GetAdjustment(ctx context.Context, scope tenant.Scope, entryID, providerID string) (*shopping.Adjustment, error)
 	},
 	scope tenant.Scope,
-	work *zeroForTripWork,
+	work *ZeroForTripWork,
 ) ([]api.ShoppingListEntryResponse, []api.OffListRowResponse, error) {
-	if applyZeroForTripTestErr != nil {
-		return nil, nil, applyZeroForTripTestErr
+	if fn := currentFault(&faultApplyZeroForTrip); fn != nil {
+		if err := fn(); err != nil {
+			return nil, nil, err
+		}
 	}
 	if providerID == "" || adjustments == nil {
 		return items, off, nil
@@ -91,7 +89,7 @@ func applyZeroForTrip(
 	if work != nil {
 		pending = work.Pending
 	} else {
-		classified, err := classifyActiveZeroForTrip(ctx, items, providerID, adjustments, scope)
+		classified, err := ClassifyActiveZeroForTrip(ctx, items, providerID, adjustments, scope)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -116,7 +114,7 @@ func applyZeroForTrip(
 			actors[*z.adj.ActorUserID] = ""
 		}
 	}
-	listmodel.ResolveActorDisplayNames(ctx, db, actors)
+	ResolveActorDisplayNames(ctx, db, actors)
 	offByID := map[string]int{}
 	for i, row := range off {
 		offByID[row.ID] = i
