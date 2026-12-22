@@ -11,6 +11,7 @@ import (
 
 	"database/sql"
 
+	"github.com/Rhionin/stockbot/internal/api"
 	"github.com/Rhionin/stockbot/internal/app"
 	"github.com/Rhionin/stockbot/internal/auth"
 	"github.com/Rhionin/stockbot/internal/scan"
@@ -161,7 +162,7 @@ func (s *accounts) config(req Request[noBody, noBody], _ auth.Principal) (any, e
 func (s *accounts) session(req Request[noBody, noBody], _ auth.Principal) (any, error) {
 	p, ok := auth.PrincipalFrom(req.Context)
 	if !ok || p.Kind == "" {
-		return auth.SessionView{Kind: "signed_out", Memberships: []auth.SessionHousehold{}, Households: []auth.HouseholdCard{}}, nil
+		return auth.SessionView{SessionState: auth.SessionState{Kind: "signed_out", Memberships: []auth.SessionHousehold{}, Households: []auth.HouseholdCard{}}}, nil
 	}
 	view, err := s.svc.View(req.Context, p)
 	if err != nil {
@@ -170,12 +171,7 @@ func (s *accounts) session(req Request[noBody, noBody], _ auth.Principal) (any, 
 	return view, nil
 }
 
-type loginBody struct {
-	Email    string `json:"email"`
-	Password string `json:"password"`
-}
-
-func (s *accounts) login(req Request[loginBody, noBody], _ auth.Principal) (any, error) {
+func (s *accounts) login(req Request[api.LoginRequest, noBody], _ auth.Principal) (any, error) {
 	body := req.Body
 	r := req.RawRequest
 	if _, ok := normalizeLoginEmail(body.Email); !ok {
@@ -239,12 +235,7 @@ func (s *accounts) revokeSession(req Request[noBody, idPath], p auth.Principal) 
 	return NoContent{}, s.svc.RevokeSessionByID(req.Context, p.UserID, req.PathParams.ID)
 }
 
-type resetBody struct {
-	Code     string `json:"code"`
-	Password string `json:"password"`
-}
-
-func (s *accounts) reset(req Request[resetBody, noBody], _ auth.Principal) (any, error) {
+func (s *accounts) reset(req Request[api.ResetPasswordRequest, noBody], _ auth.Principal) (any, error) {
 	body := req.Body
 	if body.Code == "" || len(body.Password) < 10 || len(body.Password) > 256 {
 		field := ""
@@ -267,35 +258,8 @@ func (s *accounts) reset(req Request[resetBody, noBody], _ auth.Principal) (any,
 	return s.sessionResponse(view, http.StatusOK), nil
 }
 
-type switchBody struct {
-	HouseholdID string `json:"householdId"`
-}
-
-type createHouseholdBody struct {
-	Name        string `json:"name"`
-	RestockMode string `json:"restockMode"`
-	InviteCode  string `json:"inviteCode"`
-}
-
-type nameBody struct {
-	Name string `json:"name"`
-}
-
-type confirmBody struct {
-	Confirmation string `json:"confirmation"`
-}
-
-type roleBody struct {
-	Role string `json:"role"`
-}
-
 type settingsBody struct {
 	RestockMode string `json:"restockMode"`
-}
-
-type inviteCreateBody struct {
-	Email string `json:"email"`
-	Role  string `json:"role"`
 }
 
 // revokeHouseholdID is the household a join invite must belong to.
@@ -334,22 +298,10 @@ func (s *accounts) previewInvite(req Request[codeBody, noBody], _ auth.Principal
 	return preview, nil
 }
 
+// acceptBody adds the role the route refuses: the invite already stores it.
 type acceptBody struct {
-	Code      string          `json:"code"`
-	Account   *acceptAccount  `json:"account"`
-	Household *acceptHouse    `json:"household"`
-	Role      json.RawMessage `json:"role"`
-}
-
-type acceptAccount struct {
-	Name     string `json:"name"`
-	Email    string `json:"email"`
-	Password string `json:"password"`
-}
-
-type acceptHouse struct {
-	Name        string `json:"name"`
-	RestockMode string `json:"restockMode"`
+	api.AcceptInviteRequest
+	Role json.RawMessage `json:"role"`
 }
 
 func (s *accounts) acceptInvite(req Request[acceptBody, noBody], _ auth.Principal) (any, error) {
@@ -389,12 +341,7 @@ func (s *accounts) acceptInvite(req Request[acceptBody, noBody], _ auth.Principa
 			result.Session.Token = ""
 		}
 		s.setCookie(w, r, token)
-		writeJSON(w, http.StatusOK, struct {
-			auth.SessionView
-			HouseholdID string `json:"householdId"`
-			Name        string `json:"name"`
-			Role        string `json:"role"`
-		}{SessionView: result.Session, HouseholdID: result.HouseholdID, Name: result.Name, Role: result.Role})
+		writeJSON(w, http.StatusOK, api.AcceptInviteResponse{SessionView: result.Session, HouseholdID: result.HouseholdID, Name: result.Name, Role: result.Role})
 	}), nil
 }
 
@@ -430,17 +377,7 @@ func rejectOperatorInviteBody(r *http.Request) error {
 	return nil
 }
 
-type completePairBody struct {
-	Code  string `json:"code"`
-	Label string `json:"label"`
-	Hub   *struct {
-		Kind    string `json:"kind"`
-		Version string `json:"version"`
-		BootID  string `json:"bootId"`
-	} `json:"hub"`
-}
-
-func (s *accounts) completePairing(req Request[completePairBody, noBody], _ auth.Principal) (any, error) {
+func (s *accounts) completePairing(req Request[api.CompletePairingRequest, noBody], _ auth.Principal) (any, error) {
 	body := req.Body
 	if strings.TrimSpace(body.Code) == "" {
 		return nil, &auth.Error{Code: auth.CodeValidation, Message: auth.SentenceValidation}
@@ -460,14 +397,7 @@ func (s *accounts) completePairing(req Request[completePairBody, noBody], _ auth
 	if err != nil {
 		return nil, err
 	}
-	resp := struct {
-		DeviceID         string `json:"deviceId"`
-		Label            string `json:"label,omitempty"`
-		Token            string `json:"token"`
-		HouseholdName    string `json:"householdName,omitempty"`
-		Config           any    `json:"config,omitempty"`
-		HeartbeatSeconds int    `json:"heartbeatSeconds,omitempty"`
-	}{DeviceID: paired.DeviceID, Label: paired.Label, Token: paired.Token}
+	resp := api.CompletePairingResponse{DeviceID: paired.DeviceID, Label: paired.Label, Token: paired.Token}
 	if name, err := s.svc.HouseholdName(req.Context, paired.HouseholdID); err == nil {
 		resp.HouseholdName = name
 	}
@@ -476,7 +406,7 @@ func (s *accounts) completePairing(req Request[completePairBody, noBody], _ auth
 		if err != nil {
 			return nil, err
 		}
-		resp.Config = cfg
+		resp.Config = &cfg
 		resp.HeartbeatSeconds = 60
 	}
 	return Created{Value: resp}, nil
@@ -538,18 +468,7 @@ func (s *accounts) deviceScans(req Request[noBody, noBody], p auth.Principal) (a
 		return nil, &auth.Error{Code: auth.CodeValidation, Message: auth.SentenceValidation}
 	}
 	if hasScans {
-		var batch struct {
-			Scans []struct {
-				ID        string          `json:"id"`
-				Barcode   string          `json:"barcode"`
-				ScannedAt json.RawMessage `json:"scannedAt"`
-				Direction *string         `json:"direction"`
-				UnitCount int             `json:"unitCount"`
-				AgeMs     *int64          `json:"ageMs"`
-				BootID    string          `json:"bootId"`
-			} `json:"scans"`
-			DroppedCount int `json:"droppedCount"`
-		}
+		var batch api.DeviceScanBatchRequest
 		if err := json.Unmarshal(body, &batch); err != nil || batch.DroppedCount < 0 {
 			return nil, &auth.Error{Code: auth.CodeValidation, Message: auth.SentenceValidation}
 		}
@@ -564,21 +483,9 @@ func (s *accounts) deviceScans(req Request[noBody, noBody], p auth.Principal) (a
 		if results == nil {
 			results = []auth.ScanResult{}
 		}
-		return struct {
-			Results []auth.ScanResult    `json:"results"`
-			Config  auth.DeviceHubConfig `json:"config"`
-		}{Results: results, Config: s.deviceHubConfig(req.Context, p.HouseholdID, p.DeviceID)}, nil
+		return api.DeviceScanBatchResponse{Results: results, Config: s.deviceHubConfig(req.Context, p.HouseholdID, p.DeviceID)}, nil
 	}
-	var one struct {
-		ID        string          `json:"id"`
-		Barcode   string          `json:"barcode"`
-		ScannedAt json.RawMessage `json:"scannedAt"`
-		Direction *string         `json:"direction"`
-		UnitCount int             `json:"unitCount"`
-		Heartbeat bool            `json:"heartbeat"`
-		AgeMs     *int64          `json:"ageMs"`
-		BootID    string          `json:"bootId"`
-	}
+	var one api.DeviceScanRequest
 	if err := json.Unmarshal(body, &one); err != nil {
 		return nil, &auth.Error{Code: auth.CodeValidation, Message: auth.SentenceValidation}
 	}
@@ -609,7 +516,7 @@ func (s *accounts) deviceScans(req Request[noBody, noBody], p auth.Principal) (a
 	}
 	out := results[0]
 	out.Status = status
-	return out, nil
+	return api.NewDeviceScanResponse(out), nil
 }
 
 func scanInputFrom(id, barcode string, scannedAt json.RawMessage, direction *string, unit int, heartbeat bool, age *int64, bootID string) auth.ScanInput {
@@ -670,20 +577,7 @@ func printableScan(value string) bool {
 	return true
 }
 
-type heartbeatBody struct {
-	Version      string                       `json:"version"`
-	BootID       string                       `json:"bootId"`
-	UptimeS      int                          `json:"uptimeS"`
-	Queued       int                          `json:"queued"`
-	DroppedCount int                          `json:"droppedCount"`
-	ClockSynced  bool                         `json:"clockSynced"`
-	Rollback     bool                         `json:"rollback"`
-	BatteryPct   *int                         `json:"batteryPct"`
-	Charging     *bool                        `json:"charging"`
-	Diagnostics  []auth.DeviceDiagnosticInput `json:"diagnostics"`
-}
-
-func (s *accounts) heartbeat(req Request[heartbeatBody, noBody], p auth.Principal) (any, error) {
+func (s *accounts) heartbeat(req Request[api.DeviceHeartbeatRequest, noBody], p auth.Principal) (any, error) {
 	body := req.Body
 	if err := s.svc.ReceiveDeviceDiagnostics(req.Context, p, body.Diagnostics); err != nil {
 		return nil, err
@@ -696,13 +590,7 @@ func (s *accounts) heartbeat(req Request[heartbeatBody, noBody], p auth.Principa
 	if err != nil {
 		return nil, err
 	}
-	return struct {
-		ServerTime          string               `json:"serverTime"`
-		Config              auth.DeviceHubConfig `json:"config"`
-		HeartbeatSeconds    int                  `json:"heartbeatSeconds"`
-		RotateToken         bool                 `json:"rotateToken"`
-		DiagnosticsAccepted bool                 `json:"diagnosticsAccepted"`
-	}{
+	return api.DeviceHeartbeatResponse{
 		ServerTime:          s.svc.Now().UTC().Format("2006-01-02T15:04:05Z"),
 		Config:              s.deviceHubConfig(req.Context, p.HouseholdID, p.DeviceID),
 		HeartbeatSeconds:    60,
@@ -716,13 +604,10 @@ func (s *accounts) rotateToken(req Request[noBody, noBody], _ auth.Principal) (a
 	if err != nil {
 		return nil, err
 	}
-	return struct {
-		Token      string `json:"token"`
-		GraceUntil string `json:"graceUntil,omitempty"`
-	}{Token: next.Token, GraceUntil: next.GraceUntil}, nil
+	return api.RotatedDeviceToken{Token: next.Token, GraceUntil: next.GraceUntil}, nil
 }
 
-func (s *accounts) deleteAccount(req Request[confirmBody, noBody], p auth.Principal) (any, error) {
+func (s *accounts) deleteAccount(req Request[api.DeleteAccountRequest, noBody], p auth.Principal) (any, error) {
 	if err := s.svc.DeleteAccount(req.Context, p.UserID, req.Body.Confirmation); err != nil {
 		return nil, err
 	}

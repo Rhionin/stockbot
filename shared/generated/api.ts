@@ -2,6 +2,7 @@
 // The Go types named on each declaration are the source. Change those, then
 // run the generator; a Go test fails while this file is out of date.
 
+import type { RestockMode } from "../contract";
 import type { GroupDefaultKind, GroupGoalBlockerReason, GroupGoalKind, GroupGoalStatus, GroupGoalUnit, ListTakenOffReason, NeedsAttentionFixCode, NetDimension, NetSizeOrigin, SuggestionKind } from "../types";
 
 /** Go: scan.ScanDirection */
@@ -42,6 +43,15 @@ export type KrogerAppStatus = 'not_set_up' | 'ready_to_connect' | 'connected' | 
 
 /** Go: api.KrogerAppProductAccess */
 export type KrogerAppProductAccess = 'true' | 'false' | 'unknown';
+
+/** Go: api.HouseholdRole */
+export type HouseholdRole = 'owner' | 'member';
+
+/** Go: api.SessionKind */
+export type SessionKind = 'signed_out' | 'account';
+
+/** Go: auth.DeviceKind */
+export type DeviceKind = 'pi_hub' | 'box_hub' | 'direct' | 'esp32_scanner';
 
 /** Go: api.KrogerAppTestCode */
 export type KrogerAppTestCode = 'wrong_keys' | 'redirect_mismatch' | 'kroger_unreachable' | 'no_product_access';
@@ -767,6 +777,430 @@ export interface HistoryMove {
   productId: string;
   productName: string;
   itemId: string;
+}
+
+/** Go: auth.SessionUser */
+export interface SessionUser {
+  id: string;
+  email: string;
+  name: string;
+}
+
+/** Go: auth.SessionHousehold */
+export interface SessionHousehold {
+  householdId: string;
+  name: string;
+  role: HouseholdRole;
+  deletedAt: string | null;
+}
+
+/** The switcher row: a SessionHousehold with id instead of householdId. Go: auth.HouseholdCard */
+export interface SessionHouseholdCard {
+  id: string;
+  name: string;
+  role: HouseholdRole;
+  deletedAt: string | null;
+}
+
+/** Go: auth.SessionState */
+export interface AuthSession {
+  user: SessionUser | null;
+  kind: SessionKind;
+  memberships: SessionHousehold[];
+  households: SessionHouseholdCard[];
+  activeHouseholdId: string | null;
+  operator: boolean;
+}
+
+/** Web sets the session cookie. Expo also receives token (sbs_…). Go: auth.SessionView */
+export interface LoginResponse {
+  user: SessionUser | null;
+  kind: SessionKind;
+  memberships: SessionHousehold[];
+  households: SessionHouseholdCard[];
+  activeHouseholdId: string | null;
+  operator: boolean;
+  token?: string;
+}
+
+/** Go: api.LoginRequest */
+export interface LoginRequest {
+  email?: string;
+  password?: string;
+}
+
+/** Go: api.SwitchHouseholdRequest */
+export interface SwitchHouseholdRequest {
+  householdId: string;
+}
+
+/** Go: api.ResetPasswordRequest */
+export interface ResetPasswordRequest {
+  code: string;
+  password: string;
+}
+
+/** Go: api.ResetLinkCreated */
+export interface ResetLinkCreated {
+  url: string;
+  expiresAt: string;
+}
+
+/** Go: auth.Household */
+export interface Household {
+  id: string;
+  name: string;
+  role: HouseholdRole;
+  deletedAt: string | null;
+  purgeAt: string | null;
+}
+
+/** Go: api.HouseholdDeletedResponse */
+export interface HouseholdDeleted {
+  id: string;
+  name: string;
+  role: HouseholdRole;
+  deletedAt: string | null;
+  purgeAt: string | null;
+  message: 'Your household will be permanently deleted after 30 days. Backup copies are cleared within two weeks after that.';
+}
+
+/** Go: api.CreateHouseholdRequest */
+export interface CreateHouseholdRequest {
+  name: string;
+  restockMode?: RestockMode;
+  inviteCode?: string;
+}
+
+/** Go: api.CreateHouseholdResponse */
+export interface CreateHouseholdResponse {
+  id: string;
+  name: string;
+  role: 'owner';
+}
+
+/** Go: api.RenameHouseholdRequest */
+export interface RenameHouseholdRequest {
+  name: string;
+}
+
+/** Go: api.DeleteHouseholdRequest */
+export interface DeleteHouseholdRequest {
+  confirmation: string;
+}
+
+/** Go: api.HouseholdListResponse */
+export interface HouseholdListResponse {
+  households: SessionHousehold[];
+}
+
+/** Go: auth.Member */
+export interface Member {
+  userId: string;
+  email: string;
+  role: HouseholdRole;
+}
+
+/** Go: api.MemberListResponse */
+export interface MemberListResponse {
+  members: Member[];
+}
+
+/** Go: api.ChangeRoleRequest */
+export interface ChangeRoleRequest {
+  role: HouseholdRole;
+}
+
+/** Go: api.InviteCreateRequest */
+export interface InviteCreateRequest {
+  email?: string;
+  role?: HouseholdRole;
+}
+
+/** id, code and a server-built url (APP_BASE_URL/invite/code). role is the role stored at create; accept echoes it. Go: auth.InviteCreated */
+export interface InviteCreated {
+  id: string;
+  code: string;
+  url: string;
+  email: string | null;
+  role: HouseholdRole;
+  expiresAt: string;
+}
+
+/** Go: auth.InviteSummary */
+export interface InviteSummary {
+  id: string;
+  email: string | null;
+  role: HouseholdRole;
+  createdBy: string;
+  expiresAt: string;
+  status: 'open' | 'revoked' | 'used' | 'expired';
+}
+
+/** Go: api.InviteListResponse */
+export interface InviteListResponse {
+  invites: InviteSummary[];
+}
+
+/** Go: api.AcceptInviteAccount */
+export interface AcceptInviteAccount {
+  name: string;
+  email: string;
+  password: string;
+}
+
+/** Go: api.AcceptInviteHousehold */
+export interface AcceptInviteHousehold {
+  name: string;
+  restockMode?: RestockMode;
+}
+
+/** Go: api.AcceptInviteRequest */
+export interface AcceptInviteRequest {
+  code: string;
+  account?: AcceptInviteAccount;
+  household?: AcceptInviteHousehold;
+}
+
+/** Go: api.AcceptInviteResponse */
+export interface AcceptInviteResponse {
+  user: SessionUser | null;
+  kind: SessionKind;
+  memberships: SessionHousehold[];
+  households: SessionHouseholdCard[];
+  activeHouseholdId: string | null;
+  operator: boolean;
+  token?: string;
+  householdId: string;
+  name: string;
+  role: HouseholdRole;
+}
+
+/** Go: auth.InvitePreview */
+export interface InvitePreview {
+  kind: 'start_household' | 'join_household';
+  role: HouseholdRole;
+  householdName?: string;
+  invitedBy?: string;
+  expiresAt: string;
+}
+
+/** Go: auth.PairingCode */
+export interface PairingCode {
+  code: string;
+  qrPayload: string;
+  expiresAt: string;
+  pairingId: string;
+  barcodeValue: string;
+  qrValue: string;
+}
+
+/** Go: auth.PairingStatus */
+export interface PairingLookup {
+  pairingId: string;
+  status: 'pending' | 'complete' | 'expired';
+  expiresAt: string;
+  deviceId?: string;
+}
+
+/** Go: api.CompletePairingRequest */
+export interface CompletePairingRequest {
+  code: string;
+  label?: string;
+  hub?: PairingHub;
+}
+
+/** Go: api.PairingHub */
+export interface PairingHub {
+  kind: 'pi_hub' | 'box_hub' | 'esp32_scanner';
+  version: string;
+  bootId: string;
+}
+
+/** Go: auth.DeviceControlBarcodes */
+export interface DeviceControlBarcodes {
+  stockIn: string;
+  stockOut: string;
+}
+
+/** Go: auth.DeviceHubConfig */
+export interface DeviceHubConfig {
+  label: string;
+  controlBarcodes: DeviceControlBarcodes;
+  idleSeconds: number;
+  defaultDirection: 'stock_in' | 'stock_out';
+  inactivityRevertSeconds: number;
+  commitMode: 'queue' | 'immediate';
+  configVersion: number;
+}
+
+/** Go: api.CompletePairingResponse */
+export interface CompletePairingResponse {
+  deviceId: string;
+  label?: string;
+  token: string;
+  householdName?: string;
+  config?: DeviceHubConfig;
+  heartbeatSeconds?: 60;
+}
+
+/** Go: auth.DeviceView */
+export interface Device {
+  id: string;
+  label: string;
+  name?: string;
+  createdAt: string;
+  lastSeenAt: string | null;
+  revokedAt: string | null;
+  kind: DeviceKind;
+  online: boolean;
+  queued?: number;
+  queuedScans?: number;
+  droppedTotal: number;
+  droppedCount: number;
+  version?: string;
+  defaultDirection: 'stock_in' | 'stock_out';
+  inactivityRevertSeconds: number;
+  commitMode: 'queue' | 'immediate';
+  batteryPct?: number;
+  charging?: boolean;
+  diagnostics?: DeviceDiagnostic[];
+}
+
+/** Go: auth.DeviceDiagnostic */
+export interface DeviceDiagnostic {
+  id: string;
+  bootId: string;
+  code: string;
+  uptimeS: number;
+  receivedAt: string;
+}
+
+/** One firmware event a heartbeat reports. Go: auth.DeviceDiagnosticInput */
+export interface DeviceDiagnosticInput {
+  id: string;
+  bootId: string;
+  code: string;
+  uptimeS: number;
+}
+
+/** Go: api.UpdateDeviceRequest */
+export interface UpdateDeviceRequest {
+  label?: string;
+  name?: string;
+  defaultDirection?: 'stock_in' | 'stock_out';
+  inactivityRevertSeconds?: number;
+  commitMode?: 'queue' | 'immediate';
+}
+
+/** Go: api.DeviceListResponse */
+export interface DeviceListResponse {
+  devices: Device[];
+}
+
+/** Go: api.DeviceScanRequest */
+export interface DeviceScanRequest {
+  id: string;
+  barcode?: string;
+  scannedAt?: string;
+  direction?: ScanDirection;
+  unitCount?: number;
+  heartbeat?: boolean;
+  ageMs?: number;
+  bootId?: string;
+}
+
+/** Go: api.DeviceScanResponse */
+export interface DeviceScanResponse {
+  id: string;
+  status: 'accepted' | 'duplicate';
+  code?: string;
+  cursor?: string;
+  scanId?: string;
+  scanStatus?: 'queued' | 'committed' | 'flagged';
+  known?: boolean;
+  productName?: string;
+  barcode?: string;
+  direction?: ScanDirection;
+  queuedCount?: number;
+  onHand?: number;
+  delta?: number;
+  backfilled?: boolean;
+}
+
+/** Go: api.DeviceScanBatchItem */
+export interface DeviceScanBatchItem {
+  id: string;
+  barcode?: string;
+  scannedAt?: string;
+  direction?: ScanDirection;
+  unitCount?: number;
+  ageMs?: number;
+  bootId?: string;
+}
+
+/** Go: api.DeviceScanBatchRequest */
+export interface DeviceScanBatchRequest {
+  scans: DeviceScanBatchItem[];
+  droppedCount?: number;
+}
+
+/** One item of a batch answer. Go: auth.ScanResult */
+export interface DeviceScanBatchResult {
+  id: string;
+  status: 'created' | 'duplicate' | 'conflict' | 'rejected';
+  code?: 'validation';
+  cursor?: string;
+  scanId?: string;
+  scanStatus?: 'queued' | 'committed' | 'flagged';
+  known?: boolean;
+  productName?: string;
+  barcode?: string;
+  direction?: ScanDirection;
+  queuedCount?: number;
+  onHand?: number;
+  delta?: number;
+  backfilled?: boolean;
+}
+
+/** Go: api.DeviceScanBatchResponse */
+export interface DeviceScanBatchResponse {
+  results: DeviceScanBatchResult[];
+  config: DeviceHubConfig;
+}
+
+/** Go: api.DeviceHeartbeatRequest */
+export interface DeviceHeartbeatRequest {
+  version: string;
+  bootId: string;
+  uptimeS: number;
+  queued: number;
+  droppedCount?: number;
+  clockSynced: boolean;
+  rollback?: boolean;
+  batteryPct?: number;
+  charging?: boolean;
+  diagnostics?: DeviceDiagnosticInput[];
+}
+
+/** Go: api.DeviceHeartbeatResponse */
+export interface DeviceHeartbeatResponse {
+  serverTime: string;
+  config: DeviceHubConfig;
+  heartbeatSeconds: 60;
+  rotateToken: boolean;
+  diagnosticsAccepted: boolean;
+}
+
+/** Go: api.RotatedDeviceToken */
+export interface RotatedDeviceToken {
+  token: string;
+  graceUntil?: string;
+}
+
+/** Go: api.DeleteAccountRequest */
+export interface DeleteAccountRequest {
+  confirmation: string;
 }
 
 /** Every field of a history view. HistoryView in types.ts narrows kind, productId and shelved. Go: history.View */

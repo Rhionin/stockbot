@@ -49,8 +49,11 @@ const scannerDevice = (overrides: Partial<Device> = {}): Device => ({
   revokedAt: null,
   kind: 'esp32_scanner',
   online: true,
+  droppedTotal: 0,
+  droppedCount: 0,
   inactivityRevertSeconds: 180,
   defaultDirection: 'stock_out',
+  commitMode: 'queue',
   ...overrides,
 });
 

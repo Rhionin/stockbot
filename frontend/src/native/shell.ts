@@ -7,7 +7,7 @@ import { parseReply, SHELL_EVENT, type PushReply, type PushRequest } from '@stoc
 export type ShellPushSupport = 'fcm' | 'none';
 
 export interface ShellInfo {
-  platform: 'android';
+  platform: 'android' | 'ios';
   push: ShellPushSupport;
 }
 
@@ -33,9 +33,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export function shellInfo(): ShellInfo | null {
   const shell = shellWindow();
   const info = shell.StockbotShell;
-  if (!isRecord(info) || info['platform'] !== 'android') return null;
+  if (!isRecord(info) || (info['platform'] !== 'android' && info['platform'] !== 'ios')) return null;
   if (typeof shell.ReactNativeWebView?.postMessage !== 'function') return null;
-  return { platform: 'android', push: info['push'] === 'fcm' ? 'fcm' : 'none' };
+  return { platform: info['platform'], push: info['push'] === 'fcm' ? 'fcm' : 'none' };
 }
 
 export function shellPushAvailable(): boolean {

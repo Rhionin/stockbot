@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Rhionin/stockbot/internal/app"
 	"github.com/Rhionin/stockbot/internal/buildinfo"
 	"github.com/getsentry/sentry-go"
 	"github.com/go-json-experiment/json"
@@ -529,4 +530,37 @@ func (t *recordTransport) SendEvent(event *sentry.Event) {
 	t.mu.Lock()
 	t.events = append(t.events, event)
 	t.mu.Unlock()
+}
+
+func TestReportInfoSendsOneInfoMessageWhenEnabled(t *testing.T) {
+	tr := &recordTransport{}
+	useSentryTransport(t, tr)
+	if err := Init(LoadSettings(func(key string) string {
+		if key == "SENTRY_DSN" {
+			return fakeSentryDSN
+		}
+		return ""
+	})); err != nil {
+		t.Fatal(err)
+	}
+	text := app.FixupReportPrefix + "kroger_app_cutover=done list_replan_032=pending(2)"
+	ReportInfo(text)
+	Flush()
+	events := tr.snapshot()
+	if len(events) != 1 || events[0].Level != sentry.LevelInfo || events[0].Message != text {
+		t.Fatalf("events = %+v", events)
+	}
+}
+
+func TestReportInfoSendsNothingWhenDisabled(t *testing.T) {
+	tr := &recordTransport{}
+	useSentryTransport(t, tr)
+	if err := Init(Settings{}); err != nil {
+		t.Fatal(err)
+	}
+	ReportInfo(app.FixupReportPrefix + "kroger_app_cutover=done")
+	Flush()
+	if events := tr.snapshot(); len(events) != 0 {
+		t.Fatalf("events = %+v", events)
+	}
 }

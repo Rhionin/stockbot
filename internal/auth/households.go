@@ -8,12 +8,18 @@ import (
 
 // HouseholdDetail is one household the caller belongs to.
 type HouseholdDetail struct {
+	Household `json:",inline"`
+	// Message is set only on the answer to a delete.
+	Message string `json:"message,omitempty"`
+}
+
+// Household is one household as the household routes answer it.
+type Household struct {
 	ID        string  `json:"id"`
 	Name      string  `json:"name"`
-	Role      string  `json:"role"`
+	Role      string  `json:"role" tstype:"HouseholdRole"`
 	DeletedAt *string `json:"deletedAt"`
 	PurgeAt   *string `json:"purgeAt"`
-	Message   string  `json:"message,omitempty"`
 }
 
 // HouseholdSettings is the state a member can read.
@@ -25,7 +31,7 @@ type HouseholdSettings struct {
 type Member struct {
 	UserID string `json:"userId"`
 	Email  string `json:"email"`
-	Role   string `json:"role"`
+	Role   string `json:"role" tstype:"HouseholdRole"`
 }
 
 func (s *Service) ListHouseholds(ctx context.Context, userID string) ([]SessionHousehold, error) {
@@ -55,9 +61,9 @@ func (s *Service) GetHousehold(ctx context.Context, userID, householdID string) 
 		SELECT name, COALESCE(purge_after, '') FROM households WHERE id = ?`, householdID).Scan(&name, &purge); err != nil {
 		return HouseholdDetail{}, AsError(err)
 	}
-	return HouseholdDetail{
+	return HouseholdDetail{Household: Household{
 		ID: householdID, Name: name, Role: role, DeletedAt: strPtr(deleted), PurgeAt: strPtr(purge),
-	}, nil
+	}}, nil
 }
 
 func (s *Service) RenameHousehold(ctx context.Context, userID, householdID, name string) (HouseholdDetail, error) {
