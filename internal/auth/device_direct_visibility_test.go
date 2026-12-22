@@ -2,35 +2,38 @@ package auth
 
 import "testing"
 
-func TestDeviceListShowsDirectScannerOnlyWhenAttached(t *testing.T) {
-	_, svc, userID, house := bootDeviceAPI(t)
-	if _, err := DirectScanner(t.Context(), svc.db); err != nil {
-		t.Fatal(err)
-	}
-	seedOperatorDevice(t, svc.db, house, "hub-1", string(DeviceKindPiHub), "", "")
-
-	find := func() (direct *DeviceView, hub bool) {
-		for _, d := range listOrFail(t, svc, userID, house) {
-			d := d
-			if d.Kind == string(DeviceKindDirect) {
-				direct = &d
+func TestOperatorScannerCountsIncludeDirectScannerOnlyWhenAttached(t *testing.T) {
+	for _, tc := range []struct {
+		name                    string
+		attached                bool
+		wantOnline, wantOffline int
+	}{
+		{name: "listener running", attached: true, wantOnline: 1, wantOffline: 1},
+		{name: "no listener", attached: false, wantOnline: 0, wantOffline: 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, svc, _, house := bootDeviceAPI(t)
+			if _, err := DirectScanner(ctx, svc.db); err != nil {
+				t.Fatal(err)
 			}
-			if d.ID == "hub-1" {
-				hub = true
+			seedOperatorDevice(t, svc.db, house, "hub-1", string(DeviceKindPiHub), "", "")
+			svc.SetDirectScannerAttached(tc.attached)
+
+			list, err := svc.ListAllHouseholdsForOperator(ctx)
+			if err != nil {
+				t.Fatal(err)
 			}
-		}
-		return
-	}
-
-	svc.SetDirectScannerAttached(true)
-	direct, hub := find()
-	if direct == nil || !direct.Online || !hub {
-		t.Fatalf("attached: direct=%v hub=%v, want online direct and hub", direct, hub)
-	}
-
-	svc.SetDirectScannerAttached(false)
-	direct, hub = find()
-	if direct != nil || !hub {
-		t.Fatalf("no listener: direct=%v hub=%v, want hub only", direct, hub)
+			for _, row := range list {
+				if row.ID != house {
+					continue
+				}
+				if row.ScannersOnline != tc.wantOnline || row.ScannersOffline != tc.wantOffline {
+					t.Fatalf("online=%d offline=%d, want online=%d offline=%d",
+						row.ScannersOnline, row.ScannersOffline, tc.wantOnline, tc.wantOffline)
+				}
+				return
+			}
+			t.Fatalf("household %s missing from operator list", house)
+		})
 	}
 }
