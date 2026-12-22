@@ -59,6 +59,7 @@ STATIC_AREAS: dict[str, list[str]] = {
         "!infra/**",
         "!docs/**",
         "docs/design/api-contract.md",
+        "docs/environment.md",
         "!firmware/rust/**",
         "!frontend/**",
         "frontend/public/**",

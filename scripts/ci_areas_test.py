@@ -71,6 +71,9 @@ class CiAreasTest(unittest.TestCase):
     def test_go_and_vitest_read_the_api_contract_doc(self) -> None:
         self.assertEqual(running("docs/design/api-contract.md"), {"go", "frontend"})
 
+    def test_go_reads_the_environment_reference(self) -> None:
+        self.assertEqual(running("docs/environment.md"), {"go"})
+
     def test_vitest_reads_scanner_core_source(self) -> None:
         got = running("firmware/rust/crates/stockbot-scanner-core/src/setup_network.rs")
         self.assertEqual(got, {"firmware", "frontend"})
