@@ -292,14 +292,6 @@
       "count": 5
     }
   },
-  "src/components/queue/BatchReviewPanel.test.tsx": {
-    "@typescript-eslint/no-unsafe-assignment": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unsafe-member-access": {
-      "count": 3
-    }
-  },
   "src/components/queue/FindItemSheet.tsx": {
     "@typescript-eslint/no-misused-spread": {
       "count": 1
