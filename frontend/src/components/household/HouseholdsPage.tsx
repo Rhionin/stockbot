@@ -130,11 +130,16 @@ export function HouseholdsPage() {
         replaceAuth(switched);
         announceHouseholdSwitch();
       } else {
-        await getSession();
+        await getSession().catch(() => null);
         const session = currentAuthSession();
         if (session) replaceAuth(session);
       }
-      setStartNotice(`${created.name || startName.trim()} was created.`);
+      const createdName = created.name || startName.trim();
+      setStartNotice(
+        switched
+          ? `${createdName} was created and is now your active household.`
+          : `${createdName} was created, but we couldn't switch to it. Use Switch next to it in the list to make it active.`,
+      );
       setStartName('');
       setStartCode('');
       await loadOperatorHouseholds();
