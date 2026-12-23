@@ -40,6 +40,7 @@ import '../restock/restock.css';
 import '../groups/groups.css';
 import './shelf.css';
 import '../history/history.css';
+import { CategoryList } from '../restock/CategoryList';
 
 const formatKnownAt = (timestamp: number): string =>
   new Date(timestamp).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
@@ -620,14 +621,7 @@ const InventoryContent = () => {
         <Text c="dimmed">No products or groups match.</Text>
       )}
       {!loading && filter === 'categories' && restock && (
-        <Stack gap={0}>
-          {restock.categories.map((category) => (
-            <UnstyledButton key={category.id} webHook="restock-row" onPress={() => navigate(`/inventory/categories/${category.id}`)}>
-              <span className="name"><b>{category.name}</b><span>{`${category.items} items`}</span></span>
-              <span className="value">{category.valueLabel}<span>{category.sourceLabel}</span></span>
-            </UnstyledButton>
-          ))}
-        </Stack>
+        <CategoryList categories={restock.categories} onOpen={(id) => navigate(`/inventory/categories/${id}`)} />
       )}
       {(loading && error === '' && !offlineLoad) || (filter !== 'categories' && rows.length > 0) ? (
         <div className="shelf-list" role="region" aria-busy={loading} aria-label="Inventory">

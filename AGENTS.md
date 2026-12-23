@@ -58,6 +58,17 @@ Brief examples: PR #580 (`useItemIds` identity map vs swap-only 422), PR #582 (d
 
 Brief example: `internal/backup/wrapper_parse_test.go` (PR #600).
 
+## Guardrails
+
+`go test ./internal/archcheck` runs with `go test ./...` and fails on backsliding. Baselines live in `internal/archcheck/baseline.json` and only shrink.
+
+- gofmt: every non-generated `.go` file must be formatted. Fix: `gofmt -w <file>`.
+- Function length: no non-test function body over 100 lines. Fix: split it into named steps.
+- Layering: nothing outside `internal/server` and `cmd/` imports `internal/server`; `shopping`, `inventory`, `scan`, `auth`, `group` and `supply` do not import `net/http`. Fix: move HTTP code into `internal/server`.
+- Test hooks: exported `*ForTest` identifiers belong in `export_test.go`, not production files.
+- Sleeps in Go tests: `scripts/check_go_test_sleeps.py` (separate check).
+- Never add to a baseline. Fix the code, or ask CJ. Remove a baseline entry once you fix it.
+
 ## Foreman loop
 
 Labels hand work between builder, reviewer and fixer agents in GitHub Actions, and an hourly janitor re-dispatches stalled hand-offs. Read `docs/agents/foreman-loop.md` before labelling issues or PRs `foreman:*`.
