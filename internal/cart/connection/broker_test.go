@@ -202,7 +202,13 @@ func TestAccessTokenSharesOneRefreshAcrossConcurrentCallers(t *testing.T) {
 		results <- tok
 	}()
 
-	<-joined
+	select {
+	case <-joined:
+	case <-time.After(2 * time.Second):
+		close(release)
+		wg.Wait()
+		t.Fatal("second caller never joined the in-flight refresh")
+	}
 	close(release)
 	wg.Wait()
 	close(results)
