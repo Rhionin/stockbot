@@ -18,6 +18,7 @@ import { ServerNoticeBanner } from '../shell/ServerNoticeBanner';
 import { ADD_ITEM_BUTTON, addedItemToast } from './noBarcodeCopy';
 import { GroupRow } from './GroupRow';
 import { GroupSelectBar } from './GroupSelectBar';
+import { SelectRestockActions } from './SelectRestockActions';
 import { PaneHost } from './PaneHost';
 import { usePaneHost, usePaneSequence } from './paneContext';
 import { ItemRow } from './ItemRow';
@@ -332,6 +333,17 @@ const InventoryContent = () => {
     for (const item of restock?.items ?? []) map.set(item.itemId, item);
     return map;
   }, [restock]);
+
+  const restockByProduct = useMemo(() => {
+    const map = new Map<string, RestockItem>();
+    for (const item of restock?.items ?? []) map.set(item.productId, item);
+    return map;
+  }, [restock]);
+
+  const productNames = useMemo(
+    () => new Map(catalog.map((product) => [product.id, product.name] as const)),
+    [catalog],
+  );
 
   const rows = useMemo(() => {
     const shelfFilter = filter === 'categories' || filter === 'restock' ? 'all' : filter;
@@ -670,6 +682,19 @@ const InventoryContent = () => {
           })}
         </div>
       ) : null}
+      {selecting && checked.length > 0 && (
+        <SelectRestockActions
+          productIds={checked}
+          restockByProduct={restockByProduct}
+          productNames={productNames}
+          onDone={() => {
+            setSelecting(false);
+            setChecked([]);
+            void loadInventory(true);
+          }}
+          onChanged={() => void loadInventory(true)}
+        />
+      )}
       {selecting && checked.length > 0 && (
         <GroupSelectBar
           productIds={checked}
