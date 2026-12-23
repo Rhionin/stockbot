@@ -1,39 +1,38 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { BrowserRouter, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { BrowserSentryStarter, SentryRoutes } from './telemetry/sentry';
-import { Title } from '@stockbot/ui/primitives';
+import { Loader, Title } from '@stockbot/ui/primitives';
 import { useHouseholdSession } from './components/auth/householdSession';
 import { HouseholdGate } from './components/auth/HouseholdGate';
 import { InviteAcceptPage } from './components/auth/InviteAcceptPage';
 import { ResetPasswordPage } from './components/auth/ResetPasswordPage';
 import { SetupPage } from './components/auth/SetupPage';
-import { DevicesPage } from './components/household/DevicesPage';
-import { HouseholdPage } from './components/household/HouseholdPage';
-import { HouseholdsPage } from './components/household/HouseholdsPage';
 import './components/household/household.css';
-import './components/household/storeApp/storeApp.css';
-import './components/household/kitPrint.css';
 import { ScanAlertHost } from './components/queue/ScanAlertHost';
 import { ScanQueuePage } from './components/queue/ScanQueuePage';
-import { InventoryPage } from './components/inventory/InventoryPage';
 import { PaneHost } from './components/inventory/PaneHost';
 import { ItemRedirect } from './components/inventory/ItemRedirect';
 import { ListViewProvider } from './components/inventory/ListViewProvider';
 import { useListView } from './components/inventory/listViewContext';
-import { ShoppingListPage } from './components/shopping/ShoppingListPage';
-import { DiagnosticsPage } from './components/diagnostics/DiagnosticsPage';
-import { SettingsPage } from './components/settings/SettingsPage';
-import { CategoryPage } from './components/restock/CategoryPage';
-import { SuggestionsPage } from './components/restock/SuggestionsPage';
-import { GroupDetailPage } from './components/groups/GroupDetailPage';
-import { HistoryPage } from './components/history/HistoryPage';
-import { LedgerPage } from './components/history/LedgerPage';
 import { AppMenu } from './components/shell/AppMenu';
 import { ServerNoticeBanner } from './components/shell/ServerNoticeBanner';
 import { CredentialsRevisionContext } from './credentialsRefresh';
 import { RouterNavigation } from './sharedUi/RouterNavigation';
 import { reportRoute } from './telemetry/client';
 import './App.css';
+
+const DevicesPage = lazy(() => import('./components/household/DevicesPage').then((m) => ({ default: m.DevicesPage })));
+const HouseholdPage = lazy(() => import('./components/household/HouseholdPage').then((m) => ({ default: m.HouseholdPage })));
+const HouseholdsPage = lazy(() => import('./components/household/HouseholdsPage').then((m) => ({ default: m.HouseholdsPage })));
+const InventoryPage = lazy(() => import('./components/inventory/InventoryPage').then((m) => ({ default: m.InventoryPage })));
+const ShoppingListPage = lazy(() => import('./components/shopping/ShoppingListPage').then((m) => ({ default: m.ShoppingListPage })));
+const DiagnosticsPage = lazy(() => import('./components/diagnostics/DiagnosticsPage').then((m) => ({ default: m.DiagnosticsPage })));
+const SettingsPage = lazy(() => import('./components/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })));
+const CategoryPage = lazy(() => import('./components/restock/CategoryPage').then((m) => ({ default: m.CategoryPage })));
+const SuggestionsPage = lazy(() => import('./components/restock/SuggestionsPage').then((m) => ({ default: m.SuggestionsPage })));
+const GroupDetailPage = lazy(() => import('./components/groups/GroupDetailPage').then((m) => ({ default: m.GroupDetailPage })));
+const HistoryPage = lazy(() => import('./components/history/HistoryPage').then((m) => ({ default: m.HistoryPage })));
+const LedgerPage = lazy(() => import('./components/history/LedgerPage').then((m) => ({ default: m.LedgerPage })));
 
 function RouteTelemetry() {
   const { pathname } = useLocation();
@@ -102,6 +101,7 @@ function SignedInApp() {
           <main className="app-shell-main" data-ui="app-shell-main">
             {pathname !== '/' && <ServerNoticeBanner shell />}
             <div className="page-frame">
+              <Suspense fallback={<Loader aria-label="Loading page" />}>
               <TracedRoutes>
                 <Route path="/" element={hasNoHousehold ? <Navigate to="/households" replace /> : <PaneHost showPane><ScanQueuePage /></PaneHost>} />
                 <Route path="/inventory" element={<InventoryPage key={auth?.activeHouseholdId ?? ''} />} />
@@ -121,6 +121,7 @@ function SignedInApp() {
                 <Route path="/groups/:id" element={<PaneHost showPane><GroupDetailPage /></PaneHost>} />
                 <Route path="/groups/:groupId/history" element={<PaneHost showPane><HistoryPage /></PaneHost>} />
               </TracedRoutes>
+              </Suspense>
             </div>
           </main>
         </div>
