@@ -2,8 +2,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { OFFLINE_SENTENCE, SESSION_EXPIRED_SENTENCE, notifyApiSuccess } from '@stockbot/shared/contract';
+import { AUTH_SESSION_PATH, OFFLINE_SENTENCE, SESSION_EXPIRED_SENTENCE, notifyApiSuccess } from '@stockbot/shared/contract';
 import { listProducts } from '../../api/client';
+import { installFakeBackend, jsonReply } from '../../test/fakeBackend';
 import { HouseholdGate } from './HouseholdGate';
 
 const authNotConfigured = JSON.parse(
@@ -48,17 +49,14 @@ describe('HouseholdGate', () => {
   });
 
   it('shows the account sign-in page when there is no session', async () => {
-    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
-      if (String(input) === '/api/auth/session') return Promise.resolve(json(signedOut));
-      return Promise.reject(new Error(String(input)));
-    }));
+    installFakeBackend().on('GET', AUTH_SESSION_PATH, signedOut);
     renderGate();
     expect(await screen.findByRole('form', { name: 'Sign in' })).toBeVisible();
     expect(screen.queryByRole('heading', { name: 'Scan Queue' })).not.toBeInTheDocument();
   });
 
   it('opens the app when an account session is already present', async () => {
-    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(json(accountSession))));
+    installFakeBackend().on('GET', AUTH_SESSION_PATH, accountSession);
     renderGate();
     expect(await screen.findByRole('heading', { name: 'Scan Queue' })).toBeVisible();
     expect(screen.queryByRole('form', { name: 'Sign in' })).not.toBeInTheDocument();
@@ -226,14 +224,9 @@ describe('HouseholdGate', () => {
   });
 
   it('shows the session sentence when a signed-in request is rejected', async () => {
-    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
-      const url = String(input);
-      if (url.endsWith('/api/auth/session')) return Promise.resolve(json(accountSession));
-      if (url.endsWith('/api/products')) {
-        return Promise.resolve(json({ error: 'Sign in required.', code: 'unauthorized' }, 401));
-      }
-      return Promise.resolve(json([]));
-    }));
+    installFakeBackend()
+      .on('GET', AUTH_SESSION_PATH, accountSession)
+      .on('GET', '/api/products', jsonReply({ error: 'Sign in required.', code: 'unauthorized' }, 401));
     render(
       <HouseholdGate>
         <button type="button" onClick={() => { void listProducts().catch(() => undefined); }}>Load products</button>
@@ -249,12 +242,9 @@ describe('HouseholdGate', () => {
   });
 
   it('opens the app after a successful sign-in', async () => {
-    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input);
-      if (url === '/api/auth/session') return Promise.resolve(json(signedOut));
-      if (url === '/api/auth/login' && init?.method === 'POST') return Promise.resolve(json(accountSession));
-      return Promise.reject(new Error(url));
-    }));
+    installFakeBackend()
+      .on('GET', AUTH_SESSION_PATH, signedOut)
+      .on('POST', '/api/auth/login', accountSession);
     renderGate();
     fireEvent.change(await screen.findByLabelText(/^Email/), { target: { value: 'ada@example.com' } });
     fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: 'correct-horse-battery' } });
