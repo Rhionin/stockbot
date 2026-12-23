@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, NumberInput, Select, Stack } from '@stockbot/ui/primitives';
+import { Alert, Button, NumberInput, Select, Skeleton, Stack } from '@stockbot/ui/primitives';
 import { ApiError, getSupplyOverride, setSupplyOverride } from '../../api/client';
 import { InGroupInlineAlert } from '../groups/InGroupInlineAlert';
 import type { InGroupErrorMembers } from '@stockbot/shared/types';
@@ -16,6 +16,9 @@ export const SupplyOverride = ({ productId }: SupplyOverrideProps) => {
   const [months, setMonths] = useState<number | string>(3);
   const [quantity, setQuantity] = useState<number | string>(1);
   const [error, setError] = useState('');
+  const [loaded, setLoaded] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reloads, setReloads] = useState(0);
   const [inGroup, setInGroup] = useState<InGroupErrorMembers | null>(null);
   // Blur can run before the next render sees the typed value.
   const monthsRef = useRef(months);
@@ -26,6 +29,7 @@ export const SupplyOverride = ({ productId }: SupplyOverrideProps) => {
     void getSupplyOverride(productId)
       .then((override) => {
         if (!active) return;
+        setLoaded(true);
         if (override.windowMonths !== undefined) {
           setChoice('months');
           monthsRef.current = override.windowMonths;
@@ -41,12 +45,13 @@ export const SupplyOverride = ({ productId }: SupplyOverrideProps) => {
       .catch((requestError: unknown) => {
         if (active) {
           setError(inlineFailure(requestError, 'Unable to load the supply override.') ?? '');
+          setLoadFailed(true);
         }
       });
     return () => {
       active = false;
     };
-  }, [productId]);
+  }, [productId, reloads]);
 
   const save = async (next: SupplyChoice, windowMonths: number, units: number) => {
     setError('');
@@ -72,6 +77,30 @@ export const SupplyOverride = ({ productId }: SupplyOverrideProps) => {
 
   const monthsValue = typeof months === 'number' ? months : Number(months);
   const quantityValue = typeof quantity === 'number' ? quantity : Number(quantity);
+
+  if (loadFailed) {
+    return (
+      <Stack gap="xs">
+        <Alert color="red" py="xs">{error}</Alert>
+        <Button size="xs" variant="light" onPress={() => {
+            setLoaded(false);
+            setLoadFailed(false);
+            setError('');
+            setReloads((count) => count + 1);
+          }}>
+          Try again
+        </Button>
+      </Stack>
+    );
+  }
+
+  if (!loaded) {
+    return (
+      <div role="status" aria-label="Loading supply">
+        <Skeleton height={48} />
+      </div>
+    );
+  }
 
   return (
     <Stack gap="xs">

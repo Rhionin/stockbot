@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { Alert, Button, Stack, TextInput } from '@stockbot/ui/primitives';
+import { useEffect, useState } from 'react';
+import { Alert, Button, Skeleton, Stack, TextInput } from '@stockbot/ui/primitives';
 import { getProduct, updateProduct } from '../../api/client';
 import type { ProductDetail, ProductWriteInput } from '@stockbot/shared/types';
 import { GroupedProductSettings } from '../groups/GroupedProductSettings';
@@ -22,6 +22,28 @@ const emptyChoice: ContributeChoice = {
   contributeTo: 'openfoodfacts',
 };
 
+const ProductEditorLoading = () => (
+  <div role="status" aria-label="Loading product">
+    <Stack gap="xs">
+      <Skeleton height={56} />
+      <Skeleton height={56} />
+      <Skeleton height={56} />
+      <Skeleton height={32} />
+    </Stack>
+  </div>
+);
+
+const LoadFailure = ({ message, onRetry }: { message: string; onRetry: () => void }) => (
+  <Stack gap="xs">
+    <Alert color="red" py="xs">
+      {message}
+    </Alert>
+    <Button size="xs" variant="light" onPress={onRetry}>
+      Try again
+    </Button>
+  </Stack>
+);
+
 export const ProductEditor = ({ productId, onSaved, group = null }: ProductEditorProps) => {
   const [open, setOpen] = useState(false);
   const [product, setProduct] = useState<ProductDetail | null>(null);
@@ -35,18 +57,16 @@ export const ProductEditor = ({ productId, onSaved, group = null }: ProductEdito
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [supplyOpen, setSupplyOpen] = useState(false);
-  // A slow product read must not replace text the person has already typed.
-  const draftDirty = useRef(false);
+  const [loadState, setLoadState] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const [loadError, setLoadError] = useState('');
+  const [reloads, setReloads] = useState(0);
 
   useEffect(() => {
-    if (!open) {
-      draftDirty.current = false;
-      return;
-    }
+    if (!open) return;
     let active = true;
     void getProduct(productId)
       .then((loaded) => {
-        if (!active || draftDirty.current) return;
+        if (!active) return;
         setProduct(loaded);
         setName(loaded.name);
         setCategory(loaded.category);
@@ -59,22 +79,41 @@ export const ProductEditor = ({ productId, onSaved, group = null }: ProductEdito
         setSizeTouched(false);
         setPackTouched(false);
         setBarcode(loaded.barcodes[0] ?? '');
+        setLoadState('ready');
       })
       .catch((requestError: unknown) => {
         if (active) {
-          setError(inlineFailure(requestError, 'Unable to load product.') ?? '');
+          setLoadError(inlineFailure(requestError, 'Unable to load product.') ?? '');
+          setLoadState('failed');
         }
       });
     return () => {
       active = false;
     };
-  }, [open, productId]);
+  }, [open, productId, reloads]);
 
   if (!open) {
     return (
-      <Button size="xs" variant="light" onPress={() => setOpen(true)}>
+      <Button size="xs" variant="light" onPress={() => {
+          setLoadState('loading');
+          setOpen(true);
+        }}>
         Edit product
       </Button>
+    );
+  }
+
+  const retry = () => {
+    setLoadState('loading');
+    setLoadError('');
+    setReloads((count) => count + 1);
+  };
+
+  if (loadState === 'loading') return <ProductEditorLoading />;
+
+  if (loadState === 'failed') {
+    return (
+      <LoadFailure message={loadError} onRetry={retry} />
     );
   }
 
@@ -113,7 +152,6 @@ export const ProductEditor = ({ productId, onSaved, group = null }: ProductEdito
         required
         value={name}
         onChangeText={(text) => {
-          draftDirty.current = true;
           setName(text);
         }}
       />
@@ -121,14 +159,12 @@ export const ProductEditor = ({ productId, onSaved, group = null }: ProductEdito
         label="Category"
         value={category}
         onChangeText={(text) => {
-          draftDirty.current = true;
           setCategory(text);
         }}
       />
       <NetSizeFields
         draft={size}
         onChange={(next) => {
-          draftDirty.current = true;
           if (next.amount !== size.amount || next.unit !== size.unit) setSizeTouched(true);
           if (next.packCount !== size.packCount) setPackTouched(true);
           setSize(next);
@@ -151,7 +187,6 @@ export const ProductEditor = ({ productId, onSaved, group = null }: ProductEdito
           description="Digits printed on the package. Required only when contributing this product."
           value={barcode}
           onChangeText={(text) => {
-            draftDirty.current = true;
             setBarcode(text);
           }}
         />
