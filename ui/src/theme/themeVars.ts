@@ -43,6 +43,7 @@ export const SCHEME_VARS = {
   '--ui-alert-message': { light: 'var(--stock-color-black)', dark: 'var(--stock-color-white)' },
   '--ui-card-bg': { light: 'var(--stock-color-white)', dark: 'var(--stock-color-dark-6)' },
   '--ui-paper-border': { light: 'var(--stock-color-gray-3)', dark: 'var(--stock-color-dark-4)' },
+  // Raw hex on purpose: no gray token reaches 3:1 against the gray-1 bin well; fieldContrast.test.ts locks it.
   '--ui-input-bd': { light: '#7b838b', dark: 'var(--stock-color-dark-2)' },
   '--ui-input-bg': { light: 'var(--stock-color-white)', dark: 'var(--stock-color-dark-6)' },
   // index.css moves the dark-scheme focus border to the app's focus ring color.
