@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Group, Text } from '@stockbot/ui/primitives';
+import { Button, Group, Text, showToast } from '@stockbot/ui/primitives';
 import { clearItemTarget, setItemTarget } from '../../api/client';
 import type { RestockItem, RestockTarget } from '../../restock/types';
 import { TargetEditor } from '../restock/TargetEditor';
@@ -44,9 +44,21 @@ export const SelectRestockActions = (props: SelectRestockActionsProps) => {
       showUndo({
         detail: `Restock target set for ${plural(done.length)}.`,
         onUndo: () => {
-          void Promise.allSettled(done.map((item) => (
-            item.level === 'item' ? setItemTarget(item.itemId, item.target) : clearItemTarget(item.itemId)
-          ))).then(props.onChanged);
+          void (async () => {
+            const notRestored: string[] = [];
+            for (const item of done) {
+              try {
+                if (item.level === 'item') await setItemTarget(item.itemId, item.target);
+                else await clearItemTarget(item.itemId);
+              } catch {
+                notRestored.push(item.name);
+              }
+            }
+            if (notRestored.length > 0) {
+              showToast({ message: `Couldn't restore the old target for ${notRestored.join(', ')}.`, color: 'red' });
+            }
+            props.onChanged();
+          })();
         },
       });
     }
@@ -67,7 +79,7 @@ export const SelectRestockActions = (props: SelectRestockActionsProps) => {
       <TargetEditor
         opened={editing}
         sessionId="bulk-restock-target"
-        title={`Restock target for these ${plural(count)}`}
+        title={count === 1 ? 'Restock target for this product' : `Restock target for these ${count} products`}
         explain={<Text size="sm">This sets a restock target on each product, so they will no longer follow the household, category, or group default.</Text>}
         onClose={() => setEditing(false)}
         onSave={apply}
