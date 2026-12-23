@@ -618,7 +618,11 @@ const InventoryContent = () => {
       {!loading && error !== '' && <Alert color="red" py="xs">{error}</Alert>}
       {empty && <Text c="dimmed">Your inventory is empty.</Text>}
       {!loading && !offlineLoad && error === '' && !empty && rows.length === 0 && filter !== 'categories' && (
-        <Text c="dimmed">No products or groups match.</Text>
+        <Stack gap="xs" align="flex-start">
+          <Text c="dimmed">No products or groups match.</Text>
+          {searchQuery.trim() !== '' && <Text c="dimmed" size="sm">Search looks at names, categories, and barcodes.</Text>}
+          {searchQuery.trim() !== '' && <Button size="xs" variant="default" onPress={() => setSearchQuery('')}>Clear search</Button>}
+        </Stack>
       )}
       {!loading && filter === 'categories' && restock && (
         <CategoryList categories={restock.categories} onOpen={(id) => navigate(`/inventory/categories/${id}`)} />
