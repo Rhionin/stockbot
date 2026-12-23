@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastHost, cleanToasts } from '@stockbot/ui/primitives';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ScanQueuePage } from './ScanQueuePage';
+import { HOUSEHOLD_SWITCH_EVENT } from '../household/liveHints';
 import { nth } from '@stockbot/shared/indexed';
 import type { ScanEntry } from '@stockbot/shared/types';
 
@@ -2736,5 +2737,31 @@ describe('ScanQueuePage overlapping loads and stream fallback', () => {
     const afterReconnect = served.pendingRequests();
     await act(async () => { await vi.advanceTimersByTimeAsync(6000); });
     expect(served.pendingRequests()).toBe(afterReconnect);
+  });
+  it('drops the old household\'s scans, selection and late loads when the household switches', async () => {
+    const householdA = scanEntry({ id: 'scan-1', barcode: 'AAA', direction: 'stock_out' });
+    const householdB = scanEntry({ id: 'scan-1', barcode: 'BBB', direction: 'stock_out' });
+    let releaseLate: (entries: ScanEntry[]) => void = () => {};
+    const lateA = new Promise<ScanEntry[]>((resolve) => { releaseLate = resolve; });
+    const served = serveLoads([[householdA], lateA, [householdB]]);
+
+    render(<ScanQueuePage />);
+    const cardA = await findScan('AAA');
+    const checkbox = within(cardA).getByRole('checkbox');
+    fireEvent.click(checkbox);
+    expect(checkbox).toBeChecked();
+
+    // A refresh for household A is still in flight when the household switches.
+    await act(async () => { window.dispatchEvent(new Event('stockbot:item-changed')); });
+    await vi.waitFor(() => expect(served.pendingRequests()).toBe(2));
+    await act(async () => { window.dispatchEvent(new Event(HOUSEHOLD_SWITCH_EVENT)); });
+
+    const cardB = await findScan('BBB');
+    expect(screen.queryByRole('article', { name: /^Scan AAA(,|$)/ })).not.toBeInTheDocument();
+    expect(within(cardB).getByRole('checkbox')).not.toBeChecked();
+
+    await act(async () => { releaseLate([householdA]); });
+    expect(screen.queryByRole('article', { name: /^Scan AAA(,|$)/ })).not.toBeInTheDocument();
+    expect(await findScan('BBB')).toBeInTheDocument();
   });
 });
