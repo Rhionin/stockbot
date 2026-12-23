@@ -5,9 +5,13 @@ import { restockCopy } from '../../restock/copy';
 import { categoryMeta, splitCategories } from './categoryOrder';
 import './categoryList.css';
 
+// react-native-web's view class sets flex-direction: column and loads after
+// this stylesheet, so the row direction has to come from the style prop.
+const rowStyle = { flexDirection: 'row', alignItems: 'center' } as const;
+
 function CategoryRow({ category, onOpen }: { category: CategorySummary; onOpen: (id: string) => void }) {
   return (
-    <UnstyledButton webHook="category-row" onPress={() => onOpen(category.id)}>
+    <UnstyledButton webHook="category-row" onPress={() => onOpen(category.id)} style={rowStyle}>
       <span className="category-row-main">
         <span className="category-row-name">{category.name}</span>
         <span className="category-row-sub">{categoryMeta(category, restockCopy.setTheirOwn)}</span>
