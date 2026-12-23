@@ -2596,3 +2596,45 @@ describe('ScanQueuePage find by name', () => {
     await waitFor(() => expect(instances).toEqual(['add', 'undo']));
   });
 });
+
+describe('ScanQueuePage opening banner', () => {
+  const stubServer = (opening: boolean) => {
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith('/api/settings/supply')) return Promise.resolve(jsonResponse({ opening }));
+      if (url.endsWith('/api/onboarding/complete') && init?.method === 'POST') {
+        return Promise.resolve(jsonResponse({ startedAt: '2026-12-01T00:00:00Z' }));
+      }
+      if (url.includes('/api/scans')) return Promise.resolve(jsonResponse([]));
+      if (url.startsWith('/api/inventory') || url === '/api/products') return Promise.resolve(jsonResponse([]));
+      if (url.endsWith('/api/scanner/config')) {
+        return Promise.resolve(jsonResponse({ stockInBarcode: 'STOCK_IN', stockOutBarcode: 'STOCK_OUT', currentMode: 'stock_in' }));
+      }
+      return Promise.resolve(jsonResponse([]));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal('EventSource', FakeEventSource);
+    return fetchMock;
+  };
+
+  it('shows the opening banner while opening and hides it after This scan is complete', async () => {
+    const fetchMock = stubServer(true);
+    render(<ScanQueuePage />);
+
+    expect(await screen.findByText('Opening inventory')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'This scan is complete' }));
+
+    await waitFor(() => expect(screen.queryByText('Opening inventory')).not.toBeInTheDocument());
+    expect(fetchMock).toHaveBeenCalledWith('/api/onboarding/complete', expect.objectContaining({ method: 'POST' }));
+  });
+
+  it('does not show the opening banner when the household is not opening', async () => {
+    const fetchMock = stubServer(false);
+    render(<ScanQueuePage />);
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/settings/supply', expect.anything()));
+    await act(async () => {});
+    expect(screen.queryByText('Opening inventory')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'This scan is complete' })).not.toBeInTheDocument();
+  });
+});
