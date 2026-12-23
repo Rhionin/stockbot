@@ -715,6 +715,86 @@ describe('ShoppingListPage', () => {
     expect(adjustmentBody).not.toBe(JSON.stringify({ adjustment: 2 }));
   });
 
+  describe('in-place refresh', () => {
+    const setup = () => {
+      const pending: Array<(quantity: number) => void> = [];
+      const entryWith = (quantity: number) => shoppingListEntry({
+        id: 'manual-1', itemId: 'tea', quantity, source: 'manual', purchasedAt: null,
+      });
+      const provider = [{
+        id: 'kroger',
+        displayName: 'Kroger',
+        capabilities: { auth: 'oauth2_authorization_code', delivery: 'server_push', confirmation: 'per_request', mutation: 'add_only', identity: 'derived' },
+        connectionState: 'connected',
+        credentialsConfigured: true,
+      }];
+      let holdLists = false;
+      vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        const method = init?.method ?? 'GET';
+        if (url === '/api/auth/session') {
+          return Promise.resolve(jsonResponse({
+            user: { id: 'user-1', email: 'admin@testhousehold.test', name: 'Admin' },
+            kind: 'account',
+            memberships: [{ householdId: 'hh-1', name: 'Pantry', role: 'owner', deletedAt: null }],
+            households: [{ id: 'hh-1', name: 'Pantry', role: 'owner', deletedAt: null }],
+            activeHouseholdId: 'hh-1',
+            operator: false,
+          }));
+        }
+        if (url === '/api/providers') return Promise.resolve(jsonResponse(provider));
+        if (url.startsWith('/api/shopping-list') && method === 'GET') {
+          if (url.includes('status=1')) return Promise.resolve(jsonResponse([entryWith(2)]));
+          if (!holdLists) return Promise.resolve(jsonResponse([entryWith(2)]));
+          return new Promise<Response>((resolve) => {
+            pending.push((quantity) => resolve(jsonResponse([entryWith(quantity)])));
+          });
+        }
+        if (url === '/api/inventory') return Promise.resolve(jsonResponse([inventoryItem('tea', 'Green Tea', null)]));
+        if (url === '/api/restock') return Promise.resolve(jsonResponse(null, 404));
+        throw new Error(`Unexpected request: ${method} ${url}`);
+      }));
+      return { pending, hold: () => { holdLists = true; } };
+    };
+
+    it('keeps the table and amount input mounted while a later load runs', async () => {
+      const { pending, hold } = setup();
+      resetStage1Client();
+      await getSession();
+      renderPage();
+      const input = await screen.findByRole('textbox', { name: 'Amount for Green Tea' });
+
+      hold();
+      window.dispatchEvent(new Event('stockbot:item-changed'));
+      await waitFor(() => expect(pending).toHaveLength(1));
+
+      expect(screen.queryByText('Loading shopping plan')).toBeNull();
+      expect(screen.getByRole('textbox', { name: 'Amount for Green Tea' })).toBe(input);
+      expect(screen.getByRole('button', { name: 'Update the list' })).toBeEnabled();
+      pending[0]?.(2);
+    });
+
+    it('ignores an older response that finishes after a newer one', async () => {
+      const { pending, hold } = setup();
+      resetStage1Client();
+      await getSession();
+      renderPage();
+      await screen.findByRole('textbox', { name: 'Amount for Green Tea' });
+
+      hold();
+      window.dispatchEvent(new Event('stockbot:item-changed'));
+      await waitFor(() => expect(pending).toHaveLength(1));
+      window.dispatchEvent(new Event('stockbot:item-changed'));
+      await waitFor(() => expect(pending).toHaveLength(2));
+
+      pending[1]?.(5);
+      await waitFor(() => expect(screen.getByRole('textbox', { name: 'Amount for Green Tea' })).toHaveValue('5'));
+      pending[0]?.(2);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(screen.getByRole('textbox', { name: 'Amount for Green Tea' })).toHaveValue('5');
+    });
+  });
+
   it('keeps the Skipped this trip toggle at least 44px tall', async () => {
     const statusBody = {
       cursor: 'c1',
