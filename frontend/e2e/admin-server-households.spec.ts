@@ -757,7 +757,7 @@ async function assertTryAgainButtonSizing(
     return Math.abs(leftSpace - rightSpace) <= 1
   }), 'Idle Try again text is centered in the button').resolves.toBe(true)
   await expect(tryAgain.getByTestId('retry-spinner').evaluate((el) => {
-    const busy = el.closest('[data-testid="retry-label-busy"]') as HTMLElement | null
+    const busy = el.closest<HTMLElement>('[data-testid="retry-label-busy"]')
     return busy !== null && getComputedStyle(busy).visibility === 'hidden'
   }), 'Idle Try again hides the busy spinner').resolves.toBe(true)
   if (captureScreenshots) {
@@ -777,7 +777,7 @@ async function assertTryAgainButtonSizing(
   })).resolves.toEqual({ opacity: '1', visibility: 'visible' })
   await expect(busyButton.getByTestId('retry-spinner').evaluate((el) => {
     const box = el.getBoundingClientRect()
-    const busy = el.closest('[data-testid="retry-label-busy"]') as HTMLElement | null
+    const busy = el.closest<HTMLElement>('[data-testid="retry-label-busy"]')
     const busyStyle = busy ? getComputedStyle(busy) : getComputedStyle(el)
     return box.width > 0 && box.height > 0 && busyStyle.visibility === 'visible'
   }), 'Busy Try again shows a visible spinner').resolves.toBe(true)

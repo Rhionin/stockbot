@@ -297,7 +297,7 @@ describe('store_disabled in setup modal', () => {
     fireEvent.click(screen.getByRole('radio', { name: krogerAppCopy.modalityOptionDelivery }));
     await screen.findByText(krogerAppCopy.errRemoved);
     expect(screen.getByRole('button', { name: krogerAppCopy.startAgain })).toBeInTheDocument();
-    expect(screen.getAllByRole('status').some((node) => node.textContent?.includes(krogerAppCopy.errRemoved))).toBe(true);
+    expect(screen.getAllByRole('status').some((node) => node.textContent.includes(krogerAppCopy.errRemoved))).toBe(true);
     const startAgain = screen.getByRole('button', { name: krogerAppCopy.startAgain });
     await waitFor(() => expect(startAgain).toHaveFocus());
   });
@@ -322,7 +322,7 @@ describe('not_configured removed recovery', () => {
     await screen.findByText(krogerAppCopy.errRemoved);
     const startAgain = screen.getByRole('button', { name: krogerAppCopy.startAgain });
     await waitFor(() => expect(startAgain).toHaveFocus());
-    expect(screen.getAllByRole('status').some((node) => node.textContent?.includes(krogerAppCopy.errRemoved))).toBe(true);
+    expect(screen.getAllByRole('status').some((node) => node.textContent.includes(krogerAppCopy.errRemoved))).toBe(true);
     expect(screen.queryByRole('button', { name: krogerAppCopy.rowConnect })).not.toBeInTheDocument();
   });
 });

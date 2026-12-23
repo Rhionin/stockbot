@@ -467,7 +467,7 @@ describe('ScanEntryCard direct numeric input', () => {
       />,
     );
 
-    const input = screen.getByLabelText('Unit count') as HTMLInputElement;
+    const input = screen.getByLabelText<HTMLInputElement>('Unit count');
     expect(input).toHaveValue('3');
     fireEvent.change(input, { target: { value: '5' } });
     fireEvent.blur(input);
@@ -491,7 +491,7 @@ describe('ScanEntryCard direct numeric input', () => {
       />,
     );
 
-    const input = screen.getByLabelText('Unit count') as HTMLInputElement;
+    const input = screen.getByLabelText<HTMLInputElement>('Unit count');
     expect(input).toHaveValue('3');
     
     fireEvent.change(input, { target: { value: '0' } });
@@ -516,7 +516,7 @@ describe('ScanEntryCard direct numeric input', () => {
       />,
     );
 
-    const input = screen.getByLabelText('Unit count') as HTMLInputElement;
+    const input = screen.getByLabelText<HTMLInputElement>('Unit count');
     expect(input).toHaveValue('3');
     
     fireEvent.change(input, { target: { value: '2.5' } });
@@ -549,7 +549,7 @@ describe('ScanEntryCard direct numeric input', () => {
       />,
     );
 
-    const input = screen.getByLabelText('Unit count') as HTMLInputElement;
+    const input = screen.getByLabelText<HTMLInputElement>('Unit count');
     expect(input).toHaveValue('3');
     fireEvent.change(input, { target: { value: '5' } });
     fireEvent.blur(input);
@@ -557,7 +557,7 @@ describe('ScanEntryCard direct numeric input', () => {
     await waitFor(() => {
       const errorAlerts = screen.getAllByRole('alert');
       const unitCountError = errorAlerts.find(alert => 
-        alert.textContent?.includes('Unable to update unit count.')
+        alert.textContent.includes('Unable to update unit count.')
       );
       expect(unitCountError).toBeInTheDocument();
     });
@@ -585,7 +585,7 @@ describe('ScanEntryCard direct numeric input', () => {
       />,
     );
 
-    const input = screen.getByLabelText('Unit count') as HTMLInputElement;
+    const input = screen.getByLabelText<HTMLInputElement>('Unit count');
     expect(input).toHaveValue('3');
     fireEvent.change(input, { target: { value: '5' } });
     fireEvent.blur(input);
@@ -593,7 +593,7 @@ describe('ScanEntryCard direct numeric input', () => {
     await waitFor(() => {
       const errorAlerts = screen.getAllByRole('alert');
       const unitCountError = errorAlerts.find(alert => 
-        alert.textContent?.includes('Unable to update unit count.')
+        alert.textContent.includes('Unable to update unit count.')
       );
       expect(unitCountError).toBeInTheDocument();
     });
@@ -619,7 +619,7 @@ describe('ScanEntryCard direct numeric input', () => {
       />,
     );
 
-    const input = screen.getByLabelText('Unit count') as HTMLInputElement;
+    const input = screen.getByLabelText<HTMLInputElement>('Unit count');
     expect(input).toHaveValue('3');
     fireEvent.change(input, { target: { value: '5' } });
     fireEvent.blur(input);
@@ -627,7 +627,7 @@ describe('ScanEntryCard direct numeric input', () => {
     await waitFor(() => {
       const errorAlerts = screen.getAllByRole('alert');
       const unitCountError = errorAlerts.find(alert => 
-        alert.textContent?.includes('Unable to update unit count.')
+        alert.textContent.includes('Unable to update unit count.')
       );
       expect(unitCountError).toBeInTheDocument();
     });
@@ -636,7 +636,7 @@ describe('ScanEntryCard direct numeric input', () => {
     
     const errorAlertsAfter = screen.queryAllByRole('alert');
     const unitCountErrorAfter = errorAlertsAfter.find(alert => 
-      alert.textContent?.includes('Unable to update unit count.')
+      alert.textContent.includes('Unable to update unit count.')
     );
     expect(unitCountErrorAfter).toBeUndefined();
   });
@@ -856,7 +856,7 @@ describe('ScanEntryCard expiration date input', () => {
     renderStockInExpiry({ expiresAt: '2026-05-15T00:00:00Z' });
     revealExpiry();
 
-    const input = screen.getByLabelText('Expiration date') as HTMLInputElement;
+    const input = screen.getByLabelText<HTMLInputElement>('Expiration date');
     expect(input).toHaveValue('2026-05-15');
     fireEvent.blur(input);
 
@@ -877,7 +877,7 @@ describe('ScanEntryCard expiration date input', () => {
     renderStockInExpiry({ expiresAt: '2026-05-15T00:00:00Z' });
     revealExpiry();
 
-    const input = screen.getByLabelText('Expiration date') as HTMLInputElement;
+    const input = screen.getByLabelText<HTMLInputElement>('Expiration date');
     expect(input).toHaveValue('2026-05-15');
     fireEvent.change(input, { target: { value: '2026-06-01' } });
     fireEvent.blur(input);
@@ -885,7 +885,7 @@ describe('ScanEntryCard expiration date input', () => {
     await waitFor(() => {
       const errorAlerts = screen.getAllByRole('alert');
       const expiryError = errorAlerts.find(alert =>
-        alert.textContent?.includes('Unable to update expiration date.')
+        alert.textContent.includes('Unable to update expiration date.')
       );
       expect(expiryError).toBeInTheDocument();
     });
@@ -906,7 +906,7 @@ describe('ScanEntryCard expiration date input', () => {
     renderStockInExpiry({ expiresAt: null });
     revealExpiry();
 
-    const input = screen.getByLabelText('Expiration date') as HTMLInputElement;
+    const input = screen.getByLabelText<HTMLInputElement>('Expiration date');
     expect(input).toHaveValue('');
     fireEvent.change(input, { target: { value: '2026-06-01' } });
     fireEvent.blur(input);
@@ -914,7 +914,7 @@ describe('ScanEntryCard expiration date input', () => {
     await waitFor(() => {
       const errorAlerts = screen.getAllByRole('alert');
       const expiryError = errorAlerts.find(alert =>
-        alert.textContent?.includes('Unable to update expiration date.')
+        alert.textContent.includes('Unable to update expiration date.')
       );
       expect(expiryError).toBeInTheDocument();
     });
@@ -935,14 +935,14 @@ describe('ScanEntryCard expiration date input', () => {
     renderStockInExpiry({ expiresAt: '2026-05-15T00:00:00Z' });
     revealExpiry();
 
-    const input = screen.getByLabelText('Expiration date') as HTMLInputElement;
+    const input = screen.getByLabelText<HTMLInputElement>('Expiration date');
     fireEvent.change(input, { target: { value: '2026-06-01' } });
     fireEvent.blur(input);
 
     await waitFor(() => {
       const errorAlerts = screen.getAllByRole('alert');
       const expiryError = errorAlerts.find(alert =>
-        alert.textContent?.includes('Unable to update expiration date.')
+        alert.textContent.includes('Unable to update expiration date.')
       );
       expect(expiryError).toBeInTheDocument();
     });
@@ -984,14 +984,14 @@ describe('ScanEntryCard expiration date input', () => {
     renderStockInExpiry({ expiresAt: '2026-05-15T00:00:00Z' });
     revealExpiry();
 
-    const input = screen.getByLabelText('Expiration date') as HTMLInputElement;
+    const input = screen.getByLabelText<HTMLInputElement>('Expiration date');
     fireEvent.change(input, { target: { value: '2026-06-01' } });
     fireEvent.blur(input);
 
     await waitFor(() => {
       const errorAlerts = screen.getAllByRole('alert');
       const expiryError = errorAlerts.find(alert =>
-        alert.textContent?.includes('Unable to update expiration date.')
+        alert.textContent.includes('Unable to update expiration date.')
       );
       expect(expiryError).toBeInTheDocument();
     });
@@ -1151,7 +1151,7 @@ describe('ScanEntryCard stock-in confirmation', () => {
     expect(screen.queryByLabelText('Expiration date')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Change expiration' }));
-    const input = screen.getByLabelText('Expiration date') as HTMLInputElement;
+    const input = screen.getByLabelText<HTMLInputElement>('Expiration date');
     expect(input).toHaveValue('2026-05-15');
     fireEvent.change(input, { target: { value: '2026-07-04' } });
     fireEvent.blur(input);

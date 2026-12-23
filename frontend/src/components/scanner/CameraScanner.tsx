@@ -160,7 +160,7 @@ export function CameraScanner({
 
       const pending = openCameraStream(facing);
       opening = pending;
-      let timedOut = false;
+      let timedOut = false as boolean;
       let opened: MediaStream;
       try {
         opened = await Promise.race([

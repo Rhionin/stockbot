@@ -1478,7 +1478,7 @@ describe('scan commit outcomes', () => {
         expect(within(card).queryByRole('alert')).not.toBeInTheDocument();
       }
       if (row.quiet) {
-        const extra = screen.queryAllByRole('alert').filter((alert) => !alert.textContent?.includes('Mode:'));
+        const extra = screen.queryAllByRole('alert').filter((alert) => !alert.textContent.includes('Mode:'));
         expect(extra).toEqual([]);
       }
       if (row.bannerGone) {
@@ -1519,7 +1519,7 @@ describe('scan commit outcomes', () => {
       if (row.bannerKind === 'failure') {
         const alerts = failureBanners();
         expect(alerts).toHaveLength(1);
-        const bannerText = alerts[0]?.textContent?.replace(/\s+/g, ' ').trim();
+        const bannerText = alerts[0]?.textContent.replace(/\s+/g, ' ').trim();
         expect(bannerText?.startsWith(fallback)).toBe(true);
         expect(bannerText).toContain(row.bannerLine);
         const line = screen.getByText(row.bannerLine ?? '');
