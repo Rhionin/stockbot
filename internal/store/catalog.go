@@ -187,10 +187,9 @@ func (c *Catalog) Patch(ctx context.Context, scope tenant.Scope, id string, in P
 				locID = nil
 				locChain = nil
 			} else {
-				if lp != "kroger" {
-					return Store{}, invalid("Check what you entered and try again.", "linkedProvider")
+				if linked, err = validateLinkedProvider(&lp); err != nil {
+					return Store{}, err
 				}
-				linked = &lp
 			}
 		}
 	}
