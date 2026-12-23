@@ -77,6 +77,7 @@ export function HouseholdPage() {
   const [membersError, setMembersError] = useState('');
   const [memberResetUrls, setMemberResetUrls] = useState<Record<string, string>>({});
   const [memberBusy, setMemberBusy] = useState<MemberBusy>(null);
+  const [memberConfirm, setMemberConfirm] = useState<{ id: string; action: 'role' | 'remove' } | null>(null);
   const [inviteRole, setInviteRole] = useState<'member' | 'owner'>('member');
   const [createdInviteUrl, setCreatedInviteUrl] = useState('');
   const [inviteError, setInviteError] = useState('');
@@ -325,11 +326,7 @@ export function HouseholdPage() {
                     variant="default"
                     disabled={memberRowBusy(member.userId)}
                     loading={memberActionLoading(member.userId, 'role')}
-                    onPress={() => {
-                      void runMemberAction(member.userId, 'role', () =>
-                        changeMemberRole(householdId, member.userId, member.role === 'owner' ? 'member' : 'owner').then(() => undefined),
-                      );
-                    }}
+                    onPress={() => setMemberConfirm({ id: member.userId, action: 'role' })}
                   >
                     {member.role === 'owner' ? 'Make member' : 'Make owner'}
                   </Button>
@@ -338,9 +335,8 @@ export function HouseholdPage() {
                     variant="default"
                     disabled={memberRowBusy(member.userId)}
                     loading={memberActionLoading(member.userId, 'remove')}
-                    onPress={() => {
-                      void runMemberAction(member.userId, 'remove', () => removeMember(householdId, member.userId).then(() => undefined));
-                    }}
+                    aria-label={`Remove ${member.email}`}
+                    onPress={() => setMemberConfirm({ id: member.userId, action: 'remove' })}
                   >
                     Remove
                   </Button>
@@ -353,6 +349,35 @@ export function HouseholdPage() {
                   >
                     Reset link
                   </Button>
+                </Group>
+              )}
+              {owner && memberConfirm?.id === member.userId && (
+                <Group gap="xs" role="group" aria-label={`Confirm change for ${member.email}`}>
+                  <Text>
+                    {memberConfirm.action === 'remove'
+                      ? `Remove ${member.email} from this household?`
+                      : member.role === 'owner'
+                        ? `Make ${member.email} a member? They will no longer be a household admin.`
+                        : `Make ${member.email} a household admin?`}
+                  </Text>
+                  <Button
+                    size="compact-sm"
+                    variant="default"
+                    aria-label={memberConfirm.action === 'remove' ? `Confirm remove ${member.email}` : `Confirm role change for ${member.email}`}
+                    onPress={() => {
+                      const action = memberConfirm.action;
+                      setMemberConfirm(null);
+                      void runMemberAction(member.userId, action, () =>
+                        (action === 'remove'
+                          ? removeMember(householdId, member.userId)
+                          : changeMemberRole(householdId, member.userId, member.role === 'owner' ? 'member' : 'owner')
+                        ).then(() => undefined),
+                      );
+                    }}
+                  >
+                    {memberConfirm.action === 'remove' ? 'Remove' : 'Confirm'}
+                  </Button>
+                  <Button size="compact-sm" variant="subtle" onPress={() => setMemberConfirm(null)}>Cancel</Button>
                 </Group>
               )}
             </li>
