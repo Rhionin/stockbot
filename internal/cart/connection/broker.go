@@ -19,6 +19,8 @@ type TokenBroker struct {
 	mu        sync.Mutex
 	inFlight  map[string]*refreshCall
 	Directory *Directory
+	// onJoin, when set, runs each time a caller joins an in-flight refresh; tests use it to know a caller is waiting.
+	onJoin func()
 }
 
 // refreshCall holds a pending token exchange.
@@ -50,7 +52,7 @@ func (b *TokenBroker) AccessToken(ctx context.Context, scope tenant.Scope, provi
 	b.mu.Lock()
 	if call, ok := b.inFlight[provider]; ok {
 		b.mu.Unlock()
-		return waitRefreshCall(call)
+		return b.joinRefresh(call)
 	}
 
 	conn, err := b.Directory.Read(ctx, scope, provider)
@@ -84,7 +86,7 @@ func (b *TokenBroker) ForceRefresh(ctx context.Context, scope tenant.Scope, prov
 	b.mu.Lock()
 	if call, ok := b.inFlight[provider]; ok {
 		b.mu.Unlock()
-		return waitRefreshCall(call)
+		return b.joinRefresh(call)
 	}
 	conn, err := b.Directory.Read(ctx, scope, provider)
 	if err != nil {
@@ -103,7 +105,11 @@ func (b *TokenBroker) ForceRefresh(ctx context.Context, scope tenant.Scope, prov
 	return b.runRefreshExchange(ctx, scope, provider, conn, refreshFn)
 }
 
-func waitRefreshCall(call *refreshCall) (string, error) {
+// joinRefresh waits on a refresh another caller already started.
+func (b *TokenBroker) joinRefresh(call *refreshCall) (string, error) {
+	if b.onJoin != nil {
+		b.onJoin()
+	}
 	<-call.done
 	if call.err != nil {
 		return "", call.err
@@ -115,7 +121,7 @@ func (b *TokenBroker) runRefreshExchange(ctx context.Context, scope tenant.Scope
 	b.mu.Lock()
 	if call, ok := b.inFlight[provider]; ok {
 		b.mu.Unlock()
-		return waitRefreshCall(call)
+		return b.joinRefresh(call)
 	}
 	call := &refreshCall{done: make(chan struct{})}
 	b.inFlight[provider] = call
@@ -174,3 +180,6 @@ func (b *TokenBroker) MarkReauthRequired(ctx context.Context, scope tenant.Scope
 		RefreshToken: refreshToken,
 	})
 }
+
+// SetJoinHook registers fn to run whenever a caller joins an in-flight refresh. For tests.
+func (b *TokenBroker) SetJoinHook(fn func()) { b.onJoin = fn }

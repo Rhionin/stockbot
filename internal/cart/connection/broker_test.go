@@ -166,6 +166,8 @@ func TestAccessTokenSharesOneRefreshAcrossConcurrentCallers(t *testing.T) {
 	broker := connection.NewTokenBroker(dir)
 	release := make(chan struct{})
 	entered := make(chan struct{})
+	joined := make(chan struct{})
+	broker.SetJoinHook(func() { close(joined) })
 	var calls int32
 	refreshFn := func(string) (string, string, time.Duration, error) {
 		atomic.AddInt32(&calls, 1)
@@ -200,6 +202,7 @@ func TestAccessTokenSharesOneRefreshAcrossConcurrentCallers(t *testing.T) {
 		results <- tok
 	}()
 
+	<-joined
 	close(release)
 	wg.Wait()
 	close(results)

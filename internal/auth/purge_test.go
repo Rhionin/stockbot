@@ -401,6 +401,8 @@ func TestLifecycleEdgesAndPurgeGuards(t *testing.T) {
 	ticking, stopTick := context.WithCancel(context.Background())
 	ticked := make(chan struct{})
 	sweeps := make(chan struct{}, 8)
+	// Each sweep reads the clock exactly once, so a clock call stands for one sweep;
+	// a second clock read per sweep would weaken the "did not sweep again" check.
 	svc.SetClock(func() time.Time {
 		select {
 		case sweeps <- struct{}{}:
