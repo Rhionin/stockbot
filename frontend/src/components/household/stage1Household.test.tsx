@@ -702,7 +702,7 @@ describe('household management', () => {
     fireEvent.change(within(start).getByRole('textbox', { name: /Invite code/ }), { target: { value: 'START-1' } });
     fireEvent.click(within(start).getByRole('button', { name: 'Create household' }));
     const notice = await screen.findByRole('status');
-    expect(notice).toHaveTextContent("Loft was created, but we couldn't switch to it.");
+    expect(notice).toHaveTextContent("Loft was created, but you're still in Pantry. Use Switch next to Loft in the list to make it active.");
     expect(notice).not.toHaveTextContent('now your active household');
   });
 
