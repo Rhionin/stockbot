@@ -17,25 +17,25 @@
     "e2e": "playwright test"
   },
   "dependencies": {
-    "@sentry/react": "^11.27.0",
+    "@sentry/react": "^11.28.0",
     "@zxing/library": "^0.23.0",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-native-web": "0.21.4",
-    "react-router-dom": "^7.18.7"
+    "react-native-web": "0.22.0",
+    "react-router-dom": "^7.18.8"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^10.0.1",
     "@napi-rs/canvas": "^1.2.1",
-    "@playwright/test": "1.65.2",
+    "@playwright/test": "1.66.1",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^26.6.12",
     "@types/pngjs": "^6.0.5",
     "@types/qrcode": "^1.5.6",
-    "@types/react": "^19.3.3",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@typescript/native": "npm:typescript@7.0.2",
     "@vitejs/plugin-react": "^6.3.1",
@@ -44,13 +44,13 @@
     "eslint-plugin-react-refresh": "^0.5.8",
     "fast-check": "4.11.0",
     "globals": "^17.15.0",
-    "jsdom": "^31.2.0",
+    "jsdom": "^31.3.0",
     "pdfjs-dist": "^6.5.438",
     "pngjs": "^7.0.0",
-    "react-native": "0.89.0",
+    "react-native": "0.89.1",
     "typescript": "npm:@typescript/typescript6@6.0.2",
-    "typescript-eslint": "8.75.0",
-    "vite": "^8.4.2",
+    "typescript-eslint": "8.76.0",
+    "vite": "^8.4.4",
     "vitest": "5.1.2"
   }
 }
