@@ -135,111 +135,11 @@ func (a *Assembler) Assemble(ctx context.Context, scope tenant.Scope, providerQu
 	}
 	out.Items = items
 	if statusMode {
-		tripSeq, err := HouseholdTripSeq(ctx, a.reader(), scope)
-		if err != nil {
-			return out, httpx.Internal(err)
-		}
-		marks, err := attention.LoadMarks(ctx, a.reader(), scope)
-		if err != nil {
-			return out, httpx.Internal(err)
-		}
-		activeZero, err := attention.LoadActiveZero(ctx, a.reader(), scope)
-		if err != nil {
-			return out, httpx.Internal(err)
-		}
-		skips, err := ActiveSkips(ctx, a.reader(), scope)
-		if err != nil {
-			return out, httpx.Internal(err)
-		}
-		cutoff := attention.CutoffForSendRetention(now)
-		sendRows, err := attention.LoadSendResults(ctx, a.reader(), scope, providerID, cutoff)
-		if err != nil {
-			return out, httpx.Internal(err)
-		}
-		stagedByItem, unpurchasedStaged := UnpurchasedStagedMaps(provision.Rows)
-		itemIDs := SendItemIDs(sendRows)
-		itemGroups, err := attention.LoadItemProductGroups(ctx, a.reader(), scope, itemIDs)
-		if err != nil {
-			return out, httpx.Internal(err)
-		}
-		sendByLine := attention.MapSendResultsByLineKey(sendRows, stagedByItem, planViews, itemGroups)
-		opening := false
-		if readSvc != nil {
-			settings, err := readSvc.Settings(ctx, scope)
-			if fault := currentFault(&faultOnSupplySettingsSuccess); err == nil && fault != nil {
-				err = fault()
-			}
-			if err != nil {
-				return out, httpx.Internal(err)
-			}
-			opening = settings.Opening
-		}
-		zftWork, err := ClassifyActiveZeroForTrip(ctx, out.Items, providerID, a.Adjustments, scope)
-		if err != nil {
-			return out, httpx.Internal(err)
-		}
-		if activeZero == nil {
-			activeZero = map[string]struct{}{}
-		}
-		entryByKey := PlanViewEntryIDs(planViews, provision.Rows)
-		switchOn := providerID == "kroger" && a.StoreDisabled
-		if switchOn {
-			out.StoreDisabled = &api.StoreDisabledResponse{ProviderID: providerID}
-		}
-		gate := ProviderGate(ctx, scope, a.Registry, a.Credentials)
-		connBlock := ""
-		if providerID != "" && !switchOn && gate.Configured != nil && gate.Configured(providerID) {
-			connBlock, err = a.connectionBlock(ctx, scope, providerID)
-			if err != nil {
-				return out, err
-			}
-		}
-		viewerIsOwner := false
-		var sendable map[string]struct{}
-		if connBlock != "" {
-			viewerIsOwner = true
-			if a.ViewerIsOwner != nil {
-				viewerIsOwner, err = a.ViewerIsOwner(ctx, household)
-			}
-			if err != nil {
-				return out, httpx.Internal(err)
-			}
-			sendable = SendableLineKeys(lineCtx, provision.Items, provision.Rows, planViews, unpurchasedStaged, providerID, gate)
-		}
-		perLine, groups := attention.Evaluate(attention.EvaluateInput{
-			TripSeq: tripSeq, Marks: marks, SendByLine: sendByLine,
-			Skipped: skips, Opening: opening, ActiveZero: activeZero,
-			PlanViews: planViews, UnpurchasedStaged: unpurchasedStaged, ProviderID: providerID,
-			PlanViewEntryByKey: entryByKey,
-			ConnectionBlock:    connBlock, Sendable: sendable, ViewerIsOwner: viewerIsOwner,
-		})
-		productNames, err := OffListProductNames(ctx, a.reader(), scope, planViews)
-		if err != nil {
-			return out, httpx.Internal(err)
-		}
-		groupNames, err := OffListGroupNames(ctx, a.reader(), scope, planViews)
-		if err != nil {
-			return out, httpx.Internal(err)
-		}
-		off, wireGroups := BuildOffListAndGroups(planViews, changes, provision.Rows, perLine, groups, skips, opening, lineCtx, ledger, providerID, productNames, groupNames)
-		out.Items, off, err = ApplyZeroForTrip(ctx, a.reader(), out.Items, off, skips, planViews, productNames, groupNames, providerID, a.Adjustments, scope, &zftWork)
-		if err != nil {
-			return out, httpx.Internal(err)
-		}
-		out.OffList, out.AttentionGroups = off, wireGroups
-		out.StatusItems = WireStatusItems(out.Items, perLine, planViews, productNames, groupNames)
-		for i := range off {
-			key := off[i].ID
-			off[i].NeedsAttention = WireNeedsAttention(perLine[key])
-		}
-		out.Stores = StoreInfos(lineCtx)
-		out.Cart = map[string]api.CartStateResponse{}
-		if providerID != "" {
-			cs, err := a.cartState(ctx, scope, providerID, ledger, now)
-			if err != nil {
-				return out, httpx.Internal(err)
-			}
-			out.Cart[providerID] = cs
+		if err := a.assembleStatus(ctx, scope, &out, listLoad{
+			provision: provision, lineCtx: lineCtx, providerID: providerID, ledger: ledger,
+			planViews: planViews, changes: changes, readSvc: readSvc, now: now,
+		}); err != nil {
+			return out, err
 		}
 	}
 	cur, err := ChangesCursor(ctx, a.reader(), household)
@@ -248,6 +148,147 @@ func (a *Assembler) Assemble(ctx context.Context, scope tenant.Scope, providerQu
 	}
 	out.Cursor = cur
 	return out, nil
+}
+
+// listLoad is what Assemble has read before the status-mode steps run.
+type listLoad struct {
+	provision  Provision
+	lineCtx    *store.LineStoreContext
+	providerID string
+	ledger     map[string]cart.LedgerEntry
+	planViews  map[string]supply.LinePlanView
+	changes    map[string]shopping.LineChange
+	readSvc    *supply.Service
+	now        time.Time
+}
+
+// assembleStatus fills the status-only parts of the response: attention, off-list rows, stores and cart state.
+func (a *Assembler) assembleStatus(ctx context.Context, scope tenant.Scope, out *Assembled, l listLoad) error {
+	in, zftWork, err := a.loadAttentionInput(ctx, scope, out.Items, l)
+	if err != nil {
+		return err
+	}
+	switchOn := l.providerID == "kroger" && a.StoreDisabled
+	if switchOn {
+		out.StoreDisabled = &api.StoreDisabledResponse{ProviderID: l.providerID}
+	}
+	if err := a.applyConnectionGate(ctx, scope, &in, l, switchOn); err != nil {
+		return err
+	}
+	perLine, groups := attention.Evaluate(in)
+	productNames, err := OffListProductNames(ctx, a.reader(), scope, l.planViews)
+	if err != nil {
+		return httpx.Internal(err)
+	}
+	groupNames, err := OffListGroupNames(ctx, a.reader(), scope, l.planViews)
+	if err != nil {
+		return httpx.Internal(err)
+	}
+	off, wireGroups := BuildOffListAndGroups(l.planViews, l.changes, l.provision.Rows, perLine, groups, in.Skipped, in.Opening, l.lineCtx, l.ledger, l.providerID, productNames, groupNames)
+	out.Items, off, err = ApplyZeroForTrip(ctx, a.reader(), out.Items, off, in.Skipped, l.planViews, productNames, groupNames, l.providerID, a.Adjustments, scope, &zftWork)
+	if err != nil {
+		return httpx.Internal(err)
+	}
+	out.OffList, out.AttentionGroups = off, wireGroups
+	out.StatusItems = WireStatusItems(out.Items, perLine, l.planViews, productNames, groupNames)
+	for i := range off {
+		key := off[i].ID
+		off[i].NeedsAttention = WireNeedsAttention(perLine[key])
+	}
+	out.Stores = StoreInfos(l.lineCtx)
+	out.Cart = map[string]api.CartStateResponse{}
+	if l.providerID != "" {
+		cs, err := a.cartState(ctx, scope, l.providerID, l.ledger, l.now)
+		if err != nil {
+			return httpx.Internal(err)
+		}
+		out.Cart[l.providerID] = cs
+	}
+	return nil
+}
+
+// loadAttentionInput reads the household's marks, skips and send results the attention pass needs.
+func (a *Assembler) loadAttentionInput(ctx context.Context, scope tenant.Scope, items []api.ShoppingListEntryResponse, l listLoad) (attention.EvaluateInput, ZeroForTripWork, error) {
+	var in attention.EvaluateInput
+	tripSeq, err := HouseholdTripSeq(ctx, a.reader(), scope)
+	if err != nil {
+		return in, ZeroForTripWork{}, httpx.Internal(err)
+	}
+	marks, err := attention.LoadMarks(ctx, a.reader(), scope)
+	if err != nil {
+		return in, ZeroForTripWork{}, httpx.Internal(err)
+	}
+	activeZero, err := attention.LoadActiveZero(ctx, a.reader(), scope)
+	if err != nil {
+		return in, ZeroForTripWork{}, httpx.Internal(err)
+	}
+	skips, err := ActiveSkips(ctx, a.reader(), scope)
+	if err != nil {
+		return in, ZeroForTripWork{}, httpx.Internal(err)
+	}
+	cutoff := attention.CutoffForSendRetention(l.now)
+	sendRows, err := attention.LoadSendResults(ctx, a.reader(), scope, l.providerID, cutoff)
+	if err != nil {
+		return in, ZeroForTripWork{}, httpx.Internal(err)
+	}
+	stagedByItem, unpurchasedStaged := UnpurchasedStagedMaps(l.provision.Rows)
+	itemGroups, err := attention.LoadItemProductGroups(ctx, a.reader(), scope, SendItemIDs(sendRows))
+	if err != nil {
+		return in, ZeroForTripWork{}, httpx.Internal(err)
+	}
+	sendByLine := attention.MapSendResultsByLineKey(sendRows, stagedByItem, l.planViews, itemGroups)
+	opening := false
+	if l.readSvc != nil {
+		settings, err := l.readSvc.Settings(ctx, scope)
+		if fault := currentFault(&faultOnSupplySettingsSuccess); err == nil && fault != nil {
+			err = fault()
+		}
+		if err != nil {
+			return in, ZeroForTripWork{}, httpx.Internal(err)
+		}
+		opening = settings.Opening
+	}
+	zftWork, err := ClassifyActiveZeroForTrip(ctx, items, l.providerID, a.Adjustments, scope)
+	if err != nil {
+		return in, ZeroForTripWork{}, httpx.Internal(err)
+	}
+	if activeZero == nil {
+		activeZero = map[string]struct{}{}
+	}
+	in = attention.EvaluateInput{
+		TripSeq: tripSeq, Marks: marks, SendByLine: sendByLine,
+		Skipped: skips, Opening: opening, ActiveZero: activeZero,
+		PlanViews: l.planViews, UnpurchasedStaged: unpurchasedStaged, ProviderID: l.providerID,
+		PlanViewEntryByKey: PlanViewEntryIDs(l.planViews, l.provision.Rows),
+	}
+	return in, zftWork, nil
+}
+
+// applyConnectionGate adds the provider connection block, the viewer's ownership and the sendable lines to in.
+func (a *Assembler) applyConnectionGate(ctx context.Context, scope tenant.Scope, in *attention.EvaluateInput, l listLoad, switchOn bool) error {
+	gate := ProviderGate(ctx, scope, a.Registry, a.Credentials)
+	connBlock := ""
+	var err error
+	if l.providerID != "" && !switchOn && gate.Configured != nil && gate.Configured(l.providerID) {
+		connBlock, err = a.connectionBlock(ctx, scope, l.providerID)
+		if err != nil {
+			return err
+		}
+	}
+	in.ConnectionBlock = connBlock
+	if connBlock == "" {
+		return nil
+	}
+	in.ViewerIsOwner = true
+	if a.ViewerIsOwner != nil {
+		in.ViewerIsOwner, err = a.ViewerIsOwner(ctx, scope.HouseholdID())
+	}
+	if err != nil {
+		return httpx.Internal(err)
+	}
+	_, unpurchasedStaged := UnpurchasedStagedMaps(l.provision.Rows)
+	in.Sendable = SendableLineKeys(l.lineCtx, l.provision.Items, l.provision.Rows, l.planViews, unpurchasedStaged, l.providerID, gate)
+	return nil
 }
 
 // connectionBlock reads the household's connection for providerID once and maps it
