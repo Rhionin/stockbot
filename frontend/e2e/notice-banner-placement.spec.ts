@@ -50,6 +50,7 @@ for (const viewport of viewports) {
     await page.setViewportSize({ width: viewport.width, height: viewport.height })
     await page.goto('/')
     await expect(page.getByRole('heading', { name: 'Scan queue' })).toBeVisible()
+    await expect(page.locator('html')).toHaveAttribute('data-routes-prefetched', 'true')
     await page.context().setOffline(true)
 
     for (const surface of shellSurfaces) {
