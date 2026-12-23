@@ -521,8 +521,8 @@ export function stockOutItem(itemId: string, options?: { backfill?: boolean }): 
   return apiFetch(`/api/inventory/${itemId}/stock-out`, { method: 'POST', body: JSON.stringify(body) });
 }
 
-export function getItemHistory(itemId: string): Promise<HistoryView> {
-  return apiFetch(`/api/items/${itemId}/history`);
+export function getItemHistory(itemId: string, page?: { before?: string }): Promise<HistoryView> {
+  return apiFetch(`/api/items/${itemId}/history${toQueryString({ before: page?.before })}`);
 }
 
 export function getGroupHistory(groupId: string): Promise<HistoryView> {

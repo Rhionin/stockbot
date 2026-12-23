@@ -155,7 +155,7 @@ func TestMissingHouseholdIsRefused(t *testing.T) {
 		}
 	}
 	{
-		_, err := listMoves(context.Background(), tenant.Scope{}, nil, nil)
+		_, _, err := listMoves(context.Background(), tenant.Scope{}, nil, nil, Page{})
 		if !errors.Is(err, tenant.ErrMissingHousehold) {
 			t.Fatalf("listMoves: %v", err)
 		}
@@ -179,7 +179,7 @@ func TestMissingHouseholdIsRefused(t *testing.T) {
 		}
 	}
 	{
-		_, err := productView(context.Background(), tenant.Scope{}, nil, "", time.Time{})
+		_, err := productView(context.Background(), tenant.Scope{}, nil, "", time.Time{}, Page{})
 		if !errors.Is(err, tenant.ErrMissingHousehold) {
 			t.Fatalf("productView: %v", err)
 		}

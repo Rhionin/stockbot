@@ -1859,6 +1859,7 @@ Authoritative detail lives in `docs/specs/835-unified-item-page.md` (PR #838). A
 - `GET /api/history`: each `moves[]` entry includes `itemId: string`.
 - `GET /api/items/{itemId}/history` and `GET /api/groups/{groupId}/history`: each `moves[]` entry includes `itemId: string`.
 - `GET /api/items/{itemId}/history` only: top-level `productId: string` and `shelved: boolean` (`true` when the item row is wiped). Group history responses omit `productId` and `shelved`.
+- `GET /api/items/{itemId}/history` paging: `moves` is the newest 40 by default. Optional `limit` (1 to 100, else `400`) and `before` (a previous response's `nextBefore`; an unreadable cursor is `400`). The response adds `nextBefore: string`, omitted on the last page. Moves that share a timestamp page without gaps or repeats. Group history is not paged.
 - `PATCH` / `DELETE /api/moves/{id}` responses reuse the item history view and pick up the same fields.
 
 ### `PUT /api/groups/{id}/target` (§6.2, §8.2)
