@@ -14,6 +14,7 @@ import { restockCopy } from '../../restock/copy';
 import { StopDialog } from './StopDialog';
 import { TargetEditor } from './TargetEditor';
 import { inlineFailure } from '@stockbot/shared/contract';
+import '../history/history.css';
 import './restock.css';
 
 function Kebab() {
@@ -141,6 +142,7 @@ export function CategoryPage() {
             </div>
           </div>
           <Text size="sm" c="dimmed">Items get this target unless they, or their group, set their own.</Text>
+          {items.length === 0 && <Text c="dimmed">No items in this category yet.</Text>}
           <div className="shelf-list">
             {items.map((item) => (
               <article key={item.itemId} className="shelf-row">
