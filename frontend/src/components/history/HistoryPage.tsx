@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom';
 import { useListView, useRememberedHostState } from '../inventory/listViewContext';
 import { ProductLink } from '../inventory/ProductLink';
 import { usePaneSequence } from '../inventory/paneContext';
-import { Alert, Anchor, Loader, Stack, Text } from '@stockbot/ui/primitives';
+import { Alert, Anchor, Button, Loader, Stack, Text } from '@stockbot/ui/primitives';
 import { getGroupHistory, getItemHistory } from '../../api/client';
 import { lastKnownStamp, readLastKnown, writeLastKnown } from '../../api/lastKnown';
 import { startHistoryTiming, type HistoryTiming } from '../../telemetry/historyTiming';
@@ -19,7 +19,7 @@ import '../groups/groups.css';
 import { inlineFailure } from '@stockbot/shared/contract';
 import './history.css';
 
-/** The item history read returns at most this many moves, newest first. */
+/** The item history read returns this many moves per page, newest first. */
 export const ITEM_HISTORY_LIMIT = 40;
 
 const UPDATING_TEXT = 'Updating…';
@@ -111,6 +111,10 @@ export function HistoryPage({ inlineItemId, unit, onChanged, onView, onFailed, r
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [offlineLoad, setOfflineLoad] = useState(false);
+  const [older, setOlder] = useState<{ name: string; moves: HistoryView['moves']; next: string | undefined } | null>(null);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [olderError, setOlderError] = useState('');
+  const olderHere = older?.name === savedName ? older : null;
 
   const load = useCallback(async () => {
     setError('');
@@ -124,6 +128,7 @@ export function HistoryPage({ inlineItemId, unit, onChanged, onView, onFailed, r
       const next = grouped ? await getGroupHistory(subjectId) : await getItemHistory(subjectId);
       writeLastKnown(savedName, { ...next, moves: next.moves.slice(0, ITEM_HISTORY_LIMIT) }, stamp);
       setFresh({ name: savedName, view: next, at: Date.now() });
+      setOlder(null);
     } catch (requestError) {
       const message = inlineFailure(requestError, 'Unable to load history.');
       setOfflineLoad(message === null);
@@ -157,7 +162,21 @@ export function HistoryPage({ inlineItemId, unit, onChanged, onView, onFailed, r
     return () => window.removeEventListener('stockbot:item-changed', refresh);
   }, [inlineItemId, load]);
 
-  const orderedMoves = view?.moves ?? [];
+  const nextBefore = olderHere ? olderHere.next : view?.nextBefore;
+  const orderedMoves = olderHere ? [...(view?.moves ?? []), ...olderHere.moves] : (view?.moves ?? []);
+  const showOlder = async () => {
+    if (nextBefore === undefined) return;
+    setLoadingOlder(true);
+    setOlderError('');
+    try {
+      const page = await getItemHistory(subjectId, { before: nextBefore });
+      setOlder({ name: savedName, moves: [...(olderHere?.moves ?? []), ...page.moves], next: page.nextBefore });
+    } catch (requestError) {
+      setOlderError(inlineFailure(requestError, 'Unable to load history.') ?? 'Unable to load history.');
+    } finally {
+      setLoadingOlder(false);
+    }
+  };
   const shown = orderedMoves.filter((move) => inlineItemId !== undefined || filter === 'recent' || move.direction === filter);
   usePaneSequence(shown.map((move) => ({ itemId: move.itemId, name: move.productName })),
     orderedMoves.flatMap((move) => move.itemId ? [move.itemId] : []), !loading && view !== null, grouped);
@@ -172,7 +191,7 @@ export function HistoryPage({ inlineItemId, unit, onChanged, onView, onFailed, r
       onChanged?.();
     },
   });
-  const atLimit = inline && orderedMoves.length >= ITEM_HISTORY_LIMIT;
+  const hasOlder = !grouped && !showingSaved && nextBefore !== undefined;
 
   return (
     <Stack webHook="bin-page history-page" gap="md">
@@ -244,12 +263,12 @@ export function HistoryPage({ inlineItemId, unit, onChanged, onView, onFailed, r
               })}
             </ol>
           )}
-          {atLimit && (
-            <p className="history-empty">
-              {`Showing the latest ${ITEM_HISTORY_LIMIT} movements. Older ones are on the `}
-              <Anchor to="/history">History page</Anchor>.
-            </p>
+          {hasOlder && (
+            <Button variant="default" loading={loadingOlder} onPress={() => { void showOlder(); }}>
+              Show more
+            </Button>
           )}
+          {olderError !== '' && <Alert color="red">{olderError}</Alert>}
         </>
       )}
       {correction.dialogs}

@@ -23,6 +23,8 @@ type View struct {
 	// Reason is why this item or group is, or is not, being bought.
 	Reason supply.Reason `json:"reason"`
 	Moves  []Move        `json:"moves"`
+	// NextBefore is the `before` cursor for older moves. Empty means there are none.
+	NextBefore string `json:"nextBefore,omitempty"`
 }
 
 // Move is one stock in or stock out on the trail.

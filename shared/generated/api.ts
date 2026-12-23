@@ -1360,4 +1360,5 @@ export interface HistoryViewFields {
   pace: HistoryPace;
   reason: PaceReason;
   moves: HistoryMove[];
+  nextBefore?: string;
 }
