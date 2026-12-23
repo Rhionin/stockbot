@@ -55,14 +55,16 @@ function copyLink(url: string) {
 const INVITE_PANEL_KEY = 'stockbot.createdInvite';
 const COPY_FAILED_SENTENCE = "Couldn't copy. Select the link and copy it.";
 
-type CreatedInvite = { id: string; url: string };
+type CreatedInvite = { id: string; url: string; scope: string };
 
-function loadCreatedInvite(): CreatedInvite | null {
+function loadCreatedInvite(scope: string): CreatedInvite | null {
   try {
     const parsed: unknown = JSON.parse(window.sessionStorage.getItem(INVITE_PANEL_KEY) ?? 'null');
     if (parsed !== null && typeof parsed === 'object') {
-      const { id, url } = parsed as Record<string, unknown>;
-      if (typeof id === 'string' && typeof url === 'string' && url !== '') return { id, url };
+      const { id, url, scope: savedScope } = parsed as Record<string, unknown>;
+      if (typeof id === 'string' && typeof url === 'string' && url !== '' && savedScope === scope) {
+        return { id, url, scope };
+      }
     }
   } catch {
     // unreadable storage means no saved panel
@@ -106,7 +108,9 @@ export function HouseholdPage() {
   const [memberBusy, setMemberBusy] = useState<MemberBusy>(null);
   const [memberConfirm, setMemberConfirm] = useState<{ id: string; action: 'role' | 'remove' } | null>(null);
   const [inviteRole, setInviteRole] = useState<'member' | 'owner'>('member');
-  const [createdInvite, setCreatedInvite] = useState<CreatedInvite | null>(loadCreatedInvite);
+  const inviteScope = `${auth?.user?.id ?? ''}:${householdId}`;
+  const [savedInvite, setCreatedInvite] = useState<CreatedInvite | null>(() => loadCreatedInvite(inviteScope));
+  const createdInvite = savedInvite?.scope === inviteScope ? savedInvite : null;
   const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
   const [renewingInviteId, setRenewingInviteId] = useState('');
   const [inviteError, setInviteError] = useState('');
@@ -195,7 +199,7 @@ export function HouseholdPage() {
     setRenewingInviteId(invite.id);
     try {
       const created = await createInvite(invite.role === 'owner' ? { role: 'owner' } : {});
-      showCreatedInvite({ id: created.id, url: created.url });
+      showCreatedInvite({ id: created.id, url: created.url, scope: inviteScope });
       await revokeInvite(invite.id);
       await load();
     } catch (requestError) {
@@ -211,7 +215,7 @@ export function HouseholdPage() {
     setInviteLoading(true);
     try {
       const created = await createInvite(owner && inviteRole === 'owner' ? { role: 'owner' } : {});
-      showCreatedInvite({ id: created.id, url: created.url });
+      showCreatedInvite({ id: created.id, url: created.url, scope: inviteScope });
       await load();
     } catch (requestError) {
       setInviteError(hosted(requestError, hostedErrorSentence('forbidden_role')));

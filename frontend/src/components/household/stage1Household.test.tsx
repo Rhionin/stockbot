@@ -195,6 +195,32 @@ describe('household management', () => {
     expect(screen.getByRole('button', { name: 'Copy link' })).toBeVisible();
   });
 
+  it('does not show a saved invite link to another household or another user', async () => {
+    stubInviteApi();
+    const first = renderStage(<HouseholdPage />, session('owner'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Create invite' }));
+    expect(await screen.findByText(/Invite link: https:\/\/app.example\/invite\/fresh/)).toBeVisible();
+    first.unmount();
+
+    const otherHousehold = { ...session('owner'), activeHouseholdId: 'hh-2' };
+    const second = renderStage(<HouseholdPage />, otherHousehold);
+    await screen.findByRole('button', { name: 'Create invite' });
+    expect(screen.queryByText(/Invite link:/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Copy link' })).not.toBeInTheDocument();
+    second.unmount();
+
+    const base = session('owner');
+    const otherUser = { ...base, user: { id: 'user-2', email: 'bea@example.com', name: 'Bea' } };
+    const third = renderStage(<HouseholdPage />, otherUser);
+    await screen.findByRole('button', { name: 'Create invite' });
+    expect(screen.queryByText(/Invite link:/)).not.toBeInTheDocument();
+    third.unmount();
+
+    renderStage(<HouseholdPage />, session('owner'));
+    expect(await screen.findByText(/Invite link: https:\/\/app.example\/invite\/fresh/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Copy link' })).toBeVisible();
+  });
+
   it('says so when the clipboard refuses the invite link', async () => {
     stubInviteApi();
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('denied')) }, configurable: true });
