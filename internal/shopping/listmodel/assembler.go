@@ -286,8 +286,7 @@ func (a *Assembler) applyConnectionGate(ctx context.Context, scope tenant.Scope,
 	if err != nil {
 		return httpx.Internal(err)
 	}
-	_, unpurchasedStaged := UnpurchasedStagedMaps(l.provision.Rows)
-	in.Sendable = SendableLineKeys(l.lineCtx, l.provision.Items, l.provision.Rows, l.planViews, unpurchasedStaged, l.providerID, gate)
+	in.Sendable = SendableLineKeys(l.lineCtx, l.provision.Items, l.provision.Rows, l.planViews, in.UnpurchasedStaged, l.providerID, gate)
 	return nil
 }
 
