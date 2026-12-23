@@ -412,6 +412,7 @@ func assertSubscriptionEndpoints(env testEnv, want map[string]string) {
 func TestPushUnrecognizedScan(t *testing.T) {
 	var mu sync.Mutex
 	var got []map[string]string
+	delivered := make(chan struct{}, 4)
 	cfg := testPushConfig(t, func(_ context.Context, sub push.Subscription, payload []byte) (int, error) {
 		if sub.Endpoint != "https://push.example/phone" {
 			t.Errorf("endpoint = %s", sub.Endpoint)
@@ -423,6 +424,7 @@ func TestPushUnrecognizedScan(t *testing.T) {
 		mu.Lock()
 		got = append(got, body)
 		mu.Unlock()
+		delivered <- struct{}{}
 		return http.StatusCreated, nil
 	})
 	handler, _ := setupTestWithContributor(t, nil, WithPush(cfg))
@@ -447,15 +449,10 @@ func TestPushUnrecognizedScan(t *testing.T) {
 		t.Fatalf("scan = %d %s", scanRec.Code, scanRec.Body.String())
 	}
 
-	deadline := time.Now().Add(3 * time.Second)
-	for time.Now().Before(deadline) {
-		mu.Lock()
-		n := len(got)
-		mu.Unlock()
-		if n > 0 {
-			break
-		}
-		time.Sleep(15 * time.Millisecond)
+	select {
+	case <-delivered:
+	case <-time.After(3 * time.Second):
+		t.Fatal("no push reached the sender")
 	}
 	mu.Lock()
 	defer mu.Unlock()
@@ -480,6 +477,7 @@ func TestPushUnrecognizedScan(t *testing.T) {
 func TestPushUnrecognizedScanReachesTheAndroidApp(t *testing.T) {
 	var mu sync.Mutex
 	var sent []map[string]any
+	delivered := make(chan struct{}, 4)
 	firebase := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
 			Message map[string]any `json:"message"`
@@ -488,6 +486,7 @@ func TestPushUnrecognizedScanReachesTheAndroidApp(t *testing.T) {
 		mu.Lock()
 		sent = append(sent, body.Message)
 		mu.Unlock()
+		defer func() { delivered <- struct{}{} }()
 		if r.URL.Path != "/v1/projects/stockbot-fcm/messages:send" || r.Header.Get("Authorization") != "Bearer test-access" {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
@@ -522,15 +521,10 @@ func TestPushUnrecognizedScanReachesTheAndroidApp(t *testing.T) {
 		t.Fatalf("scan = %d %s", scanned.Code, scanned.Body.String())
 	}
 
-	deadline := time.Now().Add(3 * time.Second)
-	for time.Now().Before(deadline) {
-		mu.Lock()
-		n := len(sent)
-		mu.Unlock()
-		if n > 0 {
-			break
-		}
-		time.Sleep(15 * time.Millisecond)
+	select {
+	case <-delivered:
+	case <-time.After(3 * time.Second):
+		t.Fatal("no push reached the sender")
 	}
 	mu.Lock()
 	defer mu.Unlock()

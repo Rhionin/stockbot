@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -151,13 +152,9 @@ func TestAccountStreamsAreCappedPerSession(t *testing.T) {
 	const firstSession = "sess-a"
 	const secondSession = "sess-b"
 	for range 10 {
-		open(firstSession)
+		waitBody(t, open(firstSession), ": ok")
 	}
 	key := auth.SessionStreamKey(firstSession)
-	deadline := time.Now().Add(2 * time.Second)
-	for streams.Live(key) < 10 && time.Now().Before(deadline) {
-		time.Sleep(5 * time.Millisecond)
-	}
 	if streams.Live(key) != 10 {
 		t.Fatalf("session bucket has %d streams", streams.Live(key))
 	}
@@ -182,10 +179,7 @@ func TestAccountStreamsAreCappedPerSession(t *testing.T) {
 		t.Fatal("sessions shared one stream bucket")
 	}
 	second := open(secondSession)
-	deadline = time.Now().Add(2 * time.Second)
-	for streams.Live(other) < 1 && time.Now().Before(deadline) {
-		time.Sleep(5 * time.Millisecond)
-	}
+	waitBody(t, second, ": ok")
 	if streams.Live(other) != 1 || second.Status() == http.StatusTooManyRequests {
 		t.Fatalf("second session live %d status %d", streams.Live(other), second.Status())
 	}
@@ -400,26 +394,16 @@ func reviewOpenEvents(t *testing.T, handler http.Handler, token string) (*stream
 
 func waitBody(t *testing.T, rec *streamRecorder, needle string) {
 	t.Helper()
-	deadline := time.Now().Add(3 * time.Second)
-	for time.Now().Before(deadline) {
-		if strings.Contains(rec.Body(), needle) {
-			return
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	t.Fatalf("body missing %q: %q", needle, rec.Body())
+	rec.waitUntil(t, 3*time.Second,
+		func(body string, _ int) bool { return strings.Contains(body, needle) },
+		func() string { return fmt.Sprintf("body missing %q: %q", needle, rec.Body()) })
 }
 
 func waitCode(t *testing.T, rec *streamRecorder, want int) {
 	t.Helper()
-	deadline := time.Now().Add(3 * time.Second)
-	for time.Now().Before(deadline) {
-		if rec.Status() == want {
-			return
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	t.Fatalf("status %d, want %d, body %s", rec.Status(), want, rec.Body())
+	rec.waitUntil(t, 3*time.Second,
+		func(_ string, status int) bool { return status == want },
+		func() string { return fmt.Sprintf("status %d, want %d, body %s", rec.Status(), want, rec.Body()) })
 }
 
 func waitDone(t *testing.T, done <-chan struct{}, message string) {
