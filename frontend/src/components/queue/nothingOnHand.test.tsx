@@ -666,8 +666,12 @@ describe('nothing on hand queue', () => {
       },
     });
     expect(await screen.findByRole('article', { name: 'Scan 333' })).toBeInTheDocument();
-    await confirmBatch(2);
     const queue = screen.getByLabelText('Scan queue entries');
+    // Start scrolled down, so the wait below proves the banner's scroll to the
+    // top has run. jsdom starts at 0, and a scroll still pending would
+    // otherwise land after the 240 set below.
+    queue.scrollTop = 120;
+    await confirmBatch(2);
     await waitFor(() => {
       expect(statusBanner()).not.toBeNull();
       expect(queue.scrollTop).toBe(0);
