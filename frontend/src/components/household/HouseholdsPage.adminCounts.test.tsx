@@ -488,7 +488,66 @@ describe('households admin touch target scoping', () => {
     }));
     renderManagePage(session(false));
     expect(screen.queryByTestId('operator-households-section')).not.toBeInTheDocument();
-    await screen.findAllByRole('button', { name: 'Remove' });
+    await screen.findAllByRole('button', { name: /^Remove / });
     expect(document.querySelector("[data-ui~='households-admin-page']")).toBeNull();
+  });
+
+  describe('member action confirmations', () => {
+    let methods: string[];
+    beforeEach(() => {
+      methods = [];
+      vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        const method = init?.method ?? 'GET';
+        if (url.includes('/members/user-2') && method !== 'GET') {
+          methods.push(`${method} ${url}`);
+          return Promise.resolve(json({ userId: 'user-2', email: 'member@test.com', role: 'owner' }));
+        }
+        if (url.includes('/members')) {
+          return Promise.resolve(json({
+            members: [
+              { userId: 'user-1', email: 'owner@test.com', name: 'Owner', role: 'owner', createdAt: '2026-04-01T00:00:00Z' },
+              { userId: 'user-2', email: 'member@test.com', name: 'Member', role: 'member', createdAt: '2026-04-01T00:00:00Z' },
+            ],
+          }));
+        }
+        if (url === '/api/invites') return Promise.resolve(json({ invites: [] }));
+        if (url === '/api/household/settings') return Promise.resolve(json({ restockMode: 'auto' }));
+        if (url === '/api/households/hh-1') {
+          return Promise.resolve(json({ id: 'hh-1', name: 'Test Household', role: 'owner', deletedAt: null, purgeAt: null }));
+        }
+        if (url.includes('/api/devices')) return Promise.resolve(json({ devices: [] }));
+        return Promise.reject(new Error(url));
+      }));
+    });
+
+    it('asks before removing a member; Cancel sends nothing and Confirm sends one DELETE', async () => {
+      renderManagePage(session(false));
+      fireEvent.click(await screen.findByRole('button', { name: 'Remove member@test.com' }));
+      expect(screen.getByText('Remove member@test.com from this household?')).toBeVisible();
+      expect(methods).toEqual([]);
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(screen.queryByText('Remove member@test.com from this household?')).not.toBeInTheDocument();
+      expect(methods).toEqual([]);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Remove member@test.com' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm remove member@test.com' }));
+      await waitFor(() => expect(methods).toHaveLength(1));
+      expect(methods[0]).toMatch(/^DELETE .*\/members\/user-2$/);
+    });
+
+    it('asks before changing a role using household admin wording', async () => {
+      renderManagePage(session(false));
+      fireEvent.click(await screen.findByRole('button', { name: 'Make owner' }));
+      expect(screen.getByText('Make member@test.com a household admin?')).toBeVisible();
+      expect(methods).toEqual([]);
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(methods).toEqual([]);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Make owner' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm role change for member@test.com' }));
+      await waitFor(() => expect(methods).toHaveLength(1));
+      expect(methods[0]).toMatch(/^PATCH /);
+    });
   });
 });
