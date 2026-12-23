@@ -1,6 +1,5 @@
-import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
-import { commitSelectedScan, resetToStockIn, scanBarcode } from './helpers'
+import { axeScan, commitSelectedScan, resetToStockIn, scanBarcode } from './helpers'
 
 // The suite shares one database. These scans have to land after opening so
 // variety can see a stock-in time. Shopping list, which runs later, still
@@ -132,6 +131,6 @@ test('favor variety and don\'t restock on a phone', async ({ page, request }) =>
   await expect(page.getByRole('heading', { name: 'Not restocked' })).toBeVisible()
   await shot(page, 'after-variety-dark-390.png')
 
-  const violations = await new AxeBuilder({ page }).include("[data-ui~='bin-page']").analyze()
+  const violations = await axeScan(page).include("[data-ui~='bin-page']").analyze()
   expect(violations.violations).toEqual([])
 })

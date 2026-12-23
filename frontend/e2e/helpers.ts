@@ -1,7 +1,16 @@
-import type AxeBuilder from '@axe-core/playwright'
+import AxeBuilder from '@axe-core/playwright'
 import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test'
 
 type AxeViolations = Awaited<ReturnType<AxeBuilder['analyze']>>['violations']
+
+/**
+ * The axe builder every full-page scan starts from. It turns on the WCAG 2.2
+ * target-size rule, which axe leaves off, so a new spec cannot skip it. Scans
+ * that pass withRules() run only the rules they name and do not use this.
+ */
+export function axeScan(page: Page): AxeBuilder {
+  return new AxeBuilder({ page }).options({ rules: { 'target-size': { enabled: true } } })
+}
 
 /** One line per axe violation with the selectors it hit, for an assertion message. */
 export function violationText(violations: AxeViolations): string {
