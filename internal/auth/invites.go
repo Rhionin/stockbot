@@ -240,21 +240,9 @@ func (s *Service) AcceptInvite(ctx context.Context, signedInUser, code, acctName
 	var operator bool
 	var passwordHash string
 	if signedInUser == "" {
-		userName, err = normalizeName(acctName, "name")
+		userName, userEmail, passwordHash, err = s.validateNewAccount(ctx, acctName, acctEmail, acctPassword)
 		if err != nil {
 			return AcceptResult{}, err
-		}
-		var ok bool
-		userEmail, ok = normalizeEmail(acctEmail)
-		if !ok {
-			return AcceptResult{}, validation()
-		}
-		if err := passwordOK(acctPassword); err != nil {
-			return AcceptResult{}, err
-		}
-		passwordHash, err = HashPassword(ctx, acctPassword)
-		if err != nil {
-			return AcceptResult{}, AsError(err)
 		}
 	} else {
 		userID = signedInUser
@@ -290,23 +278,11 @@ func (s *Service) AcceptInvite(ctx context.Context, signedInUser, code, acctName
 		role = "member"
 	}
 	if fresh.Kind == "start_household" {
-		mode, _ := normalizeRestock(restock)
-		stored := ""
-		if mode != "auto" {
-			stored = mode
-		}
-		householdID = newID()
-		key, err := channelKey()
+		householdID, err = insertInviteHousehold(ctx, tx, now, houseName, restock)
 		if err != nil {
-			return AcceptResult{}, AsError(err)
+			return AcceptResult{}, err
 		}
 		householdName = houseName
-		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO households (id, name, restock_mode, created_at, channel_key, is_primary, legacy_user_id)
-			VALUES (?, ?, ?, ?, ?, 0, '')`,
-			householdID, houseName, stored, stamp(now), key); err != nil {
-			return AcceptResult{}, AsError(err)
-		}
 		role = "owner"
 	} else {
 		householdID = fresh.HouseholdID
@@ -315,52 +291,18 @@ func (s *Service) AcceptInvite(ctx context.Context, signedInUser, code, acctName
 		}
 	}
 	if userID == "" {
-		var existing int
-		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM users WHERE email_norm = ? AND deleted_at IS NULL`, userEmail).Scan(&existing); err != nil {
-			return AcceptResult{}, AsError(err)
-		}
-		if existing > 0 {
-			return AcceptResult{}, fail(CodeAccountExists, SentenceAccountExists)
-		}
-		userID = newID()
-		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO users (id, name, email_norm, pw_hash, idp, operator, created_at)
-			VALUES (?, ?, ?, ?, 'local', 0, ?)`,
-			userID, userName, userEmail, passwordHash, stamp(now)); err != nil {
-			return AcceptResult{}, AsError(err)
+		userID, err = insertInviteAccount(ctx, tx, now, userName, userEmail, passwordHash)
+		if err != nil {
+			return AcceptResult{}, err
 		}
 	} else {
-		var email, name string
-		var op int
-		if err := tx.QueryRowContext(ctx, `
-			SELECT email_norm, name, operator FROM users WHERE id = ? AND deleted_at IS NULL`, userID).Scan(&email, &name, &op); err != nil {
-			return AcceptResult{}, unauthorized()
-		}
-		userEmail, userName, operator = email, name, op == 1
-		var already int
-		if err := tx.QueryRowContext(ctx, `
-			SELECT COUNT(*) FROM memberships WHERE household_id = ? AND user_id = ?`, householdID, userID).Scan(&already); err != nil {
-			return AcceptResult{}, AsError(err)
-		}
-		if already > 0 {
-			return AcceptResult{}, fail(CodeInviteExpired, SentenceInviteExpired)
+		userEmail, userName, operator, err = checkInviteeNotMember(ctx, tx, userID, householdID)
+		if err != nil {
+			return AcceptResult{}, err
 		}
 	}
-	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO memberships (household_id, user_id, role, created_at)
-		VALUES (?, ?, ?, ?)`, householdID, userID, role, stamp(now)); err != nil {
-		return AcceptResult{}, AsError(err)
-	}
-	res, err := tx.ExecContext(ctx, `
-		UPDATE invites SET used_at = ?
-		WHERE id = ? AND used_at IS NULL AND cancelled_at IS NULL
-		  AND (household_id = ? OR (household_id IS NULL AND ? = ''))`,
-		stamp(now), fresh.ID, fresh.HouseholdID, fresh.HouseholdID)
-	if err != nil {
-		return AcceptResult{}, AsError(err)
-	}
-	if n, _ := res.RowsAffected(); n == 0 {
-		return AcceptResult{}, fail(CodeInviteExpired, SentenceInviteExpired)
+	if err := consumeInvite(ctx, tx, now, fresh, householdID, userID, role); err != nil {
+		return AcceptResult{}, err
 	}
 	var token string
 	active := householdID
@@ -375,33 +317,140 @@ func (s *Service) AcceptInvite(ctx context.Context, signedInUser, code, acctName
 	if err := tx.Commit(); err != nil {
 		return AcceptResult{}, AsError(err)
 	}
-	var view SessionView
-	if signedInUser != "" {
-		view, err = s.accountView(ctx, s.db, userID, "")
-		if err != nil {
-			return AcceptResult{}, err
-		}
-		mem, _ := listMemberships(ctx, s.db, userID)
-		if len(mem) == 1 {
-			if _, err := s.db.ExecContext(ctx, `
-				UPDATE sessions SET active_household_id = ?
-				WHERE user_id = ? AND revoked_at IS NULL AND active_household_id = ''`, householdID, userID); err != nil {
-				return AcceptResult{}, AsError(err)
-			}
-			view, err = s.accountView(ctx, s.db, userID, householdID)
-			if err != nil {
-				return AcceptResult{}, err
-			}
-		}
-	} else {
-		view, err = s.accountView(ctx, s.db, userID, active)
-		if err != nil {
-			return AcceptResult{}, err
-		}
-		view.Token = token
+	view, err := s.acceptedView(ctx, signedInUser, userID, householdID, active, token)
+	if err != nil {
+		return AcceptResult{}, err
 	}
 	view.Operator = operator || view.Operator
 	return AcceptResult{Session: view, HouseholdID: householdID, Name: householdName, Role: role}, nil
+}
+
+// validateNewAccount checks the sign-up fields of an invite acceptance and hashes the password.
+func (s *Service) validateNewAccount(ctx context.Context, acctName, acctEmail, acctPassword string) (name, email, passwordHash string, err error) {
+	name, err = normalizeName(acctName, "name")
+	if err != nil {
+		return "", "", "", err
+	}
+	email, ok := normalizeEmail(acctEmail)
+	if !ok {
+		return "", "", "", validation()
+	}
+	if err := passwordOK(acctPassword); err != nil {
+		return "", "", "", err
+	}
+	passwordHash, err = HashPassword(ctx, acctPassword)
+	if err != nil {
+		return "", "", "", AsError(err)
+	}
+	return name, email, passwordHash, nil
+}
+
+// insertInviteHousehold creates the household a start_household invite opens.
+func insertInviteHousehold(ctx context.Context, tx *sql.Tx, now time.Time, name, restock string) (string, error) {
+	mode, _ := normalizeRestock(restock)
+	stored := ""
+	if mode != "auto" {
+		stored = mode
+	}
+	id := newID()
+	key, err := channelKey()
+	if err != nil {
+		return "", AsError(err)
+	}
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO households (id, name, restock_mode, created_at, channel_key, is_primary, legacy_user_id)
+		VALUES (?, ?, ?, ?, ?, 0, '')`,
+		id, name, stored, stamp(now), key); err != nil {
+		return "", AsError(err)
+	}
+	return id, nil
+}
+
+// insertInviteAccount creates the local account for a new invitee.
+func insertInviteAccount(ctx context.Context, tx *sql.Tx, now time.Time, name, email, passwordHash string) (string, error) {
+	var existing int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM users WHERE email_norm = ? AND deleted_at IS NULL`, email).Scan(&existing); err != nil {
+		return "", AsError(err)
+	}
+	if existing > 0 {
+		return "", fail(CodeAccountExists, SentenceAccountExists)
+	}
+	id := newID()
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO users (id, name, email_norm, pw_hash, idp, operator, created_at)
+		VALUES (?, ?, ?, ?, 'local', 0, ?)`,
+		id, name, email, passwordHash, stamp(now)); err != nil {
+		return "", AsError(err)
+	}
+	return id, nil
+}
+
+// checkInviteeNotMember loads the signed-in invitee and refuses a user who already belongs to the household.
+func checkInviteeNotMember(ctx context.Context, tx *sql.Tx, userID, householdID string) (email, name string, operator bool, err error) {
+	var op int
+	if err := tx.QueryRowContext(ctx, `
+		SELECT email_norm, name, operator FROM users WHERE id = ? AND deleted_at IS NULL`, userID).Scan(&email, &name, &op); err != nil {
+		return "", "", false, unauthorized()
+	}
+	var already int
+	if err := tx.QueryRowContext(ctx, `
+		SELECT COUNT(*) FROM memberships WHERE household_id = ? AND user_id = ?`, householdID, userID).Scan(&already); err != nil {
+		return "", "", false, AsError(err)
+	}
+	if already > 0 {
+		return "", "", false, fail(CodeInviteExpired, SentenceInviteExpired)
+	}
+	return email, name, op == 1, nil
+}
+
+// consumeInvite adds the membership and marks the invite used, failing if another request used it first.
+func consumeInvite(ctx context.Context, tx *sql.Tx, now time.Time, fresh inviteRow, householdID, userID, role string) error {
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO memberships (household_id, user_id, role, created_at)
+		VALUES (?, ?, ?, ?)`, householdID, userID, role, stamp(now)); err != nil {
+		return AsError(err)
+	}
+	res, err := tx.ExecContext(ctx, `
+		UPDATE invites SET used_at = ?
+		WHERE id = ? AND used_at IS NULL AND cancelled_at IS NULL
+		  AND (household_id = ? OR (household_id IS NULL AND ? = ''))`,
+		stamp(now), fresh.ID, fresh.HouseholdID, fresh.HouseholdID)
+	if err != nil {
+		return AsError(err)
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return fail(CodeInviteExpired, SentenceInviteExpired)
+	}
+	return nil
+}
+
+// acceptedView builds the session view returned after an invite is accepted.
+func (s *Service) acceptedView(ctx context.Context, signedInUser, userID, householdID, active, token string) (SessionView, error) {
+	if signedInUser == "" {
+		view, err := s.accountView(ctx, s.db, userID, active)
+		if err != nil {
+			return SessionView{}, err
+		}
+		view.Token = token
+		return view, nil
+	}
+	view, err := s.accountView(ctx, s.db, userID, "")
+	if err != nil {
+		return SessionView{}, err
+	}
+	mem, _ := listMemberships(ctx, s.db, userID)
+	if len(mem) == 1 {
+		if _, err := s.db.ExecContext(ctx, `
+			UPDATE sessions SET active_household_id = ?
+			WHERE user_id = ? AND revoked_at IS NULL AND active_household_id = ''`, householdID, userID); err != nil {
+			return SessionView{}, AsError(err)
+		}
+		view, err = s.accountView(ctx, s.db, userID, householdID)
+		if err != nil {
+			return SessionView{}, err
+		}
+	}
+	return view, nil
 }
 
 func (s *Service) CreateHousehold(ctx context.Context, userID, sessionToken, name, restock, inviteCode string) (HouseholdDetail, error) {

@@ -162,98 +162,167 @@ func Build(ctx context.Context, db *sql.DB, householdID string, now time.Time) (
 	if db == nil || householdID == "" {
 		return Bundle{}, ErrNotFound
 	}
-	var name, mode, legacy string
+	var meta householdMeta
 	err := db.QueryRowContext(ctx, `
-		SELECT name, restock_mode, legacy_user_id FROM households WHERE id = ?`, householdID).Scan(&name, &mode, &legacy)
+		SELECT name, restock_mode, legacy_user_id FROM households WHERE id = ?`, householdID).Scan(&meta.name, &meta.mode, &meta.legacy)
 	if err == sql.ErrNoRows {
 		return Bundle{}, ErrNotFound
 	}
 	if err != nil {
 		return Bundle{}, err
 	}
-	if mode == "" {
-		mode = "auto"
+	if meta.mode == "" {
+		meta.mode = "auto"
 	}
 
-	products, err := loadProducts(ctx, db, householdID)
+	snap, err := loadSnapshot(ctx, db, householdID)
 	if err != nil {
 		return Bundle{}, err
+	}
+	doc := buildDocument(meta, snap, now)
+
+	raw, err := json.Marshal(doc)
+	if err != nil {
+		return Bundle{}, err
+	}
+	itemsCSV, err := itemsCSV(doc, snap.instances, snap.items, snap.overrides, snap.globals)
+	if err != nil {
+		return Bundle{}, err
+	}
+	shoppingCSV, err := shoppingCSV(doc)
+	if err != nil {
+		return Bundle{}, err
+	}
+	zipped, err := zipFiles(raw, itemsCSV, shoppingCSV)
+	if err != nil {
+		return Bundle{}, err
+	}
+	return Bundle{JSON: raw, ItemsCSV: itemsCSV, ShoppingCSV: shoppingCSV, Zip: zipped, Document: doc}, nil
+}
+
+type householdMeta struct{ name, mode, legacy string }
+
+// snapshot is everything read from the database for one household.
+type snapshot struct {
+	products      map[string]productRow
+	overrides     []overrideRow
+	items         []rawItem
+	instances     []rawInstance
+	scans         []rawScan
+	shopping      []rawShop
+	moves         []rawMove
+	groups        map[string]string
+	members       map[string][]string
+	categories    map[string]string
+	links         map[string][]string
+	itemCategory  map[string]string
+	itemGroup     map[string]string
+	itemTarget    map[string]float64
+	supply        string
+	productBrands map[string]string
+	globals       map[string][]string
+}
+
+// loadSnapshot reads every table the export covers.
+func loadSnapshot(ctx context.Context, db *sql.DB, householdID string) (snapshot, error) {
+	products, err := loadProducts(ctx, db, householdID)
+	if err != nil {
+		return snapshot{}, err
 	}
 	overrides, err := loadOverrides(ctx, db, householdID)
 	if err != nil {
-		return Bundle{}, err
+		return snapshot{}, err
 	}
 	items, err := loadItems(ctx, db, householdID)
 	if err != nil {
-		return Bundle{}, err
+		return snapshot{}, err
 	}
 	instances, err := loadInstances(ctx, db, householdID)
 	if err != nil {
-		return Bundle{}, err
+		return snapshot{}, err
 	}
 	scans, err := loadScans(ctx, db, householdID)
 	if err != nil {
-		return Bundle{}, err
+		return snapshot{}, err
 	}
 	shopping, err := loadShopping(ctx, db, householdID)
 	if err != nil {
-		return Bundle{}, err
+		return snapshot{}, err
 	}
 	moves, err := loadMoves(ctx, db, householdID)
 	if err != nil {
-		return Bundle{}, err
+		return snapshot{}, err
 	}
 	groups, members, err := loadGroups(ctx, db, householdID)
 	if err != nil {
-		return Bundle{}, err
+		return snapshot{}, err
 	}
 	categories, links, err := loadCategories(ctx, db, householdID)
 	if err != nil {
-		return Bundle{}, err
+		return snapshot{}, err
 	}
 	itemCategory, err := loadItemCategory(ctx, db, householdID)
 	if err != nil {
-		return Bundle{}, err
+		return snapshot{}, err
 	}
 	itemGroup, err := loadItemGroup(ctx, db, householdID)
 	if err != nil {
-		return Bundle{}, err
+		return snapshot{}, err
 	}
 	itemTarget, err := loadItemTarget(ctx, db, householdID)
 	if err != nil {
-		return Bundle{}, err
+		return snapshot{}, err
 	}
 	supply, err := loadSupplyDefault(ctx, db, householdID)
 	if err != nil {
-		return Bundle{}, err
+		return snapshot{}, err
 	}
 	productBrands, err := loadProductBrands(ctx, db, householdID)
 	if err != nil {
-		return Bundle{}, err
+		return snapshot{}, err
 	}
 	globals, err := loadGlobalBarcodes(ctx, db, householdID, productIDs(products))
 	if err != nil {
-		return Bundle{}, err
+		return snapshot{}, err
 	}
+	return snapshot{products: products, overrides: overrides, items: items, instances: instances, scans: scans, shopping: shopping, moves: moves, groups: groups, members: members, categories: categories, links: links, itemCategory: itemCategory, itemGroup: itemGroup, itemTarget: itemTarget, supply: supply, productBrands: productBrands, globals: globals}, nil
+}
 
+// buildDocument assembles the export document from a household snapshot.
+func buildDocument(meta householdMeta, snap snapshot, now time.Time) Document {
 	doc := Document{
 		SchemaVersion:     1,
 		ImportID:          uuid.NewString(),
 		ExportedAt:        now.UTC().Format(time.RFC3339),
 		Source:            "pi",
-		HouseholdName:     name,
-		LegacyUserID:      legacy,
-		Products:          make([]Product, 0, len(products)),
-		BarcodeOverrides:  make([]BarcodeOverride, 0, len(overrides)),
-		Items:             make([]Item, 0, len(items)),
-		ItemInstances:     make([]ItemInstance, 0, len(instances)),
-		ScanEntries:       make([]ScanEntry, 0, len(scans)),
-		ShoppingListItems: make([]ShoppingListItem, 0, len(shopping)),
-		StockMoves:        make([]StockMove, 0, len(moves)),
-		Groups:            make([]Group, 0, len(groups)),
-		Categories:        make([]Category, 0, len(categories)),
-		Settings:          Settings{RestockMode: mode, SupplyDefault: supply, ProductBrands: productBrands},
+		HouseholdName:     meta.name,
+		LegacyUserID:      meta.legacy,
+		Products:          make([]Product, 0, len(snap.products)),
+		BarcodeOverrides:  make([]BarcodeOverride, 0, len(snap.overrides)),
+		Items:             make([]Item, 0, len(snap.items)),
+		ItemInstances:     make([]ItemInstance, 0, len(snap.instances)),
+		ScanEntries:       make([]ScanEntry, 0, len(snap.scans)),
+		ShoppingListItems: make([]ShoppingListItem, 0, len(snap.shopping)),
+		StockMoves:        make([]StockMove, 0, len(snap.moves)),
+		Groups:            make([]Group, 0, len(snap.groups)),
+		Categories:        make([]Category, 0, len(snap.categories)),
+		Settings:          Settings{RestockMode: meta.mode, SupplyDefault: snap.supply, ProductBrands: snap.productBrands},
 	}
+	addCatalog(&doc, snap)
+	addActivity(&doc, snap)
+	return doc
+}
+
+// addCatalog fills products, barcodes, items and instances.
+func addCatalog(doc *Document, snap snapshot) {
+	products := snap.products
+	overrides := snap.overrides
+	items := snap.items
+	instances := snap.instances
+	globals := snap.globals
+	itemTarget := snap.itemTarget
+	itemCategory := snap.itemCategory
+	itemGroup := snap.itemGroup
 	for _, id := range sortedKeys(products) {
 		row := products[id]
 		barcodes := append([]string(nil), globals[id]...)
@@ -286,6 +355,17 @@ func Build(ctx context.Context, db *sql.DB, householdID string, now time.Time) (
 			CreatedAt: rfc3339(row.created),
 		})
 	}
+}
+
+// addActivity fills scans, shopping lines, stock moves, groups and categories.
+func addActivity(doc *Document, snap snapshot) {
+	scans := snap.scans
+	shopping := snap.shopping
+	moves := snap.moves
+	groups := snap.groups
+	members := snap.members
+	categories := snap.categories
+	links := snap.links
 	for _, row := range scans {
 		entry := ScanEntry{
 			ID: row.id, Barcode: row.barcode, ScannedAt: rfc3339(row.scannedAt),
@@ -335,24 +415,6 @@ func Build(ctx context.Context, db *sql.DB, householdID string, now time.Time) (
 			doc.Products[i].Barcodes = []string{}
 		}
 	}
-
-	raw, err := json.Marshal(doc)
-	if err != nil {
-		return Bundle{}, err
-	}
-	itemsCSV, err := itemsCSV(doc, instances, items, overrides, globals)
-	if err != nil {
-		return Bundle{}, err
-	}
-	shoppingCSV, err := shoppingCSV(doc)
-	if err != nil {
-		return Bundle{}, err
-	}
-	zipped, err := zipFiles(raw, itemsCSV, shoppingCSV)
-	if err != nil {
-		return Bundle{}, err
-	}
-	return Bundle{JSON: raw, ItemsCSV: itemsCSV, ShoppingCSV: shoppingCSV, Zip: zipped, Document: doc}, nil
 }
 
 type productRow struct {
