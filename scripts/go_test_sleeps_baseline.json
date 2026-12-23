@@ -1,11 +1,8 @@
 {
   "hooks": {},
   "sleeps": {
-    "cmd/grocy-sync/main_test.go": 1,
     "cmd/server/listen_test.go": 1,
     "cmd/server/startup_test.go": 2,
-    "internal/auth/purge_test.go": 1,
-    "internal/cart/connection/broker_test.go": 1,
     "internal/events/livehub_test.go": 1,
     "internal/grocysync/grocy_integration_test.go": 1,
     "internal/product/refresh_test.go": 1,
