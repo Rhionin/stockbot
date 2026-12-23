@@ -272,7 +272,7 @@
   --stock-color-body: var(--stock-color-dark-7);
   --stock-color-error: var(--stock-color-red-8);
   --stock-color-success: var(--stock-color-teal-8);
-  --stock-color-placeholder: var(--stock-color-dark-3);
+  --stock-color-placeholder: #999999;
   --stock-color-anchor: var(--stock-color-blue-4);
   --stock-color-default: var(--stock-color-dark-6);
   --stock-color-default-hover: var(--stock-color-dark-5);
@@ -405,7 +405,7 @@
   --stock-color-body: #fff;
   --stock-color-error: var(--stock-color-red-6);
   --stock-color-success: var(--stock-color-teal-8);
-  --stock-color-placeholder: var(--stock-color-gray-5);
+  --stock-color-placeholder: #6c757d;
   --stock-color-anchor: var(--stock-color-blue-6);
   --stock-color-default: var(--stock-color-white);
   --stock-color-default-hover: var(--stock-color-gray-0);
