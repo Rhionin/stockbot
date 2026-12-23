@@ -677,9 +677,33 @@ describe('household management', () => {
     const start = screen.getByRole('form', { name: 'Start a household' });
     fireEvent.change(within(start).getByRole('textbox', { name: /Household name/ }), { target: { value: 'Cabin' } });
     fireEvent.click(within(start).getByRole('button', { name: 'Create household' }));
-    expect(await screen.findByRole('status')).toHaveTextContent('Cabin was created.');
+    expect(await screen.findByRole('status')).toHaveTextContent('Cabin was created and is now your active household.');
     expect(calls.some((row) => row.includes('/api/operator/household-invites'))).toBe(true);
     await waitFor(() => expect(replaceAuth).toHaveBeenCalled());
+  });
+
+  it('says the household was created but not switched to when the follow-up switch fails', async () => {
+    const auth = session('owner');
+    const replaceAuth = vi.fn();
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/households' && init?.method === 'POST') {
+        return Promise.resolve(json({ id: 'hh-4', name: 'Loft', role: 'owner' }));
+      }
+      if (url === '/api/auth/session/household' && init?.method === 'POST') {
+        return Promise.resolve(json({ error: 'boom', code: 'internal' }, 500));
+      }
+      return Promise.reject(new Error(url));
+    }));
+    renderStage(<HouseholdsPage />, auth, replaceAuth);
+    const start = screen.getByRole('form', { name: 'Start a household' });
+    fireEvent.change(within(start).getByRole('textbox', { name: /Household name/ }), { target: { value: 'Loft' } });
+    fireEvent.change(within(start).getByRole('textbox', { name: /Invite code/ }), { target: { value: 'START-1' } });
+    fireEvent.click(within(start).getByRole('button', { name: 'Create household' }));
+    const notice = await screen.findByRole('status');
+    expect(notice).toHaveTextContent("Loft was created, but you're still in Pantry. Use Switch next to Loft in the list to make it active.");
+    expect(notice).not.toHaveTextContent('now your active household');
   });
 
   it('extracts invite codes from full invite URLs when starting a household', async () => {
@@ -701,7 +725,7 @@ describe('household management', () => {
     fireEvent.change(within(start).getByRole('textbox', { name: /Household name/ }), { target: { value: 'Lake' } });
     fireEvent.change(within(start).getByRole('textbox', { name: /Invite code/ }), { target: { value: 'https://stockbot.rhionin.com/invite/START-9999' } });
     fireEvent.click(within(start).getByRole('button', { name: 'Create household' }));
-    expect(await screen.findByRole('status')).toHaveTextContent('Lake was created.');
+    expect(await screen.findByRole('status')).toHaveTextContent('Lake was created and is now your active household.');
   });
 
   it('shows an inline invite-not-found error when creating a household', async () => {

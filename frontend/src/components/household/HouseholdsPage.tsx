@@ -126,15 +126,24 @@ export function HouseholdsPage() {
       }
       const created = await createHousehold({ name: startName.trim(), restockMode, inviteCode: code });
       const switched = await switchHousehold(created.id).catch(() => null);
+      let stillIn = '';
       if (switched) {
         replaceAuth(switched);
         announceHouseholdSwitch();
       } else {
-        await getSession();
-        const session = currentAuthSession();
-        if (session) replaceAuth(session);
+        await getSession().catch(() => null);
+        const refreshed = currentAuthSession();
+        if (refreshed) replaceAuth(refreshed);
+        const session = refreshed ?? auth;
+        stillIn = session?.households.find((row) => row.id === session.activeHouseholdId)?.name ?? '';
       }
-      setStartNotice(`${created.name || startName.trim()} was created.`);
+      const createdName = created.name || startName.trim();
+      const stillInClause = stillIn ? `you're still in ${stillIn}` : "we couldn't switch to it";
+      setStartNotice(
+        switched
+          ? `${createdName} was created and is now your active household.`
+          : `${createdName} was created, but ${stillInClause}. Use Switch next to ${createdName} in the list to make it active.`,
+      );
       setStartName('');
       setStartCode('');
       await loadOperatorHouseholds();
