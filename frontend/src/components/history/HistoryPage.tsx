@@ -203,7 +203,12 @@ export function HistoryPage({ inlineItemId, unit, onChanged, onView, onFailed, r
       {showingSaved && (offlineLoad || error !== '') && (
         <Text c="dimmed">{`Couldn't refresh. Showing what we knew at ${formatKnownAt(saved.savedAt)}.`}</Text>
       )}
-      {error !== '' && <Alert color="red">{error}</Alert>}
+      {error !== '' && (
+        <>
+          <Alert color="red">{error}</Alert>
+          <Button variant="default" onPress={() => { void load(); }}>Try again</Button>
+        </>
+      )}
       {view && (
         <>
           {inlineItemId === undefined && <div className="history-heading">
@@ -226,12 +231,22 @@ export function HistoryPage({ inlineItemId, unit, onChanged, onView, onFailed, r
             ))}
           </div>}
           {view.moves.length === 0 && (
-            <p className="history-empty">No stock moves yet. Stock this in or use some, and the pace shows up here.</p>
+            <>
+              <p className="history-empty">No stock moves yet. Stock this in or use some, and the pace shows up here.</p>
+              {!inline && (
+                <Anchor webHook="history-empty-action" to={grouped ? `/groups/${subjectId}` : listView.rememberedUrl('/inventory')}>
+                  {grouped ? 'Go to the group' : 'Go to Inventory'}
+                </Anchor>
+              )}
+            </>
           )}
           {view.moves.length > 0 && shown.length === 0 && (
-            <p className="history-empty">
-              {filter === 'in' ? 'No stocked-in moves in this list.' : 'No uses in this list.'}
-            </p>
+            <>
+              <p className="history-empty">
+                {filter === 'in' ? 'No stocked-in moves in this list.' : 'No uses in this list.'}
+              </p>
+              {!inline && <Button variant="default" onPress={() => setFilter('recent')}>Show all moves</Button>}
+            </>
           )}
           {shown.length > 0 && (
             <ol className="history-trail">
