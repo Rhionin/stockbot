@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { trackEventSource } from '../../telemetry/client';
 import { Alert, Badge, Button, Checkbox, Group, Loader, showToast, Stack, Tabs, Text, Title } from '@stockbot/ui/primitives';
 import { readLastKnownPref, writeLastKnownPref } from '../../api/lastKnown';
-import { createScanEntry, getInventoryList, getScannerConfig, listScanEntries, setScannerMode, stage1AuthActive } from '../../api/client';
+import { createScanEntry, getInventoryList, getScannerConfig, listDevices, listScanEntries, setScannerMode, stage1AuthActive } from '../../api/client';
 import { usePaneSequence } from '../inventory/paneContext';
 import { eventText } from '../../api/eventPayload';
 import { clearOfflineNotice } from './offlineNotice';
@@ -13,6 +13,8 @@ import { HOUSEHOLD_SWITCH_EVENT } from '../household/liveHints';
 import { ServerNoticeBanner } from '../shell/ServerNoticeBanner';
 import { BarcodeInputField } from '../scanner/BarcodeInputField';
 import { focusBarcodeScanner } from '../scanner/focusBarcodeScanner';
+import { PairingDialog } from '../household/PairingDialog';
+import { useHouseholdSession } from '../auth/householdSession';
 import { CameraScanner } from '../scanner/CameraScanner';
 import { BatchReviewPanel } from './BatchReviewPanel';
 import { ProcessingScanCard } from './ProcessingScanCard';
@@ -98,6 +100,11 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
   const [batchTakenOut, setBatchTakenOut] = useState(0);
   const [scanError, setScanError] = useState('');
   const [cameraOpen, setCameraOpen] = useState(false);
+  const [cameraRequest, setCameraRequest] = useState(0);
+  const [pairingOpen, setPairingOpen] = useState(false);
+  const [everPaired, setEverPaired] = useState(true);
+  const { auth } = useHouseholdSession();
+  const householdName = auth?.households.find((row) => row.id === auth.activeHouseholdId)?.name ?? 'this household';
   const [capturedBarcode, setCapturedBarcode] = useState('');
   const [sessionExpansion, setSessionExpansion] = useState<Record<string, boolean>>({});
   const captureHighlightTimer = useRef(0);
@@ -649,8 +656,18 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
 
   // Later refreshes keep the rows on screen. A loader is only for the first
   // paint, when there is nothing to shift under the user's finger.
+  const refreshPairedScanners = useCallback(() => {
+    listDevices()
+      .then((devices) => setEverPaired(devices.some((row) => row.kind === 'esp32_scanner' && row.revokedAt == null)))
+      .catch(() => setEverPaired(true));
+  }, []);
+  useEffect(() => {
+    if (scannerConnected === false) refreshPairedScanners();
+  }, [scannerConnected, refreshPairedScanners]);
+
   const showInitialLoader = loading && entries.length === 0;
   const offline = useSyncExternalStore(subscribeOfflineBanner, offlineBannerActive, () => false);
+  const showRecovery = scannerConnected === false && !offline;
 
   return (
     <Stack gap={6} webHook="scan-page">
@@ -672,6 +689,8 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
           <CameraScanner
             onScan={noteCameraCapture}
             onOpenChange={setCameraOpen}
+            openRequest={cameraRequest}
+            hideLauncher={showRecovery}
           />
           <Button
             size="xs"
@@ -695,15 +714,28 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
             Scanner connected
           </Text>
         )}
-        {scannerConnected === false && !cameraOpen && !offline && (
-          <Text
-            size="xs"
-            webHook="scan-status scan-status--off"
-          >
-            <span>Scanner disconnected</span>
-            {'. You can scan with this device\'s camera instead.'}
-          </Text>
+        {showRecovery && (
+          <Group gap="xs" wrap="wrap" align="center" webHook="scan-status scan-status--off">
+            <Text size="xs">{everPaired ? 'Scanner disconnected.' : 'No scanner connected.'}</Text>
+            {!cameraOpen && (
+              <Button size="compact-xs" variant="light" onPress={() => setCameraRequest((n) => n + 1)}>
+                Scan with camera
+              </Button>
+            )}
+            <Button size="compact-xs" variant="default" onPress={() => setPairingOpen(true)}>
+              Connect a scanner
+            </Button>
+          </Group>
         )}
+        <PairingDialog
+          opened={pairingOpen}
+          householdName={householdName}
+          pairingContext="scanner"
+          onClose={() => {
+            setPairingOpen(false);
+            refreshPairedScanners();
+          }}
+        />
         <Tabs
           value={modeKnown ? scannerMode : ''}
           onChange={handleViewChange}

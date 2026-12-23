@@ -265,7 +265,7 @@ test.describe('text contrast on each page', () => {
       const measured: { name: string; app: string; os: string; width: number; foreground: string; background: string; ratio: number }[] = []
       if (route.path === '/') {
         const hint = page.getByText('Scans add to stock')
-        const status = page.getByText('Scanner disconnected')
+        const status = page.getByText('Scanner disconnected.')
         await expect(status).toBeVisible()
         measured.push({ name: 'scan-direction-hint', ...mode, width, ...await expectContrast(hint) })
         measured.push({ name: 'scan-status', ...mode, width, ...await expectContrast(status) })
