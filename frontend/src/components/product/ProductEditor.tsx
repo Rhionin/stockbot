@@ -23,21 +23,21 @@ const emptyChoice: ContributeChoice = {
 };
 
 const ProductEditorLoading = () => (
-  <div role="status" aria-label="Loading product">
-    <Stack gap="xs">
-      <Skeleton height={56} />
-      <Skeleton height={56} />
-      <Skeleton height={56} />
-      <Skeleton height={32} />
-    </Stack>
-  </div>
+  <Stack gap="xs" role="status" aria-label="Loading product">
+    <Skeleton height={56} />
+    <Skeleton height={56} />
+    <Skeleton height={56} />
+    <Skeleton height={32} />
+  </Stack>
 );
 
 const LoadFailure = ({ message, onRetry }: { message: string; onRetry: () => void }) => (
   <Stack gap="xs">
-    <Alert color="red" py="xs">
-      {message}
-    </Alert>
+    {message !== '' && (
+      <Alert color="red" py="xs">
+        {message}
+      </Alert>
+    )}
     <Button size="xs" variant="light" onPress={onRetry}>
       Try again
     </Button>

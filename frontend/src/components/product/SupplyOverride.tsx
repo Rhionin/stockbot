@@ -81,7 +81,7 @@ export const SupplyOverride = ({ productId }: SupplyOverrideProps) => {
   if (loadFailed) {
     return (
       <Stack gap="xs">
-        <Alert color="red" py="xs">{error}</Alert>
+        {error !== '' && <Alert color="red" py="xs">{error}</Alert>}
         <Button size="xs" variant="light" onPress={() => {
             setLoaded(false);
             setLoadFailed(false);
@@ -96,9 +96,9 @@ export const SupplyOverride = ({ productId }: SupplyOverrideProps) => {
 
   if (!loaded) {
     return (
-      <div role="status" aria-label="Loading supply">
+      <Stack role="status" aria-label="Loading supply">
         <Skeleton height={48} />
-      </div>
+      </Stack>
     );
   }
 
