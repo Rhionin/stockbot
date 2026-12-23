@@ -4,6 +4,7 @@ import { ActionIcon, Button, Group, Menu, MenuItem, Modal, Stack, Text, TextInpu
 import { createCategory, deleteCategory, getRestock, setHouseholdTarget } from '../../api/client';
 import type { RestockSnapshot, RestockTarget } from '../../restock/types';
 import { restockCopy } from '../../restock/copy';
+import { categoryMeta } from './categoryOrder';
 import { TargetEditor } from './TargetEditor';
 import './restock.css';
 
@@ -74,8 +75,7 @@ export function RestockSettings() {
           <div className="name">
             <b><Link to={`/inventory/categories/${category.id}`}>{category.name}</Link></b>
             <span>
-              {`${category.items} items`}
-              {category.ownTargets > 0 ? ` · ${category.ownTargets} have their own target` : ''}
+              {categoryMeta(category, (count) => `${count} have their own target`)}
             </span>
           </div>
           <div className="value">
