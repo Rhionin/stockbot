@@ -125,6 +125,8 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
   // A newer list wins. A live update that arrives while a list is in flight
   // is folded into that list, so the other rows are not thrown away.
   const inventoryEpoch = useRef(0);
+  const scanEpoch = useRef(0);
+  const scanLive = useRef<ScanListEntry[]>([]);
   const inventoryLive = useRef<InventoryItem[]>([]);
   const [cuedNothing, setCuedNothing] = useState<ReadonlySet<string>>(() => new Set());
   const [findItemOpen, setFindItemOpen] = useState(false);
@@ -196,17 +198,26 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
   // A batch outcome reloads the queue because cards just left. That refresh
   // must keep the line it recorded. Every other reload is a queue change.
   const loadQueue = useCallback(async (keepPartialLine = false) => {
+    const scanRequest = scanEpoch.current + 1;
+    scanEpoch.current = scanRequest;
+    scanLive.current = [];
     try {
       const [pending, flagged, qr] = await Promise.all([
         listScanEntries(userId, 'pending'),
         listScanEntries(userId, 'flagged'),
         listScanEntries(userId, 'qr'),
       ]);
-      setEntries(sortScansNewestFirst([...pending, ...flagged, ...qr]));
-      setSelectedIds((current) => current.filter((id) => pending.some((entry) => entry.id === id)));
+      if (scanEpoch.current !== scanRequest) return;
+      const merged = scanLive.current.reduce(
+        (list, event) => mergeScanEvent(list, event),
+        [...pending, ...flagged, ...qr],
+      );
+      const mergedPending = merged.filter((entry) => entry.status === 'pending');
+      setEntries(sortScansNewestFirst(merged));
+      setSelectedIds((current) => current.filter((id) => mergedPending.some((entry) => entry.id === id)));
       setFailureById((current) => {
         if (current.size === 0) return current;
-        const pendingIds = new Set(pending.map((entry) => entry.id));
+        const pendingIds = new Set(mergedPending.map((entry) => entry.id));
         let changed = false;
         const next = new Map<string, BatchFailureNotice>();
         for (const [id, notice] of current) {
@@ -240,7 +251,9 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
           // Keep the last list. An empty stand-in would mark every stock-out as nothing on hand.
         });
     } catch (requestError) {
-      setError(inlineFailure(requestError, 'Unable to load scan queue.') ?? '');
+      if (scanEpoch.current === scanRequest) {
+        setError(inlineFailure(requestError, 'Unable to load scan queue.') ?? '');
+      }
     } finally {
       setLoading(false);
     }
@@ -343,6 +356,7 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
         releasePinsRef.current(new Set([scanEntry.productId]));
       }
       setPartialLine(null);
+      scanLive.current = [...scanLive.current, scanEntry];
       setEntries((current) => {
         const next = sortScansNewestFirst(mergeScanEvent(current, scanEntry));
         setSelectedIds((selected) => pruneSelection(selected, next));
@@ -385,6 +399,10 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
       if (document.visibilityState === 'hidden') return;
       void loadQueue(true);
     });
+    eventSource.onopen = () => {
+      if (poll !== 0) window.clearInterval(poll);
+      poll = 0;
+    };
     eventSource.onerror = () => {
       if (!stage1AuthActive() || poll !== 0 || document.visibilityState === 'hidden') return;
       poll = window.setInterval(() => {
