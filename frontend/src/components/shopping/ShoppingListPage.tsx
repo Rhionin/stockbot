@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { NoteSaleDialog } from './NoteSaleDialog';
 import { ShoppingLineRow } from './ShoppingLineRow';
 import { SHOPPING_TIP, SHOPPING_TIP_KEY, sentMeta } from './shoppingCopy';
@@ -168,7 +168,12 @@ export const ShoppingListPage = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally omits searchParams after first pass
   }, [connectNoticeCtx]);
 
-  const refresh = useCallback(async () => {
+  const refreshGeneration = useRef(0);
+  const hasLoaded = useRef(false);
+
+  // Newer request wins: a slower, older response is dropped. Returns whether this response was applied.
+  const refresh = useCallback(async (): Promise<boolean> => {
+    const generation = ++refreshGeneration.current;
     const providerList = await listProviders();
     const providerRows = providerListEntries(providerList);
     const target = providerRows.find((row) => row.credentialsConfigured) ?? providerRows[0];
@@ -184,6 +189,7 @@ export const ShoppingListPage = () => {
         .then((stores) => ({ ok: true as const, stores }))
         .catch(() => ({ ok: false as const })),
     ]);
+    if (generation !== refreshGeneration.current) return false;
     // A failed stores read is not a member. Keep the last canConnect (the pre-load default is true).
     if (storesResult.ok) {
       setStoreCanConnect(storesResult.stores.canConnect);
@@ -197,6 +203,7 @@ export const ShoppingListPage = () => {
     void listGroups()
       .then((data) => setGroups(Array.isArray(data) ? data : []))
       .catch(() => setGroups([]));
+    return true;
   }, []);
 
   useEffect(() => {
@@ -211,13 +218,15 @@ export const ShoppingListPage = () => {
   }, []);
 
   const loadShoppingList = useCallback(async () => {
-    setLoading(true);
+    if (!hasLoaded.current) setLoading(true);
     setError('');
     try {
-      await refresh();
+      if (await refresh()) {
+        hasLoaded.current = true;
+        setLoading(false);
+      }
     } catch (requestError) {
       setError(requestErrorMessage(requestError, 'Unable to load the shopping list.'));
-    } finally {
       setLoading(false);
     }
   }, [refresh]);
