@@ -119,6 +119,24 @@ describe('LedgerPage', () => {
     expect(screen.getByText('Oats')).toBeInTheDocument();
   });
 
+  it('never shows stock-ins under Used or the previous rows under a new search, and sends no request for either change',async () => {
+    renderLedger();
+    await screen.findByText('Chickpeas');
+    const reads = () => backend.requests.filter((r) => r.method === 'GET' && r.path.startsWith('/api/history')).length;
+    const before = reads();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Used' }));
+    expect(screen.getByRole('button', { name: 'Used' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByText('Milk')).not.toBeInTheDocument();
+    expect(screen.queryByText('Oats')).not.toBeInTheDocument();
+    expect(screen.getByText('Chickpeas')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Search products or groups'), { target: { value: 'milk' } });
+    expect(screen.queryByText('Chickpeas')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Search products or groups')).toHaveValue('milk');
+    expect(reads()).toBe(before);
+  });
+
   it('changes a quantity and undoes a move with the same actions as one product', async () => {
     backend.on('PATCH', '/api/moves/move-peas', {}).on('DELETE', '/api/moves/move-milk', {});
     renderLedger();
