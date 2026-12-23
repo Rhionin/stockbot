@@ -48,6 +48,11 @@ for (const vp of viewports) {
         const name = (await row.getByText(shownNames[i], { exact: true }).boundingBox())!
         const meta = (await row.getByText(/^\d+ items?\b/).boundingBox())!
         expect(meta.y).toBeGreaterThanOrEqual(name.y + name.height - 1)
+        const value = (await row.getByText(/^(3 months|Not restocked)$/).boundingBox())!
+        const rowBox = (await row.boundingBox())!
+        expect(value.x).toBeGreaterThanOrEqual(Math.max(name.x + name.width, meta.x + meta.width) - 1)
+        expect(value.x + value.width).toBeGreaterThan(rowBox.x + rowBox.width * 0.6)
+        expect(name.x).toBeLessThan(rowBox.x + rowBox.width * 0.2)
       }
       await expect(rows.first()).toContainText('12 items · 2 set their own target')
       const sideways = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)
