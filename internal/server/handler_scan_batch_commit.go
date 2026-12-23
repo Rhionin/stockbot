@@ -65,167 +65,182 @@ func (h *ScanBatchCommitHandler) Handle(req Request[api.BatchCommitRequest, stru
 	response := api.BatchCommitResponse{
 		UpdatedCount: len(req.Body.ScanEntryIDs),
 	}
-	if applyFields && !req.Body.Commit {
-		err := h.Queue.BatchUpdateScanEntries(
-			req.Context,
-			scope,
-			req.Body.ScanEntryIDs,
-			req.Body.Direction,
-			req.Body.UnitCount,
-			req.Body.ExpiresAt,
-		)
-		if err != nil {
-			if failure, ok := batchStorageFailure(req, err); ok {
-				return failure, nil
-			}
-			return api.BatchCommitResponse{}, commitClientError(err)
-		}
-		failures := &batchItemFailures{req: req}
-		for _, id := range req.Body.ScanEntryIDs {
-			if failures.skip(id) {
-				continue
-			}
-			entry, err := h.Queue.GetScanEntry(req.Context, scope, id)
-			if err != nil {
-				failures.fail(id, err)
-				continue
-			}
-			if entry == nil {
-				failures.fail(id, scan.ErrScanNotFound)
-			}
-		}
-		response.FailedIDs = failures.ids
-		response.FailedReasons = failures.reasons
-		response.FailedCodes = failures.codes
-		return response, nil
+	switch {
+	case req.Body.Commit:
+		h.commitEach(req, scope, applyFields, &response)
+	case applyFields:
+		return h.updateOnly(req, scope, response)
 	}
-
-	// If commit flag is set, commit each entry
-	if req.Body.Commit {
-		committedIDs := []string{}
-		var stockOutCounts map[string]api.StockOutCount
-		failures := &batchItemFailures{req: req}
-
-		for _, id := range req.Body.ScanEntryIDs {
-			if failures.skip(id) {
-				continue
-			}
-			entry, err := h.Queue.GetScanEntry(req.Context, scope, id)
-			if err != nil {
-				failures.fail(id, err)
-				continue
-			}
-			if entry == nil {
-				failures.fail(id, scan.ErrScanNotFound)
-				continue
-			}
-			if entry.Status == scan.Committed {
-				committedIDs = append(committedIDs, id)
-				if entry.Direction != nil && *entry.Direction == scan.StockOut &&
-					entry.RemovedCount != nil && entry.RequestedCount != nil {
-					if stockOutCounts == nil {
-						stockOutCounts = map[string]api.StockOutCount{}
-					}
-					stockOutCounts[id] = api.StockOutCount{
-						RemovedCount:   *entry.RemovedCount,
-						RequestedCount: *entry.RequestedCount,
-					}
-				}
-				continue
-			}
-			if entry.Status != scan.Pending {
-				failures.fail(id, scan.ErrNotPending)
-				continue
-			}
-			if applyFields {
-				err := h.Queue.BatchUpdateScanEntries(
-					req.Context,
-					scope,
-					[]string{id},
-					req.Body.Direction,
-					req.Body.UnitCount,
-					req.Body.ExpiresAt,
-				)
-				if err != nil {
-					failures.fail(id, err)
-					continue
-				}
-				entry, err = h.Queue.GetScanEntry(req.Context, scope, id)
-				if err != nil {
-					failures.fail(id, err)
-					continue
-				}
-				if entry == nil {
-					failures.fail(id, scan.ErrScanNotFound)
-					continue
-				}
-			}
-			if entry.Direction == nil {
-				failures.fail(id, scan.ErrDirectionUnset)
-				continue
-			}
-			if entry.ProductID == nil || *entry.ProductID == "" {
-				failures.fail(id, scan.ErrProductUnresolved)
-				continue
-			}
-			passCommitCheck()
-
-			var removed int
-			var commitErr error
-			if *entry.Direction == scan.StockIn {
-				commitErr = h.Queue.CommitStockIn(req.Context, scope, entry)
-			} else {
-				removed, commitErr = h.Queue.CommitStockOut(req.Context, scope, entry, nil)
-			}
-
-			if commitErr != nil {
-				failures.fail(id, commitErr)
-				continue
-			}
-			committedIDs = append(committedIDs, id)
-			if *entry.Direction != scan.StockOut {
-				continue
-			}
-			if stockOutCounts == nil {
-				stockOutCounts = map[string]api.StockOutCount{}
-			}
-			stockOutCounts[id] = api.StockOutCount{
-				RemovedCount:   removed,
-				RequestedCount: entry.UnitCount,
-			}
-		}
-
-		response.CommittedIDs = committedIDs
-		response.FailedIDs = failures.ids
-		response.FailedReasons = failures.reasons
-		response.FailedCodes = failures.codes
-		response.StockOutCounts = stockOutCounts
-		if h.AfterCommit != nil && len(committedIDs) > 0 {
-			var productIDs []string
-			stockOut := false
-			units := 0
-			for _, id := range committedIDs {
-				entry, err := h.Queue.GetScanEntry(req.Context, scope, id)
-				if err != nil || entry == nil {
-					continue
-				}
-				if entry.ProductID != nil && *entry.ProductID != "" {
-					productIDs = append(productIDs, *entry.ProductID)
-				}
-				if entry.Direction != nil && *entry.Direction == scan.StockOut {
-					stockOut = true
-					if entry.RemovedCount != nil {
-						units += *entry.RemovedCount
-					}
-				}
-			}
-			if len(productIDs) > 0 {
-				h.AfterCommit(req.Context, scope, stockOut, units, productIDs)
-			}
-		}
-	}
-
 	return response, nil
+}
+
+// updateOnly applies the requested fields to every id in one transaction and
+// reports ids that do not exist.
+func (h *ScanBatchCommitHandler) updateOnly(req Request[api.BatchCommitRequest, struct{}], scope tenant.Scope, response api.BatchCommitResponse) (api.BatchCommitResponse, error) {
+	err := h.Queue.BatchUpdateScanEntries(
+		req.Context,
+		scope,
+		req.Body.ScanEntryIDs,
+		req.Body.Direction,
+		req.Body.UnitCount,
+		req.Body.ExpiresAt,
+	)
+	if err != nil {
+		if failure, ok := batchStorageFailure(req, err); ok {
+			return failure, nil
+		}
+		return api.BatchCommitResponse{}, commitClientError(err)
+	}
+	failures := &batchItemFailures{req: req}
+	for _, id := range req.Body.ScanEntryIDs {
+		if failures.skip(id) {
+			continue
+		}
+		entry, err := h.Queue.GetScanEntry(req.Context, scope, id)
+		if err != nil {
+			failures.fail(id, err)
+			continue
+		}
+		if entry == nil {
+			failures.fail(id, scan.ErrScanNotFound)
+		}
+	}
+	response.FailedIDs = failures.ids
+	response.FailedReasons = failures.reasons
+	response.FailedCodes = failures.codes
+	return response, nil
+}
+
+// commitEach commits every pending entry in order, applying the requested
+// fields to each first, and fills the result lists on response.
+func (h *ScanBatchCommitHandler) commitEach(req Request[api.BatchCommitRequest, struct{}], scope tenant.Scope, applyFields bool, response *api.BatchCommitResponse) {
+	committedIDs := []string{}
+	var stockOutCounts map[string]api.StockOutCount
+	failures := &batchItemFailures{req: req}
+
+	for _, id := range req.Body.ScanEntryIDs {
+		if failures.skip(id) {
+			continue
+		}
+		entry, err := h.Queue.GetScanEntry(req.Context, scope, id)
+		if err != nil {
+			failures.fail(id, err)
+			continue
+		}
+		if entry == nil {
+			failures.fail(id, scan.ErrScanNotFound)
+			continue
+		}
+		if entry.Status == scan.Committed {
+			committedIDs = append(committedIDs, id)
+			if entry.Direction != nil && *entry.Direction == scan.StockOut &&
+				entry.RemovedCount != nil && entry.RequestedCount != nil {
+				if stockOutCounts == nil {
+					stockOutCounts = map[string]api.StockOutCount{}
+				}
+				stockOutCounts[id] = api.StockOutCount{
+					RemovedCount:   *entry.RemovedCount,
+					RequestedCount: *entry.RequestedCount,
+				}
+			}
+			continue
+		}
+		if entry.Status != scan.Pending {
+			failures.fail(id, scan.ErrNotPending)
+			continue
+		}
+		if applyFields {
+			err := h.Queue.BatchUpdateScanEntries(
+				req.Context,
+				scope,
+				[]string{id},
+				req.Body.Direction,
+				req.Body.UnitCount,
+				req.Body.ExpiresAt,
+			)
+			if err != nil {
+				failures.fail(id, err)
+				continue
+			}
+			entry, err = h.Queue.GetScanEntry(req.Context, scope, id)
+			if err != nil {
+				failures.fail(id, err)
+				continue
+			}
+			if entry == nil {
+				failures.fail(id, scan.ErrScanNotFound)
+				continue
+			}
+		}
+		if entry.Direction == nil {
+			failures.fail(id, scan.ErrDirectionUnset)
+			continue
+		}
+		if entry.ProductID == nil || *entry.ProductID == "" {
+			failures.fail(id, scan.ErrProductUnresolved)
+			continue
+		}
+		passCommitCheck()
+
+		var removed int
+		var commitErr error
+		if *entry.Direction == scan.StockIn {
+			commitErr = h.Queue.CommitStockIn(req.Context, scope, entry)
+		} else {
+			removed, commitErr = h.Queue.CommitStockOut(req.Context, scope, entry, nil)
+		}
+
+		if commitErr != nil {
+			failures.fail(id, commitErr)
+			continue
+		}
+		committedIDs = append(committedIDs, id)
+		if *entry.Direction != scan.StockOut {
+			continue
+		}
+		if stockOutCounts == nil {
+			stockOutCounts = map[string]api.StockOutCount{}
+		}
+		stockOutCounts[id] = api.StockOutCount{
+			RemovedCount:   removed,
+			RequestedCount: entry.UnitCount,
+		}
+	}
+
+	response.CommittedIDs = committedIDs
+	response.FailedIDs = failures.ids
+	response.FailedReasons = failures.reasons
+	response.FailedCodes = failures.codes
+	response.StockOutCounts = stockOutCounts
+	h.notifyAfterCommit(req, scope, committedIDs)
+}
+
+// notifyAfterCommit tells the AfterCommit hook which products changed.
+func (h *ScanBatchCommitHandler) notifyAfterCommit(req Request[api.BatchCommitRequest, struct{}], scope tenant.Scope, committedIDs []string) {
+	if h.AfterCommit == nil || len(committedIDs) == 0 {
+		return
+	}
+	var productIDs []string
+	stockOut := false
+	units := 0
+	for _, id := range committedIDs {
+		entry, err := h.Queue.GetScanEntry(req.Context, scope, id)
+		if err != nil || entry == nil {
+			continue
+		}
+		if entry.ProductID != nil && *entry.ProductID != "" {
+			productIDs = append(productIDs, *entry.ProductID)
+		}
+		if entry.Direction != nil && *entry.Direction == scan.StockOut {
+			stockOut = true
+			if entry.RemovedCount != nil {
+				units += *entry.RemovedCount
+			}
+		}
+	}
+	if len(productIDs) > 0 {
+		h.AfterCommit(req.Context, scope, stockOut, units, productIDs)
+	}
 }
 
 // batchItemFailures records one result per id and stops after the first
