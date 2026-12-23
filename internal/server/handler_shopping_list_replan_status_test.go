@@ -637,7 +637,7 @@ func TestReplanExportListStale(t *testing.T) {
 	t.Run("stale", func(t *testing.T) {
 		db := setupTestDB(t)
 		coalescer := shopping.NewListCoalescer(db, db, emptyReplanPlan(db), shopping.NewStore(db))
-		coalescer.DrainGate = func() { time.Sleep(3 * time.Second) }
+		entered := holdDrainGate(t, coalescer)
 		coalescer.SetDebounce(time.Millisecond)
 		handler, env := setupOnDB(t, db, nil, WithListCoalescer(coalescer))
 		script := carttest.NewScript().WithAddOutcomes(carttest.AddOutcome{
@@ -663,7 +663,7 @@ func TestReplanExportListStale(t *testing.T) {
 		}
 		beforeCalls := len(recorder.Calls())
 		_ = coalescer.Enqueue(context.Background(), scope, shopping.CauseListUpdated, nil, shopping.BurstMeta{})
-		time.Sleep(5 * time.Millisecond)
+		<-entered
 		wantBody := fmt.Sprintf(`{"error":%q,"code":"list_stale"}`, shopping.ListStaleSentence)
 		body := exchangeJSON(t, handler, http.MethodPost, "/api/shopping-list/export",
 			`{"provider":"`+string(provider.ID())+`"}`, http.StatusConflict)
