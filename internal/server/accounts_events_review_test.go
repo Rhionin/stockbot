@@ -425,3 +425,40 @@ func sseData(t *testing.T, body, needle string) string {
 	t.Fatalf("missing frame %s in %q", needle, body)
 	return ""
 }
+
+func TestSessionDeleteRefusesAnotherUsersSession(t *testing.T) {
+	handler, _, db := reviewStack(t)
+	hash, err := auth.HashPassword(context.Background(), "correct horse")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`
+		INSERT INTO users (id, name, email_norm, pw_hash, idp, operator, created_at)
+		VALUES ('user-birch', 'Member Birch', 'birch@example.test', ?, 'local', 0, '2026-04-04T00:00:00Z')`, hash); err != nil {
+		t.Fatal(err)
+	}
+	tokenA := reviewLogin(t, handler, "alpha@example.test", "correct horse")
+	tokenA2 := reviewLogin(t, handler, "alpha@example.test", "correct horse")
+	tokenB := reviewLogin(t, handler, "birch@example.test", "correct horse")
+
+	refused := reviewCall(t, handler, http.MethodDelete, "/api/sessions/"+auth.HashOpaque(tokenB), tokenA, nil)
+	if refused.Code != http.StatusNotFound {
+		t.Fatalf("deleting another user's session %d %s", refused.Code, refused.Body.String())
+	}
+	if rec := reviewCall(t, handler, http.MethodGet, "/api/auth/session", tokenB, nil); rec.Code != http.StatusOK ||
+		!strings.Contains(rec.Body.String(), "birch@example.test") {
+		t.Fatalf("B's session no longer works %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := reviewCall(t, handler, http.MethodDelete, "/api/sessions/"+auth.HashOpaque(tokenB), tokenB, nil); rec.Code != http.StatusNoContent {
+		t.Fatalf("B could not revoke their own session after the refused attempt %d %s", rec.Code, rec.Body.String())
+	}
+
+	own := reviewCall(t, handler, http.MethodDelete, "/api/sessions/"+auth.HashOpaque(tokenA2), tokenA, nil)
+	if own.Code != http.StatusNoContent {
+		t.Fatalf("revoking own other session %d %s", own.Code, own.Body.String())
+	}
+	if rec := reviewCall(t, handler, http.MethodGet, "/api/auth/session", tokenA, nil); rec.Code != http.StatusOK ||
+		!strings.Contains(rec.Body.String(), "alpha@example.test") {
+		t.Fatalf("A's remaining session stopped working %d %s", rec.Code, rec.Body.String())
+	}
+}

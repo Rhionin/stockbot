@@ -244,6 +244,7 @@ func testReplanTripFaultRollback(t *testing.T, putAway bool) {
 			rec := httptest.NewRecorder()
 			handler.ServeHTTP(rec, req)
 		}()
+		// WHY: no hook reports that a request is blocked on the held write; the pause lets both reads reach the lock before release.
 		time.Sleep(50 * time.Millisecond)
 		release()
 		<-listDone

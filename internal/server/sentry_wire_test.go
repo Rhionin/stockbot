@@ -105,6 +105,7 @@ func TestSentryWireScrubsHouseholdText(t *testing.T) {
 		"unmatched405": do("DELETE", "/api/ok", ""),
 	}
 	sentryproxy.Flush()
+	// WHY: the Sentry transport sends over a real HTTP socket to the sink and exposes no delivery signal beyond Flush.
 	time.Sleep(300 * time.Millisecond)
 	sentryproxy.Flush()
 
