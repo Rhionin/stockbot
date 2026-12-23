@@ -335,6 +335,48 @@ describe('HistoryPage', () => {
     expect(previewRequests()).toEqual([]);
   });
 
+  it('retries a failed load with Try again, and keeps the message after a second failure', async () => {
+    seedItem(jsonReply({ error: 'Unable to load history.' }, 500));
+    renderHistory();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Unable to load history.');
+    const reads = () => backend.requests.filter((r) => r.method === 'GET' && r.path === ITEM_HISTORY).length;
+    const before = reads();
+    seedItem(jsonReply({ error: 'Unable to load history.' }, 500));
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(reads()).toBe(before + 1));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Unable to load history.');
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+
+    seedItem(view);
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('heading', { name: 'Black Beans' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+  });
+
+  it('offers Go to Inventory on an empty product history and Go to the group on a group', async () => {
+    seedItem({ ...view, moves: [] });
+    backend.on('GET', '/api/groups/group-1/history', { ...view, kind: 'group', moves: [] });
+    const first = renderHistory();
+    expect(await screen.findByText(/No stock moves yet/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Go to Inventory' })).toHaveAttribute('href', '/inventory');
+    first.unmount();
+    renderHistory('/groups/group-1/history');
+    expect(await screen.findByText(/No stock moves yet/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Go to the group' })).toHaveAttribute('href', '/groups/group-1');
+  });
+
+  it('clears a filter that matches nothing with Show all moves', async () => {
+    seedItem({ ...view, moves: view.moves.filter((move) => move.direction === 'out') });
+    renderHistory('/groups/group-1/history');
+    backend.on('GET', '/api/groups/group-1/history', { ...view, kind: 'group', moves: view.moves.filter((move) => move.direction === 'out') });
+    fireEvent.click(await screen.findByRole('button', { name: 'Stocked in' }));
+    expect(await screen.findByText('No stocked-in moves in this list.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Show all moves' }));
+    expect(screen.queryByText('No stocked-in moves in this list.')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Recent' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('does not preview while the dialog is closed or for a normal move', async () => {
     renderHistory();
     await screen.findByText('Used 1');
