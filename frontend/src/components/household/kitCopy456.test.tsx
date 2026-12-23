@@ -199,7 +199,7 @@ describe('issue #456 kit copy (table B)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
     const dialog = await screen.findByRole('dialog', { name: 'Disconnect scanner' });
     expect(within(dialog).getByText("Disconnect Pantry pistol? 2 scans it hasn't sent yet will be lost.")).toBeVisible();
-    expect(dialog.textContent?.match(/\b[Hh]ub\b/)).toBeNull();
+    expect(dialog.textContent.match(/\b[Hh]ub\b/)).toBeNull();
     assertNoOperatorInVisibleCopy();
   });
 

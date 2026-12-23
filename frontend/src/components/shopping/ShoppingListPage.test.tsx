@@ -648,7 +648,7 @@ describe('ShoppingListPage', () => {
     expect(screen.queryByRole('button', { name: 'Send to your store' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Send to /i })).not.toBeInTheDocument();
     expect(
-      filterSpy.mock.calls.some((args) => args[0]?.some((row) => providerList.isKrogerProviderDisabled(row))),
+      filterSpy.mock.calls.some((args) => args[0].some((row) => providerList.isKrogerProviderDisabled(row))),
     ).toBe(true);
     filterSpy.mockRestore();
   });
