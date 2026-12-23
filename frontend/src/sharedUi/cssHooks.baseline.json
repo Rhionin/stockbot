@@ -1,6 +1,5 @@
 {
   "classOnly": [
-    "restock-row",
     "scan-session-select",
     "shelf-select"
   ],

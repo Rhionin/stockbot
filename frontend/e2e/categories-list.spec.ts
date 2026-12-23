@@ -1,6 +1,5 @@
-import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
-import { violationText } from './helpers'
+import { axeScan, violationText } from './helpers'
 
 const viewports = [
   { name: 'phone', width: 390, height: 844 },
@@ -21,6 +20,8 @@ async function mockCategories(page: Page) {
     await route.fulfill({ response, json: body })
   })
 }
+
+const shownNames = ['Pantry staples with a deliberately long category name that must wrap', 'Dairy']
 
 async function setScheme(page: Page, scheme: 'light' | 'dark') {
   await page.evaluate((value) => {
@@ -44,8 +45,8 @@ for (const vp of viewports) {
         const row = rows.nth(i)
         const height = (await row.boundingBox())!.height
         expect(height).toBeGreaterThanOrEqual(44)
-        const name = (await row.locator('.category-row-name').boundingBox())!
-        const meta = (await row.locator('.category-row-main .category-row-sub').boundingBox())!
+        const name = (await row.getByText(shownNames[i], { exact: true }).boundingBox())!
+        const meta = (await row.getByText(/^\d+ items?\b/).boundingBox())!
         expect(meta.y).toBeGreaterThanOrEqual(name.y + name.height - 1)
       }
       await expect(rows.first()).toContainText('12 items · 2 set their own target')
@@ -76,7 +77,7 @@ for (const vp of viewports) {
         await page.goto('/inventory?filter=categories')
         await setScheme(page, scheme)
         await page.getByRole('button', { name: 'Show 2 empty categories' }).click()
-        const results = await new AxeBuilder({ page }).include('.category-list').analyze()
+        const results = await axeScan(page).include('.category-list').analyze()
         expect(results.violations, violationText(results.violations)).toEqual([])
       })
     }

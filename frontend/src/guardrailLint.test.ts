@@ -3,11 +3,7 @@ import tseslint from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
 
 type PolicyBlock = { files?: string[]; ignores?: string[]; rules?: Record<string, unknown> };
-type Policy = {
-  e2eRestrictedSyntax: unknown[];
-  noRestrictedSyntaxRule: ['error', ...unknown[]];
-  typedLint: PolicyBlock[];
-};
+type Policy = { typedLint: PolicyBlock[] };
 
 async function policy(): Promise<Policy> {
   const path = '../eslint.typed.js';
@@ -23,8 +19,9 @@ function lint(source: string, rules: Record<string, unknown>) {
 }
 
 async function e2eRules() {
-  const { e2eRestrictedSyntax, noRestrictedSyntaxRule } = await policy();
-  return { 'no-restricted-syntax': ['error', ...noRestrictedSyntaxRule.slice(1), ...e2eRestrictedSyntax] };
+  const block = (await policy()).typedLint.find((b) => b.files?.includes('**/e2e/**/*.{ts,tsx}') && b.rules?.['no-restricted-syntax']);
+  if (!block?.rules) throw new Error('the e2e spec block is missing from typedLint');
+  return { 'no-restricted-syntax': block.rules['no-restricted-syntax'] };
 }
 
 describe('e2e spec lint bans', () => {
