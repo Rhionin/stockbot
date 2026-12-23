@@ -21,18 +21,55 @@ import { RouterNavigation } from './sharedUi/RouterNavigation';
 import { reportRoute } from './telemetry/client';
 import './App.css';
 
-const DevicesPage = lazy(() => import('./components/household/DevicesPage').then((m) => ({ default: m.DevicesPage })));
-const HouseholdPage = lazy(() => import('./components/household/HouseholdPage').then((m) => ({ default: m.HouseholdPage })));
-const HouseholdsPage = lazy(() => import('./components/household/HouseholdsPage').then((m) => ({ default: m.HouseholdsPage })));
-const InventoryPage = lazy(() => import('./components/inventory/InventoryPage').then((m) => ({ default: m.InventoryPage })));
-const ShoppingListPage = lazy(() => import('./components/shopping/ShoppingListPage').then((m) => ({ default: m.ShoppingListPage })));
-const DiagnosticsPage = lazy(() => import('./components/diagnostics/DiagnosticsPage').then((m) => ({ default: m.DiagnosticsPage })));
-const SettingsPage = lazy(() => import('./components/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })));
-const CategoryPage = lazy(() => import('./components/restock/CategoryPage').then((m) => ({ default: m.CategoryPage })));
-const SuggestionsPage = lazy(() => import('./components/restock/SuggestionsPage').then((m) => ({ default: m.SuggestionsPage })));
-const GroupDetailPage = lazy(() => import('./components/groups/GroupDetailPage').then((m) => ({ default: m.GroupDetailPage })));
-const HistoryPage = lazy(() => import('./components/history/HistoryPage').then((m) => ({ default: m.HistoryPage })));
-const LedgerPage = lazy(() => import('./components/history/LedgerPage').then((m) => ({ default: m.LedgerPage })));
+const loadDevicesPage = () => import('./components/household/DevicesPage');
+const loadHouseholdPage = () => import('./components/household/HouseholdPage');
+const loadHouseholdsPage = () => import('./components/household/HouseholdsPage');
+const loadInventoryPage = () => import('./components/inventory/InventoryPage');
+const loadShoppingListPage = () => import('./components/shopping/ShoppingListPage');
+const loadDiagnosticsPage = () => import('./components/diagnostics/DiagnosticsPage');
+const loadSettingsPage = () => import('./components/settings/SettingsPage');
+const loadCategoryPage = () => import('./components/restock/CategoryPage');
+const loadSuggestionsPage = () => import('./components/restock/SuggestionsPage');
+const loadGroupDetailPage = () => import('./components/groups/GroupDetailPage');
+const loadHistoryPage = () => import('./components/history/HistoryPage');
+const loadLedgerPage = () => import('./components/history/LedgerPage');
+const routeLoaders = [
+  loadDevicesPage,
+  loadHouseholdPage,
+  loadHouseholdsPage,
+  loadInventoryPage,
+  loadShoppingListPage,
+  loadDiagnosticsPage,
+  loadSettingsPage,
+  loadCategoryPage,
+  loadSuggestionsPage,
+  loadGroupDetailPage,
+  loadHistoryPage,
+  loadLedgerPage,
+];
+
+// Fetch the route chunks right after the landing page paints so navigating
+// still works if the connection drops afterwards.
+function usePrefetchRoutes() {
+  useEffect(() => {
+    void Promise.allSettled(routeLoaders.map((load) => load())).then(() => {
+      document.documentElement.dataset['routesPrefetched'] = 'true';
+    });
+  }, []);
+}
+
+const DevicesPage = lazy(() => loadDevicesPage().then((m) => ({ default: m.DevicesPage })));
+const HouseholdPage = lazy(() => loadHouseholdPage().then((m) => ({ default: m.HouseholdPage })));
+const HouseholdsPage = lazy(() => loadHouseholdsPage().then((m) => ({ default: m.HouseholdsPage })));
+const InventoryPage = lazy(() => loadInventoryPage().then((m) => ({ default: m.InventoryPage })));
+const ShoppingListPage = lazy(() => loadShoppingListPage().then((m) => ({ default: m.ShoppingListPage })));
+const DiagnosticsPage = lazy(() => loadDiagnosticsPage().then((m) => ({ default: m.DiagnosticsPage })));
+const SettingsPage = lazy(() => loadSettingsPage().then((m) => ({ default: m.SettingsPage })));
+const CategoryPage = lazy(() => loadCategoryPage().then((m) => ({ default: m.CategoryPage })));
+const SuggestionsPage = lazy(() => loadSuggestionsPage().then((m) => ({ default: m.SuggestionsPage })));
+const GroupDetailPage = lazy(() => loadGroupDetailPage().then((m) => ({ default: m.GroupDetailPage })));
+const HistoryPage = lazy(() => loadHistoryPage().then((m) => ({ default: m.HistoryPage })));
+const LedgerPage = lazy(() => loadLedgerPage().then((m) => ({ default: m.LedgerPage })));
 
 function RouteTelemetry() {
   const { pathname } = useLocation();
@@ -69,6 +106,7 @@ function InventoryNavLink() {
 function SignedInApp() {
   const { pathname } = useLocation();
   const { auth } = useHouseholdSession();
+  usePrefetchRoutes();
   const hasNoHousehold = auth?.kind === 'account' && auth.households.length === 0;
   const [credentialsRevision, setCredentialsRevision] = useState(0);
   const notifyCredentialsChanged = useCallback(() => {
