@@ -654,8 +654,6 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
     );
   };
 
-  // Later refreshes keep the rows on screen. A loader is only for the first
-  // paint, when there is nothing to shift under the user's finger.
   const refreshPairedScanners = useCallback(() => {
     listDevices()
       .then((devices) => setEverPaired(devices.some((row) => row.kind === 'esp32_scanner' && row.revokedAt == null)))
@@ -665,6 +663,8 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
     if (scannerConnected === false) refreshPairedScanners();
   }, [scannerConnected, refreshPairedScanners]);
 
+  // Later refreshes keep the rows on screen. A loader is only for the first
+  // paint, when there is nothing to shift under the user's finger.
   const showInitialLoader = loading && entries.length === 0;
   const offline = useSyncExternalStore(subscribeOfflineBanner, offlineBannerActive, () => false);
   const showRecovery = scannerConnected === false && !offline;
