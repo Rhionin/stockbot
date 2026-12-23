@@ -142,6 +142,7 @@ export interface Product {
   netAmount?: number;
   netUnit?: 'oz' | 'fl oz';
   packCount?: number;
+  barcodes?: string[];
 }
 
 /** Go: api.ShoppingListPlanBasis */
@@ -737,6 +738,7 @@ export interface ProductWriteResult {
   netAmount?: number;
   netUnit?: 'oz' | 'fl oz';
   packCount?: number;
+  barcodes?: string[];
   itemId?: string;
   contribution?: ContributionReceipt;
 }

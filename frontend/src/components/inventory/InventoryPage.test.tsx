@@ -136,6 +136,20 @@ describe('InventoryPage', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/inventory', expect.any(Object));
   });
 
+  it('explains an empty search and clears it from the message', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse([
+      inventoryItem('bread', 'Sourdough', 'Bakery', false),
+    ]))));
+    render(<MemoryRouter><InventoryPage /></MemoryRouter>);
+    await screen.findByText('Sourdough');
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search products or groups' }), { target: { value: 'zzz' } });
+    expect(screen.getByText('No products or groups match.')).toBeInTheDocument();
+    expect(screen.getByText('Search looks at names, categories, and barcodes.')).toBeInTheDocument();
+    const clears = screen.getAllByRole('button', { name: 'Clear search' });
+    fireEvent.click(clears[clears.length - 1]!);
+    expect(screen.getByText('Sourdough')).toBeInTheDocument();
+  });
+
   it('restores the full list with one click on Clear search', async () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse([
       inventoryItem('bread', 'Sourdough', 'Bakery', false),

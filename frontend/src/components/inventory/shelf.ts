@@ -39,6 +39,8 @@ export interface ShelfItemRow {
   kind: 'item';
   id: string;
   item: InventoryItem;
+  /** Barcodes from the catalog, so search can match what is printed on the package. */
+  barcodes: string[];
   /** Package size and unit ("15 oz can"); the inventory read has no size, so it comes from the catalog. */
   qualifier: string;
 }
@@ -130,7 +132,7 @@ export function buildShelf(input: ShelfInput): ShelfRow[] {
   for (const item of input.items) {
     if (grouped.has(item.item.productId)) continue;
     const product = mergedProduct(item.item.product, input.catalog.find((row) => row.id === item.item.productId)) ?? item.item.product;
-    rows.push({ kind: 'item', id: item.item.id, item, qualifier: packageQualifier(product) });
+    rows.push({ kind: 'item', id: item.item.id, item, barcodes: catalogBarcodes(input.catalog, item.item.productId), qualifier: packageQualifier(product) });
   }
   rows.sort((a, b) => rowName(a).localeCompare(rowName(b)));
   return rows;
@@ -148,11 +150,21 @@ export function filterShelf(rows: ShelfRow[], query: string, filter: ShelfFilter
     if (q === '') return true;
     if (row.kind === 'group') {
       if (row.group.name.toLowerCase().includes(q)) return true;
-      return row.members.some((member) => member.name.toLowerCase().includes(q));
+      return row.members.some((member) => member.name.toLowerCase().includes(q) || matchesBarcode(member.barcodes, q));
     }
     const product = row.item.item.product;
-    return product.name.toLowerCase().includes(q) || product.category.toLowerCase().includes(q);
+    return product.name.toLowerCase().includes(q) || product.category.toLowerCase().includes(q) || matchesBarcode(row.barcodes, q);
   });
+}
+
+function catalogBarcodes(catalog: Product[], productId: string): string[] {
+  return catalog.find((row) => row.id === productId)?.barcodes ?? [];
+}
+
+// A barcode matches by full number or by its trailing digits (at least six), as read off the package.
+function matchesBarcode(barcodes: string[] | undefined, q: string): boolean {
+  if (!/^\d{6,}$/.test(q)) return false;
+  return (barcodes ?? []).some((code) => code.endsWith(q));
 }
 
 export interface SuggestedGroup {
