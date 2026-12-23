@@ -3,12 +3,15 @@ import { Badge, Burger, Indicator, Menu, MenuDivider, MenuItem, MenuLabel } from
 import { useNavigate } from 'react-router-dom';
 import { listSuggestions } from '../../api/client';
 import { useHouseholdSession } from '../auth/householdSession';
+import { useLiveHint } from '../household/liveHints';
 import { BuildStamp } from '../build/BuildStamp';
 import { inlineFailure } from '@stockbot/shared/contract';
 
 export interface AppMenuProps {
   onCredentialsChanged: () => void;
 }
+
+const LIVE_TYPES = ['stock'] as const;
 
 const suggestionReviewLabel = (count: number) =>
   `Review ${count} group ${count === 1 ? 'suggestion' : 'suggestions'}`;
@@ -25,12 +28,8 @@ export const AppMenu = ({ onCredentialsChanged }: AppMenuProps) => {
   const reload = useCallback(async () => {
     try {
       setLoadError('');
-      try {
-        const cards = await listSuggestions();
-        setSuggestionCount(cards.length);
-      } catch {
-        setSuggestionCount(0);
-      }
+      const cards = await listSuggestions();
+      setSuggestionCount(cards.length);
     } catch (requestError) {
       setLoadError(inlineFailure(requestError, 'Unable to load store settings.') ?? '');
     } finally {
@@ -41,6 +40,13 @@ export const AppMenu = ({ onCredentialsChanged }: AppMenuProps) => {
   useEffect(() => {
     void Promise.resolve().then(reload);
   }, [reload]);
+
+  useEffect(() => {
+    const refresh = () => { void reload(); };
+    window.addEventListener('stockbot:item-changed', refresh);
+    return () => window.removeEventListener('stockbot:item-changed', refresh);
+  }, [reload]);
+  useLiveHint(LIVE_TYPES, () => { void reload(); }, 60_000);
 
   const stage1 = session.auth?.kind === 'account';
 
@@ -54,7 +60,7 @@ export const AppMenu = ({ onCredentialsChanged }: AppMenuProps) => {
       dropdownWebHook="app-menu-dropdown"
       target={(props) => (
         <Indicator disabled={suggestionCount === 0} label={suggestionCount} size={16} color="red" offset={12}>
-          <Burger {...props} webHook="app-menu-button" opened={opened} aria-label="Menu" />
+          <Burger {...props} webHook="app-menu-button" opened={opened} aria-label={suggestionCount > 0 ? `Menu, ${suggestionCount} group ${suggestionCount === 1 ? 'suggestion' : 'suggestions'}` : 'Menu'} />
         </Indicator>
       )}
     >
