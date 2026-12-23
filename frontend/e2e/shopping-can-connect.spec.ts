@@ -107,7 +107,7 @@ test('owner still sees Connect when /api/stores fails', async ({ page }) => {
 test('?kroger=not_allowed shows ask-admin notice and drops the param', async ({ page }) => {
   await installShoppingCanConnectMocks(page, { canConnect: false, role: 'member' })
   await page.goto('/shopping?kroger=not_allowed')
-  const notice = page.getByText(krogerAppCopy.askAdminConnectFallback).or(page.getByText(adminConnectLine))
+  const notice = page.getByText(krogerAppCopy.askAdminConnectFallback).or(page.getByText(adminConnectLine)).first()
   await expect(notice).toBeVisible()
   await expect.poll(() => new URL(page.url()).searchParams.has('kroger')).toBe(false)
 })

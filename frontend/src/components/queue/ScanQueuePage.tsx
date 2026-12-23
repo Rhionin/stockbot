@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { trackEventSource } from '../../telemetry/client';
 import { Alert, Badge, Button, Checkbox, Group, Loader, showToast, Stack, Tabs, Text, Title } from '@stockbot/ui/primitives';
 import { readLastKnownPref, writeLastKnownPref } from '../../api/lastKnown';
@@ -14,7 +14,6 @@ import { HOUSEHOLD_SWITCH_EVENT } from '../household/liveHints';
 import { ServerNoticeBanner } from '../shell/ServerNoticeBanner';
 import { BarcodeInputField } from '../scanner/BarcodeInputField';
 import { focusBarcodeScanner } from '../scanner/focusBarcodeScanner';
-import { PairingDialog } from '../household/PairingDialog';
 import { useHouseholdSession } from '../auth/householdSession';
 import { CameraScanner } from '../scanner/CameraScanner';
 import { BatchReviewPanel } from './BatchReviewPanel';
@@ -66,6 +65,8 @@ const reconcilePins = (
 };
 
 const queueColumn = { display: 'flex', flexDirection: 'column', gap: 8 } as const;
+
+const PairingDialog = lazy(() => import('../household/PairingDialog').then((m) => ({ default: m.PairingDialog })));
 
 export type QueueView = 'stock_in' | 'stock_out';
 
@@ -738,15 +739,19 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
             </Button>
           </Group>
         )}
-        <PairingDialog
-          opened={pairingOpen}
-          householdName={householdName}
-          pairingContext="scanner"
-          onClose={() => {
-            setPairingOpen(false);
-            refreshPairedScanners();
-          }}
-        />
+        {pairingOpen && (
+          <Suspense fallback={null}>
+            <PairingDialog
+              opened={pairingOpen}
+              householdName={householdName}
+              pairingContext="scanner"
+              onClose={() => {
+                setPairingOpen(false);
+                refreshPairedScanners();
+              }}
+            />
+          </Suspense>
+        )}
         <Tabs
           value={modeKnown ? scannerMode : ''}
           onChange={handleViewChange}
