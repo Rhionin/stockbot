@@ -6,7 +6,9 @@ Probe: [`scripts/spikes/off-cors-probe.mjs`](../../scripts/spikes/off-cors-probe
 
 ## Verdict
 
-**Not proven either way; CORS is not the obstacle, the test login is.** Open Food Facts staging answers cross-origin requests with `Access-Control-Allow-Origin: *` and lets the page read every response (status and body), including on the write endpoints. But staging rejected the documented public test login (`off` / `off`) on every write, so no write or photo upload ever landed and the read-back was empty. F is **likely viable on CORS grounds** and must be re-checked with a login that works before it is relied on.
+**F is viable (proven on staging, 2026-12-23).** With a real staging account, a page on another origin wrote a product edit and two photos straight to Open Food Facts, read every response, and read the product back with the name and both 1200×900 images credited to that account. See [Proof with a real staging account](#proof-with-a-real-staging-account). The first run's result follows.
+
+**First run: not proven either way; CORS is not the obstacle, the test login is.** Open Food Facts staging answers cross-origin requests with `Access-Control-Allow-Origin: *` and lets the page read every response (status and body), including on the write endpoints. But staging rejected the documented public test login (`off` / `off`) on every write, so no write or photo upload ever landed and the read-back was empty. F is **likely viable on CORS grounds** and must be re-checked with a login that works before it is relied on.
 
 ## Results
 
@@ -44,9 +46,24 @@ ACAM is `HEAD, GET, PATCH, POST, PUT, OPTIONS` and ACAH is `DNT,User-Agent,X-Use
 
 **Verdict: same as staging.** Production allows cross-site POST preflights with `Content-Type` and `Authorization` and lets a local-origin page read responses. Whether a real write lands on production was not tested (it would need an account and a write).
 
-## Suggested next step
+## Proof with a real staging account
 
-Re-run the probe with a throwaway real staging account (set `OFF_USER` and `OFF_PASS`; they default to `off`/`off`) to confirm a write and a photo upload land and the image read-back shows up. If they do, F is viable. If that cannot be done, D is the safe default.
+Run by the manual workflow `.github/workflows/off-signin-probe.yml` (runs 51465119035 and 51465546256, 2026-12-23), with a throwaway staging account from the `OFF_STAGING_USER` and `OFF_STAGING_PASS` repository secrets. Same probe, same local origin, staging only.
+
+| # | Call | Page could read response | Result |
+|---|------|--------------------------|--------|
+| 1 | `POST /cgi/product_jqm2.pl`, with and without basic auth | yes | 200 `{"status":1,"status_verbose":"fields saved"}` |
+| 2 | `POST /cgi/product_image_upload.pl`, 1×1 JPEG (first run) | yes | 200 but refused: "The picture is too small." An image-size check, not sign-in or CORS. |
+| 2 | `POST /cgi/product_image_upload.pl`, 1200×900 JPEG drawn in the page (second run), with and without basic auth | yes | 200 `"status":"status ok"`, image ids 1 and 2 |
+| 3a | `PATCH /api/v3/product/<code>` with `product.product_name` | yes | 200 `success_with_warnings`: `product_name` is an "unrecognized field" in v3, which uses another shape for names. Use the v2 form endpoints, or check v3's field names before relying on it. |
+| 3b | `POST /api/v3/product/<code>` | yes | 405 `invalid_api_method`: v3 writes are `PATCH` only |
+| 4 | `GET /api/v2/product/<code>.json` | yes | `product_name` "Stockbot CORS probe" and images 1 and 2 (full size 1200×900), `uploader` = the staging account |
+
+Every response carried `Access-Control-Allow-Origin: *`. Staging's extra basic-auth layer made no difference.
+
+**For the F build:** use `product_jqm2.pl` for fields and `product_image_upload.pl` for photos, as `multipart/form-data` with `user_id` and `password` in the form, never cookies (`credentials: 'include'` is not needed). Photos must be real-sized: the 1×1 image was refused. Production sends the same CORS headers (above). A real production write was deliberately not tested.
+
+Re-run: Actions → "Open Food Facts sign-in probe" → Run workflow. It writes to staging only, under a made-up `200…` barcode.
 
 ## Docs used
 
