@@ -28,6 +28,22 @@ Notes:
 - The v3 image upload endpoint was not tried; only the v3 product write (rows 3a/3b) was.
 - Not tested: whether a real account's login would also be accepted cross-origin (it is the same code path as `off`/`off`, since the 403 comes from the application after CORS headers are added), and whether production (`world.openfoodfacts.org`) sends the same CORS headers. The CORS config looks like a shared nginx rule, but that is not verified.
 
+## Production headers
+
+Issue #1161. Script: [`scripts/spikes/off-prod-headers.mjs`](../../scripts/spikes/off-prod-headers.mjs), run on 2026-12-23 against `https://world.openfoodfacts.org` only. Read-only: OPTIONS and GET, never a write, no account, every call limited to 20 s. Origin sent: `http://127.0.0.1:5173` (the browser row used the probe page's own `http://127.0.0.1:<port>`). Re-run: `cd frontend && CHROMIUM_PATH=/usr/bin/chromium node ../scripts/spikes/off-prod-headers.mjs`.
+
+ACAM is `HEAD, GET, PATCH, POST, PUT, OPTIONS` and ACAH is `DNT,User-Agent,X-User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range,If-None-Match,Authorization` on every row; no `Access-Control-Allow-Credentials` was sent.
+
+| # | Call | Status | ACAO | Page could read response |
+|---|------|--------|------|--------------------------|
+| 1 | `OPTIONS /cgi/product_jqm2.pl` (request POST, header content-type) | 204 | `*` | n/a (preflight) |
+| 2 | `OPTIONS /cgi/product_image_upload.pl` (same) | 204 | `*` | n/a (preflight) |
+| 3 | `OPTIONS /api/v3/product/3017620422003` (same) | 204 | `*` | n/a (preflight) |
+| 4 | `GET /api/v2/product/3017620422003.json?fields=code` with Origin | 200 | `*` | n/a (curl-style fetch) |
+| 5 | same GET from a Chromium page on a local origin | 200 | `*` | yes, body `{"code":"3017620422003","product":{"code":"3017620422003"},"status":1,...}` |
+
+**Verdict: same as staging.** Production allows cross-site POST preflights with `Content-Type` and `Authorization` and lets a local-origin page read responses. Whether a real write lands on production was not tested (it would need an account and a write).
+
 ## Suggested next step
 
 Re-run the probe with a throwaway real staging account (set `OFF_USER` and `OFF_PASS`; they default to `off`/`off`) to confirm a write and a photo upload land and the image read-back shows up. If they do, F is viable. If that cannot be done, D is the safe default.
