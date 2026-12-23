@@ -118,23 +118,32 @@ describe('HistoryPage', () => {
     expect(screen.queryByText('1 short')).not.toBeInTheDocument();
   });
 
-  it.each([
-    { count: 40, shown: true },
-    { count: 39, shown: false },
-  ])('says older moves are on the History page only when $count moves came back: $shown', async ({ count, shown }) => {
-    const moves = Array.from({ length: count }, (_, index) => ({ ...view.moves[0]!, id: `move-${index}`, quantity: index + 1 }));
+  it('keeps Show more until the server says nothing older is left', async () => {
+    const page = (from: number, count: number) => Array.from({ length: count }, (_, index) => ({
+      ...view.moves[0]!, id: `move-${from + index}`, quantity: from + index + 1,
+    }));
+    seedItem({ ...view, moves: page(0, 40), nextBefore: 'cursor-1' });
+    backend.on('GET', `${ITEM_HISTORY}?before=cursor-1`, { ...view, moves: page(40, 40), nextBefore: 'cursor-2' });
+    backend.on('GET', `${ITEM_HISTORY}?before=cursor-2`, { ...view, moves: page(80, 5) });
+    render(<><MemoryRouter><HistoryPage inlineItemId="item-1" /></MemoryRouter></>);
+
+    await screen.findByText('Used 1');
+    expect(screen.getAllByRole('listitem')).toHaveLength(40);
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
+    await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(80));
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
+    await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(85));
+    expect(screen.queryByRole('button', { name: 'Show more' })).not.toBeInTheDocument();
+  });
+
+  it('shows no Show more when the server reports nothing older', async () => {
+    const moves = Array.from({ length: 40 }, (_, index) => ({ ...view.moves[0]!, id: `move-${index}`, quantity: index + 1 }));
     seedItem({ ...view, moves });
     render(<><MemoryRouter><HistoryPage inlineItemId="item-1" /></MemoryRouter></>);
 
     await screen.findByText('Used 1');
-    const note = /Showing the latest 40 movements/;
-    expect(screen.getAllByRole('listitem')).toHaveLength(count);
-    if (shown) {
-      expect(screen.getByText(note)).toBeInTheDocument();
-      expect(screen.getByRole('link', { name: 'History page' })).toHaveAttribute('href', '/history');
-    } else {
-      expect(screen.queryByText(note)).not.toBeInTheDocument();
-    }
+    expect(screen.getAllByRole('listitem')).toHaveLength(40);
+    expect(screen.queryByRole('button', { name: 'Show more' })).not.toBeInTheDocument();
   });
 
   it('opens the inline history with the stock chart and leaves the working to the rate', async () => {

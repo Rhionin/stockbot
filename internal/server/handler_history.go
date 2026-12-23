@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/Rhionin/stockbot/internal/clientmsg"
@@ -36,14 +37,24 @@ type historyQuantityBody struct {
 	Quantity int `json:"quantity"`
 }
 
-// Product is the trail for one item id. A wiped item is hidden from
+// Product is the trail for one item id, newest 40 moves first. `before` (a
+// view's nextBefore) and `limit` page back to older moves. A wiped item is hidden from
 // inventory and restock lists, and this direct read still returns 200.
 func (h *HistoryHandler) Product(req Request[struct{}, historyItemParams]) (history.View, error) {
 	scope, err := requestScope(req.Context)
 	if err != nil {
 		return history.View{}, err
 	}
-	view, err := h.Journal.Product(req.Context, scope, req.PathParams.ItemID, time.Now())
+	query := req.RawRequest.URL.Query()
+	page := history.Page{Before: query.Get("before")}
+	if raw := query.Get("limit"); raw != "" {
+		limit, err := strconv.Atoi(raw)
+		if err != nil || limit < 1 {
+			return history.View{}, BadRequest("Limit must be a positive number.")
+		}
+		page.Limit = limit
+	}
+	view, err := h.Journal.ProductPage(req.Context, scope, req.PathParams.ItemID, time.Now(), page)
 	if err != nil {
 		return history.View{}, historyHTTP(err)
 	}
