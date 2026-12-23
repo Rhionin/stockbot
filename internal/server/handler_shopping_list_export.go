@@ -227,7 +227,7 @@ func (h *ShoppingListExportHandler) Handle(req Request[shoppingListExportRequest
 	if err := validateScopedExportCart(provision, lineCtx, string(providerID), scoped, products, gate); err != nil {
 		return nil, err
 	}
-	if providerID == "kroger" && h.Env.Disabled {
+	if string(providerID) == krogerProviderID && h.Env.Disabled {
 		return nil, StoreDisabled()
 	}
 
