@@ -207,7 +207,7 @@ func (r *Queue) commitStockOut(ctx context.Context, scope tenant.Scope, scanEntr
 	defer tx.Rollback()
 
 	if linkProductID == "" {
-		removed, itemID, err := r.commitStockOutTx(ctx, scope, tx, scanEntry, instanceID)
+		removed, _, err := r.commitStockOutTx(ctx, scope, tx, scanEntry, instanceID)
 		if err != nil {
 			return 0, err
 		}
@@ -217,10 +217,15 @@ func (r *Queue) commitStockOut(ctx context.Context, scope tenant.Scope, scanEntr
 		if err := r.PublishAfterIngest(ctx, scope.HouseholdID(), scanEntry.ID, removed > 0); err != nil {
 			return 0, err
 		}
-		_ = itemID
 		return removed, nil
 	}
 
+	return r.commitLinkedStockOut(ctx, scope, tx, scanEntry, instanceID, linkProductID)
+}
+
+// commitLinkedStockOut stocks out linkProductID's item for a scan whose barcode is being linked to it.
+// It commits tx, which the caller opened.
+func (r *Queue) commitLinkedStockOut(ctx context.Context, scope tenant.Scope, tx *sql.Tx, scanEntry *ScanEntry, instanceID *string, linkProductID string) (int, error) {
 	if err := claimScan(ctx, scope, tx, scanEntry.ID); err != nil {
 		return 0, err
 	}
@@ -228,77 +233,41 @@ func (r *Queue) commitStockOut(ctx context.Context, scope tenant.Scope, scanEntr
 		return 0, err
 	}
 
-	targetProductID := *scanEntry.ProductID
-	if linkProductID != "" {
-		targetProductID = linkProductID
-	}
-
-	var itemID string
-	var shelved int
-	err = tx.QueryRowContext(ctx, `
-		SELECT id, shelved FROM items
-		WHERE household_id = ? AND product_id = ?`,
-		scope.HouseholdID(), targetProductID,
-	).Scan(&itemID, &shelved)
-
-	// linkProductId for a missing or wiped product is not a stock-out of this barcode.
-	if linkProductID != "" && (err == sql.ErrNoRows || (err == nil && shelved != 0)) {
-		return 0, ErrLinkNotStocked
-	}
-	// A wipe keeps the item row, so the barcode is still linked. That stock-out
-	// is an empty shelf and does not rank other items.
-	if err == nil && shelved != 0 {
-		return 0, ErrNoneOnHand
-	}
-	if err == sql.ErrNoRows {
-		// Same connection as the open transaction. A second query on r.db
-		// would deadlock the single-connection test database, or read an
-		// empty :memory: database from the pool.
-		suggestions, sugErr := r.suggestLinks(ctx, scope, tx, scanEntry)
-		if sugErr != nil {
-			return 0, sugErr
-		}
-		return 0, &NoItemError{Suggestions: suggestions}
-	}
+	itemID, err := r.findLinkedItem(ctx, scope, tx, linkProductID)
 	if err != nil {
-		return 0, fmt.Errorf("find item: %w", err)
+		return 0, err
 	}
 
-	if linkProductID != "" {
-		var onHand int
-		if err := tx.QueryRowContext(ctx, `
-			SELECT COUNT(*) FROM item_instances
-			WHERE household_id = ? AND item_id = ? AND removed_at IS NULL`, scope.HouseholdID(), itemID).Scan(&onHand); err != nil {
-			return 0, fmt.Errorf("count on hand: %w", err)
+	var onHand int
+	if err := tx.QueryRowContext(ctx, `
+		SELECT COUNT(*) FROM item_instances
+		WHERE household_id = ? AND item_id = ? AND removed_at IS NULL`, scope.HouseholdID(), itemID).Scan(&onHand); err != nil {
+		return 0, fmt.Errorf("count on hand: %w", err)
+	}
+	if onHand == 0 {
+		// Nothing can be taken out, so the stock-out must not run in this
+		// transaction. The barcode and the scan's product commit together
+		// first; a later stock-out failure cannot roll that link back, and
+		// a failure here rolls both writes back.
+		if err := linkBarcode(ctx, scope, tx, scanEntry.Barcode, linkProductID); err != nil {
+			return 0, err
 		}
-		if onHand == 0 {
-			// Nothing can be taken out, so the stock-out must not run in this
-			// transaction. The barcode and the scan's product commit together
-			// first; a later stock-out failure cannot roll that link back, and
-			// a failure here rolls both writes back.
-			if err := linkBarcode(ctx, scope, tx, scanEntry.Barcode, linkProductID); err != nil {
-				return 0, err
-			}
-			if _, err := tx.ExecContext(ctx, `
-				UPDATE scan_entries SET product_id = ? WHERE household_id = ? AND id = ?`,
-				linkProductID, scope.HouseholdID(), scanEntry.ID); err != nil {
-				return 0, fmt.Errorf("link scan: %w", err)
-			}
-			if err := tx.Commit(); err != nil {
-				return 0, fmt.Errorf("commit transaction: %w", err)
-			}
-			return 0, r.publishLinkedScan(ctx, scope, scanEntry.ID, &EmptyShelfLink{ItemID: itemID})
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE scan_entries SET product_id = ? WHERE household_id = ? AND id = ?`,
+			linkProductID, scope.HouseholdID(), scanEntry.ID); err != nil {
+			return 0, fmt.Errorf("link scan: %w", err)
 		}
+		if err := tx.Commit(); err != nil {
+			return 0, fmt.Errorf("commit transaction: %w", err)
+		}
+		return 0, r.publishLinkedScan(ctx, scope, scanEntry.ID, &EmptyShelfLink{ItemID: itemID})
 	}
 
 	if err := claimPendingScan(ctx, scope, tx, scanEntry.ID, time.Now().UTC(), linkProductID); err != nil {
 		return 0, err
 	}
-
-	if linkProductID != "" {
-		if err := linkBarcode(ctx, scope, tx, scanEntry.Barcode, linkProductID); err != nil {
-			return 0, err
-		}
+	if err := linkBarcode(ctx, scope, tx, scanEntry.Barcode, linkProductID); err != nil {
+		return 0, err
 	}
 
 	scanID := scanEntry.ID
@@ -313,28 +282,54 @@ func (r *Queue) commitStockOut(ctx context.Context, scope tenant.Scope, scanEntr
 	if err := tx.Commit(); err != nil {
 		return 0, fmt.Errorf("commit transaction: %w", err)
 	}
+	if err := r.publishCommittedStockOut(ctx, scope, scanEntry.ID, itemID); err != nil {
+		return 0, err
+	}
+	return removed, nil
+}
 
-	if r.Broadcaster != nil {
-		committed, err := r.GetScanEntry(ctx, scope, scanEntry.ID)
+// findLinkedItem returns the id of the household's item for linkProductID, or the error the stock-out should fail with.
+func (r *Queue) findLinkedItem(ctx context.Context, scope tenant.Scope, tx *sql.Tx, linkProductID string) (string, error) {
+	var itemID string
+	var shelved int
+	err := tx.QueryRowContext(ctx, `
+		SELECT id, shelved FROM items
+		WHERE household_id = ? AND product_id = ?`,
+		scope.HouseholdID(), linkProductID,
+	).Scan(&itemID, &shelved)
+
+	// linkProductId for a missing or wiped product is not a stock-out of this barcode.
+	if err == sql.ErrNoRows || (err == nil && shelved != 0) {
+		return "", ErrLinkNotStocked
+	}
+	if err != nil {
+		return "", fmt.Errorf("find item: %w", err)
+	}
+	return itemID, nil
+}
+
+// publishCommittedStockOut sends the committed scan and the item's new stock to listeners.
+func (r *Queue) publishCommittedStockOut(ctx context.Context, scope tenant.Scope, scanID, itemID string) error {
+	if r.Broadcaster == nil {
+		return nil
+	}
+	committed, err := r.GetScanEntry(ctx, scope, scanID)
+	if err != nil {
+		return err
+	}
+	if committed != nil {
+		r.Broadcaster.PublishScanEvent(scope.HouseholdID(), *committed)
+	}
+	if r.Pantry != nil {
+		invItem, err := r.Pantry.GetInventoryItem(ctx, scope, itemID, time.Now(), inventory.DefaultWarningDays)
 		if err != nil {
-			return 0, err
+			return err
 		}
-		if committed != nil {
-			r.Broadcaster.PublishScanEvent(scope.HouseholdID(), *committed)
-		}
-
-		if r.Pantry != nil {
-			invItem, err := r.Pantry.GetInventoryItem(ctx, scope, itemID, time.Now(), inventory.DefaultWarningDays)
-			if err != nil {
-				return 0, err
-			}
-			if invItem != nil {
-				r.Broadcaster.PublishInventoryEvent(scope.HouseholdID(), *invItem)
-			}
+		if invItem != nil {
+			r.Broadcaster.PublishInventoryEvent(scope.HouseholdID(), *invItem)
 		}
 	}
-
-	return removed, nil
+	return nil
 }
 
 // ResolveFlaggedEntry resolves a flagged scan entry by associating it with a product.
