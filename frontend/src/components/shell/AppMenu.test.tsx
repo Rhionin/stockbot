@@ -93,6 +93,30 @@ describe('AppMenu', () => {
     expect(await screen.findByRole('button', { name: 'Menu, 1 group suggestion' })).toBeInTheDocument();
   });
 
+  it('keeps the last badge count when a refresh fails', async () => {
+    let fail = false;
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === '/api/build') return Promise.resolve(jsonResponse({ commit: 'abc' }));
+      if (url === '/api/group-suggestions') {
+        return Promise.resolve(fail ? jsonResponse({ error: 'boom' }, 500) : jsonResponse([{ id: 's-1' }, { id: 's-2' }]));
+      }
+      return Promise.reject(new Error(`Unexpected request: ${url}`));
+    }));
+    render(
+      <HouseholdSessionContext.Provider value={{ required: false, logout: () => undefined, auth: accountSession(), replaceAuth: () => undefined }}>
+        <MemoryRouter><AppMenu onCredentialsChanged={() => undefined} /></MemoryRouter>
+      </HouseholdSessionContext.Provider>,
+    );
+    expect(await screen.findByRole('button', { name: 'Menu, 2 group suggestions' })).toBeInTheDocument();
+    fail = true;
+    window.dispatchEvent(new Event('stockbot:item-changed'));
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls.filter(([u]) => String(u) === '/api/group-suggestions')).toHaveLength(2));
+    fireEvent.click(screen.getByRole('button', { name: 'Menu, 2 group suggestions' }));
+    await screen.findByRole('menuitem', { name: 'Review 2 group suggestions' });
+    expect(screen.queryByText('Unable to load store settings.')).not.toBeInTheDocument();
+  });
+
   it('offers Switch household and opens the households page', async () => {
     renderMenu();
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));

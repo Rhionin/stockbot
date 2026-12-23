@@ -5,7 +5,6 @@ import { listSuggestions } from '../../api/client';
 import { useHouseholdSession } from '../auth/householdSession';
 import { useLiveHint } from '../household/liveHints';
 import { BuildStamp } from '../build/BuildStamp';
-import { inlineFailure } from '@stockbot/shared/contract';
 
 export interface AppMenuProps {
   onCredentialsChanged: () => void;
@@ -22,16 +21,14 @@ export const AppMenu = ({ onCredentialsChanged }: AppMenuProps) => {
   const session = useHouseholdSession();
   const [opened, setOpened] = useState(false);
   const [loaded, setLoaded] = useState(false);
-  const [loadError, setLoadError] = useState('');
   const [suggestionCount, setSuggestionCount] = useState(0);
 
   const reload = useCallback(async () => {
     try {
-      setLoadError('');
       const cards = await listSuggestions();
       setSuggestionCount(cards.length);
-    } catch (requestError) {
-      setLoadError(inlineFailure(requestError, 'Unable to load store settings.') ?? '');
+    } catch {
+      // Keep the last known count when a refresh fails.
     } finally {
       setLoaded(true);
     }
@@ -46,7 +43,8 @@ export const AppMenu = ({ onCredentialsChanged }: AppMenuProps) => {
     window.addEventListener('stockbot:item-changed', refresh);
     return () => window.removeEventListener('stockbot:item-changed', refresh);
   }, [reload]);
-  useLiveHint(LIVE_TYPES, () => { void reload(); }, 60_000);
+  const onHint = useCallback(() => { void reload(); }, [reload]);
+  useLiveHint(LIVE_TYPES, onHint, 60_000);
 
   const stage1 = session.auth?.kind === 'account';
 
@@ -77,11 +75,8 @@ export const AppMenu = ({ onCredentialsChanged }: AppMenuProps) => {
           {suggestionReviewLabel(suggestionCount)}
         </MenuItem>
       )}
-      {!loaded && loadError === '' && (
+      {!loaded && (
         <MenuItem disabled>Loading menu</MenuItem>
-      )}
-      {loaded && loadError !== '' && (
-        <MenuItem disabled>{loadError}</MenuItem>
       )}
       <MenuItem onPress={() => void navigate('/inventory?filter=groups&rescan=1')}>Look for more groups</MenuItem>
       <MenuItem onPress={() => void navigate('/diagnostics')}>Diagnostics</MenuItem>
