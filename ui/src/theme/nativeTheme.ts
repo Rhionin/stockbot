@@ -38,7 +38,7 @@ export const NATIVE_THEME: { remPx: number; light: SchemeValues; dark: SchemeVal
       "--ui-alert-message": "#000",
       "--ui-card-bg": "#fff",
       "--ui-paper-border": "#dee2e6",
-      "--ui-input-bd": "#868e96",
+      "--ui-input-bd": "#7b838b",
       "--ui-input-bg": "#fff",
       "--ui-input-bd-focus": "#0f766e",
       "--ui-button-loading-veil": "rgba(255, 255, 255, 0.15)",

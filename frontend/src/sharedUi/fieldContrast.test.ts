@@ -48,14 +48,18 @@ function binScope(scheme: Scheme): string {
 }
 
 const surfaces: Record<Scheme, Record<string, string>> = {
-  light: { page: '#ffffff', field: '#ffffff' },
-  dark: { page: '#242424', field: '#2e2e2e' },
+  light: { page: '#ffffff', field: '#ffffff', well: '#f1f3f5' },
+  dark: { page: '#242424', field: '#2e2e2e', well: '#2e2e2e' },
 }
 
 describe.each<Scheme>(['light', 'dark'])('%s theme fields', (scheme) => {
   const placeholder = resolve('var(--stock-color-placeholder)', scheme, '')
   const border = resolve(SCHEME_VARS['--ui-input-bd'][scheme], scheme, '')
   const fieldBackground = resolve(SCHEME_VARS['--ui-input-bg'][scheme], scheme, '')
+
+  it('keeps the well surface the one history.css and tripBuyPicker.css use', () => {
+    expect(resolve('var(--bin-well)', scheme, binScope(scheme))).toBe(surfaces[scheme]['well'])
+  })
 
   it('keeps the field fill the surface this test assumes', () => {
     expect(fieldBackground).toBe(surfaces[scheme]['field'])
