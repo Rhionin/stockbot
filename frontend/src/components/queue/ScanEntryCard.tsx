@@ -310,10 +310,10 @@ export const ScanEntryCard = ({
       });
       if (created.id === '') throw new Error('Created product could not be loaded.');
       createdId = created.id;
-      setNamedProductId(created.id);
       await createProductOverride({ barcode: entry.barcode, productId: created.id });
       const updated = await updateScanEntry(entry.id, { productId: created.id, status: 'pending' });
       setAddedName(name);
+      setNamedProductId(created.id);
       if (readOnHand(updated) === 0) {
         showBackfillCard(name);
         onBlocked?.();
