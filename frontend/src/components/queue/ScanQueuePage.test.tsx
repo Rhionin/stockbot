@@ -5,6 +5,12 @@ import { ScanQueuePage } from './ScanQueuePage';
 import { nth } from '@stockbot/shared/indexed';
 import type { ScanEntry } from '@stockbot/shared/types';
 
+const stage1 = vi.hoisted(() => ({ active: false }));
+vi.mock('../../api/client', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../api/client')>();
+  return { ...actual, stage1AuthActive: () => stage1.active || actual.stage1AuthActive() };
+});
+
 // Records the URL a component connects to, the listeners it registers, and
 // whether it closes the connection, so tests can simulate the server pushing
 // a message without a real network connection.
@@ -33,6 +39,9 @@ class FakeEventSource {
   hasListener(type: string) {
     return (this.listeners.get(type)?.length ?? 0) > 0;
   }
+
+  onopen: (() => void) | null = null;
+  onerror: (() => void) | null = null;
 
   dispatch(type: string, payload: unknown) {
     for (const listener of this.listeners.get(type) ?? []) {
@@ -2636,5 +2645,96 @@ describe('ScanQueuePage opening banner', () => {
     await act(async () => {});
     expect(screen.queryByText('Opening inventory')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'This scan is complete' })).not.toBeInTheDocument();
+  });
+});
+
+describe('ScanQueuePage overlapping loads and stream fallback', () => {
+  beforeEach(() => {
+    FakeEventSource.instances = [];
+    stage1.active = false;
+    vi.stubGlobal('EventSource', FakeEventSource);
+  });
+
+  afterEach(() => {
+    stage1.active = false;
+    vi.useRealTimers();
+  });
+
+  // Each load asks for the pending list first, so the nth pending request
+  // identifies the nth load. A load without a held answer gets its entry list.
+  function serveLoads(loads: Array<Promise<ScanEntry[]> | ScanEntry[]>) {
+    let pendingRequests = 0;
+    const fetchMock = withScannerModeServer((input) => {
+      const url = String(input);
+      if (url.includes('status=pending')) {
+        const answer = loads[Math.min(pendingRequests, loads.length - 1)] ?? [];
+        pendingRequests += 1;
+        return Promise.resolve(answer).then((entries) => jsonResponse(entries));
+      }
+      if (url.includes('status=flagged') || url.includes('status=qr')) return Promise.resolve(jsonResponse([]));
+      if (url === '/api/inventory' || url.startsWith('/api/inventory?') || url === '/api/products') {
+        return Promise.resolve(jsonResponse([]));
+      }
+      throw new Error(`Unexpected request: ${url}`);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    return { pendingRequests: () => pendingRequests };
+  }
+
+  it('ignores an older list that finishes after a newer one', async () => {
+    let releaseOlder: (entries: ScanEntry[]) => void = () => {};
+    const older = new Promise<ScanEntry[]>((resolve) => { releaseOlder = resolve; });
+    const served = serveLoads([older, []]);
+
+    render(<ScanQueuePage />);
+    await vi.waitFor(() => expect(served.pendingRequests()).toBe(1));
+    nth(FakeEventSource.instances, 0).dispatch('hint', { type: 'scans' });
+    await screen.findByText('No pending scans.');
+
+    await act(async () => {
+      releaseOlder([scanEntry({ id: 'handled', barcode: '111' })]);
+    });
+
+    expect(screen.getByText('No pending scans.')).toBeInTheDocument();
+    expect(screen.queryByRole('article', { name: /^Scan 111(,|$)/ })).not.toBeInTheDocument();
+  });
+
+  it('keeps a live scan that arrived while a list was loading and drops one that left', async () => {
+    let releaseList: (entries: ScanEntry[]) => void = () => {};
+    const list = new Promise<ScanEntry[]>((resolve) => { releaseList = resolve; });
+    const served = serveLoads([list]);
+
+    render(<ScanQueuePage />);
+    await vi.waitFor(() => expect(served.pendingRequests()).toBe(1));
+    const eventSource = nth(FakeEventSource.instances, 0);
+    eventSource.dispatch('scan', scanEntry({ id: 'arrived', barcode: '222', direction: 'stock_out' }));
+    eventSource.dispatch('scan', scanEntry({ id: 'handled', barcode: '111', direction: 'stock_out', status: 'committed' }));
+
+    await act(async () => {
+      releaseList([scanEntry({ id: 'handled', barcode: '111', direction: 'stock_out' })]);
+    });
+
+    expect(await findScan('222')).toBeInTheDocument();
+    expect(screen.queryByRole('article', { name: /^Scan 111(,|$)/ })).not.toBeInTheDocument();
+  });
+
+  it('polls every two seconds while the stream is down and stops once it reconnects', async () => {
+    stage1.active = true;
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const served = serveLoads([[]]);
+
+    render(<ScanQueuePage />);
+    await screen.findByText('No pending scans.');
+    const eventSource = nth(FakeEventSource.instances, 0);
+    const baseline = served.pendingRequests();
+
+    await act(async () => { eventSource.onerror?.(); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+    expect(served.pendingRequests()).toBe(baseline + 1);
+
+    await act(async () => { eventSource.onopen?.(); });
+    const afterReconnect = served.pendingRequests();
+    await act(async () => { await vi.advanceTimersByTimeAsync(6000); });
+    expect(served.pendingRequests()).toBe(afterReconnect);
   });
 });
