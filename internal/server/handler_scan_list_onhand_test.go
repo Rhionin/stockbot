@@ -75,14 +75,14 @@ func TestScanListReportsOnHand(t *testing.T) {
 	requireOnHand(t, got, "scan-zero", 0)
 	requireOnHand(t, got, "scan-shelved", 0)
 	requireOnHand(t, got, "scan-some", 2)
-	requireOnHand(t, got, "scan-net", 0)
 	requireOnHand(t, got, "scan-still", 0)
 	requireNoOnHand(t, got, "scan-open")
 	requireNoOnHand(t, got, "scan-unresolved")
 	requireNoOnHand(t, got, "scan-in")
-	if got["scan-net"].status != "committed" || got["scan-still"].status != "pending" {
-		t.Fatalf("backfill pair statuses = %s %s", got["scan-net"].status, got["scan-still"].status)
+	if _, queued := got["scan-net"]; queued || got["scan-still"].status != "pending" {
+		t.Fatalf("queue should hold only the pending backfill partner, got %+v", got)
 	}
+	requireOnHand(t, listedOnHand(t, exchangeJSON(t, handler, http.MethodGet, "/api/scans?status=committed", "", http.StatusOK)), "scan-net", 0)
 
 	assertCode(t, exchangeJSON(t, handler, http.MethodPost, "/api/scans/scan-zero/commit", "", http.StatusConflict),
 		"none_on_hand", "Nothing on hand to take out.")

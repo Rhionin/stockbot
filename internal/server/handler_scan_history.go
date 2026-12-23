@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"strings"
 
 	"github.com/Rhionin/stockbot/internal/scan"
 	"github.com/Rhionin/stockbot/internal/tenant"
@@ -9,7 +10,7 @@ import (
 
 type ScanHistoryHandler struct {
 	Queue interface {
-		ListScanEntries(ctx context.Context, scope tenant.Scope, status scan.ScanStatus) ([]scan.ScanEntry, error)
+		ListScanHistory(ctx context.Context, scope tenant.Scope, status scan.ScanStatus, beforeID string) ([]scan.ScanEntry, error)
 	}
 }
 
@@ -19,11 +20,15 @@ func (h *ScanHistoryHandler) Handle(req Request[struct{}, struct{}]) ([]scan.Sca
 		return nil, err
 	}
 
-	// Return only committed entries for history
-	entries, err := h.Queue.ListScanEntries(req.Context, scope, scan.Committed)
+	// before is the id of the oldest entry the client already has.
+	before := strings.TrimSpace(req.RawRequest.URL.Query().Get("before"))
+	entries, err := h.Queue.ListScanHistory(req.Context, scope, scan.Committed, before)
 	if err != nil {
 		return nil, InternalError(err)
 	}
 
+	if entries == nil {
+		entries = []scan.ScanEntry{}
+	}
 	return entries, nil
 }

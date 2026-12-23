@@ -13,6 +13,8 @@ import (
 type ScanListHandler struct {
 	Queue interface {
 		ListScanEntries(ctx context.Context, scope tenant.Scope, status scan.ScanStatus) ([]scan.ScanEntry, error)
+		ListOpenScanEntries(ctx context.Context, scope tenant.Scope) ([]scan.ScanEntry, error)
+		ListScanHistory(ctx context.Context, scope tenant.Scope, status scan.ScanStatus, beforeID string) ([]scan.ScanEntry, error)
 	}
 	Groups *group.Groups
 	DB     *sql.DB
@@ -37,22 +39,17 @@ func (h *ScanListHandler) Handle(req Request[struct{}, struct{}]) (changeView, e
 	if err != nil {
 		return changeView{}, err
 	}
-	listStatus := status
-	if since != "" && status == "" {
-		listStatus = ""
+	var entries []scan.ScanEntry
+	switch {
+	case status == "":
+		entries, err = h.Queue.ListOpenScanEntries(req.Context, scope)
+	case status == scan.Committed || status == scan.Cancelled:
+		entries, err = h.Queue.ListScanHistory(req.Context, scope, status, before)
+	default:
+		entries, err = h.Queue.ListScanEntries(req.Context, scope, status)
 	}
-	entries, err := h.Queue.ListScanEntries(req.Context, scope, listStatus)
 	if err != nil {
 		return changeView{}, InternalError(err)
-	}
-	if since != "" && status == "" {
-		queue := entries[:0]
-		for _, entry := range entries {
-			if entry.Status == scan.Pending || entry.Status == scan.Flagged || entry.Status == scan.QR {
-				queue = append(queue, entry)
-			}
-		}
-		entries = queue
 	}
 	if err := h.attachGroupHints(req.Context, scope, entries); err != nil {
 		return changeView{}, InternalError(err)
