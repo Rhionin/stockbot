@@ -233,7 +233,7 @@ func TestReplanGETDoesNotEnqueueCoalescer(t *testing.T) {
 func TestReplanListStaleOnDrainTimeout(t *testing.T) {
 	db := setupTestDB(t)
 	coalescer := shopping.NewListCoalescer(db, db, emptyReplanPlan(db), shopping.NewStore(db))
-	coalescer.DrainGate = func() { time.Sleep(500 * time.Millisecond) }
+	entered := holdDrainGate(t, coalescer)
 	coalescer.SetDebounce(time.Millisecond)
 	handler, env := setupOnDB(t, db, nil, WithListCoalescer(coalescer))
 	scope := primaryScope(t, env.DB)
@@ -241,7 +241,7 @@ func TestReplanListStaleOnDrainTimeout(t *testing.T) {
 	mustExecTest(t, env.DB, `INSERT INTO shopping_list_items (id, household_id, user_id, item_id, quantity, source, note, created_at)
 		VALUES ('line-571-stale', ?, ?, 'item-571-stale', 6, 'auto', '', datetime('now'))`, scope.HouseholdID(), scope.HouseholdID())
 	_ = coalescer.Enqueue(context.Background(), scope, shopping.CauseListUpdated, []string{shopping.ItemLineKey("item-571-stale")}, shopping.BurstMeta{})
-	time.Sleep(5 * time.Millisecond)
+	<-entered
 	var listBody, sumBody []byte
 	var wg sync.WaitGroup
 	wg.Add(2)
@@ -345,4 +345,23 @@ func notOnListCount(off []map[string]any) int {
 		}
 	}
 	return n
+}
+
+// holdDrainGate blocks the coalescer's writer job until the test ends and
+// signals the returned channel once the job is running, so a drain timeout is
+// observed without sleeping.
+func holdDrainGate(t *testing.T, coalescer *shopping.ListCoalescer) <-chan struct{} {
+	t.Helper()
+	entered := make(chan struct{}, 1)
+	release := make(chan struct{})
+	var once sync.Once
+	t.Cleanup(func() { once.Do(func() { close(release) }) })
+	coalescer.DrainGate = func() {
+		select {
+		case entered <- struct{}{}:
+		default:
+		}
+		<-release
+	}
+	return entered
 }

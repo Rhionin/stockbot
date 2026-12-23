@@ -106,6 +106,14 @@ type Store struct {
 	trips          *trip.Maintainer
 	runStoreOnce   sync.Once
 	runStoreColumn bool
+	now            func() time.Time
+}
+
+func (s *Store) clock() time.Time {
+	if s.now != nil {
+		return s.now().UTC()
+	}
+	return time.Now().UTC()
 }
 
 // SetTripBoundary wires trip-advance list_line_changes from read-time plan (list replan).
@@ -527,7 +535,7 @@ func (s *Store) SetAdjustment(ctx context.Context, scope tenant.Scope, entryID, 
 	if p, ok := auth.PrincipalFrom(ctx); ok && p.UserID != "" {
 		actor = p.UserID
 	}
-	setAt := time.Now().UTC().Format(time.RFC3339Nano)
+	setAt := s.clock().Format(time.RFC3339Nano)
 	_, err = tx.ExecContext(ctx, `
 		INSERT INTO shopping_list_entry_adjustments
 		  (household_id, entry_id, provider_id, quantity, actor_user_id, set_at, expires_trip)
