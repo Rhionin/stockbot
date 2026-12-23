@@ -364,6 +364,49 @@ describe('LedgerPage', () => {
     expect(previewRequests()).toEqual([]);
   });
 
+  it('retries a failed ledger load with Try again and keeps the search text', async () => {
+    seedLedger(jsonReply({ error: 'Unable to load history.' }, 500));
+    renderLedger();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Unable to load history.');
+    fireEvent.change(screen.getByLabelText('Search products or groups'), { target: { value: 'chick' } });
+    const reads = () => backend.requests.filter((r) => r.method === 'GET' && r.path === '/api/history').length;
+    const before = reads();
+    seedLedger(jsonReply({ error: 'Unable to load history.' }, 500));
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(reads()).toBeGreaterThan(before));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Unable to load history.');
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Search products or groups')).toHaveValue('chick');
+
+    backend.on('GET', '/api/history', { moves: [] });
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('No moves match that search.')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('offers Go to Inventory on an empty ledger and Clear search when a search matches nothing', async () => {
+    seedLedger({ moves: [] });
+    renderLedger();
+    expect(await screen.findByText(/No stock moves yet/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Go to Inventory' })).toHaveAttribute('href', '/inventory');
+    fireEvent.change(screen.getByLabelText('Search products or groups'), { target: { value: 'zzz' } });
+    expect(screen.getByText('No moves match that search.')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Go to Inventory' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(screen.getByLabelText('Search products or groups')).toHaveValue('');
+    expect(screen.getByText(/No stock moves yet/)).toBeInTheDocument();
+  });
+
+  it('clears a direction filter that matches nothing with Show all moves', async () => {
+    seedLedger({ moves: [] });
+    renderLedger();
+    await screen.findByText(/No stock moves yet/);
+    fireEvent.click(screen.getByRole('button', { name: 'Used' }));
+    expect(screen.getByText('No uses in this list.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Show all moves' }));
+    expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('keeps the loaded ledger visible when a refresh fails', async () => {
     renderLedger();
     await screen.findByText('Chickpeas');
