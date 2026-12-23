@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { getInventoryList } from '../../api/client';
-import { OFFLINE_SENTENCE } from '@stockbot/shared/contract';
+import { BATCH_COMMIT_PATH, OFFLINE_SENTENCE } from '@stockbot/shared/contract';
 import { ServerNoticeBanner } from '../shell/ServerNoticeBanner';
+import { installFakeBackend } from '../../test/fakeBackend';
 import { BatchReviewPanel } from './BatchReviewPanel';
 
 const jsonResponse = (body: unknown) =>
@@ -23,8 +24,7 @@ describe('BatchReviewPanel', () => {
   });
 
   it('shows error message on simulated failure', async () => {
-    const fetchMock = vi.fn<typeof fetch>().mockRejectedValue(new Error('Network error'));
-    vi.stubGlobal('fetch', fetchMock);
+    installFakeBackend().on('POST', BATCH_COMMIT_PATH, () => Promise.reject(new Error('Network error')));
     const onComplete = vi.fn();
 
     render(
@@ -39,8 +39,7 @@ describe('BatchReviewPanel', () => {
   });
 
   it('only includes entries from Active_View in the approve request when filtered by ScanQueuePage', async () => {
-    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse({}));
-    vi.stubGlobal('fetch', fetchMock);
+    const backend = installFakeBackend().batchCommit({ updatedCount: 2 });
     const onComplete = vi.fn();
 
     // Simulate ScanQueuePage filtering selectedIds to only include entries from the Active_View
@@ -54,24 +53,16 @@ describe('BatchReviewPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Confirm 2 selected scans' }));
 
     await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledWith(
-        '/api/scans/batch-commit',
-        expect.objectContaining({
-          method: 'POST',
-          body: JSON.stringify({
-            scanEntryIds: activeViewSelectedIds,
-            commit: true,
-          }),
-        }),
-      );
+      expect(backend.requests.filter((r) => r.path === BATCH_COMMIT_PATH).map((r) => [r.method, r.rawBody])).toEqual([
+        ['POST', JSON.stringify({ scanEntryIds: activeViewSelectedIds, commit: true })],
+      ]);
     });
 
     expect(onComplete).toHaveBeenCalled();
   });
 
   it('sends approve request with only visible view entries when entries from other views are filtered out', async () => {
-    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse({}));
-    vi.stubGlobal('fetch', fetchMock);
+    const backend = installFakeBackend().batchCommit({ updatedCount: 2 });
     const onComplete = vi.fn();
 
     // This simulates the scenario where ScanQueuePage has entries from both views,
@@ -89,11 +80,10 @@ describe('BatchReviewPanel', () => {
 
     await waitFor(() => {
       // Verify the exact request body sent to the API
-      const calls = fetchMock.mock.calls;
-      const batchCommitCall = calls.find((call) => String(call[0]).includes('batch-commit'));
+      const batchCommitCall = backend.requests.find((r) => r.path === BATCH_COMMIT_PATH);
       expect(batchCommitCall).toBeDefined();
 
-      const requestBody = JSON.parse(batchCommitCall![1]?.body as string);
+      const requestBody = batchCommitCall!.body as { scanEntryIds: string[] };
       // Verify only the view-scoped entries are included
       expect(requestBody.scanEntryIds).toEqual(['stock-out-1', 'stock-out-2']);
       expect(requestBody.scanEntryIds).not.toContain('stock-in-1');
