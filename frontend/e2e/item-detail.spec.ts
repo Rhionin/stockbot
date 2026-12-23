@@ -326,7 +326,7 @@ test.describe.serial('item detail sheet and list view', () => {
         await expect(pane.getByRole('status').filter({ hasText: 'Loading item details…' })).toHaveCount(0)
         const loadedPositions = await stable.evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().top))
         expect(loadedPositions).toEqual(positions)
-        await expect(pane.getByText('Open Food Facts')).toHaveCount(0)
+        await expect(pane.getByText('Open Food Facts', { exact: true })).toHaveCount(0)
       }
       await pane.getByRole('button', { name: 'Close' }).click()
       removed = true

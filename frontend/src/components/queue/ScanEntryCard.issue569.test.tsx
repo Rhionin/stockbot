@@ -468,3 +468,85 @@ describe('issue 569: add as a new item on resolved stock-out', () => {
     });
   });
 });
+
+describe('Open Food Facts offer after naming', () => {
+  const offerText = "You named this. Open Food Facts doesn't know it.";
+  const household = 'house-1';
+
+  beforeEach(() => {
+    cleanToasts();
+    window.localStorage.clear();
+  });
+
+  afterEach(() => {
+    cleanToasts();
+    vi.unstubAllGlobals();
+  });
+
+  const nameIt = async (typed: string) => {
+    await openDefinePanel();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Product name' }), { target: { value: typed } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add as a new item' }));
+  };
+
+  const renderCard = (entry: ScanEntry) =>
+    render(
+      <ScanEntryCard
+        entry={entry}
+        householdId={household}
+        selected={false}
+        onSelectedChange={vi.fn()}
+        onChanged={vi.fn()}
+      />,
+    );
+
+  it('offers Open Food Facts once for a barcode the household named', async () => {
+    stubQueueFetch([], 0);
+    const first = renderCard(unresolvedEntry());
+    await nameIt('Hand soap');
+
+    const link = await screen.findByRole('link', { name: /Add to Open Food Facts/ });
+    expect(screen.getByText(offerText)).toBeInTheDocument();
+    expect(link).toHaveAttribute('href', `https://world.openfoodfacts.org/product/${barcode}`);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+    expect(screen.queryByText(offerText)).not.toBeInTheDocument();
+
+    first.unmount();
+    renderCard(unresolvedEntry());
+    await nameIt('Hand soap');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Add it and take it out' })).toBeInTheDocument());
+    expect(screen.queryByText(offerText)).not.toBeInTheDocument();
+  });
+
+  it('does not offer it for a product that came from Open Food Facts', async () => {
+    stubQueueFetch([], 0);
+    renderCard(resolvedEntry());
+    await nameIt('Household soap name');
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Add it and take it out' })).toBeInTheDocument());
+    expect(screen.queryByText(offerText)).not.toBeInTheDocument();
+  });
+
+  it('does not offer it when naming fails', async () => {
+    const base = vi.fn();
+    stubQueueFetch([], 0);
+    const stubbed = globalThis.fetch;
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      base();
+      if (String(input) === '/api/scans/scan-569' && init?.method === 'PATCH') {
+        return Promise.resolve(json({ error: 'boom' }, 500));
+      }
+      return stubbed(input, init);
+    }));
+    renderCard(unresolvedEntry());
+    await nameIt('Hand soap');
+
+    await waitFor(() => expect(base.mock.calls.length).toBeGreaterThan(0));
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Add it and take it out' })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Add as a new item' })).toBeEnabled();
+    });
+    expect(screen.queryByText(offerText)).not.toBeInTheDocument();
+  });
+});

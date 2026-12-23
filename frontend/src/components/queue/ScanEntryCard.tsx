@@ -32,6 +32,7 @@ import { heldByBanner, storageFailure } from './scanEntryErrors';
 import { useUnitCountEditor } from './useUnitCountEditor';
 import { useExpiryEditor } from './useExpiryEditor';
 import { useGroupHint, usePackCount } from './useScanHintActions';
+import { NamedProductOffer } from './NamedProductOffer';
 import { useLinkOffer, useNewItemName } from './useLinkOffer';
 import { ScanUnitStepper } from './ScanUnitStepper';
 import { ScanExpirySlot } from './ScanExpirySlot';
@@ -54,6 +55,7 @@ export interface ScanEntryCardProps {
   onStorageFailure?: (code: string, message: string) => void;
   onStocked?: (productId: string) => void;
   userId?: string;
+  householdId?: string;
 }
 
 const prefersReducedMotion = () =>
@@ -76,6 +78,7 @@ export const ScanEntryCard = ({
   onStorageFailure,
   onStocked,
   userId,
+  householdId = '',
 }: ScanEntryCardProps) => {
   const blockedBodyId = useId();
   const articleRef = useRef<HTMLElement>(null);
@@ -89,6 +92,7 @@ export const ScanEntryCard = ({
   const [whatOpen, setWhatOpen] = useState(false);
   const [offerBackfill, setOfferBackfill] = useState(false);
   const [addedName, setAddedName] = useState('');
+  const [namedProductId, setNamedProductId] = useState('');
   const sentenceToastId = useRef('');
 
   const isStockIn = entry.direction === 'stock_in';
@@ -309,6 +313,7 @@ export const ScanEntryCard = ({
       await createProductOverride({ barcode: entry.barcode, productId: created.id });
       const updated = await updateScanEntry(entry.id, { productId: created.id, status: 'pending' });
       setAddedName(name);
+      setNamedProductId(created.id);
       if (readOnHand(updated) === 0) {
         showBackfillCard(name);
         onBlocked?.();
@@ -623,6 +628,10 @@ export const ScanEntryCard = ({
             Remove
           </Button>
         </Group>
+      )}
+
+      {namedProductId !== '' && householdId !== '' && (
+        <NamedProductOffer householdId={householdId} productId={namedProductId} barcode={entry.barcode} />
       )}
 
       <Drawer opened={whatOpen} onClose={() => setWhatOpen(false)} position="bottom" title="What is it?" size="lg">
