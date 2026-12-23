@@ -126,3 +126,16 @@ func TestScanHistoryIgnoresAnotherHouseholdsCursor(t *testing.T) {
 		t.Fatalf("foreign cursor returned %v", got)
 	}
 }
+
+func TestScanQueueRejectsBefore(t *testing.T) {
+	handler, env := setupTestWithDB(t)
+	finishOpening(env)
+	seedBoundedScans(t, env, 3)
+	for _, path := range []string{"/api/scans?before=done-001", "/api/scans?status=pending&before=done-001", "/api/scans?status=qr&before=x"} {
+		exchangeJSON(t, handler, http.MethodGet, path, "", http.StatusBadRequest)
+	}
+	got := listedScanIDs(t, exchangeJSON(t, handler, http.MethodGet, "/api/scans?status=committed&before=done-002", "", http.StatusOK))
+	if strings.Join(got, ",") != "done-000,done-001" {
+		t.Fatalf("committed before = %v", got)
+	}
+}

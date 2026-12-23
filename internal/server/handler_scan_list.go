@@ -35,6 +35,10 @@ func (h *ScanListHandler) Handle(req Request[struct{}, struct{}]) (changeView, e
 		return changeView{}, BadRequest("since does not apply to that history page")
 	}
 
+	if before != "" && status != scan.Committed && status != scan.Cancelled {
+		return changeView{}, BadRequest("before only applies to committed or cancelled scans")
+	}
+
 	scope, err := requestScope(req.Context)
 	if err != nil {
 		return changeView{}, err

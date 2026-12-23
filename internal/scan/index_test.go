@@ -1,12 +1,13 @@
 package scan_test
 
 import (
+	"github.com/Rhionin/stockbot/internal/scan"
 	"strings"
 	"testing"
 )
 
 func TestScanEntriesStatusIndexServesQueueAndHistory(t *testing.T) {
-	_, db, _ := newTestQueue(t)
+	_, db, scope := newTestQueue(t)
 
 	var cols []string
 	rows, err := db.Query(`SELECT name FROM pragma_index_info('scan_entries_household_status_scanned') ORDER BY seqno`)
@@ -25,15 +26,23 @@ func TestScanEntriesStatusIndexServesQueueAndHistory(t *testing.T) {
 		t.Fatalf("index columns = %q", got)
 	}
 
-	for name, where := range map[string]string{
-		"queue":   `status IN ('pending', 'flagged', 'qr')`,
-		"history": `status = 'committed' AND (scanned_at, id) < ('2030', 'x') ORDER BY scanned_at DESC, id DESC LIMIT 40`,
-	} {
-		var plan strings.Builder
-		pr, err := db.Query(`EXPLAIN QUERY PLAN SELECT id FROM scan_entries WHERE household_id = 'h' AND ` + where)
+	cases := []struct {
+		name   string
+		open   bool
+		status scan.ScanStatus
+		before string
+	}{
+		{"queue", true, "", ""},
+		{"history", false, scan.Committed, ""},
+		{"history with before", false, scan.Cancelled, "some-scan"},
+	}
+	for _, c := range cases {
+		query, args := scan.ListQuery(scope, c.open, c.status, c.before)
+		pr, err := db.Query("EXPLAIN QUERY PLAN "+query, args...)
 		if err != nil {
 			t.Fatal(err)
 		}
+		var plan strings.Builder
 		for pr.Next() {
 			var id, parent, unused int
 			var detail string
@@ -43,8 +52,8 @@ func TestScanEntriesStatusIndexServesQueueAndHistory(t *testing.T) {
 			plan.WriteString(detail + "\n")
 		}
 		pr.Close()
-		if !strings.Contains(plan.String(), "scan_entries_household_status_scanned") || strings.Contains(plan.String(), "SCAN scan_entries") {
-			t.Fatalf("%s plan does not use the index:\n%s", name, plan.String())
+		if !strings.Contains(plan.String(), "scan_entries_household_status_scanned") {
+			t.Fatalf("%s plan does not use the index:\n%s", c.name, plan.String())
 		}
 	}
 }

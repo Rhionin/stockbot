@@ -340,6 +340,30 @@ func (r *Queue) listScanEntries(ctx context.Context, scope tenant.Scope, f listF
 	if err := scope.Require(); err != nil {
 		return nil, err
 	}
+	query, args := buildListQuery(scope, f)
+
+	rows, err := r.reader().QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("ListScanEntries: %w", err)
+	}
+	defer rows.Close()
+
+	var entries []ScanEntry
+	for rows.Next() {
+		entry, err := scanScanEntry(rows, true)
+		if err != nil {
+			return nil, fmt.Errorf("ListScanEntries scan: %w", err)
+		}
+		entries = append(entries, *entry)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("ListScanEntries rows: %w", err)
+	}
+	return entries, nil
+}
+
+// buildListQuery returns the SQL and arguments for one scan list read.
+func buildListQuery(scope tenant.Scope, f listFilter) (string, []any) {
 	query := `
 		SELECT 
 			se.id, se.user_id, se.barcode, se.scanned_at, se.direction, se.unit_count, 
@@ -379,25 +403,7 @@ func (r *Queue) listScanEntries(ctx context.Context, scope tenant.Scope, f listF
 	} else {
 		query += ` ORDER BY se.scanned_at ASC`
 	}
-
-	rows, err := r.reader().QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, fmt.Errorf("ListScanEntries: %w", err)
-	}
-	defer rows.Close()
-
-	var entries []ScanEntry
-	for rows.Next() {
-		entry, err := scanScanEntry(rows, true)
-		if err != nil {
-			return nil, fmt.Errorf("ListScanEntries scan: %w", err)
-		}
-		entries = append(entries, *entry)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("ListScanEntries rows: %w", err)
-	}
-	return entries, nil
+	return query, args
 }
 
 // UpdateScanEntry updates direction, unit_count, expires_at, product_id, and
