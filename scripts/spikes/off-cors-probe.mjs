@@ -77,30 +77,29 @@ async function call(name, spec) {
 const JPEG =
   '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA='
 const auth = { Authorization: BASIC }
-const cred = { user_id: 'off', password: 'off' }
-const seq = (n, s) => call(n, s)
+const cred = { user_id: process.env.OFF_USER || 'off', password: process.env.OFF_PASS || 'off' }
 
 for (const [label, hdr] of [['basic-auth', auth], ['no-basic-auth', {}]]) {
-  await seq(`1 text edit (${label})`, {
+  await call(`1 text edit (${label})`, {
     method: 'POST', url: `${BASE}/cgi/product_jqm2.pl`, headers: hdr,
     fields: { code: CODE, ...cred, product_name: 'Stockbot CORS probe', comment: 'cors probe' },
   })
-  await seq(`2 photo upload (${label})`, {
+  await call(`2 photo upload (${label})`, {
     method: 'POST', url: `${BASE}/cgi/product_image_upload.pl`, headers: hdr,
     fields: { code: CODE, ...cred, imagefield: 'front_en' },
     file: { name: 'imgupload_front_en', b64: JPEG },
   })
 }
-await seq('3a v3 product write (basic-auth)', {
+await call('3a v3 product write (basic-auth)', {
   method: 'PATCH', url: `${BASE}/api/v3/product/${CODE}`, headers: auth,
-  json: { user_id: 'off', password: 'off', product: { product_name: 'Stockbot CORS probe v3' } },
+  json: { ...cred, product: { product_name: 'Stockbot CORS probe v3' } },
 })
-await seq('3b v3 product write POST (basic-auth)', {
+await call('3b v3 product write POST (basic-auth)', {
   method: 'POST', url: `${BASE}/api/v3/product/${CODE}`, headers: auth,
-  json: { user_id: 'off', password: 'off', product: { product_name: 'Stockbot CORS probe v3' } },
+  json: { ...cred, product: { product_name: 'Stockbot CORS probe v3' } },
 })
-await seq('4 read-back (basic-auth)', { method: 'GET', url: `${BASE}/api/v2/product/${CODE}.json?fields=code,product_name,images`, headers: auth })
-await seq('4 read-back (no-basic-auth)', { method: 'GET', url: `${BASE}/api/v2/product/${CODE}.json?fields=code,product_name,images` })
+await call('4 read-back (basic-auth)', { method: 'GET', url: `${BASE}/api/v2/product/${CODE}.json?fields=code,product_name,images`, headers: auth })
+await call('4 read-back (no-basic-auth)', { method: 'GET', url: `${BASE}/api/v2/product/${CODE}.json?fields=code,product_name,images` })
 
 console.log(JSON.stringify({ origin, code: CODE }))
 await browser.close()

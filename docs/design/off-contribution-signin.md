@@ -25,11 +25,12 @@ Notes:
 - **Basic-auth layer.** Rows 1/1b and 2/2b behave the same with and without it, so it is not what breaks a cross-origin call. Staging answered the write calls without HTTP basic auth too (a 403 from the application, not a 401 challenge).
 - **Why 403.** The same calls from `curl` give the same 403 with the same message, so the failure is the credentials, not the browser or CORS. `off` / `off` was not accepted on staging on this date.
 - **Fields.** No field name differed from the issue's list; none could be confirmed against a successful write.
+- The v3 image upload endpoint was not tried; only the v3 product write (rows 3a/3b) was.
 - Not tested: whether a real account's login would also be accepted cross-origin (it is the same code path as `off`/`off`, since the 403 comes from the application after CORS headers are added), and whether production (`world.openfoodfacts.org`) sends the same CORS headers. The CORS config looks like a shared nginx rule, but that is not verified.
 
 ## Suggested next step
 
-Re-run the probe with a throwaway real staging account (`OFF_USER`/`OFF_PASS` are not wired up yet; edit the `cred` constant) to confirm a write and a photo upload land and the image read-back shows up. If they do, F is viable. If that cannot be done, D is the safe default.
+Re-run the probe with a throwaway real staging account (set `OFF_USER` and `OFF_PASS`; they default to `off`/`off`) to confirm a write and a photo upload land and the image read-back shows up. If they do, F is viable. If that cannot be done, D is the safe default.
 
 ## Docs used
 
