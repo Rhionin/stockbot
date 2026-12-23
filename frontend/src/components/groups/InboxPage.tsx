@@ -113,6 +113,7 @@ export const InboxPage = ({ embedded = false, focusId }: { embedded?: boolean; f
       await acceptSuggestion(card.id, selected, renamed, target);
       setConflictFor(null);
       await load();
+      window.dispatchEvent(new Event('stockbot:item-changed'));
     } catch (requestError) {
       if (requestError instanceof ApiError && requestError.code === 'target_decision_required') {
         setConflictFor({ cardId: card.id, members: requestError.members });
@@ -131,6 +132,7 @@ export const InboxPage = ({ embedded = false, focusId }: { embedded?: boolean; f
     try {
       await dismissSuggestion(card.id);
       await load();
+      window.dispatchEvent(new Event('stockbot:item-changed'));
     } catch (requestError) {
       setError(inlineFailure(requestError, 'Unable to dismiss that suggestion.') ?? '');
     } finally {
@@ -149,6 +151,7 @@ export const InboxPage = ({ embedded = false, focusId }: { embedded?: boolean; f
         return;
       }
       await load();
+      window.dispatchEvent(new Event('stockbot:item-changed'));
     } catch (requestError) {
       setError(inlineFailure(requestError, 'Unable to look for groups.') ?? '');
     } finally {
@@ -162,6 +165,7 @@ export const InboxPage = ({ embedded = false, focusId }: { embedded?: boolean; f
     try {
       await skipSuggestion(card.id);
       setIndex((current) => (cards.length <= 1 ? 0 : (current + 1) % cards.length));
+      window.dispatchEvent(new Event('stockbot:item-changed'));
     } catch (requestError) {
       setError(inlineFailure(requestError, 'Unable to skip that suggestion.') ?? '');
     }

@@ -3,12 +3,14 @@ import { Badge, Burger, Indicator, Menu, MenuDivider, MenuItem, MenuLabel } from
 import { useNavigate } from 'react-router-dom';
 import { listSuggestions } from '../../api/client';
 import { useHouseholdSession } from '../auth/householdSession';
+import { useLiveHint } from '../household/liveHints';
 import { BuildStamp } from '../build/BuildStamp';
-import { inlineFailure } from '@stockbot/shared/contract';
 
 export interface AppMenuProps {
   onCredentialsChanged: () => void;
 }
+
+const LIVE_TYPES = ['stock'] as const;
 
 const suggestionReviewLabel = (count: number) =>
   `Review ${count} group ${count === 1 ? 'suggestion' : 'suggestions'}`;
@@ -19,20 +21,14 @@ export const AppMenu = ({ onCredentialsChanged }: AppMenuProps) => {
   const session = useHouseholdSession();
   const [opened, setOpened] = useState(false);
   const [loaded, setLoaded] = useState(false);
-  const [loadError, setLoadError] = useState('');
   const [suggestionCount, setSuggestionCount] = useState(0);
 
   const reload = useCallback(async () => {
     try {
-      setLoadError('');
-      try {
-        const cards = await listSuggestions();
-        setSuggestionCount(cards.length);
-      } catch {
-        setSuggestionCount(0);
-      }
-    } catch (requestError) {
-      setLoadError(inlineFailure(requestError, 'Unable to load store settings.') ?? '');
+      const cards = await listSuggestions();
+      setSuggestionCount(cards.length);
+    } catch {
+      // Keep the last known count when a refresh fails.
     } finally {
       setLoaded(true);
     }
@@ -41,6 +37,14 @@ export const AppMenu = ({ onCredentialsChanged }: AppMenuProps) => {
   useEffect(() => {
     void Promise.resolve().then(reload);
   }, [reload]);
+
+  useEffect(() => {
+    const refresh = () => { void reload(); };
+    window.addEventListener('stockbot:item-changed', refresh);
+    return () => window.removeEventListener('stockbot:item-changed', refresh);
+  }, [reload]);
+  const onHint = useCallback(() => { void reload(); }, [reload]);
+  useLiveHint(LIVE_TYPES, onHint, 60_000);
 
   const stage1 = session.auth?.kind === 'account';
 
@@ -54,7 +58,7 @@ export const AppMenu = ({ onCredentialsChanged }: AppMenuProps) => {
       dropdownWebHook="app-menu-dropdown"
       target={(props) => (
         <Indicator disabled={suggestionCount === 0} label={suggestionCount} size={16} color="red" offset={12}>
-          <Burger {...props} webHook="app-menu-button" opened={opened} aria-label="Menu" />
+          <Burger {...props} webHook="app-menu-button" opened={opened} aria-label={suggestionCount > 0 ? `Menu, ${suggestionCount} group ${suggestionCount === 1 ? 'suggestion' : 'suggestions'}` : 'Menu'} />
         </Indicator>
       )}
     >
@@ -71,11 +75,8 @@ export const AppMenu = ({ onCredentialsChanged }: AppMenuProps) => {
           {suggestionReviewLabel(suggestionCount)}
         </MenuItem>
       )}
-      {!loaded && loadError === '' && (
+      {!loaded && (
         <MenuItem disabled>Loading menu</MenuItem>
-      )}
-      {loaded && loadError !== '' && (
-        <MenuItem disabled>{loadError}</MenuItem>
       )}
       <MenuItem onPress={() => void navigate('/inventory?filter=groups&rescan=1')}>Look for more groups</MenuItem>
       <MenuItem onPress={() => void navigate('/diagnostics')}>Diagnostics</MenuItem>

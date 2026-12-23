@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { GroupSuggestion } from '@stockbot/shared/types';
 import { installFakeBackend, type FakeRequest } from '../../test/fakeBackend';
 import { InboxPage } from './InboxPage';
@@ -191,5 +191,79 @@ describe('InboxPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Look for more groups' }));
     expect(await screen.findByLabelText('Great Value Peanut Butter')).toBeChecked();
     expect(screen.queryByText('No new groups found')).not.toBeInTheDocument();
+  });
+
+  describe('tells the menu when suggestions change', () => {
+    const listen = () => {
+      const seen = vi.fn();
+      window.addEventListener('stockbot:item-changed', seen);
+      return seen;
+    };
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it('fires after accepting a suggestion', async () => {
+      let open = [card];
+      renderInbox((url, init) => {
+        if (url === '/api/group-suggestions' && (init?.method ?? 'GET') === 'GET') return json(open);
+        if (url.endsWith('/accept')) {
+          open = [];
+          return json({ id: 'g', name: 'Peanut butter', rule: 'same_as_ran_out', ruleConfirmed: false, members: [], runningLow: false });
+        }
+        throw new Error(`Unexpected ${init?.method} ${url}`);
+      });
+      const seen = listen();
+      fireEvent.click(await screen.findByRole('button', { name: 'Group these' }));
+      await screen.findByText('Nothing to review.');
+      expect(seen).toHaveBeenCalledTimes(1);
+      window.removeEventListener('stockbot:item-changed', seen);
+    });
+
+    it('fires after dismissing a suggestion', async () => {
+      let open = [card];
+      renderInbox((url, init) => {
+        if (url === '/api/group-suggestions' && (init?.method ?? 'GET') === 'GET') return json(open);
+        if (url.endsWith('/dismiss')) {
+          open = [];
+          return new Response(null, { status: 204 });
+        }
+        throw new Error(`Unexpected ${init?.method} ${url}`);
+      });
+      const seen = listen();
+      fireEvent.click(await screen.findByRole('button', { name: 'Not the same' }));
+      await screen.findByText('Nothing to review.');
+      expect(seen).toHaveBeenCalledTimes(1);
+      window.removeEventListener('stockbot:item-changed', seen);
+    });
+
+    it('fires after skipping a suggestion', async () => {
+      renderInbox((url, init) => {
+        if (url === '/api/group-suggestions' && (init?.method ?? 'GET') === 'GET') return json([card]);
+        if (url.endsWith('/skip')) return new Response(null, { status: 204 });
+        throw new Error(`Unexpected ${init?.method} ${url}`);
+      });
+      const seen = listen();
+      fireEvent.click(await screen.findByRole('button', { name: 'Skip for now' }));
+      await waitFor(() => expect(seen).toHaveBeenCalledTimes(1));
+      window.removeEventListener('stockbot:item-changed', seen);
+    });
+
+    it('fires after a rescan finds groups', async () => {
+      let open: GroupSuggestion[] = [];
+      renderInbox((url, init) => {
+        if (url === '/api/group-suggestions' && (init?.method ?? 'GET') === 'GET') return json(open);
+        if (url === '/api/group-suggestions/rescan') {
+          open = [card];
+          return json([card]);
+        }
+        throw new Error(`Unexpected ${init?.method} ${url}`);
+      });
+      const seen = listen();
+      fireEvent.click(await screen.findByRole('button', { name: 'Look for more groups' }));
+      await screen.findByLabelText('Great Value Peanut Butter');
+      expect(seen).toHaveBeenCalledTimes(1);
+      window.removeEventListener('stockbot:item-changed', seen);
+    });
   });
 });
