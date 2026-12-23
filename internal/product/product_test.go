@@ -1139,6 +1139,13 @@ func TestListProductsCarriesBarcodes(t *testing.T) {
 	if err := catalog.UpsertBarcodeMapping(ctx, "0012345678905", "p1", "global", ""); err != nil {
 		t.Fatalf("UpsertBarcodeMapping: %v", err)
 	}
+	other := "0190bbbb-cccc-7000-8000-0000000000c3"
+	if _, err := catalog.AddHousehold(ctx, other, "Household Birch"); err != nil {
+		t.Fatalf("AddHousehold: %v", err)
+	}
+	if err := catalog.UpsertBarcodeMapping(ctx, "0077777000001", "p2", "user_override", other); err != nil {
+		t.Fatalf("UpsertBarcodeMapping: %v", err)
+	}
 	got, err := catalog.ListProducts(ctx, scope)
 	if err != nil {
 		t.Fatalf("ListProducts: %v", err)
@@ -1147,6 +1154,6 @@ func TestListProductsCarriesBarcodes(t *testing.T) {
 		t.Fatalf("expected Oat milk to carry its barcode, got %+v", got)
 	}
 	if len(got[1].Barcodes) != 0 {
-		t.Fatalf("expected Rice to have no barcodes, got %v", got[1].Barcodes)
+		t.Fatalf("expected Rice to hide another household's barcode, got %v", got[1].Barcodes)
 	}
 }
