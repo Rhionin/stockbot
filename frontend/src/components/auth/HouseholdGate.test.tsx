@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AUTH_SESSION_PATH, OFFLINE_SENTENCE, SESSION_EXPIRED_SENTENCE, notifyApiSuccess } from '@stockbot/shared/contract';
+import { AUTH_SESSION_PATH, type AuthSession, OFFLINE_SENTENCE, SESSION_EXPIRED_SENTENCE, notifyApiSuccess } from '@stockbot/shared/contract';
 import { listProducts } from '../../api/client';
 import { installFakeBackend, jsonReply } from '../../test/fakeBackend';
 import { HouseholdGate } from './HouseholdGate';
@@ -17,7 +17,7 @@ const SETUP_SENTENCE = "Whoever runs this server needs to finish setting it up."
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
-const signedOut = {
+const signedOut: AuthSession = {
   user: null,
   kind: 'signed_out',
   memberships: [],
@@ -26,7 +26,7 @@ const signedOut = {
   operator: false,
 };
 
-const accountSession = {
+const accountSession: AuthSession = {
   kind: 'account',
   user: { id: 'user-1', email: 'ada@example.com', name: 'Ada' },
   memberships: [{ householdId: 'hh-1', name: 'Pantry', role: 'owner', deletedAt: null }],

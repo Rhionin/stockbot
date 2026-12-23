@@ -50,6 +50,7 @@ const stockedShelf = (productId: string, name: string) => ({
     product: product(productId, name),
     targetQuantity: null,
     createdAt: '2026-03-20T10:00:00Z',
+    replenishmentMode: 'target' as const,
   },
   instanceCount: 2,
   nearExpiryCount: 0,

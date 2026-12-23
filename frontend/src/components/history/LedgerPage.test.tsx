@@ -48,7 +48,7 @@ const moves: LedgerMove[] = [
 ];
 
 let backend: FakeBackend;
-const seedLedger = (ledger: unknown) => backend.on('GET', '/api/history', ledger);
+const seedLedger = (ledger: object) => backend.on('GET', '/api/history', ledger);
 const previewRequests = () => backend.requests.filter((r) => r.path.endsWith('/preview'));
 const moveRequests = (method: string) => backend.requests.filter((r) => r.method === method && r.path.startsWith('/api/moves/') && !r.path.endsWith('/preview'));
 
