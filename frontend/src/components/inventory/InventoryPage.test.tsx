@@ -146,6 +146,7 @@ describe('InventoryPage', () => {
     expect(screen.getByText('No products or groups match.')).toBeInTheDocument();
     expect(screen.getByText('Search looks at names, categories, and barcodes.')).toBeInTheDocument();
     const clears = screen.getAllByRole('button', { name: 'Clear search' });
+    expect(clears).toHaveLength(2);
     fireEvent.click(clears[clears.length - 1]!);
     expect(screen.getByText('Sourdough')).toBeInTheDocument();
   });
