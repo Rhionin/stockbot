@@ -2051,6 +2051,7 @@ describe('ScanQueuePage', () => {
     function queueFetch(options: {
       mode?: 'stock_in' | 'stock_out';
       connected?: boolean;
+      scannerPaired?: boolean;
       onScan?: (body: { barcode: string; direction?: string }) => ScanEntry;
       onMode?: (mode: string) => void;
     }) {
@@ -2061,6 +2062,19 @@ describe('ScanQueuePage', () => {
           const body = init.body ? (JSON.parse(String(init.body)) as { mode: string }) : { mode: '' };
           options.onMode?.(body.mode);
           return Promise.resolve(jsonResponse({ mode: body.mode }));
+        }
+        if (url.endsWith('/api/devices')) {
+          return Promise.resolve(jsonResponse({
+            devices: options.scannerPaired === false ? [] : [{
+              id: 'dev-1', label: 'Pantry', kind: 'esp32_scanner', revokedAt: null,
+              createdAt: '2026-03-01T00:00:00Z', lastSeenAt: null, online: false,
+            }],
+          }));
+        }
+        if (url.endsWith('/api/devices/pair') && init?.method === 'POST') {
+          return Promise.resolve(jsonResponse({
+            code: 'ABCDEF', qrPayload: 'q', pairingId: 'p1', qrValue: 'q', barcodeValue: 'PAIR:ABC', expiresAt: '2999-01-01T00:00:00Z',
+          }));
         }
         if (url.endsWith('/api/scanner/config')) {
           return Promise.resolve(jsonResponse({
@@ -2114,10 +2128,33 @@ describe('ScanQueuePage', () => {
 
       render(<ScanQueuePage />);
 
-      expect(await screen.findByText('Scanner disconnected')).toBeInTheDocument();
-      expect(screen.getByText(/scan with this device's camera instead/i)).toBeInTheDocument();
+      expect(await screen.findByText('Scanner disconnected.')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Scan with camera' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Connect a scanner' })).toBeInTheDocument();
       expect(getUserMedia).not.toHaveBeenCalled();
+    });
+
+    it('says no scanner is connected when none was ever paired', async () => {
+      vi.stubGlobal('fetch', queueFetch({ connected: false, scannerPaired: false }));
+
+      render(<ScanQueuePage />);
+
+      expect(await screen.findByText('No scanner connected.')).toBeInTheDocument();
+      expect(screen.queryByText('Scanner disconnected.')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Connect a scanner' })).toBeInTheDocument();
+    });
+
+    it('opens the pairing dialog from the status line and keeps it after the camera opens', async () => {
+      installDetector('0123456789012');
+      vi.stubGlobal('fetch', queueFetch({ connected: false }));
+
+      render(<ScanQueuePage />);
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Scan with camera' }));
+      const connect = await screen.findByRole('button', { name: 'Connect a scanner' });
+      fireEvent.click(connect);
+
+      expect(await screen.findByLabelText('Pairing code')).toBeInTheDocument();
     });
 
     it('enqueues a camera barcode in the current scanner mode', async () => {
