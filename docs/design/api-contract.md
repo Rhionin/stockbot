@@ -1176,13 +1176,13 @@ Phone camera or a keyboard wedge in the browser. Same body as today's create, wi
 | | |
 |---|---|
 | X-Household-Id | Required |
-| Request | Query `since` (scope cursor) for the queue, or `status` plus `limit` and `before` for history. `status` is `pending`, `flagged`, `committed`, `cancelled`, or `qr`. `userId` is not a query parameter. |
-| Response | Queue: `200` `ScanChanges`. Unchanged sends `Cache-Control: no-store`. History: `200` `{ scans: HostedScanEntry[], nextBefore: string \| null }`, where `nextBefore` is the next `before` query and `since` does not apply. |
+| Request | Query `since` (scope cursor) for the queue, or `status` plus `before` for history. `status` is `pending`, `flagged`, `committed`, `cancelled`, or `qr`. `userId` is not a query parameter. |
+| Response | Queue: `200` `ScanChanges`. Unchanged sends `Cache-Control: no-store`. History: `200` `HostedScanEntry[]`, one page of 40 rows. `since` does not apply. |
 | Errors | `unauthorized`, `validation`, `not_found` |
 
 An omitted `status` returns the queue the Scan screen shows today: pending, flagged, and qr. Decided by PM in [the review comment](https://github.com/Rhionin/stockbot/pull/364#issuecomment-6357031445). `since` applies to that queue. The cursor is the `scans` scope cursor, not a cursor per status.
 
-`committed` and `cancelled` are history. `since` does not apply to that paging. They are paginated with `limit` (default 50, maximum 100) and `before` (the previous page's `nextBefore`). The page is newest first. The body returns `nextBefore: string | null`, null on the last page. `since` on a history status, or `before` on a queue status, is `validation`.
+`committed` and `cancelled` are history. `since` does not apply to that paging. They are paginated in pages of 40 (no `limit` parameter). The first page holds the newest 40 rows. `before` is the id of the oldest row the client already has, and returns the 40 rows older than it. Rows within a page are oldest first. A page shorter than 40 is the last one, and an unknown or other-household `before` returns an empty page. `GET /api/scans/history` is the committed-only form of the same paging. `since` on a history status, or `before` on a queue status, is `validation`.
 
 ```ts
 interface HostedScanEntry {

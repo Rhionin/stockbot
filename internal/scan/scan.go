@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strconv"
 	"strings"
 	"time"
 
@@ -301,9 +302,68 @@ func (r *Queue) findMergeableScanEntry(ctx context.Context, scope tenant.Scope, 
 // same query. A shelved item counts as 0, which is what a stock-out commit
 // treats as nothing on hand.
 func (r *Queue) ListScanEntries(ctx context.Context, scope tenant.Scope, status ScanStatus) ([]ScanEntry, error) {
+	return r.listScanEntries(ctx, scope, listFilter{status: status})
+}
+
+// HistoryPageSize is how many scan history rows one page returns.
+const HistoryPageSize = 40
+
+// ListOpenScanEntries returns the live queue: pending, flagged and QR entries,
+// oldest first. The status filter runs in SQL so committed and cancelled rows
+// never leave the database.
+func (r *Queue) ListOpenScanEntries(ctx context.Context, scope tenant.Scope) ([]ScanEntry, error) {
+	return r.listScanEntries(ctx, scope, listFilter{open: true})
+}
+
+// ListScanHistory returns one page of committed or cancelled entries, newest
+// page first but oldest first within the page. beforeID is the id of the
+// oldest entry the caller already has; empty fetches the newest page.
+func (r *Queue) ListScanHistory(ctx context.Context, scope tenant.Scope, status ScanStatus, beforeID string) ([]ScanEntry, error) {
+	entries, err := r.listScanEntries(ctx, scope, listFilter{status: status, history: true, beforeID: beforeID})
+	if err != nil {
+		return nil, err
+	}
+	for i, j := 0, len(entries)-1; i < j; i, j = i+1, j-1 {
+		entries[i], entries[j] = entries[j], entries[i]
+	}
+	return entries, nil
+}
+
+type listFilter struct {
+	status   ScanStatus
+	open     bool
+	history  bool
+	beforeID string
+}
+
+func (r *Queue) listScanEntries(ctx context.Context, scope tenant.Scope, f listFilter) ([]ScanEntry, error) {
 	if err := scope.Require(); err != nil {
 		return nil, err
 	}
+	query, args := buildListQuery(scope, f)
+
+	rows, err := r.reader().QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("ListScanEntries: %w", err)
+	}
+	defer rows.Close()
+
+	var entries []ScanEntry
+	for rows.Next() {
+		entry, err := scanScanEntry(rows, true)
+		if err != nil {
+			return nil, fmt.Errorf("ListScanEntries scan: %w", err)
+		}
+		entries = append(entries, *entry)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("ListScanEntries rows: %w", err)
+	}
+	return entries, nil
+}
+
+// buildListQuery returns the SQL and arguments for one scan list read.
+func buildListQuery(scope tenant.Scope, f listFilter) (string, []any) {
 	query := `
 		SELECT 
 			se.id, se.user_id, se.barcode, se.scanned_at, se.direction, se.unit_count, 
@@ -327,31 +387,23 @@ func (r *Queue) ListScanEntries(ctx context.Context, scope tenant.Scope, status 
 
 	args := []any{scope.HouseholdID(), scope.HouseholdID(), scope.HouseholdID()}
 
-	if status != "" {
+	if f.open {
+		query += ` AND se.status IN ('pending', 'flagged', 'qr')`
+	} else if f.status != "" {
 		query += ` AND se.status = ?`
-		args = append(args, string(status))
+		args = append(args, string(f.status))
+	}
+	if f.history && f.beforeID != "" {
+		query += ` AND (se.scanned_at, se.id) < (SELECT scanned_at, id FROM scan_entries WHERE id = ? AND household_id = ?)`
+		args = append(args, f.beforeID, scope.HouseholdID())
 	}
 
-	query += ` ORDER BY se.scanned_at ASC`
-
-	rows, err := r.reader().QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, fmt.Errorf("ListScanEntries: %w", err)
+	if f.history {
+		query += ` ORDER BY se.scanned_at DESC, se.id DESC LIMIT ` + strconv.Itoa(HistoryPageSize)
+	} else {
+		query += ` ORDER BY se.scanned_at ASC`
 	}
-	defer rows.Close()
-
-	var entries []ScanEntry
-	for rows.Next() {
-		entry, err := scanScanEntry(rows, true)
-		if err != nil {
-			return nil, fmt.Errorf("ListScanEntries scan: %w", err)
-		}
-		entries = append(entries, *entry)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("ListScanEntries rows: %w", err)
-	}
-	return entries, nil
+	return query, args
 }
 
 // UpdateScanEntry updates direction, unit_count, expires_at, product_id, and
