@@ -14,9 +14,6 @@
     "internal/server/sentry_db_spans_test.go": 1,
     "internal/server/sentry_wire_test.go": 1,
     "internal/server/server_timing_test.go": 1,
-    "internal/server/sqlite_busy_test.go": 1,
-    "internal/shopping/adjustment_expiry_test.go": 1,
-    "internal/shopping/adjustment_zero_test.go": 1,
-    "internal/shopping/coalescer_test.go": 3
+    "internal/server/sqlite_busy_test.go": 1
   }
 }
