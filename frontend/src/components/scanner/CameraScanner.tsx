@@ -25,6 +25,9 @@ const manualField = webStyle({ flex: '1 1 12rem' });
 export interface CameraScannerProps {
   onScan: (barcode: string) => void;
   onOpenChange?: (open: boolean) => void;
+  // Bumping this opens the camera, for a launcher rendered elsewhere on the page.
+  openRequest?: number;
+  hideLauncher?: boolean;
   formats?: readonly string[];
   // Test seam. Production uses the native detector, then ZXing.
   createDecoder?: (formats: readonly string[]) => Promise<FrameDecoder | null>;
@@ -46,6 +49,8 @@ function CameraIcon() {
 export function CameraScanner({
   onScan,
   onOpenChange,
+  openRequest = 0,
+  hideLauncher = false,
   formats = DEFAULT_BARCODE_FORMATS,
   createDecoder = createFrameDecoder,
 }: CameraScannerProps) {
@@ -258,6 +263,17 @@ export function CameraScanner({
     };
   }, [active, block, cameraPaused, createDecoder, facing, formats, markCaptured]);
 
+  const openRef = useRef(open);
+  useEffect(() => {
+    openRef.current = open;
+  });
+  const handledOpenRequest = useRef(openRequest);
+  useEffect(() => {
+    if (openRequest === handledOpenRequest.current) return;
+    handledOpenRequest.current = openRequest;
+    openRef.current();
+  }, [openRequest]);
+
   function open() {
     const blocked = cameraBlockReason();
     setLastScan('');
@@ -317,6 +333,7 @@ export function CameraScanner({
   }
 
   if (!active) {
+    if (hideLauncher) return null;
     return (
       <div className="camera-scanner-region" role="region" aria-label="Camera barcode scanner">
         <Button

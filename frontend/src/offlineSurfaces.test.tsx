@@ -182,10 +182,10 @@ describe('offline surfaces', () => {
 
     renderQueue();
     expect(await screen.findByText('No pending scans.')).toBeInTheDocument();
-    expect(screen.getByText('Scanner disconnected')).toBeInTheDocument();
+    expect(screen.getByText('Scanner disconnected.')).toBeInTheDocument();
     raiseOfflineBanner();
-    await waitFor(() => expect(screen.queryByText('Scanner disconnected')).not.toBeInTheDocument());
-    expect(screen.getByTestId('server-notice-banner')).toHaveTextContent(OFFLINE_SENTENCE);
+    await waitFor(() => expect(screen.queryByText('Scanner disconnected.')).not.toBeInTheDocument());
+    expect(await screen.findByTestId('server-notice-banner')).toHaveTextContent(OFFLINE_SENTENCE);
   });
 
   it('hides a partial line while offline', async () => {
