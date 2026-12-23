@@ -8,7 +8,7 @@ use std::rc::Rc;
 
 use common::controller_fakes::{
     MockClient, MockDisplay, MockFeedback, MockNvs, MockPortal, MockPower, MockScanner, MockWifi,
-    SharedMockClient, SharedMockWifi,
+    SharedMockClient, SharedMockDisplay, SharedMockWifi,
 };
 use common::memory_ring_storage::MemoryRingStorage;
 
@@ -28,9 +28,16 @@ fn ok(body: &str) -> HttpCallResult {
 
 macro_rules! paired_controller {
     ($controller:ident, $client:ident, $wifi:ident, $online:expr $(, $draws:ident)?) => {
+        paired_controller!(@build $controller, $client, $wifi, $online, shared_display $(, $draws)?)
+    };
+    ($controller:ident, $client:ident, $wifi:ident, $online:expr; $shown:ident) => {
+        paired_controller!(@build $controller, $client, $wifi, $online, $shown)
+    };
+    (@build $controller:ident, $client:ident, $wifi:ident, $online:expr, $shown:ident $(, $draws:ident)?) => {
         let mut scanner = MockScanner::default();
-        let mut display = MockDisplay::default();
-        $(let $draws = display.render_calls.clone();)?
+        let $shown = Rc::new(RefCell::new(MockDisplay::default()));
+        $(let $draws = $shown.borrow().render_calls.clone();)?
+        let mut display = SharedMockDisplay($shown.clone());
         let mut feedback = MockFeedback::default();
         let mut power = MockPower::default();
         let mut nvs = MockNvs::default();
@@ -316,42 +323,42 @@ fn a_second_capture_shows_the_backlog_without_waiting_for_the_first_reply() {
     assert_eq!(draws.get(), initial + 1);
 }
 
+fn ack_next_upload(client: &Rc<RefCell<MockClient>>, index: usize) {
+    let id = client.borrow().send_order[index].clone();
+    client.borrow_mut().completed = Some((
+        ok(""),
+        ParsedDeviceScanResponse {
+            id,
+            status: "created".into(),
+            known: true,
+            ..Default::default()
+        },
+    ));
+}
+
 #[test]
 fn saved_offline_screen_shows_the_real_count_and_leaves_when_the_queue_empties() {
-    paired_controller!(controller, client, wifi, false);
+    paired_controller!(controller, client, wifi, false; display);
     client.borrow_mut().background = true;
     controller.on_barcode_line("4011", false, 20_000);
     controller.on_barcode_line("4012", false, 20_500);
     assert_eq!(controller.ui_screen(), UiScreen::S5OfflineBuffered);
-    assert_eq!(controller.ring_count(), 2);
+    assert_eq!(display.borrow().last.band3, "2 waiting to send");
 
     wifi.borrow_mut().connected = true;
     controller.tick(21_000);
-    let id = client.borrow().send_order[0].clone();
-    client.borrow_mut().completed = Some((
-        ok(""),
-        ParsedDeviceScanResponse {
-            id,
-            status: "created".into(),
-            known: true,
-            ..Default::default()
-        },
-    ));
+    ack_next_upload(&client, 0);
     controller.tick(21_100);
     assert_eq!(controller.ring_count(), 1);
-    assert_eq!(controller.ui_screen(), UiScreen::S5OfflineBuffered);
+    assert_ne!(controller.ui_screen(), UiScreen::S8OfflineSent);
+    let band3 = display.borrow().last.band3.clone();
+    assert!(
+        band3 == "1 waiting to send" || band3.starts_with("Sending 1"),
+        "unexpected band3 after a partial drain: {band3}"
+    );
 
     controller.tick(21_200);
-    let id = client.borrow().send_order[1].clone();
-    client.borrow_mut().completed = Some((
-        ok(""),
-        ParsedDeviceScanResponse {
-            id,
-            status: "created".into(),
-            known: true,
-            ..Default::default()
-        },
-    ));
+    ack_next_upload(&client, 1);
     controller.tick(21_300);
     assert_eq!(controller.ring_count(), 0);
     assert_ne!(controller.ui_screen(), UiScreen::S5OfflineBuffered);
@@ -363,4 +370,9 @@ fn an_empty_queue_at_boot_shows_no_saved_offline_screen() {
     controller.tick(1_000);
     assert_eq!(controller.ring_count(), 0);
     assert_eq!(controller.ui_screen(), UiScreen::S2Idle);
+    assert_ne!(controller.ui_screen(), UiScreen::S8OfflineSent);
+    wifi.borrow_mut().connected = true;
+    controller.tick(2_000);
+    assert_eq!(controller.ui_screen(), UiScreen::S2Idle);
+    assert!(client.borrow().send_order.is_empty());
 }
