@@ -160,7 +160,6 @@ func TestLiveHubInterfaceCopiesFramesAndIgnoresANilHub(t *testing.T) {
 
 	for range 24 {
 		hub.Publish(context.Background(), "house-north", events.LiveHint{Type: "stock", Cursor: "v1.c"}, nil)
-		time.Sleep(time.Millisecond)
 	}
 	n := drainEvents(t, frames)
 	if n == 0 {
