@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { trackEventSource } from '../../telemetry/client';
 import { Alert, Badge, Button, Checkbox, Group, Loader, showToast, Stack, Tabs, Text, Title } from '@stockbot/ui/primitives';
 import { readLastKnownPref, writeLastKnownPref } from '../../api/lastKnown';
-import { createScanEntry, getInventoryList, getScannerConfig, listDevices, listScanEntries, setScannerMode, stage1AuthActive } from '../../api/client';
+import { createScanEntry, getInventoryList, getScannerConfig, getSupplySettings, listDevices, listScanEntries, setScannerMode, stage1AuthActive } from '../../api/client';
+import { OpeningBanner } from '../inventory/OpeningBanner';
 import { usePaneSequence } from '../inventory/paneContext';
 import { eventText } from '../../api/eventPayload';
 import { clearOfflineNotice } from './offlineNotice';
@@ -669,8 +670,18 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
   const offline = useSyncExternalStore(subscribeOfflineBanner, offlineBannerActive, () => false);
   const showRecovery = scannerConnected === false && !offline;
 
+  const [opening, setOpening] = useState(false);
+  useEffect(() => {
+    let live = true;
+    getSupplySettings()
+      .then((settings) => { if (live) setOpening(settings.opening); })
+      .catch(() => undefined);
+    return () => { live = false; };
+  }, []);
+
   return (
     <Stack gap={6} webHook="scan-page">
+      {opening && <OpeningBanner onComplete={() => setOpening(false)} />}
       <div className="scan-page-tools scan-toolbar" data-testid="scan-page-tools">
         <BarcodeInputField onScan={(barcode) => void captureBarcode(barcode)} />
         <div className="scan-toolbar-primary">
