@@ -4,7 +4,7 @@
  * How to use it:
  *   const backend = installFakeBackend();            // stubs global fetch; undone by vi.unstubAllGlobals
  *   backend.scans([scan]);                            // typed from shared/contract.ts response types
- *   backend.on('GET', scansQuery('user-1', 'pending'), () => [scan]);   // untyped, for routes without a typed method
+ *   backend.on('GET', scansQuery('user-1', 'pending'), () => [scan]);   // typed only for paths in TypedRoutes
  *   backend.on('POST', scanCommitPath('scan-1'), jsonReply({ error: 'x', code: 'no_item' }, 409));
  *   backend.on('POST', BATCH_COMMIT_PATH, contractFixture('scan-batch-commit-partial').body);
  *
@@ -21,17 +21,19 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { vi } from 'vitest';
 import {
+  AUTH_SESSION_PATH,
   BATCH_COMMIT_PATH,
   SCANNER_CONFIG_PATH,
   SCANNER_MODE_PATH,
   SCANS_PATH,
   scanCommitPath,
+  type AuthSession,
   type BatchCommitResponse,
   type CommitScanResponse,
   type ScanListEntry,
   type SetScannerModeResponse,
 } from '@stockbot/shared/contract';
-import type { ScannerConfig } from '@stockbot/shared/types';
+import type { InventoryItem, Product, ScannerConfig } from '@stockbot/shared/types';
 
 export type FakeMethod = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
 
@@ -86,6 +88,25 @@ const matches = (route: Route, req: FakeRequest): boolean => {
 // A body that drifts from the real response type fails `npm run typecheck`.
 export type TypedReply<T> = T | Response | ((req: FakeRequest) => T | Response | Promise<T | Response>);
 
+// Routes whose reply is checked against the shared contract: method, then exact path.
+// Any other path (a RegExp, a path with an id, or one with no contract type yet) takes an untyped reply:
+// '/api/groups', '/api/group-suggestions', '/api/restock*', '/api/items/*', '/api/moves/*', '/api/history',
+// '/api/products/search', '/api/products/lookup', '/api/inventory/*', '/api/auth/login', and PATCH /api/scans/*.
+export interface TypedRoutes {
+  GET: {
+    [AUTH_SESSION_PATH]: AuthSession;
+    '/api/inventory': InventoryItem[];
+    '/api/products': Product[];
+  };
+}
+
+type UntypedReply = HandlerFn | Response | string | number | boolean | null | object;
+
+// A mapped path must get its contract type; the untyped form is only for paths absent from TypedRoutes.
+type ReplyFor<M extends FakeMethod, P extends Matcher> = M extends keyof TypedRoutes
+  ? P extends keyof TypedRoutes[M] ? TypedReply<TypedRoutes[M][P]> : UntypedReply
+  : UntypedReply;
+
 export interface FakeBackend {
   /** GET /api/scans (any query) */
   scans(reply: TypedReply<ScanListEntry[]>): FakeBackend;
@@ -97,9 +118,7 @@ export interface FakeBackend {
   batchCommit(reply: TypedReply<BatchCommitResponse>): FakeBackend;
   /** POST /api/scans/{id}/commit */
   scanCommit(id: string, reply: TypedReply<CommitScanResponse>): FakeBackend;
-  on(method: FakeMethod, match: Matcher, handler: HandlerFn): FakeBackend;
-  // eslint-disable-next-line @typescript-eslint/unified-signatures -- the function overload gives the handler's req its type
-  on(method: FakeMethod, match: Matcher, reply: unknown): FakeBackend;
+  on<M extends FakeMethod, P extends Matcher>(method: M, match: P, reply: ReplyFor<M, P>): FakeBackend;
   requests: FakeRequest[];
 }
 

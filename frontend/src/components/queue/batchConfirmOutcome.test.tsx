@@ -7,7 +7,7 @@ import { BATCH_COMMIT_PATH, SCANS_PATH, SERVER_ERROR_FALLBACK } from '@stockbot/
 import { showUndo } from '../restock/undo';
 import { ScanQueuePage } from './ScanQueuePage';
 import { formatExpiryDate } from './queueUtils';
-import type { ItemInstanceWithStatus, ScanEntry } from '@stockbot/shared/types';
+import type { InventoryItem, ItemInstanceWithStatus, Product, ScanEntry } from '@stockbot/shared/types';
 import { openLinkOptions } from './openLinkOptions';
 import { contractFixture, installFakeBackend } from '../../test/fakeBackend';
 
@@ -30,11 +30,12 @@ class FakeEventSource {
   close() {}
 }
 
-const product = (id: string, name: string) => ({
+const product = (id: string, name: string): Product => ({
   id,
   name,
   category: 'Grocery',
   unitOfMeasure: 'carton',
+  createdAt: '2026-03-20T10:00:00Z',
 });
 
 const scanEntry = (overrides: Partial<ScanEntry>): ScanEntry => ({
@@ -87,7 +88,7 @@ const keptLabel = `Expires ${formatExpiryDate(keptInstance.expiresAt!)}`;
 const jsonResponse = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
-const householdItem = (id: string, name: string, instanceCount: number) => ({
+const householdItem = (id: string, name: string, instanceCount: number): InventoryItem => ({
   item: {
     id: `item-${id}`,
     userId: 'user-1',
@@ -95,6 +96,7 @@ const householdItem = (id: string, name: string, instanceCount: number) => ({
     product: product(`prod-${id}`, name),
     targetQuantity: null,
     createdAt: '2026-03-20T10:00:00Z',
+    replenishmentMode: 'target',
   },
   instanceCount,
   nearExpiryCount: 0,
@@ -119,7 +121,7 @@ const squash = (text: string | null) => text?.replace(/\s+/g, ' ').trim();
 
 const searchCatalog = [product('prod-catalog', 'Catalog Oats')];
 
-const inventory = [
+const inventory: InventoryItem[] = [
   {
     item: {
       id: 'item-milk',
@@ -128,6 +130,7 @@ const inventory = [
       product: product('prod-milk', 'Milk'),
       targetQuantity: null,
       createdAt: '2026-03-20T10:00:00Z',
+      replenishmentMode: 'target',
     },
     instanceCount: 2,
     nearExpiryCount: 0,
@@ -142,6 +145,7 @@ const inventory = [
       product: product('prod-oats', 'Oats'),
       targetQuantity: null,
       createdAt: '2026-03-20T10:00:00Z',
+      replenishmentMode: 'target',
     },
     instanceCount: 1,
     nearExpiryCount: 0,
@@ -151,9 +155,9 @@ const inventory = [
 ];
 
 const householdFor = (row: { household?: unknown; wiped?: boolean; cards?: ScanEntry[] }) => {
-  const listed: unknown[] = Array.isArray(row.household) ? (row.household as unknown[]) : inventory;
+  const listed: InventoryItem[] = Array.isArray(row.household) ? (row.household as InventoryItem[]) : inventory;
   if (row.wiped) return listed;
-  const rows = [...listed] as ReturnType<typeof householdItem>[];
+  const rows = [...listed];
   const seen = new Set(rows.map((item) => item.item.productId));
   const ensure = (productId: string | null, name: string) => {
     if (productId === null || productId === '' || seen.has(productId)) return;
@@ -236,7 +240,7 @@ interface OutcomeCase {
   openMore?: boolean;
   household?: unknown;
   wiped?: boolean;
-  catalog?: unknown;
+  catalog?: Product[];
   stillSelected?: boolean;
   fixed?: boolean;
   toast?: string;
