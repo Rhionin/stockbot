@@ -1,6 +1,6 @@
 import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useResource } from '../../utils/useResource';
-import { Alert, Loader, Stack, TextInput, Title } from '@stockbot/ui/primitives';
+import { Alert, Anchor, Button, Loader, Stack, TextInput, Title } from '@stockbot/ui/primitives';
 import { getHouseholdHistory } from '../../api/client';
 import { inlineFailure } from '@stockbot/shared/contract';
 import type { HistoryLedger } from '@stockbot/shared/types';
@@ -95,8 +95,24 @@ export function LedgerPage() {
         </div>
       </div>
       {loading && moves === null && <Loader aria-label="Loading history" />}
-      {error !== '' && <Alert color="red">{error}</Alert>}
-      {showEmpty && <p className="ledger-empty">{ledgerEmptyCopy(direction, query)}</p>}
+      {error !== '' && (
+        <>
+          <Alert color="red">{error}</Alert>
+          <Button variant="default" onPress={reload}>Try again</Button>
+        </>
+      )}
+      {showEmpty && (
+        <>
+          <p className="ledger-empty">{ledgerEmptyCopy(direction, query)}</p>
+          {query.trim() === '' && direction === 'all' ? (
+            <Anchor webHook="ledger-empty-action" to="/inventory">Go to Inventory</Anchor>
+          ) : (
+            <Button variant="default" onPress={() => { setQuery(''); setDirection('all'); }}>
+              {query.trim() === '' ? 'Show all moves' : 'Clear search'}
+            </Button>
+          )}
+        </>
+      )}
       {groups.length > 0 && (
         <div className="ledger-days">
           {groups.map((day) => (
