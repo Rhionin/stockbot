@@ -119,7 +119,7 @@ describe('LedgerPage', () => {
     expect(screen.getByText('Oats')).toBeInTheDocument();
   });
 
-  it('never shows stock-ins under Used or the previous rows under a new search, even while a reload is in flight', async () => {
+  it('never shows stock-ins under Used or the previous rows under a new search, and sends no request for either change',async () => {
     renderLedger();
     await screen.findByText('Chickpeas');
     const reads = () => backend.requests.filter((r) => r.method === 'GET' && r.path.startsWith('/api/history')).length;
