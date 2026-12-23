@@ -193,20 +193,8 @@ func (h *ShoppingListExportHandler) Handle(req Request[shoppingListExportRequest
 	if err != nil {
 		return nil, InternalError(err)
 	}
-	if h.Coalescer != nil {
-		if !h.Coalescer.Drain(req.Context, scope.HouseholdID(), listmodel.DrainTimeout) {
-			deadline := time.Now().Add(2 * time.Second)
-			fresh := false
-			for time.Now().Before(deadline) {
-				if h.Coalescer.Drain(req.Context, scope.HouseholdID(), 50*time.Millisecond) {
-					fresh = true
-					break
-				}
-			}
-			if !fresh {
-				return nil, ListStale()
-			}
-		}
+	if err := h.awaitFreshList(req.Context, scope); err != nil {
+		return nil, err
 	}
 
 	provision, err := listmodel.LoadSnapshot(req.Context, scope, h.Pantry, h.ShoppingList)
@@ -248,77 +236,14 @@ func (h *ShoppingListExportHandler) Handle(req Request[shoppingListExportRequest
 		return nil, err
 	}
 
-	// No configured provider: the historical no-op report. Naming an unknown
-	// or unconfigured provider is still an error, so a client can tell those
-	// apart from "nothing was sent". The planned lines stay on the response
-	// so the cart can be checked before a retailer is connected.
-	if h.Registry == nil {
-		if req.Body.Provider != "" {
-			return nil, BadRequest(fmt.Sprintf("provider %q is not registered", req.Body.Provider))
-		}
-		return &shoppingListExportResponse{Provider: string(providerID), Exported: 0, Results: []provisionResultEntry{}, Items: planned}, nil
-	}
-	anyConfigured, err := h.anyExportCredentials(req.Context, scope)
+	provider, early, err := h.resolveExportProvider(req.Context, scope, req.Body.Provider, providerID, providerInferred, planned)
 	if err != nil {
-		return nil, InternalError(err)
+		return nil, err
 	}
-	if !anyConfigured {
-		if req.Body.Provider != "" {
-			provider, ok := h.Registry.Get(providerID)
-			if !ok {
-				return nil, BadRequest(fmt.Sprintf("provider %q is not registered", providerID))
-			}
-			hasApp, err := h.householdCredentialsConfigured(req.Context, scope, providerID)
-			if err != nil {
-				return nil, InternalError(err)
-			}
-			if !hasApp {
-				return nil, Conflict(fmt.Sprintf("%s is not configured", provider.DisplayName()))
-			}
-		}
-		return &shoppingListExportResponse{Provider: string(providerID), Exported: 0, Results: []provisionResultEntry{}, Items: planned}, nil
-	}
-	if providerID == "" && req.Body.Provider == "" {
-		if h.Registry != nil && h.registryConfiguredCount() > 1 {
-			return nil, BadRequest(`provider "" is not registered`)
-		}
-		return &shoppingListExportResponse{Exported: 0, Results: []provisionResultEntry{}, Items: planned}, nil
-	}
-
-	provider, ok := h.Registry.Get(providerID)
-	if !ok || providerID == "" {
-		named := string(providerID)
-		if named == "" {
-			named = req.Body.Provider
-		}
-		return nil, BadRequest(fmt.Sprintf("provider %q is not registered", named))
-	}
-	configured, err := h.householdCredentialsConfigured(req.Context, scope, providerID)
-	if err != nil {
-		return nil, InternalError(err)
-	}
-	if !configured {
-		return nil, Conflict(fmt.Sprintf("%s is not configured", provider.DisplayName()))
+	if early != nil {
+		return early, nil
 	}
 	caps := provider.Capabilities()
-	if caps.Auth != cart.AuthNone {
-		if h.Connections == nil {
-			if providerInferred {
-				return &shoppingListExportResponse{Provider: string(providerID), Exported: 0, Results: []provisionResultEntry{}, Items: planned}, nil
-			}
-			return nil, Conflict(fmt.Sprintf("%s is not connected", provider.DisplayName()))
-		}
-		conn, err := h.Connections.Read(req.Context, scope, string(providerID))
-		if err != nil {
-			return nil, InternalError(err)
-		}
-		if conn == nil || conn.State != connection.StateConnected {
-			if providerInferred {
-				return &shoppingListExportResponse{Provider: string(providerID), Exported: 0, Results: []provisionResultEntry{}, Items: planned}, nil
-			}
-			return nil, ReconnectRequired(provider.DisplayName())
-		}
-	}
 
 	targetProvider := string(providerID)
 	exportCtx := cart.WithProvisionFilter(req.Context, &cart.ProvisionFilter{
@@ -334,24 +259,7 @@ func (h *ShoppingListExportHandler) Handle(req Request[shoppingListExportRequest
 	}
 	report, err := h.Provisioner.Provision(exportCtx, scope, providerID)
 	if err != nil {
-		var conflict *cart.ProvisionConflict
-		if errors.As(err, &conflict) {
-			return nil, Conflict(conflict.Reason)
-		}
-		var reconnect *cart.ErrReconnectRequired
-		if errors.As(err, &reconnect) {
-			return nil, ReconnectRequired(provider.DisplayName())
-		}
-		// ErrProviderUnavailable is not returned by the engine after W2 T2; kept for stable 502 handling.
-		var unavailable *cart.ErrProviderUnavailable
-		if errors.As(err, &unavailable) {
-			return nil, ProviderUnavailable(provider.DisplayName())
-		}
-		var storeAuth *cart.ErrStoreAuth
-		if errors.As(err, &storeAuth) {
-			return nil, ProviderUnavailable(provider.DisplayName())
-		}
-		return nil, InternalError(err)
+		return nil, provisionFailure(err, provider.DisplayName())
 	}
 
 	entries, results, failedItems, unknownItems, counts := buildProvisionExportViews(report.Entries, caps.Confirmation)
@@ -388,6 +296,123 @@ func (h *ShoppingListExportHandler) Handle(req Request[shoppingListExportRequest
 		StartedNewCart:    startedNewCart,
 		RestartReason:     restartReason,
 	}, nil
+}
+
+// provisionFailure maps a cart engine error to the response error the client sees.
+func provisionFailure(err error, providerName string) error {
+	var conflict *cart.ProvisionConflict
+	if errors.As(err, &conflict) {
+		return Conflict(conflict.Reason)
+	}
+	var reconnect *cart.ErrReconnectRequired
+	if errors.As(err, &reconnect) {
+		return ReconnectRequired(providerName)
+	}
+	// ErrProviderUnavailable is not returned by the engine after W2 T2; kept for stable 502 handling.
+	var unavailable *cart.ErrProviderUnavailable
+	if errors.As(err, &unavailable) {
+		return ProviderUnavailable(providerName)
+	}
+	var storeAuth *cart.ErrStoreAuth
+	if errors.As(err, &storeAuth) {
+		return ProviderUnavailable(providerName)
+	}
+	return InternalError(err)
+}
+
+// awaitFreshList waits for pending list edits to land, retrying briefly
+// before giving up with a stale-list error.
+func (h *ShoppingListExportHandler) awaitFreshList(ctx context.Context, scope tenant.Scope) error {
+	if h.Coalescer == nil || h.Coalescer.Drain(ctx, scope.HouseholdID(), listmodel.DrainTimeout) {
+		return nil
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		if h.Coalescer.Drain(ctx, scope.HouseholdID(), 50*time.Millisecond) {
+			return nil
+		}
+	}
+	return ListStale()
+}
+
+// resolveExportProvider checks that the provider can receive the export. A
+// non-nil early response means the export is a no-op report and nothing is sent.
+func (h *ShoppingListExportHandler) resolveExportProvider(ctx context.Context, scope tenant.Scope, requested string, providerID cart.ProviderID, providerInferred bool, planned []exportedItemResponse) (cart.Provider, *shoppingListExportResponse, error) {
+	noop := func(provider string) *shoppingListExportResponse {
+		return &shoppingListExportResponse{Provider: provider, Exported: 0, Results: []provisionResultEntry{}, Items: planned}
+	}
+	// No configured provider: the historical no-op report. Naming an unknown
+	// or unconfigured provider is still an error, so a client can tell those
+	// apart from "nothing was sent". The planned lines stay on the response
+	// so the cart can be checked before a retailer is connected.
+	if h.Registry == nil {
+		if requested != "" {
+			return nil, nil, BadRequest(fmt.Sprintf("provider %q is not registered", requested))
+		}
+		return nil, noop(string(providerID)), nil
+	}
+	anyConfigured, err := h.anyExportCredentials(ctx, scope)
+	if err != nil {
+		return nil, nil, InternalError(err)
+	}
+	if !anyConfigured {
+		if requested != "" {
+			provider, ok := h.Registry.Get(providerID)
+			if !ok {
+				return nil, nil, BadRequest(fmt.Sprintf("provider %q is not registered", providerID))
+			}
+			hasApp, err := h.householdCredentialsConfigured(ctx, scope, providerID)
+			if err != nil {
+				return nil, nil, InternalError(err)
+			}
+			if !hasApp {
+				return nil, nil, Conflict(fmt.Sprintf("%s is not configured", provider.DisplayName()))
+			}
+		}
+		return nil, noop(string(providerID)), nil
+	}
+	if providerID == "" && requested == "" {
+		if h.registryConfiguredCount() > 1 {
+			return nil, nil, BadRequest(`provider "" is not registered`)
+		}
+		return nil, noop(""), nil
+	}
+
+	provider, ok := h.Registry.Get(providerID)
+	if !ok || providerID == "" {
+		named := string(providerID)
+		if named == "" {
+			named = requested
+		}
+		return nil, nil, BadRequest(fmt.Sprintf("provider %q is not registered", named))
+	}
+	configured, err := h.householdCredentialsConfigured(ctx, scope, providerID)
+	if err != nil {
+		return nil, nil, InternalError(err)
+	}
+	if !configured {
+		return nil, nil, Conflict(fmt.Sprintf("%s is not configured", provider.DisplayName()))
+	}
+	if provider.Capabilities().Auth == cart.AuthNone {
+		return provider, nil, nil
+	}
+	if h.Connections == nil {
+		if providerInferred {
+			return nil, noop(string(providerID)), nil
+		}
+		return nil, nil, Conflict(fmt.Sprintf("%s is not connected", provider.DisplayName()))
+	}
+	conn, err := h.Connections.Read(ctx, scope, string(providerID))
+	if err != nil {
+		return nil, nil, InternalError(err)
+	}
+	if conn == nil || conn.State != connection.StateConnected {
+		if providerInferred {
+			return nil, noop(string(providerID)), nil
+		}
+		return nil, nil, ReconnectRequired(provider.DisplayName())
+	}
+	return provider, nil, nil
 }
 
 // planExportLines copies the staged lines. Naming a different product for a
