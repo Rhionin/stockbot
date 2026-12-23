@@ -76,9 +76,9 @@ function fakeClient(
       trace.push({
         op: 'postMessage',
         client: url,
-        url: message?.url,
-        type: message?.type,
-        title: message?.title,
+        url: message.url,
+        type: message.type,
+        title: message.title,
       });
     },
   };

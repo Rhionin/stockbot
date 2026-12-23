@@ -598,7 +598,7 @@ describe('nothing on hand queue', () => {
     expect(batchBodies).toEqual([{ scanEntryIds: ['scan-oats', 'scan-rice'], commit: true }]);
     expect(screen.queryByRole('article', { name: 'Scan 333' })).not.toBeInTheDocument();
     const banner = statusBanner();
-    expect(banner?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+    expect(banner?.textContent.replace(/\s+/g, ' ').trim()).toBe(
       '1 taken out. 1 with nothing on hand is still in the queue. Each one has its own Add it and take it out button.',
     );
     expect(within(banner as HTMLElement).getByText('1 taken out.')).toBeVisible();
@@ -635,7 +635,7 @@ describe('nothing on hand queue', () => {
     await confirmBatch(2);
     await waitFor(() => {
       const banner = statusBanner();
-      expect(banner?.textContent?.replace(/\s+/g, ' ').trim()).toContain('1 with nothing on hand is still in the queue.');
+      expect(banner?.textContent.replace(/\s+/g, ' ').trim()).toContain('1 with nothing on hand is still in the queue.');
       expect((screen.getByLabelText('Scan queue entries')).scrollTop).toBe(0);
     });
   });
@@ -804,7 +804,7 @@ describe('nothing on hand queue', () => {
     await confirmBatch(3);
     await waitFor(() => {
       const failure = batchBanner();
-      expect(failure?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Some scans could not be confirmed.');
+      expect(failure?.textContent.replace(/\s+/g, ' ').trim()).toBe('Some scans could not be confirmed.');
     });
     expect(statusBanner()).toBeNull();
     expect(screen.queryByText(/still in the queue/)).not.toBeInTheDocument();
@@ -870,7 +870,7 @@ describe('nothing on hand queue', () => {
     await confirmBatch(2);
     await waitFor(() => {
       const failure = batchBanner();
-      expect(failure?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Some scans could not be confirmed.');
+      expect(failure?.textContent.replace(/\s+/g, ' ').trim()).toBe('Some scans could not be confirmed.');
       expect(within(failure as HTMLElement).getByRole('alert')).toBeInTheDocument();
     });
     expect(screen.getAllByText('Some scans could not be confirmed.')).toHaveLength(1);
@@ -978,7 +978,7 @@ describe('nothing on hand queue', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select all eligible scans for batch approval' }));
     fireEvent.click(screen.getByRole('button', { name: `Confirm ${scans.length} selected scans` }));
     await waitFor(() => {
-      expect(batchBanner()?.textContent?.replace(/\s+/g, ' ').trim()).toBe(banner);
+      expect(batchBanner()?.textContent.replace(/\s+/g, ' ').trim()).toBe(banner);
     });
     const card = screen.getByRole('article', { name: 'Scan 444' });
     if (onCard) {
@@ -1398,7 +1398,7 @@ describe('nothing on hand queue', () => {
     expect(toasts()).toEqual([]);
     expect(screen.queryByText('confirmed.', { exact: false })).not.toBeInTheDocument();
     expect(screen.getAllByText(sentence)).toHaveLength(1);
-    expect(batchBanner()?.textContent?.replace(/\s+/g, ' ').trim()).toBe(sentence);
+    expect(batchBanner()?.textContent.replace(/\s+/g, ' ').trim()).toBe(sentence);
     expect(within(screen.getByRole('article', { name: 'Scan 777' })).queryByText(sentence)).not.toBeInTheDocument();
   });
 
@@ -1437,7 +1437,7 @@ describe('nothing on hand queue', () => {
     expect(toasts()).toEqual([]);
     expect(screen.queryByText(BUSY_SENTENCE)).not.toBeInTheDocument();
     expect(screen.getAllByText(banner)).toHaveLength(1);
-    expect(batchBanner()?.textContent?.replace(/\s+/g, ' ').trim()).toBe(banner);
+    expect(batchBanner()?.textContent.replace(/\s+/g, ' ').trim()).toBe(banner);
     expect(within(screen.getByRole('article', { name: 'Scan 666' })).getByText('Which item is this?')).toBeInTheDocument();
     expect(screen.getByRole('article', { name: 'Scan 555' })).toBeInTheDocument();
     expect(within(screen.getByRole('article', { name: 'Scan 555' })).queryByText('Which item is this?')).not.toBeInTheDocument();
@@ -1478,7 +1478,7 @@ describe('nothing on hand queue', () => {
     expect(toasts()).toEqual([]);
     expect(screen.queryByText(NO_SPACE_SENTENCE)).not.toBeInTheDocument();
     expect(screen.getAllByText(banner)).toHaveLength(1);
-    expect(batchBanner()?.textContent?.replace(/\s+/g, ' ').trim()).toBe(banner);
+    expect(batchBanner()?.textContent.replace(/\s+/g, ' ').trim()).toBe(banner);
     expect(within(screen.getByRole('article', { name: 'Scan 666' })).getByText('Which item is this?')).toBeInTheDocument();
     expect(screen.getByRole('article', { name: 'Scan 555' })).toBeInTheDocument();
     expect(within(screen.getByRole('article', { name: 'Scan 555' })).queryByText('Which item is this?')).not.toBeInTheDocument();
@@ -1518,7 +1518,7 @@ describe('nothing on hand queue', () => {
     expect(screen.queryByText('confirmed.', { exact: false })).not.toBeInTheDocument();
   });
 
-  const bannerText = () => batchBanner()?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+  const bannerText = () => batchBanner()?.textContent.replace(/\s+/g, ' ').trim() ?? '';
 
   it.each([
     {

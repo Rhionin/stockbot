@@ -139,9 +139,6 @@
   "e2e/admin-server-households.spec.ts": {
     "@typescript-eslint/await-thenable": {
       "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 2
     }
   },
   "e2e/batch-partial-banner.spec.ts": {
@@ -185,11 +182,6 @@
   "src/api/client.ts": {
     "complexity": {
       "count": 1
-    }
-  },
-  "src/components/diagnostics/DiagnosticsPage.tsx": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 2
     }
   },
   "src/components/groups/GroupDetailPage.tsx": {
@@ -350,11 +342,6 @@
       "count": 1
     }
   },
-  "src/components/household/kitCopy456.test.tsx": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    }
-  },
   "src/components/household/operatorHouseholdCopy.ts": {
     "@typescript-eslint/no-redundant-type-constituents": {
       "count": 1
@@ -392,21 +379,6 @@
   },
   "src/components/household/storeApp/krogerAppMessages.ts": {
     "@typescript-eslint/no-unused-expressions": {
-      "count": 1
-    }
-  },
-  "src/components/household/storeApp/krogerAppSetup.test.tsx": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    }
-  },
-  "src/components/household/storeApp/storeAppDisabled.test.tsx": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 2
-    }
-  },
-  "src/components/household/storeApp/storeAppSecret.test.tsx": {
-    "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
     }
   },
@@ -468,12 +440,6 @@
     }
   },
   "src/components/queue/ScanEntryCard.test.tsx": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 8
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 12
-    },
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 1
     },
@@ -522,23 +488,15 @@
   },
   "src/components/queue/batchConfirmOutcome.test.tsx": {
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 3
+      "count": 1
     },
     "@typescript-eslint/no-unnecessary-type-conversion": {
       "count": 1
     }
   },
-  "src/components/queue/nothingOnHand.test.tsx": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 9
-    }
-  },
   "src/components/queue/notificationClick.test.ts": {
     "@typescript-eslint/no-implied-eval": {
       "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 3
     }
   },
   "src/components/queue/offlineNotice.test.tsx": {
@@ -578,11 +536,6 @@
       "count": 1
     }
   },
-  "src/components/scanner/BarcodeInputField.test.tsx": {
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 2
-    }
-  },
   "src/components/scanner/CameraScanner.test.tsx": {
     "@typescript-eslint/no-misused-spread": {
       "count": 5
@@ -593,7 +546,7 @@
   },
   "src/components/scanner/CameraScanner.tsx": {
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 18
+      "count": 17
     },
     "complexity": {
       "count": 2
@@ -680,9 +633,6 @@
     }
   },
   "src/components/shopping/ShoppingListPage.test.tsx": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 1
     },
