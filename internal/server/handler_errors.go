@@ -12,6 +12,7 @@ import (
 
 	"github.com/Rhionin/stockbot/internal/auth"
 	"github.com/Rhionin/stockbot/internal/clientmsg"
+	"github.com/Rhionin/stockbot/internal/httpx"
 	"github.com/Rhionin/stockbot/internal/inventory"
 	"github.com/Rhionin/stockbot/internal/tenant"
 	"modernc.org/sqlite"
@@ -52,45 +53,7 @@ const (
 )
 
 // HTTPError represents an error with an associated HTTP status code.
-// ErrorCode, Members, and Suggestions are included in the JSON body when set,
-// so a 409 can name the decision the client has to make.
-// Provider is the display name on a provider_unavailable response.
-type HTTPError struct {
-	Code    int
-	Message string
-	Err     error
-	// reportCause preserves a cause for Sentry when the handler has already
-	// mapped the failure to a fixed response independent of the cause.
-	reportCause error
-	ErrorCode   string
-	Field       string
-	Provider    string
-	Members     any
-	Suggestions any
-	ItemID      string
-	OnHand      *int
-	CheckReason string
-	Retry       time.Duration
-	Blockers    any
-	// AmountAvailable and AmountUnit tell a join prompt whether it can offer
-	// a total by size.
-	AmountAvailable *bool
-	AmountUnit      *string
-}
-
-func (e *HTTPError) Error() string {
-	if e.Message != "" {
-		return e.Message
-	}
-	if e.Err != nil {
-		return e.Err.Error()
-	}
-	return http.StatusText(e.Code)
-}
-
-func (e *HTTPError) Unwrap() error {
-	return e.Err
-}
+type HTTPError = httpx.Error
 
 // Common HTTP error constructors.
 
@@ -130,7 +93,7 @@ func providerUnavailable(provider string, cause error) error {
 		Message:     provider + " isn't responding. Try again later.",
 		ErrorCode:   codeProviderUnavailable,
 		Provider:    provider,
-		reportCause: cause,
+		ReportCause: cause,
 	}
 }
 
@@ -287,7 +250,7 @@ func ShelfCount(status int, message, code, itemID string, onHand int) error {
 }
 
 func InternalError(err error) error {
-	return &HTTPError{Code: http.StatusInternalServerError, Err: err}
+	return httpx.Internal(err)
 }
 
 // ForbiddenOperator is returned when a signed-in user who is not the server

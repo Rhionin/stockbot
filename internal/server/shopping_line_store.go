@@ -1,14 +1,10 @@
 package server
 
 import (
-	"context"
-	"database/sql"
 	"strings"
 
-	"github.com/Rhionin/stockbot/internal/cart"
 	"github.com/Rhionin/stockbot/internal/shopping"
 	"github.com/Rhionin/stockbot/internal/store"
-	"github.com/Rhionin/stockbot/internal/tenant"
 )
 
 func exportScopeFromItemIDs(itemIDs []string) map[string]struct{} {
@@ -27,63 +23,6 @@ func exportScopeFromItemIDs(itemIDs []string) map[string]struct{} {
 		return nil
 	}
 	return out
-}
-
-func registryRegistered(registry *cart.Registry) store.ProviderRegistered {
-	if registry == nil {
-		return func(string) bool { return false }
-	}
-	return func(id string) bool {
-		_, ok := registry.Get(cart.ProviderID(id))
-		return ok
-	}
-}
-
-type providerCredentialVault interface {
-	HasApp(ctx context.Context, scope tenant.Scope, providerID string) (bool, error)
-}
-
-func householdProviderConfigured(ctx context.Context, scope tenant.Scope, providerID string, vault providerCredentialVault) (bool, error) {
-	if providerID == "" || vault == nil {
-		return false, nil
-	}
-	return vault.HasApp(ctx, scope, providerID)
-}
-
-func providerGate(ctx context.Context, scope tenant.Scope, registry *cart.Registry, vault providerCredentialVault) store.ProviderGate {
-	reg := registryRegistered(registry)
-	configured := func(id string) bool {
-		ok, err := householdProviderConfigured(ctx, scope, id, vault)
-		return err == nil && ok
-	}
-	sole := func() (string, bool) {
-		if registry == nil {
-			return "", false
-		}
-		var found string
-		count := 0
-		for _, id := range registry.List() {
-			sid := string(id)
-			if !reg(sid) || !configured(sid) {
-				continue
-			}
-			found = sid
-			count++
-		}
-		if count == 1 {
-			return found, true
-		}
-		return "", false
-	}
-	return store.ProviderGate{Registered: reg, Configured: configured, SoleConfigured: sole}
-}
-
-func soleHouseholdConfiguredProvider(ctx context.Context, scope tenant.Scope, registry *cart.Registry, vault providerCredentialVault) (string, bool) {
-	gate := providerGate(ctx, scope, registry, vault)
-	if gate.SoleConfigured == nil {
-		return "", false
-	}
-	return gate.SoleConfigured()
 }
 
 func validateExportItemIDs(provision shoppingProvision, scope map[string]struct{}) error {
@@ -133,24 +72,4 @@ func validateScopedExportCart(provision shoppingProvision, lineCtx *store.LineSt
 		}
 	}
 	return nil
-}
-
-func lineCanSendToCart(lineCtx *store.LineStoreContext, row shopping.ShoppingListItem, productID, providerID string, scope map[string]struct{}, gate store.ProviderGate) bool {
-	if scope != nil {
-		if _, ok := scope[row.ItemID]; !ok {
-			return false
-		}
-	}
-	storeID := ""
-	if lineCtx != nil {
-		storeID = lineCtx.LineStore(row.RunStoreID, productID)
-	}
-	return store.CanSendToCart(lineCtx, storeID, providerID, gate)
-}
-
-func loadLineStoreContext(ctx context.Context, db *sql.DB, scope tenant.Scope) (*store.LineStoreContext, error) {
-	if db == nil {
-		return &store.LineStoreContext{}, nil
-	}
-	return store.LoadLineStoreContext(ctx, db, scope)
 }
