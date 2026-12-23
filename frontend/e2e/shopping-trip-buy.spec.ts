@@ -222,6 +222,7 @@ test.describe('shopping trip buy picker', () => {
     await first.focus()
 
     const expectNoSwapYet = async () => {
+      // eslint-disable-next-line no-restricted-syntax -- proves a swap did NOT happen; there is no state to wait for
       await page.waitForTimeout(300)
       expect(state.swapPosts).toBe(0)
     }

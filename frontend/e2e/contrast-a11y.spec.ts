@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type APIRequestContext, type Locator, type Page, type TestInfo } from '@playwright/test'
 import { writeFileSync } from 'node:fs'
-import { resetSharedState, violationText } from './helpers'
+import { axeScan, resetSharedState, violationText } from './helpers'
 import { install, resetStage, stage } from './householdStageFixtures'
 import { krogerAppCopy } from '@stockbot/shared/krogerAppCopy'
 
@@ -100,7 +100,7 @@ function colorContrast(page: Page) {
 }
 
 function axeOnDialog(page: Page) {
-  return new AxeBuilder({ page }).include('[role="dialog"]')
+  return axeScan(page).include('[role="dialog"]')
 }
 
 async function waitForStoreAppDialogSettled(page: Page, dialog: Locator) {

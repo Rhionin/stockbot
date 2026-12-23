@@ -53,6 +53,16 @@ An `eslint-disable` (line or block) is allowed only with a one-line reason on th
 - **Baseline.** `eslint-suppressions.json` records the pre-existing violations of the stricter rules (mostly `no-unnecessary-condition`). A new violation fails lint. A fixed one also fails until you run `npm run lint:prune`, so the file only shrinks. Never add to it by hand or run `--suppress-all` for new code: fix the code.
 - **Tests.** Non-null assertions are allowed in `*.test.*` and `e2e/` (Testing Library and Playwright idiom). Nothing else is relaxed.
 
+## Guardrails
+
+Each check below fails CI when new code backslides. Every baseline only shrinks: fix the code and delete the entry (`npm run lint:prune` for ESLint). Never add to one.
+
+- **CSS hooks that style nothing** (`src/sharedUi/cssHooks.test.ts`). A component sets `webHook="x"`, which renders `data-ui="x"`; a stylesheet that targets only `.x` styles nothing. It also reports `[data-ui~='x']` selectors no source mentions. Fix: select `[data-ui~='x']` in the CSS. Baseline: `src/sharedUi/cssHooks.baseline.json`.
+- **Touch targets in axe scans** (`axeScan(page)` in `e2e/helpers.ts`). It enables axe's WCAG 2.2 `target-size` rule. Start every full-page axe scan from it, not `new AxeBuilder`. Fix: enlarge the target. Exclude a selector only with a comment naming a follow-up issue.
+- **Function size and complexity** (`eslint.typed.js`). `max-lines-per-function` at 150 code lines and `complexity` at 20, for non-test code. Fix: split the function. Existing offenders sit in `eslint-suppressions.json`.
+- **e2e locators and waits** (`eslint.typed.js`, `e2e/`). `page.locator('.x')` and `page.locator('#x')` are banned: use `getByRole`, `getByLabel` or a `[data-ui~='x']` locator. `page.waitForTimeout` is banned: wait for a visible state with `expect(locator)` or `expect.poll`. A genuine exception needs an `eslint-disable-next-line` with a reason. `.mjs` scripts in `e2e/` are not linted.
+- Lock tests: `src/guardrailLint.test.ts` (ESLint bans and caps) and the fixture cases in `cssHooks.test.ts`.
+
 ## Frontend Node version
 
 The frontend requires Node.js 26. `frontend/.nvmrc` pins `26`. Vitest crashes under Node 20 (jsdom/undici). `frontend/package.json` sets `"engines": { "node": ">=26" }` and `frontend/.npmrc` sets `engine-strict=true`, so `npm ci` on an older Node fails immediately.

@@ -75,13 +75,28 @@
       "count": 1
     }
   },
+  "../ui/src/primitives/Button.tsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
   "../ui/src/primitives/Checkbox.tsx": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     }
   },
+  "../ui/src/primitives/Combobox.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
   "../ui/src/primitives/Loader.tsx": {
     "@typescript-eslint/unbound-method": {
+      "count": 1
+    }
+  },
+  "../ui/src/primitives/Modal.tsx": {
+    "complexity": {
       "count": 1
     }
   },
@@ -92,6 +107,27 @@
   },
   "../ui/src/primitives/Radio.tsx": {
     "@typescript-eslint/no-unnecessary-condition": {
+      "count": 1
+    },
+    "complexity": {
+      "count": 1
+    }
+  },
+  "../ui/src/primitives/Select.tsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "../ui/src/primitives/Select.web.tsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "../ui/src/primitives/TextInput.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
       "count": 1
     }
   },
@@ -146,14 +182,35 @@
       "count": 1
     }
   },
+  "src/api/client.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
   "src/components/diagnostics/DiagnosticsPage.tsx": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
     }
   },
+  "src/components/groups/GroupDetailPage.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
   "src/components/groups/GroupGoalEditor.tsx": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/groups/GroupGoalReadPills.tsx": {
+    "complexity": {
+      "count": 1
     }
   },
   "src/components/groups/GroupGoalStatusCard.tsx": {
@@ -161,6 +218,14 @@
       "count": 2
     },
     "@typescript-eslint/no-unnecessary-condition": {
+      "count": 1
+    }
+  },
+  "src/components/groups/InboxPage.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
       "count": 1
     }
   },
@@ -188,6 +253,9 @@
   "src/components/groups/groupGoalModel.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 12
+    },
+    "complexity": {
+      "count": 1
     }
   },
   "src/components/groups/groupedProductGoal.ts": {
@@ -198,8 +266,41 @@
       "count": 2
     }
   },
+  "src/components/groups/seesaw.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/components/history/HistoryPage.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
   "src/components/history/LedgerPage.test.tsx": {
     "@typescript-eslint/unbound-method": {
+      "count": 1
+    }
+  },
+  "src/components/history/LedgerPage.tsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/components/history/MoveCorrection.tsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/components/history/PulseChart.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/history/RestockStanding.tsx": {
+    "complexity": {
       "count": 1
     }
   },
@@ -214,6 +315,12 @@
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 3
+    },
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
     }
   },
   "src/components/household/HouseholdsPage.tsx": {
@@ -221,6 +328,12 @@
       "count": 1
     },
     "@typescript-eslint/no-unnecessary-condition": {
+      "count": 1
+    },
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
       "count": 1
     }
   },
@@ -231,6 +344,9 @@
   },
   "src/components/household/deviceScannerShared.tsx": {
     "@typescript-eslint/no-dynamic-delete": {
+      "count": 1
+    },
+    "max-lines-per-function": {
       "count": 1
     }
   },
@@ -255,11 +371,23 @@
   "src/components/household/storeApp/KrogerAppSetupModal.tsx": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 3
+    },
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
     }
   },
   "src/components/household/storeApp/StoreAppSection.tsx": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
+    },
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
     }
   },
   "src/components/household/storeApp/krogerAppMessages.ts": {
@@ -282,6 +410,27 @@
       "count": 1
     }
   },
+  "src/components/inventory/InventoryPage.tsx": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/inventory/ItemDetailSheet.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/inventory/SharedItemPane.tsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
   "src/components/inventory/photoInitials.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3
@@ -297,6 +446,14 @@
       "count": 1
     },
     "@typescript-eslint/use-unknown-in-catch-callback-variable": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/queue/FlaggedEntryResolver.tsx": {
+    "max-lines-per-function": {
       "count": 1
     }
   },
@@ -333,6 +490,12 @@
   "src/components/queue/ScanEntryCard.tsx": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 3
+    },
+    "complexity": {
+      "count": 3
+    },
+    "max-lines-per-function": {
+      "count": 1
     }
   },
   "src/components/queue/ScanQueuePage.test.tsx": {
@@ -349,6 +512,12 @@
   "src/components/queue/ScanQueuePage.tsx": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 6
+    },
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
     }
   },
   "src/components/queue/batchConfirmOutcome.test.tsx": {
@@ -391,10 +560,16 @@
   "src/components/queue/pushAlerts.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
+    },
+    "complexity": {
+      "count": 1
     }
   },
   "src/components/restock/CategoryPage.tsx": {
     "@typescript-eslint/no-unnecessary-condition": {
+      "count": 1
+    },
+    "max-lines-per-function": {
       "count": 1
     }
   },
@@ -419,6 +594,12 @@
   "src/components/scanner/CameraScanner.tsx": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 18
+    },
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 1
     }
   },
   "src/components/scanner/cameraAccess.test.ts": {
@@ -455,6 +636,11 @@
       "count": 1
     }
   },
+  "src/components/shopping/NeedsAttentionSection.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
   "src/components/shopping/ProvisionButton.test.tsx": {
     "@typescript-eslint/no-misused-spread": {
       "count": 2
@@ -462,6 +648,12 @@
   },
   "src/components/shopping/ProvisionButton.tsx": {
     "@typescript-eslint/no-unnecessary-condition": {
+      "count": 1
+    },
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
       "count": 1
     }
   },
@@ -473,6 +665,17 @@
       "count": 9
     },
     "@typescript-eslint/no-misused-promises": {
+      "count": 1
+    },
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/shopping/ShoppingLineRow.tsx": {
+    "complexity": {
       "count": 1
     }
   },
@@ -493,6 +696,17 @@
     },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3
+    },
+    "complexity": {
+      "count": 4
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/components/shopping/needsAttentionModel.ts": {
+    "complexity": {
+      "count": 1
     }
   },
   "src/components/shopping/tripBuyDifferentiator.ts": {
@@ -517,6 +731,9 @@
   },
   "src/utils/buildLabel.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
+      "count": 1
+    },
+    "complexity": {
       "count": 1
     }
   }

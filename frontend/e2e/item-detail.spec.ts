@@ -1,6 +1,5 @@
-import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test'
-import { resetSharedState } from './helpers'
+import { axeScan, resetSharedState } from './helpers'
 
 const artifactDir = process.env.STOCKBOT_ARTIFACT_DIR ?? '/opt/cursor/artifacts'
 
@@ -734,7 +733,7 @@ test.describe.serial('item detail sheet and list view', () => {
       }
     }
     const axeSheet = async () => {
-      const result = await new AxeBuilder({ page }).include('[role="dialog"]').analyze()
+      const result = await axeScan(page).include('[role="dialog"]').analyze()
       expect(result.violations.map((violation) => violation.id)).toEqual([])
     }
     const detail = page.getByRole('dialog', { name: 'Synth detail 02' })

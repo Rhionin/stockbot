@@ -51,6 +51,18 @@ export const reactHooksErrorRules = {
   'react-hooks/unsupported-syntax': 'error',
 };
 
+/** Selectors only the Playwright specs are held to. */
+export const e2eRestrictedSyntax = [
+  {
+    selector: 'CallExpression[callee.property.name="locator"][arguments.0.type="Literal"][arguments.0.value=/^[.#][A-Za-z_-]/]',
+    message: 'Do not locate by CSS class or id: use getByRole, getByLabel or a data-ui locator.',
+  },
+  {
+    selector: 'CallExpression[callee.property.name="waitForTimeout"]',
+    message: 'Do not sleep: wait for a visible state with expect(locator) or expect.poll.',
+  },
+];
+
 export const typedLint = defineConfig([
   {
     files: ['**/*.{ts,tsx}'],
@@ -89,6 +101,27 @@ export const typedLint = defineConfig([
       '@typescript-eslint/require-await': 'off',
       ...reactHooksErrorRules,
       'no-restricted-syntax': noRestrictedSyntaxRule,
+    },
+  },
+  {
+    // Size and branching caps for application code. Offenders that existed when
+    // the caps landed are recorded in eslint-suppressions.json; that file only
+    // shrinks (npm run lint:prune). Split the function rather than suppress it.
+    files: ['**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}', '**/e2e/**'],
+    rules: {
+      'max-lines-per-function': ['error', { max: 150, skipBlankLines: true, skipComments: true }],
+      complexity: ['error', 20],
+    },
+  },
+  {
+    // Specs find things the way a user does. A CSS class or id breaks on a
+    // restyle without telling anyone, and a fixed sleep is either too slow or
+    // flaky. The list-key and innerHTML bans are restated because a later
+    // no-restricted-syntax entry replaces the earlier one.
+    files: ['**/e2e/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-syntax': ['error', ...noRestrictedSyntaxRule.slice(1), ...e2eRestrictedSyntax],
     },
   },
   {

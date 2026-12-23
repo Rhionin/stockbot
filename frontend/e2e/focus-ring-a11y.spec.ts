@@ -130,6 +130,7 @@ async function stableFieldBorderContrast(page: Page, target: Locator) {
   let metrics: { borderColor: string; fieldBackground: string } | null = null
   await expect.poll(async () => {
     const first = await target.evaluate((el) => getComputedStyle(el).borderColor)
+    // eslint-disable-next-line no-restricted-syntax -- samples a CSS transition twice to see that it has settled
     await page.waitForTimeout(120)
     const second = await target.evaluate((el) => getComputedStyle(el).borderColor)
     if (first !== second) return false

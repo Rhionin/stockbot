@@ -78,6 +78,7 @@ async function queueScans(request: APIRequestContext) {
 async function settle(page: Page) {
   await page.waitForLoadState('networkidle')
   await page.evaluate(() => document.fonts.ready)
+  // eslint-disable-next-line no-restricted-syntax -- store screenshots wait out CSS transitions that have no observable end state
   await page.waitForTimeout(400)
 }
 
