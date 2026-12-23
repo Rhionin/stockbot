@@ -921,6 +921,11 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
 
     fn render(&mut self, now_ms: u64) {
         self.upload_progress_at = None;
+        // The saved-offline screen only describes a non-empty queue, however the queue emptied.
+        if self.ui_screen == UiScreen::S5OfflineBuffered && self.ring.count() == 0 {
+            self.ui_screen = UiScreen::S2Idle;
+            self.transient_until_ms = 0;
+        }
         let transient = now_ms < self.transient_until_ms
             && matches!(
                 self.ui_screen,

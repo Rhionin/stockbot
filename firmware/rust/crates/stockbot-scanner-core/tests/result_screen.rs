@@ -315,3 +315,52 @@ fn a_second_capture_shows_the_backlog_without_waiting_for_the_first_reply() {
     c.tick(2350);
     assert_eq!(draws.get(), initial + 1);
 }
+
+#[test]
+fn saved_offline_screen_shows_the_real_count_and_leaves_when_the_queue_empties() {
+    paired_controller!(controller, client, wifi, false);
+    client.borrow_mut().background = true;
+    controller.on_barcode_line("4011", false, 20_000);
+    controller.on_barcode_line("4012", false, 20_500);
+    assert_eq!(controller.ui_screen(), UiScreen::S5OfflineBuffered);
+    assert_eq!(controller.ring_count(), 2);
+
+    wifi.borrow_mut().connected = true;
+    controller.tick(21_000);
+    let id = client.borrow().send_order[0].clone();
+    client.borrow_mut().completed = Some((
+        ok(""),
+        ParsedDeviceScanResponse {
+            id,
+            status: "created".into(),
+            known: true,
+            ..Default::default()
+        },
+    ));
+    controller.tick(21_100);
+    assert_eq!(controller.ring_count(), 1);
+    assert_eq!(controller.ui_screen(), UiScreen::S5OfflineBuffered);
+
+    controller.tick(21_200);
+    let id = client.borrow().send_order[1].clone();
+    client.borrow_mut().completed = Some((
+        ok(""),
+        ParsedDeviceScanResponse {
+            id,
+            status: "created".into(),
+            known: true,
+            ..Default::default()
+        },
+    ));
+    controller.tick(21_300);
+    assert_eq!(controller.ring_count(), 0);
+    assert_ne!(controller.ui_screen(), UiScreen::S5OfflineBuffered);
+}
+
+#[test]
+fn an_empty_queue_at_boot_shows_no_saved_offline_screen() {
+    paired_controller!(controller, client, wifi, false);
+    controller.tick(1_000);
+    assert_eq!(controller.ring_count(), 0);
+    assert_eq!(controller.ui_screen(), UiScreen::S2Idle);
+}
