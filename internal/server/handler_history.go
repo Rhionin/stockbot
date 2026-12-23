@@ -49,8 +49,8 @@ func (h *HistoryHandler) Product(req Request[struct{}, historyItemParams]) (hist
 	page := history.Page{Before: query.Get("before")}
 	if raw := query.Get("limit"); raw != "" {
 		limit, err := strconv.Atoi(raw)
-		if err != nil || limit < 1 {
-			return history.View{}, BadRequest("Limit must be a positive number.")
+		if err != nil || limit < 1 || limit > 100 {
+			return history.View{}, BadRequest("Limit must be a number from 1 to 100.")
 		}
 		page.Limit = limit
 	}

@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom';
 import { useListView, useRememberedHostState } from '../inventory/listViewContext';
 import { ProductLink } from '../inventory/ProductLink';
 import { usePaneSequence } from '../inventory/paneContext';
-import { Alert, Anchor, Loader, Stack, Text } from '@stockbot/ui/primitives';
+import { Alert, Anchor, Button, Loader, Stack, Text } from '@stockbot/ui/primitives';
 import { getGroupHistory, getItemHistory } from '../../api/client';
 import { lastKnownStamp, readLastKnown, writeLastKnown } from '../../api/lastKnown';
 import { startHistoryTiming, type HistoryTiming } from '../../telemetry/historyTiming';
@@ -172,7 +172,7 @@ export function HistoryPage({ inlineItemId, unit, onChanged, onView, onFailed, r
       const page = await getItemHistory(subjectId, { before: nextBefore });
       setOlder({ name: savedName, moves: [...(olderHere?.moves ?? []), ...page.moves], next: page.nextBefore });
     } catch (requestError) {
-      setOlderError(inlineFailure(requestError, 'Unable to load older moves.') ?? 'Unable to load older moves.');
+      setOlderError(inlineFailure(requestError, 'Unable to load history.') ?? 'Unable to load history.');
     } finally {
       setLoadingOlder(false);
     }
@@ -264,9 +264,9 @@ export function HistoryPage({ inlineItemId, unit, onChanged, onView, onFailed, r
             </ol>
           )}
           {hasOlder && (
-            <button type="button" className="history-show-more" disabled={loadingOlder} onClick={() => { void showOlder(); }}>
+            <Button variant="default" loading={loadingOlder} onPress={() => { void showOlder(); }}>
               Show more
-            </button>
+            </Button>
           )}
           {olderError !== '' && <Alert color="red">{olderError}</Alert>}
         </>

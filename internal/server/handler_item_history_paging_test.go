@@ -106,6 +106,7 @@ func TestItemHistoryPagingRefusals(t *testing.T) {
 	}
 	readItemHistoryPage(t, fx, fx.Alder, itemID, "?before=not-a-cursor", http.StatusBadRequest)
 	readItemHistoryPage(t, fx, fx.Alder, itemID, "?limit=0", http.StatusBadRequest)
+	readItemHistoryPage(t, fx, fx.Alder, itemID, "?limit=101", http.StatusBadRequest)
 	// Another household's item stays hidden even with a valid cursor.
 	readItemHistoryPage(t, fx, fx.Birch, itemID, "?before="+url.QueryEscape(first.NextBefore), http.StatusNotFound)
 }
