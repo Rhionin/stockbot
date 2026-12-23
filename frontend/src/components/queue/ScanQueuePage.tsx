@@ -412,6 +412,12 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
     };
     };
     const onSwitch = () => {
+      setSelectedIds([]);
+      setFailureById(new Map());
+      setPinnedNone(new Map());
+      setProcessing([]);
+      setPartialLine(null);
+      setScanError('');
       void loadQueue(true);
       if (stage1AuthActive()) connect();
     };

@@ -5,6 +5,7 @@ import { BATCH_FAILURE_FALLBACK, BUSY_SENTENCE, NOTHING_ON_HAND_TITLE, NO_SPACE_
 import { ScanQueuePage } from './ScanQueuePage';
 import type { ScanEntry } from '@stockbot/shared/types';
 import { openLinkOptions } from './openLinkOptions';
+import { HOUSEHOLD_SWITCH_EVENT } from '../household/liveHints';
 
 class FakeEventSource {
   static instances: FakeEventSource[] = [];
@@ -92,6 +93,7 @@ interface QueueHarness {
   failInventory?: boolean;
   holdInventory?: boolean;
   batchResult?: Record<string, unknown>;
+  failModeSwitch?: boolean;
 }
 
 const renderQueue = (harness: QueueHarness) => {
@@ -210,6 +212,7 @@ const renderQueue = (harness: QueueHarness) => {
       }));
     }
     if (url.endsWith('/api/scanner/mode') && method === 'POST') {
+      if (harness.failModeSwitch) return Promise.resolve(json({ error: 'Scanner is offline.' }, 500));
       return Promise.resolve(json({ mode: 'stock_in' }));
     }
     return Promise.reject(new Error(`Unexpected request: ${method} ${url}`));
@@ -221,7 +224,10 @@ const renderQueue = (harness: QueueHarness) => {
       <ScanQueuePage />
     </>,
   );
-  return { commits, batches, batchBodies, patches, releaseInventory, fetchMock };
+  const replacePending = (next: ScanEntry[]) => {
+    pending = next;
+  };
+  return { commits, batches, batchBodies, patches, releaseInventory, fetchMock, replacePending };
 };
 
 const milk = scan({ id: 'scan-milk', barcode: '111', productId: 'prod-milk', product: product('prod-milk', 'Milk') });
@@ -631,6 +637,87 @@ describe('nothing on hand queue', () => {
       const banner = statusBanner();
       expect(banner?.textContent?.replace(/\s+/g, ' ').trim()).toContain('1 with nothing on hand is still in the queue.');
       expect((screen.getByLabelText('Scan queue entries')).scrollTop).toBe(0);
+    });
+  });
+
+  describe('household switch', () => {
+    const oats = scan({ id: 'scan-oats', barcode: '333', productId: 'prod-oats', product: product('prod-oats', 'Oats') });
+    const rice = scan({ id: 'scan-rice', barcode: '666', productId: 'prod-rice', product: product('prod-rice', 'Rice') });
+    const oatsB = { ...oats, barcode: '888' };
+    const riceB = { ...rice, barcode: '999' };
+    const inventory = [shelf('oats', 'Oats', 2), shelf('rice', 'Rice', 2)];
+
+    const switchHousehold = async (replacePending: (next: ScanEntry[]) => void) => {
+      replacePending([oatsB, riceB]);
+      await act(async () => { window.dispatchEvent(new Event(HOUSEHOLD_SWITCH_EVENT)); });
+      expect(await screen.findByRole('article', { name: 'Scan 999' })).toBeInTheDocument();
+    };
+
+    it('drops the old household\'s pin, failure notice and lookup notice', async () => {
+      const { replacePending } = renderQueue({
+        scans: [oats, rice],
+        inventory,
+        batchResult: {
+          updatedCount: 0,
+          committedIds: [],
+          failedIds: ['scan-oats', 'scan-rice'],
+          failedReasons: [BUSY_SENTENCE, 'Nothing on hand to take out.'],
+          failedCodes: ['busy', 'none_on_hand'],
+        },
+      });
+      expect(await screen.findByRole('article', { name: 'Scan 333' })).toBeInTheDocument();
+      await confirmBatch(2);
+      await screen.findByRole('article', { name: `Scan 666, ${NOTHING_ON_HAND_TITLE}` });
+      await waitFor(() => expect(failureBanner()).not.toBeNull());
+      act(() => {
+        FakeEventSource.instances[0]?.dispatch('scan_processing', {
+          id: 'lookup-1', userId: 'user-1', barcode: '555', direction: 'stock_out', scannedAt: '2026-03-20T16:03:00Z',
+        });
+      });
+      expect(await screen.findByText('Looking up product')).toBeInTheDocument();
+
+      await switchHousehold(replacePending);
+
+      const riceCard = screen.getByRole('article', { name: 'Scan 999' });
+      expect(within(riceCard).getByRole('button', { name: 'Confirm' })).toBeInTheDocument();
+      expect(screen.queryByText(NOTHING_ON_HAND_TITLE)).not.toBeInTheDocument();
+      expect(failureBanner()).toBeNull();
+      expect(screen.queryByText('Looking up product')).not.toBeInTheDocument();
+    });
+
+    it('drops the old household\'s scanner mode error', async () => {
+      const { replacePending } = renderQueue({ scans: [oats], inventory, failModeSwitch: true });
+      expect(await screen.findByRole('article', { name: 'Scan 333' })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('tab', { name: /Stock in/ }));
+      const alert = await screen.findByText(/Scanner is offline|Unable to switch scanner mode/);
+
+      replacePending([{ ...oats, barcode: '888', direction: 'stock_in' }]);
+      await act(async () => { window.dispatchEvent(new Event(HOUSEHOLD_SWITCH_EVENT)); });
+      expect(await screen.findByRole('article', { name: 'Scan 888' })).toBeInTheDocument();
+      expect(alert).not.toBeInTheDocument();
+    });
+
+    it('drops the old household\'s partial-batch line', async () => {
+      const { replacePending } = renderQueue({
+        scans: [oats, rice],
+        inventory,
+        batchResult: {
+          updatedCount: 1,
+          committedIds: ['scan-oats'],
+          failedIds: ['scan-rice'],
+          failedReasons: [BUSY_SENTENCE],
+          failedCodes: ['busy'],
+          stockOutCounts: { 'scan-oats': { removedCount: 1, requestedCount: 2 } },
+        },
+      });
+      expect(await screen.findByRole('article', { name: 'Scan 333' })).toBeInTheDocument();
+      await confirmBatch(2);
+      const partialLine = 'Only 1 of 2 Oats was on hand, so 1 was taken out.';
+      await waitFor(() => expect(failureBanner()?.textContent).toContain(partialLine));
+
+      await switchHousehold(replacePending);
+
+      expect(screen.queryByText(partialLine)).not.toBeInTheDocument();
     });
   });
 
