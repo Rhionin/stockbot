@@ -157,6 +157,7 @@ func TestSlowReaderShowsPoolWaitSpan(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/api/products", nil)
 		handler.ServeHTTP(httptest.NewRecorder(), req)
 	}()
+	// WHY: the request must be waiting on the pool before the connection is returned, and the pool exposes no signal for that; the wait time is what the span records.
 	time.Sleep(150 * time.Millisecond)
 	conn.Close()
 	wg.Wait()
