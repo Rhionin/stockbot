@@ -560,6 +560,7 @@ func TestPushListenerStopsWithTheServer(t *testing.T) {
 	streams.Stop()
 	deadline := time.Now().Add(2 * time.Second)
 	for b.SubscriberCount() >= listening && time.Now().Before(deadline) {
+		// WHY: push.Listen's done channel is discarded by the server, so the unsubscribe can only be observed by polling the subscriber count.
 		time.Sleep(10 * time.Millisecond)
 	}
 	if got := b.SubscriberCount(); got != listening-1 {

@@ -784,6 +784,7 @@ func TestConcurrentGroupCreateOneWins(t *testing.T) {
 			release()
 			t.Fatalf("connections in use = %d, want %d", env.DB.Stats().InUse, n)
 		}
+		// WHY: sql.DB offers no event for connections becoming in use, so the held-connection count is polled.
 		time.Sleep(5 * time.Millisecond)
 	}
 	release()
