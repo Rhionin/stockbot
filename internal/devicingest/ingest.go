@@ -31,6 +31,9 @@ type deviceProductResolver struct {
 
 func (r deviceProductResolver) Lookup(ctx context.Context, scope tenant.Scope, barcode string) (auth.DeviceProductMatch, error) {
 	res, err := r.lookup.Lookup(ctx, scope, barcode)
+	if errors.Is(err, product.ErrNotLookupable) {
+		return auth.DeviceProductMatch{}, nil
+	}
 	if err != nil {
 		return auth.DeviceProductMatch{}, err
 	}
