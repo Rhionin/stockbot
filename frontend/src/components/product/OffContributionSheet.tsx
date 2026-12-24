@@ -3,7 +3,7 @@ import { Alert, Anchor, Button, Group, Modal, Stack, Text, TextInput } from '@st
 import type { ExternalSource } from '@stockbot/shared/types';
 import { useHouseholdSession } from '../auth/householdSession';
 import { DATABASE_NAMES } from './databaseNames';
-import { productPageUrl } from './databaseSites';
+import { productPageUrl, termsUrl } from './databaseSites';
 import { getOffAccount, LOCAL_OFF_OWNER } from './offAccount';
 import { offFailureText, saveOffFields, uploadOffPhoto } from './offClient';
 import { PhotoRefused, prepareOffPhoto } from './offPhoto';
@@ -194,7 +194,9 @@ export function OffContributionSheet({ opened, onClose, barcode, database, name:
             />
           ))}
           <Text size="xs" c="dimmed">
-            {`By sending, you agree to publish this under ${databaseName}'s open licence (ODbL for data, CC BY-SA for photos).`}
+            {`By sending, you agree to publish this under ${databaseName}'s `}
+            <Anchor href={termsUrl(database)} external size="xs">open licence</Anchor>
+            {' (ODbL for data, CC BY-SA for photos).'}
           </Text>
           {failure !== '' && <Alert color="red" variant="light" role="alert">{failure}</Alert>}
           {progress !== '' && <Text size="sm" role="status">{progress}</Text>}

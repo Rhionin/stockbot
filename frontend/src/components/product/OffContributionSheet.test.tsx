@@ -48,6 +48,7 @@ describe('Open Food Facts review sheet', () => {
     fireEvent.change(screen.getByLabelText('Product name'), { target: { value: 'Oat drink' } });
     attach('Front');
     await screen.findByAltText('Front photo');
+    expect(screen.getByRole('link', { name: /open licence/ })).toHaveAttribute('href', 'https://world.openfoodfacts.org/terms-of-use');
     send();
     expect(await screen.findByText('Added to Open Food Facts. Thanks!')).toBeVisible();
     expect(requests.map((r) => r.url.split('/').pop())).toEqual(['product_jqm2.pl', 'product_image_upload.pl']);

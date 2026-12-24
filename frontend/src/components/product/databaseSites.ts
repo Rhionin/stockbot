@@ -30,6 +30,11 @@ export function signUpUrl(source: ExternalSource): string {
   return `${WRITE_BASES[source]}/cgi/user.pl`;
 }
 
+/** Where each database publishes its terms of use, including the open licences. */
+export function termsUrl(source: ExternalSource): string {
+  return `${WRITE_BASES[source]}/terms-of-use`;
+}
+
 /**
  * The write host for a database. `VITE_OFF_BASE_OVERRIDE` points every database
  * at one host (the staging site) for tests; leave it unset in production builds.
