@@ -10,7 +10,9 @@
 **/node_modules
 **/*.md
 **/*_test.go
-docs/
+docs/*
+!docs/release-notes/
+!docs/release-notes/*.md
 firmware/
 scripts/
 testdata/

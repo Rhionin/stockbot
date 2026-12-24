@@ -7,6 +7,7 @@ import react from '@vitejs/plugin-react'
 const root = dirname(fileURLToPath(import.meta.url))
 const shared = resolve(root, '../shared')
 const ui = resolve(root, '../ui/src')
+const releaseNotes = resolve(root, '../docs/release-notes')
 
 // Shared UI in ../ui/src is written against React Native and rendered here by
 // react-native-web (ADR-004). Files there resolve bare imports from this
@@ -31,6 +32,7 @@ export default defineConfig({
     alias: {
       '@stockbot/shared': shared,
       '@stockbot/ui': ui,
+      '@release-notes': releaseNotes,
       'react-native': resolve(root, 'node_modules/react-native-web'),
     },
     dedupe: ['react', 'react-dom', 'react-native-web'],

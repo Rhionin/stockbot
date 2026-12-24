@@ -853,3 +853,9 @@ button.rule-badge-button {
 .shopping-row__on-hand[data-stock-state='full'] {
   font-weight: inherit;
 }
+
+.whats-new-list {
+  margin: 0;
+  padding-left: 1.25rem;
+  overflow-wrap: anywhere;
+}

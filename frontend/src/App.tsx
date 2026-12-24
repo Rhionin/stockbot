@@ -28,6 +28,7 @@ const loadInventoryPage = () => import('./components/inventory/InventoryPage');
 const loadShoppingListPage = () => import('./components/shopping/ShoppingListPage');
 const loadDiagnosticsPage = () => import('./components/diagnostics/DiagnosticsPage');
 const loadSettingsPage = () => import('./components/settings/SettingsPage');
+const loadWhatsNewPage = () => import('./whatsNew/WhatsNewPage');
 const loadCategoryPage = () => import('./components/restock/CategoryPage');
 const loadSuggestionsPage = () => import('./components/restock/SuggestionsPage');
 const loadGroupDetailPage = () => import('./components/groups/GroupDetailPage');
@@ -65,6 +66,7 @@ const InventoryPage = lazy(() => loadInventoryPage().then((m) => ({ default: m.I
 const ShoppingListPage = lazy(() => loadShoppingListPage().then((m) => ({ default: m.ShoppingListPage })));
 const DiagnosticsPage = lazy(() => loadDiagnosticsPage().then((m) => ({ default: m.DiagnosticsPage })));
 const SettingsPage = lazy(() => loadSettingsPage().then((m) => ({ default: m.SettingsPage })));
+const WhatsNewPage = lazy(() => loadWhatsNewPage().then((m) => ({ default: m.WhatsNewPage })));
 const CategoryPage = lazy(() => loadCategoryPage().then((m) => ({ default: m.CategoryPage })));
 const SuggestionsPage = lazy(() => loadSuggestionsPage().then((m) => ({ default: m.SuggestionsPage })));
 const GroupDetailPage = lazy(() => loadGroupDetailPage().then((m) => ({ default: m.GroupDetailPage })));
@@ -152,6 +154,7 @@ function SignedInApp() {
                 <Route path="/household" element={<HouseholdPage />} />
                 <Route path="/households" element={<HouseholdsPage />} />
                 <Route path="/devices" element={<DevicesPage />} />
+                <Route path="/whats-new" element={<WhatsNewPage />} />
                 <Route path="/settings" element={<SettingsPage />} />
                 <Route path="/settings/categories" element={<SuggestionsPage />} />
                 <Route path="/groups" element={<Navigate to="/inventory?filter=groups" replace />} />
