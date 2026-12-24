@@ -814,11 +814,21 @@ test.describe.serial('item detail sheet and list view', () => {
       }
       await route.continue().catch(() => {})
     }
+    // Hold the list until the loading sheet has been checked: a fixed delay
+    // raced page load on slow runners and the sheet was gone before the check.
+    let releaseList = () => {}
+    const listHeld = new Promise<void>((resolve) => { releaseList = resolve })
+    const holdList = async (route: import('@playwright/test').Route) => {
+      const path = new URL(route.request().url()).pathname
+      if (route.request().method() === 'GET' && path === '/api/inventory') await listHeld
+      await route.continue().catch(() => {})
+    }
     await page.evaluate(() => { localStorage.clear() })
-    await page.route('**/api/inventory', delayList)
-    await page.goto(`/inventory?item=${items[1].itemId}`)
+    await page.route('**/api/inventory', holdList)
+    await page.goto(`/inventory?item=${items[1].itemId}`, { waitUntil: 'domcontentloaded' })
     await expect(page.getByRole('dialog', { name: 'Loading item' })).toBeVisible()
     await shot('item-detail-1280-light-loading')
+    releaseList()
     await page.unroute('**/api/inventory')
 
     await page.goto('/inventory')
