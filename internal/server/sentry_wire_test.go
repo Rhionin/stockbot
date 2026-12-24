@@ -105,8 +105,9 @@ func TestSentryWireScrubsHouseholdText(t *testing.T) {
 		"unmatched405": do("DELETE", "/api/ok", ""),
 	}
 	sentryproxy.Flush()
-	// WHY: the Sentry transport sends over a real HTTP socket to the sink and exposes no delivery signal beyond Flush.
-	time.Sleep(300 * time.Millisecond)
+	// Three error events (error, panic, message) and a transaction for each
+	// routed request; the two unmatched requests are not traced.
+	waitForWireEvents(t, sink, 3, len(codes)-2)
 	sentryproxy.Flush()
 
 	sink.mu.Lock()
@@ -238,6 +239,43 @@ func TestSentryWireScrubsHouseholdText(t *testing.T) {
 		hdr := strings.SplitN(raw, "\n", 2)[0]
 		if strings.Contains(hdr, "nope") || strings.Contains(hdr, "item-9") {
 			t.Errorf("envelope header carries raw path: %s", hdr)
+		}
+	}
+}
+
+// waitForWireEvents polls until the sink holds at least errs error events and
+// txs transactions. The SDK's HTTP transport delivers in the background and
+// Flush gives no per-envelope signal, so the sink's own contents are the
+// condition.
+func waitForWireEvents(t *testing.T, sink *wireSink, errs, txs int) {
+	t.Helper()
+	count := func() (int, int) {
+		sink.mu.Lock()
+		defer sink.mu.Unlock()
+		e, x := 0, 0
+		for _, it := range sink.items {
+			switch it.Header["type"] {
+			case "event":
+				e++
+			case "transaction":
+				x++
+			}
+		}
+		return e, x
+	}
+	poll := time.NewTicker(5 * time.Millisecond)
+	defer poll.Stop()
+	deadline := time.After(10 * time.Second)
+	for {
+		sentryproxy.Flush()
+		e, x := count()
+		if e >= errs && x >= txs {
+			return
+		}
+		select {
+		case <-poll.C:
+		case <-deadline:
+			t.Fatalf("sink holds %d errors and %d transactions, want at least %d and %d", e, x, errs, txs)
 		}
 	}
 }
