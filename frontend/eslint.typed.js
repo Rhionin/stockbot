@@ -46,9 +46,30 @@ export const noRestrictedSyntaxRule = ['error', ...listKeyRule.slice(1), dangero
 // no-misused-promises catch dropped async work.
 /** react-hooks rules enforced as error in every tree that spreads typedLint. */
 export const reactHooksErrorRules = {
+  'react-hooks/rules-of-hooks': 'error',
   'react-hooks/exhaustive-deps': 'error',
+  'react-hooks/static-components': 'error',
+  'react-hooks/use-memo': 'error',
+  'react-hooks/preserve-manual-memoization': 'error',
   'react-hooks/incompatible-library': 'error',
+  'react-hooks/immutability': 'error',
+  'react-hooks/globals': 'error',
+  'react-hooks/refs': 'error',
+  'react-hooks/set-state-in-effect': 'error',
+  'react-hooks/error-boundaries': 'error',
+  'react-hooks/purity': 'error',
+  'react-hooks/set-state-in-render': 'error',
   'react-hooks/unsupported-syntax': 'error',
+  'react-hooks/config': 'error',
+  'react-hooks/gating': 'error',
+  'react-hooks/void-use-memo': 'error',
+  'react-hooks/no-deriving-state-in-effects': 'error',
+  'react-hooks/component-hook-factories': 'error',
+  'react-hooks/capitalized-calls': 'error',
+  'react-hooks/memoized-effect-dependencies': 'error',
+  'react-hooks/exhaustive-effect-dependencies': 'error',
+  'react-hooks/rule-suppression': 'error',
+  'react-hooks/fbt': 'error',
 };
 
 /** Selectors only the Playwright specs are held to. */
