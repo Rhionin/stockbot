@@ -261,11 +261,11 @@ func TestLookupService_IneligibleBarcodeSkipsLookup(t *testing.T) {
 	scope := primaryScope(t, db)
 	payload := "WIFI:S:home;P:secret;;"
 	result, err := service.Lookup(context.Background(), scope, payload)
-	if err != nil {
-		t.Fatalf("Lookup: %v", err)
+	if !errors.Is(err, ErrNotLookupable) {
+		t.Fatalf("Lookup error = %v, want ErrNotLookupable", err)
 	}
 	if result.IsFound() {
-		t.Fatal("expected empty lookup result")
+		t.Fatal("QR payload produced a lookup result")
 	}
 	if upstreamCalls != 0 {
 		t.Fatalf("upstream calls = %d, want 0", upstreamCalls)

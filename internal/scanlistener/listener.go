@@ -9,6 +9,7 @@ import (
 	"os"
 	"time"
 
+	barcodec "github.com/Rhionin/stockbot/internal/barcode"
 	"github.com/Rhionin/stockbot/internal/product"
 	"github.com/Rhionin/stockbot/internal/scan"
 	"github.com/Rhionin/stockbot/internal/tenant"
@@ -307,7 +308,7 @@ func (l *ScanListener) createEntry(ctx context.Context, barcode string, directio
 
 	lookup, err := l.LookupService.Lookup(ctx, l.Scope, barcode)
 	if err != nil {
-		log.Printf("scan listener: product lookup for %q failed: %v", barcode, err)
+		log.Printf("scan listener: product lookup for %s failed: %v", barcodec.LogRef(barcode), err)
 		scan.AnnounceProcessingFailed(l.ProcessingPublisher, notice)
 		return
 	}
@@ -316,10 +317,10 @@ func (l *ScanListener) createEntry(ctx context.Context, barcode string, directio
 	entry.DeviceID = l.DeviceID
 	created, err := l.Queue.CreateScanEntry(ctx, l.Scope, entry)
 	if err != nil {
-		log.Printf("scan listener: create scan entry for %q failed: %v", barcode, err)
+		log.Printf("scan listener: create scan entry for %s failed: %v", barcodec.LogRef(barcode), err)
 		return
 	}
-	log.Printf("scan listener: scan queued: id=%s barcode=%q direction=%s status=%s", created.ID, created.Barcode, direction, created.Status)
+	log.Printf("scan listener: scan queued: id=%s barcode=%s direction=%s status=%s", created.ID, barcodec.LogRef(created.Barcode), direction, created.Status)
 	l.status.setLastScanAt(entry.ScannedAt)
 }
 

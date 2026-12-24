@@ -69,6 +69,7 @@ func stripControlBytes(value string) string {
 }
 
 func shortenQRBytes(value string, maxBytes int) string {
+	value = strings.ToValidUTF8(value, "\uFFFD")
 	if len(value) <= maxBytes {
 		return value
 	}
