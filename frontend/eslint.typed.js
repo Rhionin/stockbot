@@ -66,7 +66,10 @@ export const reactHooksErrorRules = {
   'react-hooks/no-deriving-state-in-effects': 'error',
   'react-hooks/component-hook-factories': 'error',
   'react-hooks/capitalized-calls': 'error',
-  'react-hooks/syntax': 'error',
+  'react-hooks/memoized-effect-dependencies': 'error',
+  'react-hooks/exhaustive-effect-dependencies': 'error',
+  'react-hooks/rule-suppression': 'error',
+  'react-hooks/fbt': 'error',
 };
 
 /** Selectors only the Playwright specs are held to. */
