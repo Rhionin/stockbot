@@ -3,7 +3,7 @@ import { Alert, Anchor, Button, Form, PasswordInput, Stack, Text, TextInput, Tit
 import { useHouseholdSession } from '../auth/householdSession';
 import { signUpUrl } from '../product/databaseSites';
 import { clearOffAccount, getOffAccount, LOCAL_OFF_OWNER, setOffAccount } from '../product/offAccount';
-import { OffError, verifyOffLogin } from '../product/offClient';
+import { offFailureText, verifyOffLogin } from '../product/offClient';
 
 export function OffAccountSetting() {
   const { auth } = useHouseholdSession();
@@ -28,7 +28,7 @@ export function OffAccountSetting() {
       setUsername('');
       setPassword('');
     } catch (failure) {
-      setError(failure instanceof OffError ? failure.message : "Couldn't reach Open Food Facts. Try again.");
+      setError(offFailureText(failure));
     } finally {
       setPending(false);
     }

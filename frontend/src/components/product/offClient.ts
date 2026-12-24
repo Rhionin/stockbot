@@ -25,6 +25,11 @@ export class OffError extends Error {
   }
 }
 
+/** The wording to show for anything a call threw. */
+export function offFailureText(failure: unknown): string {
+  return failure instanceof OffError ? failure.message : MESSAGES.network;
+}
+
 async function post(url: string, body: FormData): Promise<Response> {
   try {
     // No credentials: the login travels only in the form body, never as cookies.
