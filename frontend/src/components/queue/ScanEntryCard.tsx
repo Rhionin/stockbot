@@ -631,7 +631,7 @@ export const ScanEntryCard = ({
       )}
 
       {namedProductId !== '' && householdId !== '' && (
-        <NamedProductOffer householdId={householdId} productId={namedProductId} barcode={entry.barcode} />
+        <NamedProductOffer householdId={householdId} productId={namedProductId} barcode={entry.barcode} name={productName} />
       )}
 
       <Drawer opened={whatOpen} onClose={() => setWhatOpen(false)} position="bottom" title="What is it?" size="lg">

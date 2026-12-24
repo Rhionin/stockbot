@@ -1,0 +1,204 @@
+import { useEffect, useRef, useState } from 'react';
+import { Alert, Anchor, Button, Group, Modal, Stack, Text, TextInput } from '@stockbot/ui/primitives';
+import type { ExternalSource } from '@stockbot/shared/types';
+import { useHouseholdSession } from '../auth/householdSession';
+import { DATABASE_NAMES } from './databaseNames';
+import { productPageUrl } from './databaseSites';
+import { getOffAccount, LOCAL_OFF_OWNER } from './offAccount';
+import { offFailureText, saveOffFields, uploadOffPhoto } from './offClient';
+import { PhotoRefused, prepareOffPhoto } from './offPhoto';
+
+const SLOTS = [
+  { slot: 'front', label: 'Front' },
+  { slot: 'ingredients', label: 'Ingredients' },
+  { slot: 'nutrition', label: 'Nutrition facts' },
+] as const;
+
+type Slot = (typeof SLOTS)[number]['slot'];
+type PhotoState = 'ready' | 'sent' | 'failed';
+interface Photo { blob: Blob; preview: string; state: PhotoState }
+
+export interface OffContributionSheetProps {
+  opened: boolean;
+  onClose: () => void;
+  barcode: string;
+  database: ExternalSource;
+  name: string;
+  brand?: string;
+  quantity?: string;
+}
+
+function PhotoSlot({ label, photo, error, onPick, onRemove }: {
+  label: string;
+  photo: Photo | undefined;
+  error: string;
+  onPick: (file: File) => void;
+  onRemove: () => void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <Stack gap="xs" webHook="off-photo-slot">
+      <Text size="sm" fw={600}>{label}</Text>
+      {photo && <img src={photo.preview} alt={`${label} photo`} style={{ maxWidth: 120, maxHeight: 120, objectFit: 'contain' }} />}
+      <input
+        ref={input}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        aria-label={`${label} photo file`}
+        hidden
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = '';
+          if (file) onPick(file);
+        }}
+      />
+      <Group gap="sm" wrap="wrap">
+        <Button size="compact-sm" variant="default" style={{ minHeight: 44 }} aria-label={`${photo ? 'Replace' : 'Add photo'}: ${label}`} onPress={() => input.current?.click()}>
+          {photo ? 'Replace' : 'Add photo'}
+        </Button>
+        {photo && (
+          <Button size="compact-sm" variant="default" style={{ minHeight: 44 }} aria-label={`Remove: ${label}`} onPress={onRemove}>Remove</Button>
+        )}
+      </Group>
+      {error !== '' && <Text size="sm" c="red" role="alert">{error}</Text>}
+    </Stack>
+  );
+}
+
+/** The "Add to Open Food Facts" sheet. Edits and photos go straight from this device to the database. */
+export function OffContributionSheet({ opened, onClose, barcode, database, name: initialName, brand: initialBrand = '', quantity: initialQuantity = '' }: OffContributionSheetProps) {
+  const { auth } = useHouseholdSession();
+  const owner = auth?.user?.id ?? LOCAL_OFF_OWNER;
+  const databaseName = DATABASE_NAMES[database];
+  const [name, setName] = useState(initialName);
+  const [brand, setBrand] = useState(initialBrand);
+  const [quantity, setQuantity] = useState(initialQuantity);
+  const [photos, setPhotos] = useState<Partial<Record<Slot, Photo>>>({});
+  const [slotErrors, setSlotErrors] = useState<Partial<Record<Slot, string>>>({});
+  const [fieldsSent, setFieldsSent] = useState(false);
+  const [progress, setProgress] = useState('');
+  const [failure, setFailure] = useState('');
+  const [sending, setSending] = useState(false);
+  const [done, setDone] = useState(false);
+  const latest = useRef(photos);
+  useEffect(() => { latest.current = photos; }, [photos]);
+  useEffect(() => () => {
+    for (const photo of Object.values(latest.current)) URL.revokeObjectURL(photo.preview);
+  }, []);
+
+  const account = opened ? getOffAccount(owner) : null;
+  const fields: Record<string, string> = {};
+  if (name.trim() !== '') fields['product_name'] = name.trim();
+  if (brand.trim() !== '') fields['brands'] = brand.trim();
+  if (quantity.trim() !== '') fields['quantity'] = quantity.trim();
+  const hasFields = Object.keys(fields).length > 0;
+  const hasPhotos = Object.keys(photos).length > 0;
+  const anyFailed = Object.values(photos).some((photo) => photo.state === 'failed');
+  const canSend = (hasFields && !fieldsSent) || hasPhotos;
+
+  const pick = async (slot: Slot, file: File) => {
+    setSlotErrors((current) => ({ ...current, [slot]: '' }));
+    try {
+      const blob = await prepareOffPhoto(file);
+      setPhotos((current) => {
+        const old = current[slot];
+        if (old) URL.revokeObjectURL(old.preview);
+        return { ...current, [slot]: { blob, preview: URL.createObjectURL(blob), state: 'ready' } };
+      });
+    } catch (error) {
+      setSlotErrors((current) => ({ ...current, [slot]: error instanceof PhotoRefused ? error.message : offFailureText(error) }));
+    }
+  };
+
+  const remove = (slot: Slot) => {
+    setPhotos((current) => {
+      const { [slot]: gone, ...rest } = current;
+      if (gone) URL.revokeObjectURL(gone.preview);
+      return rest;
+    });
+  };
+
+  const send = async () => {
+    if (account === null) return;
+    setSending(true);
+    setFailure('');
+    try {
+      if (hasFields && !fieldsSent) {
+        setProgress('Sending details…');
+        try {
+          await saveOffFields(account, barcode, fields, database);
+          setFieldsSent(true);
+        } catch (error) {
+          setFailure(offFailureText(error));
+          return;
+        }
+      }
+      const failed: string[] = [];
+      for (const { slot, label } of SLOTS) {
+        const photo = photos[slot];
+        if (photo === undefined || photo.state === 'sent') continue;
+        setProgress(`Sending ${label} photo…`);
+        let state: PhotoState = 'sent';
+        try {
+          await uploadOffPhoto(account, barcode, slot, photo.blob, database);
+        } catch (error) {
+          state = 'failed';
+          failed.push(label);
+          setSlotErrors((current) => ({ ...current, [slot]: offFailureText(error) }));
+        }
+        setPhotos((current) => {
+          const entry = current[slot];
+          return entry ? { ...current, [slot]: { ...entry, state } } : current;
+        });
+      }
+      if (failed.length > 0) setFailure(`Some photos didn't send: ${failed.join(', ')}.`);
+      else setDone(true);
+    } finally {
+      setSending(false);
+      setProgress('');
+    }
+  };
+
+  return (
+    <Modal opened={opened} onClose={onClose} title={`Add to ${databaseName}`} size="md">
+      {account === null ? (
+        <Stack gap="sm">
+          <Text size="sm">Link your Open Food Facts account in Settings to add products from here.</Text>
+          <div><Anchor to="/settings" size="sm">Open Settings</Anchor></div>
+        </Stack>
+      ) : done ? (
+        <Stack gap="sm">
+          <Text role="status" fw={600}>{`Added to ${databaseName}. Thanks!`}</Text>
+          <div><Anchor href={productPageUrl(database, barcode)} external size="sm">{`View on ${databaseName} ↗`}</Anchor></div>
+        </Stack>
+      ) : (
+        <Stack gap="md">
+          <TextInput label="Product name" value={name} onChangeText={setName} />
+          <TextInput label="Brand" value={brand} onChangeText={setBrand} />
+          <TextInput label="Quantity" value={quantity} onChangeText={setQuantity} />
+          {SLOTS.map(({ slot, label }) => (
+            <PhotoSlot
+              key={slot}
+              label={label}
+              photo={photos[slot]}
+              error={slotErrors[slot] ?? ''}
+              onPick={(file) => { void pick(slot, file); }}
+              onRemove={() => remove(slot)}
+            />
+          ))}
+          <Text size="xs" c="dimmed">
+            {`By sending, you agree to publish this under ${databaseName}'s open licence (ODbL for data, CC BY-SA for photos).`}
+          </Text>
+          {failure !== '' && <Alert color="red" variant="light" role="alert">{failure}</Alert>}
+          {progress !== '' && <Text size="sm" role="status">{progress}</Text>}
+          <div>
+            <Button loading={sending} disabled={!canSend} onPress={() => { void send(); }}>
+              {sending ? 'Sending…' : anyFailed || (fieldsSent && hasPhotos) ? 'Retry' : `Send to ${databaseName}`}
+            </Button>
+          </div>
+        </Stack>
+      )}
+    </Modal>
+  );
+}
