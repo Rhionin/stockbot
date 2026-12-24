@@ -30,7 +30,7 @@ RUN BUILD_COMMIT="${COMMIT_HASH}" BUILD_COMMIT_TIME="${COMMIT_TIME}" \
 
 # Litestream and a static busybox for the entrypoint script. The pinned
 # version and checksums are read by deploy/entrypoint_test.sh too.
-FROM --platform=$BUILDPLATFORM alpine:3.22 AS litestream
+FROM --platform=$BUILDPLATFORM alpine:3.25 AS litestream
 ARG TARGETARCH
 ARG LITESTREAM_VERSION=0.3.13
 ARG LITESTREAM_SHA256_AMD64=eb75a3de5cab03875cdae9f5f539e6aedadd66607003d9b1e7a9077948818ba0
@@ -44,7 +44,7 @@ RUN case "${TARGETARCH}" in \
     curl -fsSL -o /tmp/litestream.tar.gz "https://github.com/benbjohnson/litestream/releases/download/v${LITESTREAM_VERSION}/litestream-v${LITESTREAM_VERSION}-linux-${TARGETARCH}.tar.gz" && \
     echo "${sum}  /tmp/litestream.tar.gz" | sha256sum -c - && \
     tar -xzf /tmp/litestream.tar.gz -C /usr/local/bin litestream
-FROM alpine:3.22 AS busybox
+FROM alpine:3.25 AS busybox
 RUN apk add --no-cache busybox-static
 
 # Go build stage
