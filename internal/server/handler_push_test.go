@@ -653,3 +653,107 @@ func TestPushSaveDefaultsUserIDFromPrincipal(t *testing.T) {
 		t.Fatalf("status = %d %s", rec.Code, rec.Body.String())
 	}
 }
+
+func TestPushSubscriptionRejectsInternalHosts(t *testing.T) {
+	cfg := testPushConfig(t, nil)
+	var cases []handlerTestCase
+	for _, host := range []string{"127.0.0.1", "10.0.0.5", "192.168.1.20", "169.254.169.254", "100.64.0.9", "[::1]", "printer.local", "localhost"} {
+		cases = append(cases, handlerTestCase{
+			name:    "rejects " + host,
+			options: []Option{WithPush(cfg)},
+			httpExchange: httpExchange{
+				method:         "POST",
+				path:           "/api/push/subscriptions",
+				body:           `{"endpoint":"https://` + host + `/push/abc","keys":{"p256dh":"p256dh-key","auth":"auth-key"}}`,
+				expectedStatus: http.StatusBadRequest,
+				assertions:     []assertion{{path: "$.error", value: "Enter a push subscription from this browser."}},
+			},
+			afterRequest: func(env testEnv) { assertStoredKinds(env, map[string]string{}) },
+		})
+	}
+	runHandlerTests(t, cases)
+}
+
+func TestPushSubscriptionAcceptsBrowserPushServices(t *testing.T) {
+	cfg := testPushConfig(t, nil)
+	endpoints := []string{
+		"https://fcm.googleapis.com/fcm/send/abc123",
+		"https://updates.push.services.mozilla.com/wpush/v2/abc123",
+		"https://web.push.apple.com/QabC123",
+	}
+	var cases []handlerTestCase
+	for _, endpoint := range endpoints {
+		cases = append(cases, handlerTestCase{
+			name:    "accepts " + endpoint,
+			options: []Option{WithPush(cfg)},
+			httpExchange: httpExchange{
+				method:         "POST",
+				path:           "/api/push/subscriptions",
+				body:           `{"endpoint":"` + endpoint + `","keys":{"p256dh":"p256dh-key","auth":"auth-key"}}`,
+				expectedStatus: http.StatusOK,
+				assertions:     []assertion{{path: "$.endpoint", value: endpoint}},
+			},
+		})
+	}
+	runHandlerTests(t, cases)
+}
+
+func TestPushMemberCannotClaimOperatorNotifications(t *testing.T) {
+	var mu sync.Mutex
+	var reached []string
+	cfg := testPushConfig(t, func(_ context.Context, sub push.Subscription, _ []byte) (int, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		reached = append(reached, sub.Endpoint)
+		return 201, nil
+	})
+	handler, env := setupTestWithContributor(t, nil, WithPush(cfg))
+	if _, err := env.DB.Exec(`
+		INSERT INTO users (id, name, email_norm, pw_hash, idp, operator, created_at)
+		VALUES ('op-1', 'Nia North', 'nia-op@example.test', 'hash', 'local', 1, '2026-06-01T00:00:00Z')`); err != nil {
+		t.Fatal(err)
+	}
+	save := func(userID, endpoint, bodyUserID string) {
+		body := `{"endpoint":"` + endpoint + `","userId":"` + bodyUserID + `","keys":{"p256dh":"p256dh-key","auth":"auth-key"}}`
+		req := httptest.NewRequest(http.MethodPost, "/api/push/subscriptions", strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req = req.WithContext(auth.WithPrincipal(req.Context(), auth.Principal{Kind: "account", UserID: userID}))
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("save = %d %s", rec.Code, rec.Body.String())
+		}
+	}
+	save("op-1", "https://push.example/operator", "")
+	save("member-id", "https://push.example/member", "op-1")
+
+	sender := push.NewSender(push.NewSubscriptions(env.DB), cfg)
+	sender.NotifyOperators(context.Background(), push.Notice{Title: "Hub alert", Body: "A hub dropped unsent scans.", URL: "/"})
+
+	mu.Lock()
+	defer mu.Unlock()
+	if len(reached) != 1 || reached[0] != "https://push.example/operator" {
+		t.Fatalf("operator alerts reached %v", reached)
+	}
+}
+
+func TestPushSaveIgnoresBodyUserID(t *testing.T) {
+	cfg := testPushConfig(t, nil)
+	handler, env := setupTestWithContributor(t, nil, WithPush(cfg))
+	body := `{"endpoint":"https://push.example/device","userId":"operator-id","keys":{"p256dh":"p256dh-key","auth":"auth-key"}}`
+	req := httptest.NewRequest(http.MethodPost, "/api/push/subscriptions", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	req = req.WithContext(auth.WithPrincipal(req.Context(), auth.Principal{Kind: "account", UserID: "member-id"}))
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d %s", rec.Code, rec.Body.String())
+	}
+	var stored string
+	if err := env.DB.QueryRow(`SELECT user_id FROM push_subscriptions`).Scan(&stored); err != nil {
+		t.Fatal(err)
+	}
+	if stored != "member-id" {
+		t.Fatalf("stored user %q", stored)
+	}
+}

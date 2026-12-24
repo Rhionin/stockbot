@@ -68,11 +68,9 @@ func (h *PushHandler) Save(req Request[pushSubscriptionBody, struct{}]) (pushEnd
 	if (fcm && h.Keys.FCM == nil) || (!fcm && !h.Keys.Configured()) {
 		return pushEndpointResponse{}, BadRequest("Background scan alerts are not set up on this pantry yet.")
 	}
-	userID := strings.TrimSpace(req.Body.UserID)
-	if userID == "" {
-		if p, ok := auth.PrincipalFrom(req.Context); ok && p.UserID != "" {
-			userID = p.UserID
-		}
+	userID := ""
+	if p, ok := auth.PrincipalFrom(req.Context); ok {
+		userID = p.UserID
 	}
 	sub := push.Subscription{
 		Kind:     strings.TrimSpace(req.Body.Kind),
