@@ -62,6 +62,15 @@ for (const width of [390, 1280]) {
     const dialog = page.getByRole('dialog', { name: 'Add to Open Food Facts' })
     await expect(dialog.getByLabel('Product name')).toHaveValue('E2E Sheet Product')
     await dialog.getByLabel('Front photo file').setInputFiles({ name: 'front.jpg', mimeType: 'image/jpeg', buffer: await makeJpeg(page, 800) })
+    const crop = page.getByRole('dialog', { name: 'Crop photo' })
+    await expect(crop.getByRole('group', { name: 'Crop area' })).toBeVisible()
+    for (const name of ['Top-left corner', 'Bottom-right corner', 'Rotate', 'Cancel', 'Use photo']) {
+      await expectTouchTarget(crop.getByRole('button', { name }))
+    }
+    const cropResults = await axeScan(page).analyze()
+    expect(cropResults.violations).toEqual([])
+    await crop.getByRole('button', { name: 'Rotate' }).click()
+    await crop.getByRole('button', { name: 'Use photo' }).click()
     await expect(dialog.getByAltText('Front photo')).toBeVisible()
 
     await expectTouchTarget(dialog.getByRole('button', { name: 'Replace: Front' }))

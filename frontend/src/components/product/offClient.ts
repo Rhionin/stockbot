@@ -1,6 +1,7 @@
 import type { ExternalSource } from '@stockbot/shared/types';
 import type { OffAccount } from './offAccount';
 import { writeBase } from './databaseSites';
+import { TOO_SMALL_TEXT } from './offPhoto';
 
 const TIMEOUT_MS = 20_000;
 const APP_NAME = 'Stockbot';
@@ -9,7 +10,7 @@ export type OffFailure = 'login' | 'too-small' | 'network' | 'timeout' | 'reject
 
 const MESSAGES: Record<OffFailure, string> = {
   login: "That username or password didn't work.",
-  'too-small': 'That picture is too small. Take a closer, larger one.',
+  'too-small': TOO_SMALL_TEXT,
   network: "Couldn't reach Open Food Facts. Try again.",
   timeout: 'Open Food Facts took too long to answer. Try again.',
   rejected: "Open Food Facts didn't accept that. Try again.",

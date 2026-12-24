@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { Alert, Anchor, Button, Group, Modal, Stack, Text, TextInput } from '@stockbot/ui/primitives';
 import type { ExternalSource } from '@stockbot/shared/types';
 import { useHouseholdSession } from '../auth/householdSession';
@@ -6,7 +6,8 @@ import { DATABASE_NAMES } from './databaseNames';
 import { productPageUrl, termsUrl } from './databaseSites';
 import { getOffAccount, LOCAL_OFF_OWNER } from './offAccount';
 import { offFailureText, saveOffFields, uploadOffPhoto } from './offClient';
-import { PhotoRefused, prepareOffPhoto } from './offPhoto';
+import { OffCropView } from './OffCropView';
+import { inspectOffPhoto, PhotoRefused, prepareOffPhoto, type PhotoEdit } from './offPhoto';
 
 const SLOTS = [
   { slot: 'front', label: 'Front' },
@@ -16,6 +17,7 @@ const SLOTS = [
 
 type Slot = (typeof SLOTS)[number]['slot'];
 type PhotoState = 'ready' | 'sent' | 'failed';
+interface Pending { slot: Slot; file: File; src: string; width: number; height: number }
 interface Photo { blob: Blob; preview: string; state: PhotoState }
 
 export interface OffContributionSheetProps {
@@ -66,6 +68,55 @@ function PhotoSlot({ label, photo, error, onPick, onRemove }: {
   );
 }
 
+type PhotoMap = Partial<Record<Slot, Photo>>;
+type ErrorMap = Partial<Record<Slot, string>>;
+
+function refusalText(error: unknown): string {
+  return error instanceof PhotoRefused ? error.text : offFailureText(error);
+}
+
+/** Picking a file opens the crop view; accepting its edit turns the file into the slot's photo. */
+function usePhotoPicker(setPhotos: Dispatch<SetStateAction<PhotoMap>>, setSlotErrors: Dispatch<SetStateAction<ErrorMap>>) {
+  const [pending, setPending] = useState<Pending | null>(null);
+  const [cropping, setCropping] = useState(false);
+
+  const pick = async (slot: Slot, file: File) => {
+    setSlotErrors((current) => ({ ...current, [slot]: '' }));
+    try {
+      const { width, height } = await inspectOffPhoto(file);
+      setPending({ slot, file, width, height, src: URL.createObjectURL(file) });
+    } catch (error) {
+      setSlotErrors((current) => ({ ...current, [slot]: refusalText(error) }));
+    }
+  };
+
+  const closeCrop = () => {
+    if (pending) URL.revokeObjectURL(pending.src);
+    setPending(null);
+  };
+
+  const accept = async (edit: PhotoEdit) => {
+    if (pending === null) return;
+    const { slot, file } = pending;
+    setCropping(true);
+    try {
+      const blob = await prepareOffPhoto(file, edit);
+      setPhotos((current) => {
+        const old = current[slot];
+        if (old) URL.revokeObjectURL(old.preview);
+        return { ...current, [slot]: { blob, preview: URL.createObjectURL(blob), state: 'ready' } };
+      });
+    } catch (error) {
+      setSlotErrors((current) => ({ ...current, [slot]: refusalText(error) }));
+    } finally {
+      setCropping(false);
+      closeCrop();
+    }
+  };
+
+  return { pending, cropping, pick, closeCrop, accept };
+}
+
 function fieldValues(name: string, brand: string, quantity: string): Record<string, string> {
   const fields: Record<string, string> = {};
   if (name.trim() !== '') fields['product_name'] = name.trim();
@@ -89,6 +140,7 @@ export function OffContributionSheet({ opened, onClose, barcode, database, name:
   const [failure, setFailure] = useState('');
   const [sending, setSending] = useState(false);
   const [done, setDone] = useState(false);
+  const { pending, cropping, pick, closeCrop, accept } = usePhotoPicker(setPhotos, setSlotErrors);
   const latest = useRef(photos);
   useEffect(() => { latest.current = photos; }, [photos]);
   useEffect(() => () => {
@@ -102,20 +154,6 @@ export function OffContributionSheet({ opened, onClose, barcode, database, name:
   const anyFailed = Object.values(photos).some((photo) => photo.state === 'failed');
   const fieldsChanged = hasFields && (sentFields === null || JSON.stringify(sentFields) !== JSON.stringify(fields));
   const canSend = fieldsChanged || hasPhotos;
-
-  const pick = async (slot: Slot, file: File) => {
-    setSlotErrors((current) => ({ ...current, [slot]: '' }));
-    try {
-      const blob = await prepareOffPhoto(file);
-      setPhotos((current) => {
-        const old = current[slot];
-        if (old) URL.revokeObjectURL(old.preview);
-        return { ...current, [slot]: { blob, preview: URL.createObjectURL(blob), state: 'ready' } };
-      });
-    } catch (error) {
-      setSlotErrors((current) => ({ ...current, [slot]: error instanceof PhotoRefused ? error.text : offFailureText(error) }));
-    }
-  };
 
   const remove = (slot: Slot) => {
     setPhotos((current) => {
@@ -167,7 +205,7 @@ export function OffContributionSheet({ opened, onClose, barcode, database, name:
   };
 
   return (
-    <Modal opened={opened} onClose={onClose} title={`Add to ${databaseName}`} size="md">
+    <Modal opened={opened} onClose={onClose} title={pending ? 'Crop photo' : `Add to ${databaseName}`} size="md">
       {account === null ? (
         <Stack gap="sm">
           <Text size="sm">Link your Open Food Facts account in Settings to add products from here.</Text>
@@ -178,6 +216,8 @@ export function OffContributionSheet({ opened, onClose, barcode, database, name:
           <Text role="status" fw={600}>{`Added to ${databaseName}. Thanks!`}</Text>
           <div><Anchor href={productPageUrl(database, barcode)} external size="sm">{`View on ${databaseName} ↗`}</Anchor></div>
         </Stack>
+      ) : pending ? (
+        <OffCropView src={pending.src} width={pending.width} height={pending.height} busy={cropping} onUse={(edit) => { void accept(edit); }} onCancel={closeCrop} />
       ) : (
         <Stack gap="md">
           <TextInput label="Product name" value={name} onChangeText={setName} />
