@@ -124,14 +124,13 @@ async function focusContrast(target: Locator) {
   })
 }
 
-async function stableFieldBorderContrast(page: Page, target: Locator) {
+async function stableFieldBorderContrast(target: Locator) {
   await target.focus()
   await expect(target).toBeFocused()
   let metrics: { borderColor: string; fieldBackground: string } | null = null
   await expect.poll(async () => {
     const first = await target.evaluate((el) => getComputedStyle(el).borderColor)
-    // eslint-disable-next-line no-restricted-syntax -- samples a CSS transition twice to see that it has settled
-    await page.waitForTimeout(120)
+    await target.evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)))
     const second = await target.evaluate((el) => getComputedStyle(el).borderColor)
     if (first !== second) return false
     const fieldBackground = await target.evaluate((el) => getComputedStyle(el).backgroundColor)
@@ -226,14 +225,14 @@ for (const scheme of ['light', 'dark'] as const) {
     // "household name", and a loose match makes the locator ambiguous.
     const householdName = page.getByRole('textbox', { name: 'Household name', exact: true })
     await expect(householdName).toBeVisible()
-    await stableFieldBorderContrast(page, householdName)
+    await stableFieldBorderContrast(householdName)
 
     await page.goto('/settings')
     await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
     const groupRule = page.getByRole('combobox', { name: 'Default group rule' })
     await expect(groupRule).toBeEnabled()
     await expect(groupRule).toBeVisible()
-    await stableFieldBorderContrast(page, groupRule)
+    await stableFieldBorderContrast(groupRule)
   })
 }
 

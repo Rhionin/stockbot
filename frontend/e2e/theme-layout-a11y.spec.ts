@@ -382,6 +382,8 @@ test('store app remove error keeps the confirm label visible while loading at 39
   stage.role = 'owner'
   await install(page)
   let calls = 0
+  let releaseRemove = () => {}
+  const removeGate = new Promise<void>((resolve) => { releaseRemove = resolve })
   await stubStoreAppHousehold(page, {
     configured: true,
     clientIdLast4: '1234',
@@ -401,7 +403,7 @@ test('store app remove error keeps the confirm label visible while loading at 39
           body: JSON.stringify({ error: 'remove failed', code: 'internal' }),
         })
       }
-      await new Promise((resolve) => { setTimeout(resolve, 400) })
+      await removeGate
       return route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -443,6 +445,7 @@ test('store app remove error keeps the confirm label visible while loading at 39
   await expect(dialog.getByRole('alert')).toHaveText(krogerAppCopy.rmFailed)
   const secondAttempt = confirm.click()
   await expect(dialog.getByRole('button', { name: krogerAppCopy.rmBusy })).toBeVisible()
+  releaseRemove()
   await secondAttempt
   await expect.poll(() => calls).toBeGreaterThanOrEqual(2)
 })

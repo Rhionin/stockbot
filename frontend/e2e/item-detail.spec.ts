@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test'
-import { axeScan, resetSharedState } from './helpers'
+import { axeScan, holdRoute, resetSharedState } from './helpers'
 
 const artifactDir = process.env.STOCKBOT_ARTIFACT_DIR ?? '/opt/cursor/artifacts'
 
@@ -566,10 +566,7 @@ test.describe.serial('item detail sheet and list view', () => {
     const target = page.getByRole('heading', { name: 'Synth detail 25' })
     await target.scrollIntoViewIfNeeded()
     const before = await scrollTop(page)
-    await page.route('**/api/inventory', async (route) => {
-      if (route.request().method() === 'GET') await new Promise((resolve) => setTimeout(resolve, 500))
-      await route.continue()
-    })
+    const listHeld = await holdRoute(page, '**/api/inventory', { method: 'GET' })
     const sections = page.getByRole('navigation', { name: 'Sections' })
     await sections.getByRole('link', { name: 'History' }).click()
     await sections.getByRole('link', { name: 'Inventory' }).click()
@@ -584,6 +581,7 @@ test.describe.serial('item detail sheet and list view', () => {
     await expect(loadingStatus).toHaveCount(1)
     await expect(placeholder).toHaveAttribute('aria-hidden', 'true')
     await expect(inventoryList).toHaveAttribute('aria-busy', 'true')
+    listHeld.release()
     await expect(inventoryList.getByRole('heading', { name: 'Synth detail 25', exact: true })).toBeVisible()
     await expect(loadingStatus).toHaveCount(0)
     await expect(inventoryList).toHaveAttribute('aria-busy', 'false')
@@ -807,35 +805,19 @@ test.describe.serial('item detail sheet and list view', () => {
     await shot('item-detail-1280-light-offline')
     await page.context().setOffline(false)
 
-    const delayList = async (route: import('@playwright/test').Route) => {
-      const path = new URL(route.request().url()).pathname
-      if (route.request().method() === 'GET' && path === '/api/inventory') {
-        await new Promise((resolve) => setTimeout(resolve, 800))
-      }
-      await route.continue().catch(() => {})
-    }
-    // Hold the list until the loading sheet has been checked: a fixed delay
-    // raced page load on slow runners and the sheet was gone before the check.
-    let releaseList = () => {}
-    const listHeld = new Promise<void>((resolve) => { releaseList = resolve })
-    const holdList = async (route: import('@playwright/test').Route) => {
-      const path = new URL(route.request().url()).pathname
-      if (route.request().method() === 'GET' && path === '/api/inventory') await listHeld
-      await route.continue().catch(() => {})
-    }
     await page.evaluate(() => { localStorage.clear() })
-    await page.route('**/api/inventory', holdList)
+    const loadingHold = await holdRoute(page, '**/api/inventory', { method: 'GET' })
     await page.goto(`/inventory?item=${items[1].itemId}`, { waitUntil: 'domcontentloaded' })
     await expect(page.getByRole('dialog', { name: 'Loading item' })).toBeVisible()
     await shot('item-detail-1280-light-loading')
-    releaseList()
+    loadingHold.release()
     await page.unroute('**/api/inventory')
 
     await page.goto('/inventory')
     const held = page.getByRole('heading', { name: 'Synth detail 25' })
     await held.scrollIntoViewIfNeeded()
     const heldScroll = await scrollTop(page)
-    await page.route('**/api/inventory', delayList)
+    const scrollHold = await holdRoute(page, '**/api/inventory', { method: 'GET' })
     await page.getByRole('article').filter({ has: held }).getByRole('link', { name: 'Details for Synth detail 25' }).click()
     const heldSheet = page.getByRole('dialog', { name: 'Synth detail 25' })
     await expect(heldSheet).toBeVisible()
@@ -843,6 +825,7 @@ test.describe.serial('item detail sheet and list view', () => {
     await expect(heldSheet).toHaveCount(0)
     await expect.poll(async () => Math.abs(await scrollTop(page) - heldScroll)).toBeLessThanOrEqual(2)
     await shot('item-detail-list-loading-held-scroll')
+    scrollHold.release()
     await page.unroute('**/api/inventory')
 
     await page.goto('/inventory?filter=groups')
@@ -856,12 +839,7 @@ test.describe.serial('item detail sheet and list view', () => {
     await page.goto('/inventory')
     const row = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Synth detail 25' }) })
     await expect(row).toBeVisible()
-    await page.route('**/api/inventory', async (route) => {
-      if (route.request().method() === 'GET' && new URL(route.request().url()).pathname === '/api/inventory') {
-        await new Promise((resolve) => setTimeout(resolve, 400))
-      }
-      await route.continue().catch(() => {})
-    })
+    const reducedHold = await holdRoute(page, '**/api/inventory', { method: 'GET' })
     await page.evaluate(() => { localStorage.clear() })
     const sections = page.getByRole('navigation', { name: 'Sections' })
     await sections.getByRole('link', { name: 'History' }).click()
@@ -870,6 +848,7 @@ test.describe.serial('item detail sheet and list view', () => {
     await expect(placeholder).toBeVisible()
     const animation = await placeholder.evaluate((element) => getComputedStyle(element).animationName)
     expect(animation).toBe('none')
+    reducedHold.release()
   })
 
   test('spec 23: a reload starts at the top', async ({ page }) => {

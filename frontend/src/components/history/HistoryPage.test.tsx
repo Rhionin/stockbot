@@ -60,7 +60,8 @@ const seedItem = (next: object) => backend.on('GET', ITEM_HISTORY, next);
 const previewRequests = () => backend.requests.filter((r) => r.path.endsWith('/preview'));
 const unreadablePreview = () => Promise.reject(new TypeError('Failed to fetch'));
 const moveRequests = (method: string) => backend.requests.filter((r) => r.method === method && r.path.startsWith('/api/moves/') && !r.path.endsWith('/preview'));
-const settle = () => act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
+// Fake backends answer on microtasks, so draining them settles the page without a timer.
+const settle = () => act(async () => { for (let turn = 0; turn < 20; turn += 1) await Promise.resolve(); });
 
 const renderHistory = (path = '/inventory/item-1/history') => render(
   <MemoryRouter initialEntries={[path]}>
