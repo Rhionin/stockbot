@@ -20,8 +20,7 @@
     "internal/store/preview.go Catalog.buildRemovalPreview": 103,
     "internal/supply/pace_view.go paceFor": 104,
     "internal/telemetry/registry.go Registry.AcceptClientReport": 108,
-    "internal/telemetry/registry.go Registry.Snapshot": 105,
-    "internal/tsgen/contract.go Contract": 161
+    "internal/telemetry/registry.go Registry.Snapshot": 105
   },
   "layering": {},
   "testHooks": {
