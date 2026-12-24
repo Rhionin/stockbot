@@ -43,6 +43,8 @@ export type { ScanListEntry };
 import type { CommitScanRequest, HouseholdSettings, RestockMode } from './generated/api';
 export type { CommitScanRequest, HouseholdSettings, RestockMode };
 import type { ExportBarcodeOverrideV1, ExportCategoryV1, ExportDocumentV1, ExportGroupV1, ExportItemInstanceV1, ExportItemV1, ExportJob, ExportJobCreated, ExportProductV1, ExportScanEntryV1, ExportSettingsV1, ExportShoppingListItemV1, ExportStockMoveV1 } from './generated/api';
+import type { LinkSuggestion, LinkSuggestionsResponse, OperatorHouseholdView } from './generated/api';
+export type { LinkSuggestion, LinkSuggestionsResponse, OperatorHouseholdView };
 export type { ExportBarcodeOverrideV1, ExportCategoryV1, ExportDocumentV1, ExportGroupV1, ExportItemInstanceV1, ExportItemV1, ExportJob, ExportJobCreated, ExportProductV1, ExportScanEntryV1, ExportSettingsV1, ExportShoppingListItemV1, ExportStockMoveV1 };
 export const BATCH_COMMIT_PATH = '/api/scans/batch-commit';
 export const SCANNER_CONFIG_PATH = '/api/scanner/config';
@@ -414,10 +416,6 @@ export function pairUndoCopy(itemName: string, reshelvesOnUndo: boolean | undefi
 
 export function linkSuggestionsPath(id: string): string {
   return `${SCANS_PATH}/${id}/link-suggestions`;
-}
-
-export interface LinkSuggestionsResponse {
-  suggestions: { itemId: string; productId: string; name: string; onHand: number }[];
 }
 
 // A backfill stock-in, and the stock-out recorded with it, cannot change count.
@@ -1130,30 +1128,6 @@ export const INVITE_ACCEPT_PATH = '/api/invites/accept';
 export const OPERATOR_HOUSEHOLD_INVITES_PATH = '/api/operator/household-invites';
 export const OPERATOR_HOUSEHOLDS_PATH = '/api/operator/households';
 
-export interface OperatorHouseholdView {
-  id: string;
-  name: string;
-  isPrimary: boolean;
-  restockMode: RestockMode | string;
-  createdAt: string;
-  deletedAt?: string;
-  purgeAfter?: string;
-  memberCount: number;
-  productCount: number;
-  itemsOnHand: number;
-  pendingScans: number;
-  /** Non-revoked devices currently online (same presence window as GET /api/devices). */
-  scannersOnline: number;
-  /** Non-revoked devices not currently online. */
-  scannersOffline: number;
-  /**
-   * Scan units received in the rolling seven days before the server clock. Each unit
-   * is counted once: unit_count on scan_entries in the window, plus device receipts
-   * with no linked scan_entries row.
-   */
-  scansThisWeek: number;
-  lastActivityAt?: string;
-}
 export const DEVICES_PATH = '/api/devices';
 export const DEVICES_PAIR_PATH = '/api/devices/pair';
 export const EXPORT_PATH = '/api/export';

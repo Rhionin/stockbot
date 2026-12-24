@@ -1348,6 +1348,38 @@ export interface ExportJob {
   expiresAt: string;
 }
 
+/** One household row on the operator admin list. Go: auth.OperatorHouseholdSummary */
+export interface OperatorHouseholdView {
+  id: string;
+  name: string;
+  isPrimary: boolean;
+  restockMode: string;
+  createdAt: string;
+  deletedAt?: string;
+  purgeAfter?: string;
+  memberCount: number;
+  productCount: number;
+  itemsOnHand: number;
+  pendingScans: number;
+  scannersOnline: number;
+  scannersOffline: number;
+  scansThisWeek: number;
+  lastActivityAt?: string;
+}
+
+/** Go: scan.LinkSuggestion */
+export interface LinkSuggestion {
+  itemId: string;
+  productId: string;
+  name: string;
+  onHand: number;
+}
+
+/** Go: api.LinkSuggestionsResponse */
+export interface LinkSuggestionsResponse {
+  suggestions: LinkSuggestion[];
+}
+
 /** Every field of a history view. HistoryView in types.ts narrows kind, productId and shelved. Go: history.View */
 export interface HistoryViewFields {
   kind: 'product' | 'group';

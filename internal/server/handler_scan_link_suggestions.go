@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 
+	"github.com/Rhionin/stockbot/internal/api"
 	"github.com/Rhionin/stockbot/internal/scan"
 	"github.com/Rhionin/stockbot/internal/tenant"
 )
@@ -17,21 +18,17 @@ type linkSuggestionsPath struct {
 	ID string `json:"id"`
 }
 
-type linkSuggestionsResponse struct {
-	Suggestions []scan.LinkSuggestion `json:"suggestions"`
-}
-
-func (h *ScanLinkSuggestionsHandler) Handle(req Request[struct{}, linkSuggestionsPath]) (linkSuggestionsResponse, error) {
+func (h *ScanLinkSuggestionsHandler) Handle(req Request[struct{}, linkSuggestionsPath]) (api.LinkSuggestionsResponse, error) {
 	if req.PathParams.ID == "" {
-		return linkSuggestionsResponse{}, BadRequest("scan entry id is required")
+		return api.LinkSuggestionsResponse{}, BadRequest("scan entry id is required")
 	}
 	scope, err := requestScope(req.Context)
 	if err != nil {
-		return linkSuggestionsResponse{}, err
+		return api.LinkSuggestionsResponse{}, err
 	}
 	suggestions, err := h.Queue.LinkSuggestions(req.Context, scope, req.PathParams.ID)
 	if err != nil {
-		return linkSuggestionsResponse{}, commitClientError(err)
+		return api.LinkSuggestionsResponse{}, commitClientError(err)
 	}
-	return linkSuggestionsResponse{Suggestions: suggestions}, nil
+	return api.LinkSuggestionsResponse{Suggestions: suggestions}, nil
 }
