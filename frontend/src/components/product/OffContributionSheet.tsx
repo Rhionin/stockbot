@@ -195,7 +195,7 @@ export function OffContributionSheet({ opened, onClose, barcode, database, name:
           ))}
           <Text size="xs" c="dimmed">
             {`By sending, you agree to publish this under ${databaseName}'s `}
-            <Anchor href={termsUrl(database)} external size="xs">open licence</Anchor>
+            <Anchor href={termsUrl(database)} external size="xs" style={{ textDecorationLine: 'underline' }}>open licence</Anchor>
             {' (ODbL for data, CC BY-SA for photos).'}
           </Text>
           {failure !== '' && <Alert color="red" variant="light" role="alert">{failure}</Alert>}
