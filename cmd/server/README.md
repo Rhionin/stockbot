@@ -170,7 +170,7 @@ or paths, and `Cache-Control` is `no-store`. Error reports use this same
 
 `POST /api/sentry-tunnel` forwards a Sentry envelope to the ingest host in
 `SENTRY_DSN`. A browser or mobile SDK points its tunnel option at
-`/api/sentry-tunnel`, so the app keeps `connect-src 'self'` and does not
+`/api/sentry-tunnel`, so Sentry traffic stays same-origin and the app does not
 call the ingest host itself.
 
 | | |

@@ -5,7 +5,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AUTH_SESSION_PATH, type AuthSession, OFFLINE_SENTENCE, SESSION_EXPIRED_SENTENCE, notifyApiSuccess } from '@stockbot/shared/contract';
 import { listProducts } from '../../api/client';
 import { installFakeBackend, jsonReply } from '../../test/fakeBackend';
+import { getOffAccount, setOffAccount } from '../product/offAccount';
 import { HouseholdGate } from './HouseholdGate';
+import { useHouseholdSession } from './householdSession';
 
 const authNotConfigured = JSON.parse(
   readFileSync(join(process.cwd(), '../testdata/contract/auth_not_configured.json'), 'utf8'),
@@ -250,5 +252,20 @@ describe('HouseholdGate', () => {
     fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: 'correct-horse-battery' } });
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(await screen.findByRole('heading', { name: 'Scan Queue' })).toBeVisible();
+  });
+
+  it('clears the linked Open Food Facts account on sign-out, for that user only', async () => {
+    window.localStorage.clear();
+    setOffAccount('user-1', { userId: 'ada', password: 'pw-1' });
+    setOffAccount('user-2', { userId: 'bob', password: 'pw-2' });
+    installFakeBackend()
+      .on('GET', AUTH_SESSION_PATH, accountSession)
+      .on('POST', '/api/auth/logout', {});
+    const SignOut = () => <button type="button" onClick={useHouseholdSession().logout}>Sign out</button>;
+    render(<HouseholdGate><SignOut /></HouseholdGate>);
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
+    await screen.findByRole('form', { name: 'Sign in' });
+    expect(getOffAccount('user-1')).toBeNull();
+    expect(getOffAccount('user-2')).toEqual({ userId: 'bob', password: 'pw-2' });
   });
 });
