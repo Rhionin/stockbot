@@ -5,6 +5,7 @@
 interface ImportMetaEnv {
   readonly VITE_API_BASE_URL?: string;
   readonly VITE_KROGER_REDIRECT_MISMATCH_SAVE?: string;
+  readonly VITE_OFF_BASE_OVERRIDE?: string;
 }
 
 // Build identity stamped into the bundle by vite.config.ts; all fields are

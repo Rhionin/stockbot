@@ -8,7 +8,7 @@ import (
 // browserCSP is the policy for both the LAN server and the public proxy.
 // Styles need 'unsafe-inline' because the UI sets style attributes. Scripts
 // stay on this origin. Camera access is a Permissions-Policy decision, not CSP.
-const browserCSP = "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; font-src 'self' data:; connect-src 'self'"
+const browserCSP = "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; font-src 'self' data:; connect-src 'self' https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org"
 
 // secureHeaders sets response headers that do not depend on Caddy being in
 // front of the process. HSTS is left to the HTTPS proxy: sending it on the
