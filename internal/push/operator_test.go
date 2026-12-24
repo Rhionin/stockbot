@@ -4,6 +4,8 @@ import (
 	"context"
 	"strings"
 	"testing"
+
+	"github.com/Rhionin/stockbot/internal/tenant"
 )
 
 func TestOperatorPushOmitsScanContents(t *testing.T) {
@@ -41,5 +43,57 @@ func TestOperatorPushOmitsScanContents(t *testing.T) {
 	}
 	if !strings.Contains(payloads[0], "North Cupboard") || strings.Contains(payloads[0], "ZZ-FAKE-ITEM-9") || strings.Contains(payloads[0], "scans are waiting") {
 		t.Fatalf("payload %s", payloads[0])
+	}
+}
+
+func TestSendSkipsLegacyPrivateEndpoint(t *testing.T) {
+	subs := newTestSubscriptions(t)
+	ctx := context.Background()
+	scope := testScope(t, subs)
+	for _, endpoint := range []string{"https://192.168.1.20/push", "https://push.example/public"} {
+		if _, err := subs.db.Exec(
+			`INSERT INTO push_subscriptions (endpoint, household_id, p256dh, auth) VALUES (?, ?, 'k', 'a')`,
+			endpoint, scope.HouseholdID()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var reached []string
+	sender := NewSender(subs, Config{Post: func(_ context.Context, sub Subscription, _ []byte) (int, error) {
+		reached = append(reached, sub.Endpoint)
+		return 201, nil
+	}})
+	sender.deliverAll(ctx, scope, Notice{Title: "t", Body: "b", URL: "/"}, mustList(t, subs, scope))
+	if len(reached) != 1 || reached[0] != "https://push.example/public" {
+		t.Fatalf("reached %v", reached)
+	}
+	if got := mustList(t, subs, scope); len(got) != 2 {
+		t.Fatalf("legacy row should be kept, have %d rows", len(got))
+	}
+}
+
+func mustList(t *testing.T, subs *Subscriptions, scope tenant.Scope) []Subscription {
+	t.Helper()
+	got, err := subs.List(context.Background(), scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
+func TestSaveDoesNotReassignAccount(t *testing.T) {
+	subs := newTestSubscriptions(t)
+	ctx := context.Background()
+	scope := testScope(t, subs)
+	sub := sampleSub("https://push.example/shared")
+	sub.UserID = "user-a"
+	if err := subs.Save(ctx, scope, sub); err != nil {
+		t.Fatal(err)
+	}
+	sub.UserID = "user-b"
+	if _, err := subs.SaveChanged(ctx, scope, sub); err != nil {
+		t.Fatal(err)
+	}
+	if got := mustList(t, subs, scope); len(got) != 1 || got[0].UserID != "user-a" {
+		t.Fatalf("rows %+v", got)
 	}
 }
