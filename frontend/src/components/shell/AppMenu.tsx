@@ -89,6 +89,7 @@ export const AppMenu = ({ onCredentialsChanged }: AppMenuProps) => {
       )}
       <div className="app-menu-about">
         <MenuDivider />
+        <MenuItem onPress={() => { setOpened(false); void navigate('/whats-new'); }}>What's new</MenuItem>
         <MenuItem onPress={() => void navigate('/settings')}>Settings</MenuItem>
         <MenuLabel webHook="app-menu-about-label">Build</MenuLabel>
         <div className="app-menu-build">

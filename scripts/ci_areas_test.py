@@ -98,6 +98,9 @@ class CiAreasTest(unittest.TestCase):
         self.assertEqual(running("fly.toml"), {"go"})
         self.assertEqual(running("docs/ops/fly-cutover.md"), set())
 
+    def test_release_notes_run_the_format_check_and_the_image_build(self) -> None:
+        self.assertEqual(running("docs/release-notes/2026-10-25.md"), {"frontend", "e2e", "docker"})
+
     def test_infra_changes_run_only_the_infra_check(self) -> None:
         self.assertEqual(running("infra/cloudflare/main.tf", "infra/cloudflare/README.md"), {"infra"})
         self.assertEqual(running("infra/cloudflare/modules/dns/tests/dns.tftest.hcl"), {"infra"})
