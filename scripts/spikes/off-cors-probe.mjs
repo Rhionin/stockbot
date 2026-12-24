@@ -47,11 +47,31 @@ await page.goto(origin, { timeout: TIMEOUT })
 async function call(name, spec) {
   const mark = net.length
   const out = await page.evaluate(async ({ spec, TIMEOUT }) => {
+    // Open Food Facts refuses tiny images ("The picture is too small"), so draw a
+    // photo-sized JPEG: a gradient with random shapes, different on every run.
+    async function photo() {
+      const canvas = new OffscreenCanvas(1200, 900)
+      const ctx = canvas.getContext('2d')
+      const g = ctx.createLinearGradient(0, 0, 1200, 900)
+      g.addColorStop(0, `hsl(${Math.random() * 360} 60% 70%)`)
+      g.addColorStop(1, `hsl(${Math.random() * 360} 60% 35%)`)
+      ctx.fillStyle = g
+      ctx.fillRect(0, 0, 1200, 900)
+      for (let i = 0; i < 40; i++) {
+        ctx.fillStyle = `hsl(${Math.random() * 360} 70% 50% / 0.6)`
+        ctx.beginPath()
+        ctx.arc(Math.random() * 1200, Math.random() * 900, 20 + Math.random() * 120, 0, Math.PI * 2)
+        ctx.fill()
+      }
+      ctx.fillStyle = '#fff'
+      ctx.font = 'bold 64px sans-serif'
+      ctx.fillText('Stockbot probe ' + new Date().toISOString(), 40, 120)
+      return canvas.convertToBlob({ type: 'image/jpeg', quality: 0.9 })
+    }
     const fd = new FormData()
     if (spec.fields) for (const [k, v] of Object.entries(spec.fields)) fd.append(k, v)
     if (spec.file) {
-      const bin = Uint8Array.from(atob(spec.file.b64), (c) => c.charCodeAt(0))
-      fd.append(spec.file.name, new Blob([bin], { type: 'image/jpeg' }), 'front.jpg')
+      fd.append(spec.file.name, await photo(), 'front.jpg')
     }
     const init = { method: spec.method, headers: spec.headers || {}, signal: AbortSignal.timeout(TIMEOUT) }
     if (spec.json) {
@@ -73,9 +93,6 @@ async function call(name, spec) {
   return row
 }
 
-// Smallest valid 1x1 JPEG.
-const JPEG =
-  '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA='
 const auth = { Authorization: BASIC }
 const cred = { user_id: process.env.OFF_USER || 'off', password: process.env.OFF_PASS || 'off' }
 
@@ -87,7 +104,7 @@ for (const [label, hdr] of [['basic-auth', auth], ['no-basic-auth', {}]]) {
   await call(`2 photo upload (${label})`, {
     method: 'POST', url: `${BASE}/cgi/product_image_upload.pl`, headers: hdr,
     fields: { code: CODE, ...cred, imagefield: 'front_en' },
-    file: { name: 'imgupload_front_en', b64: JPEG },
+    file: { name: 'imgupload_front_en' },
   })
 }
 await call('3a v3 product write (basic-auth)', {
