@@ -4,7 +4,14 @@ export const MIN_SHORT_SIDE = 640;
 export const TOO_SMALL_TEXT = 'That picture is too small. Use a photo at least 640 pixels on its shorter side.';
 export const UNREADABLE_TEXT = "Couldn't read that picture. Try a different one.";
 
-export class PhotoRefused extends Error {}
+/** A picture the device refused; `text` is the fixed wording to show. */
+export class PhotoRefused extends Error {
+  readonly text: string;
+  constructor(text: string) {
+    super(text);
+    this.text = text;
+  }
+}
 
 /** The size a picture is sent at: no more than 2000 px on its long side, never enlarged. */
 export function scaledSize(width: number, height: number): { width: number; height: number } {

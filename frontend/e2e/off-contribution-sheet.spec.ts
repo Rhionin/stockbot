@@ -38,10 +38,13 @@ for (const width of [390, 1280]) {
       const body = url.endsWith('product_image_upload.pl') ? { status: 'status ok' } : { status: 1 }
       await route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify(body) })
     })
-    await page.addInitScript(() => {
-      window.localStorage.setItem('stockbot.offAccount.local', JSON.stringify({ userId: 'ada', password: 'correct-horse-battery' }))
-    })
     await page.setViewportSize({ width, height: 900 })
+    await page.goto('/settings')
+    await page.getByLabel(/^Username/).fill('ada')
+    await page.getByLabel(/^Password/).fill('correct-horse-battery')
+    await page.getByRole('button', { name: 'Link account' }).click()
+    await expect(page.getByText('Linked as ada')).toBeVisible()
+    sent.length = 0
     await page.goto(`/inventory?item=${item.itemId}`)
 
     await page.getByRole('button', { name: 'Add it', exact: true }).click()

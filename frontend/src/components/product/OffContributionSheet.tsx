@@ -107,7 +107,7 @@ export function OffContributionSheet({ opened, onClose, barcode, database, name:
         return { ...current, [slot]: { blob, preview: URL.createObjectURL(blob), state: 'ready' } };
       });
     } catch (error) {
-      setSlotErrors((current) => ({ ...current, [slot]: error instanceof PhotoRefused ? error.message : offFailureText(error) }));
+      setSlotErrors((current) => ({ ...current, [slot]: error instanceof PhotoRefused ? error.text : offFailureText(error) }));
     }
   };
 
