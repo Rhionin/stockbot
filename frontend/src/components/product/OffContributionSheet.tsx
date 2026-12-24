@@ -199,7 +199,7 @@ export function OffContributionSheet({ opened, onClose, barcode, database, name:
           {failure !== '' && <Alert color="red" variant="light" role="alert">{failure}</Alert>}
           {progress !== '' && <Text size="sm" role="status">{progress}</Text>}
           <div>
-            <Button loading={sending} disabled={!canSend} onPress={() => { void send(); }}>
+            <Button style={{ minHeight: 44 }} loading={sending} disabled={!canSend} onPress={() => { void send(); }}>
               {sending ? 'Sending…' : anyFailed || (sentFields !== null && hasPhotos) ? 'Retry' : `Send to ${databaseName}`}
             </Button>
           </div>
