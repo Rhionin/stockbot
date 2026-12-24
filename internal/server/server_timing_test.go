@@ -27,7 +27,10 @@ func serverTimingMillis(t *testing.T, h http.Header) float64 {
 
 func TestServerTimingOnAPIResponses(t *testing.T) {
 	slow := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		time.Sleep(20 * time.Millisecond)
+		// Measured on the same monotonic clock as the middleware, so the
+		// reported duration is at least 20ms without depending on the timer.
+		for start := time.Now(); time.Since(start) < 20*time.Millisecond; {
+		}
 		_, _ = w.Write([]byte("ok"))
 	})
 	rec := httptest.NewRecorder()
