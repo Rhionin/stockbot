@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ToastHost } from '@stockbot/ui/primitives';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -481,12 +481,7 @@ describe('ShoppingListPage', () => {
         }
         expect(init?.body).toBe(JSON.stringify({ itemId: 'busy-b' }));
         lineItemId = 'busy-b';
-        return new Promise((resolve) => {
-          setTimeout(
-            () => resolve(jsonResponse({ ...entry, itemId: 'busy-b' })),
-            40,
-          );
-        });
+        return Promise.resolve(jsonResponse({ ...entry, itemId: 'busy-b' }));
       }
       throw new Error(`Unexpected request: ${url} ${method}`);
     });
@@ -790,7 +785,7 @@ describe('ShoppingListPage', () => {
       pending[1]?.(5);
       await waitFor(() => expect(screen.getByRole('textbox', { name: 'Amount for Green Tea' })).toHaveValue('5'));
       pending[0]?.(2);
-      await new Promise((resolve) => setTimeout(resolve, 20));
+      await act(async () => { for (let turn = 0; turn < 20; turn += 1) await Promise.resolve(); });
       expect(screen.getByRole('textbox', { name: 'Amount for Green Tea' })).toHaveValue('5');
     });
   });

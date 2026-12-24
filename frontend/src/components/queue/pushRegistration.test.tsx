@@ -45,9 +45,8 @@ const mountHost = () => render(
   <StrictMode><MemoryRouter><ScanAlertHost /></MemoryRouter></StrictMode>,
 );
 
-const settle = () => act(async () => {
-  await new Promise((resolve) => setTimeout(resolve, 20));
-});
+// Fake network answers on microtasks, so draining them settles the host without a timer.
+const settle = () => act(async () => { for (let turn = 0; turn < 20; turn += 1) await Promise.resolve(); });
 
 describe('push registration once per load (web)', () => {
   let endpoint = 'https://push.example/one';
@@ -178,7 +177,7 @@ describe('push registration once per load (Android shell)', () => {
 
   const tokenChanged = (value: string) => act(async () => {
     window.dispatchEvent(new CustomEvent(SHELL_EVENT, { detail: { type: 'push.token-changed', token: value } }));
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
   });
 
   it('a load with a remount and a duplicate token-changed event posts once, and a second load posts none', async () => {
