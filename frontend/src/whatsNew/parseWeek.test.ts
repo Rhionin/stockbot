@@ -1,15 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { parseWeek, weekLabel } from './parseWeek';
 
+const NAME = '2026-10-25.md';
 const week = (body: string, start = '2026-10-25', end = '2026-10-31') => `---\nstart: ${start}\nend: ${end}\n---\n${body}`;
 const reason = (src: string) => {
-  const r = parseWeek(src);
+  const r = parseWeek(NAME, src);
   return r.ok ? '' : r.reason;
 };
 
 describe('parseWeek', () => {
   it('parses sections in order', () => {
-    const r = parseWeek(week('## New\n- A\n- B\n\n## Fixed\n- C\n'));
+    const r = parseWeek(NAME, week('## New\n- A\n- B\n\n## Fixed\n- C\n'));
     expect(r).toEqual({
       ok: true,
       week: { start: '2026-10-25', end: '2026-10-31', sections: [{ title: 'New', items: ['A', 'B'] }, { title: 'Fixed', items: ['C'] }] },
@@ -17,6 +18,20 @@ describe('parseWeek', () => {
   });
 
   it.each([
+    ['one section only', week('## Fixed\n- A\n')],
+    ['a For admins bullet', week('## New\n- For admins: set the option\n')],
+  ])('accepts %s', (_name, src) => {
+    expect(parseWeek(NAME, src).ok).toBe(true);
+  });
+
+  it('rejects a file name that is not the start date', () => {
+    expect(parseWeek('2026-10-18.md', week('## New\n- A\n'))).toEqual({ ok: false, reason: 'The file name must be 2026-10-25.md.' });
+  });
+
+  it.each([
+    ['unknown heading', week('## Notes\n- A\n')],
+    ['missing date', '---\nstart: 2026-10-25\n---\n## New\n- A\n'],
+    ['empty file', ''],
     ['Coming soon', week('## Coming soon\n- A\n')],
     ['out of order', week('## Fixed\n- A\n## New\n- B\n')],
     ['repeated section', week('## New\n- A\n## New\n- B\n')],

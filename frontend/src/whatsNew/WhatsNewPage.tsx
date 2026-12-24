@@ -16,7 +16,9 @@ export const WhatsNewPage = ({ files = releaseNoteFiles }: WhatsNewPageProps) =>
   const [outcome, setOutcome] = useState<LoadOutcome | null>(null);
   const [shown, setShown] = useState(PAGE_SIZE);
   const [attempt, setAttempt] = useState(0);
+  const [failures, setFailures] = useState(0);
   const [retrying, setRetrying] = useState(false);
+  const retryBox = useRef<HTMLDivElement>(null);
   const h1 = useRef<Heading>(null);
   const weekHeadings = useRef<Heading[]>([]);
   const focusWeek = useRef<number | null>(null);
@@ -27,12 +29,17 @@ export const WhatsNewPage = ({ files = releaseNoteFiles }: WhatsNewPageProps) =>
       if (!current) return;
       setOutcome(next);
       setRetrying(false);
-      if (attempt > 0 && next.kind === 'ok') h1.current?.focus();
+      if (next.kind === 'error') setFailures((n) => n + 1);
+      else if (attempt > 0) h1.current?.focus();
     });
     return () => {
       current = false;
     };
   }, [files, attempt]);
+
+  useEffect(() => {
+    if (failures > 0 && attempt > 0) retryBox.current?.querySelector('button')?.focus();
+  }, [failures, attempt]);
 
   useEffect(() => {
     if (focusWeek.current === null) return;
@@ -63,10 +70,11 @@ export const WhatsNewPage = ({ files = releaseNoteFiles }: WhatsNewPageProps) =>
         </div>
       )}
       {outcome?.kind === 'error' && (
-        <Alert key={attempt} color="red" role="alert">
+        <Alert key={failures} color="red" role="alert">
           <Stack gap="sm">
             <Text>We couldn't load what's new. Check your connection and try again.</Text>
-            <Button variant="default" busy={retrying} aria-busy={retrying || undefined} webHook="whats-new-retry" onPress={retry} style={{ alignSelf: 'flex-start' }}>
+            <div ref={retryBox} style={{ alignSelf: 'flex-start' }}>
+            <Button variant="default" busy={retrying} aria-busy={retrying || undefined} webHook="whats-new-retry" onPress={retry}>
               <span className="whats-new-retry-stack">
                 <span aria-hidden={retrying ? true : undefined}>Try again</span>
                 <span className="whats-new-retry-busy" aria-hidden={retrying ? undefined : true}>
@@ -75,6 +83,7 @@ export const WhatsNewPage = ({ files = releaseNoteFiles }: WhatsNewPageProps) =>
                 </span>
               </span>
             </Button>
+            </div>
           </Stack>
         </Alert>
       )}

@@ -71,13 +71,14 @@ function parseSections(lines: string[]): WeekSection[] | string {
   return sections;
 }
 
-export function parseWeek(source: string): ParseResult {
+export function parseWeek(fileName: string, source: string): ParseResult {
   const front = parseFrontMatter(source.replace(/\r\n/g, '\n').split('\n'));
   if (typeof front === 'string') return { ok: false, reason: front };
   const startDay = dayNumber(front.start);
   const endDay = dayNumber(front.end);
   if (startDay === null || endDay === null) return { ok: false, reason: 'start and end must be real YYYY-MM-DD dates.' };
   if (endDay < startDay || endDay > startDay + 6) return { ok: false, reason: 'end must be on or after start and within 6 days of it.' };
+  if (fileName !== `${front.start}.md`) return { ok: false, reason: `The file name must be ${front.start}.md.` };
   const sections = parseSections(front.rest);
   if (typeof sections === 'string') return { ok: false, reason: sections };
   return { ok: true, week: { start: front.start, end: front.end, sections } };

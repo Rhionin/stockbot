@@ -92,6 +92,24 @@ describe('WhatsNewPage', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
   });
 
+  it('keeps focus on Try again while retrying and returns it after a failed retry', async () => {
+    serve({ '/a': 500 });
+    renderPage({ '/x/2026-10-25.md': '/a' });
+    const firstAlert = await screen.findByRole('alert');
+    const button = screen.getByRole('button', { name: 'Try again' });
+    button.focus();
+    let finish: (response: Response) => void = () => undefined;
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => { finish = resolve; })));
+    fireEvent.click(button);
+    await screen.findByText('Trying again…');
+    expect(screen.getByRole('alert')).toBe(firstAlert);
+    expect(button).toBeInTheDocument();
+    expect(button).toHaveFocus();
+    finish(new Response('nope', { status: 500 }));
+    await waitFor(() => expect(screen.getByRole('alert')).not.toBe(firstAlert));
+    expect(screen.getByRole('button', { name: 'Try again' })).toHaveFocus();
+  });
+
   it('shows four weeks at a time', async () => {
     const files: Record<string, string> = {};
     const bodies: Record<string, string> = {};

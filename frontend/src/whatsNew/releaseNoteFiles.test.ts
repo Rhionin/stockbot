@@ -12,9 +12,8 @@ describe('docs/release-notes', () => {
   });
 
   it.each(notes)('%s is well formed and named for its start date', (path, source) => {
-    const parsed = parseWeek(source);
+    const parsed = parseWeek(path.slice(path.lastIndexOf('/') + 1), source);
     expect(parsed.ok ? '' : `${path}: ${parsed.reason}`).toBe('');
-    if (parsed.ok) expect(path.endsWith(`/${parsed.week.start}.md`)).toBe(true);
   });
 
   it('is served to the app without listing files in code', () => {
