@@ -66,6 +66,14 @@ function PhotoSlot({ label, photo, error, onPick, onRemove }: {
   );
 }
 
+function fieldValues(name: string, brand: string, quantity: string): Record<string, string> {
+  const fields: Record<string, string> = {};
+  if (name.trim() !== '') fields['product_name'] = name.trim();
+  if (brand.trim() !== '') fields['brands'] = brand.trim();
+  if (quantity.trim() !== '') fields['quantity'] = quantity.trim();
+  return fields;
+}
+
 /** The "Add to Open Food Facts" sheet. Edits and photos go straight from this device to the database. */
 export function OffContributionSheet({ opened, onClose, barcode, database, name: initialName, brand: initialBrand = '', quantity: initialQuantity = '' }: OffContributionSheetProps) {
   const { auth } = useHouseholdSession();
@@ -76,7 +84,7 @@ export function OffContributionSheet({ opened, onClose, barcode, database, name:
   const [quantity, setQuantity] = useState(initialQuantity);
   const [photos, setPhotos] = useState<Partial<Record<Slot, Photo>>>({});
   const [slotErrors, setSlotErrors] = useState<Partial<Record<Slot, string>>>({});
-  const [fieldsSent, setFieldsSent] = useState(false);
+  const [sentFields, setSentFields] = useState<Record<string, string> | null>(null);
   const [progress, setProgress] = useState('');
   const [failure, setFailure] = useState('');
   const [sending, setSending] = useState(false);
@@ -88,14 +96,12 @@ export function OffContributionSheet({ opened, onClose, barcode, database, name:
   }, []);
 
   const account = opened ? getOffAccount(owner) : null;
-  const fields: Record<string, string> = {};
-  if (name.trim() !== '') fields['product_name'] = name.trim();
-  if (brand.trim() !== '') fields['brands'] = brand.trim();
-  if (quantity.trim() !== '') fields['quantity'] = quantity.trim();
+  const fields = fieldValues(name, brand, quantity);
   const hasFields = Object.keys(fields).length > 0;
   const hasPhotos = Object.keys(photos).length > 0;
   const anyFailed = Object.values(photos).some((photo) => photo.state === 'failed');
-  const canSend = (hasFields && !fieldsSent) || hasPhotos;
+  const fieldsChanged = hasFields && (sentFields === null || JSON.stringify(sentFields) !== JSON.stringify(fields));
+  const canSend = fieldsChanged || hasPhotos;
 
   const pick = async (slot: Slot, file: File) => {
     setSlotErrors((current) => ({ ...current, [slot]: '' }));
@@ -124,11 +130,11 @@ export function OffContributionSheet({ opened, onClose, barcode, database, name:
     setSending(true);
     setFailure('');
     try {
-      if (hasFields && !fieldsSent) {
+      if (fieldsChanged) {
         setProgress('Sending details…');
         try {
           await saveOffFields(account, barcode, fields, database);
-          setFieldsSent(true);
+          setSentFields(fields);
         } catch (error) {
           setFailure(offFailureText(error));
           return;
@@ -194,7 +200,7 @@ export function OffContributionSheet({ opened, onClose, barcode, database, name:
           {progress !== '' && <Text size="sm" role="status">{progress}</Text>}
           <div>
             <Button loading={sending} disabled={!canSend} onPress={() => { void send(); }}>
-              {sending ? 'Sending…' : anyFailed || (fieldsSent && hasPhotos) ? 'Retry' : `Send to ${databaseName}`}
+              {sending ? 'Sending…' : anyFailed || (sentFields !== null && hasPhotos) ? 'Retry' : `Send to ${databaseName}`}
             </Button>
           </div>
         </Stack>

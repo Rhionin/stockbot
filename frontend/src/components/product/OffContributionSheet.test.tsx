@@ -84,6 +84,29 @@ describe('Open Food Facts review sheet', () => {
     expect(requests.map((r) => String(r.body.get('imagefield')))).toEqual(['ingredients_en']);
   });
 
+  it('sends a name corrected after the fields went out before retrying the photo', async () => {
+    link();
+    sheet();
+    attach('Ingredients');
+    await screen.findByAltText('Ingredients photo');
+    failSlots.add('ingredients');
+    send();
+    await screen.findByText("Some photos didn't send: Ingredients.");
+    requests.length = 0;
+    failSlots.clear();
+    fireEvent.change(screen.getByLabelText('Product name'), { target: { value: 'Oat drink' } });
+    send();
+    expect(await screen.findByText('Added to Open Food Facts. Thanks!')).toBeVisible();
+    expect(requests.map((r) => String(r.body.get('imagefield') ?? 'fields'))).toEqual(['fields', 'ingredients_en']);
+    expect(requests[0]?.body.get('product_name')).toBe('Oat drink');
+  });
+
+  it('prefills the quantity it is given', () => {
+    link();
+    render(<OffContributionSheet opened onClose={() => {}} barcode="012345" database="openfoodfacts" name="Oat milk" quantity="12 oz" />);
+    expect(screen.getByLabelText('Quantity')).toHaveValue('12 oz');
+  });
+
   it('lets a photo be removed', async () => {
     link();
     sheet();

@@ -1,5 +1,14 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { axeScan, resetSharedState } from './helpers'
+
+const MIN_TARGET = 44
+
+async function expectTouchTarget(locator: Locator) {
+  const box = await locator.boundingBox()
+  expect(box).not.toBeNull()
+  expect(box!.width).toBeGreaterThanOrEqual(MIN_TARGET - 0.5)
+  expect(box!.height).toBeGreaterThanOrEqual(MIN_TARGET - 0.5)
+}
 
 const barcode = '240000000024'
 
@@ -47,11 +56,18 @@ for (const width of [390, 1280]) {
     sent.length = 0
     await page.goto(`/inventory?item=${item.itemId}`)
 
-    await page.getByRole('button', { name: 'Add it', exact: true }).click()
+    const addIt = page.getByRole('button', { name: 'Add it', exact: true })
+    await expectTouchTarget(addIt)
+    await addIt.click()
     const dialog = page.getByRole('dialog', { name: 'Add to Open Food Facts' })
     await expect(dialog.getByLabel('Product name')).toHaveValue('E2E Sheet Product')
     await dialog.getByLabel('Front photo file').setInputFiles({ name: 'front.jpg', mimeType: 'image/jpeg', buffer: await makeJpeg(page, 800) })
     await expect(dialog.getByAltText('Front photo')).toBeVisible()
+
+    await expectTouchTarget(dialog.getByRole('button', { name: 'Replace: Front' }))
+    await expectTouchTarget(dialog.getByRole('button', { name: 'Remove: Front' }))
+    await expectTouchTarget(dialog.getByRole('button', { name: 'Add photo: Ingredients' }))
+    await expectTouchTarget(dialog.getByRole('button', { name: 'Send to Open Food Facts' }))
 
     const results = await axeScan(page).analyze()
     expect(results.violations).toEqual([])

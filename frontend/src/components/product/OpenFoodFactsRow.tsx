@@ -9,7 +9,7 @@ const COPY_FAILED_SENTENCE = "Couldn't copy. Select the barcode and copy it.";
 
 type CopyStatus = 'idle' | 'copied' | 'failed';
 
-export function OpenFoodFactsRow({ product, barcode, name: productName }: { product: OffProduct; barcode: string; name?: string }) {
+export function OpenFoodFactsRow({ product, barcode, name: productName, quantity }: { product: OffProduct; barcode: string; name?: string; quantity?: string }) {
   const [status, setStatus] = useState<CopyStatus>('idle');
   const [sheetOpen, setSheetOpen] = useState(false);
   const database = product.externalSource ?? 'openfoodfacts';
@@ -61,7 +61,7 @@ export function OpenFoodFactsRow({ product, barcode, name: productName }: { prod
         {status === 'failed' && <Text size="sm" role="alert">{COPY_FAILED_SENTENCE}</Text>}
       </Group>
       {canAddHere && (
-        <OffContributionSheet opened={sheetOpen} onClose={() => setSheetOpen(false)} barcode={barcode} database={database} name={productName} />
+        <OffContributionSheet opened={sheetOpen} onClose={() => setSheetOpen(false)} barcode={barcode} database={database} name={productName} quantity={quantity} />
       )}
       <Text size="xs" c="dimmed">Opens {siteHost(database)}. You'll sign in there.</Text>
     </Stack>
