@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router-dom';
 import { Alert, Button, Group, Loader, Text } from '@stockbot/ui/primitives';
 import type { HistoryView, InventoryItem, ItemInstanceWithStatus } from '@stockbot/shared/types';
+import { formatMemberSize } from '../groups/copy';
 import { ProductEditor } from '../product/ProductEditor';
 import { OpenFoodFactsRow } from '../product/OpenFoodFactsRow';
 import { openFoodFactsBarcode, type OffProduct } from '../product/offProduct';
@@ -395,7 +396,7 @@ export function ItemDetailSheet({
                 </section>
                 {provenance && openFoodFactsBarcode(provenance, barcodes) !== null && (
                   <section className="item-detail-section" aria-label="Open Food Facts">
-                    <OpenFoodFactsRow key={item.item.productId} product={provenance} barcode={openFoodFactsBarcode(provenance, barcodes) ?? ''} />
+                    <OpenFoodFactsRow key={item.item.productId} product={provenance} name={item.item.product.name} quantity={formatMemberSize(item.item.product)} barcode={openFoodFactsBarcode(provenance, barcodes) ?? ''} />
                   </section>
                 )}
                 <Disclosure title="Product details" summary="Barcode and edit" headingId="item-detail-product-heading" className="item-detail-section">
