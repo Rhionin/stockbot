@@ -101,6 +101,10 @@ export function Button({
   const [hovered, setHovered] = useState(false);
   const colors = variantColors(theme, variant, color);
   const inert = disabled || loading || busy;
+  // A busy button keeps keyboard focus (a disabled one drops it to the page),
+  // so on the web it is only aria-disabled; presses are refused in `press`.
+  // A busy submit stays disabled so Enter can't submit the form again.
+  const domDisabled = disabled || loading || (busy && submit);
   const height = theme.rem(HEIGHT[size]);
   const paddingX = theme.rem(PADDING_X[size]);
   const sectionPadding = theme.rem(PADDING_X[size] / 1.5);
@@ -121,9 +125,9 @@ export function Button({
   const latest = useRef({ inert, onPress, submit, form, to, navigate });
   useLayoutEffect(() => {
     latest.current = { inert, onPress, submit, form, to, navigate };
-    if (web && host.current && !link) (host.current as unknown as HTMLButtonElement).disabled = inert;
+    if (web && host.current && !link) (host.current as unknown as HTMLButtonElement).disabled = domDisabled;
   });
-  useDomAttributes(host, { type: link ? undefined : submit ? 'submit' : 'button', 'aria-disabled': link && inert ? 'true' : undefined });
+  useDomAttributes(host, { type: link ? undefined : submit ? 'submit' : 'button', 'aria-disabled': (link && inert) || (inert && !domDisabled) ? 'true' : undefined });
   const press = useCallback(() => {
     const current = latest.current;
     if (current.inert) return;
