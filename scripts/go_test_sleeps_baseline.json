@@ -1,17 +1,4 @@
 {
   "hooks": {},
-  "sleeps": {
-    "cmd/server/listen_test.go": 1,
-    "cmd/server/startup_test.go": 2,
-    "internal/events/livehub_test.go": 1,
-    "internal/grocysync/grocy_integration_test.go": 1,
-    "internal/product/refresh_test.go": 1,
-    "internal/server/handler_push_test.go": 1,
-    "internal/server/handler_shopping_list_replan_trip_test.go": 1,
-    "internal/server/handler_shopping_list_zero_adjustment_test.go": 1,
-    "internal/server/sentry_db_spans_test.go": 1,
-    "internal/server/sentry_wire_test.go": 1,
-    "internal/server/server_timing_test.go": 1,
-    "internal/server/sqlite_busy_test.go": 1
-  }
+  "sleeps": {}
 }
