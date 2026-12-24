@@ -31,6 +31,10 @@ export default defineConfig({
   define: {
     __BUNDLE_BUILD__: JSON.stringify(bundleBuild),
   },
+  build: {
+    // A small note would be inlined as a data: URL; notes stay files so they are fetched (and stubbed in e2e) like any asset.
+    assetsInlineLimit: (file) => (file.endsWith('.md') ? false : undefined),
+  },
   resolve: {
     alias: {
       '@stockbot/shared': shared,
