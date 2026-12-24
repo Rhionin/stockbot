@@ -614,6 +614,11 @@ func (s *Service) CreateResetLink(ctx context.Context, actor, householdID, targe
 		}
 		return ResetLink{}, notFound()
 	}
+	if !operator {
+		if err := s.refuseSharedTarget(ctx, householdID, target); err != nil {
+			return ResetLink{}, err
+		}
+	}
 	code, err := NewSessionToken()
 	if err != nil {
 		return ResetLink{}, AsError(err)
@@ -627,6 +632,28 @@ func (s *Service) CreateResetLink(ctx context.Context, actor, householdID, targe
 		return ResetLink{}, AsError(err)
 	}
 	return ResetLink{Code: code, ExpiresAt: stamp(exp)}, nil
+}
+
+// refuseSharedTarget stops a household owner from resetting the password of
+// the operator or of someone who also belongs to another active household,
+// since that would hand over an account the owner does not control.
+func (s *Service) refuseSharedTarget(ctx context.Context, householdID, target string) error {
+	isOp, err := s.IsOperator(ctx, target)
+	if err != nil {
+		return err
+	}
+	var others int
+	if err := s.db.QueryRowContext(ctx, `
+		SELECT COUNT(*) FROM memberships m
+		JOIN households h ON h.id = m.household_id
+		WHERE m.user_id = ? AND m.household_id <> ? AND h.deleted_at IS NULL`,
+		target, householdID).Scan(&others); err != nil {
+		return AsError(err)
+	}
+	if isOp || others > 0 {
+		return fail(CodeForbiddenRole, SentenceResetSharedAccount)
+	}
+	return nil
 }
 
 func (s *Service) ResetPassword(ctx context.Context, code, password, kind string) (SessionView, error) {

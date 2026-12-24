@@ -583,7 +583,7 @@ Owner, for a member of this household. The operator can make one for anyone, inc
 | Response | `201` `{ "url": string, "expiresAt": string }` |
 | Errors | `unauthorized`, `forbidden_role`, `not_found`, `busy` |
 
-`url` is `<APP_BASE_URL>/reset/<code>`. A member who is not an owner and not the operator gets `forbidden_role`. A user who is not in this household is `not_found`. Using the link is `POST /api/auth/reset`, which revokes that user's other sessions.
+`url` is `<APP_BASE_URL>/reset/<code>`. A member who is not an owner and not the operator gets `forbidden_role`. A user who is not in this household is `not_found`. An owner who is not the operator also gets `forbidden_role` ("This person also belongs to another household, so only the server operator can reset their password.") when the target is the operator or belongs to another active household, and no link is made. Using the link is `POST /api/auth/reset`, which revokes that user's other sessions.
 
 ## Invites
 
