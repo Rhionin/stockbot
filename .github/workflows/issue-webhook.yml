@@ -31,6 +31,21 @@ jobs:
             exit 0
           fi
 
+          # Anyone can open an issue on this public repo, and the bot acts on the
+          # title. Forward only issues opened by the owner, members, collaborators
+          # or the repo's own bots (the same rule as scripts/foreman_thread.py).
+          trusted="$(jq -r '
+            (.issue.author_association // "") as $assoc
+            | (.issue.user.login // "") as $login
+            | if ($assoc == "OWNER" or $assoc == "MEMBER" or $assoc == "COLLABORATOR"
+                  or $login == "claude[bot]" or $login == "github-actions[bot]")
+              then "yes" else "no" end
+          ' "${GITHUB_EVENT_PATH}")"
+          if [ "${trusted}" != "yes" ]; then
+            echo "::notice::Issue opened by someone outside the repo; not forwarded to the bot"
+            exit 0
+          fi
+
           # Secrets are already masked; this covers the key if it is copied or derived.
           echo "::add-mask::${PANTRY_WEBHOOK_KEY}"
 
