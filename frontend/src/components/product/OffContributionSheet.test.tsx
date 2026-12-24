@@ -2,21 +2,30 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OffContributionSheet } from './OffContributionSheet';
 import { LOCAL_OFF_OWNER, setOffAccount } from './offAccount';
+import { TOO_SMALL_TEXT } from './offPhoto';
 
 const PASSWORD = 'correct-horse-battery';
 const PHOTO_BYTES = 'photo-bytes-marker';
 
 let requests: { url: string; body: FormData }[];
 let failSlots: Set<string>;
+let drawn: { transform: number[]; canvas: [number, number] }[];
 let dims: { width: number; height: number };
 
 beforeEach(() => {
   window.localStorage.clear();
   requests = [];
   failSlots = new Set();
+  drawn = [];
   dims = { width: 1200, height: 900 };
   vi.stubGlobal('createImageBitmap', () => Promise.resolve({ ...dims, close: () => {} }));
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ drawImage: () => {} } as unknown as CanvasRenderingContext2D);
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (this: HTMLCanvasElement) {
+    let transform: number[] = [];
+    return {
+      setTransform: (...values: number[]) => { transform = values; },
+      drawImage: () => { drawn.push({ transform, canvas: [this.width, this.height] }); },
+    } as unknown as CanvasRenderingContext2D;
+  });
   vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((cb) => { cb(new Blob([PHOTO_BYTES], { type: 'image/jpeg' })); });
   URL.createObjectURL = () => 'blob:preview';
   URL.revokeObjectURL = () => {};
@@ -39,6 +48,10 @@ const attach = (label: string) => {
   const input = screen.getByLabelText(`${label} photo file`);
   fireEvent.change(input, { target: { files: [new File(['x'], 'p.jpg', { type: 'image/jpeg' })] } });
 };
+const addPhoto = async (label: string) => {
+  attach(label);
+  fireEvent.click(await screen.findByRole('button', { name: 'Use photo' }));
+};
 const send = () => fireEvent.click(screen.getByRole('button', { name: /^(Send to|Retry)/ }));
 
 describe('Open Food Facts review sheet', () => {
@@ -46,7 +59,7 @@ describe('Open Food Facts review sheet', () => {
     link();
     sheet();
     fireEvent.change(screen.getByLabelText('Product name'), { target: { value: 'Oat drink' } });
-    attach('Front');
+    await addPhoto('Front');
     await screen.findByAltText('Front photo');
     expect(screen.getByRole('link', { name: /open licence/ })).toHaveAttribute('href', 'https://world.openfoodfacts.org/terms-of-use');
     send();
@@ -62,7 +75,7 @@ describe('Open Food Facts review sheet', () => {
     sheet();
     dims = { width: 1000, height: 500 };
     attach('Front');
-    expect(await screen.findByText('That picture is too small. Use a photo at least 640 pixels on its shorter side.')).toBeVisible();
+    expect(await screen.findByText(TOO_SMALL_TEXT)).toBeVisible();
     expect(screen.queryByAltText('Front photo')).not.toBeInTheDocument();
     expect(requests).toEqual([]);
   });
@@ -70,9 +83,9 @@ describe('Open Food Facts review sheet', () => {
   it('names a photo that failed and retries only that one', async () => {
     link();
     sheet();
-    attach('Front');
+    await addPhoto('Front');
     await screen.findByAltText('Front photo');
-    attach('Ingredients');
+    await addPhoto('Ingredients');
     await screen.findByAltText('Ingredients photo');
     failSlots.add('ingredients');
     send();
@@ -88,7 +101,7 @@ describe('Open Food Facts review sheet', () => {
   it('sends a name corrected after the fields went out before retrying the photo', async () => {
     link();
     sheet();
-    attach('Ingredients');
+    await addPhoto('Ingredients');
     await screen.findByAltText('Ingredients photo');
     failSlots.add('ingredients');
     send();
@@ -111,7 +124,7 @@ describe('Open Food Facts review sheet', () => {
   it('lets a photo be removed', async () => {
     link();
     sheet();
-    attach('Front');
+    await addPhoto('Front');
     await screen.findByAltText('Front photo');
     fireEvent.click(screen.getByRole('button', { name: 'Remove: Front' }));
     expect(screen.queryByAltText('Front photo')).not.toBeInTheDocument();
@@ -128,7 +141,7 @@ describe('Open Food Facts review sheet', () => {
   it("keeps the password and photo bytes away from Stockbot's own origin", async () => {
     link();
     sheet();
-    attach('Front');
+    await addPhoto('Front');
     await screen.findByAltText('Front photo');
     send();
     await screen.findByText('Added to Open Food Facts. Thanks!');
@@ -136,5 +149,85 @@ describe('Open Food Facts review sheet', () => {
     const own = requests.filter((r) => !r.url.startsWith('https://world.openfoodfacts.org/'));
     expect(own).toEqual([]);
     expect(requests.every((r) => r.url.startsWith('https://world.openfoodfacts.org/'))).toBe(true);
+  });
+
+  describe('crop view', () => {
+    it('opens after picking a large photo, and Cancel leaves the slot empty', async () => {
+      link();
+      sheet();
+      dims = { width: 3000, height: 4000 };
+      attach('Front');
+      expect(await screen.findByRole('group', { name: 'Crop area' })).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Top-left corner' })).toBeVisible();
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(screen.queryByRole('group', { name: 'Crop area' })).not.toBeInTheDocument();
+      expect(screen.queryByAltText('Front photo')).not.toBeInTheDocument();
+      expect(requests).toEqual([]);
+    });
+
+    it('draws only the cropped region, capped at 2000 px', async () => {
+      link();
+      sheet();
+      dims = { width: 3000, height: 4000 };
+      attach('Front');
+      const handle = await screen.findByRole('button', { name: 'Bottom-right corner' });
+      fireEvent.keyDown(handle, { key: 'ArrowUp', shiftKey: true });
+      fireEvent.click(screen.getByRole('button', { name: 'Use photo' }));
+      await screen.findByAltText('Front photo');
+      expect(drawn).toHaveLength(1);
+      const [a, , , d] = drawn[0]!.transform;
+      expect(drawn[0]!.canvas).toEqual([1667, 2000]);
+      expect(a).toBeCloseTo(2000 / 3600);
+      expect(d).toBeCloseTo(2000 / 3600);
+    });
+
+    it('rotates a quarter turn before drawing', async () => {
+      link();
+      sheet();
+      dims = { width: 3000, height: 4000 };
+      attach('Front');
+      fireEvent.click(await screen.findByRole('button', { name: 'Rotate' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Use photo' }));
+      await screen.findByAltText('Front photo');
+      expect(drawn[0]!.canvas).toEqual([2000, 1500]);
+      expect(drawn[0]!.transform.slice(0, 4).map((n) => Math.round(n * 1000) / 1000)).toEqual([0, 0.5, -0.5, 0]);
+    });
+
+    it('warns and disables Use photo when the box gets under 640 px, and sends nothing from it', async () => {
+      link();
+      sheet();
+      dims = { width: 1000, height: 1000 };
+      attach('Front');
+      const handle = await screen.findByRole('button', { name: 'Bottom-right corner' });
+      expect(screen.queryByText(TOO_SMALL_TEXT)).not.toBeInTheDocument();
+      for (let i = 0; i < 4; i += 1) fireEvent.keyDown(handle, { key: 'ArrowLeft', shiftKey: true });
+      expect(screen.getByText(TOO_SMALL_TEXT)).toBeVisible();
+      const use = screen.getByRole('button', { name: 'Use photo' });
+      expect(use).toBeDisabled();
+      expect(use).toHaveAttribute('aria-describedby', screen.getByText(TOO_SMALL_TEXT).id);
+      fireEvent.click(use);
+      expect(drawn).toEqual([]);
+      expect(screen.queryByAltText('Front photo')).not.toBeInTheDocument();
+    });
+
+    it('moves the whole box with the arrow keys but not off the picture', async () => {
+      link();
+      sheet();
+      dims = { width: 2000, height: 1000 };
+      attach('Front');
+      const handle = await screen.findByRole('button', { name: 'Bottom-right corner' });
+      for (let i = 0; i < 2; i += 1) fireEvent.keyDown(handle, { key: 'ArrowLeft', shiftKey: true });
+      const area = screen.getByRole('group', { name: 'Crop area' });
+      expect(area.style.left).toBe('0%');
+      fireEvent.keyDown(area, { key: 'ArrowRight', shiftKey: true });
+      expect(area.style.left).toBe('10%');
+      for (let i = 0; i < 5; i += 1) fireEvent.keyDown(area, { key: 'ArrowRight', shiftKey: true });
+      expect(area.style.left).toBe('20%');
+      fireEvent.click(screen.getByRole('button', { name: 'Use photo' }));
+      await screen.findByAltText('Front photo');
+      expect(drawn[0]!.canvas).toEqual([1600, 1000]);
+      expect(drawn[0]!.transform[4]).toBeCloseTo(-400);
+      expect(drawn[0]!.transform[5]).toBeCloseTo(0);
+    });
   });
 });
