@@ -68,17 +68,40 @@ func (s *Service) CreateJoinInvite(ctx context.Context, actor, householdID, role
 	if role == "owner" && actorRole != "owner" {
 		return InviteCreated{}, fail(CodeForbiddenRole, SentenceForbidden)
 	}
-	return s.insertInvite(ctx, "join_household", householdID, actor, role)
+	s.race("join-invite-checked")
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return InviteCreated{}, AsError(err)
+	}
+	defer tx.Rollback()
+	actorRole, deleted, ok, err = s.membershipRole(ctx, tx, actor, householdID)
+	if err != nil || !ok || deleted != "" {
+		if err != nil {
+			return InviteCreated{}, err
+		}
+		return InviteCreated{}, notFound()
+	}
+	if role == "owner" && actorRole != "owner" {
+		return InviteCreated{}, fail(CodeForbiddenRole, SentenceForbidden)
+	}
+	created, err := s.insertInvite(ctx, tx, "join_household", householdID, actor, role)
+	if err != nil {
+		return InviteCreated{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return InviteCreated{}, AsError(err)
+	}
+	return created, nil
 }
 
 func (s *Service) CreateStartInvite(ctx context.Context, operatorID string, operator bool) (InviteCreated, error) {
 	if !operator {
 		return InviteCreated{}, notFound()
 	}
-	return s.insertInvite(ctx, "start_household", "", operatorID, "owner")
+	return s.insertInvite(ctx, s.db, "start_household", "", operatorID, "owner")
 }
 
-func (s *Service) insertInvite(ctx context.Context, kind, householdID, actor, role string) (InviteCreated, error) {
+func (s *Service) insertInvite(ctx context.Context, q queryer, kind, householdID, actor, role string) (InviteCreated, error) {
 	code, err := NewInviteCode()
 	if err != nil {
 		return InviteCreated{}, AsError(err)
@@ -91,7 +114,7 @@ func (s *Service) insertInvite(ctx context.Context, kind, householdID, actor, ro
 	} else {
 		household = householdID
 	}
-	_, err = s.db.ExecContext(ctx, `
+	_, err = q.ExecContext(ctx, `
 		INSERT INTO invites (id, kind, household_id, code_hash, created_by, expires_at, role)
 		VALUES (?, ?, ?, ?, ?, ?, ?)`,
 		id, kind, household, HashOpaque(code), actor, stamp(exp), role)
