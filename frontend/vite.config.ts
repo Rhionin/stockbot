@@ -7,7 +7,10 @@ import react from '@vitejs/plugin-react'
 const root = dirname(fileURLToPath(import.meta.url))
 const shared = resolve(root, '../shared')
 const ui = resolve(root, '../ui/src')
-const releaseNotes = resolve(root, '../docs/release-notes')
+// The e2e run (the dev server, or the CI build with E2E_PREBUILT_WEB) reads synthetic weeks so the
+// specs never depend on the real notes; the production bundle never includes the fixtures.
+const e2eReleaseNotes = resolve(root, 'e2e/fixtures/release-notes')
+const releaseNotes = process.env['RELEASE_NOTES_DIR'] ?? (process.env['E2E_PREBUILT_WEB'] === '1' ? e2eReleaseNotes : resolve(root, '../docs/release-notes'))
 
 // Shared UI in ../ui/src is written against React Native and rendered here by
 // react-native-web (ADR-004). Files there resolve bare imports from this

@@ -94,7 +94,8 @@ function parts(date: string): { y: number; m: number; d: number } {
 export function weekLabel(start: string, end: string): string {
   const a = parts(start);
   const b = parts(end);
-  const first = `${MONTHS[a.m - 1] ?? ''} ${a.d}`;
+  const crossYear = a.y !== b.y;
+  const first = `${MONTHS[a.m - 1] ?? ''} ${a.d}${crossYear ? `, ${a.y}` : ''}`;
   const last = a.m === b.m && a.y === b.y ? `${b.d}` : `${MONTHS[b.m - 1] ?? ''} ${b.d}`;
   const range = start === end ? first : `${first}–${last}`;
   return `${range}, ${b.y}`;

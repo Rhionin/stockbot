@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { parseWeek, weekLabel } from './parseWeek';
 
 const week = (body: string, start = '2026-10-25', end = '2026-10-31') => `---\nstart: ${start}\nend: ${end}\n---\n${body}`;
@@ -38,8 +38,24 @@ describe('parseWeek', () => {
 });
 
 describe('weekLabel', () => {
-  it('uses calendar dates, not UTC midnight', () => {
+  it('names the days of a week within a month, across months and across years', () => {
     expect(weekLabel('2026-10-25', '2026-10-31')).toBe('Oct 25–31, 2026');
     expect(weekLabel('2026-10-28', '2026-11-03')).toBe('Oct 28–Nov 3, 2026');
+    expect(weekLabel('2026-12-28', '2027-01-03')).toBe('Dec 28, 2026–Jan 3, 2027');
+  });
+
+  // new Date('YYYY-MM-DD') is UTC midnight, so a formatter built on it shows the day before west of UTC.
+  describe.each(['Pacific/Honolulu', 'America/Denver', 'Asia/Tokyo', 'UTC'])('in %s', (zone) => {
+    const original = process.env['TZ'];
+    beforeEach(() => { process.env['TZ'] = zone; });
+    afterEach(() => {
+      if (original === undefined) delete process.env['TZ'];
+      else process.env['TZ'] = original;
+    });
+
+    it('gives the same label', () => {
+      expect(weekLabel('2026-10-25', '2026-10-31')).toBe('Oct 25–31, 2026');
+      expect(weekLabel('2026-12-28', '2027-01-03')).toBe('Dec 28, 2026–Jan 3, 2027');
+    });
   });
 });

@@ -859,3 +859,31 @@ button.rule-badge-button {
   padding-left: 1.25rem;
   overflow-wrap: anywhere;
 }
+
+.whats-new-retry-stack {
+  display: grid;
+}
+
+.whats-new-retry-stack > span {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--stock-spacing-xs);
+}
+
+.whats-new-retry-stack > span[aria-hidden='true'] {
+  visibility: hidden;
+}
+
+.whats-new-loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--stock-spacing-sm);
+  min-height: 10rem;
+}
+
+[data-ui~='whats-new-week'],
+.whats-new-loading {
+  max-width: 65ch;
+}
