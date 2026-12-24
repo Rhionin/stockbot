@@ -559,9 +559,11 @@ func TestPushListenerStopsWithTheServer(t *testing.T) {
 	}
 	streams.Stop()
 	deadline := time.Now().Add(2 * time.Second)
+	// WHY: push.Listen's done channel is discarded by the server, so the unsubscribe can only be observed by polling the subscriber count.
+	poll := time.NewTicker(10 * time.Millisecond)
+	defer poll.Stop()
 	for b.SubscriberCount() >= listening && time.Now().Before(deadline) {
-		// WHY: push.Listen's done channel is discarded by the server, so the unsubscribe can only be observed by polling the subscriber count.
-		time.Sleep(10 * time.Millisecond)
+		<-poll.C
 	}
 	if got := b.SubscriberCount(); got != listening-1 {
 		t.Fatalf("subscribers after shutdown = %d, want %d", got, listening-1)

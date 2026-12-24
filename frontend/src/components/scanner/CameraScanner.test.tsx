@@ -15,11 +15,11 @@ function setPageVisibility(state: DocumentVisibilityState) {
   Object.defineProperty(document, 'hidden', { configurable: true, get: () => state === 'hidden' });
 }
 
-// A restart calls getUserMedia on a microtask. Waiting past that still finishes
-// well before the scan loop's interval, so a missing reopen is visible.
+// A restart calls getUserMedia on a microtask, so draining microtasks (not
+// advancing the scan loop's interval) makes a missing reopen visible.
 async function settleCameraRestart() {
   await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 40));
+    for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
   });
 }
 

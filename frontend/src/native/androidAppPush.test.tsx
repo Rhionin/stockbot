@@ -48,7 +48,7 @@ function installApp(options: {
       asked.push(message.type);
       const reply = replies[message.type];
       if (reply === null) return;
-      setTimeout(() => window.dispatchEvent(new CustomEvent(SHELL_EVENT, { detail: reply })), 0);
+      queueMicrotask(() => window.dispatchEvent(new CustomEvent(SHELL_EVENT, { detail: reply })));
     },
   });
   // A browser would reach for the service worker. The app must not.
