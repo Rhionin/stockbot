@@ -66,7 +66,7 @@ Brief example: `internal/backup/wrapper_parse_test.go` (PR #600).
 - Function length: no non-test function body over 100 lines. Fix: split it into named steps.
 - Layering: nothing outside `internal/server` and `cmd/` imports `internal/server`; `shopping`, `inventory`, `scan`, `auth`, `group` and `supply` do not import `net/http`. Fix: move HTTP code into `internal/server`.
 - Test hooks: exported `*ForTest` identifiers belong in `export_test.go`, not production files.
-- Sleeps in Go tests: `scripts/check_go_test_sleeps.py` (separate check).
+- Fixed waits in tests: `scripts/check_go_test_sleeps.py` (separate check) rejects `time.Sleep(` and a bare `<-time.After(` in `*_test.go`, and `time.sleep(` in `scripts/*_test.py`, unless the line or the line above has `//sleep-ok: <reason>` (Python: `# sleep-ok: <reason>`). Use it only where the wait is the behaviour under test; otherwise wait on a channel, fake clock or poll helper.
 - Never add to a baseline. Fix the code, or ask CJ. Remove a baseline entry once you fix it.
 
 ## Foreman loop
