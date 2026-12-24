@@ -109,10 +109,65 @@ describe('react lint policy fixtures', () => {
   });
 });
 
+const enforcedHooksRules = [
+  'react-hooks/static-components',
+  'react-hooks/use-memo',
+  'react-hooks/void-use-memo',
+  'react-hooks/preserve-manual-memoization',
+  'react-hooks/incompatible-library',
+  'react-hooks/immutability',
+  'react-hooks/globals',
+  'react-hooks/refs',
+  'react-hooks/set-state-in-effect',
+  'react-hooks/no-deriving-state-in-effects',
+  'react-hooks/error-boundaries',
+  'react-hooks/purity',
+  'react-hooks/set-state-in-render',
+  'react-hooks/unsupported-syntax',
+  'react-hooks/component-hook-factories',
+  'react-hooks/capitalized-calls',
+  'react-hooks/config',
+  'react-hooks/gating',
+] as const;
+
+describe('react compiler rule fixtures', () => {
+  const cases: Array<[string, string]> = [
+    ['react-hooks/static-components', `
+      export function Outer() {
+        function Inner() { return <b />; }
+        return <Inner />;
+      }`],
+    ['react-hooks/set-state-in-render', `
+      import { useState } from 'react';
+      export function Bad() {
+        const [n, setN] = useState(0);
+        setN(n + 1);
+        return <b>{n}</b>;
+      }`],
+    ['react-hooks/purity', `
+      export function Bad() {
+        return <b>{Math.random()}</b>;
+      }`],
+    ['react-hooks/refs', `
+      import { useRef } from 'react';
+      export function Bad() {
+        const ref = useRef(0);
+        return <b>{ref.current}</b>;
+      }`],
+  ];
+  it.each(cases)('errors on %s in frontend/, shared/, and ui/', async (ruleId, source) => {
+    for (const tree of ['frontend', 'shared', 'ui'] as const) {
+      const messages = await lintSnippet(tree, source, 'compiler-fixture.tsx');
+      expect(ruleErrors(messages, ruleId).length, `${ruleId} ${tree}`).toBeGreaterThan(0);
+    }
+  });
+});
+
 describe('react lint config severity', () => {
   const ruleIds = [
     'react-hooks/rules-of-hooks',
     'react-hooks/exhaustive-deps',
+    ...enforcedHooksRules,
     'no-restricted-syntax',
   ] as const;
 
