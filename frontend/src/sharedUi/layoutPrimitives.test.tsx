@@ -128,6 +128,29 @@ describe('Button links and busy state', () => {
     expect(onPress).toHaveBeenCalledOnce();
   });
 
+  it('keeps keyboard focus while busy, and refuses presses until idle', () => {
+    const onPress = vi.fn();
+    const { rerender } = render(<Button onPress={onPress}>Retry</Button>);
+    const button = screen.getByRole('button', { name: 'Retry' });
+    button.focus();
+    rerender(<Button busy onPress={onPress}>Retry</Button>);
+    expect(button).toHaveFocus();
+    expect(button).not.toBeDisabled();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(button);
+    expect(onPress).not.toHaveBeenCalled();
+    rerender(<Button onPress={onPress}>Retry</Button>);
+    expect(button).toHaveFocus();
+    expect(button).not.toHaveAttribute('aria-disabled');
+    fireEvent.click(button);
+    expect(onPress).toHaveBeenCalledOnce();
+  });
+
+  it('keeps a busy submit button disabled so the form is not sent twice', () => {
+    render(<Button submit busy>Save</Button>);
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  });
+
   it('marks its label so a page can wrap or measure it', () => {
     render(<Button>Send to Kroger</Button>);
     expect(screen.getByText('Send to Kroger')).toHaveAttribute('data-ui-label', '');
