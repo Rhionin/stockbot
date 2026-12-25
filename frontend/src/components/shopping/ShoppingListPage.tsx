@@ -676,6 +676,16 @@ export const ShoppingListPage = () => {
                 <Button size="xs" variant="subtle" onPress={() => setSearchQuery('')}>Clear search</Button>
               </Group>
             )}
+            {!loading && !showDecisions && error === '' && (
+              <Stack gap="xs" align="flex-start" webHook="shopping-empty">
+                <Group gap="xs" wrap="wrap">
+                  <Button size="xs" variant="light" onPress={() => { setDecisionsOpen(true); setAddOpen(true); }}>
+                    Add the first item
+                  </Button>
+                  <Button size="xs" variant="default" to="/inventory">Go to Inventory</Button>
+                </Group>
+              </Stack>
+            )}
             {!loading && showDecisions && (!searching || shownToSend.length > 0) && (
               <section className="shopping-section" aria-label="To send">
                 <Title order={2} size="h5">To send</Title>
