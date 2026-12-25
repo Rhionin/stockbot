@@ -352,9 +352,16 @@ a.group-row {
   }
 
   /* The one Sections nav becomes a fixed bottom tab bar on phones. */
+  :root {
+    --app-bottom-nav-height: calc(3.5rem + env(safe-area-inset-bottom));
+  }
+
+  :root:has([data-keyboard-open]) {
+    --app-bottom-nav-height: 0px;
+  }
+
   .app-shell {
     --app-shell-header-height: calc(3.5rem * var(--stock-scale));
-    --app-bottom-nav-height: calc(3.5rem + env(safe-area-inset-bottom));
   }
 
   .app-nav {
@@ -381,10 +388,6 @@ a.group-row {
 
   .app-shell[data-keyboard-open] .app-nav {
     display: none;
-  }
-
-  .app-shell[data-keyboard-open] {
-    --app-bottom-nav-height: 0px;
   }
 
   .app-nav-link,
