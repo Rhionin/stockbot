@@ -27,13 +27,14 @@ test('inventory gap is derived, has no purchase button, and leaves inventory unc
   // Opening is one household snapshot. Another spec may already have finished
   // it. Read the settings response the inventory page loads, instead of
   // sampling the banner once before it paints.
+  await page.getByRole('link', { name: 'Inventory' }).click()
+  const riceRow = inventoryRow(page, productName)
+  await expect(riceRow.getByText('2 bags', { exact: true })).toBeVisible()
   const supplySettings = page.waitForResponse((response) => {
     const url = new URL(response.url())
     return url.pathname === '/api/settings/supply' && response.request().method() === 'GET' && response.ok()
   })
-  await page.getByRole('link', { name: 'Inventory' }).click()
-  const riceRow = inventoryRow(page, productName)
-  await expect(riceRow.getByText('2 bags', { exact: true })).toBeVisible()
+  await page.getByRole('link', { name: 'Scan Queue' }).click()
   const settings = await supplySettings.then((response) => response.json() as Promise<{ opening?: boolean }>)
   if (settings.opening === true) {
     await page.getByRole('button', { name: 'This scan is complete' }).click()
@@ -41,7 +42,6 @@ test('inventory gap is derived, has no purchase button, and leaves inventory unc
   }
 
   // After the snapshot, using one bag is consumption. The list replaces it.
-  await page.getByRole('link', { name: 'Scan Queue' }).click()
   await setScannerMode(page, 'stock_out')
   await commitSelectedScan(page, await scanBarcode(page, barcode))
 

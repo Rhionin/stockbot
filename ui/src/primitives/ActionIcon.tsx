@@ -2,6 +2,7 @@ import { useCallback, useLayoutEffect, useRef, useState, type ComponentRef, type
 import { Platform, Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
 import { focusRingProps, useDomAttributes, useTheme, webProps, webStyle } from '../theme';
 import type { SizeKey, ThemeColor } from '../theme/themeVars';
+import { useNarrow } from './useNarrow';
 import { variantColors, type Variant } from './variantColors';
 
 // Mantine's --ai-size-* in design pixels.
@@ -67,7 +68,9 @@ export function ActionIcon({
     if (typeof ref === 'function') ref(node);
     else if (ref) (ref as { current: unknown }).current = node;
   }, [ref]);
-  const box = typeof size === 'number' ? theme.px(size) : theme.rem(SIZE[size]);
+  const narrow = useNarrow();
+  const natural = typeof size === 'number' ? theme.px(size) : theme.rem(SIZE[size]);
+  const box = narrow ? Math.max(natural, theme.px(44)) : natural;
   const ink = disabled ? theme.color('--stock-color-disabled-color') : theme.override('--ui-action-icon-color', colors.color);
   return (
     <Pressable

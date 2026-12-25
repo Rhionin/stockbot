@@ -6,6 +6,7 @@ import { useFocusHandle, type FocusHandle } from './focusHandle';
 import type { SizeKey, ThemeColor } from '../theme/themeVars';
 import { Loader } from './Loader';
 import { useAppNavigate } from './navigation';
+import { useNarrow } from './useNarrow';
 import { marginStyle, type MarginProps } from './spacing';
 import { variantColors, type Variant } from './variantColors';
 
@@ -105,7 +106,9 @@ export function Button({
   // so on the web it is only aria-disabled; presses are refused in `press`.
   // A busy submit stays disabled so Enter can't submit the form again.
   const domDisabled = disabled || loading || (busy && submit);
-  const height = theme.rem(HEIGHT[size]);
+  // A phone-width window raises every button to the 44px touch target; desktop keeps the compact size.
+  const narrow = useNarrow();
+  const height = narrow ? Math.max(theme.rem(HEIGHT[size]), theme.px(44)) : theme.rem(HEIGHT[size]);
   const paddingX = theme.rem(PADDING_X[size]);
   const sectionPadding = theme.rem(PADDING_X[size] / 1.5);
   const fontSize = theme.length(`--stock-font-size-${size.replace('compact-', '') as SizeKey}`);
@@ -180,6 +183,7 @@ export function Button({
         buttonBase,
         {
           height,
+          minWidth: narrow ? theme.px(44) : undefined,
           paddingLeft: leftSection ? sectionPadding : paddingX,
           paddingRight: rightSection ? sectionPadding : paddingX,
           borderRadius: theme.length('--stock-radius-default'),

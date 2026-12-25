@@ -1,5 +1,6 @@
 import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Pressable, Text as NativeText, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { useNarrow } from './useNarrow';
 import { focusRingProps, useDomEvent, useTheme, webHookProps, webProps, webStyle } from '../theme';
 import type { ThemeColor } from '../theme/themeVars';
 
@@ -35,6 +36,7 @@ export interface TabsProps {
  */
 export function Tabs({ data, value, onChange, color, grow = false, 'aria-label': ariaLabel, testID, webHook, style }: TabsProps) {
   const theme = useTheme();
+  const narrow = useNarrow();
   const host = useRef<ComponentRef<typeof View>>(null);
   const [hovered, setHovered] = useState<string | null>(null);
   const current = data.some((tab) => tab.value === value) ? value : value === '' ? undefined : data[0]?.value;
@@ -92,6 +94,7 @@ export function Tabs({ data, value, onChange, color, grow = false, 'aria-label':
             style={[
               tabBase,
               {
+                minHeight: narrow ? theme.px(44) : undefined,
                 flexGrow: grow ? 1 : 0,
                 flexBasis: grow ? 0 : 'auto',
                 paddingVertical: theme.length('--stock-spacing-xs'),
