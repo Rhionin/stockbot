@@ -834,7 +834,7 @@ test('admin households select a restock radio when tapping the label padding', a
   await assertRadioRowTapPoints(page, '[data-ui~="households-admin-page"]', 'Ask before restocking new items')
 })
 
-test('manage household keeps compact member controls at 390x844', async ({ page }) => {
+test('manage household member controls meet 44px at 390x844', async ({ page }) => {
   resetStage()
   stage.kind = 'account'
   stage.role = 'owner'
@@ -848,5 +848,5 @@ test('manage household keeps compact member controls at 390x844', async ({ page 
   await expect(remove).toBeVisible()
   const box = await remove.boundingBox()
   expect(box).not.toBeNull()
-  expect(Math.ceil(box!.height)).toBeLessThan(44)
+  expect(Math.floor(box!.height)).toBeGreaterThanOrEqual(44)
 })

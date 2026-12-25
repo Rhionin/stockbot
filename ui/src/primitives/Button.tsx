@@ -108,7 +108,7 @@ export function Button({
   const domDisabled = disabled || loading || (busy && submit);
   // A phone-width window raises every button to the 44px touch target; desktop keeps the compact size.
   const narrow = useNarrow();
-  const height = narrow ? Math.max(theme.rem(HEIGHT[size]), theme.px(44)) : theme.rem(HEIGHT[size]);
+  const height = narrow && HEIGHT[size] < 44 ? theme.px(44) : theme.rem(HEIGHT[size]);
   const paddingX = theme.rem(PADDING_X[size]);
   const sectionPadding = theme.rem(PADDING_X[size] / 1.5);
   const fontSize = theme.length(`--stock-font-size-${size.replace('compact-', '') as SizeKey}`);
@@ -183,7 +183,6 @@ export function Button({
         buttonBase,
         {
           height,
-          minWidth: narrow ? theme.px(44) : undefined,
           paddingLeft: leftSection ? sectionPadding : paddingX,
           paddingRight: rightSection ? sectionPadding : paddingX,
           borderRadius: theme.length('--stock-radius-default'),

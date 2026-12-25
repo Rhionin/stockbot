@@ -69,8 +69,8 @@ export function ActionIcon({
     else if (ref) (ref as { current: unknown }).current = node;
   }, [ref]);
   const narrow = useNarrow();
-  const natural = typeof size === 'number' ? theme.px(size) : theme.rem(SIZE[size]);
-  const box = narrow ? Math.max(natural, theme.px(44)) : natural;
+  const designSize = typeof size === 'number' ? size : SIZE[size];
+  const box = narrow && designSize < 44 ? theme.px(44) : typeof size === 'number' ? theme.px(size) : theme.rem(SIZE[size]);
   const ink = disabled ? theme.color('--stock-color-disabled-color') : theme.override('--ui-action-icon-color', colors.color);
   return (
     <Pressable
