@@ -112,7 +112,7 @@ describe('ShoppingListPage', () => {
     expect(screen.getByRole('button', { name: 'Update the list' })).toBeInTheDocument();
     expect(within(table).getByText('Brown Rice')).toBeInTheDocument();
     expect(within(table).queryByText('Derived')).not.toBeInTheDocument();
-    expect(within(table).getByText('Green Tea')).toBeInTheDocument();
+    expect(await within(table).findByText('Green Tea')).toBeInTheDocument();
     expect(within(table).queryByText('replacing 2 you used')).not.toBeInTheDocument();
     expect(within(table).queryByText('Set a target quantity for automatic restocking.')).not.toBeInTheDocument();
 
@@ -191,7 +191,7 @@ describe('ShoppingListPage', () => {
     renderPage();
 
     const table = await screen.findByRole('region', { name: 'Shopping plan entries' });
-    expect(within(table).getByText('Green Tea')).toBeInTheDocument();
+    expect(await within(table).findByText('Green Tea')).toBeInTheDocument();
     expect(screen.queryByLabelText('Client ID')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Client secret')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Redirect URI')).not.toBeInTheDocument();
@@ -204,7 +204,7 @@ describe('ShoppingListPage', () => {
 
     expect(await screen.findByText(krogerAppCopy.linkNeed)).toBeInTheDocument();
     expect(screen.queryByText(/sent to Kroger/)).not.toBeInTheDocument();
-    expect(within(table).getByText('Green Tea')).toBeInTheDocument();
+    expect(await within(table).findByText('Green Tea')).toBeInTheDocument();
   });
 
   it('notes a sale without a preferred brand or an always-buy choice', async () => {
@@ -296,7 +296,8 @@ describe('ShoppingListPage', () => {
     renderPage();
 
     const table = await screen.findByRole('region', { name: 'Shopping plan entries' });
-    expect(within(table).getByText('Great Value Cut Green Beans')).toBeInTheDocument();
+    // The region renders empty while the list loads, so wait for the line itself.
+    expect(await within(table).findByText('Great Value Cut Green Beans')).toBeInTheDocument();
     expect(within(table).getByText('Cut green beans')).toBeInTheDocument();
     expect(within(table).queryByText('Always my favorite')).not.toBeInTheDocument();
     expect(within(table).queryByText('Pick a rule')).not.toBeInTheDocument();
@@ -1509,7 +1510,7 @@ describe('ShoppingListPage', () => {
 
     renderPage();
     const table = await screen.findByRole('region', { name: 'Shopping plan entries' });
-    expect(within(table).getByText('Synth list A')).toBeInTheDocument();
+    expect(await within(table).findByText('Synth list A')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Actions for Synth list A' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Change target…' }));
