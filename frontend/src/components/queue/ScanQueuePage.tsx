@@ -831,15 +831,15 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
         )}
       </div>
       <div className="scan-page-queue" aria-label="Scan queue entries" ref={queueRef} style={queueColumn}>
-        <FirstRunChecklist
-          householdId={auth?.activeHouseholdId ?? ''}
-          userId={userId}
-          pendingScans={entries.length}
-        />
         <ServerNoticeBanner
           shell
           text={batchFailureBannerText(blockingFailures, confirmedCount) ?? ''}
           partial={partialLine ?? ''}
+        />
+        <FirstRunChecklist
+          householdId={auth?.activeHouseholdId ?? ''}
+          userId={userId}
+          pendingScans={entries.length}
         />
         {!offline && blockingFailures.length === 0 && skippedBanner !== null && (
           <Text
