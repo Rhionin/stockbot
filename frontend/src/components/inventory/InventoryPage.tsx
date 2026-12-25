@@ -606,13 +606,14 @@ const InventoryContent = () => {
             aria-pressed={filter === chip.id}
             onPress={() => setFilter(chip.id)}
           >
-            {chip.label}
-            {chip.id === 'restock' && restock && restock.notRestocked > 0 ? ` ${restock.notRestocked}` : ''}
+            <Text span>
+              {`${chip.label}${chip.id === 'restock' && restock && restock.notRestocked > 0 ? ` ${restock.notRestocked}` : ''}`}
+            </Text>
           </UnstyledButton>
         ))}
         {suggestions.length > 0 && (
           <UnstyledButton webHook="bin-chip" aria-pressed={reviewOpen} onPress={openReview}>
-            {`Review groups · ${suggestions.length}`}
+            <Text span>{`Review groups · ${suggestions.length}`}</Text>
           </UnstyledButton>
         )}
       </div>

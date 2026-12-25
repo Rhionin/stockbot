@@ -18,7 +18,7 @@ export interface PasswordInputProps extends Omit<TextInputProps, 'secureTextEntr
 }
 
 /** Mantine's PasswordInput: a text input with a show/hide toggle at its right end. */
-export function PasswordInput({ size = 'sm', touch, disabled, autoComplete = 'off', visible: visibleProp, onVisibilityChange, toggleLabel = 'Toggle password visibility', ...rest }: PasswordInputProps) {
+export function PasswordInput({ size = 'sm', touch, disabled, autoComplete = 'off', autoCapitalize = 'none', autoCorrect = false, spellCheck = false, visible: visibleProp, onVisibilityChange, toggleLabel = 'Toggle password visibility', ...rest }: PasswordInputProps) {
   const theme = useTheme();
   const [ownVisible, setOwnVisible] = useState(false);
   const visible = visibleProp ?? ownVisible;
@@ -35,6 +35,9 @@ export function PasswordInput({ size = 'sm', touch, disabled, autoComplete = 'of
       touch={touch}
       disabled={disabled}
       autoComplete={autoComplete}
+      autoCapitalize={autoCapitalize}
+      autoCorrect={autoCorrect}
+      spellCheck={spellCheck}
       secureTextEntry={!visible}
       rightSectionWidth={touch ? 44 : sectionWidth}
       rightSection={disabled ? null : (
@@ -42,7 +45,6 @@ export function PasswordInput({ size = 'sm', touch, disabled, autoComplete = 'of
           role="button"
           aria-label={toggleLabel}
           aria-pressed={visible}
-          tabIndex={-1}
           onPress={() => {
             setOwnVisible(!visible);
             onVisibilityChange?.(!visible);

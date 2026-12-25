@@ -36,6 +36,34 @@ describe('setup and invites', () => {
     expect(bodies[0]).toEqual({ setupCode: 'setup-code', name: 'Ada', email: 'ada@example.com', password: 'long-password' });
   });
 
+  it('shows the setup sentence, not the sign-in one, for a wrong or expired code', async () => {
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) === '/setup' && init?.method === 'POST') {
+        return Promise.resolve(json({ error: "Stockbot couldn't find that. It may have been removed.", code: 'not_found' }, 404));
+      }
+      return Promise.reject(new Error(String(input)));
+    }));
+    render(<SetupPage />);
+    fireEvent.change(screen.getByLabelText(/^Setup code/), { target: { value: 'wrong-code' } });
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Ada' } });
+    fireEvent.change(screen.getByLabelText(/^Email/), { target: { value: 'ada@example.com' } });
+    fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: 'long-password' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save account' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('That setup code is wrong or has expired.');
+    expect(screen.queryByText(/username or password/)).not.toBeInTheDocument();
+  });
+
+  it('shows the setup sentence when a failed setup has no error body', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response('', { status: 400 }))));
+    render(<SetupPage />);
+    fireEvent.change(screen.getByLabelText(/^Setup code/), { target: { value: 'wrong-code' } });
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Ada' } });
+    fireEvent.change(screen.getByLabelText(/^Email/), { target: { value: 'ada@example.com' } });
+    fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: 'long-password' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save account' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('That setup code is wrong or has expired.');
+  });
+
   it('links back to sign-in on this origin when the server has no public address', async () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
