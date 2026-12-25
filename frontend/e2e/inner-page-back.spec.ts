@@ -28,7 +28,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 800 
       expect(restock.ok()).toBe(true)
       const { categories } = await restock.json() as { categories: { id: string; name: string }[] }
       expect(categories.length).toBeGreaterThan(0)
-      const target = categories[0]!
+      const target = categories[0]
       await page.goto('/inventory')
       await page.getByRole('group', { name: 'Filter inventory' }).getByRole('button', { name: 'Categories' }).click()
       await expect(page).toHaveURL(/\/inventory\?filter=categories/)
