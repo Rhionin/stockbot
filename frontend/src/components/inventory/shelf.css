@@ -881,3 +881,12 @@ a[data-product-link]:not([aria-label^='Photo of ']) {
     animation: none;
   }
 }
+
+@media (max-width: 47.99em) {
+  /* Phone touch target: the name link keeps its look and grows to 44px tall. */
+  .shelf-open {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}

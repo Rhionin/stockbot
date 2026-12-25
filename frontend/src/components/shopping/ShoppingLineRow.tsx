@@ -112,7 +112,7 @@ export const ShoppingLineRow = (props: ShoppingLineRowProps) => {
             variant="subtle"
             aria-label={`Pick a different ${group.name}`}
             aria-haspopup="dialog"
-            style={{ width: 36, height: 44, minWidth: 36, minHeight: 44 }}
+            style={{ width: 44, height: 44, minWidth: 44, minHeight: 44 }}
             onPress={() => setPickOpen(true)}
           >
             <PickIcon />
@@ -145,7 +145,7 @@ export const ShoppingLineRow = (props: ShoppingLineRowProps) => {
           <Menu
             position="bottom-end"
             target={(targetProps) => (
-              <ActionIcon {...targetProps} variant="subtle" aria-label={`Actions for ${productName}`} style={{ width: 36, height: 44, minWidth: 36, minHeight: 44 }}>
+              <ActionIcon {...targetProps} variant="subtle" aria-label={`Actions for ${productName}`} style={{ width: 44, height: 44, minWidth: 44, minHeight: 44 }}>
                 <Text span aria-hidden>⋮</Text>
               </ActionIcon>
             )}

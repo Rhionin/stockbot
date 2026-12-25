@@ -94,11 +94,14 @@ test('don\'t restock removes the shopping row and keeps it off after reload', as
   await page.getByRole('link', { name: 'Inventory', exact: true }).click()
   const row = inventoryRow(page, productName)
   await expect(row.getByText('2 bags', { exact: true })).toBeVisible()
+  await page.getByRole('link', { name: 'Scan Queue' }).click()
   const finishOpening = page.getByRole('button', { name: 'This scan is complete' })
   if (await finishOpening.isVisible()) {
     await finishOpening.click()
     await expect(page.getByRole('alert', { name: 'Opening inventory' })).toBeHidden()
   }
+  await page.getByRole('link', { name: 'Inventory' }).click()
+  await expect(row.getByText('2 bags', { exact: true })).toBeVisible()
 
   // Rows carry no menu: Don't restock is a target of 0, set from the item pane.
   await expect(row.getByRole('button', { name: `Actions for ${productName}` })).toHaveCount(0)
