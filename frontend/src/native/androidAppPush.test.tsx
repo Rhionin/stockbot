@@ -136,7 +136,8 @@ describe('scan alerts in the Android app', () => {
 
     expect(result).toEqual({ ok: true });
     expect(app.posted).toHaveLength(1);
-    expect(app.posted[0]).toMatchObject({ kind: 'fcm', token: TOKEN, userId: 'user-1' });
+    expect(app.posted[0]).toMatchObject({ kind: 'fcm', token: TOKEN });
+    expect(app.posted[0]).not.toHaveProperty('userId');
     expect(app.posted[0]).not.toHaveProperty('endpoint');
     expect(app.serviceWorker.register).not.toHaveBeenCalled();
     expect(backgroundAlertsEnabled()).toBe(true);
