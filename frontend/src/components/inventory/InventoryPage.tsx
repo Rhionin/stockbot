@@ -30,7 +30,6 @@ import {
   scrollAfterLoad,
   type ListViewSnapshot,
 } from './listViewState';
-import { OpeningBanner } from './OpeningBanner';
 import { mergeInventoryEvent } from './inventoryUtils';
 import {
   asCatalog, asSuggestions, buildShelf, filterShelf, groupsForShelf, parseShelfFilter, type ShelfFilter,
@@ -115,7 +114,6 @@ const InventoryContent = () => {
   const [scanning, setScanning] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
-  const [opening, setOpening] = useState(saved?.data.settings?.opening === true);
   const [addItemOpen, setAddItemOpen] = useState(false);
   const itemsRef = useRef<InventoryItem[]>([]);
   const rescanned = useRef(false);
@@ -152,7 +150,6 @@ const InventoryContent = () => {
       setShowingSaved(false);
       setInventoryItems(items);
       setRestock(snapshot);
-      setOpening(settings?.opening === true);
       setHouseholdMonths(settings?.months);
       setGroups(groupsForShelf(listed, items));
       setSuggestions(asSuggestions(cards));
@@ -577,7 +574,6 @@ const InventoryContent = () => {
           {ADD_ITEM_BUTTON}
         </Button>
       </Group>
-      {opening && <OpeningBanner onComplete={() => setOpening(false)} />}
       <Group webHook="page-cluster" gap="xs" align="flex-end" wrap="nowrap">
         <SearchField
           label="Search products or groups"

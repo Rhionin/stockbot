@@ -654,6 +654,16 @@
   border-radius: var(--stock-radius-sm) !important;
 }
 
+@media (max-width: 47.99em) {
+  /* Phone touch target: the chip keeps its look and grows to 44px tall. */
+  :is(.bin-chip, [data-ui~='bin-chip']) {
+    min-height: 44px;
+    min-width: 44px;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
 :is(.bin-chip, [data-ui~='bin-chip'])[aria-pressed='true'],
 :is(.bin-chip, [data-ui~='bin-chip'])[aria-pressed='true']:hover,
 :is(.bin-chip, [data-ui~='bin-chip'])[aria-pressed='true']:active {
