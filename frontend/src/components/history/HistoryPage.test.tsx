@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { pressMenuItem } from '../../test/menuAction';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { undoPreviewPath } from '@stockbot/shared/contract';
@@ -180,7 +181,7 @@ describe('HistoryPage', () => {
     </MemoryRouter></>);
     await screen.findByText('Used 1');
     fireEvent.click(screen.getByRole('button', { name: /Actions for Used 1/ }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Change quantity' }));
+    await pressMenuItem('Change quantity');
     expect(await screen.findByRole('dialog', { name: 'Change quantity' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Browser Back', hidden: true }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Change quantity' })).not.toBeInTheDocument());
@@ -221,7 +222,7 @@ describe('HistoryPage', () => {
     await screen.findByText('Used 1');
 
     fireEvent.click(screen.getByRole('button', { name: /Actions for Used 1/ }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Change quantity' }));
+    await pressMenuItem('Change quantity');
     const field = screen.getByLabelText('How many units were actually used?');
     fireEvent.change(field, { target: { value: '2' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save quantity' }));
@@ -237,7 +238,7 @@ describe('HistoryPage', () => {
     await screen.findByText('Used 1');
 
     fireEvent.click(screen.getByRole('button', { name: /Actions for Used 1/ }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Undo this use' }));
+    await pressMenuItem('Undo this use');
     const dialog = screen.getByRole('dialog', { name: 'Undo this use?' });
     expect(within(dialog).getByText(/goes back on the shelf/)).toBeInTheDocument();
 
@@ -245,7 +246,7 @@ describe('HistoryPage', () => {
     expect(moveRequests('DELETE')).toEqual([]);
 
     fireEvent.click(screen.getByRole('button', { name: /Actions for Used 1/ }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Undo this use' }));
+    await pressMenuItem('Undo this use');
     fireEvent.click(screen.getByRole('button', { name: 'Undo this use' }));
 
     await waitFor(() => expect(screen.queryByText('Used 1')).not.toBeInTheDocument());
@@ -269,7 +270,7 @@ describe('HistoryPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Actions for Stocked in 1/ }));
     expect(screen.queryByRole('menuitem', { name: 'Change quantity' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Undo this stock in' }));
+    await pressMenuItem('Undo this stock in');
     const added = screen.getByRole('dialog', { name: 'Undo "Add it and take it out"?' });
     expect(within(added).getByText('This removes both the add and the take-out for Black Beans, as if neither happened.')).toBeInTheDocument();
     await waitFor(() => expect(within(added).getByText('Black Beans will be hidden from your inventory again, since none are on hand.')).toBeVisible());
@@ -279,7 +280,7 @@ describe('HistoryPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Actions for Used 1/ }));
     expect(screen.queryByRole('menuitem', { name: 'Change quantity' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Undo this use' }));
+    await pressMenuItem('Undo this use');
     const used = screen.getByRole('dialog', { name: 'Undo "Add it and take it out"?' });
     expect(within(used).queryByText(/goes back on the shelf/)).not.toBeInTheDocument();
     await waitFor(() => expect(within(used).getByText('Black Beans will be hidden from your inventory again, since none are on hand.')).toBeVisible());
@@ -315,7 +316,7 @@ describe('HistoryPage', () => {
     });
     renderHistory();
     fireEvent.click(await screen.findByRole('button', { name: /Actions for Stocked in 1/ }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Undo this stock in' }));
+    await pressMenuItem('Undo this stock in');
     const dialog = screen.getByRole('dialog', { name: 'Undo "Add it and take it out"?' });
     expect(within(dialog).getByText(pairBody)).toBeInTheDocument();
     await waitFor(() => expect(previewRequests()).toHaveLength(1));
@@ -383,7 +384,7 @@ describe('HistoryPage', () => {
     await screen.findByText('Used 1');
     expect(previewRequests()).toEqual([]);
     fireEvent.click(screen.getByRole('button', { name: /Actions for Used 1/ }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Undo this use' }));
+    await pressMenuItem('Undo this use');
     expect(screen.getByRole('dialog', { name: 'Undo this use?' })).toBeInTheDocument();
     expect(previewRequests()).toEqual([]);
   });
@@ -412,7 +413,7 @@ describe('HistoryPage', () => {
 
   const openPairUndo = async () => {
     fireEvent.click(await screen.findByRole('button', { name: /Actions for Stocked in 1/ }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Undo this stock in' }));
+    await pressMenuItem('Undo this stock in');
     return screen.getByRole('dialog', { name: 'Undo "Add it and take it out"?' });
   };
 
@@ -512,7 +513,7 @@ describe('HistoryPage', () => {
     renderHistory();
     await screen.findByText('Used 1');
     fireEvent.click(screen.getByRole('button', { name: /Actions for Used 1/ }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Change quantity' }));
+    await pressMenuItem('Change quantity');
     fireEvent.click(screen.getByRole('button', { name: 'Save quantity' }));
     expect(await screen.findByText(sentence)).toBeInTheDocument();
   });
