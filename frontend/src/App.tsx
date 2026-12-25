@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from 'react';
 import { BrowserRouter, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { BrowserSentryStarter, SentryRoutes } from './telemetry/sentry';
 import { Loader, Title } from '@stockbot/ui/primitives';
@@ -81,6 +81,32 @@ function RouteTelemetry() {
   return null;
 }
 
+function NavIcon({ children }: { children: ReactNode }) {
+  return (
+    <svg className="app-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      {children}
+    </svg>
+  );
+}
+
+const scanIcon = <NavIcon><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16" /></NavIcon>;
+const inventoryIcon = <NavIcon><path d="M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8" /></NavIcon>;
+const historyIcon = <NavIcon><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 7v5l3 2" /></NavIcon>;
+const shoppingIcon = <NavIcon><path d="M3 4h2l2.4 11h10.2L20 7H6M9 20h.01M17 20h.01" /></NavIcon>;
+
+/** True while the on-screen keyboard covers a large part of the viewport. */
+function useKeyboardOpen() {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return undefined;
+    const update = () => { setOpen(viewport.height < window.innerHeight * 0.75); };
+    viewport.addEventListener('resize', update);
+    return () => { viewport.removeEventListener('resize', update); };
+  }, []);
+  return open;
+}
+
 function InventoryNavLink() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -98,17 +124,18 @@ function InventoryNavLink() {
           void navigate('/inventory', { replace: true });
         }}
       >
-        Inventory
+        {inventoryIcon}Inventory
       </a>
     );
   }
-  return <NavLink to={listView.rememberedUrl('/inventory')} className="app-nav-link">Inventory</NavLink>;
+  return <NavLink to={listView.rememberedUrl('/inventory')} className="app-nav-link">{inventoryIcon}Inventory</NavLink>;
 }
 
 function SignedInApp() {
   const { pathname } = useLocation();
   const { auth } = useHouseholdSession();
   usePrefetchRoutes();
+  const keyboardOpen = useKeyboardOpen();
   const hasNoHousehold = auth?.kind === 'account' && auth.households.length === 0;
   const [credentialsRevision, setCredentialsRevision] = useState(0);
   const notifyCredentialsChanged = useCallback(() => {
@@ -121,17 +148,17 @@ function SignedInApp() {
       <RouteTelemetry />
       <BrowserSentryStarter />
       <ScanAlertHost />
-      <div className="app-shell" data-ui="app-shell">
+      <div className="app-shell" data-ui="app-shell" data-keyboard-open={keyboardOpen ? '' : undefined}>
           <header className="app-shell-header" data-ui="app-shell-header">
             <div className="app-header" data-testid="app-header">
               <div className="app-header-brand">
                 <Title order={3} size="h4" webHook="app-header-wordmark"><img className="app-header-mark" src="/mark.svg" alt="" width={28} height={28} />{"Stockbot"}</Title>
               </div>
               <nav aria-label="Sections" className="app-nav">
-                <NavLink to="/" end className="app-nav-link">Scan Queue</NavLink>
+                <NavLink to="/" end className="app-nav-link">{scanIcon}Scan Queue</NavLink>
                 <InventoryNavLink />
-                <NavLink to="/history" className="app-nav-link">History</NavLink>
-                <NavLink to="/shopping" className="app-nav-link">Shopping List</NavLink>
+                <NavLink to="/history" className="app-nav-link">{historyIcon}History</NavLink>
+                <NavLink to="/shopping" className="app-nav-link">{shoppingIcon}Shopping List</NavLink>
               </nav>
               <div className="app-header-menu">
                 <AppMenu onCredentialsChanged={notifyCredentialsChanged} />
