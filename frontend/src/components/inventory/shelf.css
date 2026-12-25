@@ -744,12 +744,12 @@ a[data-product-link]:not([aria-label^='Photo of ']) {
 @media (max-width: 47.99em) {
   .item-pane-layer { top: 0; z-index: 110; }
   .item-detail {
-    inset: auto 0 0;
+    inset: auto 0 var(--app-bottom-nav-height, 0px);
     width: 100%;
     height: var(--item-pane-height, min(78%, 48rem));
     border-radius: 16px 16px 0 0;
   }
-  .item-detail.is-expanded { height: 100%; border-radius: 0; }
+  .item-detail.is-expanded { bottom: 0; height: 100%; border-radius: 0; }
   .item-pane-handle {
     display: grid;
     flex: 0 0 44px;
@@ -774,7 +774,7 @@ a[data-product-link]:not([aria-label^='Photo of ']) {
 }
 
 @media (max-width: 320px), (max-width: 47.99em) and (max-height: 400px) {
-  .item-detail { height: 100%; border-radius: 0; }
+  .item-detail { bottom: 0; height: 100%; border-radius: 0; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
