@@ -84,6 +84,9 @@ func TestSaveDoesNotReassignAccount(t *testing.T) {
 	subs := newTestSubscriptions(t)
 	ctx := context.Background()
 	scope := testScope(t, subs)
+	if _, err := subs.db.Exec(`INSERT INTO memberships (household_id, user_id, role, created_at) VALUES (?, 'user-a', 'member', '2026-06-01T00:00:00Z')`, scope.HouseholdID()); err != nil {
+		t.Fatal(err)
+	}
 	sub := sampleSub("https://push.example/shared")
 	sub.UserID = "user-a"
 	if err := subs.Save(ctx, scope, sub); err != nil {
