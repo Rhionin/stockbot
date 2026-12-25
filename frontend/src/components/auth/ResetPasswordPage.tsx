@@ -39,7 +39,7 @@ export const ResetPasswordPage = ({ code: codeProp }: { code?: string }) => {
         <Form aria-label="Reset password" onSubmit={() => { void submit(); }}>
           <Stack gap="sm">
             {error !== '' && <Alert color="red" variant="light" role="alert">{error}</Alert>}
-            <PasswordInput label="New password" value={password} onChangeText={setPassword} required disabled={pending} />
+            <PasswordInput name="password" autoComplete="new-password" label="New password" value={password} onChangeText={setPassword} required disabled={pending} />
             <Button submit loading={pending}>Save password</Button>
           </Stack>
         </Form>

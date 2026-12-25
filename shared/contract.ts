@@ -107,6 +107,7 @@ export const PROVIDER_UNAVAILABLE_SENTENCE = "{provider} isn't responding. Try a
 export const CODE_UNAUTHORIZED = 'unauthorized';
 export const SIGN_IN_REQUIRED_SENTENCE = 'Sign in required.';
 export const INVALID_CREDENTIALS_SENTENCE = 'The username or password is incorrect.';
+export const SETUP_CODE_REJECTED_SENTENCE = 'That setup code is wrong or has expired. Check the code on the server and try again.';
 // A session that was accepted and then rejected. PM ruling for 401 after sign-in.
 export const SESSION_EXPIRED_SENTENCE = 'Sign in to continue.';
 export const SYNC_TOKEN_INVALID_SENTENCE = 'The sync token is not valid.';
