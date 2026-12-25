@@ -10,17 +10,17 @@ interface Parent {
   fallback?: (remembered: (fallback: string) => string, params: Record<string, string | undefined>) => string;
 }
 
-const INVENTORY: Parent = {
+const inventoryFiltered = (filter: 'categories' | 'groups'): Parent => ({
   label: 'Inventory',
   path: '/inventory',
-  fallback: (remembered) => remembered('/inventory'),
-};
+  fallback: (remembered) => remembered(`/inventory?filter=${filter}`),
+});
 const SCAN_QUEUE: Parent = { label: 'Scan Queue', path: '/' };
 
 /** Each inner page and the page it sits under. Section pages are absent: they show no back control. */
 const PARENTS: { pattern: string; parent: (params: Record<string, string | undefined>) => Parent }[] = [
-  { pattern: '/inventory/categories/:id', parent: () => INVENTORY },
-  { pattern: '/groups/:id', parent: () => INVENTORY },
+  { pattern: '/inventory/categories/:id', parent: () => inventoryFiltered('categories') },
+  { pattern: '/groups/:id', parent: () => inventoryFiltered('groups') },
   {
     pattern: '/groups/:groupId/history',
     parent: ({ groupId }) => ({ label: 'Group', path: `/groups/${groupId ?? ''}` }),
