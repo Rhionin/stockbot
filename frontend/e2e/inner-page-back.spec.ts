@@ -28,6 +28,8 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 800 
       await createProduct(request, `Back button item ${suffix}`, `Back category ${suffix}`)
       await page.goto('/inventory')
       await page.getByRole('group', { name: 'Filter inventory' }).getByRole('button', { name: 'Categories' }).click()
+      const emptyToggle = page.locator('.category-empty-toggle')
+      if (await emptyToggle.count() > 0) await emptyToggle.click()
       await page.locator('[data-ui~="category-row"]').filter({ hasText: `Back category ${suffix}` }).click()
       await expect(page).toHaveURL(/\/inventory\/categories\//)
       await (await backControl(page, 'Inventory')).click()

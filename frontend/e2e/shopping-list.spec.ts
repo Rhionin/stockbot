@@ -41,7 +41,7 @@ test('inventory gap is derived, has no purchase button, and leaves inventory unc
   }
 
   // After the snapshot, using one bag is consumption. The list replaces it.
-  await page.getByRole('link', { name: 'Scan Queue' }).click()
+  await page.getByRole('link', { name: 'Scan Queue', exact: true }).click()
   await setScannerMode(page, 'stock_out')
   await commitSelectedScan(page, await scanBarcode(page, barcode))
 
