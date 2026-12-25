@@ -60,7 +60,8 @@ func TestHouseholdMigrationMovesEveryRowToHouseholdOne(t *testing.T) {
 	}
 
 	for name, n := range before {
-		if name == "schema_migrations" || name == "app_settings" {
+		// 039 deletes the seeded 'user-1' push row after the household move.
+		if name == "schema_migrations" || name == "app_settings" || name == "push_subscriptions" {
 			continue
 		}
 		var got int
@@ -101,7 +102,7 @@ func TestHouseholdMigrationMovesEveryRowToHouseholdOne(t *testing.T) {
 		if err := conn.QueryRow(`SELECT COUNT(*) FROM ` + quoteIdent(table)).Scan(&n); err != nil {
 			t.Fatal(err)
 		}
-		if n == 0 {
+		if n == 0 && table != "push_subscriptions" {
 			t.Errorf("%s is empty", table)
 		}
 	}
