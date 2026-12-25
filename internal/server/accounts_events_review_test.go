@@ -332,12 +332,12 @@ func scopeForPath(path string) string {
 	}
 }
 
-func reviewStack(t *testing.T) (http.Handler, *auth.Service, *sql.DB) {
+func reviewStack(t *testing.T, extra ...Option) (http.Handler, *auth.Service, *sql.DB) {
 	t.Helper()
 	db := openMigratedDB(t, filepath.Join(t.TempDir(), "pantry.db"))
 	setupDir := t.TempDir()
 	svc := auth.NewService(db, setupDir)
-	handler, _ := setupOnDB(t, db, nil, WithAccounts(svc, accountsSite(t)))
+	handler, _ := setupOnDB(t, db, nil, append([]Option{WithAccounts(svc, accountsSite(t))}, extra...)...)
 	if rec := accountsDo(handler, http.MethodGet, "/setup", "", nil, app.EntryPublic, ""); rec.Code != http.StatusOK {
 		t.Fatalf("setup page %d", rec.Code)
 	}
@@ -460,5 +460,69 @@ func TestSessionDeleteRefusesAnotherUsersSession(t *testing.T) {
 	if rec := reviewCall(t, handler, http.MethodGet, "/api/auth/session", tokenA, nil); rec.Code != http.StatusOK ||
 		!strings.Contains(rec.Body.String(), "alpha@example.test") {
 		t.Fatalf("A's remaining session stopped working %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestRemovingAMemberDropsTheirRepairedPushRowAndBlocksNewOnes(t *testing.T) {
+	handler, _, db := reviewStack(t, WithPush(testPushConfig(t, nil)))
+	owner := reviewLogin(t, handler, "alpha@example.test", "correct horse")
+	var house string
+	if err := db.QueryRow(`SELECT id FROM households WHERE is_primary = 1`).Scan(&house); err != nil {
+		t.Fatal(err)
+	}
+	hash, err := auth.HashPassword(context.Background(), "correct horse")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const member = "user-birch"
+	for _, stmt := range []string{
+		`INSERT INTO users (id, name, email_norm, pw_hash, idp, operator, created_at)
+			VALUES ('user-birch', 'Member Birch', 'birch@example.test', '` + hash + `', 'local', 0, '2026-04-04T00:00:00Z')`,
+		`INSERT INTO memberships (household_id, user_id, role, created_at)
+			VALUES ('` + house + `', 'user-birch', 'member', '2026-04-04T00:00:00Z')`,
+		`INSERT INTO push_subscriptions (endpoint, household_id, p256dh, auth, origin, user_id, device_id, kind)
+			VALUES ('https://push.example/old', '` + house + `', 'p256dh-key', 'auth-key', '', 'user-1', '', 'webpush')`,
+	} {
+		if _, err := db.Exec(stmt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	memberToken := reviewLogin(t, handler, "birch@example.test", "correct horse")
+	save := func(token, endpoint string) int {
+		body := map[string]any{"endpoint": endpoint, "keys": map[string]string{"p256dh": "p256dh-key", "auth": "auth-key"}}
+		return reviewCall(t, handler, http.MethodPost, "/api/push/subscriptions", token, body).Code
+	}
+	if code := save(memberToken, "https://push.example/old"); code != http.StatusOK {
+		t.Fatalf("member save = %d", code)
+	}
+	if code := save(owner, "https://push.example/owner"); code != http.StatusOK {
+		t.Fatalf("owner save = %d", code)
+	}
+	count := func(endpoint string) int {
+		var n int
+		if err := db.QueryRow(`SELECT COUNT(*) FROM push_subscriptions WHERE endpoint = ?`, endpoint).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if count("https://push.example/old") != 1 {
+		t.Fatal("repaired row missing before removal")
+	}
+
+	removed := reviewCall(t, handler, http.MethodDelete, "/api/households/"+house+"/members/"+member, owner, nil)
+	if removed.Code != http.StatusNoContent {
+		t.Fatalf("remove %d %s", removed.Code, removed.Body.String())
+	}
+	if count("https://push.example/old") != 0 {
+		t.Fatal("removed member's repaired push row survived")
+	}
+	if count("https://push.example/owner") != 1 {
+		t.Fatal("removing a member deleted another member's push row")
+	}
+	if code := save(memberToken, "https://push.example/new"); code == http.StatusOK {
+		t.Fatalf("removed member's session saved a push subscription")
+	}
+	if count("https://push.example/new") != 0 {
+		t.Fatal("removed member's session wrote a push row")
 	}
 }

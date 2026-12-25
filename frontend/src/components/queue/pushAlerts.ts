@@ -5,13 +5,13 @@ import { report } from '../../telemetry/client';
 import type { ScanDirection } from '@stockbot/shared/types';
 
 const preferenceKey = 'pantry-scan-alerts';
+// The device id lives in this origin's storage, so a later subscribe from this
+// browser replaces its older endpoints. A new hostname starts a new id; the
+// server drops the previous host.
 const deviceKey = 'pantry-push-device';
 // The endpoint (web) or device token (shell) this device last saved on the
 // server, so a reload that finds the same one has nothing to register.
 const registeredKey = 'pantry-push-registered-v2';
-// One household, the same id the scan queue uses. The device id lives in this
-// origin's storage, so a later subscribe from this browser replaces its older
-// endpoints. A new hostname starts a new id; the server drops the previous host.
 
 // Reasons ensurePushSubscription can name. Anything else is a precondition
 // (permission, or this device has alerts turned off), not a failed subscribe.
