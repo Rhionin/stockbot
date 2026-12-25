@@ -596,12 +596,6 @@ code {
   }
 }
 
-@media (min-width: 64em) {
-  :is(.scan-view-tabs, [data-ui~='scan-view-tabs']) {
-    max-width: 28rem;
-  }
-}
-
 @media (min-width: 100em) {
   .scan-toolbar-primary:not(:has(.camera-preview)):not(:has(:is(.camera-scanner-fallback, [data-ui~='camera-scanner-fallback']))) :is(.scan-direction-hint, [data-ui~='scan-direction-hint']) {
     margin-left: 12px;
