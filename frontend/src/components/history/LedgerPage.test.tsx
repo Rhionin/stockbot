@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { pressMenuItem } from '../../test/menuAction';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nth } from '@stockbot/shared/indexed';
@@ -143,7 +144,7 @@ describe('LedgerPage', () => {
     await screen.findByText('Chickpeas');
 
     fireEvent.click(screen.getByRole('button', { name: /Actions for Chickpeas, 1 used/ }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Change quantity' }));
+    await pressMenuItem('Change quantity');
     const field = screen.getByLabelText('How many units were actually used?');
     fireEvent.change(field, { target: { value: '2' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save quantity' }));
@@ -152,7 +153,7 @@ describe('LedgerPage', () => {
 
     expect(previewRequests()).toEqual([]);
     fireEvent.click(screen.getByRole('button', { name: /Actions for Milk, 2 stocked in/ }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Undo this stock in' }));
+    await pressMenuItem('Undo this stock in');
     const dialog = screen.getByRole('dialog', { name: 'Undo this stock in?' });
     expect(previewRequests()).toEqual([]);
     expect(within(dialog).getByText(/leave the shelf/)).toBeInTheDocument();
@@ -160,7 +161,7 @@ describe('LedgerPage', () => {
     expect(moveRequests('DELETE')).toEqual([]);
 
     fireEvent.click(screen.getByRole('button', { name: /Actions for Milk, 2 stocked in/ }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Undo this stock in' }));
+    await pressMenuItem('Undo this stock in');
     const confirm = await screen.findByRole('dialog', { name: 'Undo this stock in?' });
     fireEvent.click(within(confirm).getByRole('button', { name: 'Undo stock in' }));
     await vi.waitFor(() => expect(moveRequests('DELETE').map((r) => r.path)).toEqual(['/api/moves/move-milk']));
@@ -316,7 +317,7 @@ describe('LedgerPage', () => {
     fireEvent.click(screen.getByRole('button', { name: /Actions for Chickpeas, 1 used/ }));
     expect(screen.queryByRole('menuitem', { name: 'Change quantity' })).not.toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'Undo this use' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Undo this use' }));
+    await pressMenuItem('Undo this use');
     const dialog = screen.getByRole('dialog', { name: 'Undo "Add it and take it out"?' });
     expect(within(dialog).getByText('This removes both the add and the take-out for Chickpeas, as if neither happened.')).toBeInTheDocument();
     await waitFor(() => expect(within(dialog).getByText('Chickpeas will be hidden from your inventory again, since none are on hand.')).toBeVisible());
@@ -350,7 +351,7 @@ describe('LedgerPage', () => {
     });
     renderLedger();
     fireEvent.click(await screen.findByRole('button', { name: /Actions for Chickpeas, 1 stocked in/ }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Undo this stock in' }));
+    await pressMenuItem('Undo this stock in');
     const dialog = screen.getByRole('dialog', { name: 'Undo "Add it and take it out"?' });
     expect(within(dialog).getByText('This removes both the add and the take-out for Chickpeas, as if neither happened.')).toBeInTheDocument();
     await waitFor(() => expect(previewRequests().map((r) => r.path)).toContain(undoPreviewPath('move-bf')));
