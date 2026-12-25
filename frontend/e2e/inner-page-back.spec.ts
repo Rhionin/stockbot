@@ -24,16 +24,20 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 800 
     test.use({ viewport })
 
     test('a category goes back to Inventory with the same filter', async ({ page, request }) => {
-      const suffix = `${viewport.width}`
-      const created = await request.post('/api/restock/categories', { data: { name: `Back category ${suffix}` } })
-      expect(created.ok()).toBe(true)
+      const restock = await request.get('/api/restock')
+      expect(restock.ok()).toBe(true)
+      const { categories } = await restock.json() as { categories: { id: string; name: string }[] }
+      expect(categories.length).toBeGreaterThan(0)
+      const target = categories[0]!
       await page.goto('/inventory')
       await page.getByRole('group', { name: 'Filter inventory' }).getByRole('button', { name: 'Categories' }).click()
       await expect(page).toHaveURL(/\/inventory\?filter=categories/)
-      const row = page.locator('[data-ui~="category-row"]').filter({ hasText: `Back category ${suffix}` })
-      await page.getByRole('button', { name: /^Show \d+ empty/ }).click()
-      await expect(row).toBeVisible()
-      await row.click()
+      const toggle = page.getByRole('button', { name: /^Show \d+ empty/ })
+      const row = page.locator('[data-ui~="category-row"]').filter({ hasText: target.name })
+      await expect(row.or(toggle).first()).toBeVisible()
+      if (await row.count() === 0) await toggle.click()
+      await expect(row.first()).toBeVisible()
+      await row.first().click()
       await expect(page).toHaveURL(/\/inventory\/categories\//)
       await (await backControl(page, 'Inventory')).click()
       await expect(page).toHaveURL(/\/inventory\?filter=categories/)
