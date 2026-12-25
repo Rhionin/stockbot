@@ -84,6 +84,34 @@ describe('overlays and the history stack', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
+  it('skips the dialog entry on back when a dialog action closed it and changed route', async () => {
+    function Leaving() {
+      const [open, setOpen] = useState(true);
+      return (
+        <Modal opened={open} onClose={() => setOpen(false)} title="Leaving">
+          <Button
+            onPress={() => {
+              setOpen(false);
+              window.history.pushState({}, '', '/created');
+            }}
+          >
+            Create
+          </Button>
+        </Modal>
+      );
+    }
+    const origin = window.location.pathname;
+    render(<Leaving />);
+    await screen.findByRole('dialog', { name: 'Leaving' });
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(window.location.pathname).toBe('/created');
+
+    await goBack();
+    await waitFor(() => expect(window.location.pathname).toBe(origin));
+    await waitFor(() => expect(depth()).toBe(0));
+  });
+
   it('runs a menu item only after the menu entry is gone, so a route change stacks on the page', async () => {
     const seen: number[] = [];
     const onItem = vi.fn(() => {

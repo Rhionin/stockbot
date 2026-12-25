@@ -31,7 +31,9 @@ const OFFSET = 8;
 export function Menu({ target, children, position = 'bottom-end', dropdownWebHook, portalTarget, defaultOpened = false, onOpenChange }: MenuProps) {
   const [opened, setOpened] = useState(defaultOpened);
   const notify = useRef(onOpenChange);
-  useLayoutEffect(() => { notify.current = onOpenChange; });
+  useLayoutEffect(() => {
+    notify.current = onOpenChange;
+  });
   const firstRender = useRef(true);
   useEffect(() => {
     if (firstRender.current) {
@@ -61,12 +63,8 @@ export function Menu({ target, children, position = 'bottom-end', dropdownWebHoo
   const setTrigger = useCallback((node: unknown) => {
     const element = (node as HTMLElement | null) ?? null;
     trigger.current = element;
-    if (!element) {
-      setTriggerLabelId(undefined);
-      return;
-    }
-    if (!element.id) element.id = `${menuId}-target`;
-    setTriggerLabelId(element.id);
+    if (element && !element.id) element.id = `${menuId}-target`;
+    setTriggerLabelId(element?.id);
   }, [menuId]);
 
   // ArrowDown or ArrowUp on the target opens the menu, like a native menu button.
@@ -137,7 +135,6 @@ export function Menu({ target, children, position = 'bottom-end', dropdownWebHoo
   }, [opened, close]);
 
   const { closeThen } = useOverlayHistory(opened, () => close(false));
-
   const onMenuKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     const items = [...(dropdown.current?.querySelectorAll<HTMLElement>(ITEM) ?? [])];
     const index = items.indexOf(document.activeElement as HTMLElement);

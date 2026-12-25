@@ -38,6 +38,12 @@ function onPopState() {
     entry.state = 'gone';
     if (wasActive) entry.dismiss();
   }
+  // Back landed on an overlay entry nothing owns: its overlay closed while a route change stacked on top.
+  if (depth > 0 && pendingSteps === 0 && !stack.some((entry) => entry.depth >= depth)) {
+    pendingSteps += 1;
+    window.history.back();
+    return;
+  }
   if (pendingSteps === 0 && afterUnwind.length > 0) {
     const callbacks = afterUnwind;
     afterUnwind = [];
