@@ -27,8 +27,8 @@ describe('FirstRunChecklist', () => {
 
     await step(/Scan something with the camera/);
     expect(screen.getByText('Add an item by hand')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Open Devices' })).toHaveAttribute('href', '/devices');
-    expect(screen.getByRole('link', { name: 'Open store app' })).toHaveAttribute('href', '/household');
+    expect(screen.getByRole('link', { name: 'Scanner setup' })).toHaveAttribute('href', '/devices');
+    expect(screen.getByRole('link', { name: 'Store setup' })).toHaveAttribute('href', '/household');
     expect(isDone('Scan something with the camera')).not.toContain('(done)');
   });
 

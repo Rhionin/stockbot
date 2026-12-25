@@ -76,9 +76,9 @@ export function FirstRunChecklist({ householdId, userId, pendingScans }: Props) 
   const scanned = progress.scanned || pendingScans > 0;
   const steps = [
     { done: scanned, label: 'Scan something with the camera', link: null },
-    { done: progress.item, label: 'Add an item by hand', link: { to: '/inventory', text: 'Open Inventory' } },
-    { done: progress.scanner, label: 'Connect a scanner', link: { to: '/devices', text: 'Open Devices' } },
-    { done: progress.store, label: 'Set up a store', link: { to: '/household', text: 'Open store app' } },
+    { done: progress.item, label: 'Add an item by hand', link: null },
+    { done: progress.scanner, label: 'Connect a scanner', link: { to: '/devices', text: 'Scanner setup' } },
+    { done: progress.store, label: 'Set up a store', link: { to: '/household', text: 'Store setup' } },
   ];
   if (steps.every((step) => step.done)) return null;
 

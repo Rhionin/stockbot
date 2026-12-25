@@ -19,8 +19,8 @@ test('a new household sees the first-run checklist, ticks it from real state and
 
   const checklist = page.getByRole('region', { name: 'Getting started' })
   await expect(checklist).toBeVisible()
-  await expect(checklist.getByRole('link', { name: 'Open Devices' })).toBeVisible()
-  await expect(checklist.getByRole('link', { name: 'Open store app' })).toBeVisible()
+  await expect(checklist.getByRole('link', { name: 'Scanner setup' })).toBeVisible()
+  await expect(checklist.getByRole('link', { name: 'Store setup' })).toBeVisible()
   const itemStep = checklist.getByRole('listitem').filter({ hasText: 'Add an item by hand' })
   await expect(itemStep).not.toContainText('(done)')
 

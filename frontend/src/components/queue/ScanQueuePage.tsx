@@ -708,11 +708,6 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
   return (
     <Stack gap={6} webHook="scan-page">
       {opening && <OpeningBanner onComplete={() => setOpening(false)} />}
-      <FirstRunChecklist
-        householdId={auth?.activeHouseholdId ?? ''}
-        userId={userId}
-        pendingScans={entries.length}
-      />
       <div className="scan-page-tools scan-toolbar" data-testid="scan-page-tools">
         <BarcodeInputField onScan={(barcode) => void captureBarcode(barcode)} />
         <div className="scan-toolbar-primary">
@@ -836,6 +831,11 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
         )}
       </div>
       <div className="scan-page-queue" aria-label="Scan queue entries" ref={queueRef} style={queueColumn}>
+        <FirstRunChecklist
+          householdId={auth?.activeHouseholdId ?? ''}
+          userId={userId}
+          pendingScans={entries.length}
+        />
         <ServerNoticeBanner
           shell
           text={batchFailureBannerText(blockingFailures, confirmedCount) ?? ''}
