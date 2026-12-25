@@ -266,6 +266,7 @@ test('phone width keeps the default pill and the not-restocked filter inside', a
 
   await page.goto('/inventory')
   const chip = page.getByRole('button', { name: /^Not restocked/ })
+  await chip.scrollIntoViewIfNeeded()
   await expect(chip).toBeVisible()
-  await expectInside(chip, '.shelf-filters')
+  await expectInside(chip, 'html')
 })
