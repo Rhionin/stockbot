@@ -34,7 +34,7 @@ test('inventory gap is derived, has no purchase button, and leaves inventory unc
     const url = new URL(response.url())
     return url.pathname === '/api/settings/supply' && response.request().method() === 'GET' && response.ok()
   })
-  await page.getByRole('link', { name: 'Scan Queue' }).click()
+  await page.getByRole('link', { name: 'Scan Queue', exact: true }).click()
   const settings = await supplySettings.then((response) => response.json() as Promise<{ opening?: boolean }>)
   if (settings.opening === true) {
     await page.getByRole('button', { name: 'This scan is complete' }).click()

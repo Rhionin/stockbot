@@ -76,7 +76,7 @@ async function assertTouchTargetSize(locator: Locator) {
 async function assertAppHeaderTouchTargets(page: Page) {
   await assertTouchTargetSize(page.getByRole('button', { name: 'Menu' }))
   for (const name of ['Scan Queue', 'Inventory', 'History', 'Shopping List'] as const) {
-    await assertTouchTargetSize(page.getByRole('link', { name }))
+    await assertTouchTargetSize(page.getByRole('link', { name, exact: true }))
   }
 }
 
@@ -622,10 +622,10 @@ test('app header control layout matches master at 1280x800', async ({ page }) =>
   await openAdmin(page, 1280, 800)
   await page.goto('/')
   const menu = await page.getByRole('button', { name: 'Menu' }).boundingBox()
-  const scanQueue = await page.getByRole('link', { name: 'Scan Queue' }).boundingBox()
-  const inventory = await page.getByRole('link', { name: 'Inventory' }).boundingBox()
-  const history = await page.getByRole('link', { name: 'History' }).boundingBox()
-  const shopping = await page.getByRole('link', { name: 'Shopping List' }).boundingBox()
+  const scanQueue = await page.getByRole('link', { name: 'Scan Queue', exact: true }).boundingBox()
+  const inventory = await page.getByRole('link', { name: 'Inventory', exact: true }).boundingBox()
+  const history = await page.getByRole('link', { name: 'History', exact: true }).boundingBox()
+  const shopping = await page.getByRole('link', { name: 'Shopping List', exact: true }).boundingBox()
   const header = await page.getByTestId('app-header').boundingBox()
   expect(header).not.toBeNull()
   expect(header!.height).toBeLessThanOrEqual(52)

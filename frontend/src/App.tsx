@@ -17,6 +17,7 @@ import { useListView } from './components/inventory/listViewContext';
 import { AppMenu } from './components/shell/AppMenu';
 import { ServerNoticeBanner } from './components/shell/ServerNoticeBanner';
 import { CredentialsRevisionContext } from './credentialsRefresh';
+import { PageBack } from './components/shell/PageBack';
 import { RouterNavigation } from './sharedUi/RouterNavigation';
 import { reportRoute } from './telemetry/client';
 import './App.css';
@@ -169,6 +170,7 @@ function SignedInApp() {
             {pathname !== '/' && <ServerNoticeBanner shell />}
             <div className="page-frame">
               <Suspense fallback={<Loader aria-label="Loading page" />}>
+              <PageBack />
               <TracedRoutes>
                 <Route path="/" element={hasNoHousehold ? <Navigate to="/households" replace /> : <PaneHost showPane><ScanQueuePage /></PaneHost>} />
                 <Route path="/inventory" element={<InventoryPage key={auth?.activeHouseholdId ?? ''} />} />

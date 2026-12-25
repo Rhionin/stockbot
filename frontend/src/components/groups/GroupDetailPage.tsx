@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { useListView } from '../inventory/listViewContext';
 import { ProductLink } from '../inventory/ProductLink';
 import { usePaneSequence } from '../inventory/paneContext';
 import {
@@ -114,7 +113,6 @@ function MemberRows({
 export const GroupDetailPage = () => {
   const { id = '' } = useParams();
   const navigate = useNavigate();
-  const listView = useListView();
   const [group, setGroup] = useState<ProductGroup | null>(null);
   const [others, setOthers] = useState<ProductGroup[]>([]);
   const [details, setDetails] = useState<Record<string, Partial<ProductDetail>>>({});
@@ -304,12 +302,9 @@ export const GroupDetailPage = () => {
   return (
     <Stack gap="lg" webHook="bin-page">
       <Group justify="space-between">
-        <Group gap="md">
-          <Anchor webHook="history-back" to={listView.rememberedUrl('/inventory?filter=groups')}>Inventory</Anchor>
-          {group && (
-            <Anchor webHook="history-back" to={`/groups/${group.id}/history`}>History</Anchor>
-          )}
-        </Group>
+        {group ? (
+          <Anchor webHook="history-back" to={`/groups/${group.id}/history`}>History</Anchor>
+        ) : <span />}
         {group && (
           <Menu
             position="bottom-end"

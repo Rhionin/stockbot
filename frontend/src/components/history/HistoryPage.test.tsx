@@ -538,6 +538,6 @@ describe('HistoryPage', () => {
     renderHistory('/groups/group-1/history');
 
     expect(await screen.findByRole('heading', { name: 'Beans' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Group' })).toHaveAttribute('href', '/groups/group-1');
+    expect(screen.queryByRole('link', { name: /^Back to / })).not.toBeInTheDocument();
   });
 });

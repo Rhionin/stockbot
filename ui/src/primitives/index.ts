@@ -4,6 +4,8 @@ export { ActionIcon } from './ActionIcon';
 export type { ActionIconProps } from './ActionIcon';
 export { Alert } from './Alert';
 export { Anchor } from './Anchor';
+export { BackLink } from './BackLink';
+export type { BackLinkProps } from './BackLink';
 export type { AnchorProps } from './Anchor';
 export type { AlertProps } from './Alert';
 export { Badge } from './Badge';
