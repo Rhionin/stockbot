@@ -111,8 +111,8 @@ export const InviteAcceptPage = ({
               {!signedIn && (
                 <>
                   <TextInput label="Name" value={name} onChangeText={setName} required disabled={pending} touch={touch} />
-                  <TextInput label="Email" type="email" value={email} onChangeText={setEmail} required disabled={pending} touch={touch} />
-                  <PasswordInput label="Password" value={password} onChangeText={setPassword} required disabled={pending} touch={touch} />
+                  <TextInput label="Email" name="email" type="email" autoComplete="email" autoCapitalize="none" autoCorrect={false} spellCheck={false} value={email} onChangeText={setEmail} required disabled={pending} touch={touch} />
+                  <PasswordInput name="password" autoComplete="new-password" label="Password" value={password} onChangeText={setPassword} required disabled={pending} touch={touch} />
                 </>
               )}
               {preview.kind === 'start_household' && (

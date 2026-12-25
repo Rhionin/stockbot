@@ -334,6 +334,47 @@ describe('household management', () => {
     expect(calls.length).toBeGreaterThan(0);
   });
 
+  const stubMembers = (members: { userId: string; email: string; role: 'owner' | 'member' }[]) => {
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url.includes('/members') && init?.method === undefined) return Promise.resolve(json({ members }));
+      if (url === '/api/invites') return Promise.resolve(json({ invites: [] }));
+      if (url === '/api/household/settings') return Promise.resolve(json({ restockMode: 'ask_restock' }));
+      if (url === '/api/households/hh-1') return Promise.resolve(json({ id: 'hh-1', name: 'Pantry', role: 'owner', deletedAt: null, purgeAt: null }));
+      return Promise.reject(new Error(url));
+    }));
+  };
+
+  it('offers the only owner no way to demote or remove themselves, and says why', async () => {
+    stubMembers([
+      { userId: 'user-1', email: 'ada@example.com', role: 'owner' },
+      { userId: 'user-2', email: 'bea@example.com', role: 'member' },
+    ]);
+    renderStage(<HouseholdPage />, session('owner'));
+    expect(await screen.findByText('bea@example.com')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Make member' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Remove ada@example.com' })).not.toBeInTheDocument();
+    expect(screen.getByText('Stockbot needs at least one owner. Make someone else an owner first.')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Make owner' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Remove bea@example.com' })).toBeVisible();
+    expect(screen.getByText('Ask before restocking new items')).toBeVisible();
+    expect(screen.queryByText(/Restock mode/)).not.toBeInTheDocument();
+  });
+
+  it('offers both owner actions when there are two owners', async () => {
+    stubMembers([
+      { userId: 'user-1', email: 'ada@example.com', role: 'owner' },
+      { userId: 'user-2', email: 'bea@example.com', role: 'owner' },
+    ]);
+    renderStage(<HouseholdPage />, session('owner'));
+    expect(await screen.findByText('bea@example.com')).toBeVisible();
+    expect(screen.getAllByRole('button', { name: 'Make member' })).toHaveLength(2);
+    expect(screen.getByRole('button', { name: 'Remove ada@example.com' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Remove bea@example.com' })).toBeVisible();
+    expect(screen.queryByText(/needs at least one owner/)).not.toBeInTheDocument();
+  });
+
   it('lets an owner rename the household and refresh the session', async () => {
     const replaceAuth = vi.fn();
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
