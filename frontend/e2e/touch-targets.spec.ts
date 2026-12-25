@@ -80,7 +80,8 @@ async function undersized(page: Page) {
   return page.evaluate(() => {
     const out: string[] = []
     for (const el of document.querySelectorAll<HTMLElement>('button, a[href], [role="button"], [role="link"], [role="tab"], [role="radio"]')) {
-      const box = el.getBoundingClientRect()
+      // A radio's tap target is its whole row, not the 19px circle.
+      const box = (el.getAttribute('role') === 'radio' ? el.closest('[data-ui~="radio-row"]') ?? el : el).getBoundingClientRect()
       const style = getComputedStyle(el)
       if (box.width === 0 || box.height === 0 || style.visibility === 'hidden') continue
       if (el.closest('[aria-hidden="true"]')) continue
