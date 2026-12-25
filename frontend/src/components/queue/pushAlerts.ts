@@ -8,11 +8,10 @@ const preferenceKey = 'pantry-scan-alerts';
 const deviceKey = 'pantry-push-device';
 // The endpoint (web) or device token (shell) this device last saved on the
 // server, so a reload that finds the same one has nothing to register.
-const registeredKey = 'pantry-push-registered';
+const registeredKey = 'pantry-push-registered-v2';
 // One household, the same id the scan queue uses. The device id lives in this
 // origin's storage, so a later subscribe from this browser replaces its older
 // endpoints. A new hostname starts a new id; the server drops the previous host.
-const pushUserId = 'user-1';
 
 // Reasons ensurePushSubscription can name. Anything else is a precondition
 // (permission, or this device has alerts turned off), not a failed subscribe.
@@ -260,7 +259,6 @@ async function ensureShellPush(): Promise<PushSubscribeResult> {
     await savePushSubscription({
       kind: 'fcm',
       token: reply.token,
-      userId: pushUserId,
       deviceId: pushDeviceId(),
     });
   } catch (error) {
@@ -383,7 +381,6 @@ async function ensureOnce(): Promise<PushSubscribeResult> {
     await savePushSubscription({
       endpoint: body.endpoint,
       keys: { p256dh, auth },
-      userId: pushUserId,
       deviceId: pushDeviceId(),
     });
   } catch (error) {

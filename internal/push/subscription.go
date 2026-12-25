@@ -131,7 +131,8 @@ func (s *Subscriptions) SaveChanged(ctx context.Context, scope tenant.Scope, sub
 		SELECT 1 FROM push_subscriptions
 		WHERE household_id = ? AND endpoint = ? AND p256dh = ? AND auth = ? AND kind = ?
 			AND (? = '' OR origin = ?)
-			AND (? IS NULL OR user_id IS NOT NULL)
+			AND (? IS NULL OR (user_id IS NOT NULL AND EXISTS (
+				SELECT 1 FROM memberships m WHERE m.household_id = push_subscriptions.household_id AND m.user_id = push_subscriptions.user_id)))
 			AND (? = '' OR device_id = ?)
 			AND (? = '' OR NOT EXISTS (
 				SELECT 1 FROM push_subscriptions other
@@ -156,7 +157,9 @@ func (s *Subscriptions) SaveChanged(ctx context.Context, scope tenant.Scope, sub
 
 // Save inserts or replaces the keys for an endpoint. A browser refreshes
 // those keys without changing the endpoint. A non-empty origin, user, or
-// device replaces a blank one already stored. When both the user and the
+// device replaces a blank one already stored. A stored user that is no longer
+// a member of the household (a placeholder, unknown id or former member) is
+// replaced too, but a current member's row is never taken over. When both the user and the
 // device are set, older endpoints for that pair are removed.
 func (s *Subscriptions) Save(ctx context.Context, scope tenant.Scope, sub Subscription) error {
 	if err := scope.Require(); err != nil {
@@ -191,7 +194,13 @@ func (s *Subscriptions) Save(ctx context.Context, scope tenant.Scope, sub Subscr
 			auth = excluded.auth,
 			kind = excluded.kind,
 			origin = CASE WHEN excluded.origin != '' THEN excluded.origin ELSE push_subscriptions.origin END,
-			user_id = COALESCE(push_subscriptions.user_id, excluded.user_id),
+			user_id = CASE
+				WHEN push_subscriptions.user_id IS NOT NULL AND EXISTS (
+					SELECT 1 FROM memberships m
+					WHERE m.household_id = push_subscriptions.household_id AND m.user_id = push_subscriptions.user_id)
+				THEN push_subscriptions.user_id
+				ELSE COALESCE(excluded.user_id, push_subscriptions.user_id)
+			END,
 			device_id = CASE WHEN excluded.device_id != '' THEN excluded.device_id ELSE push_subscriptions.device_id END,
 			updated_at = CURRENT_TIMESTAMP
 		WHERE push_subscriptions.household_id = excluded.household_id`,

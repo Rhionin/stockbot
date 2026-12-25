@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -755,5 +756,91 @@ func TestPushSaveIgnoresBodyUserID(t *testing.T) {
 	}
 	if stored != "member-id" {
 		t.Fatalf("stored user %q", stored)
+	}
+}
+
+func pushRepairEnv(t *testing.T) (http.Handler, testEnv, string, func(userID, endpoint string) int) {
+	t.Helper()
+	handler, env := setupTestWithContributor(t, nil, WithPush(testPushConfig(t, nil)))
+	var house string
+	if err := env.DB.QueryRow(`SELECT id FROM households WHERE is_primary = 1`).Scan(&house); err != nil {
+		t.Fatal(err)
+	}
+	save := func(userID, endpoint string) int {
+		body := `{"endpoint":"` + endpoint + `","keys":{"p256dh":"p256dh-key","auth":"auth-key"}}`
+		req := httptest.NewRequest(http.MethodPost, "/api/push/subscriptions", strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req = req.WithContext(auth.WithPrincipal(req.Context(), auth.Principal{Kind: "account", UserID: userID}))
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		return rec.Code
+	}
+	return handler, env, house, save
+}
+
+func addPushMember(env testEnv, house, id string, operator int) {
+	env.T.Helper()
+	execPushRows(env,
+		`INSERT INTO users (id, name, email_norm, pw_hash, idp, operator, created_at)
+		 VALUES ('`+id+`', 'Member', '`+id+`@example.test', 'hash', 'local', `+string(rune('0'+operator))+`, '2026-06-01T00:00:00Z')`,
+		`INSERT INTO memberships (household_id, user_id, role, created_at)
+		 VALUES ('`+house+`', '`+id+`', 'member', '2026-06-01T00:00:00Z')`,
+	)
+}
+
+func storedPushUser(env testEnv, endpoint string) string {
+	env.T.Helper()
+	var user sql.NullString
+	if err := env.DB.QueryRow(`SELECT user_id FROM push_subscriptions WHERE endpoint = ?`, endpoint).Scan(&user); err != nil {
+		env.T.Fatal(err)
+	}
+	return user.String
+}
+
+func TestPushResaveRepairsPlaceholderOwner(t *testing.T) {
+	_, env, house, save := pushRepairEnv(t)
+	addPushMember(env, house, "op-1", 1)
+	const endpoint = "https://push.example/old"
+	execPushRows(env, `INSERT INTO push_subscriptions (endpoint, household_id, p256dh, auth, origin, user_id, device_id, kind)
+		VALUES ('`+endpoint+`', '`+house+`', 'p256dh-key', 'auth-key', '', 'user-1', '', 'webpush')`)
+	if code := save("op-1", endpoint); code != http.StatusOK {
+		t.Fatalf("save = %d", code)
+	}
+	if got := storedPushUser(env, endpoint); got != "op-1" {
+		t.Fatalf("owner %q", got)
+	}
+	ops, err := push.NewSubscriptions(env.DB).ListOperator(t.Context())
+	if err != nil || len(ops) != 1 || ops[0].Endpoint != endpoint {
+		t.Fatalf("operator rows %v %v", ops, err)
+	}
+}
+
+func TestPushResaveKeepsCurrentMemberOwner(t *testing.T) {
+	_, env, house, save := pushRepairEnv(t)
+	addPushMember(env, house, "member-a", 0)
+	addPushMember(env, house, "member-b", 0)
+	const endpoint = "https://push.example/a"
+	if code := save("member-a", endpoint); code != http.StatusOK {
+		t.Fatalf("save a = %d", code)
+	}
+	if code := save("member-b", endpoint); code != http.StatusOK {
+		t.Fatalf("save b = %d", code)
+	}
+	if got := storedPushUser(env, endpoint); got != "member-a" {
+		t.Fatalf("owner %q", got)
+	}
+}
+
+func TestPushResaveReplacesFormerMemberOwner(t *testing.T) {
+	_, env, house, save := pushRepairEnv(t)
+	addPushMember(env, house, "member-b", 0)
+	const endpoint = "https://push.example/former"
+	execPushRows(env, `INSERT INTO push_subscriptions (endpoint, household_id, p256dh, auth, origin, user_id, device_id, kind)
+		VALUES ('`+endpoint+`', '`+house+`', 'p256dh-key', 'auth-key', '', 'gone-user', '', 'webpush')`)
+	if code := save("member-b", endpoint); code != http.StatusOK {
+		t.Fatalf("save = %d", code)
+	}
+	if got := storedPushUser(env, endpoint); got != "member-b" {
+		t.Fatalf("owner %q", got)
 	}
 }
