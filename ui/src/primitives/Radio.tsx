@@ -10,6 +10,7 @@ import {
   type ComponentRef,
   type ReactNode,
 } from 'react';
+import { useNarrow } from './useNarrow';
 import { Pressable, Text as NativeText, View, type StyleProp, type ViewStyle } from 'react-native';
 import { focusRingProps, useDomAttributes, useDomEvent, useTheme, webHookProps, webStyle } from '../theme';
 import type { SizeKey } from '../theme/themeVars';
@@ -112,7 +113,9 @@ export interface RadioProps {
 }
 
 /** Mantine's Radio: a circle and its label, selected by pressing either. */
-export function Radio({ value, label, description, size = 'sm', disabled = false, touch = false, id, testID }: RadioProps) {
+export function Radio({ value, label, description, size = 'sm', disabled = false, touch: touchProp = false, id, testID }: RadioProps) {
+  const narrow = useNarrow();
+  const touch = touchProp || narrow;
   const theme = useTheme();
   const group = useContext(RadioGroupContext);
   const generated = useId().replace(/[^a-zA-Z0-9_-]/g, '');
