@@ -625,7 +625,17 @@ const InventoryContent = () => {
       {notice !== '' && <p className="shelf-notice">{notice}</p>}
       <div role="status" aria-live="polite" className="shelf-sr">{loading ? 'Loading inventory' : ''}</div>
       {!loading && error !== '' && <Alert color="red" py="xs">{error}</Alert>}
-      {empty && <Text c="dimmed">Your inventory is empty.</Text>}
+      {empty && (
+        <Stack gap="xs" align="flex-start" webHook="inventory-empty">
+          <Text c="dimmed">Your inventory is empty.</Text>
+          <Group gap="xs" wrap="wrap">
+            <Button size="xs" variant="light" disabled={showingSaved} onPress={() => setAddItemOpen(true)}>
+              {ADD_ITEM_BUTTON}
+            </Button>
+            <Button size="xs" variant="default" to="/?camera=1">Scan with camera</Button>
+          </Group>
+        </Stack>
+      )}
       {!loading && !offlineLoad && error === '' && !empty && rows.length === 0 && filter !== 'categories' && (
         <Stack gap="xs" align="flex-start">
           <Text c="dimmed">No products or groups match.</Text>

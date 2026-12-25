@@ -3,6 +3,7 @@ import { trackEventSource } from '../../telemetry/client';
 import { Alert, Badge, Button, Checkbox, Group, Loader, showToast, Stack, Tabs, Text, Title } from '@stockbot/ui/primitives';
 import { readLastKnownPref, writeLastKnownPref } from '../../api/lastKnown';
 import { createScanEntry, getInventoryList, getScannerConfig, getSupplySettings, listDevices, listScanEntries, setScannerMode, stage1AuthActive } from '../../api/client';
+import { FirstRunChecklist } from './FirstRunChecklist';
 import { OpeningBanner } from '../inventory/OpeningBanner';
 import { usePaneSequence } from '../inventory/paneContext';
 import { eventText } from '../../api/eventPayload';
@@ -102,7 +103,7 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
   const [batchTakenOut, setBatchTakenOut] = useState(0);
   const [scanError, setScanError] = useState('');
   const [cameraOpen, setCameraOpen] = useState(false);
-  const [cameraRequest, setCameraRequest] = useState(0);
+  const [cameraRequest, setCameraRequest] = useState(() => (new URLSearchParams(window.location.search).get('camera') === '1' ? 1 : 0));
   const [pairingOpen, setPairingOpen] = useState(false);
   const [everPaired, setEverPaired] = useState(true);
   const { auth } = useHouseholdSession();
@@ -707,6 +708,11 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
   return (
     <Stack gap={6} webHook="scan-page">
       {opening && <OpeningBanner onComplete={() => setOpening(false)} />}
+      <FirstRunChecklist
+        householdId={auth?.activeHouseholdId ?? ''}
+        userId={userId}
+        pendingScans={entries.length}
+      />
       <div className="scan-page-tools scan-toolbar" data-testid="scan-page-tools">
         <BarcodeInputField onScan={(barcode) => void captureBarcode(barcode)} />
         <div className="scan-toolbar-primary">
@@ -751,7 +757,7 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
           </Text>
         )}
         {showRecovery && (
-          <Group gap="xs" wrap="wrap" align="center" webHook="scan-status scan-status--off">
+          <Group gap="xs" wrap="wrap" align="center" webHook={`scan-status ${everPaired ? 'scan-status--off' : 'scan-status--idle'}`}>
             <Text size="xs">{everPaired ? 'Scanner disconnected.' : 'No scanner connected.'}</Text>
             {!cameraOpen && (
               <Button size="compact-xs" variant="light" onPress={() => setCameraRequest((n) => n + 1)}>

@@ -267,7 +267,7 @@ export function CameraScanner({
   useEffect(() => {
     openRef.current = open;
   });
-  const handledOpenRequest = useRef(openRequest);
+  const handledOpenRequest = useRef(0);
   useEffect(() => {
     if (openRequest === handledOpenRequest.current) return;
     handledOpenRequest.current = openRequest;

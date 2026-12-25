@@ -247,6 +247,24 @@ code {
   color: var(--stock-color-red-text);
 }
 
+/* A household that never paired a scanner has nothing broken to report. */
+:is(.scan-status--idle, [data-ui~='scan-status--idle']) {
+  color: var(--stock-color-dimmed);
+}
+
+[data-ui~='first-run-checklist'] {
+  border: 1px solid var(--stock-color-default-border, currentColor);
+  border-radius: 8px;
+  padding: 8px 12px;
+  flex: none;
+}
+
+[data-ui~='first-run-checklist'] ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
 /* Device scan alerts. The title and scope use the same label and description
    as the other settings. The switch is pulled out of that stack and centered
    on the title line, so the scope keeps the description's own spacing. */
