@@ -13,11 +13,12 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useAppNavigate } from './navigation';
+import { useOverlayHistory } from './overlayHistory.web';
 import type { MenuItemProps, MenuProps, MenuTargetProps } from './menuTypes';
 
 export type { MenuItemProps, MenuProps, MenuTargetProps } from './menuTypes';
 
-const MenuContext = createContext<{ close: () => void } | null>(null);
+const MenuContext = createContext<{ close: () => void; closeThen: (action: () => void) => void } | null>(null);
 
 const ITEM = '[role="menuitem"]:not([aria-disabled="true"])';
 const OFFSET = 8;
@@ -30,9 +31,7 @@ const OFFSET = 8;
 export function Menu({ target, children, position = 'bottom-end', dropdownWebHook, portalTarget, defaultOpened = false, onOpenChange }: MenuProps) {
   const [opened, setOpened] = useState(defaultOpened);
   const notify = useRef(onOpenChange);
-  useLayoutEffect(() => {
-    notify.current = onOpenChange;
-  });
+  useLayoutEffect(() => { notify.current = onOpenChange; });
   const firstRender = useRef(true);
   useEffect(() => {
     if (firstRender.current) {
@@ -137,6 +136,8 @@ export function Menu({ target, children, position = 'bottom-end', dropdownWebHoo
     return () => document.removeEventListener('mousedown', onPointerDown);
   }, [opened, close]);
 
+  const { closeThen } = useOverlayHistory(opened, () => close(false));
+
   const onMenuKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     const items = [...(dropdown.current?.querySelectorAll<HTMLElement>(ITEM) ?? [])];
     const index = items.indexOf(document.activeElement as HTMLElement);
@@ -185,7 +186,7 @@ export function Menu({ target, children, position = 'bottom-end', dropdownWebHoo
             style={{ ...dropdownStyle, ...place }}
             onKeyDown={onMenuKeyDown}
           >
-            <MenuContext.Provider value={{ close }}>{children}</MenuContext.Provider>
+            <MenuContext.Provider value={{ close, closeThen }}>{children}</MenuContext.Provider>
           </div>,
           portalTarget ?? document.body,
         )
@@ -201,9 +202,16 @@ export function MenuItem({ children, onPress, to, color, disabled = false, leftS
   const [hovered, setHovered] = useState(false);
   const activate = () => {
     if (disabled) return;
-    menu?.close();
-    if (to !== undefined && navigate) navigate(to);
-    else onPress?.();
+    const run = () => {
+      if (to !== undefined && navigate) navigate(to);
+      else onPress?.();
+    };
+    if (!menu) {
+      run();
+      return;
+    }
+    menu.close();
+    menu.closeThen(run);
   };
   const style: CSSProperties = {
     ...itemStyle,

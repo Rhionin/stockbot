@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { pressMenuItem } from '../../test/menuAction';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import type { ShoppingListEntry } from '@stockbot/shared/types';
@@ -100,7 +101,8 @@ describe('ShoppingLineRow name', () => {
     expect(screen.getByText('Rolled oats')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Rolled oats' })).not.toBeInTheDocument();
     screen.getByRole('button', { name: 'Actions for Rolled oats' }).click();
-    (await screen.findByRole('menuitem', { name: 'Open item' })).click();
+    await screen.findByRole('menuitem', { name: 'Open item' });
+    await pressMenuItem('Open item');
     expect(openItem).toHaveBeenCalledWith('oats');
   });
 });
