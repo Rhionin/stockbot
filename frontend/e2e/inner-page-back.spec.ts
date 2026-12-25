@@ -25,13 +25,13 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 800 
 
     test('a category goes back to Inventory with the same filter', async ({ page, request }) => {
       const suffix = `${viewport.width}`
-      await createProduct(request, `Back button item ${suffix}`, `Back category ${suffix}`)
+      const created = await request.post('/api/restock/categories', { data: { name: `Back category ${suffix}` } })
+      expect(created.ok()).toBe(true)
       await page.goto('/inventory')
       await page.getByRole('group', { name: 'Filter inventory' }).getByRole('button', { name: 'Categories' }).click()
       await expect(page).toHaveURL(/\/inventory\?filter=categories/)
       const row = page.locator('[data-ui~="category-row"]').filter({ hasText: `Back category ${suffix}` })
-      await expect(page.locator('[data-ui~="category-row"]').first()).toBeVisible()
-      if (await row.count() === 0) await page.getByRole('button', { name: /^Show \d+ empty/ }).click()
+      await page.getByRole('button', { name: /^Show \d+ empty/ }).click()
       await expect(row).toBeVisible()
       await row.click()
       await expect(page).toHaveURL(/\/inventory\/categories\//)
