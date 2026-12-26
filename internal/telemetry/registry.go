@@ -105,6 +105,7 @@ type Registry struct {
 	cssAssets    assetMax
 
 	tunnel tunnelStats
+	backup *BackupStatus
 
 	clientAPI     map[string]*apiRouteStats
 	firstPaintAPI map[string]*apiRouteStats
@@ -389,6 +390,10 @@ type Snapshot struct {
 	Client        ClientSnapshot   `json:"client"`
 	PageLoad      PageLoadSnapshot `json:"pageLoad"`
 	SentryTunnel  TunnelSnapshot   `json:"sentryTunnel"`
+	// LastBackupAt and LastBackupOK are empty until a nightly backup has run
+	// in this process.
+	LastBackupAt string `json:"lastBackupAt"`
+	LastBackupOK *bool  `json:"lastBackupOk"`
 }
 
 // NewRegistry returns an empty registry stamped with the current time.
@@ -720,6 +725,7 @@ func (r *Registry) Snapshot() Snapshot {
 		active = 0
 	}
 
+	backupAt, backupOK := r.backup.read()
 	return Snapshot{
 		Status:        "ok",
 		StartedAt:     r.started.UTC().Format(time.RFC3339),
@@ -772,6 +778,8 @@ func (r *Registry) Snapshot() Snapshot {
 		},
 		PageLoad:     r.pageLoadSnapshot(routes),
 		SentryTunnel: r.tunnel.snapshot(),
+		LastBackupAt: backupAt,
+		LastBackupOK: backupOK,
 	}
 }
 

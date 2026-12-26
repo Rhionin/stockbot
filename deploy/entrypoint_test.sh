@@ -109,4 +109,16 @@ listing=$(api "$BASE/api/products")
 for name in "Replicated oats" "Replicated rice"; do
   grep -q "$name" <<<"$listing" || fail "$name did not come back after restore: $listing"
 done
+# The generated config pins explicit retention, snapshot and validation
+# intervals, and an env var overrides each one.
+cfg="$WORK/litestream.yml"
+for want in "retention: 168h" "snapshot-interval: 24h" "validation-interval: 12h"; do
+  grep -q "$want" "$cfg" || fail "litestream.yml lacks '$want': $(cat "$cfg")"
+done
+stop_server
+rm -f "$cfg"
+start_server LITESTREAM_REPLICA_URL="file://$WORK/replica" LITESTREAM_RETENTION=72h LITESTREAM_SNAPSHOT_INTERVAL=6h LITESTREAM_VALIDATION_INTERVAL=1h
+for want in "retention: 72h" "snapshot-interval: 6h" "validation-interval: 1h"; do
+  grep -q "$want" "$cfg" || fail "override missing '$want': $(cat "$cfg")"
+done
 echo "entrypoint_test ok"

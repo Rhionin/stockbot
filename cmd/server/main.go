@@ -26,6 +26,7 @@ import (
 	"github.com/Rhionin/stockbot/internal/scan"
 	"github.com/Rhionin/stockbot/internal/scanlistener"
 	"github.com/Rhionin/stockbot/internal/server"
+	"github.com/Rhionin/stockbot/internal/telemetry"
 	"github.com/Rhionin/stockbot/internal/tenant"
 )
 
@@ -233,6 +234,7 @@ func start(stop <-chan struct{}) error {
 		log.Print("sentry: error reporting is on")
 	}
 
+	backupStatus := &telemetry.BackupStatus{}
 	pushCfg := loadPushConfig()
 	pushCfg.AppName = site.AppName
 	hosting := server.HostingFromEnv(cfg.Getenv)
@@ -254,6 +256,7 @@ func start(stop <-chan struct{}) error {
 		server.WithDeployHook(cfg.DeployHookSecret, cfg.DeployTriggerPath),
 		server.WithSyncToken(cfg.SyncToken),
 		server.WithPush(pushCfg),
+		server.WithBackupStatus(backupStatus),
 	}
 	if strings.TrimSpace(cfg.DeployHookSecret) == "" {
 		log.Println("deploy hook: DEPLOY_HOOK_SECRET is empty; signed deploys are disabled")
@@ -289,6 +292,12 @@ func start(stop <-chan struct{}) error {
 		defer ticker.Stop()
 		directory.RunSweeper(sweepCtx, ticker.C)
 	}()
+	if job, why := newNightlyJob(cfg.Getenv, cfg.DBPath, backupStatus); job == nil {
+		log.Printf("nightly backup: off (%s)", why)
+	} else {
+		log.Printf("nightly backup: on, daily at %02d:%02d UTC", job.Hour, job.Minute)
+		go job.Run(sweepCtx)
+	}
 	go directory.RunPurge(sweepCtx, 24*time.Hour)
 	go cart.NewResultRecorder(sqlDB).RunSendResultRetention(sweepCtx, 24*time.Hour)
 	gate.use(handler)

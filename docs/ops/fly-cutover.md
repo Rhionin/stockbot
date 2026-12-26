@@ -150,7 +150,7 @@ docker compose --profile tunnel --profile public rm -f pantry caddy-tunnel cloud
 docker compose -f docker-compose.hub.yml up -d      # hub mode stays
 ```
 
-Keep the `pantry-data` volume for a month before removing it. The nightly backup must read from Fly after this point: that move is a separate change.
+Keep the `pantry-data` volume for a month before removing it. Nightly backups now run on Fly (see "Nightly backups on Fly" in `deploy/backup/README.md`); `pantry-backup.timer` stays disabled on the Pi, so don't re-enable it.
 
 Then remove the deploy hook in one pull request (CJ's decision, 2026-12-17). It only kept the Pi's rollback copy current, and since the cutover every release's first post lands on Fly and gets a 500. The hub keeps updating on the update timer alone.
 

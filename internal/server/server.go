@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"errors"
 	"github.com/Rhionin/stockbot/internal/sentryproxy"
+	"github.com/Rhionin/stockbot/internal/telemetry"
 	"net/http"
 	"strings"
 
@@ -58,10 +59,16 @@ type config struct {
 	site             app.RuntimeConfig
 	gate             *accounts
 	hosting          Hosting
+	backupStatus     *telemetry.BackupStatus
 }
 
 // Option is a functional option for NewHandler.
 type Option func(*config)
+
+// WithBackupStatus makes /api/telemetry report the nightly backup outcome.
+func WithBackupStatus(b *telemetry.BackupStatus) Option {
+	return func(c *config) { c.backupStatus = b }
+}
 
 // WithCartRegistry supplies the grocery-provider registry and fulfillment
 // ledger that back the provider and provisioning endpoints. When unset, the

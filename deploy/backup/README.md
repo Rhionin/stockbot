@@ -4,6 +4,27 @@ The nightly job uploads an age-encrypted snapshot of `pantry.db` to an
 R2 bucket. The backup binary is `stockbot-backup` in the pantry image,
 next to `stockbot-server`. There is no second image.
 
+## Nightly backups on Fly
+
+Production runs on Fly, so the Pi timer below is retired: `pantry-backup.timer`
+stays disabled on the Pi. The Pi scripts remain for a Pi install.
+
+- **Litestream** streams every commit to `litestream/pantry` in R2 and keeps
+  7 days of history (`LITESTREAM_RETENTION=168h`, `LITESTREAM_SNAPSHOT_INTERVAL=24h`,
+  `LITESTREAM_VALIDATION_INTERVAL=12h`, each overridable).
+- **Nightly snapshot**: the server itself writes an age-encrypted, gzipped
+  snapshot to `nightly/<timestamp>.pantry.db.gz.age` plus its manifest, daily at
+  10:30 UTC (`BACKUP_NIGHTLY_UTC_TIME=HH:MM` changes it), and keeps the newest 30.
+  It uses the same R2 settings as Litestream. Set the public `BACKUP_AGE_RECIPIENT`
+  (`age1...`) as a Fly secret; the private key never goes on Fly. Without the
+  recipient the server logs that nightly backups are off and starts normally.
+- **Alerts**: each run checks in to the Sentry cron monitor
+  `stockbot-nightly-backup` (created on the first check-in), which alerts on a
+  missed or failed run. `GET /api/telemetry` also reports `lastBackupAt` and
+  `lastBackupOk`.
+- **Restore**: decrypt a nightly object with `stockbot-backup` / `age -d` and the
+  private key, or `litestream restore` for point-in-time within 7 days.
+
 ## Where it runs
 
 The timer and the install script run on the Pi. They share the updater
