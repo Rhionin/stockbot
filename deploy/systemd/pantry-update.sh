@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Pull and recreate the Stockbot stack.
+# This does not update the scan hub (docker-compose.hub.yml); use deploy/hub-update.sh.
 #
 # When PUBLIC_HOST is set, the public HTTPS proxy (compose profile "public")
 # or tunnel profile is part of the same update. A plain `docker compose up`

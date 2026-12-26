@@ -1,6 +1,7 @@
 package hub
 
 import (
+	"bytes"
 	"context"
 	"crypto/ed25519"
 	"encoding/base64"
@@ -323,4 +324,31 @@ func httptestServer(t *testing.T, api *fakeAPI) string {
 	h, _ := newTestHub(t, api, nil)
 	t.Cleanup(func() { _ = h.Close() })
 	return h.ServerURL()
+}
+
+func TestHealthcheckFlag(t *testing.T) {
+	dir := t.TempDir()
+	state := filepath.Join(dir, "state.json")
+	var out, errOut bytes.Buffer
+	run := func() int {
+		return mainWith([]string{"--healthcheck", "--state", state}, strings.NewReader(""), &out, &errOut)
+	}
+	if run() == 0 {
+		t.Fatal("a hub with no credentials should be unhealthy")
+	}
+	if err := os.WriteFile(state, []byte("{not json"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if run() == 0 {
+		t.Fatal("unreadable credentials should be unhealthy")
+	}
+	if err := os.WriteFile(state, []byte(`{"serverUrl":"https://x","token":"secret-token"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if run() != 0 {
+		t.Fatalf("paired hub should be healthy: %s", errOut.String())
+	}
+	if strings.Contains(errOut.String(), "secret-token") {
+		t.Fatal("token leaked")
+	}
 }

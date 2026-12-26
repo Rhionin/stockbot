@@ -145,14 +145,16 @@ Tell CJ before step 1. The Pi takes no scans or edits from step 1 until step 5.
 
 ```bash
 cd /opt/pantry
-docker compose --profile tunnel --profile public stop pantry caddy-tunnel cloudflared caddy
-docker compose --profile tunnel --profile public rm -f pantry caddy-tunnel cloudflared caddy
+docker compose --profile tunnel --profile public stop pantry caddy-tunnel caddy
+docker compose --profile tunnel --profile public rm -f pantry caddy-tunnel caddy
 docker compose -f docker-compose.hub.yml up -d      # hub mode stays
 ```
 
+**Never stop or remove `pantry-cloudflared`.** It carries `ssh.rhionin.com`, so removing it cuts off `ssh pantry-pi`.
+
 Keep the `pantry-data` volume for a month before removing it. The nightly backup must read from Fly after this point: that move is a separate change.
 
-Then remove the deploy hook in one pull request (CJ's decision, 2026-12-17). It only kept the Pi's rollback copy current, and since the cutover every release's first post lands on Fly and gets a 500. The hub keeps updating on the update timer alone.
+Then remove the deploy hook in one pull request (CJ's decision, 2026-12-17). It only kept the Pi's rollback copy current, and since the cutover every release's first post lands on Fly and gets a 500. `pantry-update.sh` does not manage the hub. Update it with `deploy/hub-update.sh` (pulls and recreates only `pantry-hub`, no sudo, then waits for the healthcheck). To run it on a schedule, use an optional user-level timer; this is documented in `deploy/README.md` and is not installed by anything.
 
 - `.github/workflows/ci.yml`: the "Ask the Stockbot host to deploy" step. This is a workflow change, so CJ merges it.
 - The server side: the `POST /api/deploy-hook` route, `internal/deployhook`, the `DEPLOY_HOOK_SECRET` and `DEPLOY_TRIGGER_PATH` settings, and their tests.

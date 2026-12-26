@@ -46,6 +46,7 @@ func mainWith(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	releases := fs.String("releases", envOr("HUB_RELEASE_ROOT", defaultReleaseRoot), "directory for signed updates")
 	scanner := fs.String("scanner", envOr("HUB_SCANNER_DEVICE", ""), "evdev barcode scanner to read instead of standard input")
 	selfCheck := fs.Bool("self-check", false, "exit after a health check")
+	healthcheck := fs.Bool("healthcheck", false, "exit 0 when the hub is paired and its credentials are readable")
 	watchdog := fs.Bool("watchdog", false, "roll back a staged update that missed its deadline")
 	pairOnly := fs.Bool("pair-only", false, "pair and exit")
 	if err := fs.Parse(args); err != nil {
@@ -57,6 +58,9 @@ func mainWith(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if *selfCheck {
 		fmt.Fprintln(stdout, "ok")
 		return 0
+	}
+	if *healthcheck {
+		return healthcheckState(*statePath, stderr)
 	}
 	var key ed25519.PublicKey
 	if strings.TrimSpace(*pub) != "" {
@@ -189,4 +193,19 @@ func loadKey(raw string) (ed25519.PublicKey, error) {
 		return ParsePublicKey(string(b))
 	}
 	return ParsePublicKey(raw)
+}
+
+// healthcheckState reports whether the hub has usable credentials. The image
+// has no curl and the hub serves no port, so Docker runs this instead.
+func healthcheckState(path string, stderr io.Writer) int {
+	state, err := loadState(path)
+	if err != nil {
+		fmt.Fprintln(stderr, "The hub credentials could not be read.")
+		return 1
+	}
+	if state.Token == "" {
+		fmt.Fprintln(stderr, "The hub is not paired.")
+		return 1
+	}
+	return 0
 }

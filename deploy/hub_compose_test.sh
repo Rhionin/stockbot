@@ -6,6 +6,20 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT/deploy"
 
+# Static checks that need no docker.
+awk '/^  hub:/{f=1} f' docker-compose.hub.yml | grep -q '^    mem_limit: ' \
+  || { echo "FAIL: hub compose has no mem_limit" >&2; exit 1; }
+awk '/^  hub:/{f=1} f' docker-compose.hub.yml | grep -q '^    healthcheck:' \
+  || { echo "FAIL: hub compose has no healthcheck" >&2; exit 1; }
+if grep -nE '(stop|rm|down|kill)[^#]*cloudflared' ../docs/ops/fly-cutover.md | grep -vi 'never'; then
+  echo "FAIL: the runbook must not stop or remove cloudflared" >&2
+  exit 1
+fi
+# shellcheck disable=SC2016
+grep -q 'Never stop or remove `pantry-cloudflared`' ../docs/ops/fly-cutover.md \
+  || { echo "FAIL: the runbook must say to keep pantry-cloudflared" >&2; exit 1; }
+bash "$ROOT/deploy/hub_update_test.sh"
+
 if ! command -v docker >/dev/null 2>&1 || ! docker compose version >/dev/null 2>&1; then
   echo "hub_compose_test: docker compose is unavailable, skipping"
   exit 0
