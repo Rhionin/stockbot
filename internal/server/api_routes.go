@@ -160,6 +160,7 @@ func newAPIDeps(
 	// has to be attached to the shared instance rather than a private one.
 	d.broadcaster.SetObserver(publishObserver{reg: d.reg})
 	d.reg.SetSubscriberCount(d.broadcaster.SubscriberCount)
+	d.reg.SetBackupStatus(cfg.backupStatus)
 
 	d.wireScannerMode()
 
