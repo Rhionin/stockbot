@@ -173,6 +173,9 @@ HOST_SETUP_ALLOWED_CHANGED=(
   deploy/entrypoint.sh
   deploy/entrypoint_test.sh
   deploy/hub_compose_test.sh
+  deploy/hub_update_test.sh
+  deploy/hub-update.sh
+  internal/hub/edge_test.go
   docs/design/api-contract.md
   docs/ops/fly-cutover.md
   fly.toml

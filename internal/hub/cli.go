@@ -55,12 +55,8 @@ func mainWith(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		}
 		return 2
 	}
-	if *selfCheck {
-		fmt.Fprintln(stdout, "ok")
-		return 0
-	}
-	if *healthcheck {
-		return healthcheckState(*statePath, stderr)
+	if *selfCheck || *healthcheck {
+		return quickCheck(*healthcheck, *statePath, stdout, stderr)
 	}
 	var key ed25519.PublicKey
 	if strings.TrimSpace(*pub) != "" {
@@ -193,6 +189,14 @@ func loadKey(raw string) (ed25519.PublicKey, error) {
 		return ParsePublicKey(string(b))
 	}
 	return ParsePublicKey(raw)
+}
+
+func quickCheck(healthcheck bool, statePath string, stdout, stderr io.Writer) int {
+	if healthcheck {
+		return healthcheckState(statePath, stderr)
+	}
+	fmt.Fprintln(stdout, "ok")
+	return 0
 }
 
 // healthcheckState reports whether the hub has usable credentials. The image
