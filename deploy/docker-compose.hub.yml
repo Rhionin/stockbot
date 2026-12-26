@@ -19,6 +19,16 @@ services:
     tmpfs:
       - /tmp:mode=1777,noexec,nosuid,size=16m
     pids_limit: 128
+    # The hub is one Go process reading a scanner and a small SQLite buffer;
+    # it idles well under 64 MB. 256m caps a leak on the 1 GB Pi 3B+ without
+    # risking an OOM kill in normal use.
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/stockbot-hub", "--healthcheck"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
     environment:
       APP_BASE_URL: ${HUB_SERVER_URL:-https://stockbot.rhionin.com}
       HUB_STATE: /var/lib/stockbot-hub/state.json
