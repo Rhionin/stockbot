@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"strconv"
@@ -60,6 +61,18 @@ func newNightlyJob(getenv func(string) string, dbPath string, status *telemetry.
 		Monitor:   sentryMonitor{schedule: fmt.Sprintf("%d %d * * *", minute, hour)},
 		Status:    status,
 	}, ""
+}
+
+// startNightlyBackup runs the nightly backup until ctx ends, or logs why it
+// is off.
+func startNightlyBackup(ctx context.Context, getenv func(string) string, dbPath string, status *telemetry.BackupStatus) {
+	job, why := newNightlyJob(getenv, dbPath, status)
+	if job == nil {
+		log.Printf("nightly backup: off (%s)", why)
+		return
+	}
+	log.Printf("nightly backup: on, daily at %02d:%02d UTC", job.Hour, job.Minute)
+	go job.Run(ctx)
 }
 
 func parseNightlyTime(raw string) (int, int, error) {
