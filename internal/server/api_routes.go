@@ -399,7 +399,6 @@ func registerScanRoutes(apiMux *http.ServeMux, d *apiDeps) {
 	scanHistoryHandler := &ScanHistoryHandler{Queue: scanQueue}
 	scanUpdateHandler := &ScanUpdateHandler{Queue: scanQueue}
 	scanCommitHandler := &ScanCommitHandler{Queue: scanQueue, AfterCommit: d.afterCommit}
-	scanLinkSuggestionsHandler := &ScanLinkSuggestionsHandler{Queue: scanQueue}
 	scanBatchCommitHandler := &ScanBatchCommitHandler{Queue: scanQueue, AfterCommit: d.afterCommit}
 
 	apiMux.HandleFunc("POST /api/scans", HandleJSON(scanCreateHandler.Handle))
@@ -407,7 +406,6 @@ func registerScanRoutes(apiMux *http.ServeMux, d *apiDeps) {
 	apiMux.HandleFunc("GET /api/scans/history", HandleJSON(scanHistoryHandler.Handle))
 	apiMux.HandleFunc("PATCH /api/scans/{id}", HandleJSON(scanUpdateHandler.Handle))
 	apiMux.HandleFunc("POST /api/scans/{id}/commit", HandleJSON(scanCommitHandler.Handle))
-	apiMux.HandleFunc("GET /api/scans/{id}/link-suggestions", HandleJSON(scanLinkSuggestionsHandler.Handle))
 	apiMux.HandleFunc("POST /api/scans/batch-commit", HandleJSON(scanBatchCommitHandler.Handle))
 }
 

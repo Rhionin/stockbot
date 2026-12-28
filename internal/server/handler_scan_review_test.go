@@ -126,141 +126,6 @@ func TestShelvedItemStaysHiddenUntilBackfill(t *testing.T) {
 	}
 }
 
-func TestLinkUsesTheScansHousehold(t *testing.T) {
-	handler, env := setupTestWithDB(t)
-	finishOpening(env)
-	at := time.Date(2026, 7, 3, 12, 0, 0, 0, time.UTC)
-	if err := env.ProductStore.CreateProduct(context.Background(), product.Product{
-		ID: "prod-shared", Name: "Shared oats", Category: "Pantry", UnitOfMeasure: "unit",
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if err := env.ProductStore.CreateProduct(context.Background(), product.Product{
-		ID: "prod-decoy", Name: "Decoy", Category: "Pantry", UnitOfMeasure: "unit",
-	}); err != nil {
-		t.Fatal(err)
-	}
-	cedar := cedarHousehold(t, env.DB)
-	if _, err := env.DB.Exec(`
-		INSERT INTO items (id, user_id, household_id, product_id) VALUES
-			('item-shared-1', 'user-1', (SELECT id FROM households WHERE is_primary = 1), 'prod-shared'),
-			('item-shared-2', 'user-2', ?, 'prod-shared'),
-			('item-decoy', 'user-2', ?, 'prod-decoy')`, cedar, cedar); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := env.DB.Exec(`
-		INSERT INTO item_instances (id, item_id, stock_in_at) VALUES
-			('shared-1', 'item-shared-1', ?),
-			('shared-2a', 'item-shared-2', ?),
-			('shared-2b', 'item-shared-2', ?),
-			('shared-2c', 'item-shared-2', ?)`, at, at, at, at); err != nil {
-		t.Fatal(err)
-	}
-	decoy := "prod-decoy"
-	if _, err := scan.NewQueue(env.DB).CreateScanEntry(context.Background(), primaryScope(env.T, env.DB), scan.ScanEntry{
-		ID: "scan-shared", UserID: "user-2", Barcode: "077770000000", ScannedAt: at,
-		Direction: directionPtr(scan.StockOut), UnitCount: 1, ProductID: &decoy, Status: scan.Pending,
-	}); err != nil {
-		t.Fatal(err)
-	}
-
-	body := exchangeJSON(t, handler, http.MethodPost, "/api/scans/scan-shared/commit",
-		`{"linkProductId":"prod-shared"}`, http.StatusOK)
-	var linked struct {
-		OnHand float64 `json:"onHand"`
-		Status string  `json:"status"`
-	}
-	if err := json.Unmarshal(body, &linked); err != nil {
-		t.Fatal(err)
-	}
-	if linked.Status != "committed" || linked.OnHand != 0 {
-		t.Fatalf("link commit = %+v", linked)
-	}
-	if n := mustCount(t, env.DB, `SELECT COUNT(*) FROM item_instances WHERE item_id = 'item-shared-1' AND removed_at IS NULL`); n != 0 {
-		t.Fatalf("household on hand = %d", n)
-	}
-	if n := mustCount(t, env.DB, `SELECT COUNT(*) FROM item_instances WHERE item_id = 'item-shared-2' AND removed_at IS NULL`); n != 3 {
-		t.Fatalf("other household on hand = %d", n)
-	}
-
-	t.Run("patch writes this household's item and barcode", func(t *testing.T) {
-		if err := env.ProductStore.CreateProduct(context.Background(), product.Product{
-			ID: "prod-patch-2", Name: "Patch two", Category: "Pantry", UnitOfMeasure: "unit",
-		}); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := scan.NewQueue(env.DB).CreateScanEntry(context.Background(), primaryScope(env.T, env.DB), scan.ScanEntry{
-			ID: "scan-patch-2", UserID: "user-2", Barcode: "088880000000", ScannedAt: at,
-			Direction: directionPtr(scan.StockOut), UnitCount: 1, Status: scan.Pending,
-		}); err != nil {
-			t.Fatal(err)
-		}
-		exchangeJSON(t, handler, http.MethodPatch, "/api/scans/scan-patch-2",
-			`{"productId":"prod-patch-2","status":"pending"}`, http.StatusOK)
-		var itemUser string
-		if err := env.DB.QueryRow(`SELECT user_id FROM items WHERE product_id = 'prod-patch-2'`).Scan(&itemUser); err != nil {
-			t.Fatal(err)
-		}
-		if itemUser != "user-2" {
-			t.Fatalf("item user = %s", itemUser)
-		}
-		var overrideUser string
-		if err := env.DB.QueryRow(`
-			SELECT user_id FROM barcodes
-			WHERE barcode = '088880000000' AND source = 'user_override'`).Scan(&overrideUser); err != nil {
-			t.Fatal(err)
-		}
-		if overrideUser != primaryScope(t, env.DB).HouseholdID() {
-			t.Fatalf("override user = %s", overrideUser)
-		}
-	})
-
-	t.Run("empty shelf names this household's item", func(t *testing.T) {
-		if err := env.ProductStore.CreateProduct(context.Background(), product.Product{
-			ID: "prod-empty-2", Name: "Empty two", Category: "Pantry", UnitOfMeasure: "unit",
-		}); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := env.DB.Exec(`
-			INSERT INTO items (id, user_id, household_id, product_id) VALUES
-				('item-empty-1', 'user-1', ?, 'prod-empty-2'),
-				('item-empty-2', 'user-2', (SELECT id FROM households WHERE is_primary = 1), 'prod-empty-2')`, cedar); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := env.DB.Exec(`INSERT INTO item_instances (id, item_id, stock_in_at) VALUES ('empty-1', 'item-empty-1', ?)`, at); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := scan.NewQueue(env.DB).CreateScanEntry(context.Background(), primaryScope(env.T, env.DB), scan.ScanEntry{
-			ID: "scan-empty-2", UserID: "user-2", Barcode: "099990000000", ScannedAt: at,
-			Direction: directionPtr(scan.StockOut), UnitCount: 1, ProductID: &decoy, Status: scan.Pending,
-		}); err != nil {
-			t.Fatal(err)
-		}
-		body := exchangeJSON(t, handler, http.MethodPost, "/api/scans/scan-empty-2/commit",
-			`{"linkProductId":"prod-empty-2"}`, http.StatusConflict)
-		var got struct {
-			Code   string  `json:"code"`
-			ItemID string  `json:"itemId"`
-			OnHand float64 `json:"onHand"`
-		}
-		if err := json.Unmarshal(body, &got); err != nil {
-			t.Fatal(err)
-		}
-		if got.Code != "none_on_hand" || got.ItemID != "item-empty-2" || got.OnHand != 0 {
-			t.Fatalf("empty shelf = %+v", got)
-		}
-		var overrideUser string
-		if err := env.DB.QueryRow(`
-			SELECT user_id FROM barcodes
-			WHERE barcode = '099990000000' AND source = 'user_override' AND product_id = 'prod-empty-2'`).Scan(&overrideUser); err != nil {
-			t.Fatal(err)
-		}
-		if overrideUser != primaryScope(t, env.DB).HouseholdID() {
-			t.Fatalf("override user = %s", overrideUser)
-		}
-	})
-}
-
 func TestPatchRejectsAMissingProductAndACancelTogether(t *testing.T) {
 	handler, env := setupTestWithDB(t)
 	at := time.Date(2026, 7, 4, 12, 0, 0, 0, time.UTC)
@@ -535,4 +400,87 @@ func postJSON(handler http.Handler, method, path, payload string) (int, string) 
 	handler.ServeHTTP(rec, req)
 	body, _ := io.ReadAll(rec.Result().Body)
 	return rec.Code, string(body)
+}
+
+// domainSnapshot dumps every domain table so a test can prove a request wrote
+// nothing; not exposed by any endpoint: the combined raw rows and sqlite_sequence.
+func domainSnapshot(t *testing.T, db *sql.DB) string {
+	t.Helper()
+	queries := []struct{ title, query string }{
+		{"scans", `SELECT id || '|' || user_id || '|' || barcode || '|' || status || '|' ||
+			COALESCE(direction, '') || '|' || CAST(unit_count AS TEXT) || '|' ||
+			COALESCE(product_id, '') || '|' || COALESCE(CAST(committed_at AS TEXT), '') || '|' ||
+			COALESCE(CAST(expires_at AS TEXT), '')
+			FROM scan_entries ORDER BY id`},
+		{"products", `SELECT id || '|' || name || '|' || COALESCE(category, '') || '|' ||
+			COALESCE(unit_of_measure, '') FROM products ORDER BY id`},
+		{"overrides", `SELECT barcode || '|' || product_id || '|' || source || '|' || user_id
+			FROM barcodes ORDER BY barcode, source, user_id`},
+		{"items", `SELECT id || '|' || user_id || '|' || product_id || '|' || CAST(shelved AS TEXT)
+			FROM items ORDER BY id`},
+		{"instances", `SELECT id || '|' || item_id || '|' || COALESCE(CAST(removed_at AS TEXT), '') || '|' ||
+			COALESCE(removal_reason, '') FROM item_instances ORDER BY id`},
+		{"moves", `SELECT id || '|' || item_id || '|' || product_id || '|' || direction || '|' ||
+			CAST(quantity AS TEXT) || '|' || source || '|' || COALESCE(scan_entry_id, '') || '|' ||
+			CAST(unshelved AS TEXT)
+			FROM stock_moves ORDER BY id`},
+		{"consumption", `SELECT id || '|' || item_id || '|' || COALESCE(scan_entry_id, '') || '|' ||
+			COALESCE(stock_move_id, '')
+			FROM consumption_events ORDER BY id`},
+		{"stockins", `SELECT CAST(id AS TEXT) || '|' || product_id || '|' || COALESCE(stock_move_id, '')
+			FROM stock_in_events ORDER BY id`},
+		{"history_repair", `SELECT CAST(id AS TEXT) FROM history_repair ORDER BY id`},
+	}
+	var b strings.Builder
+	for _, q := range queries {
+		b.WriteString(q.title)
+		b.WriteByte('\n')
+		rows, err := db.Query(q.query)
+		if err != nil {
+			t.Fatalf("%s: %v", q.title, err)
+		}
+		for rows.Next() {
+			var line string
+			if err := rows.Scan(&line); err != nil {
+				rows.Close()
+				t.Fatal(err)
+			}
+			b.WriteString(line)
+			b.WriteByte('\n')
+		}
+		if err := rows.Err(); err != nil {
+			rows.Close()
+			t.Fatal(err)
+		}
+		rows.Close()
+	}
+	b.WriteString("sqlite_sequence\n")
+	var sequence int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'sqlite_sequence'`).Scan(&sequence); err != nil {
+		t.Fatal(err)
+	}
+	if sequence == 0 {
+		b.WriteString("(absent)\n")
+		return b.String()
+	}
+	rows, err := db.Query(`SELECT name || '|' || CAST(seq AS TEXT) FROM sqlite_sequence ORDER BY name`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var line string
+		if err := rows.Scan(&line); err != nil {
+			t.Fatal(err)
+		}
+		b.WriteString(line)
+		b.WriteByte('\n')
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	return b.String()
+}
+func directionPtr(direction scan.ScanDirection) *scan.ScanDirection {
+	return &direction
 }

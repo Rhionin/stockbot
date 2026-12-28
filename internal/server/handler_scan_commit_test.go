@@ -1084,7 +1084,7 @@ func TestScanCommitStockOutNoItemLink(t *testing.T) {
 
 	tests := []handlerTestCase{
 		{
-			name:  "stock-out of an unlinked barcode offers ranked links and writes nothing",
+			name:  "stock-out of an unlinked barcode asks for a name, offers no links and writes nothing",
 			setup: seed,
 			httpExchange: httpExchange{
 				method:         "POST",
@@ -1093,16 +1093,10 @@ func TestScanCommitStockOutNoItemLink(t *testing.T) {
 				assertions: []assertion{
 					{path: "$.code", value: "no_item"},
 					{path: "$.error", value: "Which item is this?"},
-					{path: "$.suggestions[0].name", value: "Sliced Pears"},
-					{path: "$.suggestions[0].productId", value: "prod-pears"},
-					{path: "$.suggestions[0].itemId", value: "item-pears"},
-					{path: "$.suggestions[0].onHand", value: float64(3)},
-					{path: "$.suggestions[1].name", value: "Unrelated Crackers"},
-					{path: "$.suggestions[2].name", value: "Pear Slices"},
-					{path: "$.suggestions[3]", absent: true},
+					{path: "$.suggestions", absent: true},
 					{path: "$.members", absent: true},
 				},
-				bodyExcludes: []string{"Not in your pantry", "No close match found.", "Nothing on hand to take out.", "Choose which item this is first.", "Canned Tuna", "Black Beans", "Empty Pear", "Shelved Pear", "no item found"},
+				bodyExcludes: []string{"Not in your pantry", "No close match found.", "Nothing on hand to take out.", "Choose which item this is first.", "Sliced Pears", "Pear Slices", "Unrelated Crackers", "no item found"},
 			},
 			afterRequest: exchanges(
 				httpExchange{
@@ -1126,153 +1120,6 @@ func TestScanCommitStockOutNoItemLink(t *testing.T) {
 					},
 				},
 			),
-		},
-		{
-			name:  "linking a suggestion decrements that item and keeps both barcodes",
-			setup: seed,
-			httpExchange: httpExchange{
-				method:         "POST",
-				path:           "/api/scans/scan-pears/commit",
-				body:           `{"linkProductId":"prod-pears"}`,
-				expectedStatus: http.StatusOK,
-				assertions: []assertion{
-					{path: "$.status", value: "committed"},
-					{path: "$.productId", value: "prod-pears"},
-					{path: "$.barcode", value: "011110828385"},
-					{path: "$.onHand", value: float64(2)},
-					{path: "$.removedCount", value: float64(1)},
-					{path: "$.requestedCount", value: float64(1)},
-				},
-			},
-			afterRequest: exchanges(
-				httpExchange{
-					method:         "GET",
-					path:           "/api/inventory/item-pears/instances",
-					expectedStatus: http.StatusOK,
-					assertions: []assertion{
-						{path: "$[0].id", value: "item-pears-1"},
-						{path: "$[1].id", value: "item-pears-2"},
-						{path: "$[2]", absent: true},
-					},
-				},
-				httpExchange{
-					method:         "GET",
-					path:           "/api/products/prod-pears",
-					expectedStatus: http.StatusOK,
-					assertions: []assertion{
-						{path: "$.barcodes[0]", value: "011110828385"},
-						{path: "$.barcodes[1]", value: "828385"},
-					},
-				},
-				httpExchange{
-					method:         "GET",
-					path:           "/api/products/prod-off",
-					expectedStatus: http.StatusOK,
-					assertions: []assertion{
-						{path: "$.barcodes[0]", value: "011110828385"},
-						{path: "$.barcodes[1]", absent: true},
-					},
-				},
-				httpExchange{
-					method:         "GET",
-					path:           "/api/inventory/item-slices/instances",
-					expectedStatus: http.StatusOK,
-					bodyContains:   []string{"item-slices-0", "item-slices-1"},
-					assertions: []assertion{
-						{path: "$[2]", absent: true},
-					},
-				},
-			),
-		},
-		{
-			name:  "linking a product the household does not stock leaves the scan pending",
-			setup: seed,
-			httpExchange: httpExchange{
-				method:         "POST",
-				path:           "/api/scans/scan-pears/commit",
-				body:           `{"linkProductId":"prod-off"}`,
-				expectedStatus: http.StatusConflict,
-				assertions: []assertion{
-					{path: "$.error", value: "That item isn't available anymore. Pick another."},
-					{path: "$.code", value: "link_target_gone"},
-					{path: "$.suggestions", absent: true},
-					{path: "$.members", absent: true},
-				},
-				bodyExcludes: []string{"That product is not in your pantry"},
-			},
-			afterRequest: exchanges(httpExchange{
-				method:         "GET",
-				path:           "/api/scans",
-				query:          map[string]string{"userId": "user-1", "status": "pending"},
-				expectedStatus: http.StatusOK,
-				assertions: []assertion{
-					{path: "$[0].id", value: "scan-pears"},
-					{path: "$[0].status", value: "pending"},
-					{path: "$[0].productId", value: "prod-off"},
-					{path: "$[1]", absent: true},
-				},
-			}),
-		},
-		{
-			name: "linking a shelved product leaves the scan pending",
-			setup: func(env testEnv) {
-				seed(env)
-				if _, err := env.DB.ExecContext(context.Background(),
-					`INSERT INTO items (id, user_id, product_id, shelved) VALUES ('item-wiped', 'user-1', 'prod-off', 1)`); err != nil {
-					env.T.Fatalf("shelve item: %v", err)
-				}
-			},
-			httpExchange: httpExchange{
-				method:         "POST",
-				path:           "/api/scans/scan-pears/commit",
-				body:           `{"linkProductId":"prod-off"}`,
-				expectedStatus: http.StatusConflict,
-				assertions: []assertion{
-					{path: "$.error", value: "That item isn't available anymore. Pick another."},
-					{path: "$.code", value: "link_target_gone"},
-					{path: "$.suggestions", absent: true},
-				},
-				bodyExcludes: []string{"That product is not in your pantry"},
-			},
-			afterRequest: exchanges(httpExchange{
-				method:         "GET",
-				path:           "/api/scans",
-				query:          map[string]string{"userId": "user-1", "status": "pending"},
-				expectedStatus: http.StatusOK,
-				assertions: []assertion{
-					{path: "$[0].id", value: "scan-pears"},
-					{path: "$[0].status", value: "pending"},
-					{path: "$[1]", absent: true},
-				},
-			}),
-		},
-		{
-			name:  "linking an unknown product leaves the scan pending",
-			setup: seed,
-			httpExchange: httpExchange{
-				method:         "POST",
-				path:           "/api/scans/scan-pears/commit",
-				body:           `{"linkProductId":"prod-missing"}`,
-				expectedStatus: http.StatusConflict,
-				assertions: []assertion{
-					{path: "$.error", value: "That item isn't available anymore. Pick another."},
-					{path: "$.code", value: "link_target_gone"},
-					{path: "$.suggestions", absent: true},
-				},
-				bodyExcludes: []string{"That product is not in your pantry"},
-			},
-			afterRequest: exchanges(httpExchange{
-				method:         "GET",
-				path:           "/api/scans",
-				query:          map[string]string{"userId": "user-1", "status": "pending"},
-				expectedStatus: http.StatusOK,
-				assertions: []assertion{
-					{path: "$[0].id", value: "scan-pears"},
-					{path: "$[0].status", value: "pending"},
-					{path: "$[0].productId", value: "prod-off"},
-					{path: "$[1]", absent: true},
-				},
-			}),
 		},
 	}
 
@@ -1352,81 +1199,6 @@ func TestScanOutOfEmptyShelf(t *testing.T) {
 						{path: "$.moves[1].direction", value: "in"},
 						{path: "$.moves[1].quantity", value: float64(1)},
 						{path: "$.moves[2]", absent: true},
-					},
-				},
-			),
-		},
-		{
-			name: "linking a barcode onto an empty shelf keeps the link",
-			setup: func(env testEnv) {
-				finishOpening(env)
-				seedShelfItem(env, "prod-empty", "Empty Oats", "item-empty")
-				seedShelfItem(env, "prod-other", "Other Oats", "item-other")
-				seedScanAt(env, "scan-link", "prod-other", scan.StockOut, 1, time.Date(2026, 6, 4, 12, 0, 0, 0, time.UTC))
-			},
-			httpExchange: httpExchange{
-				method:         "POST",
-				path:           "/api/scans/scan-link/commit",
-				body:           `{"linkProductId":"prod-empty"}`,
-				expectedStatus: http.StatusConflict,
-				assertions: []assertion{
-					{path: "$.error", value: "Nothing on hand to take out."},
-					{path: "$.code", value: "none_on_hand"},
-					{path: "$.itemId", value: "item-empty"},
-					{path: "$.onHand", value: float64(0)},
-					{path: "$.members", absent: true},
-					{path: "$.suggestions", absent: true},
-				},
-				bodyExcludes: []string{"link_target_gone", "That item isn't available anymore. Pick another."},
-			},
-			afterRequest: exchanges(
-				httpExchange{
-					method:         "POST",
-					path:           "/api/scans/scan-link/commit",
-					expectedStatus: http.StatusConflict,
-					assertions: []assertion{
-						{path: "$.error", value: "Nothing on hand to take out."},
-						{path: "$.code", value: "none_on_hand"},
-					},
-				},
-				httpExchange{
-					method:         "GET",
-					path:           "/api/scans",
-					query:          map[string]string{"userId": "user-1", "status": "pending"},
-					expectedStatus: http.StatusOK,
-					assertions: []assertion{
-						{path: "$[0].id", value: "scan-link"},
-						{path: "$[0].status", value: "pending"},
-						{path: "$[0].productId", value: "prod-empty"},
-						{path: "$[0].onHand", absent: true},
-					},
-				},
-				httpExchange{
-					method:         "GET",
-					path:           "/api/products/prod-empty",
-					expectedStatus: http.StatusOK,
-					assertions: []assertion{
-						{path: "$.barcodes[0]", value: "scan-link"},
-						{path: "$.barcodes[1]", absent: true},
-					},
-				},
-				httpExchange{
-					method:         "GET",
-					path:           "/api/items/item-empty/history",
-					expectedStatus: http.StatusOK,
-					assertions: []assertion{
-						{path: "$.onHand", value: float64(0)},
-						{path: "$.moves", value: []any{}},
-					},
-				},
-				httpExchange{
-					method:         "GET",
-					path:           "/api/inventory",
-					expectedStatus: http.StatusOK,
-					assertions: []assertion{
-						{path: "$[0].instanceCount", value: float64(0)},
-						{path: "$[1].instanceCount", value: float64(0)},
-						{path: "$[2]", absent: true},
 					},
 				},
 			),
@@ -1550,43 +1322,6 @@ func TestScanCommitRemovedInstance(t *testing.T) {
 			afterRequest: func(env testEnv) {
 				assertPantryUnchanged(env, snaps["home"], "item-home", "scan-home")
 				assertPantryUnchanged(env, snaps["foreign"], "item-other-home", "scan-home")
-			},
-		},
-		{
-			name: "linking while the named instance is gone does not keep the link",
-			setup: func(env testEnv) {
-				seedRemovedInstanceScan(env, now, expiresAt, "link")
-				if _, err := env.DB.ExecContext(context.Background(),
-					`INSERT INTO item_instances (id, item_id, stock_in_at) VALUES ('inst-link-left', 'item-link', ?)`,
-					now.Add(-time.Hour)); err != nil {
-					env.T.Fatalf("create remaining instance: %v", err)
-				}
-				if err := env.ProductStore.CreateProduct(context.Background(), product.Product{
-					ID: "prod-link-src", Name: "Scanned", Category: "Test", UnitOfMeasure: "unit",
-				}); err != nil {
-					env.T.Fatalf("CreateProduct: %v", err)
-				}
-				if _, err := env.DB.ExecContext(context.Background(),
-					`UPDATE scan_entries SET product_id = 'prod-link-src', barcode = '999000111222' WHERE id = 'scan-link'`); err != nil {
-					env.T.Fatalf("point scan at the other product: %v", err)
-				}
-				snaps["link"] = pantrySnapshot(env, "item-link", "scan-link") + barcodeSnapshot(env, "999000111222")
-			},
-			httpExchange: httpExchange{
-				method:         "POST",
-				path:           "/api/scans/scan-link/commit",
-				body:           `{"instanceId":"inst-link","linkProductId":"prod-link"}`,
-				expectedStatus: http.StatusConflict,
-				assertions: []assertion{
-					{path: "$.error", value: "That one was already taken out. Pick another."},
-					{path: "$.code", value: "instance_gone"},
-				},
-			},
-			afterRequest: func(env testEnv) {
-				got := pantrySnapshot(env, "item-link", "scan-link") + barcodeSnapshot(env, "999000111222")
-				if got != snaps["link"] {
-					env.T.Fatalf("rows changed\nbefore:\n%s\nafter:\n%s", snaps["link"], got)
-				}
 			},
 		},
 	})

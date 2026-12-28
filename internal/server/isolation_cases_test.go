@@ -97,11 +97,6 @@ var isolationCases = map[string]isolationCase{
 		reason: "another household's userId or move id is the same 404 as a missing move, and the body names nothing",
 		check:  checkPreviewHidesForeignMove,
 	},
-	"GET /api/scans/{id}/link-suggestions": {
-		kind:   kindForeignID,
-		reason: "another household's scan id is the same 404 as a missing scan, and the body names nothing",
-		check:  checkLinkSuggestionsHideForeignScan,
-	},
 	"GET /api/scans/mode": {
 		kind:   kindListLeak,
 		reason: "scanner mode is one slot per household and device, so another household's direction is not this response",
@@ -542,19 +537,6 @@ func checkSendResultsHidesForeignRows(t *testing.T, fx *twoHouseholds) {
 	if len(body.Results) != 0 {
 		t.Fatalf("results %#v", body.Results)
 	}
-}
-
-func checkLinkSuggestionsHideForeignScan(t *testing.T, fx *twoHouseholds) {
-	t.Helper()
-	req := httptest.NewRequest(http.MethodGet, "/api/scans/"+fx.Birch.ProductID+"/link-suggestions", nil)
-	fx.principalFor(fx.Alder).Apply(req)
-	rec := httptest.NewRecorder()
-	fx.Handler.ServeHTTP(rec, req)
-	if rec.Code != http.StatusNotFound {
-		t.Fatalf("status %d body %s", rec.Code, rec.Body.String())
-	}
-	assertNoLeak(t, rec.Body.Bytes(), fx.Birch)
-	assertNoLeak(t, rec.Body.Bytes(), fx.Alder)
 }
 
 // quarantine is every household route that cannot be asserted until

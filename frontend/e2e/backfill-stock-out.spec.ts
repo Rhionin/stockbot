@@ -16,7 +16,7 @@ const saveReview = async (page: Page, name: string) => {
 
 const barcode = '2940000002941'
 const sentence = 'Nothing on hand to take out.'
-const added = 'Added and taken out.'
+const added = 'Added Sour cream and marked 1 used.'
 const historyLabel = 'Added when taking out'
 
 const backfillCommit = {
@@ -82,13 +82,13 @@ const shoot = async (page: Page, testInfo: TestInfo, slug: string) => {
   }
 }
 
-test('unknown barcode, stock-out, add as a new item, backfill, toast, undo', async ({ page, request }, testInfo) => {
+test('unknown barcode at 390 px: name it, one tap marks it used, toast, undo', async ({ page, request }, testInfo) => {
   test.setTimeout(180_000)
   await page.setViewportSize({ width: 390, height: 844 })
   const seen: { product?: { name?: string }; override?: { barcode?: string; productId?: string }; patch?: { productId?: string; status?: string }; backfill?: unknown; undo?: string } = {}
 
-  // The current server flags a barcode lookup that has no name. The backfill
-  // contract shows that scan on the pending "Which item is this?" card instead.
+  // The current server flags a barcode lookup that has no name. The name-it row
+  // handles flagged and unknown pending scans the same way.
   await page.route((url) => url.pathname === '/api/scans' && url.searchParams.get('status') === 'flagged', async (route) => {
     const response = await route.fetch()
     const rows = await response.json() as { barcode: string }[]
@@ -255,35 +255,26 @@ test('unknown barcode, stock-out, add as a new item, backfill, toast, undo', asy
   await resetToStockIn(page)
   await setScannerMode(page, 'stock_out')
   const card = await scanBarcode(page, barcode)
-  await card.getByRole('button', { name: 'Confirm', exact: true }).click()
-
-  await expect(card.getByRole('region', { name: 'New item' })).toBeVisible()
-  await expect(card.getByRole('button', { name: 'Add as a new item' })).toBeDisabled()
-  await expect(card.getByRole('button', { name: 'Add it and take it out' })).toHaveCount(0)
+  await expect(card.getByRole('region', { name: 'What is it?' })).toBeVisible()
+  await expect(card.getByRole('button', { name: 'Confirm', exact: true })).toHaveCount(0)
+  await expect(card.getByRole('button', { name: "It's an item I already have" })).toHaveCount(0)
+  await expect(card.getByLabel('Search products')).toHaveCount(0)
+  await expect(card.getByRole('button', { name: 'Save and mark 1 used' })).toBeDisabled()
   await expect(card.getByRole('textbox', { name: 'Product name' })).toHaveValue('')
+  await expect(card.getByRole('textbox', { name: 'Product name' })).toHaveAttribute('placeholder', 'Type a name, like avocado oil')
   await shoot(page, testInfo, 'define')
 
   await card.getByRole('textbox', { name: 'Product name' }).fill('Sour cream')
-  await card.getByRole('button', { name: 'Add as a new item' }).click()
-  await expect(page.locator("[data-ui~='restock-toast']").filter({ hasText: sentence })).toHaveCount(0)
-  await expect(card.getByRole('button', { name: 'Add it and take it out' })).toBeVisible()
-  await expect(card.getByText('The app shows none on hand. If you had one anyway, this adds it and takes it out in one step.')).toBeVisible()
-  await expect(card.getByRole('button', { name: 'Increase unit count' })).toBeEnabled()
-  await expect(card.getByText(sentence)).toBeVisible()
-  await expect(card.getByRole('region', { name: 'New item' })).toHaveCount(0)
-  await expect(card.getByText('Sour cream')).toBeVisible()
-  expect(seen.product).toMatchObject({ name: 'Sour cream' })
-  expect(seen.override).toEqual({ barcode, productId: 'prod-sour' })
-  expect(seen.patch).toEqual({ productId: 'prod-sour', status: 'pending' })
-  await shoot(page, testInfo, 'offer')
-
   await page.clock.install()
-  await card.getByRole('button', { name: 'Add it and take it out' }).click()
+  await card.getByRole('button', { name: 'Save and mark 1 used' }).click()
   await page.clock.runFor(400)
   const toast = page.locator("[data-ui~='restock-toast']").filter({ hasText: added })
   await expect(toast).toBeVisible()
   await expect(toast.getByRole('button', { name: 'Undo' })).toBeVisible()
   await expect(page.locator("[data-ui~='restock-toast']").filter({ hasText: sentence })).toHaveCount(0)
+  expect(seen.product).toMatchObject({ name: 'Sour cream', barcode })
+  expect(seen.override).toEqual({ barcode, productId: 'prod-sour' })
+  expect(seen.patch).toEqual({ productId: 'prod-sour', status: 'pending' })
   expect(seen.backfill).toEqual({ backfill: true })
   await shoot(page, testInfo, 'toast')
 
