@@ -640,7 +640,6 @@ export interface HouseholdSettings {
 /** Go: api.CommitScanRequest */
 export interface CommitScanRequest {
   instanceId?: string;
-  linkProductId?: string;
   backfill?: boolean;
 }
 
@@ -1365,19 +1364,6 @@ export interface OperatorHouseholdView {
   scannersOffline: number;
   scansThisWeek: number;
   lastActivityAt?: string;
-}
-
-/** Go: scan.LinkSuggestion */
-export interface LinkSuggestion {
-  itemId: string;
-  productId: string;
-  name: string;
-  onHand: number;
-}
-
-/** Go: api.LinkSuggestionsResponse */
-export interface LinkSuggestionsResponse {
-  suggestions: LinkSuggestion[];
 }
 
 /** Every field of a history view. HistoryView in types.ts narrows kind, productId and shelved. Go: history.View */

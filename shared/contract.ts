@@ -43,8 +43,8 @@ export type { ScanListEntry };
 import type { CommitScanRequest, HouseholdSettings, RestockMode } from './generated/api';
 export type { CommitScanRequest, HouseholdSettings, RestockMode };
 import type { ExportBarcodeOverrideV1, ExportCategoryV1, ExportDocumentV1, ExportGroupV1, ExportItemInstanceV1, ExportItemV1, ExportJob, ExportJobCreated, ExportProductV1, ExportScanEntryV1, ExportSettingsV1, ExportShoppingListItemV1, ExportStockMoveV1 } from './generated/api';
-import type { LinkSuggestion, LinkSuggestionsResponse, OperatorHouseholdView } from './generated/api';
-export type { LinkSuggestion, LinkSuggestionsResponse, OperatorHouseholdView };
+import type { OperatorHouseholdView } from './generated/api';
+export type { OperatorHouseholdView };
 export type { ExportBarcodeOverrideV1, ExportCategoryV1, ExportDocumentV1, ExportGroupV1, ExportItemInstanceV1, ExportItemV1, ExportJob, ExportJobCreated, ExportProductV1, ExportScanEntryV1, ExportSettingsV1, ExportShoppingListItemV1, ExportStockMoveV1 };
 export const BATCH_COMMIT_PATH = '/api/scans/batch-commit';
 export const SCANNER_CONFIG_PATH = '/api/scanner/config';
@@ -75,7 +75,16 @@ export function inventoryListPath(query?: string, userId?: string): string {
 // Commit outcomes for the web queue and the phone. Appended after the shared
 // routes so both apps import this module and neither keeps a second copy.
 
-export const NO_CLOSE_MATCH = 'No close match found.';
+export const UNKNOWN_SCAN_HEADING = 'What is it?';
+export const UNKNOWN_NAME_HINT = 'Type a name, like avocado oil';
+
+const unitsPhrase = (units: number): string => (units > 1 ? ` ${units}` : ' 1');
+
+export const saveAndMarkUsedLabel = (units: number): string => `Save and mark${unitsPhrase(units)} used`;
+export const saveAndAddLabel = (units: number): string => `Save and add${unitsPhrase(units)}`;
+export const addedAndMarkedUsed = (name: string, units: number): string =>
+  `Added ${name} and marked ${units > 1 ? units : 1} used.`;
+export const addedNamed = (name: string): string => `Added ${name}.`;
 
 export const BATCH_FAILURE_FALLBACK = 'Some scans could not be confirmed.';
 
@@ -172,11 +181,10 @@ export const CODE_PRODUCT_UNRESOLVED = 'product_unresolved';
 export const CODE_LINK_TARGET_GONE = 'link_target_gone';
 
 export interface CommitConflictBehavior {
-  linkOffer: boolean;
+  /** The scan needs a name: show the What is it? row. */
+  needsName: boolean;
   refreshInstances: boolean;
-  refreshSuggestions: boolean;
   showMessage: boolean;
-  hideEmptyMatch: boolean;
 }
 
 // Branch on the server's code, whatever the HTTP status was. An absent or
@@ -184,15 +192,13 @@ export interface CommitConflictBehavior {
 export function commitConflictBehavior(code: string | undefined): CommitConflictBehavior {
   switch (code) {
     case 'instance_gone':
-      return { linkOffer: false, refreshInstances: true, refreshSuggestions: false, showMessage: true, hideEmptyMatch: false };
+      return { needsName: false, refreshInstances: true, showMessage: true };
     case 'no_item':
-      return { linkOffer: true, refreshInstances: false, refreshSuggestions: false, showMessage: false, hideEmptyMatch: false };
+      return { needsName: true, refreshInstances: false, showMessage: false };
     case CODE_PRODUCT_UNRESOLVED:
-      return { linkOffer: true, refreshInstances: false, refreshSuggestions: false, showMessage: true, hideEmptyMatch: true };
-    case CODE_LINK_TARGET_GONE:
-      return { linkOffer: false, refreshInstances: false, refreshSuggestions: true, showMessage: true, hideEmptyMatch: false };
+      return { needsName: true, refreshInstances: false, showMessage: true };
     default:
-      return { linkOffer: false, refreshInstances: false, refreshSuggestions: false, showMessage: true, hideEmptyMatch: false };
+      return { needsName: false, refreshInstances: false, showMessage: true };
   }
 }
 
@@ -297,7 +303,6 @@ export const BACKFILL_SOURCE = 'backfill';
 
 export const NOTHING_ON_HAND_TO_TAKE_OUT = 'Nothing on hand to take out.';
 export const ADD_IT_AND_TAKE_IT_OUT = 'Add it and take it out';
-export const ADD_AS_A_NEW_ITEM = 'Add as a new item';
 export const ADDED_AND_TAKEN_OUT = 'Added and taken out.';
 export const ADDED_WHEN_TAKING_OUT = 'Added when taking out';
 
@@ -413,10 +418,6 @@ export function pairUndoCopy(itemName: string, reshelvesOnUndo: boolean | undefi
     confirm: PAIR_UNDO_CONFIRM,
     cancel: PAIR_UNDO_CANCEL,
   };
-}
-
-export function linkSuggestionsPath(id: string): string {
-  return `${SCANS_PATH}/${id}/link-suggestions`;
 }
 
 // A backfill stock-in, and the stock-out recorded with it, cannot change count.

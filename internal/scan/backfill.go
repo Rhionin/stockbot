@@ -106,7 +106,7 @@ func (r *Queue) CommitBackfillTx(ctx context.Context, scope tenant.Scope, tx *sq
 	if err != nil {
 		return BackfillResult{}, err
 	}
-	if err := claimPendingScan(ctx, scope, tx, scanEntry.ID, r.now(), ""); err != nil {
+	if err := claimPendingScan(ctx, scope, tx, scanEntry.ID, r.now()); err != nil {
 		return BackfillResult{}, err
 	}
 	if err := recordStockOutCounts(ctx, scope, tx, scanEntry.ID, units, scanEntry.UnitCount); err != nil {

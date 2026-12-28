@@ -926,8 +926,6 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
                   onStorageFailure={(code, message) => noteStorageFailure(entry.id, code, message)}
                   onStocked={(productId) => releasePins(new Set([productId]))}
                   onChanged={() => void loadQueue()}
-                  userId={userId}
-                  householdId={auth?.activeHouseholdId ?? ''}
                 />
                 );
               })}
