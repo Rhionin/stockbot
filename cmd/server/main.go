@@ -202,7 +202,7 @@ func start(stop <-chan struct{}) error {
 		}
 	}
 
-	directory.SetDirectScannerAttached(listenerOK)
+	wireDirectScanner(directory, listener, listenerOK)
 
 	// One mode for the HTTP switch and the headless listener. It publishes
 	// scanner_mode, including the idle return to scan-out, and keeps the
@@ -355,6 +355,16 @@ func (disabledExternalLookup) Lookup(context.Context, string) product.FanOutResu
 
 func (disabledExternalLookup) LookupIn(context.Context, product.ExternalSource, string) (*product.ProductSummary, error) {
 	return nil, product.ErrProductNotFound
+}
+
+// wireDirectScanner makes the direct device show up only while this server's
+// own listener is actually connected to a scanner.
+func wireDirectScanner(directory *auth.Service, listener *scanlistener.ScanListener, ok bool) {
+	if !ok || listener == nil {
+		directory.SetDirectScanner(nil)
+		return
+	}
+	directory.SetDirectScanner(func() bool { return listener.Status().Connected })
 }
 
 // loadScanListenerConfig is deprecated; use loadScanListenerConfigWithSource.
