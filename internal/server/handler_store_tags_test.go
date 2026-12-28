@@ -18,6 +18,14 @@ func seedTagFixtures(env testEnv) {
 	insertMember(env, "tag-group", "tag-prod")
 }
 
+func expectRowCount(env testEnv, query string, want int) {
+	env.T.Helper()
+	var got int
+	if err := env.DB.QueryRow(query).Scan(&got); err != nil || got != want {
+		env.T.Fatalf("%s: got %d (err %v), want %d", query, got, err, want)
+	}
+}
+
 func ids(list ...string) string {
 	b, _ := json.Marshal(map[string][]string{"storeIds": list})
 	return string(b)
@@ -87,26 +95,40 @@ func TestStoreTagHandlers(t *testing.T) {
 				body:           ids("tag-store-a", "tag-store-b"),
 				expectedStatus: http.StatusOK,
 			},
-			afterRequest: exchanges(
-				httpExchange{
+			afterRequest: func(env testEnv) {
+				handler := handlerFromEnv(env)
+				executeExchange(env.T, handler, httpExchange{
 					method: http.MethodPut, url: "/api/groups/tag-group/stores",
 					body:           ids("tag-store-a", "tag-store-c"),
 					expectedStatus: http.StatusOK,
-				},
-				httpExchange{
+				})
+				executeExchange(env.T, handler, httpExchange{
 					method: http.MethodDelete, url: "/api/stores/tag-store-a",
 					expectedStatus: http.StatusNoContent,
-				},
-				httpExchange{
-					method: http.MethodGet, url: "/api/products/tag-prod/stores",
-					expectedStatus: http.StatusOK,
-					assertions: []assertion{
-						{path: "$.storeIds", value: []any{"tag-store-b"}},
-						{path: "$.groupStoreIds", value: []any{"tag-store-c"}},
-						{path: "$.effectiveStoreIds", value: []any{"tag-store-b", "tag-store-c"}},
-					},
-				},
-			),
+				})
+				// Rows for a removed store are hidden by the read joins, so check the tables directly.
+				expectRowCount(env, `SELECT COUNT(*) FROM product_stores WHERE store_id = 'tag-store-a'`, 0)
+				expectRowCount(env, `SELECT COUNT(*) FROM group_stores WHERE store_id = 'tag-store-a'`, 0)
+				expectRowCount(env, `SELECT COUNT(*) FROM product_stores WHERE store_id = 'tag-store-b'`, 1)
+				expectRowCount(env, `SELECT COUNT(*) FROM group_stores WHERE store_id = 'tag-store-c'`, 1)
+			},
+		},
+		{
+			name:  "deleting a group deletes its store tags",
+			setup: seed,
+			httpExchange: httpExchange{
+				method: http.MethodPut, url: "/api/groups/tag-group/stores",
+				body:           ids("tag-store-a"),
+				expectedStatus: http.StatusOK,
+			},
+			afterRequest: func(env testEnv) {
+				expectRowCount(env, `SELECT COUNT(*) FROM group_stores WHERE group_id = 'tag-group'`, 1)
+				executeExchange(env.T, handlerFromEnv(env), httpExchange{
+					method: http.MethodDelete, url: "/api/groups/tag-group",
+					expectedStatus: http.StatusNoContent,
+				})
+				expectRowCount(env, `SELECT COUNT(*) FROM group_stores WHERE group_id = 'tag-group'`, 0)
+			},
 		},
 		{
 			name:  "unknown store id is refused and nothing is written",
