@@ -195,12 +195,14 @@ type ShoppingListEntryResponse struct {
 	PlanBasis         *ShoppingListPlanBasis     `json:"planBasis,omitempty"`
 	Sent              int                        `json:"sent"`
 	StoreID           *string                    `json:"storeId"`
-	CanSendToCart     bool                       `json:"canSendToCart"`
-	Touched           bool                       `json:"touched,omitempty"`
-	Edited            *ListEditResponse          `json:"edited,omitempty"`
-	LastChange        *ListLineChangeResponse    `json:"lastChange,omitempty"`
-	LineKey           string                     `json:"lineKey,omitempty"`
-	NeedsAttention    *NeedsAttentionResponse    `json:"needsAttention,omitempty"`
+	// StoreIDs are the stores that carry the line; absent when untagged.
+	StoreIDs       []string                `json:"storeIds,omitempty"`
+	CanSendToCart  bool                    `json:"canSendToCart"`
+	Touched        bool                    `json:"touched,omitempty"`
+	Edited         *ListEditResponse       `json:"edited,omitempty"`
+	LastChange     *ListLineChangeResponse `json:"lastChange,omitempty"`
+	LineKey        string                  `json:"lineKey,omitempty"`
+	NeedsAttention *NeedsAttentionResponse `json:"needsAttention,omitempty"`
 	// LineDisplayName is the row label used when building offList; not emitted on items[].
 	LineDisplayName string `json:"-"`
 }

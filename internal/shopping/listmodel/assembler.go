@@ -369,6 +369,7 @@ func presentReplan(ctx context.Context, scope tenant.Scope, providerID string, p
 		}
 		base[i].Sent = sent
 		base[i].StoreID = EffectiveStoreID(lineCtx, row, products[row.ItemID])
+		base[i].StoreIDs = lineCtx.EffectiveStoreIDs(products[row.ItemID])
 		base[i].CanSendToCart = LineCanSendToCart(lineCtx, row, products[row.ItemID], providerID, nil, gate)
 		if edit, ok := touched[base[i].ID]; ok {
 			base[i].Touched = true
