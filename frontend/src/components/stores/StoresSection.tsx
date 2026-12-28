@@ -1,0 +1,133 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Alert, Button, Group, Stack, Text, TextInput, Title } from '@stockbot/ui/primitives';
+import { inlineFailure } from '@stockbot/shared/contract';
+import type { HouseholdStore } from '@stockbot/shared/types';
+import {
+  createStore,
+  deleteStore,
+  listStores,
+  orderStores,
+  renameStore,
+  storeRemovalPreview,
+  type StoreRemovalPreview,
+} from '../../api/client';
+
+function removalSummary(p: StoreRemovalPreview): string {
+  const parts: string[] = [];
+  if (p.openLines > 0) parts.push(`${p.openLines} open list ${p.openLines === 1 ? 'line' : 'lines'} will move to your next store`);
+  if (p.checkedItems > 0) parts.push(`${p.checkedItems} ${p.checkedItems === 1 ? 'item' : 'items'} checked here will be forgotten`);
+  if (p.isDefault) parts.push('it is your default store');
+  return parts.length === 0 ? 'Nothing on your list depends on it.' : `${parts.join('; ')}.`;
+}
+
+/** Household settings: add, rename, reorder and remove stores. */
+export function StoresSection() {
+  const [stores, setStores] = useState<HouseholdStore[] | null>(null);
+  const [error, setError] = useState('');
+  const [newName, setNewName] = useState('');
+  const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
+  const [removing, setRemoving] = useState<{ store: HouseholdStore; preview: StoreRemovalPreview } | null>(null);
+
+  const reload = useCallback(() => listStores().then((r) => setStores(r.stores)), []);
+  useEffect(() => {
+    void reload().catch((e: unknown) => setError(inlineFailure(e, 'Unable to load stores.') ?? ''));
+  }, [reload]);
+
+  const run = async (action: () => Promise<unknown>, fallback: string) => {
+    setError('');
+    try {
+      await action();
+      await reload();
+    } catch (e) {
+      setError(inlineFailure(e, fallback) ?? '');
+    }
+  };
+
+  const add = () => {
+    const name = newName.trim();
+    if (name === '') return;
+    void run(async () => { await createStore(name); setNewName(''); }, 'Unable to add that store.');
+  };
+
+  const move = (index: number, by: -1 | 1) => {
+    if (stores === null) return;
+    const ids = stores.map((s) => s.id);
+    const [moved] = ids.splice(index, 1);
+    if (moved === undefined) return;
+    ids.splice(index + by, 0, moved);
+    void run(() => orderStores(ids), 'Unable to reorder stores.');
+  };
+
+  const saveRename = () => {
+    if (editing === null) return;
+    const { id, name } = editing;
+    void run(async () => { await renameStore(id, name); setEditing(null); }, 'Unable to rename that store.');
+  };
+
+  const askRemove = (store: HouseholdStore) => {
+    setError('');
+    void storeRemovalPreview(store.id).then(
+      (preview) => setRemoving({ store, preview }),
+      (e: unknown) => setError(inlineFailure(e, 'Unable to check that store.') ?? ''),
+    );
+  };
+
+  const confirmRemove = () => {
+    if (removing === null) return;
+    const { id } = removing.store;
+    void run(async () => { await deleteStore(id); setRemoving(null); }, 'Unable to remove that store.');
+  };
+
+  return (
+    <section aria-labelledby="stores-heading">
+      <Title id="stores-heading" order={3}>Stores</Title>
+      <Text size="sm">Where you shop. Tag products and groups with the stores that carry them.</Text>
+      {error !== '' && <Alert color="red" variant="light" role="alert">{error}</Alert>}
+      <Stack gap="xs">
+        {stores?.map((store, index) => (
+          <Group key={store.id} justify="space-between" role="group" aria-label={store.name}>
+            {editing?.id === store.id ? (
+              <>
+                <TextInput
+                  label={`Name for ${store.name}`}
+                  value={editing.name}
+                  onChangeText={(name) => setEditing({ id: store.id, name })}
+                />
+                <Button size="xs" onPress={saveRename} disabled={editing.name.trim() === ''}>Save name</Button>
+                <Button size="xs" variant="subtle" onPress={() => setEditing(null)}>Cancel</Button>
+              </>
+            ) : (
+              <>
+                <Text>{store.name}{store.linkedProvider ? ' (linked to your online cart)' : ''}</Text>
+                <Group gap={6}>
+                  <Button size="xs" variant="default" disabled={index === 0} aria-label={`Move ${store.name} up`} onPress={() => move(index, -1)}>Up</Button>
+                  <Button size="xs" variant="default" disabled={index === stores.length - 1} aria-label={`Move ${store.name} down`} onPress={() => move(index, 1)}>Down</Button>
+                  <Button size="xs" variant="default" aria-label={`Rename ${store.name}`} onPress={() => setEditing({ id: store.id, name: store.name })}>Rename</Button>
+                  {!store.linkedProvider && (
+                    <Button size="xs" variant="subtle" aria-label={`Remove ${store.name}`} onPress={() => askRemove(store)}>Remove</Button>
+                  )}
+                </Group>
+              </>
+            )}
+          </Group>
+        ))}
+        {stores?.length === 0 && <Text size="sm">No stores yet.</Text>}
+      </Stack>
+      {removing !== null && (
+        <Alert color="yellow" variant="light" role="alertdialog" aria-label={`Remove ${removing.store.name}`}>
+          <Text>{`Remove ${removing.store.name}? ${removalSummary(removing.preview)} Its where-to-buy tags are deleted.`}</Text>
+          <Group gap={6}>
+            <Button size="xs" onPress={confirmRemove}>Remove store</Button>
+            <Button size="xs" variant="subtle" onPress={() => setRemoving(null)}>Keep it</Button>
+          </Group>
+        </Alert>
+      )}
+      <div>
+        <Group align="flex-end" gap={6}>
+          <TextInput label="Add a store" placeholder="Costco" value={newName} onChangeText={setNewName} />
+          <Button onPress={add} disabled={newName.trim() === ''}>Add store</Button>
+        </Group>
+      </div>
+    </section>
+  );
+}

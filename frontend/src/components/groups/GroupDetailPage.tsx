@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { WhereToBuySheet } from '../stores/WhereToBuySheet';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ProductLink } from '../inventory/ProductLink';
 import { usePaneSequence } from '../inventory/paneContext';
@@ -114,6 +115,7 @@ export const GroupDetailPage = () => {
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const [group, setGroup] = useState<ProductGroup | null>(null);
+  const [whereToBuy, setWhereToBuy] = useState(false);
   const [others, setOthers] = useState<ProductGroup[]>([]);
   const [details, setDetails] = useState<Record<string, Partial<ProductDetail>>>({});
   const [householdMonths, setHouseholdMonths] = useState<number | undefined>();
@@ -476,6 +478,10 @@ export const GroupDetailPage = () => {
             )}
           </div>
           <Button color="dark" style={{ alignSelf: 'flex-start' }} onPress={() => setAdding(true)}>Add a product</Button>
+          <Button variant="default" style={{ alignSelf: 'flex-start' }} onPress={() => setWhereToBuy(true)}>Where to buy…</Button>
+          {whereToBuy && (
+            <WhereToBuySheet opened target={{ kind: 'group', id: group.id, name: group.name }} onClose={() => setWhereToBuy(false)} />
+          )}
           <Modal
             opened={renaming}
             onClose={() => setRenaming(false)}

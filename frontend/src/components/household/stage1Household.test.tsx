@@ -160,6 +160,7 @@ describe('household management', () => {
       const url = String(input);
       calls.push(`${init?.method ?? 'GET'} ${url}`);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       if (url.includes('/members')) return Promise.resolve(json({ members: [] }));
       if (url === '/api/invites' && init?.method === 'POST') {
         invites = [...invites, { id: 'new', email: null, role: 'member', createdBy: 'user-1', expiresAt: '2026-06-01T00:00:00Z', status: 'open' }];
@@ -248,6 +249,7 @@ describe('household management', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       calls.push(`${init?.method ?? 'GET'} ${url}`);
       if (url.includes('/members') && (init?.method === undefined)) {
         return Promise.resolve(json({ members: [
@@ -279,6 +281,7 @@ describe('household management', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       if (url.includes('/members') && init?.method === undefined) {
         return Promise.resolve(json({ members: [{ userId: 'user-2', email: 'bea@example.com', role: 'member' }] }));
       }
@@ -338,6 +341,7 @@ describe('household management', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       if (url.includes('/members') && init?.method === undefined) return Promise.resolve(json({ members }));
       if (url === '/api/invites') return Promise.resolve(json({ invites: [] }));
       if (url === '/api/household/settings') return Promise.resolve(json({ restockMode: 'ask_restock' }));
@@ -380,6 +384,7 @@ describe('household management', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       if (url.includes('/members') && init?.method === undefined) {
         return Promise.resolve(json({ members: [{ userId: 'user-1', email: 'ada@example.com', role: 'owner' }] }));
       }
@@ -412,6 +417,7 @@ describe('household management', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       if (url.includes('/members') && init?.method === undefined) {
         return Promise.resolve(json({ members: [{ userId: 'user-1', email: 'ada@example.com', role: 'member' }] }));
       }
@@ -429,6 +435,7 @@ describe('household management', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       if (url.includes('/members') && init?.method === undefined) {
         return Promise.resolve(json({ members: [{ userId: 'user-1', email: 'ada@example.com', role: 'owner' }] }));
       }
@@ -454,6 +461,7 @@ describe('household management', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       if (url === '/api/operator/households') {
         operatorList();
         return Promise.resolve(json({
@@ -510,6 +518,7 @@ describe('household management', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       if (url.includes('/members') && init?.method === undefined) {
         return Promise.resolve(json({ members: [{ userId: 'user-2', email: 'bea@example.com', role: 'member' }] }));
       }
@@ -532,6 +541,7 @@ describe('household management', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       if (url === '/api/providers') return Promise.resolve(json([]));
       if (url === '/api/group-suggestions') return Promise.resolve(json([]));
       if (url === '/api/build') return Promise.resolve(json({}));
@@ -558,6 +568,7 @@ describe('household management', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       if (url === '/api/auth/session') return Promise.resolve(json(auth));
       if (url === '/api/config') return Promise.resolve(json({ live: 'sse', minClientVersion: { expo: '1.0.0' }, entry: 'public' }));
       if (url === '/api/providers' || url === '/api/group-suggestions') return Promise.resolve(json([]));
@@ -580,6 +591,7 @@ describe('household management', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       if (url === '/api/auth/session') return Promise.resolve(json(auth));
       if (url === '/api/config') return Promise.resolve(json({ live: 'sse', minClientVersion: { expo: '1.0.0' }, entry: 'public' }));
       if (url === '/api/providers' || url === '/api/group-suggestions') return Promise.resolve(json([]));
@@ -618,6 +630,7 @@ describe('household management', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       if (url.includes('/members')) return Promise.resolve(json({ members: [] }));
       if (url === '/api/invites') return Promise.resolve(json({ invites: [] }));
       if (url === '/api/household/settings') return Promise.resolve(json({ restockMode: 'auto' }));
@@ -634,6 +647,7 @@ describe('household management', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       if (url.includes('/members') && init?.method === undefined) {
         return Promise.resolve(json({ members: [{ userId: 'user-2', email: 'bea@example.com', role: 'member' }] }));
       }
@@ -654,6 +668,7 @@ describe('household management', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       if (url.includes('/members') && init?.method === undefined) {
         return Promise.resolve(json({ members: [{ userId: 'user-2', email: 'bea@example.com', role: 'member' }] }));
       }
@@ -679,6 +694,7 @@ describe('household management', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       if (url === '/api/auth/session/household' && init?.method === 'POST') {
         expect(JSON.parse(String(init.body))).toEqual({ householdId: 'hh-2' });
         return Promise.resolve(json(next));
@@ -700,6 +716,7 @@ describe('household management', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       calls.push(`${init?.method ?? 'GET'} ${url}`);
       if (url === '/api/operator/household-invites' && init?.method === 'POST') {
         return Promise.resolve(json({ id: 'op-1', code: 'AUTO-CODE', url: 'https://app.example/invite/AUTO-CODE', email: null, role: 'owner', expiresAt: '2026-06-01T00:00:00Z' }));
@@ -729,6 +746,7 @@ describe('household management', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       if (url === '/api/households' && init?.method === 'POST') {
         return Promise.resolve(json({ id: 'hh-4', name: 'Loft', role: 'owner' }));
       }
@@ -752,6 +770,7 @@ describe('household management', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       if (url === '/api/households' && init?.method === 'POST') {
         expect(JSON.parse(String(init.body))).toEqual({ name: 'Lake', restockMode: 'auto', inviteCode: 'START-9999' });
         return Promise.resolve(json({ id: 'hh-9', name: 'Lake', role: 'owner' }));
@@ -773,6 +792,7 @@ describe('household management', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       if (url === '/api/households' && init?.method === 'POST') {
         return Promise.resolve(json({ error: 'missing', code: 'not_found' }, 404));
       }
@@ -796,6 +816,7 @@ describe('household management', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       if (url === '/api/operator/household-invites' && init?.method === 'POST') {
         return Promise.resolve(json({ id: 'op-2', code: 'OP-CODE', url: 'https://app.example/invite/OP-CODE', email: null, role: 'owner', expiresAt: '2026-06-01T00:00:00Z' }));
       }
@@ -812,6 +833,7 @@ describe('household management', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       if (url === '/api/operator/household-invites' && init?.method === 'POST') {
         return Promise.resolve(json({ error: 'nope', code: 'forbidden_role' }, 403));
       }
@@ -841,6 +863,7 @@ describe('devices, pairing, and live hints', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       if (url === '/api/devices' && init?.method === undefined) return Promise.resolve(json({ devices }));
       if (url === '/api/devices/hub' && init?.method === 'PATCH') {
         devices = devices.map((row) => row.id === 'hub' ? { ...row, label: 'Porch hub' } : row);
@@ -946,6 +969,7 @@ describe('devices, pairing, and live hints', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       if (url === '/api/devices') return Promise.resolve(json({ devices: [] }));
       if (url === '/api/devices/pair' && init?.method === 'POST') {
         return Promise.resolve(json({
@@ -999,6 +1023,7 @@ describe('devices, pairing, and live hints', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       if (url === '/api/auth/session') return Promise.resolve(json(auth));
       if (url.includes('/api/scans') && url.includes('pending')) {
         pendingLoads += 1;
@@ -1029,6 +1054,7 @@ describe('devices, pairing, and live hints', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       if (url.includes('/members') && init?.method === undefined) {
         return Promise.resolve(json({ members: [{ userId: 'user-1', email: 'ada@example.com', role: 'member' }] }));
       }
@@ -1051,6 +1077,7 @@ describe('devices, pairing, and live hints', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       if (url.includes('/members') && init?.method === undefined) {
         return Promise.resolve(json({ members: [{ userId: 'user-1', email: 'ada@example.com', role: 'owner' }] }));
       }
@@ -1102,6 +1129,7 @@ describe('devices, pairing, and live hints', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       if (url === '/api/devices' && init?.method === undefined) return Promise.resolve(json({ devices: [row] }));
       if (url === '/api/devices/scan-1' && init?.method === 'PATCH') {
         const body = JSON.parse(String(init.body));
@@ -1187,6 +1215,7 @@ describe('devices, pairing, and live hints', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       if (url === '/api/devices' && init?.method === undefined) return Promise.resolve(json({ devices: [row] }));
       if (url === '/api/devices/scan-1' && init?.method === 'PATCH') {
         return Promise.resolve(json({ error: 'nope', code: 'forbidden_role' }, 403));
@@ -1206,6 +1235,7 @@ describe('devices, pairing, and live hints', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       if (url === '/api/devices') return Promise.resolve(json({ devices: [] }));
       if (url.includes('/api/devices/pair/pair-1')) {
         return Promise.resolve(json({ pairingId: 'pair-1', status: 'pending', expiresAt: '2099-01-01T00:00:00Z' }));

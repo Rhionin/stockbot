@@ -586,6 +586,11 @@ func registerStoreRoutes(apiMux *http.ServeMux, d *apiDeps) {
 	apiMux.HandleFunc("GET /api/stores/{id}/removal-preview", HandleJSON(storesHandler.HandleRemovalPreview))
 	apiMux.HandleFunc("PATCH /api/stores/{id}", HandleJSON(storesHandler.HandlePatch))
 	apiMux.HandleFunc("DELETE /api/stores/{id}", HandleJSON(storesHandler.HandleDelete))
+	tags := &StoreTagsHandler{Stores: storesHandler.Stores}
+	apiMux.HandleFunc("GET /api/products/{id}/stores", HandleJSON(tags.GetProduct))
+	apiMux.HandleFunc("PUT /api/products/{id}/stores", HandleJSON(tags.PutProduct))
+	apiMux.HandleFunc("GET /api/groups/{id}/stores", HandleJSON(tags.GetGroup))
+	apiMux.HandleFunc("PUT /api/groups/{id}/stores", HandleJSON(tags.PutGroup))
 }
 
 func registerProviderRoutes(apiMux *http.ServeMux, d *apiDeps) {
