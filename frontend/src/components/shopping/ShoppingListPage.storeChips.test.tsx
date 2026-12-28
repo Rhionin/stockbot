@@ -1,0 +1,150 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { ToastHost } from '@stockbot/ui/primitives';
+import { MemoryRouter } from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { InventoryItem, ShoppingListEntry } from '@stockbot/shared/types';
+import { shoppingListEntry } from '../../testFixtures/wire';
+import { ShoppingListPage } from './ShoppingListPage';
+import '../../App.css';
+
+const inventoryItem = (id: string, name: string): InventoryItem => ({
+  item: {
+    id,
+    userId: 'user-1',
+    productId: `product-${id}`,
+    product: { id: `product-${id}`, name, category: 'Pantry', unitOfMeasure: 'boxes' },
+    targetQuantity: null,
+    createdAt: '2026-01-01T00:00:00Z',
+    replenishmentMode: 'target',
+  },
+  instanceCount: 1,
+  nearExpiryCount: 0,
+  expiredCount: 0,
+  needsAttention: false,
+});
+
+const json = (body: unknown) =>
+  new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+
+const store = (id: string, name: string, position: number) => ({
+  id, name, kind: 'in_person', position, linkedProvider: null, locationId: null, locationChain: null, cartUrl: null, check: null,
+});
+
+const line = (id: string, itemId: string, storeIds?: string[]): ShoppingListEntry => ({
+  ...shoppingListEntry({ id, itemId, quantity: 1, source: 'manual', purchasedAt: null }),
+  sent: 0,
+  ...(storeIds ? { storeIds } : {}),
+});
+
+const setup = () => {
+  let rows: ShoppingListEntry[] = [
+    line('a', 'peas', ['smiths']),
+    line('b', 'rice', ['smiths', 'costco']),
+    line('c', 'tea'),
+  ];
+  const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    const method = init?.method ?? 'GET';
+    if (url === '/api/providers') return Promise.resolve(json([]));
+    if (url === '/api/stores') {
+      return Promise.resolve(json({
+        stores: [store('smiths', "Smith's", 0), store('costco', 'Costco', 1)],
+        defaultStoreId: null, lookupsEnabled: false, canConnect: false,
+      }));
+    }
+    const tagged = /^\/api\/products\/product-(\w+)\/stores$/.exec(url);
+    if (tagged) {
+      const itemId = tagged[1] ?? '';
+      if (method === 'PUT') {
+        const ids = (JSON.parse(String(init?.body)) as { storeIds: string[] }).storeIds;
+        rows = rows.map((r) => (r.itemId === itemId ? { ...r, storeIds: ids } : r));
+      }
+      return Promise.resolve(json({ storeIds: [], groupStoreIds: [], effectiveStoreIds: [] }));
+    }
+    const patched = /^\/api\/shopping-list\/items\/(\w+)$/.exec(url);
+    if (patched && method === 'PATCH') {
+      rows = rows.filter((r) => r.id !== patched[1]);
+      return Promise.resolve(json({}));
+    }
+    if (url.includes('status=1')) return Promise.resolve(new Response('{}', { status: 404 }));
+    if (url.startsWith('/api/shopping-list') && method === 'GET') return Promise.resolve(json(rows));
+    if (url === '/api/inventory') {
+      return Promise.resolve(json([inventoryItem('peas', 'Green Peas'), inventoryItem('rice', 'Brown Rice'), inventoryItem('tea', 'Green Tea')]));
+    }
+    return Promise.resolve(new Response('{}', { status: 404 }));
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  render(
+    <>
+      <ToastHost />
+      <MemoryRouter>
+        <ShoppingListPage />
+      </MemoryRouter>
+    </>,
+  );
+};
+
+beforeEach(() => {
+  window.localStorage.clear();
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: /prefers-reduced-motion/.test(query), media: query, onchange: null,
+    addListener: () => {}, removeListener: () => {}, addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => false,
+  }) as unknown as MediaQueryList);
+});
+
+const chipButton = (name: string) => screen.findByRole('button', { name });
+
+describe('Shopping list store chips', () => {
+  it('lists untagged lines under No store yet on All, without the has-it button', async () => {
+    setup();
+    const noStore = await screen.findByRole('region', { name: 'No store yet' });
+    expect(within(noStore).getByRole('group', { name: 'Green Tea' })).toBeTruthy();
+    expect(screen.getAllByRole('group', { name: 'Green Tea' })).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: /has it$/ })).toBeNull();
+  });
+
+  it('search filters the No store yet section on a store chip', async () => {
+    setup();
+    fireEvent.click(await chipButton("Smith's 2"));
+    const search = screen.getByRole('searchbox');
+    fireEvent.change(search, { target: { value: 'zzz' } });
+    expect(screen.queryByRole('group', { name: 'Green Tea' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'No store yet' })).toBeNull();
+    fireEvent.change(search, { target: { value: 'tea' } });
+    expect(screen.getByRole('group', { name: 'Green Tea' })).toBeTruthy();
+    expect(screen.queryByRole('group', { name: 'Green Peas' })).toBeNull();
+  });
+
+  it('shows counts and filters the list by store', async () => {
+    setup();
+    fireEvent.click(await chipButton("Smith's 2"));
+    expect(screen.getByRole('group', { name: 'Green Peas' })).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Brown Rice' })).toBeTruthy();
+    const noStore = screen.getByRole('region', { name: 'No store yet' });
+    expect(within(noStore).getByRole('group', { name: 'Green Tea' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Costco 1' }));
+    expect(screen.queryByRole('group', { name: 'Green Peas' })).toBeNull();
+    expect(screen.getByRole('group', { name: 'Brown Rice' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'All 3' })).toBeTruthy();
+  });
+
+  it('tags an untagged row for the store and moves it out of No store yet', async () => {
+    setup();
+    fireEvent.click(await chipButton('Costco 1'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Costco has it' }));
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'No store yet' })).toBeNull());
+    expect(screen.getByRole('button', { name: 'Costco 2' })).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Green Tea' })).toBeTruthy();
+  });
+
+  it('checking an item off on a store chip clears it on All', async () => {
+    setup();
+    fireEvent.click(await chipButton("Smith's 2"));
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Bought Green Peas' }));
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Green Peas' })).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'All 2' }));
+    expect(screen.queryByRole('group', { name: 'Green Peas' })).toBeNull();
+    expect(screen.getByRole('group', { name: 'Brown Rice' })).toBeTruthy();
+  });
+});

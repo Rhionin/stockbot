@@ -635,6 +635,7 @@ describe('ShoppingListPage', () => {
     renderPage();
 
     await screen.findByRole('region', { name: 'Shopping plan entries' });
+    await waitFor(() => expect(screen.queryByLabelText('Loading shopping plan')).not.toBeInTheDocument());
     expect(screen.queryByLabelText('Grocery providers')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Send to Kroger' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Connect' })).not.toBeInTheDocument();
