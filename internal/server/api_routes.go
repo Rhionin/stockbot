@@ -346,6 +346,9 @@ func registerSystemRoutes(apiMux *http.ServeMux, d *apiDeps) {
 func registerScannerRoutes(apiMux *http.ServeMux, d *apiDeps) {
 	scannerModeHandler := &ScannerModeHandler{Mode: d.mode, Book: d.modes}
 	scannerConfigHandler := &ScannerConfigHandler{Config: d.scannerConfig, Mode: d.mode, Book: d.modes, Status: d.cfg.statusFn}
+	if svc := d.cfg.accountsSvc; svc != nil {
+		scannerConfigHandler.HouseholdOnline = svc.HouseholdCaptureOnline
+	}
 	apiMux.HandleFunc("POST /api/scanner/mode", HandleJSON(scannerModeHandler.Handle))
 	apiMux.HandleFunc("GET /api/scans/mode", HandleJSON(scannerModeHandler.Get))
 	apiMux.HandleFunc("POST /api/scans/mode", HandleJSON(scannerModeHandler.Handle))
