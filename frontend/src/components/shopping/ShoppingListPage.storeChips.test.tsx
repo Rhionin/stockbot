@@ -95,6 +95,26 @@ beforeEach(() => {
 const chipButton = (name: string) => screen.findByRole('button', { name });
 
 describe('Shopping list store chips', () => {
+  it('lists untagged lines under No store yet on All, without the has-it button', async () => {
+    setup();
+    const noStore = await screen.findByRole('region', { name: 'No store yet' });
+    expect(within(noStore).getByRole('group', { name: 'Green Tea' })).toBeTruthy();
+    expect(screen.getAllByRole('group', { name: 'Green Tea' })).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: /has it$/ })).toBeNull();
+  });
+
+  it('search filters the No store yet section on a store chip', async () => {
+    setup();
+    fireEvent.click(await chipButton("Smith's 2"));
+    const search = screen.getByRole('searchbox');
+    fireEvent.change(search, { target: { value: 'zzz' } });
+    expect(screen.queryByRole('group', { name: 'Green Tea' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'No store yet' })).toBeNull();
+    fireEvent.change(search, { target: { value: 'tea' } });
+    expect(screen.getByRole('group', { name: 'Green Tea' })).toBeTruthy();
+    expect(screen.queryByRole('group', { name: 'Green Peas' })).toBeNull();
+  });
+
   it('shows counts and filters the list by store', async () => {
     setup();
     fireEvent.click(await chipButton("Smith's 2"));

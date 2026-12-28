@@ -535,7 +535,9 @@ export const ShoppingListPage = () => {
   const activeChip = householdStores.some((st) => st.id === chip) ? chip : ALL_STORES_CHIP;
   const activeStore = householdStores.find((st) => st.id === activeChip);
   const untagged = (entry: ShoppingListEntry) => (entry.storeIds ?? []).length === 0;
-  const onChip = (entry: ShoppingListEntry) => activeStore === undefined || (entry.storeIds ?? []).includes(activeStore.id);
+  const onChip = (entry: ShoppingListEntry) => activeStore === undefined
+    ? !(hasStores && untagged(entry))
+    : (entry.storeIds ?? []).includes(activeStore.id);
   const chipCounts: Record<string, number> = { [ALL_STORES_CHIP]: entries.length };
   for (const st of householdStores) {
     chipCounts[st.id] = entries.filter((entry) => (entry.storeIds ?? []).includes(st.id)).length;
@@ -543,7 +545,7 @@ export const ShoppingListPage = () => {
   const chipEntries = entries.filter(onChip);
   const toSendEntries = chipEntries.filter((entry) => !inCart(entry));
   const inCartEntries = entries.filter(inCart);
-  const noStoreYetEntries = activeStore === undefined ? [] : entries.filter((entry) => untagged(entry) && !inCart(entry));
+  const noStoreYetAll = hasStores ? entries.filter((entry) => untagged(entry) && !inCart(entry)) : [];
 
   const needle = searchQuery.trim().toLowerCase();
   const searching = needle !== '';
@@ -554,6 +556,7 @@ export const ShoppingListPage = () => {
     ...(entry.group?.members.map((member) => member.name) ?? []),
   );
   const shownToSend = searching ? toSendEntries.filter(entryMatches) : toSendEntries;
+  const noStoreYetEntries = searching ? noStoreYetAll.filter(entryMatches) : noStoreYetAll;
   const shownInCart = searching ? inCartEntries.filter(entryMatches) : inCartEntries;
   const shownOffList = searching
     ? zeroForTripOffList.filter((row) => matches(
@@ -562,7 +565,7 @@ export const ShoppingListPage = () => {
       ...(groups.find((group) => group.id === row.groupId)?.members.map((member) => member.name) ?? []),
     ))
     : zeroForTripOffList;
-  const noSearchMatches = searching && !loading && shownToSend.length + shownInCart.length + shownOffList.length === 0
+  const noSearchMatches = searching && !loading && shownToSend.length + noStoreYetEntries.length + shownInCart.length + shownOffList.length === 0
     && entries.length + zeroForTripOffList.length > 0;
 
   const renderRow = (entry: ShoppingListEntry, sentNote: string) => {
