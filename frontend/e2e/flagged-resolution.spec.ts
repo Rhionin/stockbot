@@ -1,24 +1,20 @@
 import { expect, test } from '@playwright/test'
-import { commitSelectedScan, resetToStockIn, scanBarcode } from './helpers'
+import { resetToStockIn, scanBarcode } from './helpers'
 
 const barcode = '210000000002'
 const productName = 'E2E Resolved Beans'
 
-test('unknown barcode can be resolved to a new product and committed', async ({ page }) => {
+test('unknown barcode is named and added in one tap', async ({ page }) => {
   await page.goto('/')
   await resetToStockIn(page)
 
   const scanCard = await scanBarcode(page, barcode)
-  await expect(scanCard.getByText('Flagged', { exact: true })).toBeVisible()
-  await scanCard.getByRole('button', { name: 'What is it?' }).click()
-  await page.getByLabel('Product name').fill(productName)
-  await page.getByLabel('Category').fill('Canned goods')
-  await page.getByLabel('Package').fill('can')
-  await page.getByRole('button', { name: 'Create and use product' }).click()
+  const row = scanCard.getByRole('region', { name: 'What is it?' })
+  await expect(row).toBeVisible()
+  await expect(scanCard.getByRole('button', { name: "It's an item I already have" })).toHaveCount(0)
+  await row.getByRole('textbox', { name: 'Product name' }).fill(productName)
+  await row.getByRole('button', { name: 'Save and add 1' }).click()
 
-  await expect(scanCard.getByText('Flagged', { exact: true })).toHaveCount(0)
-  await expect(scanCard.getByRole('heading', { name: productName })).toBeVisible()
-  await expect(scanCard.getByRole('checkbox', { name: 'Select scan for batch approval' })).toBeVisible()
-
-  await commitSelectedScan(page, scanCard, '2031-03-20')
+  await expect(page.locator("[data-ui~='restock-toast']").filter({ hasText: `Added ${productName}.` })).toBeVisible()
+  await expect(page.getByRole('article', { name: `Scan ${barcode}`, exact: true })).toHaveCount(0)
 })

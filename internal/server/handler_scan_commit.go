@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"strings"
 
 	"github.com/Rhionin/stockbot/internal/api"
 	"github.com/Rhionin/stockbot/internal/inventory"
@@ -18,9 +17,7 @@ type ScanCommitHandler struct {
 		GetScanEntry(ctx context.Context, scope tenant.Scope, id string) (*scan.ScanEntry, error)
 		CommitStockIn(ctx context.Context, scope tenant.Scope, scanEntry *scan.ScanEntry) error
 		CommitStockOut(ctx context.Context, scope tenant.Scope, scanEntry *scan.ScanEntry, instanceID *string) (int, error)
-		CommitStockOutLink(ctx context.Context, scope tenant.Scope, scanEntry *scan.ScanEntry, instanceID *string, linkProductID string) (int, error)
 		CommitBackfill(ctx context.Context, scope tenant.Scope, scanEntry *scan.ScanEntry) (scan.BackfillResult, error)
-		CountOnHand(ctx context.Context, scope tenant.Scope, productID string) (int, error)
 	}
 }
 
@@ -82,31 +79,12 @@ func (h *ScanCommitHandler) Handle(req Request[commitScanRequest, commitScanPath
 	}
 	passCommitCheck()
 
-	linkProductID := ""
-	if req.Body.LinkProductID != nil {
-		linkProductID = strings.TrimSpace(*req.Body.LinkProductID)
-	}
-
-	// A link is an explicit choice: the server never attaches a barcode on
-	// its own when the household has no item.
+	// The server never attaches a barcode to an existing product on its own.
 	var removed int
 	stockOut := *entry.Direction != scan.StockIn
-	if *entry.Direction == scan.StockIn {
-		if linkProductID != "" {
-			return nil, BadRequest("linking a barcode is only available when scanning out")
-		}
+	if !stockOut {
 		if err := h.Queue.CommitStockIn(req.Context, scope, entry); err != nil {
 			return nil, commitClientError(err)
-		}
-	} else if linkProductID != "" {
-		var err error
-		removed, err = h.Queue.CommitStockOutLink(req.Context, scope, entry, req.Body.InstanceID, linkProductID)
-		if err != nil {
-			var empty *scan.EmptyShelfLink
-			if errors.As(err, &empty) {
-				return nil, ShelfCount(http.StatusConflict, inventory.NoneOnHandMessage, inventory.CodeNoneOnHand, empty.ItemID, 0)
-			}
-			return nil, stockOutError(err)
 		}
 	} else {
 		var err error
@@ -123,14 +101,6 @@ func (h *ScanCommitHandler) Handle(req Request[commitScanRequest, commitScanPath
 	if committed == nil {
 		return nil, nil
 	}
-	if linkProductID != "" {
-		onHand, err := h.Queue.CountOnHand(req.Context, scope, linkProductID)
-		if err != nil {
-			return nil, commitClientError(err)
-		}
-		committed.OnHand = &onHand
-	}
-
 	resp := &commitScanResponse{ScanEntry: *committed}
 	if stockOut {
 		requested := entry.UnitCount
@@ -165,11 +135,7 @@ func (h *ScanCommitHandler) commitBackfill(ctx context.Context, scope tenant.Sco
 func stockOutError(err error) error {
 	var missing *scan.NoItemError
 	if errors.As(err, &missing) {
-		var suggestions any
-		if len(missing.Suggestions) > 0 {
-			suggestions = missing.Suggestions
-		}
-		return ConflictSuggestions(inventory.WhichItemMessage, inventory.CodeNoItem, suggestions)
+		return ConflictDetails(inventory.WhichItemMessage, inventory.CodeNoItem, nil)
 	}
 	return commitClientError(err)
 }

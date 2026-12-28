@@ -134,21 +134,6 @@ func TestHouseholdDisplayNamesRoundTrip(t *testing.T) {
 	if cedarScan.Product == nil || cedarScan.Product.Name != typedName {
 		t.Fatalf("cedar scan %+v", cedarScan.Product)
 	}
-	linkID := "scan-link-cedar"
-	if _, err := db.Exec(`
-		INSERT INTO scan_entries (id, user_id, barcode, scanned_at, direction, unit_count, status, product_id, household_id)
-		VALUES (?, ?, '999' || ?, ?, 'stock_out', 1, 'pending', ?, ?)`,
-		linkID, cedar.HouseholdID(), globalBarcode, now, typedID, cedar.HouseholdID()); err != nil {
-		t.Fatal(err)
-	}
-	suggestions, err := queue.LinkSuggestions(ctx, cedar, linkID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !suggestionNamed(suggestions, publicName) || suggestionNamed(suggestions, renamedName) {
-		t.Fatalf("link suggestions %+v", suggestions)
-	}
-
 	mustShoppingGroup(t, db, primary, primaryItem.ID, primaryGroup)
 	lines, err := lists.ListUnpurchased(ctx, primary)
 	if err != nil {
@@ -559,15 +544,6 @@ func mustScan(t *testing.T, queue *scan.Queue, scope tenant.Scope, barcode, prod
 func scanNamed(entries []scan.ScanEntry, name string) bool {
 	for _, entry := range entries {
 		if entry.Product != nil && entry.Product.Name == name {
-			return true
-		}
-	}
-	return false
-}
-
-func suggestionNamed(suggestions []scan.LinkSuggestion, name string) bool {
-	for _, suggestion := range suggestions {
-		if suggestion.Name == name {
 			return true
 		}
 	}

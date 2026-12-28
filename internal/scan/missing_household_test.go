@@ -41,12 +41,6 @@ func TestMissingHouseholdIsRefused(t *testing.T) {
 		}
 	}
 	{
-		_, err := (*Queue)(nil).CommitStockOutLink(context.Background(), tenant.Scope{}, nil, nil, "")
-		if !errors.Is(err, tenant.ErrMissingHousehold) {
-			t.Fatalf("CommitStockOutLink: %v", err)
-		}
-	}
-	{
 		_, err := (*Queue)(nil).CountOnHand(context.Background(), tenant.Scope{}, "")
 		if !errors.Is(err, tenant.ErrMissingHousehold) {
 			t.Fatalf("CountOnHand: %v", err)
@@ -68,12 +62,6 @@ func TestMissingHouseholdIsRefused(t *testing.T) {
 		_, err := (*Queue)(nil).LinkStockOutProduct(context.Background(), tenant.Scope{}, "", "")
 		if !errors.Is(err, tenant.ErrMissingHousehold) {
 			t.Fatalf("LinkStockOutProduct: %v", err)
-		}
-	}
-	{
-		_, err := (*Queue)(nil).LinkSuggestions(context.Background(), tenant.Scope{}, "")
-		if !errors.Is(err, tenant.ErrMissingHousehold) {
-			t.Fatalf("LinkSuggestions: %v", err)
 		}
 	}
 	{
