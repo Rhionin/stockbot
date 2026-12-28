@@ -107,7 +107,7 @@ func newJob(t *testing.T, store backup.ObjectStore) (*nightly.Job, *age.X25519Id
 		t.Fatal(err)
 	}
 	if _, err := db.Exec(`INSERT INTO products (id, name) VALUES ('nightly-p', 'Nightly oats')`); err != nil {
-		t.Skipf("products table shape changed: %v", err)
+		t.Fatalf("seed product: %v", err)
 	}
 	t.Cleanup(func() { db.Close() })
 	mon, st := &fakeMonitor{}, &fakeStatus{}

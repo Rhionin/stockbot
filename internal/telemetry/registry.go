@@ -672,8 +672,6 @@ func (r *Registry) AcceptClientReport(in InboundReport) error {
 	return nil
 }
 
-// Snapshot returns the current counters. The subscriber function, if set, is
-// called without holding the registry lock.
 // routeSnapshots lists per-route stats sorted by route. The caller holds r.mu.
 func (r *Registry) routeSnapshots() []RouteSnapshot {
 	routes := make([]RouteSnapshot, 0, len(r.routes))
@@ -690,6 +688,8 @@ func (r *Registry) routeSnapshots() []RouteSnapshot {
 	return routes
 }
 
+// Snapshot returns the current counters. The subscriber function, if set, is
+// called without holding the registry lock.
 func (r *Registry) Snapshot() Snapshot {
 	r.mu.Lock()
 	fn := r.subscribers
