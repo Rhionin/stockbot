@@ -100,8 +100,8 @@ export function StoresSection() {
               <>
                 <Text>{store.name}{store.linkedProvider ? ' (linked to your online cart)' : ''}</Text>
                 <Group gap={6}>
-                  <Button size="xs" variant="default" disabled={index === 0} aria-label={`Move ${store.name} up`} onPress={() => move(index, -1)}>Up</Button>
-                  <Button size="xs" variant="default" disabled={index === stores.length - 1} aria-label={`Move ${store.name} down`} onPress={() => move(index, 1)}>Down</Button>
+                  <Button size="xs" variant="default" disabled={index === 0} aria-label={`Move ${store.name} up`} onPress={() => move(index, -1)}>Move up</Button>
+                  <Button size="xs" variant="default" disabled={index === stores.length - 1} aria-label={`Move ${store.name} down`} onPress={() => move(index, 1)}>Move down</Button>
                   <Button size="xs" variant="default" aria-label={`Rename ${store.name}`} onPress={() => setEditing({ id: store.id, name: store.name })}>Rename</Button>
                   {!store.linkedProvider && (
                     <Button size="xs" variant="subtle" aria-label={`Remove ${store.name}`} onPress={() => askRemove(store)}>Remove</Button>
@@ -114,7 +114,7 @@ export function StoresSection() {
         {stores?.length === 0 && <Text size="sm">No stores yet.</Text>}
       </Stack>
       {removing !== null && (
-        <Alert color="yellow" variant="light" role="alertdialog" aria-label={`Remove ${removing.store.name}`}>
+        <Alert color="yellow" variant="light" role="status" aria-label={`Remove ${removing.store.name}`}>
           <Text>{`Remove ${removing.store.name}? ${removalSummary(removing.preview)} Its where-to-buy tags are deleted.`}</Text>
           <Group gap={6}>
             <Button size="xs" onPress={confirmRemove}>Remove store</Button>
