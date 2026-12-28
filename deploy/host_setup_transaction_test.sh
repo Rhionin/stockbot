@@ -209,6 +209,21 @@ HOST_SETUP_ALLOWED_CHANGED=(
   scripts/testdata/firmware_rust_esp/sdkconfig_relative_partition
   scripts/test-coverage.sh
   scripts/test-coverage_test.sh
+
+  # Fly nightly backup and Litestream retention (#1210).
+  cmd/server/README.md
+  cmd/server/nightly.go
+  cmd/server/nightly_test.go
+  docs/environment.md
+  internal/archcheck/baseline.json
+  internal/backup/manifest.go
+  internal/config/keys.go
+  internal/nightly/nightly.go
+  internal/nightly/nightly_test.go
+  internal/server/api_routes.go
+  internal/server/handler_telemetry_test.go
+  internal/telemetry/backup.go
+  internal/telemetry/registry.go
 )
 
 host_setup_path_in_allowlist() {

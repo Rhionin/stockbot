@@ -19,8 +19,7 @@
     "internal/shopping/scoped_save.go Store.ScopedSavePlannedLines": 125,
     "internal/store/preview.go Catalog.buildRemovalPreview": 103,
     "internal/supply/pace_view.go paceFor": 104,
-    "internal/telemetry/registry.go Registry.AcceptClientReport": 108,
-    "internal/telemetry/registry.go Registry.Snapshot": 105
+    "internal/telemetry/registry.go Registry.AcceptClientReport": 108
   },
   "layering": {},
   "testHooks": {

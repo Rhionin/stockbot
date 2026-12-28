@@ -36,7 +36,11 @@ Every variable, with its default and whether it is secret, is listed in [docs/en
 | `KROGER_BATCH_SIZE` | `50` | Items per Kroger cart request (1 to 999). Anything else logs a note and uses 50 |
 | `DISABLE_KROGER` | `false` | `true` turns the Kroger provider off |
 | `DEPLOY_TRIGGER_PATH` | empty | Trigger file the signed deploy hook writes. Empty uses the container default. See `DEPLOY_HOOK_SECRET` in `deploy/.env.example` |
-| `BACKUP_AGE_RECIPIENT` | empty | Extra age recipient(s) for `stockbot-backup`, added to the recipients file. Read by the backup command, not the server |
+| `BACKUP_AGE_RECIPIENT` | empty | age public key for backups. `stockbot-backup` adds it to the recipients file; the server's nightly backup encrypts to it and stays off while it is empty |
+| `BACKUP_NIGHTLY_UTC_TIME` | `10:30` | UTC time (`HH:MM`) of the server's nightly encrypted backup to R2 `nightly/` |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | empty | R2 credentials for the nightly backup (Litestream reads the same names in `deploy/entrypoint.sh`). The nightly backup is off without them |
+| `R2_BUCKET` | `pantry-pi-backups` | Bucket for the nightly backup |
+| `R2_ENDPOINT` | empty | Overrides the R2 endpoint built from `R2_ACCOUNT_ID`, for tests |
 | `PANTRY_URL` | `http://pantry:8080` | Pantry address the Grocy sync sidecar calls. Read by `grocy-sync`, not the server |
 | `GROCY_SYNC_MAP` | `/data/map.db` | Mapping database the Grocy sync sidecar keeps. Read by `grocy-sync`, not the server |
 | `PRODUCT_CACHE_TTL` | `720h` | Product cache TTL before refresh |

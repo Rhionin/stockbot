@@ -8,6 +8,9 @@
 # R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY and R2_ACCOUNT_ID. Litestream's own
 # LITESTREAM_ACCESS_KEY_ID, LITESTREAM_SECRET_ACCESS_KEY and
 # LITESTREAM_ENDPOINT take precedence when set.
+#
+# The generated config keeps 7 days of history: LITESTREAM_RETENTION (168h),
+# LITESTREAM_SNAPSHOT_INTERVAL (24h) and LITESTREAM_VALIDATION_INTERVAL (12h).
 set -eu
 
 SERVER_BIN="${SERVER_BIN:-/usr/local/bin/stockbot-server}"
@@ -41,6 +44,9 @@ if [ -z "${LITESTREAM_CONFIG:-}" ]; then
 		if [ -n "${LITESTREAM_ENDPOINT:-}" ]; then
 			echo "        endpoint: $LITESTREAM_ENDPOINT"
 		fi
+		echo "        retention: ${LITESTREAM_RETENTION:-168h}"
+		echo "        snapshot-interval: ${LITESTREAM_SNAPSHOT_INTERVAL:-24h}"
+		echo "        validation-interval: ${LITESTREAM_VALIDATION_INTERVAL:-12h}"
 	} >"$CONFIG"
 fi
 
