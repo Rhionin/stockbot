@@ -251,6 +251,9 @@ type ScannerConfigHandler struct {
 	// Status reports the headless capture path. Nil means no listener is
 	// configured, which the response reports as disconnected.
 	Status func() scanlistener.Status
+	// HouseholdOnline reports whether a hub or scanner in the household is
+	// online, which counts as connected even without a local listener.
+	HouseholdOnline func(ctx context.Context, householdID string) bool
 }
 
 type scannerConfigResponse struct {
@@ -276,6 +279,11 @@ func (h *ScannerConfigHandler) Handle(req Request[struct{}, struct{}]) (scannerC
 	connected := false
 	if h.Status != nil {
 		connected = h.Status().Connected
+	}
+	if !connected && h.HouseholdOnline != nil {
+		if scope, err := requestScope(req.Context); err == nil {
+			connected = h.HouseholdOnline(req.Context, scope.HouseholdID())
+		}
 	}
 	return scannerConfigResponse{
 		StockInBarcode:  h.Config.StockInBarcode,

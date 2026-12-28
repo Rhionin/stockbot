@@ -175,6 +175,7 @@ func TestDirectDeviceOnlineDespiteStaleLastSeen(t *testing.T) {
 		t.Fatal(err)
 	}
 	deviceID := newID()
+	svc.SetDirectScanner(func() bool { return true })
 	seedOperatorDevice(t, svc.db, house, deviceID, "direct", stamp(now.Add(-48*time.Hour)), "")
 
 	devices, err := svc.ListDevices(ctx, userID, house)

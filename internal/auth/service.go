@@ -21,9 +21,10 @@ type Service struct {
 	streams  *Streams
 	presence *presence
 
-	// hideDirect leaves kind=direct devices out of device lists and counts
-	// when this server has no scan listener, so no phantom scanner shows.
-	hideDirect bool
+	// directScanner reports whether this server's own scanner is connected.
+	// While it is nil or false, kind=direct devices stay out of device lists
+	// and counts and are never online.
+	directScanner func() bool
 
 	mu            sync.Mutex
 	resetAttempts map[string]int
@@ -63,10 +64,15 @@ func NewService(db *sql.DB, setupDir string) *Service {
 	}
 }
 
-// SetDirectScannerAttached says whether this server reads a scanner plugged into
-// it. When false, the direct device is hidden from device lists.
-func (s *Service) SetDirectScannerAttached(attached bool) {
-	s.hideDirect = !attached
+// SetDirectScanner supplies a live check for whether this server's own scanner
+// is connected. Without one, or while it reports false, the direct device is
+// hidden from device lists and counts and is never reported online.
+func (s *Service) SetDirectScanner(connected func() bool) {
+	s.directScanner = connected
+}
+
+func (s *Service) directScannerConnected() bool {
+	return s.directScanner != nil && s.directScanner()
 }
 
 func (s *Service) clock() time.Time {
