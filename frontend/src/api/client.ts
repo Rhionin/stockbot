@@ -51,6 +51,7 @@ import type {
   KrogerAppSaved,
   KrogerAppTest,
   StoresListResponse,
+  HouseholdStore,
 } from '@stockbot/shared/types';
 import { parseApiErrorBody } from './apiErrorExtras';
 import { clearAllLastKnown, clearLastKnown, resetLastKnownScope, scopeKeyFor, setLastKnownScope } from './lastKnown';
@@ -645,6 +646,66 @@ export function listProviders(): Promise<ProviderListEntry[]> {
 
 export function listStores(): Promise<StoresListResponse> {
   return apiFetch('/api/stores');
+}
+
+export interface StoreRemovalPreview {
+  storeId: string;
+  openLines: number;
+  runOverrides: number;
+  usualChoices: number;
+  personChoices: number;
+  checkedItems: number;
+  tripsKept: number;
+  isDefault: boolean;
+  isLinked: boolean;
+}
+
+export interface ProductStoreTags {
+  storeIds: string[];
+  groupStoreIds: string[];
+  effectiveStoreIds: string[];
+}
+
+export function createStore(name: string): Promise<HouseholdStore> {
+  return apiFetch('/api/stores', { method: 'POST', body: JSON.stringify({ name }) });
+}
+
+export function renameStore(id: string, name: string): Promise<HouseholdStore> {
+  return apiFetch(`/api/stores/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ name }) });
+}
+
+export function orderStores(storeIds: string[]): Promise<StoresListResponse> {
+  return apiFetch('/api/stores/order', { method: 'PUT', body: JSON.stringify({ storeIds }) });
+}
+
+export function storeRemovalPreview(id: string): Promise<StoreRemovalPreview> {
+  return apiFetch(`/api/stores/${encodeURIComponent(id)}/removal-preview`);
+}
+
+export function deleteStore(id: string): Promise<void> {
+  return apiFetch(`/api/stores/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+export function getProductStores(productId: string): Promise<ProductStoreTags> {
+  return apiFetch(`/api/products/${encodeURIComponent(productId)}/stores`);
+}
+
+export function putProductStores(productId: string, storeIds: string[]): Promise<ProductStoreTags> {
+  return apiFetch(`/api/products/${encodeURIComponent(productId)}/stores`, {
+    method: 'PUT',
+    body: JSON.stringify({ storeIds }),
+  });
+}
+
+export function getGroupStores(groupId: string): Promise<{ storeIds: string[] }> {
+  return apiFetch(`/api/groups/${encodeURIComponent(groupId)}/stores`);
+}
+
+export function putGroupStores(groupId: string, storeIds: string[]): Promise<{ storeIds: string[] }> {
+  return apiFetch(`/api/groups/${encodeURIComponent(groupId)}/stores`, {
+    method: 'PUT',
+    body: JSON.stringify({ storeIds }),
+  });
 }
 
 export function authorizeProvider(

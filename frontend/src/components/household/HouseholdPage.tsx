@@ -33,6 +33,7 @@ import {
 import { useHouseholdSession } from '../auth/householdSession';
 import { formatOperatorHouseholdRestockLabel } from './operatorHouseholdCopy';
 import { ScannersSection } from './ScannersSection';
+import { StoresSection } from '../stores/StoresSection';
 import { StoreAppSection } from './storeApp/StoreAppSection';
 import { krogerCallbackIsError, krogerCallbackMessage, linkedCartStoreName, storeNameCtx } from './storeApp/krogerAppMessages';
 import './storeApp/storeApp.css';
@@ -549,6 +550,8 @@ export function HouseholdPage() {
         setupStepOnOpen={setupStepOnOpen}
         onSetupOpened={() => setSetupStepOnOpen(undefined)}
       />
+
+      <StoresSection />
 
       <ScannersSection householdName={household?.name ?? active?.name ?? 'Household'} isOwner={isOwner} />
 
