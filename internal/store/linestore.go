@@ -35,6 +35,9 @@ func LoadLineStoreContext(ctx context.Context, db *sql.DB, scope tenant.Scope) (
 	if err != nil {
 		return nil, err
 	}
+	if len(stores) == 0 {
+		return &LineStoreContext{}, nil
+	}
 	usual, err := c.loadUsualStores(ctx, scope)
 	if err != nil {
 		return nil, err

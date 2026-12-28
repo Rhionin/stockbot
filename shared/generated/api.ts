@@ -435,6 +435,7 @@ export interface ShoppingListStatusEntry {
   planBasis?: ShoppingListPlanBasis;
   sent: number;
   storeId: string | null;
+  storeIds?: string[];
   canSendToCart: boolean;
   touched: boolean;
   edited?: ShoppingLineEdited;
@@ -483,7 +484,6 @@ export interface ShoppingListEntry {
   planBasis?: ShoppingListPlanBasis;
   sent: number;
   storeId: string | null;
-  /** Stores that carry the line; absent when untagged. */
   storeIds?: string[];
   canSendToCart: boolean;
   touched: boolean;
