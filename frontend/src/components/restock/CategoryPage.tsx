@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ProductLink } from '../inventory/ProductLink';
 import { usePaneSequence } from '../inventory/paneContext';
@@ -13,6 +13,7 @@ import { restockCopy } from '../../restock/copy';
 import { StopDialog } from './StopDialog';
 import { TargetEditor } from './TargetEditor';
 import { inlineFailure } from '@stockbot/shared/contract';
+import { actionFailure } from './actionError';
 import '../history/history.css';
 import './restock.css';
 
@@ -39,23 +40,41 @@ export function CategoryPage() {
   const [rename, setRename] = useState('');
   const [renaming, setRenaming] = useState(false);
   const [mergeOpen, setMergeOpen] = useState(false);
+  const [renameBusy, setRenameBusy] = useState(false);
+  const [renameError, setRenameError] = useState('');
+  const [mergeBusy, setMergeBusy] = useState(false);
+  const [mergeError, setMergeError] = useState('');
+  const [stopBusy, setStopBusy] = useState(false);
+  const [stopError, setStopError] = useState('');
+  const [menuError, setMenuError] = useState('');
+  const latest = useRef(0);
+  const loadedId = useRef('');
   const [others, setOthers] = useState<CategorySummary[]>([]);
   usePaneSequence(items.map((item) => ({ itemId: item.itemId, name: item.name })), items.map((item) => item.itemId), !loading);
 
   const load = useCallback(async () => {
-    setLoading(true);
+    latest.current += 1;
+    const request = latest.current;
+    if (loadedId.current !== id) {
+      setLoading(true);
+      setCategory(null);
+      setItems([]);
+    }
     setError('');
     try {
       const snap = await getRestock();
+      if (request !== latest.current) return;
       const found = snap?.categories.find((row) => row.id === id) ?? null;
+      loadedId.current = id;
       setCategory(found);
       setOthers((snap?.categories ?? []).filter((row) => row.id !== id));
       setItems((snap?.items ?? []).filter((item) => item.categories.some((member) => member.id === id)));
       if (!found) setError("That category isn't in the household.");
     } catch (requestError) {
+      if (request !== latest.current) return;
       setError(inlineFailure(requestError, 'Unable to load the category.') ?? '');
     } finally {
-      setLoading(false);
+      if (request === latest.current) setLoading(false);
     }
   }, [id]);
 
@@ -80,12 +99,66 @@ export function CategoryPage() {
     await load();
   };
 
+  const stopFromMenu = async () => {
+    setMenuError('');
+    try {
+      await apply({ kind: 'months', value: 0 });
+    } catch (requestError) {
+      setMenuError(actionFailure(requestError, "Couldn't check what would stop. Try again."));
+    }
+  };
+
   const confirm = async () => {
     if (!pending) return;
-    await setCategoryTarget(id, pending);
-    setPreview(null);
-    setPending(null);
-    await load();
+    setStopBusy(true);
+    setStopError('');
+    try {
+      await setCategoryTarget(id, pending);
+      setPreview(null);
+      setPending(null);
+      await load();
+    } catch (requestError) {
+      setStopError(actionFailure(requestError, "Couldn't stop restocking. Try again."));
+    } finally {
+      setStopBusy(false);
+    }
+  };
+
+  const saveRename = async () => {
+    setRenameBusy(true);
+    setRenameError('');
+    try {
+      await renameCategory(id, rename);
+      setRenaming(false);
+      await load();
+    } catch (requestError) {
+      setRenameError(actionFailure(requestError, "Couldn't rename the category. Try again."));
+    } finally {
+      setRenameBusy(false);
+    }
+  };
+
+  const merge = async (otherId: string) => {
+    setMergeBusy(true);
+    setMergeError('');
+    try {
+      await mergeCategory(id, otherId);
+      void navigate(`/inventory/categories/${otherId}`);
+    } catch (requestError) {
+      setMergeError(actionFailure(requestError, "Couldn't merge the categories. Try again."));
+    } finally {
+      setMergeBusy(false);
+    }
+  };
+
+  const remove = async () => {
+    setMenuError('');
+    try {
+      await deleteCategory(id);
+      void navigate('/inventory?filter=categories');
+    } catch (requestError) {
+      setMenuError(actionFailure(requestError, "Couldn't delete the category, so it's still here. Try again."));
+    }
   };
 
   if (loading) return <Loader aria-label="Loading category" />;
@@ -107,16 +180,16 @@ export function CategoryPage() {
               target={(props) => <ActionIcon {...props} variant="subtle" aria-label={`Actions for ${category.name}`}><Kebab /></ActionIcon>}
             >
               <MenuItem onPress={() => setEditor(true)}>Restock target…</MenuItem>
-              <MenuItem onPress={() => void apply({ kind: 'months', value: 0 })}>
+              <MenuItem onPress={() => void stopFromMenu()}>
                 Don't restock…
                 <Text size="xs" c="dimmed" block>{restockCopy.previewHint(category.items)}</Text>
               </MenuItem>
               <MenuDivider />
-              <MenuItem onPress={() => { setRename(category.name); setRenaming(true); }}>Rename</MenuItem>
-              <MenuItem onPress={() => setMergeOpen(true)}>Merge into…</MenuItem>
+              <MenuItem onPress={() => { setRename(category.name); setRenameError(''); setRenaming(true); }}>Rename</MenuItem>
+              <MenuItem onPress={() => { setMergeError(''); setMergeOpen(true); }}>Merge into…</MenuItem>
               <MenuItem color="red" onPress={() => {
                 if (window.confirm(`Delete ${category.name}? Items stay in inventory.`)) {
-                  void deleteCategory(id).then(() => navigate('/inventory?filter=categories'));
+                  void remove();
                 }
               }}
               >
@@ -124,6 +197,7 @@ export function CategoryPage() {
               </MenuItem>
             </Menu>
           </Group>
+          {menuError !== '' && <Alert color="red">{menuError}</Alert>}
           <div className="restock-target">
             <div className="restock-kicker">Restock target</div>
             <div className="restock-value">
@@ -162,22 +236,26 @@ export function CategoryPage() {
           <StopDialog
             opened={preview !== null}
             preview={preview}
-            onClose={() => { setPreview(null); setPending(null); }}
+            busy={stopBusy}
+            error={stopError}
+            onClose={() => { setPreview(null); setPending(null); setStopError(''); }}
             onConfirm={() => void confirm()}
           />
           <Modal opened={renaming} onClose={() => setRenaming(false)} title="Rename">
             <Stack>
               <TextInput label="Name" value={rename} onChangeText={setRename} />
-              <Button onPress={() => void renameCategory(id, rename).then(() => { setRenaming(false); void load(); })}>Save</Button>
+              {renameError !== '' && <Alert color="red">{renameError}</Alert>}
+              <Button loading={renameBusy} onPress={() => void saveRename()}>Save</Button>
             </Stack>
           </Modal>
           <Modal opened={mergeOpen} onClose={() => setMergeOpen(false)} title="Merge into">
             <Stack>
               {others.map((other) => (
-                <Button key={other.id} variant="default" onPress={() => void mergeCategory(id, other.id).then(() => navigate(`/inventory/categories/${other.id}`))}>
+                <Button key={other.id} variant="default" disabled={mergeBusy} onPress={() => void merge(other.id)}>
                   {other.name}
                 </Button>
               ))}
+              {mergeError !== '' && <Alert color="red">{mergeError}</Alert>}
             </Stack>
           </Modal>
         </>
