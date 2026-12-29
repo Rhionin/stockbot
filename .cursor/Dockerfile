@@ -16,7 +16,7 @@ RUN apt-get update \
     && echo 'ubuntu ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/ubuntu \
     && chmod 0440 /etc/sudoers.d/ubuntu
 
-ARG GO_VERSION=1.27.4
+ARG GO_VERSION=1.27.5
 ARG NODE_VERSION=26.14.0
 
 RUN curl -fsSL "https://go.dev/dl/go${GO_VERSION}.linux-amd64.tar.gz" -o /tmp/go.tgz \
