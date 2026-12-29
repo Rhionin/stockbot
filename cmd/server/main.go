@@ -234,6 +234,8 @@ func start(stop <-chan struct{}) error {
 		log.Print("sentry: error reporting is on")
 	}
 
+	go reportDuplicateItems(context.Background(), readDB, sendSentryMessage)
+
 	backupStatus := &telemetry.BackupStatus{}
 	pushCfg := loadPushConfig()
 	pushCfg.AppName = site.AppName
