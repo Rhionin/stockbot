@@ -67,17 +67,37 @@ function restrictedErrors(messages: LintMessage[], message: string) {
   );
 }
 
+const rows = 'export const a = (rows: string[]) =>';
 const missingSources = [
-  'export const a = (rows: string[]) => <ul>{rows.map((r) => <li>{r}</li>)}</ul>',
-  'export const a = (rows: string[]) => <ul>{rows.map((r) => { return <li>{r}</li> })}</ul>',
+  `${rows} <ul>{rows.map((r) => <li>{r}</li>)}</ul>`,
+  `${rows} <ul>{rows.map((r) => { return <li>{r}</li> })}</ul>`,
+  `${rows} <ul>{rows.map(function (r) { return <li>{r}</li> })}</ul>`,
+  `${rows} <ul>{rows.map((r) => r ? <li>{r}</li> : <li key="x">none</li>)}</ul>`,
+  `${rows} <ul>{rows.map((r) => r && <li>{r}</li>)}</ul>`,
+  `${rows} <ul>{rows.map((r) => { return r ? <li>{r}</li> : null })}</ul>`,
+  `${rows} <ul>{rows.map((r) => <li><b key={r}>{r}</b></li>)}</ul>`,
+  `${rows} <ul>{rows.map((r) => <li data-a="1" data-b="2" data-c="3" onClick={() => undefined}><b key={r}>{r}</b></li>)}</ul>`,
+  `${rows} <ul>{rows.map((r) => <>{r}</>)}</ul>`,
+  `${rows} <ul>{Array.from(rows, () => <li>x</li>)}</ul>`,
+  `export const a = (rows: string[]) => { const out = []; for (const r of rows) { out.push(<li>{r}</li>) } return <ul>{out}</ul> }`,
 ];
 const positionSources = [
-  'export const a = (rows: string[]) => <ul>{rows.map((r, index) => <li key={index}>{r}</li>)}</ul>',
-  'export const a = (rows: string[]) => <ul>{rows.map((r, i) => <li key={`${r}-${i}`}>{r}</li>)}</ul>',
+  `${rows} <ul>{rows.map((r, index) => <li key={index}>{r}</li>)}</ul>`,
+  `${rows} <ul>{rows.map((r, i) => <li key={\`${'${r}'}-${'${i}'}\`}>{r}</li>)}</ul>`,
 ];
 const goodSources = [
-  'export const a = (rows: string[]) => <ul>{rows.map((r) => <li key={r}>{r}</li>)}</ul>',
-  'export const a = (rows: string[]) => <ul>{rows.map((r) => { return <li key={r}>{r}</li> })}</ul>',
+  `${rows} <ul>{rows.map((r) => <li key={r}>{r}</li>)}</ul>`,
+  `${rows} <ul>{rows.map((r) => { return <li key={r}>{r}</li> })}</ul>`,
+  `${rows} <ul>{rows.map(function (r) { return <li key={r}>{r}</li> })}</ul>`,
+  `${rows} <ul>{rows.map((r) => r ? <li key={r}>{r}</li> : <li key="x">none</li>)}</ul>`,
+  `${rows} <ul>{rows.map((r) => r && <li key={r}>{r}</li>)}</ul>`,
+  `${rows} <ul>{rows.map((r) => <li key={r} data-a="1" data-b="2" data-c="3"><b>{r}</b></li>)}</ul>`,
+  `${rows} <ul>{rows.map((r) => <Fragment key={r}><li>{r}</li></Fragment>)}</ul>`,
+  `${rows} <ul>{Array.from(rows, (r) => <li key={r}>{r}</li>)}</ul>`,
+  `export const a = (rows: string[]) => { const out = []; for (const r of rows) { out.push(<li key={r}>{r}</li>) } return <ul>{out}</ul> }`,
+  `${rows} <ul>{rows.map((r) => wrap(<b>{r}</b>, r))}</ul>`,
+  `${rows} <ul>{rows.map((r) => <li key={r}>{[1].map((n) => <b key={n}>{r}</b>)}</li>)}</ul>`,
+  `${rows} <Row render={() => <b>x</b>} />`,
 ];
 
 describe('list key lint via configured eslint', () => {
@@ -85,19 +105,19 @@ describe('list key lint via configured eslint', () => {
     'enforces list-key selectors through the live no-restricted-syntax config in %s',
     (tree) => {
       const all = lintWithRealConfig(tree, [...missingSources, ...positionSources, ...goodSources]);
-      const missingResults = all.slice(0, 2);
-      const positionResults = all.slice(2, 4);
-      const goodResults = all.slice(4);
-      for (const messages of missingResults) {
-        expect(restrictedErrors(messages, missing), tree).toHaveLength(1);
-      }
-      for (const messages of positionResults) {
-        expect(restrictedErrors(messages, position), tree).toHaveLength(1);
-      }
-      for (const messages of goodResults) {
-        expect(restrictedErrors(messages, missing), tree).toHaveLength(0);
-        expect(restrictedErrors(messages, position), tree).toHaveLength(0);
-      }
+      const missingResults = all.slice(0, missingSources.length);
+      const positionResults = all.slice(missingSources.length, missingSources.length + positionSources.length);
+      const goodResults = all.slice(missingSources.length + positionSources.length);
+      missingResults.forEach((messages, index) => {
+        expect(restrictedErrors(messages, missing), `${tree} missing case ${index}`).toHaveLength(1);
+      });
+      positionResults.forEach((messages, index) => {
+        expect(restrictedErrors(messages, position), `${tree} position case ${index}`).toHaveLength(1);
+      });
+      goodResults.forEach((messages, index) => {
+        expect(restrictedErrors(messages, missing), `${tree} good case ${index}`).toHaveLength(0);
+        expect(restrictedErrors(messages, position), `${tree} good case ${index}`).toHaveLength(0);
+      });
     },
     120_000,
   );
