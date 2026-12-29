@@ -127,7 +127,6 @@ describe('Scan alerts on Settings', () => {
       {
         endpoint: 'https://push.example/device',
         keys: { p256dh: 'p256', auth: 'auth' },
-        userId: 'user-1',
         deviceId: localStorage.getItem('pantry-push-device'),
       },
     ]));

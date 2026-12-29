@@ -1,6 +1,6 @@
 import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useResource } from '../../utils/useResource';
-import { Alert, Anchor, Button, Loader, Stack, TextInput, Title } from '@stockbot/ui/primitives';
+import { Alert, Button, Loader, Stack, TextInput, Title } from '@stockbot/ui/primitives';
 import { getHouseholdHistory } from '../../api/client';
 import { inlineFailure } from '@stockbot/shared/contract';
 import type { HistoryLedger } from '@stockbot/shared/types';
@@ -105,7 +105,7 @@ export function LedgerPage() {
         <>
           <p className="ledger-empty">{ledgerEmptyCopy(direction, query)}</p>
           {query.trim() === '' && direction === 'all' ? (
-            <Anchor webHook="ledger-empty-action" to="/inventory">Go to Inventory</Anchor>
+            <Button size="xs" variant="light" webHook="ledger-empty-action" to="/inventory">Go to Inventory</Button>
           ) : (
             <Button variant="default" onPress={() => { setQuery(''); setDirection('all'); }}>
               {query.trim() === '' ? 'Show all moves' : 'Clear search'}

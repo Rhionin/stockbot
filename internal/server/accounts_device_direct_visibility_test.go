@@ -23,7 +23,7 @@ func TestDeviceListShowsDirectScannerOnlyWhenAttached(t *testing.T) {
 			db := openMigratedDB(t, filepath.Join(t.TempDir(), "pantry.db"))
 			setupDir := t.TempDir()
 			svc := auth.NewService(db, setupDir)
-			svc.SetDirectScannerAttached(tc.attached)
+			svc.SetDirectScanner(func() bool { return tc.attached })
 			site := accountsSite(t)
 			handler, _ := setupOnDB(t, db, nil, WithAccounts(svc, site))
 			c := &accountsCaller{t: t, h: handler}

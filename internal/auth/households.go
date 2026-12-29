@@ -170,11 +170,22 @@ func (s *Service) ChangeRole(ctx context.Context, actor, householdID, target, ro
 	if actorRole != "owner" {
 		return Member{}, fail(CodeForbiddenRole, SentenceForbidden)
 	}
+	s.race("change-role-checked")
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return Member{}, AsError(err)
 	}
 	defer tx.Rollback()
+	actorRole, deleted, ok, err = s.membershipRole(ctx, tx, actor, householdID)
+	if err != nil || !ok || deleted != "" {
+		if err != nil {
+			return Member{}, err
+		}
+		return Member{}, notFound()
+	}
+	if actorRole != "owner" {
+		return Member{}, fail(CodeForbiddenRole, SentenceForbidden)
+	}
 	var current string
 	err = tx.QueryRowContext(ctx, `
 		SELECT role FROM memberships WHERE household_id = ? AND user_id = ?`, householdID, target).Scan(&current)
@@ -219,11 +230,22 @@ func (s *Service) RemoveMember(ctx context.Context, actor, householdID, target s
 	if actor != target && actorRole != "owner" {
 		return fail(CodeForbiddenRole, SentenceForbidden)
 	}
+	s.race("remove-member-checked")
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return AsError(err)
 	}
 	defer tx.Rollback()
+	actorRole, deleted, ok, err = s.membershipRole(ctx, tx, actor, householdID)
+	if err != nil || !ok || deleted != "" {
+		if err != nil {
+			return err
+		}
+		return notFound()
+	}
+	if actor != target && actorRole != "owner" {
+		return fail(CodeForbiddenRole, SentenceForbidden)
+	}
 	var role string
 	err = tx.QueryRowContext(ctx, `
 		SELECT role FROM memberships WHERE household_id = ? AND user_id = ?`, householdID, target).Scan(&role)

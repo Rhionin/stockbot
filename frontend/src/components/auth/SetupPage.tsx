@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Alert, Anchor, Button, Form, PasswordInput, Stack, Text, TextInput, Title } from '@stockbot/ui/primitives';
 import { webStyle } from '@stockbot/ui/theme';
-import { PASSWORD_TOO_SHORT, hostedErrorSentence, inlineFailure } from '@stockbot/shared/contract';
+import { CODE_NOT_FOUND, PASSWORD_TOO_SHORT, SETUP_CODE_REJECTED_SENTENCE, hostedErrorSentence, inlineFailure } from '@stockbot/shared/contract';
 import { ApiError, getLiveConfig, submitSetup } from '../../api/client';
 import { loginBrand, loginLede } from './loginStyles';
 import './LoginPage.css';
@@ -44,7 +44,7 @@ export const SetupPage = () => {
         : `The account is ready. Sign in at ${next}.`);
     } catch (requestError) {
       const code = requestError instanceof ApiError ? requestError.code : '';
-      setError(code !== '' ? hostedErrorSentence(code) : (inlineFailure(requestError, hostedErrorSentence('not_found')) ?? ''));
+      setError(code === CODE_NOT_FOUND ? SETUP_CODE_REJECTED_SENTENCE : code !== '' ? hostedErrorSentence(code) : (inlineFailure(requestError, hostedErrorSentence('not_found')) ?? ''));
     } finally {
       setPending(false);
     }
@@ -72,8 +72,8 @@ export const SetupPage = () => {
               {!recover && (
                 <TextInput label="Name" value={name} onChangeText={setName} required disabled={pending} />
               )}
-              <TextInput label="Email" type="email" value={email} onChangeText={setEmail} required disabled={pending} autoComplete="username" />
-              <PasswordInput label={recover ? 'New password' : 'Password'} value={password} onChangeText={setPassword} required disabled={pending} />
+              <TextInput label="Email" name="email" type="email" value={email} onChangeText={setEmail} required disabled={pending} autoComplete="username" autoCapitalize="none" autoCorrect={false} spellCheck={false} />
+              <PasswordInput name="password" autoComplete="new-password" label={recover ? 'New password' : 'Password'} value={password} onChangeText={setPassword} required disabled={pending} />
               <Button submit loading={pending}>Save account</Button>
               <Button variant="subtle" onPress={() => setRecover((current) => !current)}>
                 {recover ? 'This is a first account' : 'I already have an account'}

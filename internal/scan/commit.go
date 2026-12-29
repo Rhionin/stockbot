@@ -36,14 +36,13 @@ var (
 	ErrNotStockOut = errors.New("not a stock-out")
 )
 
-// EmptyShelfLink is a link onto a live item that has nothing on hand.
-// The barcode override and the scan's product are already stored, and the scan
-// is still pending. ItemID is that household item.
-type EmptyShelfLink struct {
-	ItemID string
-}
+// NoItemError is a stock-out of a product this household does not stock.
+// The scan is left pending, and the person names it before it is committed.
+type NoItemError struct{}
 
-func (e *EmptyShelfLink) Error() string { return "nothing on hand" }
+func (e *NoItemError) Error() string {
+	return "household does not stock this product"
+}
 
 // UnitsOnHandError refuses a backfill because the item already has units.
 type UnitsOnHandError struct {
@@ -113,7 +112,7 @@ func (r *Queue) CommitStockInTx(ctx context.Context, scope tenant.Scope, tx *sql
 	if err := openScanCheck(ctx, scope, tx, scanEntry.ID); err != nil {
 		return err
 	}
-	if err := claimPendingScan(ctx, scope, tx, scanEntry.ID, r.now(), ""); err != nil {
+	if err := claimPendingScan(ctx, scope, tx, scanEntry.ID, r.now()); err != nil {
 		return err
 	}
 	itemID, err := r.findOrCreateItem(ctx, scope, tx, scanEntry.UserID, *scanEntry.ProductID)

@@ -2632,6 +2632,7 @@ describe('ScanQueuePage opening banner', () => {
     render(<ScanQueuePage />);
 
     expect(await screen.findByText('Opening inventory')).toBeInTheDocument();
+    expect(screen.getByText('Scan what you already have. Stockbot counts it as your starting stock, not as something you used.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'This scan is complete' }));
 
     await waitFor(() => expect(screen.queryByText('Opening inventory')).not.toBeInTheDocument());

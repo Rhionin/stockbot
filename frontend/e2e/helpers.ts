@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test'
+import { expect, type APIRequestContext, type Locator, type Page, type Route } from '@playwright/test'
 
 type AxeViolations = Awaited<ReturnType<AxeBuilder['analyze']>>['violations']
 
@@ -224,4 +224,38 @@ export const resetSharedState = async (request: APIRequestContext): Promise<void
     data: { mode: 'stock_in' },
   })
   expect(mode.ok()).toBe(true)
+}
+
+export interface HeldRoute {
+  /** Lets every held request, and every later match, go through. */
+  release: () => void
+  /** Resolves once the first matching request is being held. */
+  seen: Promise<void>
+}
+
+/**
+ * Holds requests that match `pattern` (and `method`, when given) until release()
+ * is called, so a test can assert the loading or pending state and then let the
+ * response through. Use this instead of a fixed delay, which races slow runners.
+ * `forward` runs for each request after the hold; it defaults to route.continue().
+ */
+export async function holdRoute(
+  page: Page,
+  pattern: string | RegExp,
+  options: { method?: string, forward?: (route: Route) => Promise<void> } = {},
+): Promise<HeldRoute> {
+  let release = () => {}
+  const released = new Promise<void>((resolve) => { release = resolve })
+  let markSeen = () => {}
+  const seen = new Promise<void>((resolve) => { markSeen = resolve })
+  await page.route(pattern, async (route) => {
+    if (options.method !== undefined && route.request().method() !== options.method.toUpperCase()) {
+      await route.fallback()
+      return
+    }
+    markSeen()
+    await released
+    await (options.forward ?? ((held) => held.continue()))(route).catch(() => {})
+  })
+  return { release, seen }
 }

@@ -497,9 +497,36 @@ func (s *Service) deviceOnlineAt(now time.Time, deviceID, kind, seenDB string) b
 		}
 	}
 	if kind == "direct" {
-		online = true
+		online = s.directScannerConnected()
 	}
 	return online
+}
+
+// HouseholdCaptureOnline reports whether any non-revoked hub or scanner in the
+// household is online by the same rules as the devices list. The server's own
+// direct scanner is not counted.
+func (s *Service) HouseholdCaptureOnline(ctx context.Context, householdID string) bool {
+	if s == nil || householdID == "" {
+		return false
+	}
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT id, kind, COALESCE(last_seen_at, '') FROM devices
+		WHERE household_id = ? AND kind <> 'direct' AND COALESCE(revoked_at, '') = ''`, householdID)
+	if err != nil {
+		return false
+	}
+	defer rows.Close()
+	now := s.clock()
+	for rows.Next() {
+		var id, kind, seen string
+		if err := rows.Scan(&id, &kind, &seen); err != nil {
+			return false
+		}
+		if s.deviceOnlineAt(now, id, kind, seen) {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *Service) ListDevices(ctx context.Context, userID, householdID string) ([]DeviceView, error) {
@@ -530,7 +557,7 @@ func (s *Service) ListDevices(ctx context.Context, userID, householdID string) (
 			&d.DefaultDirection, &d.InactivityRevertSeconds, &d.CommitMode, &battery, &charging); err != nil {
 			return nil, AsError(err)
 		}
-		if s.hideDirect && d.Kind == string(DeviceKindDirect) {
+		if !s.directScannerConnected() && d.Kind == string(DeviceKindDirect) {
 			continue
 		}
 		if battery.Valid {

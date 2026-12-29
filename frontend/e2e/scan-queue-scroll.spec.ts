@@ -93,7 +93,7 @@ const touchSwipe = async (page: Page, fromX: number, fromY: number, toY: number)
       type: 'touchMove',
       touchPoints: [{ x, y }],
     })
-    await new Promise((resolve) => setTimeout(resolve, 16))
+    await page.evaluate(() => new Promise(requestAnimationFrame))
   }
   await client.send('Input.dispatchTouchEvent', {
     type: 'touchEnd',

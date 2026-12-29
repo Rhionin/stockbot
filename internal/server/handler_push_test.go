@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -559,9 +560,11 @@ func TestPushListenerStopsWithTheServer(t *testing.T) {
 	}
 	streams.Stop()
 	deadline := time.Now().Add(2 * time.Second)
+	// WHY: push.Listen's done channel is discarded by the server, so the unsubscribe can only be observed by polling the subscriber count.
+	poll := time.NewTicker(10 * time.Millisecond)
+	defer poll.Stop()
 	for b.SubscriberCount() >= listening && time.Now().Before(deadline) {
-		// WHY: push.Listen's done channel is discarded by the server, so the unsubscribe can only be observed by polling the subscriber count.
-		time.Sleep(10 * time.Millisecond)
+		<-poll.C
 	}
 	if got := b.SubscriberCount(); got != listening-1 {
 		t.Fatalf("subscribers after shutdown = %d, want %d", got, listening-1)
@@ -649,5 +652,195 @@ func TestPushSaveDefaultsUserIDFromPrincipal(t *testing.T) {
 	handler.ServeHTTP(rec, req)
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestPushSubscriptionRejectsInternalHosts(t *testing.T) {
+	cfg := testPushConfig(t, nil)
+	var cases []handlerTestCase
+	for _, host := range []string{"127.0.0.1", "10.0.0.5", "192.168.1.20", "169.254.169.254", "100.64.0.9", "[::1]", "printer.local", "localhost"} {
+		cases = append(cases, handlerTestCase{
+			name:    "rejects " + host,
+			options: []Option{WithPush(cfg)},
+			httpExchange: httpExchange{
+				method:         "POST",
+				path:           "/api/push/subscriptions",
+				body:           `{"endpoint":"https://` + host + `/push/abc","keys":{"p256dh":"p256dh-key","auth":"auth-key"}}`,
+				expectedStatus: http.StatusBadRequest,
+				assertions:     []assertion{{path: "$.error", value: "Enter a push subscription from this browser."}},
+			},
+			afterRequest: func(env testEnv) { assertStoredKinds(env, map[string]string{}) },
+		})
+	}
+	runHandlerTests(t, cases)
+}
+
+func TestPushSubscriptionAcceptsBrowserPushServices(t *testing.T) {
+	cfg := testPushConfig(t, nil)
+	endpoints := []string{
+		"https://fcm.googleapis.com/fcm/send/abc123",
+		"https://updates.push.services.mozilla.com/wpush/v2/abc123",
+		"https://web.push.apple.com/QabC123",
+	}
+	var cases []handlerTestCase
+	for _, endpoint := range endpoints {
+		cases = append(cases, handlerTestCase{
+			name:    "accepts " + endpoint,
+			options: []Option{WithPush(cfg)},
+			httpExchange: httpExchange{
+				method:         "POST",
+				path:           "/api/push/subscriptions",
+				body:           `{"endpoint":"` + endpoint + `","keys":{"p256dh":"p256dh-key","auth":"auth-key"}}`,
+				expectedStatus: http.StatusOK,
+				assertions:     []assertion{{path: "$.endpoint", value: endpoint}},
+			},
+		})
+	}
+	runHandlerTests(t, cases)
+}
+
+func TestPushMemberCannotClaimOperatorNotifications(t *testing.T) {
+	var mu sync.Mutex
+	var reached []string
+	cfg := testPushConfig(t, func(_ context.Context, sub push.Subscription, _ []byte) (int, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		reached = append(reached, sub.Endpoint)
+		return 201, nil
+	})
+	handler, env := setupTestWithContributor(t, nil, WithPush(cfg))
+	if _, err := env.DB.Exec(`
+		INSERT INTO users (id, name, email_norm, pw_hash, idp, operator, created_at)
+		VALUES ('op-1', 'Nia North', 'nia-op@example.test', 'hash', 'local', 1, '2026-06-01T00:00:00Z')`); err != nil {
+		t.Fatal(err)
+	}
+	save := func(userID, endpoint, bodyUserID string) {
+		body := `{"endpoint":"` + endpoint + `","userId":"` + bodyUserID + `","keys":{"p256dh":"p256dh-key","auth":"auth-key"}}`
+		req := httptest.NewRequest(http.MethodPost, "/api/push/subscriptions", strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req = req.WithContext(auth.WithPrincipal(req.Context(), auth.Principal{Kind: "account", UserID: userID}))
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("save = %d %s", rec.Code, rec.Body.String())
+		}
+	}
+	save("op-1", "https://push.example/operator", "")
+	save("member-id", "https://push.example/member", "op-1")
+
+	sender := push.NewSender(push.NewSubscriptions(env.DB), cfg)
+	sender.NotifyOperators(context.Background(), push.Notice{Title: "Hub alert", Body: "A hub dropped unsent scans.", URL: "/"})
+
+	mu.Lock()
+	defer mu.Unlock()
+	if len(reached) != 1 || reached[0] != "https://push.example/operator" {
+		t.Fatalf("operator alerts reached %v", reached)
+	}
+}
+
+func TestPushSaveIgnoresBodyUserID(t *testing.T) {
+	cfg := testPushConfig(t, nil)
+	handler, env := setupTestWithContributor(t, nil, WithPush(cfg))
+	body := `{"endpoint":"https://push.example/device","userId":"operator-id","keys":{"p256dh":"p256dh-key","auth":"auth-key"}}`
+	req := httptest.NewRequest(http.MethodPost, "/api/push/subscriptions", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	req = req.WithContext(auth.WithPrincipal(req.Context(), auth.Principal{Kind: "account", UserID: "member-id"}))
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d %s", rec.Code, rec.Body.String())
+	}
+	var stored string
+	if err := env.DB.QueryRow(`SELECT user_id FROM push_subscriptions`).Scan(&stored); err != nil {
+		t.Fatal(err)
+	}
+	if stored != "member-id" {
+		t.Fatalf("stored user %q", stored)
+	}
+}
+
+func pushRepairEnv(t *testing.T) (http.Handler, testEnv, string, func(userID, endpoint string) int) {
+	t.Helper()
+	handler, env := setupTestWithContributor(t, nil, WithPush(testPushConfig(t, nil)))
+	var house string
+	if err := env.DB.QueryRow(`SELECT id FROM households WHERE is_primary = 1`).Scan(&house); err != nil {
+		t.Fatal(err)
+	}
+	save := func(userID, endpoint string) int {
+		body := `{"endpoint":"` + endpoint + `","keys":{"p256dh":"p256dh-key","auth":"auth-key"}}`
+		req := httptest.NewRequest(http.MethodPost, "/api/push/subscriptions", strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req = req.WithContext(auth.WithPrincipal(req.Context(), auth.Principal{Kind: "account", UserID: userID}))
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		return rec.Code
+	}
+	return handler, env, house, save
+}
+
+func addPushMember(env testEnv, house, id string, operator int) {
+	env.T.Helper()
+	execPushRows(env,
+		`INSERT INTO users (id, name, email_norm, pw_hash, idp, operator, created_at)
+		 VALUES ('`+id+`', 'Member', '`+id+`@example.test', 'hash', 'local', `+string(rune('0'+operator))+`, '2026-06-01T00:00:00Z')`,
+		`INSERT INTO memberships (household_id, user_id, role, created_at)
+		 VALUES ('`+house+`', '`+id+`', 'member', '2026-06-01T00:00:00Z')`,
+	)
+}
+
+func storedPushUser(env testEnv, endpoint string) string {
+	env.T.Helper()
+	var user sql.NullString
+	if err := env.DB.QueryRow(`SELECT user_id FROM push_subscriptions WHERE endpoint = ?`, endpoint).Scan(&user); err != nil {
+		env.T.Fatal(err)
+	}
+	return user.String
+}
+
+func TestPushResaveRepairsPlaceholderOwner(t *testing.T) {
+	_, env, house, save := pushRepairEnv(t)
+	addPushMember(env, house, "op-1", 1)
+	const endpoint = "https://push.example/old"
+	execPushRows(env, `INSERT INTO push_subscriptions (endpoint, household_id, p256dh, auth, origin, user_id, device_id, kind)
+		VALUES ('`+endpoint+`', '`+house+`', 'p256dh-key', 'auth-key', '', 'user-1', '', 'webpush')`)
+	if code := save("op-1", endpoint); code != http.StatusOK {
+		t.Fatalf("save = %d", code)
+	}
+	if got := storedPushUser(env, endpoint); got != "op-1" {
+		t.Fatalf("owner %q", got)
+	}
+	ops, err := push.NewSubscriptions(env.DB).ListOperator(t.Context())
+	if err != nil || len(ops) != 1 || ops[0].Endpoint != endpoint {
+		t.Fatalf("operator rows %v %v", ops, err)
+	}
+}
+
+func TestPushResaveKeepsCurrentMemberOwner(t *testing.T) {
+	_, env, house, save := pushRepairEnv(t)
+	addPushMember(env, house, "member-a", 0)
+	addPushMember(env, house, "member-b", 0)
+	const endpoint = "https://push.example/a"
+	if code := save("member-a", endpoint); code != http.StatusOK {
+		t.Fatalf("save a = %d", code)
+	}
+	if code := save("member-b", endpoint); code != http.StatusOK {
+		t.Fatalf("save b = %d", code)
+	}
+	if got := storedPushUser(env, endpoint); got != "member-a" {
+		t.Fatalf("owner %q", got)
+	}
+}
+
+func TestPushResaveReplacesFormerMemberOwner(t *testing.T) {
+	_, env, house, save := pushRepairEnv(t)
+	addPushMember(env, house, "member-b", 0)
+	const endpoint = "https://push.example/former"
+	execPushRows(env, `INSERT INTO push_subscriptions (endpoint, household_id, p256dh, auth, origin, user_id, device_id, kind)
+		VALUES ('`+endpoint+`', '`+house+`', 'p256dh-key', 'auth-key', '', 'gone-user', '', 'webpush')`)
+	if code := save("member-b", endpoint); code != http.StatusOK {
+		t.Fatalf("save = %d", code)
+	}
+	if got := storedPushUser(env, endpoint); got != "member-b" {
+		t.Fatalf("owner %q", got)
 	}
 }

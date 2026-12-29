@@ -31,10 +31,10 @@ function expectSides(box: { x: number; y: number; width: number }, side: number,
 
 // Inventory and history render the shell banner as the first child of main.
 // Mantine turns the header's px height into rem with a 16px base, and this
-// app's root font is 15px, so 112px paints as 105 and 56px paints as 52.5.
+// app's root font is 15px, so 56px paints as 52.5 (one row at every width; phones put the sections in a bottom bar).
 // Shell padding is xs (0.625rem = 9.375px) below 768 and md (15px) from there.
 function shellBannerTop(viewport: number): number {
-  const header = (viewport < 768 ? 112 : 56) / 16 * 15
+  const header = 56 / 16 * 15
   const padding = viewport < 768 ? 0.625 * 15 : 15
   return header + padding
 }

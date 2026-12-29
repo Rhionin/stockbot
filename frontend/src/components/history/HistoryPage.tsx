@@ -195,9 +195,6 @@ export function HistoryPage({ inlineItemId, unit, onChanged, onView, onFailed, r
 
   return (
     <Stack webHook="bin-page history-page" gap="md">
-      {inlineItemId === undefined && <Anchor webHook="history-back" to={grouped ? `/groups/${subjectId}` : listView.rememberedUrl('/inventory')}>
-        {grouped ? 'Group' : 'Inventory'}
-      </Anchor>}
       {loading && !showingSaved && <Loader aria-label="Loading history" />}
       {showingSaved && !offlineLoad && error === '' && <ServerNoticeBanner text={UPDATING_TEXT} inset />}
       {showingSaved && (offlineLoad || error !== '') && (

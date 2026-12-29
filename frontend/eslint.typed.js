@@ -72,6 +72,20 @@ export const reactHooksErrorRules = {
   'react-hooks/fbt': 'error',
 };
 
+const fixedWaitMessage = 'Do not wait on a timer: hold the request with holdRoute, use expect.poll or waitFor, or fake timers with vi.advanceTimersByTimeAsync.';
+
+/** Fixed timer waits are banned in every test file, specs and Vitest alike. */
+export const testRestrictedSyntax = [
+  {
+    selector: 'CallExpression[callee.name="setTimeout"]',
+    message: fixedWaitMessage,
+  },
+  {
+    selector: 'CallExpression[callee.object.name=/^(window|globalThis)$/][callee.property.name="setTimeout"]',
+    message: fixedWaitMessage,
+  },
+];
+
 /** Selectors only the Playwright specs are held to. */
 export const e2eRestrictedSyntax = [
   {
@@ -142,7 +156,14 @@ export const typedLint = defineConfig([
     // no-restricted-syntax entry replaces the earlier one.
     files: ['**/e2e/**/*.{ts,tsx}'],
     rules: {
-      'no-restricted-syntax': ['error', ...noRestrictedSyntaxRule.slice(1), ...e2eRestrictedSyntax],
+      'no-restricted-syntax': ['error', ...noRestrictedSyntaxRule.slice(1), ...testRestrictedSyntax, ...e2eRestrictedSyntax],
+    },
+  },
+  {
+    files: ['**/*.test.{ts,tsx}'],
+    ignores: ['**/e2e/**'],
+    rules: {
+      'no-restricted-syntax': ['error', ...noRestrictedSyntaxRule.slice(1), ...testRestrictedSyntax],
     },
   },
   {

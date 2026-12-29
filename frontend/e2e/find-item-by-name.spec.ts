@@ -13,7 +13,7 @@ test.describe('find item by name', () => {
       })
 
     await page.goto('/inventory')
-    await page.getByRole('button', { name: 'Add an item' }).click()
+    await page.getByRole('button', { name: 'Add an item' }).first().click()
     await page.getByLabel('Name').fill(unique)
     await page.getByLabel('Brand').fill('Pantry')
     await page.getByLabel('Category').fill('Preserves')

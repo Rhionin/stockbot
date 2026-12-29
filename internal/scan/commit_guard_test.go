@@ -13,9 +13,6 @@ import (
 )
 
 func TestShelfErrorsSpeakPlainly(t *testing.T) {
-	if (&EmptyShelfLink{}).Error() != "nothing on hand" {
-		t.Fatal("empty shelf")
-	}
 	if (&UnitsOnHandError{}).Error() != "units on hand" {
 		t.Fatal("units on hand")
 	}

@@ -25,7 +25,7 @@ type CreateHandler struct {
 }
 
 func (h *CreateHandler) Handle(req Request[api.ProductWriteBody, struct{}]) (Created, error) {
-	if req.Body.Name == "" {
+	if strings.TrimSpace(req.Body.Name) == "" {
 		return Created{}, BadRequest("name is required")
 	}
 	if err := validateWriteContribution(req.Body); err != nil {

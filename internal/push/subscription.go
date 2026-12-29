@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/Rhionin/stockbot/internal/publichost"
 	"github.com/Rhionin/stockbot/internal/tenant"
 )
 
@@ -51,7 +52,7 @@ func (s Subscription) Problem() string {
 	}
 	endpoint := strings.TrimSpace(s.Endpoint)
 	parsed, err := url.Parse(endpoint)
-	if err != nil || parsed.Scheme != "https" || parsed.Host == "" || parsed.User != nil {
+	if err != nil || parsed.Scheme != "https" || parsed.Host == "" || parsed.User != nil || !publichost.Name(parsed.Hostname()) {
 		return "Enter a push subscription from this browser."
 	}
 	if len(endpoint) > 2000 || !pushKey(s.P256dh, 200) || !pushKey(s.Auth, 100) {
@@ -130,14 +131,15 @@ func (s *Subscriptions) SaveChanged(ctx context.Context, scope tenant.Scope, sub
 		SELECT 1 FROM push_subscriptions
 		WHERE household_id = ? AND endpoint = ? AND p256dh = ? AND auth = ? AND kind = ?
 			AND (? = '' OR origin = ?)
-			AND (? IS NULL OR user_id = ?)
+			AND (? IS NULL OR (user_id IS NOT NULL AND EXISTS (
+				SELECT 1 FROM memberships m WHERE m.household_id = push_subscriptions.household_id AND m.user_id = push_subscriptions.user_id)))
 			AND (? = '' OR device_id = ?)
 			AND (? = '' OR NOT EXISTS (
 				SELECT 1 FROM push_subscriptions other
 				WHERE other.household_id = ? AND other.endpoint != ? AND other.device_id = ?))`,
 		scope.HouseholdID(), sub.Endpoint, sub.P256dh, sub.Auth, sub.Kind,
 		sub.Origin, sub.Origin,
-		user, user,
+		user,
 		sub.DeviceID, sub.DeviceID,
 		sub.DeviceID, scope.HouseholdID(), sub.Endpoint, sub.DeviceID,
 	).Scan(&same)
@@ -155,7 +157,9 @@ func (s *Subscriptions) SaveChanged(ctx context.Context, scope tenant.Scope, sub
 
 // Save inserts or replaces the keys for an endpoint. A browser refreshes
 // those keys without changing the endpoint. A non-empty origin, user, or
-// device replaces a blank one already stored. When both the user and the
+// device replaces a blank one already stored. A stored user that is no longer
+// a member of the household (a placeholder, unknown id or former member) is
+// replaced too, but a current member's row is never taken over. When both the user and the
 // device are set, older endpoints for that pair are removed.
 func (s *Subscriptions) Save(ctx context.Context, scope tenant.Scope, sub Subscription) error {
 	if err := scope.Require(); err != nil {
@@ -190,7 +194,13 @@ func (s *Subscriptions) Save(ctx context.Context, scope tenant.Scope, sub Subscr
 			auth = excluded.auth,
 			kind = excluded.kind,
 			origin = CASE WHEN excluded.origin != '' THEN excluded.origin ELSE push_subscriptions.origin END,
-			user_id = COALESCE(excluded.user_id, push_subscriptions.user_id),
+			user_id = CASE
+				WHEN push_subscriptions.user_id IS NOT NULL AND EXISTS (
+					SELECT 1 FROM memberships m
+					WHERE m.household_id = push_subscriptions.household_id AND m.user_id = push_subscriptions.user_id)
+				THEN push_subscriptions.user_id
+				ELSE COALESCE(excluded.user_id, push_subscriptions.user_id)
+			END,
 			device_id = CASE WHEN excluded.device_id != '' THEN excluded.device_id ELSE push_subscriptions.device_id END,
 			updated_at = CURRENT_TIMESTAMP
 		WHERE push_subscriptions.household_id = excluded.household_id`,

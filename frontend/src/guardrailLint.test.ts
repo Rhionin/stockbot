@@ -50,6 +50,41 @@ describe('e2e spec lint bans', () => {
   });
 });
 
+describe('fixed timer wait bans', () => {
+  async function testFileRules() {
+    const block = (await policy()).typedLint.find((b) => b.files?.includes('**/*.test.{ts,tsx}') && b.rules?.['no-restricted-syntax']);
+    if (!block?.rules) throw new Error('the test file block is missing from typedLint');
+    return { 'no-restricted-syntax': block.rules['no-restricted-syntax'] };
+  }
+  const waitSource = 'await new Promise((resolve) => setTimeout(resolve, 20))';
+
+  it('rejects a setTimeout wait in an e2e spec', async () => {
+    const messages = lint(waitSource, await e2eRules());
+    expect(messages.map((m) => m.message)).toEqual([expect.stringContaining('holdRoute')]);
+  });
+
+  it('rejects a setTimeout wait in a Vitest file, including window.setTimeout', async () => {
+    expect(lint(waitSource, await testFileRules())).toHaveLength(1);
+    expect(lint('window.setTimeout(done, 5)', await testFileRules())).toHaveLength(1);
+  });
+
+  it('allows test.setTimeout and fake timer advances', async () => {
+    const source = `
+      test.setTimeout(60_000)
+      await vi.advanceTimersByTimeAsync(20)
+      vi.advanceTimersByTime(20)
+    `;
+    expect(lint(source, await e2eRules())).toEqual([]);
+    expect(lint(source, await testFileRules())).toEqual([]);
+  });
+
+  it('allows a disabled line that gives a reason', async () => {
+    const source = `// eslint-disable-next-line no-restricted-syntax -- the code under test reads the real clock
+${waitSource}`;
+    expect(lint(source, await testFileRules())).toEqual([]);
+  });
+});
+
 describe('function size and complexity caps', () => {
   async function sizeRules() {
     const block = (await policy()).typedLint.find((b) => b.rules && 'max-lines-per-function' in b.rules);

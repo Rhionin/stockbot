@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Rhionin/stockbot/internal/events"
+	"github.com/Rhionin/stockbot/internal/publichost"
 	"github.com/Rhionin/stockbot/internal/tenant"
 	webpush "github.com/SherClockHolmes/webpush-go"
 )
@@ -38,7 +39,12 @@ func pushRecordSize(payload []byte) uint32 {
 	return uint32(len(payload) + pushRecordOverhead)
 }
 
-var pushClient = &http.Client{Timeout: 15 * time.Second}
+// pushClient does not follow redirects: a push service answers directly, and
+// a redirect could point the request at an internal address.
+var pushClient = &http.Client{
+	Timeout:       15 * time.Second,
+	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+}
 
 // Sender delivers a notice to every stored browser and drops subscriptions
 // the push service says are gone.
@@ -208,6 +214,10 @@ func (s *Sender) deliverAll(ctx context.Context, scope tenant.Scope, notice Noti
 			skipped++
 			continue
 		}
+		if !sub.IsFCM() && !publichost.Name(endpointHostname(sub.Endpoint)) {
+			log.Printf("scan alerts: skipped a subscription whose address is not a public push service")
+			continue
+		}
 		status, _ := s.deliver(ctx, sub, payload)
 		// Host only. The path is a capability and the keys are secrets. A
 		// device token is a secret too, so the app is named by kind alone.
@@ -312,6 +322,14 @@ func deliverWebPush(client webpush.HTTPClient, cfg Config, sub Subscription, pay
 		return 0, err
 	}
 	return 0, nil
+}
+
+func endpointHostname(raw string) string {
+	parsed, err := url.Parse(raw)
+	if err != nil {
+		return ""
+	}
+	return parsed.Hostname()
 }
 
 func endpointHost(raw string) string {

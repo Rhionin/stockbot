@@ -5,7 +5,6 @@ import { clearOfflineBanner, OFFLINE_SENTENCE, SERVER_ERROR_FALLBACK } from '@st
 import { ServerNoticeBanner } from '../shell/ServerNoticeBanner';
 import { ScanEntryCard } from './ScanEntryCard';
 import type { ScanEntry } from '@stockbot/shared/types';
-import { openLinkOptions } from './openLinkOptions';
 
 const barcode = '049000000294';
 
@@ -61,13 +60,6 @@ interface Outcome {
   offline?: boolean;
 }
 
-const noneOnHand = {
-  error: 'Nothing on hand to take out.',
-  code: 'none_on_hand',
-  itemId: 'item-sour',
-  onHand: 0,
-};
-
 const history = {
   kind: 'product',
   id: 'item-sour',
@@ -99,67 +91,6 @@ const history = {
 
 const outcomes: Outcome[] = [
   {
-    name: 'an unknown barcode asks which item and can be added, with no backfill',
-    kind: 'define',
-    visible: ['New item', 'Add as a new item', 'Product name'],
-    absent: ['Add it and take it out', 'Not in Stockbot yet? Add it and take it out.'],
-    nameDisabled: true,
-  },
-  {
-    name: 'a lookup name is prefilled',
-    kind: 'define',
-    lookupName: 'Sour cream',
-    visible: ['New item', 'Add as a new item'],
-    absent: ['Add it and take it out'],
-  },
-  {
-    name: 'add as a new item leaves the scan pending with nothing on hand',
-    kind: 'add',
-    typedName: 'Sour cream',
-    onHand: 0,
-    visible: ['Nothing on hand to take out.', 'Add it and take it out', 'Sour cream'],
-    absent: ['New item', 'Add as a new item'],
-    refreshed: true,
-  },
-  {
-    name: 'a prefilled name is the product that gets created',
-    kind: 'add',
-    lookupName: 'Sour cream',
-    onHand: 0,
-    visible: ['Add it and take it out', 'Nothing on hand to take out.'],
-    absent: ['New item'],
-    refreshed: true,
-  },
-  {
-    name: 'a new item that already has units keeps the normal stock-out',
-    kind: 'add',
-    typedName: 'Sour cream',
-    onHand: 2,
-    visible: ['Sour cream'],
-    absent: ['Add it and take it out', 'Nothing on hand to take out.'],
-    confirm: true,
-    refreshed: true,
-  },
-  {
-    name: 'linking an empty shelf keeps the link and offers backfill',
-    kind: 'link',
-    status: 409,
-    body: noneOnHand,
-    visible: ['Nothing on hand to take out.', 'Add it and take it out'],
-    absent: ['New item', 'Add as a new item'],
-    refreshed: false,
-  },
-  {
-    name: 'linking an item that has units takes it out',
-    kind: 'link',
-    status: 200,
-    body: { ...entry(true), status: 'committed', onHand: 2 },
-    visible: [],
-    absent: ['Add it and take it out', 'New item'],
-    confirm: true,
-    refreshed: true,
-  },
-  {
     name: 'backfill success toasts and undo deletes the backfill move',
     kind: 'backfill',
     status: 200,
@@ -175,17 +106,6 @@ const outcomes: Outcome[] = [
     undoId: 'move-backfill',
     refreshed: true,
     confirm: true,
-  },
-  {
-    name: 'product_unresolved sends the person back to define the barcode',
-    kind: 'backfill',
-    status: 400,
-    body: { error: 'Choose which item this is first.', code: 'product_unresolved' },
-    visible: ['Choose which item this is first.', 'New item', 'Add as a new item'],
-    absent: ['Add it and take it out'],
-    toast: 'Choose which item this is first.',
-    confirm: true,
-    refreshed: false,
   },
   {
     name: 'units_on_hand refreshes the card and offers the normal stock-out',
@@ -306,126 +226,6 @@ const outcomes: Outcome[] = [
     absent: ['Added and taken out.', 'No inventory item is available for this product.', 'Not in your pantry'],
   },
   {
-    name: 'a shelved item is on hand 0 and offers backfill',
-    kind: 'add',
-    typedName: 'Sour cream',
-    onHand: 0,
-    visible: ['Add it and take it out', 'Nothing on hand to take out.'],
-    absent: ['New item'],
-    refreshed: true,
-  },
-  {
-    name: 'patch link_target_gone drops the item and reloads suggestions',
-    kind: 'patch',
-    status: 409,
-    body: { error: "That item isn't available anymore. Pick another.", code: 'link_target_gone' },
-    suggestions: [{ itemId: 'item-kept', productId: 'prod-kept', name: 'Kept Oats', onHand: 2 }],
-    typedName: 'Sour cream',
-    visible: ["That item isn't available anymore. Pick another.", 'Kept Oats', 'New item'],
-    absent: ['Add it and take it out'],
-    toast: "That item isn't available anymore. Pick another.",
-    readsSuggestions: true,
-  },
-  {
-    name: 'patch conflicting_fields shows the server sentence',
-    kind: 'patch',
-    status: 400,
-    body: { error: 'Choose one change at a time.', code: 'conflicting_fields' },
-    typedName: 'Sour cream',
-    visible: ['Choose one change at a time.', 'New item', 'Add as a new item', 'Sour cream'],
-    absent: ['Add it and take it out'],
-    toast: 'Choose one change at a time.',
-  },
-  {
-    name: 'link suggestions leave out the scan\'s own product',
-    kind: 'suggest',
-    status: 200,
-    body: {
-      suggestions: [
-        { itemId: 'item-own', productId: 'prod-sour', name: 'Own cream', onHand: 1 },
-        { itemId: 'item-kept', productId: 'prod-kept', name: 'Kept Oats', onHand: 2 },
-      ],
-    },
-    visible: ['Kept Oats', "That item isn't available anymore. Pick another."],
-    absent: ['Own cream', 'Add it and take it out'],
-    toast: "That item isn't available anymore. Pick another.",
-    readsSuggestions: true,
-  },
-  {
-    name: 'link suggestions 404 scan_not_found shows the server sentence',
-    kind: 'suggest',
-    status: 404,
-    body: { error: 'This scan is no longer in the queue.', code: 'scan_not_found' },
-    visible: ['This scan is no longer in the queue.'],
-    absent: ['Add it and take it out'],
-    toast: 'This scan is no longer in the queue.',
-    refreshed: true,
-    readsSuggestions: true,
-  },
-  {
-    name: 'link suggestions not_pending shows the server sentence',
-    kind: 'suggest',
-    status: 400,
-    body: { error: 'This scan was already handled.', code: 'not_pending' },
-    visible: ['This scan was already handled.'],
-    absent: ['Add it and take it out'],
-    toast: 'This scan was already handled.',
-    refreshed: true,
-    readsSuggestions: true,
-  },
-  {
-    name: 'link suggestions not_stock_out shows the server sentence',
-    kind: 'suggest',
-    status: 400,
-    body: { error: 'This only works when taking something out.', code: 'not_stock_out' },
-    visible: ['This only works when taking something out.'],
-    absent: ['Add it and take it out'],
-    toast: 'This only works when taking something out.',
-    readsSuggestions: true,
-  },
-  {
-    name: 'link suggestions direction_unset shows the server sentence',
-    kind: 'suggest',
-    status: 400,
-    body: { error: 'Choose stock in or stock out first.', code: 'direction_unset' },
-    visible: ['Choose stock in or stock out first.'],
-    absent: ['Add it and take it out'],
-    toast: 'Choose stock in or stock out first.',
-    readsSuggestions: true,
-  },
-  {
-    name: 'patch link_target_gone drops the created product when suggestions cannot reload',
-    kind: 'patch',
-    status: 409,
-    body: { error: "That item isn't available anymore. Pick another.", code: 'link_target_gone' },
-    openingSuggestions: [
-      { itemId: 'item-new', productId: 'prod-new', name: 'Fresh Cream', onHand: 0 },
-      { itemId: 'item-kept', productId: 'prod-kept', name: 'Kept Oats', onHand: 2 },
-    ],
-    suggestionsFail: true,
-    typedName: 'Sour cream',
-    visible: ["That item isn't available anymore. Pick another.", 'Kept Oats', 'New item'],
-    absent: ['Fresh Cream', 'Add it and take it out'],
-    toast: "That item isn't available anymore. Pick another.",
-    readsSuggestions: true,
-  },
-  {
-    name: 'a create rejected as link_target_gone does not drop a suggestion that has no product',
-    kind: 'patch',
-    createStatus: 409,
-    createBody: { error: "That item isn't available anymore. Pick another.", code: 'link_target_gone' },
-    openingSuggestions: [
-      { itemId: 'item-blank', productId: '', name: 'Unnamed', onHand: 0 },
-      { itemId: 'item-kept', productId: 'prod-kept', name: 'Kept Oats', onHand: 2 },
-    ],
-    suggestionsFail: true,
-    typedName: 'Sour cream',
-    visible: ["That item isn't available anymore. Pick another.", 'Unnamed', 'Kept Oats'],
-    absent: ['Add it and take it out'],
-    toast: "That item isn't available anymore. Pick another.",
-    readsSuggestions: true,
-  },
-  {
     name: 'a failed undo shows the server sentence',
     kind: 'backfill',
     status: 200,
@@ -531,66 +331,7 @@ describe('backfill card', () => {
         if ((row.kind === 'backfill' || row.kind === 'none') && commits === 1) {
           return Promise.resolve(json({ error: 'Nothing on hand to take out.', code: 'none_on_hand', itemId: 'item-sour', onHand: 0 }, 409));
         }
-        if ((row.kind === 'define' || row.kind === 'add' || row.kind === 'link' || row.kind === 'patch' || row.kind === 'suggest') && commits === 1) {
-          return Promise.resolve(json({
-            error: 'barcode is not linked',
-            code: 'no_item',
-            suggestions: row.openingSuggestions ?? [{ itemId: 'item-linked', productId: 'prod-linked', name: 'Sour cream', onHand: 0 }],
-          }, 409));
-        }
-        if (row.kind === 'suggest') {
-          return Promise.resolve(json({
-            error: "That item isn't available anymore. Pick another.",
-            code: 'link_target_gone',
-          }, 409));
-        }
         return Promise.resolve(json(row.body ?? {}, row.status ?? 200));
-      }
-      if (url.startsWith('/api/products/lookup')) {
-        const product = row.lookupName === undefined
-          ? null
-          : { id: 'prod-lookup', name: row.lookupName, category: 'Dairy', unitOfMeasure: 'tub' };
-        return Promise.resolve(json({ product, source: product === null ? '' : 'global' }));
-      }
-      if (url === '/api/products' && method === 'POST') {
-        if (row.createStatus !== undefined && row.createStatus >= 400) {
-          return Promise.resolve(json(row.createBody ?? {}, row.createStatus));
-        }
-        const written = body as { name: string; category: string; unitOfMeasure: string };
-        return Promise.resolve(json({
-          id: 'prod-new',
-          name: written.name,
-          category: written.category,
-          unitOfMeasure: written.unitOfMeasure,
-          createdAt: '2026-10-18T04:40:00.000Z',
-        }, 201));
-      }
-      if (url === '/api/products/overrides' && method === 'POST') {
-        return Promise.resolve(json({ ...(body as object), source: 'user' }));
-      }
-      if (url === '/api/scans/scan-1' && method === 'PATCH') {
-        if (row.kind === 'patch') return Promise.resolve(json(row.body ?? {}, row.status ?? 400));
-        const written = body as { productId?: string; status?: string };
-        if (written.productId !== undefined && written.status === 'cancelled') {
-          return Promise.resolve(json({ error: 'Choose one change at a time.', code: 'conflicting_fields' }, 400));
-        }
-        return Promise.resolve(json({
-          ...entry(false),
-          productId: 'prod-new',
-          status: 'pending',
-          onHand: row.onHand ?? 0,
-          product: { id: 'prod-new', name: 'Sour cream', category: 'Dairy', unitOfMeasure: 'tub' },
-        }));
-      }
-      if (url === '/api/scans/scan-1/link-suggestions') {
-        if (row.suggestionsFail) return Promise.reject(new TypeError('Failed to fetch'));
-        if (row.kind === 'suggest' && row.status !== undefined && row.status !== 200) {
-          return Promise.resolve(json(row.body ?? {}, row.status));
-        }
-        const listed = row.suggestions
-          ?? (row.body as { suggestions?: unknown[] } | undefined)?.suggestions
-          ?? [];
-        return Promise.resolve(json({ suggestions: listed }));
       }
       if (url === '/api/items/item-sour/history' || url === '/api/items/item-sour-cream/history') {
         return Promise.resolve(json(history));
@@ -632,37 +373,12 @@ describe('backfill card', () => {
         refreshBefore = onChanged.mock.calls.length;
         fireEvent.click(screen.getByRole('button', { name: 'Add it and take it out' }));
       }
-    } else if (row.kind === 'define' || row.kind === 'add' || row.kind === 'link' || row.kind === 'patch' || row.kind === 'suggest') {
-      fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
-      const offer = await screen.findByRole('region', { name: 'New item' });
-      expect(offer).toBeInTheDocument();
-      if (row.lookupName !== undefined) {
-        await waitFor(() => expect(screen.getByRole('textbox', { name: 'Product name' })).toHaveValue(row.lookupName));
-      }
-      if (row.nameDisabled) {
-        await waitFor(() => expect(screen.getByRole('button', { name: 'Add as a new item' })).toBeDisabled());
-      }
-      if (row.typedName !== undefined) {
-        fireEvent.change(screen.getByRole('textbox', { name: 'Product name' }), {
-          target: { value: row.typedName },
-        });
-      }
-      if (row.kind === 'add' || row.kind === 'patch') {
-        fireEvent.click(screen.getByRole('button', { name: 'Add as a new item' }));
-      }
-      if (row.kind === 'link' || row.kind === 'suggest') {
-        await openLinkOptions();
-        fireEvent.click(screen.getByRole('button', { name: 'Link Sour cream' }));
-      }
     }
 
     await waitFor(() => {
       for (const text of row.absent) expect(screen.queryByText(text, { exact: false })).not.toBeInTheDocument();
     });
 
-    if (row.visible.some((text) => ['Kept Oats', 'Unnamed', 'Choose one change at a time.'].includes(text))) {
-      await openLinkOptions();
-    }
     await waitFor(() => {
       for (const text of row.visible) expect(screen.getAllByText(text).length).toBeGreaterThan(0);
       if (row.toast !== undefined) {
@@ -678,34 +394,6 @@ describe('backfill card', () => {
         expect(onChanged.mock.calls.length).toBe(refreshBefore);
       }
       if (row.kind !== 'backfill' && row.refreshed) expect(onChanged).toHaveBeenCalled();
-      if (row.kind === 'link' && row.refreshed === false) expect(onChanged).not.toHaveBeenCalled();
-      if (row.kind === 'add') {
-        const created = row.typedName ?? row.lookupName;
-        const product = calls.find((call) => call.url === '/api/products' && call.method === 'POST');
-        const override = calls.find((call) => call.url === '/api/products/overrides' && call.method === 'POST');
-        const patch = calls.find((call) => call.url === '/api/scans/scan-1' && call.method === 'PATCH');
-        expect(product?.body).toMatchObject({ name: created });
-        expect(override?.body).toEqual({ barcode, productId: 'prod-new' });
-        expect(patch?.body).toEqual({ productId: 'prod-new', status: 'pending' });
-        expect(calls.indexOf(product!)).toBeLessThan(calls.indexOf(override!));
-        expect(calls.indexOf(override!)).toBeLessThan(calls.indexOf(patch!));
-        expect(calls.some((call) => call.method === 'POST' && call.url === '/api/scans')).toBe(false);
-      }
-      if (row.kind === 'link' || row.kind === 'suggest') {
-        const link = calls.filter((call) => call.url.endsWith('/commit') && call.method === 'POST').at(-1);
-        expect(link?.body).toEqual({ linkProductId: 'prod-linked' });
-      }
-      if (row.kind === 'patch' || row.kind === 'add') {
-        const patches = calls.filter((call) => call.url === '/api/scans/scan-1' && call.method === 'PATCH');
-        for (const patch of patches) {
-          const written = patch.body as { productId?: string; status?: string };
-          expect(written.productId !== undefined && written.status === 'cancelled').toBe(false);
-        }
-      }
-      if (row.readsSuggestions) {
-        expect(calls.some((call) => call.url === '/api/scans/scan-1/link-suggestions' && call.method === 'GET')).toBe(true);
-        expect(calls.filter((call) => call.url.endsWith('/commit') && call.method === 'POST')).toHaveLength(row.kind === 'suggest' ? 2 : 1);
-      }
       if (row.kind === 'backfill') {
         const posted = calls.filter((call) => call.url.endsWith('/commit') && call.method === 'POST');
         expect(posted.at(-1)?.body).toEqual({ backfill: true });
@@ -843,67 +531,6 @@ describe('backfill card', () => {
     expect(calls.some((call) => call.url.includes('/history'))).toBe(false);
   });
 
-  it('clears the nothing-on-hand toast when the backfill succeeds', async () => {
-    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input);
-      const method = init?.method ?? 'GET';
-      if (url.endsWith('/commit') && method === 'POST') {
-        const body = init?.body === undefined ? undefined : JSON.parse(String(init.body)) as { backfill?: boolean };
-        if (body?.backfill === true) {
-          return Promise.resolve(json({
-            removed: 1,
-            backfilled: 1,
-            itemId: 'item-sour',
-            backfill: { stockInMoveId: 'move-backfill', stockOutMoveId: 'move-out' },
-          }));
-        }
-        return Promise.resolve(json({ error: 'barcode is not linked', code: 'no_item', suggestions: [] }, 409));
-      }
-      if (url.startsWith('/api/products/lookup')) return Promise.resolve(json({ product: null, source: '' }));
-      if (url === '/api/products' && method === 'POST') {
-        const written = JSON.parse(String(init?.body)) as { name: string };
-        return Promise.resolve(json({
-          id: 'prod-new',
-          name: written.name,
-          category: '',
-          unitOfMeasure: '',
-          createdAt: '2026-10-18T04:40:00.000Z',
-        }, 201));
-      }
-      if (url === '/api/products/overrides' && method === 'POST') return Promise.resolve(json({ source: 'user' }));
-      if (url === '/api/scans/scan-1' && method === 'PATCH') {
-        return Promise.resolve(json({
-          ...entry(false),
-          productId: 'prod-new',
-          status: 'pending',
-          onHand: 0,
-          product: { id: 'prod-new', name: 'Sour cream', category: '', unitOfMeasure: '' },
-        }));
-      }
-      return Promise.resolve(json([]));
-    }));
-
-    render(
-      <>
-        <ToastHost />
-        <ScanEntryCard entry={entry(false)} selected={false} onSelectedChange={vi.fn()} onChanged={vi.fn()} />
-      </>,
-    );
-
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
-    fireEvent.change(await screen.findByRole('textbox', { name: 'Product name' }), {
-      target: { value: 'Sour cream' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Add as a new item' }));
-    expect(await screen.findByRole('button', { name: 'Add it and take it out' })).toBeInTheDocument();
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Add it and take it out' }));
-    await waitFor(() => {
-      expect(screen.getAllByRole('alert')).toHaveLength(1);
-      expect(within(screen.getByRole('alert')).getByText('Added and taken out.')).toBeInTheDocument();
-    });
-  });
-
   it.each([
     { name: 'on hand stays empty', onHand: 0, postsBackfill: true },
     { name: 'the link finds some on hand', onHand: 4, postsBackfill: false },
@@ -966,58 +593,4 @@ describe('backfill card', () => {
     }
   });
 
-  it('does not patch an unlinked scan before backfill when the product is still null', async () => {
-    const calls: Call[] = [];
-    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input);
-      const method = init?.method ?? 'GET';
-      const body = init?.body === undefined ? undefined : JSON.parse(String(init.body)) as unknown;
-      calls.push({ method, url, body });
-      if (url.endsWith('/commit') && method === 'POST') {
-        const written = body as { backfill?: boolean };
-        if (written.backfill === true) {
-          return Promise.resolve(json({
-            removed: 1,
-            backfilled: 1,
-            itemId: 'item-sour',
-            backfill: { stockInMoveId: 'move-backfill', stockOutMoveId: 'move-out' },
-          }));
-        }
-        return Promise.resolve(json({ error: 'Nothing on hand to take out.', code: 'none_on_hand', onHand: 0 }, 409));
-      }
-      if (url === '/api/scans/scan-1' && method === 'PATCH') {
-        return Promise.resolve(json({ ...entry(false), status: 'pending', onHand: 0 }));
-      }
-      return Promise.resolve(json([]));
-    }));
-
-    render(
-      <>
-        <ToastHost />
-        <ScanEntryCard
-          entry={entry(false)}
-          selected={false}
-          onSelectedChange={vi.fn()}
-          onChanged={vi.fn()}
-        />
-      </>,
-    );
-
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Add it and take it out' }));
-    await waitFor(() => {
-      const posted = calls.find((call) => {
-        const written = call.body as { backfill?: boolean } | undefined;
-        return call.method === 'POST' && written?.backfill === true;
-      });
-      expect(posted?.body).toEqual({ backfill: true });
-    });
-    const patchAt = calls.findIndex((call) => call.method === 'PATCH' && call.url === '/api/scans/scan-1');
-    const backfillAt = calls.findIndex((call) => {
-      const written = call.body as { backfill?: boolean } | undefined;
-      return call.method === 'POST' && written?.backfill === true;
-    });
-    expect(patchAt).toBe(-1);
-    expect(backfillAt).toBeGreaterThanOrEqual(0);
-  });
 });

@@ -74,6 +74,8 @@ STATIC_AREAS: dict[str, list[str]] = {
         "scripts/check_go_test_sleeps.py",
         "scripts/check_go_test_sleeps_test.py",
         "scripts/go_test_sleeps_baseline.json",
+        # check_go_test_sleeps.py scans these for unmarked time.sleep calls.
+        "scripts/*_test.py",
         "!android-shell/**",
         "android-shell/app.config.js",
         "android-shell/assets/**",

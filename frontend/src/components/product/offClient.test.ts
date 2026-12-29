@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OffError, saveOffFields, uploadOffPhoto, verifyOffLogin } from './offClient';
+import { TOO_SMALL_TEXT } from './offPhoto';
 
 const account = { userId: 'ada', password: 'hunter2-secret' };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
@@ -43,7 +44,7 @@ describe('offClient', () => {
   it('turns a too-small picture into a friendly error', async () => {
     stubFetch(() => json({ status: 'status not ok', error: 'The picture is too small.' }));
     await expect(uploadOffPhoto(account, '1', 'front', new Blob(['x']), 'openfoodfacts'))
-      .rejects.toMatchObject({ reason: 'too-small', message: 'That picture is too small. Take a closer, larger one.' });
+      .rejects.toMatchObject({ reason: 'too-small', message: TOO_SMALL_TEXT });
   });
 
   it('reports a wrong login without echoing the password', async () => {

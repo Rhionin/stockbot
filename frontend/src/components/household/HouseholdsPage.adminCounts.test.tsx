@@ -185,7 +185,10 @@ describe('HouseholdsPage admin server list', () => {
     expect(retry).toHaveAccessibleName('Trying again…');
     await waitFor(() => expect(retry).toHaveAttribute('data-busy'));
     expect(retry).toHaveAttribute('aria-busy', 'true');
-    expect(retry).toBeDisabled();
+    expect(retry).not.toBeDisabled();
+    expect(retry).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(retry);
+    expect(calls).toBe(2);
     expect(within(retry).getByText('Try again')).toHaveAttribute('aria-hidden', 'true');
     const activeBusyLabel = within(retry).getByText('Trying again…');
     expect(activeBusyLabel).not.toHaveAttribute('aria-hidden', 'true');

@@ -210,6 +210,8 @@ func waitHealth(t *testing.T, addr string, done <-chan error) {
 	t.Helper()
 	deadline := time.Now().Add(45 * time.Second)
 	var last error
+	poll := time.NewTicker(20 * time.Millisecond)
+	defer poll.Stop()
 	for time.Now().Before(deadline) {
 		select {
 		case err := <-done:
@@ -217,18 +219,20 @@ func waitHealth(t *testing.T, addr string, done <-chan error) {
 		default:
 		}
 		res, err := http.Get("http://" + addr + "/health")
-		if err != nil {
-			last = err
-			time.Sleep(20 * time.Millisecond)
-			continue
+		if err == nil {
+			body, _ := io.ReadAll(res.Body)
+			res.Body.Close()
+			if res.StatusCode == http.StatusOK {
+				return
+			}
+			err = fmt.Errorf("status %d %s", res.StatusCode, body)
 		}
-		body, _ := io.ReadAll(res.Body)
-		res.Body.Close()
-		if res.StatusCode == http.StatusOK {
-			return
+		last = err
+		select {
+		case err := <-done:
+			t.Fatalf("start returned before /health: %v", err)
+		case <-poll.C:
 		}
-		last = fmt.Errorf("status %d %s", res.StatusCode, body)
-		time.Sleep(20 * time.Millisecond)
 	}
 	t.Fatalf("GET /health: %v", last)
 }

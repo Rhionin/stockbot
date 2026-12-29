@@ -66,13 +66,11 @@ async function stubShoppingApis(
   page: Page,
   options: {
     swapStatus?: number
-    swapDelayMs?: number
     members?: typeof membersFixture | typeof fallbackMembers
   } = {},
 ): Promise<ShoppingStubState> {
   const {
     swapStatus = 200,
-    swapDelayMs = 0,
     members = membersFixture,
   } = options
   const state: ShoppingStubState = {
@@ -114,7 +112,6 @@ async function stubShoppingApis(
         await route.fulfill({ status: swapStatus, contentType: 'application/json', body: '{"error":"swap failed"}' })
         return
       }
-      await new Promise((resolve) => setTimeout(resolve, swapDelayMs))
       state.selectedItemId = members === fallbackMembers ? '664-fb-b' : '664-e2e-b'
       await route.fulfill({
         status: 200,
@@ -222,8 +219,10 @@ test.describe('shopping trip buy picker', () => {
     await first.focus()
 
     const expectNoSwapYet = async () => {
-      // eslint-disable-next-line no-restricted-syntax -- proves a swap did NOT happen; there is no state to wait for
-      await page.waitForTimeout(300)
+      // Two frames after the focus move: a swap would have posted by then.
+      await page.evaluate(() => new Promise((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(resolve))
+      }))
       expect(state.swapPosts).toBe(0)
     }
 

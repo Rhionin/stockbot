@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
+import { WhereToBuySheet } from '../stores/WhereToBuySheet';
 import { useNavigate, useParams } from 'react-router-dom';
-import { useListView } from '../inventory/listViewContext';
 import { ProductLink } from '../inventory/ProductLink';
 import { usePaneSequence } from '../inventory/paneContext';
 import {
@@ -114,8 +114,8 @@ function MemberRows({
 export const GroupDetailPage = () => {
   const { id = '' } = useParams();
   const navigate = useNavigate();
-  const listView = useListView();
   const [group, setGroup] = useState<ProductGroup | null>(null);
+  const [whereToBuy, setWhereToBuy] = useState(false);
   const [others, setOthers] = useState<ProductGroup[]>([]);
   const [details, setDetails] = useState<Record<string, Partial<ProductDetail>>>({});
   const [householdMonths, setHouseholdMonths] = useState<number | undefined>();
@@ -304,12 +304,9 @@ export const GroupDetailPage = () => {
   return (
     <Stack gap="lg" webHook="bin-page">
       <Group justify="space-between">
-        <Group gap="md">
-          <Anchor webHook="history-back" to={listView.rememberedUrl('/inventory?filter=groups')}>Inventory</Anchor>
-          {group && (
-            <Anchor webHook="history-back" to={`/groups/${group.id}/history`}>History</Anchor>
-          )}
-        </Group>
+        {group ? (
+          <Anchor webHook="history-back" to={`/groups/${group.id}/history`}>History</Anchor>
+        ) : <span />}
         {group && (
           <Menu
             position="bottom-end"
@@ -481,6 +478,10 @@ export const GroupDetailPage = () => {
             )}
           </div>
           <Button color="dark" style={{ alignSelf: 'flex-start' }} onPress={() => setAdding(true)}>Add a product</Button>
+          <Button variant="default" style={{ alignSelf: 'flex-start' }} onPress={() => setWhereToBuy(true)}>Where to buy…</Button>
+          {whereToBuy && (
+            <WhereToBuySheet opened target={{ kind: 'group', id: group.id, name: group.name }} onClose={() => setWhereToBuy(false)} />
+          )}
           <Modal
             opened={renaming}
             onClose={() => setRenaming(false)}

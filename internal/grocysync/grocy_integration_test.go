@@ -105,6 +105,8 @@ func runIntegration(t *testing.T) {
 		})
 	}()
 	deadline := time.Now().Add(90 * time.Second)
+	poll := time.NewTicker(300 * time.Millisecond)
+	defer poll.Stop()
 	for {
 		amount, ok := stockAmountIfPresent(api, "Baking Powder", instancePrefix+"inst-bp")
 		if strings.Contains(logs.String(), "reconciled") && ok && amount == 1 {
@@ -115,7 +117,11 @@ func runIntegration(t *testing.T) {
 			<-done
 			t.Fatalf("first reconcile did not finish:\n%s", logs.String())
 		}
-		time.Sleep(300 * time.Millisecond)
+		select {
+		case err := <-done:
+			t.Fatalf("Run returned before the first reconcile: %v\n%s", err, logs.String())
+		case <-poll.C:
+		}
 	}
 	cancel()
 	if err := <-done; err != nil {

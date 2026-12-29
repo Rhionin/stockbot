@@ -32,9 +32,15 @@ Never put a real value in this file. "Secret" means keep it out of logs, chat an
 | `DB_PATH` | `pantry.db` | no | SQLite database file |
 | `SETUP_DIR` | `/run/setup` | no | Directory holding one-time setup files |
 | `PANTRY_READ_CONNS` | `4` | no | Size of the read-only connection pool. Clamped to 1–16. A value that is not a number uses the default |
-| `BACKUP_AGE_RECIPIENT` | empty | no | age public key backups are encrypted to. It is a public key, not a secret |
+| `BACKUP_AGE_RECIPIENT` | empty | no | age public key backups are encrypted to. It is a public key, not a secret. On the server, empty keeps the nightly backup off |
+| `BACKUP_NIGHTLY_UTC_TIME` | `10:30` | no | Time of day (UTC, `HH:MM`) the server takes its nightly encrypted backup. A malformed value logs a warning and uses the default |
+| `R2_ACCOUNT_ID` | empty | no | Cloudflare account that owns the backup bucket. The server's nightly backup and Litestream (`deploy/entrypoint.sh`) read it |
+| `R2_ACCESS_KEY_ID` | empty | yes | R2 access key for the nightly backup and Litestream |
+| `R2_SECRET_ACCESS_KEY` | empty | yes | R2 secret key for the nightly backup and Litestream |
+| `R2_BUCKET` | `pantry-pi-backups` | no | Bucket the nightly backup writes `nightly/` objects to |
+| `R2_ENDPOINT` | `https://<account>.r2.cloudflarestorage.com` | no | Overrides the S3 endpoint, for tests |
 
-The backup program also reads a 0400 settings file (not the environment) with `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` (secret), `R2_SECRET_ACCESS_KEY` (secret), `R2_BUCKET` (default `pantry-pi-backups`), `R2_ENDPOINT`, `HC_BACKUP_RUN_URL`, `BACKUP_INCLUDE_SECRETS` and `BACKUP_SECRETS_PATHS`. R2 credentials are never taken from the environment.
+The `stockbot-backup` program reads the same `R2_*` names from a 0400 settings file instead of the environment, plus `HC_BACKUP_RUN_URL`, `BACKUP_INCLUDE_SECRETS` and `BACKUP_SECRETS_PATHS`.
 
 ## Product lookup and cache
 

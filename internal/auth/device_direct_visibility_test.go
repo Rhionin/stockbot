@@ -17,7 +17,7 @@ func TestOperatorScannerCountsIncludeDirectScannerOnlyWhenAttached(t *testing.T)
 				t.Fatal(err)
 			}
 			seedOperatorDevice(t, svc.db, house, "hub-1", string(DeviceKindPiHub), "", "")
-			svc.SetDirectScannerAttached(tc.attached)
+			svc.SetDirectScanner(func() bool { return tc.attached })
 
 			list, err := svc.ListAllHouseholdsForOperator(ctx)
 			if err != nil {

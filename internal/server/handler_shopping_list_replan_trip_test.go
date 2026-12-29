@@ -230,6 +230,7 @@ func testReplanTripFaultRollback(t *testing.T, putAway bool) {
 		case <-stopReads:
 			return
 		}
+		waitBase := env.DB.Stats().WaitCount
 		listDone := make(chan struct{})
 		sumDone := make(chan struct{})
 		go func() {
@@ -244,8 +245,7 @@ func testReplanTripFaultRollback(t *testing.T, putAway bool) {
 			rec := httptest.NewRecorder()
 			handler.ServeHTTP(rec, req)
 		}()
-		// WHY: no hook reports that a request is blocked on the held write; the pause lets both reads reach the lock before release.
-		time.Sleep(50 * time.Millisecond)
+		waitForDBWaiters(t, env.DB, waitBase, 2)
 		release()
 		<-listDone
 		<-sumDone

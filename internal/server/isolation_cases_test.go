@@ -97,11 +97,6 @@ var isolationCases = map[string]isolationCase{
 		reason: "another household's userId or move id is the same 404 as a missing move, and the body names nothing",
 		check:  checkPreviewHidesForeignMove,
 	},
-	"GET /api/scans/{id}/link-suggestions": {
-		kind:   kindForeignID,
-		reason: "another household's scan id is the same 404 as a missing scan, and the body names nothing",
-		check:  checkLinkSuggestionsHideForeignScan,
-	},
 	"GET /api/scans/mode": {
 		kind:   kindListLeak,
 		reason: "scanner mode is one slot per household and device, so another household's direction is not this response",
@@ -131,6 +126,10 @@ var isolationCases = map[string]isolationCase{
 	"GET /api/stores/{id}/removal-preview": {kind: kindForeignID, reason: "another household's store id is 404", check: checkStoreForeignID},
 	"PATCH /api/stores/{id}":               {kind: kindForeignID, reason: "another household's store id is 404", check: checkStoreForeignID},
 	"DELETE /api/stores/{id}":              {kind: kindForeignID, reason: "another household's store id is 404", check: checkStoreForeignID},
+	"GET /api/products/{id}/stores":        {kind: kindForeignID, reason: "tags list only this household's stores", check: checkProductTagsScoped},
+	"PUT /api/products/{id}/stores":        {kind: kindForeignID, reason: "another household's store id is 404 and nothing is written", check: checkProductTagsScoped},
+	"GET /api/groups/{id}/stores":          {kind: kindForeignID, reason: "another household's group id is 404", check: checkGroupTagsForeignGroup},
+	"PUT /api/groups/{id}/stores":          {kind: kindForeignID, reason: "another household's group or store id is 404 and nothing is written", check: checkGroupTagsForeignGroup},
 	"POST /api/stores":                     {kind: kindWriteScope, reason: "store create is household-scoped", check: checkStoreCreateScoped},
 	"PUT /api/stores/order":                {kind: kindWriteScope, reason: "store order is household-scoped", check: checkStoreOrderScoped},
 	"PUT /api/stores/default":              {kind: kindWriteScope, reason: "default store is household-scoped", check: checkStoreDefaultScoped},
@@ -538,19 +537,6 @@ func checkSendResultsHidesForeignRows(t *testing.T, fx *twoHouseholds) {
 	if len(body.Results) != 0 {
 		t.Fatalf("results %#v", body.Results)
 	}
-}
-
-func checkLinkSuggestionsHideForeignScan(t *testing.T, fx *twoHouseholds) {
-	t.Helper()
-	req := httptest.NewRequest(http.MethodGet, "/api/scans/"+fx.Birch.ProductID+"/link-suggestions", nil)
-	fx.principalFor(fx.Alder).Apply(req)
-	rec := httptest.NewRecorder()
-	fx.Handler.ServeHTTP(rec, req)
-	if rec.Code != http.StatusNotFound {
-		t.Fatalf("status %d body %s", rec.Code, rec.Body.String())
-	}
-	assertNoLeak(t, rec.Body.Bytes(), fx.Birch)
-	assertNoLeak(t, rec.Body.Bytes(), fx.Alder)
 }
 
 // quarantine is every household route that cannot be asserted until

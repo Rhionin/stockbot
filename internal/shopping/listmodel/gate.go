@@ -78,6 +78,9 @@ func LineCanSendToCart(lineCtx *store.LineStoreContext, row shopping.ShoppingLis
 			return false
 		}
 	}
+	if lineCtx.TaggedOnlyElsewhere(productID, providerID) {
+		return false
+	}
 	storeID := ""
 	if lineCtx != nil {
 		storeID = lineCtx.LineStore(row.RunStoreID, productID)

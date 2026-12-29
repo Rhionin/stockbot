@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"fmt"
 
 	"github.com/Rhionin/stockbot/internal/tenant"
 )
@@ -14,6 +15,7 @@ type LineStoreContext struct {
 	usual     map[string]string
 	excluded  map[string]map[string]bool
 	defaultID *string
+	tags      map[string][]string
 }
 
 // LoadLineStoreContext reads store routing data for one household.
@@ -33,6 +35,9 @@ func LoadLineStoreContext(ctx context.Context, db *sql.DB, scope tenant.Scope) (
 	if err != nil {
 		return nil, err
 	}
+	if len(stores) == 0 {
+		return &LineStoreContext{}, nil
+	}
 	usual, err := c.loadUsualStores(ctx, scope)
 	if err != nil {
 		return nil, err
@@ -45,7 +50,12 @@ func LoadLineStoreContext(ctx context.Context, db *sql.DB, scope tenant.Scope) (
 	if err != nil {
 		return nil, err
 	}
+	tags, err := c.loadAllEffectiveTags(ctx, scope)
+	if err != nil {
+		return nil, err
+	}
 	return &LineStoreContext{
+		tags:      tags,
 		stores:    stores,
 		usual:     usual,
 		excluded:  excluded,
@@ -140,4 +150,59 @@ func (c *LineStoreContext) registeredLinkedProviders(registered ProviderRegister
 		out = append(out, p)
 	}
 	return out
+}
+
+// EffectiveStoreIDs lists the stores a product can be bought at, in store
+// order. It is empty for untagged products.
+func (c *LineStoreContext) EffectiveStoreIDs(productID string) []string {
+	if c == nil || productID == "" {
+		return nil
+	}
+	return c.tags[productID]
+}
+
+// TaggedOnlyElsewhere is true when a product is tagged for stores but none of
+// them is linked to providerID, so a send to that provider must skip it.
+func (c *LineStoreContext) TaggedOnlyElsewhere(productID, providerID string) bool {
+	ids := c.EffectiveStoreIDs(productID)
+	if len(ids) == 0 {
+		return false
+	}
+	for _, id := range ids {
+		for _, st := range c.stores {
+			if st.id == id && st.linked != nil && *st.linked == providerID {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// loadAllEffectiveTags reads every product's own and group tags in one pass.
+func (c *Catalog) loadAllEffectiveTags(ctx context.Context, scope tenant.Scope) (map[string][]string, error) {
+	rows, err := c.db.QueryContext(ctx, `
+		SELECT product_id, store_id FROM (
+			SELECT ps.product_id AS product_id, ps.store_id AS store_id
+			FROM product_stores ps
+			WHERE ps.household_id = ?1 AND ps.state = ?2
+			UNION
+			SELECT m.product_id, gs.store_id
+			FROM product_group_members m
+			JOIN group_stores gs ON gs.household_id = m.household_id AND gs.group_id = m.group_id
+			WHERE m.household_id = ?1
+		) t JOIN stores s ON s.id = t.store_id AND s.household_id = ?1
+		ORDER BY t.product_id, s.position`, scope.HouseholdID(), carriesState)
+	if err != nil {
+		return nil, fmt.Errorf("could not load where to buy: %w", err)
+	}
+	defer rows.Close()
+	out := map[string][]string{}
+	for rows.Next() {
+		var pid, sid string
+		if err := rows.Scan(&pid, &sid); err != nil {
+			return nil, fmt.Errorf("could not load where to buy: %w", err)
+		}
+		out[pid] = append(out[pid], sid)
+	}
+	return out, rows.Err()
 }

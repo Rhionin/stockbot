@@ -156,6 +156,9 @@ func moveMember(ctx context.Context, scope tenant.Scope, tx *sql.Tx, dest, produ
 		return fmt.Errorf("could not update the group: %w", err)
 	}
 	if left == 0 {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM group_stores WHERE group_id = ? AND household_id = ?`, fromGroupID, scope.HouseholdID()); err != nil {
+			return fmt.Errorf("could not update the group: %w", err)
+		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM product_groups WHERE id = ? AND household_id = ?`, fromGroupID, scope.HouseholdID()); err != nil {
 			return fmt.Errorf("could not update the group: %w", err)
 		}

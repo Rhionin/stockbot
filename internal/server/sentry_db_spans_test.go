@@ -9,7 +9,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/Rhionin/stockbot/internal/app"
 	"github.com/Rhionin/stockbot/internal/product"
@@ -150,6 +149,7 @@ func TestSlowReaderShowsPoolWaitSpan(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	waitBase := reader.Stats().WaitCount
 	var wg sync.WaitGroup
 	wg.Add(1)
 	go func() {
@@ -157,8 +157,7 @@ func TestSlowReaderShowsPoolWaitSpan(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/api/products", nil)
 		handler.ServeHTTP(httptest.NewRecorder(), req)
 	}()
-	// WHY: the request must be waiting on the pool before the connection is returned, and the pool exposes no signal for that; the wait time is what the span records.
-	time.Sleep(150 * time.Millisecond)
+	waitForDBWaiters(t, reader, waitBase, 1)
 	conn.Close()
 	wg.Wait()
 	tx := transactionNamed(t, tr, "GET /api/products")

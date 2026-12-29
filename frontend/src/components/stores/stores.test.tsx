@@ -1,0 +1,108 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { StoresSection } from './StoresSection';
+import { WhereToBuySheet } from './WhereToBuySheet';
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+interface FakeStore { id: string; name: string; kind: string; position: number; linkedProvider: string | null }
+const mk = (id: string, name: string, linkedProvider: string | null = null): FakeStore =>
+  ({ id, name, kind: 'physical', position: 0, linkedProvider });
+
+interface Call { method: string; url: string; body: unknown }
+
+function fakeApi(initial: FakeStore[], tags: { product?: string[]; group?: string[] } = {}) {
+  let stores = initial;
+  const calls: Call[] = [];
+  const list = () => ({ stores, defaultStoreId: null, lookupsEnabled: false, canConnect: false });
+  vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    const method = init?.method ?? 'GET';
+    const body: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
+    calls.push({ method, url, body });
+    const b = body as { name?: string; storeIds?: string[] } | undefined;
+    if (url === '/api/stores' && method === 'GET') return Promise.resolve(json(list()));
+    if (url === '/api/stores' && method === 'POST') {
+      const s = mk('new', b?.name ?? '');
+      stores = [...stores, s];
+      return Promise.resolve(json(s, 201));
+    }
+    if (url === '/api/stores/order') {
+      const ids = b?.storeIds ?? [];
+      stores = ids.map((id) => stores.find((s) => s.id === id)!);
+      return Promise.resolve(json(list()));
+    }
+    if (url.endsWith('/removal-preview')) {
+      return Promise.resolve(json({ storeId: 'x', openLines: 2, runOverrides: 0, usualChoices: 0, personChoices: 0, checkedItems: 0, tripsKept: 0, isDefault: false, isLinked: false }));
+    }
+    if (url.startsWith('/api/stores/') && method === 'PATCH') {
+      const id = url.split('/')[3];
+      stores = stores.map((s) => (s.id === id ? { ...s, name: b?.name ?? s.name } : s));
+      return Promise.resolve(json(stores.find((s) => s.id === id)));
+    }
+    if (url.startsWith('/api/stores/') && method === 'DELETE') {
+      const id = url.split('/')[3];
+      stores = stores.filter((s) => s.id !== id);
+      return Promise.resolve(json({}));
+    }
+    if (url === '/api/products/p1/stores') {
+      if (method === 'PUT') tags.product = b?.storeIds ?? [];
+      return Promise.resolve(json({ storeIds: tags.product ?? [], groupStoreIds: [], effectiveStoreIds: tags.product ?? [] }));
+    }
+    if (url === '/api/groups/g1/stores') {
+      if (method === 'PUT') tags.group = b?.storeIds ?? [];
+      return Promise.resolve(json({ storeIds: tags.group ?? [] }));
+    }
+    return Promise.resolve(json({}, 404));
+  }));
+  return calls;
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('StoresSection', () => {
+  it('adds, renames, reorders and removes a store', async () => {
+    const calls = fakeApi([mk('a', 'Smiths', 'kroger'), mk('b', 'Costco')]);
+    render(<StoresSection />);
+    expect(await screen.findByText(/Smiths/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Remove Smiths' })).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Add a store'), { target: { value: 'Walmart' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add store' }));
+    expect(await screen.findByText('Walmart')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Rename Costco' }));
+    fireEvent.change(screen.getByLabelText('Name for Costco'), { target: { value: 'Costco Wholesale' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save name' }));
+    expect(await screen.findByText('Costco Wholesale')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Move Costco Wholesale up' }));
+    await waitFor(() => expect(calls.find((c) => c.url === '/api/stores/order')?.body).toEqual({ storeIds: ['b', 'a', 'new'] }));
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove Walmart' }));
+    expect(await screen.findByText(/2 open list lines will move/)).toBeInTheDocument();
+    expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove store' }));
+    await waitFor(() => expect(screen.queryByText('Walmart')).not.toBeInTheDocument());
+  });
+});
+
+describe('WhereToBuySheet', () => {
+  it('saves a toggled store for a product', async () => {
+    const calls = fakeApi([mk('a', 'Costco'), mk('b', 'Walmart')], { product: ['a'] });
+    render(<WhereToBuySheet opened target={{ kind: 'product', id: 'p1', name: 'Beef' }} onClose={() => {}} />);
+    const walmart = await screen.findByRole('switch', { name: 'Walmart' });
+    expect(screen.getByRole('switch', { name: 'Costco' })).toBeChecked();
+    fireEvent.click(walmart);
+    await waitFor(() => expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ storeIds: ['a', 'b'] }));
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Walmart' })).toBeChecked());
+  });
+
+  it('saves a toggled store for a group', async () => {
+    const calls = fakeApi([mk('a', 'Costco')]);
+    render(<WhereToBuySheet opened target={{ kind: 'group', id: 'g1', name: 'Beef' }} onClose={() => {}} />);
+    fireEvent.click(await screen.findByRole('switch', { name: 'Costco' }));
+    await waitFor(() => expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ storeIds: ['a'] }));
+  });
+});

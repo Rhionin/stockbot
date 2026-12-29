@@ -27,7 +27,7 @@ export const OpeningBanner = ({ onComplete }: OpeningBannerProps) => {
   return (
     <Alert color="blue" title="Opening inventory">
       <Text size="sm">
-        This first scan is a snapshot of what is already here. It is not use, and it does not start a shopping rate.
+        Scan what you already have. Stockbot counts it as your starting stock, not as something you used.
       </Text>
       {error !== '' && <Text size="sm" c="red" mt="xs">{error}</Text>}
       <Group mt="sm">

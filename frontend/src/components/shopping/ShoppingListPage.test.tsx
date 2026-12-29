@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ToastHost } from '@stockbot/ui/primitives';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -112,7 +112,7 @@ describe('ShoppingListPage', () => {
     expect(screen.getByRole('button', { name: 'Update the list' })).toBeInTheDocument();
     expect(within(table).getByText('Brown Rice')).toBeInTheDocument();
     expect(within(table).queryByText('Derived')).not.toBeInTheDocument();
-    expect(within(table).getByText('Green Tea')).toBeInTheDocument();
+    expect(await within(table).findByText('Green Tea')).toBeInTheDocument();
     expect(within(table).queryByText('replacing 2 you used')).not.toBeInTheDocument();
     expect(within(table).queryByText('Set a target quantity for automatic restocking.')).not.toBeInTheDocument();
 
@@ -191,7 +191,7 @@ describe('ShoppingListPage', () => {
     renderPage();
 
     const table = await screen.findByRole('region', { name: 'Shopping plan entries' });
-    expect(within(table).getByText('Green Tea')).toBeInTheDocument();
+    expect(await within(table).findByText('Green Tea')).toBeInTheDocument();
     expect(screen.queryByLabelText('Client ID')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Client secret')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Redirect URI')).not.toBeInTheDocument();
@@ -204,7 +204,7 @@ describe('ShoppingListPage', () => {
 
     expect(await screen.findByText(krogerAppCopy.linkNeed)).toBeInTheDocument();
     expect(screen.queryByText(/sent to Kroger/)).not.toBeInTheDocument();
-    expect(within(table).getByText('Green Tea')).toBeInTheDocument();
+    expect(await within(table).findByText('Green Tea')).toBeInTheDocument();
   });
 
   it('notes a sale without a preferred brand or an always-buy choice', async () => {
@@ -296,7 +296,8 @@ describe('ShoppingListPage', () => {
     renderPage();
 
     const table = await screen.findByRole('region', { name: 'Shopping plan entries' });
-    expect(within(table).getByText('Great Value Cut Green Beans')).toBeInTheDocument();
+    // The region renders empty while the list loads, so wait for the line itself.
+    expect(await within(table).findByText('Great Value Cut Green Beans')).toBeInTheDocument();
     expect(within(table).getByText('Cut green beans')).toBeInTheDocument();
     expect(within(table).queryByText('Always my favorite')).not.toBeInTheDocument();
     expect(within(table).queryByText('Pick a rule')).not.toBeInTheDocument();
@@ -481,12 +482,7 @@ describe('ShoppingListPage', () => {
         }
         expect(init?.body).toBe(JSON.stringify({ itemId: 'busy-b' }));
         lineItemId = 'busy-b';
-        return new Promise((resolve) => {
-          setTimeout(
-            () => resolve(jsonResponse({ ...entry, itemId: 'busy-b' })),
-            40,
-          );
-        });
+        return Promise.resolve(jsonResponse({ ...entry, itemId: 'busy-b' }));
       }
       throw new Error(`Unexpected request: ${url} ${method}`);
     });
@@ -639,6 +635,7 @@ describe('ShoppingListPage', () => {
     renderPage();
 
     await screen.findByRole('region', { name: 'Shopping plan entries' });
+    await waitFor(() => expect(screen.queryByLabelText('Loading shopping plan')).not.toBeInTheDocument());
     expect(screen.queryByLabelText('Grocery providers')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Send to Kroger' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Connect' })).not.toBeInTheDocument();
@@ -790,7 +787,7 @@ describe('ShoppingListPage', () => {
       pending[1]?.(5);
       await waitFor(() => expect(screen.getByRole('textbox', { name: 'Amount for Green Tea' })).toHaveValue('5'));
       pending[0]?.(2);
-      await new Promise((resolve) => setTimeout(resolve, 20));
+      await act(async () => { for (let turn = 0; turn < 20; turn += 1) await Promise.resolve(); });
       expect(screen.getByRole('textbox', { name: 'Amount for Green Tea' })).toHaveValue('5');
     });
   });
@@ -1514,7 +1511,7 @@ describe('ShoppingListPage', () => {
 
     renderPage();
     const table = await screen.findByRole('region', { name: 'Shopping plan entries' });
-    expect(within(table).getByText('Synth list A')).toBeInTheDocument();
+    expect(await within(table).findByText('Synth list A')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Actions for Synth list A' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Change target…' }));

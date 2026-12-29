@@ -21,9 +21,10 @@ type Service struct {
 	streams  *Streams
 	presence *presence
 
-	// hideDirect leaves kind=direct devices out of device lists and counts
-	// when this server has no scan listener, so no phantom scanner shows.
-	hideDirect bool
+	// directScanner reports whether this server's own scanner is connected.
+	// While it is nil or false, kind=direct devices stay out of device lists
+	// and counts and are never online.
+	directScanner func() bool
 
 	mu            sync.Mutex
 	resetAttempts map[string]int
@@ -38,6 +39,16 @@ type Service struct {
 	productLookup       DeviceProductResolver
 	deviceScanProcessor DeviceScanProcessor
 	deviceIngestEvents  DeviceIngestEventPublisher
+
+	// raceHook lets a test run a competing write between a check and the
+	// write transaction that depends on it. Nil in production.
+	raceHook func(step string)
+}
+
+func (s *Service) race(step string) {
+	if s.raceHook != nil {
+		s.raceHook(step)
+	}
 }
 
 // NewService uses the pantry database. setupDir is the display-file directory.
@@ -53,10 +64,15 @@ func NewService(db *sql.DB, setupDir string) *Service {
 	}
 }
 
-// SetDirectScannerAttached says whether this server reads a scanner plugged into
-// it. When false, the direct device is hidden from device lists.
-func (s *Service) SetDirectScannerAttached(attached bool) {
-	s.hideDirect = !attached
+// SetDirectScanner supplies a live check for whether this server's own scanner
+// is connected. Without one, or while it reports false, the direct device is
+// hidden from device lists and counts and is never reported online.
+func (s *Service) SetDirectScanner(connected func() bool) {
+	s.directScanner = connected
+}
+
+func (s *Service) directScannerConnected() bool {
+	return s.directScanner != nil && s.directScanner()
 }
 
 func (s *Service) clock() time.Time {
@@ -228,6 +244,7 @@ func (s *Service) Authenticate(ctx context.Context, email, password string) (Acc
 		return Account{}, unauthorized()
 	}
 	acct.Operator = op == 1
+	acct.pwHash = hash
 	return acct, nil
 }
 
@@ -262,17 +279,37 @@ func (s *Service) LoginAccount(ctx context.Context, email, password, kind string
 		}
 		return SessionView{}, err
 	}
-	active, err := s.pickActive(ctx, s.db, acct.ID)
+	s.race("login-verified")
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return SessionView{}, AsError(err)
+	}
+	defer tx.Rollback()
+	var stored string
+	err = tx.QueryRowContext(ctx, `
+		SELECT pw_hash FROM users WHERE id = ? AND deleted_at IS NULL`, acct.ID).Scan(&stored)
+	if err == sql.ErrNoRows || (err == nil && stored != acct.pwHash) {
+		ae := unauthorized()
+		ae.Count = true
+		return SessionView{}, ae
+	}
+	if err != nil {
+		return SessionView{}, AsError(err)
+	}
+	active, err := s.pickActive(ctx, tx, acct.ID)
 	if err != nil {
 		return SessionView{}, err
 	}
-	token, err := s.insertSession(ctx, s.db, acct.ID, sessionKind(kind), "personal", active)
+	token, err := s.insertSession(ctx, tx, acct.ID, sessionKind(kind), "personal", active)
 	if err != nil {
 		return SessionView{}, err
 	}
-	view, err := s.accountView(ctx, s.db, acct.ID, active)
+	view, err := s.accountView(ctx, tx, acct.ID, active)
 	if err != nil {
 		return SessionView{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return SessionView{}, AsError(err)
 	}
 	view.Token = token
 	return view, nil
@@ -441,23 +478,34 @@ func (s *Service) SwitchHousehold(ctx context.Context, token, householdID string
 	if p.Kind != "account" {
 		return SessionView{}, notFound()
 	}
-	role, _, ok, err := s.membershipRole(ctx, s.db, p.UserID, householdID)
-	if err != nil {
+	if _, _, ok, err := s.membershipRole(ctx, s.db, p.UserID, householdID); err != nil {
 		return SessionView{}, err
-	}
-	if !ok {
+	} else if !ok {
 		return SessionView{}, notFound()
 	}
-	if _, err := s.db.ExecContext(ctx, `
+	s.race("switch-checked")
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return SessionView{}, AsError(err)
+	}
+	defer tx.Rollback()
+	if _, _, ok, err := s.membershipRole(ctx, tx, p.UserID, householdID); err != nil {
+		return SessionView{}, err
+	} else if !ok {
+		return SessionView{}, notFound()
+	}
+	if _, err := tx.ExecContext(ctx, `
 		UPDATE sessions SET active_household_id = ? WHERE id_hash = ?`,
 		householdID, HashOpaque(token)); err != nil {
 		return SessionView{}, AsError(err)
 	}
-	view, err = s.accountView(ctx, s.db, p.UserID, householdID)
+	view, err = s.accountView(ctx, tx, p.UserID, householdID)
 	if err != nil {
 		return SessionView{}, err
 	}
-	_ = role
+	if err := tx.Commit(); err != nil {
+		return SessionView{}, AsError(err)
+	}
 	return view, nil
 }
 

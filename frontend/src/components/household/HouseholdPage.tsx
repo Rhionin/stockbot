@@ -31,7 +31,9 @@ import {
   startExport,
 } from '../../api/client';
 import { useHouseholdSession } from '../auth/householdSession';
+import { formatOperatorHouseholdRestockLabel } from './operatorHouseholdCopy';
 import { ScannersSection } from './ScannersSection';
+import { StoresSection } from '../stores/StoresSection';
 import { StoreAppSection } from './storeApp/StoreAppSection';
 import { krogerCallbackIsError, krogerCallbackMessage, linkedCartStoreName, storeNameCtx } from './storeApp/krogerAppMessages';
 import './storeApp/storeApp.css';
@@ -299,6 +301,7 @@ export function HouseholdPage() {
     }
   };
 
+  const ownerCount = members.filter((member) => member.role === 'owner').length;
   const memberRowBusy = (userId: string) => memberBusy?.id === userId;
   const memberActionLoading = (userId: string, action: 'role' | 'remove' | 'reset') =>
     memberBusy?.id === userId && memberBusy.action === action;
@@ -367,7 +370,7 @@ export function HouseholdPage() {
           <Text mt="sm">{household?.name ?? active?.name ?? 'Household'}</Text>
         )}
       </section>
-      {settings && <Text>Restock mode: {settings.restockMode.replaceAll('_', ' ')}</Text>}
+      {settings && <Text>{formatOperatorHouseholdRestockLabel(settings.restockMode)}</Text>}
 
       <section aria-labelledby="members-heading">
         <Title id="members-heading" order={3}>Members</Title>
@@ -386,7 +389,10 @@ export function HouseholdPage() {
                   </Button>
                 </Group>
               )}
-              {owner && (
+              {owner && member.role === 'owner' && ownerCount < 2 && (
+                <Text size="sm" c="dimmed">Stockbot needs at least one owner. Make someone else an owner first.</Text>
+              )}
+              {owner && !(member.role === 'owner' && ownerCount < 2) && (
                 <Group gap="xs">
                   <Button
                     size="compact-sm"
@@ -407,6 +413,10 @@ export function HouseholdPage() {
                   >
                     Remove
                   </Button>
+                </Group>
+              )}
+              {owner && (
+                <Group gap="xs">
                   <Button
                     size="compact-sm"
                     variant="subtle"
@@ -540,6 +550,8 @@ export function HouseholdPage() {
         setupStepOnOpen={setupStepOnOpen}
         onSetupOpened={() => setSetupStepOnOpen(undefined)}
       />
+
+      <StoresSection />
 
       <ScannersSection householdName={household?.name ?? active?.name ?? 'Household'} isOwner={isOwner} />
 

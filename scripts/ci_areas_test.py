@@ -142,6 +142,7 @@ class CiAreasTest(unittest.TestCase):
             "scripts/check_go_test_sleeps.py",
             "scripts/check_go_test_sleeps_test.py",
             "scripts/go_test_sleeps_baseline.json",
+            "scripts/foreman_janitor_test.py",
         ):
             self.assertIn("go", running(path))
 

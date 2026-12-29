@@ -30,7 +30,6 @@ import {
   scrollAfterLoad,
   type ListViewSnapshot,
 } from './listViewState';
-import { OpeningBanner } from './OpeningBanner';
 import { mergeInventoryEvent } from './inventoryUtils';
 import {
   asCatalog, asSuggestions, buildShelf, filterShelf, groupsForShelf, parseShelfFilter, type ShelfFilter,
@@ -115,7 +114,6 @@ const InventoryContent = () => {
   const [scanning, setScanning] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
-  const [opening, setOpening] = useState(saved?.data.settings?.opening === true);
   const [addItemOpen, setAddItemOpen] = useState(false);
   const itemsRef = useRef<InventoryItem[]>([]);
   const rescanned = useRef(false);
@@ -152,7 +150,6 @@ const InventoryContent = () => {
       setShowingSaved(false);
       setInventoryItems(items);
       setRestock(snapshot);
-      setOpening(settings?.opening === true);
       setHouseholdMonths(settings?.months);
       setGroups(groupsForShelf(listed, items));
       setSuggestions(asSuggestions(cards));
@@ -577,7 +574,6 @@ const InventoryContent = () => {
           {ADD_ITEM_BUTTON}
         </Button>
       </Group>
-      {opening && <OpeningBanner onComplete={() => setOpening(false)} />}
       <Group webHook="page-cluster" gap="xs" align="flex-end" wrap="nowrap">
         <SearchField
           label="Search products or groups"
@@ -606,13 +602,14 @@ const InventoryContent = () => {
             aria-pressed={filter === chip.id}
             onPress={() => setFilter(chip.id)}
           >
-            {chip.label}
-            {chip.id === 'restock' && restock && restock.notRestocked > 0 ? ` ${restock.notRestocked}` : ''}
+            <Text span>
+              {`${chip.label}${chip.id === 'restock' && restock && restock.notRestocked > 0 ? ` ${restock.notRestocked}` : ''}`}
+            </Text>
           </UnstyledButton>
         ))}
         {suggestions.length > 0 && (
           <UnstyledButton webHook="bin-chip" aria-pressed={reviewOpen} onPress={openReview}>
-            {`Review groups · ${suggestions.length}`}
+            <Text span>{`Review groups · ${suggestions.length}`}</Text>
           </UnstyledButton>
         )}
       </div>
@@ -628,7 +625,17 @@ const InventoryContent = () => {
       {notice !== '' && <p className="shelf-notice">{notice}</p>}
       <div role="status" aria-live="polite" className="shelf-sr">{loading ? 'Loading inventory' : ''}</div>
       {!loading && error !== '' && <Alert color="red" py="xs">{error}</Alert>}
-      {empty && <Text c="dimmed">Your inventory is empty.</Text>}
+      {empty && (
+        <Stack gap="xs" align="flex-start" webHook="inventory-empty">
+          <Text c="dimmed">Your inventory is empty.</Text>
+          <Group gap="xs" wrap="wrap">
+            <Button size="xs" variant="light" disabled={showingSaved} onPress={() => setAddItemOpen(true)}>
+              {ADD_ITEM_BUTTON}
+            </Button>
+            <Button size="xs" variant="default" to="/?camera=1">Scan with camera</Button>
+          </Group>
+        </Stack>
+      )}
       {!loading && !offlineLoad && error === '' && !empty && rows.length === 0 && filter !== 'categories' && (
         <Stack gap="xs" align="flex-start">
           <Text c="dimmed">No products or groups match.</Text>

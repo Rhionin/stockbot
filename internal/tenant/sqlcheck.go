@@ -29,6 +29,7 @@ var HouseholdTables = []string{
 	"devices",
 	"device_scan_receipts",
 	"fulfillment_ledger",
+	"group_stores",
 	"group_suggestion_dismissals",
 	"group_suggestion_members",
 	"group_suggestions",
