@@ -142,6 +142,7 @@ export interface Product {
   netAmount?: number;
   netUnit?: 'oz' | 'fl oz';
   packCount?: number;
+  noBarcode?: boolean;
   barcodes?: string[];
 }
 
@@ -719,6 +720,7 @@ export interface ProductWriteInput {
   netAmount?: number | null;
   netUnit?: string | null;
   packCount?: number | null;
+  noBarcode?: boolean | null;
 }
 
 /** Go: api.ProductWriteResponse */
@@ -739,6 +741,7 @@ export interface ProductWriteResult {
   netAmount?: number;
   netUnit?: 'oz' | 'fl oz';
   packCount?: number;
+  noBarcode?: boolean;
   barcodes?: string[];
   itemId?: string;
   contribution?: ContributionReceipt;
@@ -762,6 +765,7 @@ export interface ProductDetail {
   netAmount?: number;
   netUnit?: 'oz' | 'fl oz';
   packCount?: number;
+  noBarcode?: boolean;
   barcodes: string[];
 }
 
