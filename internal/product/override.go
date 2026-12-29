@@ -88,6 +88,50 @@ func (r *Catalog) SaveBrand(ctx context.Context, scope tenant.Scope, productID, 
 	return nil
 }
 
+// NoBarcodeSettingKeyPrefix is the household settings key prefix that marks a
+// product as having no barcode by design; the product id follows it.
+const NoBarcodeSettingKeyPrefix = "product_no_barcode:"
+
+func productNoBarcodeSettingKey(productID string) string {
+	return NoBarcodeSettingKeyPrefix + productID
+}
+
+// SetNoBarcode marks or unmarks a product as having no barcode by design for
+// this household. Callers check the product belongs to the household first.
+func (r *Catalog) SetNoBarcode(ctx context.Context, scope tenant.Scope, productID string, noBarcode bool) error {
+	if err := scope.Require(); err != nil {
+		return err
+	}
+	productID = strings.TrimSpace(productID)
+	if productID == "" {
+		return fmt.Errorf("a product id is required")
+	}
+	key := productNoBarcodeSettingKey(productID)
+	var err error
+	if noBarcode {
+		err = householdsettings.Set(ctx, r.db, scope, key, "1")
+	} else {
+		err = householdsettings.Delete(ctx, r.db, scope, key)
+	}
+	if err != nil {
+		return fmt.Errorf("could not save the product: %w", err)
+	}
+	return nil
+}
+
+// HasNoBarcode reports whether this household marked the product as having no
+// barcode by design.
+func (r *Catalog) HasNoBarcode(ctx context.Context, scope tenant.Scope, productID string) (bool, error) {
+	if err := scope.Require(); err != nil {
+		return false, err
+	}
+	_, ok, err := householdsettings.Get(ctx, r.db, scope, productNoBarcodeSettingKey(productID))
+	if err != nil {
+		return false, fmt.Errorf("could not read the product: %w", err)
+	}
+	return ok, nil
+}
+
 // CreateTypedProduct stores a product this household named.
 // The typed name is not written on the shared catalog row.
 func (r *Catalog) CreateTypedProduct(ctx context.Context, scope tenant.Scope, product Product) (Product, error) {
@@ -140,6 +184,9 @@ func (r *Catalog) ProductFor(ctx context.Context, scope tenant.Scope, id string)
 	if overridden {
 		got.Name = name
 		got.NameOverridden = true
+	}
+	if got.NoBarcode, err = r.HasNoBarcode(ctx, scope, got.ID); err != nil {
+		return nil, err
 	}
 	return got, nil
 }
