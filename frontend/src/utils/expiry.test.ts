@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { computeExpiryStatus } from './expiry';
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
