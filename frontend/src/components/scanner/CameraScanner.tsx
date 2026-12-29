@@ -8,6 +8,8 @@ import {
   CAMERA_START_TIMEOUT_MS,
   RESCAN_COOLDOWN_MS,
   SCAN_INTERVAL_MS,
+  browserMediaDevices,
+  vibrateIfSupported,
   cameraBlockReason,
   describeCameraError,
   openCameraStream,
@@ -92,7 +94,7 @@ export function CameraScanner({
     window.clearTimeout(flashTimer.current);
     flashTimer.current = window.setTimeout(() => setFlash(false), CAPTURE_FLASH_MS);
     try {
-      navigator.vibrate?.(40);
+      vibrateIfSupported(40);
     } catch {
       // Vibration is a bonus cue; a missing or blocked API should not stop the scan.
     }
@@ -108,6 +110,7 @@ export function CameraScanner({
     if (!active || block !== null || cameraPaused) return;
 
     let cancelled = false;
+    const isCancelled = (): boolean => cancelled;
     let stream: MediaStream | null = null;
     let opening: Promise<MediaStream> | null = null;
     let timer = 0;
@@ -149,7 +152,7 @@ export function CameraScanner({
       } catch {
         decoder = null;
       }
-      if (cancelled) return;
+      if (isCancelled()) return;
       if (decoder === null) {
         setBlock({
           kind: 'unsupported',
@@ -179,11 +182,11 @@ export function CameraScanner({
           void pending.then(stopTracks).catch(() => undefined);
         }
         opening = null;
-        if (!cancelled) setBlock({ kind: 'camera', message: describeCameraError(error) });
+        if (!isCancelled()) setBlock({ kind: 'camera', message: describeCameraError(error) });
         return;
       }
       window.clearTimeout(timer);
-      if (cancelled) {
+      if (isCancelled()) {
         stopTracks(opened);
         return;
       }
@@ -193,7 +196,7 @@ export function CameraScanner({
       const video = videoRef.current;
       if (video === null) {
         releaseStream();
-        if (!cancelled) setBlock({ kind: 'camera', message: 'The camera preview could not start.' });
+        if (!isCancelled()) setBlock({ kind: 'camera', message: 'The camera preview could not start.' });
         return;
       }
       video.srcObject = stream;
@@ -202,32 +205,32 @@ export function CameraScanner({
       // reject until the person taps the picture. Keep the stream and ask.
       try {
         await video.play();
-        if (!cancelled) setNeedsTap(false);
+        if (!isCancelled()) setNeedsTap(false);
       } catch (error) {
         const name = error instanceof DOMException ? error.name : '';
         if (name === 'NotAllowedError' || name === 'AbortError') {
-          if (!cancelled) setNeedsTap(true);
+          if (!isCancelled()) setNeedsTap(true);
         } else {
           releaseStream();
-          if (!cancelled) setBlock({ kind: 'camera', message: 'The camera preview could not start.' });
+          if (!isCancelled()) setBlock({ kind: 'camera', message: 'The camera preview could not start.' });
           return;
         }
       }
-      if (cancelled) {
+      if (isCancelled()) {
         releaseStream();
         return;
       }
       setPreviewReady(true);
 
       try {
-        const devices = await navigator.mediaDevices.enumerateDevices?.();
+        const devices = await browserMediaDevices()?.enumerateDevices?.();
         const cameras = devices?.filter((device) => device.kind === 'videoinput').length ?? 0;
-        if (!cancelled) setCanSwitch(cameras > 1);
+        if (!isCancelled()) setCanSwitch(cameras > 1);
       } catch {
-        if (!cancelled) setCanSwitch(false);
+        if (!isCancelled()) setCanSwitch(false);
       }
 
-      while (!cancelled) {
+      while (!isCancelled()) {
         // A hidden tab has nothing to decode. The tracks themselves are
         // released by useCameraPaused; this only avoids work in the gap
         // before that pause commits.
@@ -236,7 +239,7 @@ export function CameraScanner({
             const hits = await decoder.detect(video);
             // The page may have hidden while this frame was in flight. The
             // tracks are already stopped; don't treat that frame as a scan.
-            if (cancelled) break;
+            if (isCancelled()) break;
             const hit = hits.find((entry) => entry.value !== '');
             const located = hit !== undefined && hit.frameWidth > 0 && hit.frameHeight > 0 && hit.corners.length >= 2
               ? hit
@@ -252,7 +255,7 @@ export function CameraScanner({
             // One undecodable frame is normal between successful reads.
           }
         }
-        if (cancelled) break;
+        if (isCancelled()) break;
         await wait(SCAN_INTERVAL_MS);
       }
     })();

@@ -18,8 +18,16 @@ export interface ResolvedGroupGoal {
   version: string;
 }
 
+type GroupGoalFields =
+  | 'target' | 'amountAvailable' | 'amountUnit' | 'amountBlockers' | 'version' | 'defaultKind' | 'defaultMonths';
+
+/** A group as an older server sent it: the goal fields may be absent or null. */
+export type WireProductGroup = Omit<ProductGroup, GroupGoalFields> & {
+  [K in GroupGoalFields]?: ProductGroup[K] | null;
+};
+
 /** Bridges pre-T1 GET JSON (legacy fields only) until #778 is on the server. */
-export function normalizeProductGroup(group: ProductGroup): ProductGroup {
+export function normalizeProductGroup(group: WireProductGroup): ProductGroup {
   const hasVersion = group.version !== undefined && group.version !== '';
   const hasDefaults = group.defaultKind !== undefined && group.defaultMonths !== undefined;
   if (hasVersion && hasDefaults && group.target !== undefined) {

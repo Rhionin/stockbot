@@ -29,10 +29,10 @@ describe('normalizeProductGroup', () => {
   it('synthesizes §8.1 fields from legacy windowMonths', () => {
     const normalized = normalizeProductGroup({
       ...base,
-      target: undefined as unknown as null,
-      version: undefined as unknown as string,
-      defaultKind: undefined as unknown as ProductGroup['defaultKind'],
-      defaultMonths: undefined as unknown as number,
+      target: undefined,
+      version: undefined,
+      defaultKind: undefined,
+      defaultMonths: undefined,
       windowMonths: 6,
     });
     expect(normalized.target?.kind).toBe('months');
