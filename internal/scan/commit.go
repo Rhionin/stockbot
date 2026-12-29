@@ -30,6 +30,8 @@ var (
 	ErrNotPending = errors.New("scan is not pending")
 	// ErrDirectionUnset means the scan has no stock-in or stock-out direction.
 	ErrDirectionUnset = errors.New("scan direction is unset")
+	// ErrUnitCountRange means the scan's unit count is outside 1 to MaxUnitCount.
+	ErrUnitCountRange = errors.New("unit count is out of range")
 	// ErrProductUnresolved means the scan has no product yet.
 	ErrProductUnresolved = errors.New("product is unresolved")
 	// ErrNotStockOut means a backfill was asked for on a scan that is not a stock-out.
@@ -103,8 +105,8 @@ func (r *Queue) CommitStockInTx(ctx context.Context, scope tenant.Scope, tx *sql
 	if scanEntry.ProductID == nil || *scanEntry.ProductID == "" {
 		return fmt.Errorf("scan entry must have a product_id")
 	}
-	if scanEntry.UnitCount < 1 {
-		return fmt.Errorf("unit count must be at least 1, got %d", scanEntry.UnitCount)
+	if !ValidUnitCount(scanEntry.UnitCount) {
+		return ErrUnitCountRange
 	}
 	if err := claimScan(ctx, scope, tx, scanEntry.ID); err != nil {
 		return err
@@ -397,4 +399,13 @@ func (r *Queue) namedInstanceUnavailable(ctx context.Context, scope tenant.Scope
 		return ErrNoneOnHand
 	}
 	return inventory.ErrInstanceNotFound
+}
+
+// MaxUnitCount is the most units one scan may add or remove, the same limit
+// the scanner device API applies.
+const MaxUnitCount = 999
+
+// ValidUnitCount reports whether n is a unit count a scan may carry.
+func ValidUnitCount(n int) bool {
+	return n >= 1 && n <= MaxUnitCount
 }

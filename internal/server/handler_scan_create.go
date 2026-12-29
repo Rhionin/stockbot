@@ -3,12 +3,14 @@ package server
 import (
 	"context"
 	"log"
+	"net/http"
 	"strings"
 	"time"
 
 	"github.com/Rhionin/stockbot/internal/api"
 	"github.com/Rhionin/stockbot/internal/auth"
 	barcodec "github.com/Rhionin/stockbot/internal/barcode"
+	"github.com/Rhionin/stockbot/internal/inventory"
 	"github.com/Rhionin/stockbot/internal/product"
 	"github.com/Rhionin/stockbot/internal/scan"
 	"github.com/Rhionin/stockbot/internal/tenant"
@@ -61,6 +63,9 @@ func (h *ScanCreateHandler) Handle(req Request[api.CreateScanRequest, struct{}])
 	}
 	if scan.LooksLikePairingCode(req.Body.Barcode) {
 		return Created{}, BadRequest(scan.PairingScanMessage)
+	}
+	if req.Body.UnitCount != 0 && !scan.ValidUnitCount(req.Body.UnitCount) {
+		return Created{}, unitCountRangeError()
 	}
 	scope, err := requestScope(req.Context)
 	if err != nil {
@@ -138,4 +143,8 @@ func scanActorID(ctx context.Context, scope tenant.Scope, supplied string) strin
 		}
 	}
 	return scope.HouseholdID()
+}
+
+func unitCountRangeError() error {
+	return &HTTPError{Code: http.StatusBadRequest, Message: inventory.UnitCountRangeMessage, ErrorCode: inventory.CodeUnitCountRange}
 }

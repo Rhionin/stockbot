@@ -543,10 +543,10 @@ func TestScanCommitStockInErrors(t *testing.T) {
 			httpExchange: httpExchange{
 				method:         "POST",
 				path:           "/api/scans/scan-zero-count/commit",
-				expectedStatus: http.StatusInternalServerError,
+				expectedStatus: http.StatusBadRequest,
 				assertions: []assertion{
-					{path: "$.error", value: "Something went wrong. Try again."},
-					{path: "$.code", value: "internal"},
+					{path: "$.error", value: "The number of units has to be a whole number from 1 to 999."},
+					{path: "$.code", value: "unit_count_range"},
 				},
 				bodyExcludes: []string{"unit count must be at least 1"},
 			},
