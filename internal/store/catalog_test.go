@@ -354,7 +354,11 @@ func TestCatalogCreateValidationFields(t *testing.T) {
 	catalog, scope, _ := newTestCatalog(t)
 	ctx := context.Background()
 	kroger := "kroger"
-	_, err := catalog.Create(ctx, scope, CreateInput{Name: "No loc", LinkedProvider: &kroger})
+	if _, err := catalog.Create(ctx, scope, CreateInput{Name: "No loc", LinkedProvider: &kroger}); err != nil {
+		t.Fatalf("link without location: %v", err)
+	}
+	half := "12345678"
+	_, err := catalog.Create(ctx, scope, CreateInput{Name: "Half loc", LinkedProvider: &kroger, LocationID: &half})
 	if err == nil {
 		t.Fatal("expected location validation")
 	}

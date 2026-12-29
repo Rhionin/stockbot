@@ -56,15 +56,19 @@ func validateLinkedProvider(raw *string) (*string, error) {
 	return &p, nil
 }
 
+// validateLocation lets a link omit the location entirely; a location that is
+// given must name both the place and the chain.
 func validateLocation(linked *string, locationID, locationChain *string) error {
 	if linked == nil {
 		return nil
 	}
-	if locationID == nil || strings.TrimSpace(*locationID) == "" {
-		return invalid("Choose a store location.", "locationId")
-	}
-	if locationChain == nil || strings.TrimSpace(*locationChain) == "" {
+	hasID := locationID != nil && strings.TrimSpace(*locationID) != ""
+	hasChain := locationChain != nil && strings.TrimSpace(*locationChain) != ""
+	if hasID && !hasChain {
 		return invalid("Choose a store location.", "locationChain")
+	}
+	if hasChain && !hasID {
+		return invalid("Choose a store location.", "locationId")
 	}
 	return nil
 }
