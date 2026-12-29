@@ -1,8 +1,8 @@
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createContext, useContext, useState } from 'react';
 import { Modal as NativeModal, Pressable, Text, View } from 'react-native';
 import { useTheme } from '../theme';
 import { useAppNavigate } from './navigation';
-import type { MenuItemProps, MenuProps, MenuTargetProps } from './menuTypes';
+import type { MenuItemProps, MenuLabelProps, MenuProps, MenuTargetProps } from './menuTypes';
 
 export type { MenuItemProps, MenuProps, MenuTargetProps } from './menuTypes';
 
@@ -59,7 +59,7 @@ export function MenuItem({ children, onPress, to, color, disabled = false, right
   );
 }
 
-export function MenuLabel({ children }: { children?: ReactNode; webHook?: string }) {
+export function MenuLabel({ children }: MenuLabelProps) {
   const theme = useTheme();
   return <Text style={{ color: theme.color('--stock-color-dimmed'), fontSize: theme.length('--stock-font-size-xs'), padding: theme.length('--stock-spacing-xs') }}>{children}</Text>;
 }

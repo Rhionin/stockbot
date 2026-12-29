@@ -67,7 +67,7 @@ interface MockOptions {
   exportStatus?: number
   sessionHousehold?: string
   exportEnvelope?: { status: number; code: string; error?: string }
-  providers?: typeof krogerProvider[] | []
+  providers?: typeof krogerProvider[]
 }
 
 const idealExport = () => ({
