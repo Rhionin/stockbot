@@ -52,6 +52,10 @@ func (h *ScanUpdateHandler) Handle(req Request[updateScanRequest, updateScanPath
 		}
 	}
 
+	if req.Body.UnitCount != nil && !scan.ValidUnitCount(*req.Body.UnitCount) {
+		return nil, unitCountRangeError()
+	}
+
 	scope, err := requestScope(req.Context)
 	if err != nil {
 		return nil, err

@@ -107,6 +107,8 @@ type Store struct {
 	runStoreOnce   sync.Once
 	runStoreColumn bool
 	now            func() time.Time
+	// beforeRemoveWrite runs in RemoveItem just before its write transaction opens.
+	beforeRemoveWrite func()
 }
 
 func (s *Store) clock() time.Time {
@@ -212,14 +214,10 @@ func (s *Store) RemoveItem(ctx context.Context, scope tenant.Scope, id string) e
 	if err := scope.Require(); err != nil {
 		return err
 	}
-	item, err := s.getByID(ctx, scope, id)
-	if err != nil {
-		return fmt.Errorf("failed to remove shopping list item: %w", err)
-	}
-	if item == nil {
-		return ErrItemNotFound
-	}
 	household := scope.HouseholdID()
+	if s.beforeRemoveWrite != nil {
+		s.beforeRemoveWrite()
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("failed to remove shopping list item: %w", err)
@@ -228,13 +226,23 @@ func (s *Store) RemoveItem(ctx context.Context, scope tenant.Scope, id string) e
 	if err := s.trips.MaintainSkips(ctx, scope, tx, time.Now().UTC()); err != nil {
 		return fmt.Errorf("failed to remove shopping list item: %w", err)
 	}
+	// The line is read inside the write transaction so a purchase that landed
+	// just before it is seen here.
+	var itemID, source string
+	var purchasedAt sql.NullString
+	var groupID sql.NullString
+	err = tx.QueryRowContext(ctx,
+		`SELECT item_id, source, purchased_at, NULLIF(group_id, '') FROM shopping_list_items WHERE id = ? AND household_id = ?`,
+		id, household).Scan(&itemID, &source, &purchasedAt, &groupID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrItemNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("failed to remove shopping list item: %w", err)
+	}
 	// Removing an open auto line keeps it off this trip. Clearing a bought
 	// line ends that protection, so the next list may plan the item again.
-	if item.Source == "auto" && item.PurchasedAt == nil {
-		var groupID any
-		if item.GroupID != "" {
-			groupID = item.GroupID
-		}
+	if source == "auto" && !purchasedAt.Valid {
 		var actor any
 		if p, ok := auth.PrincipalFrom(ctx); ok && p.UserID != "" {
 			actor = p.UserID
@@ -249,7 +257,7 @@ func (s *Store) RemoveItem(ctx context.Context, scope tenant.Scope, id string) e
 			   expires_trip = excluded.expires_trip,
 			   actor_user_id = excluded.actor_user_id,
 			   removed_at = excluded.removed_at`,
-			household, household, item.ItemID, groupID, actor, removedAt, household,
+			household, household, itemID, groupID, actor, removedAt, household,
 		); err != nil {
 			return fmt.Errorf("failed to remove shopping list item: %w", err)
 		}

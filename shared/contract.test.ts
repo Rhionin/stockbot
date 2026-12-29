@@ -206,6 +206,7 @@ const otherFailureCodes = [
   { code: 'link_target_gone', message: "That item isn't available anymore. Pick another." },
   { code: 'scan_not_found', message: 'This scan is no longer in the queue.' },
   { code: 'direction_unset', message: 'Choose stock in or stock out first.' },
+  { code: 'unit_count_range', message: 'The number of units has to be a whole number from 1 to 999.' },
   { code: 'internal', message: 'Something went wrong. Try again.' },
 ] as const;
 

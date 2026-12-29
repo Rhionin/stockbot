@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Rhionin/stockbot/internal/shopping"
 	"github.com/Rhionin/stockbot/internal/tenant"
 )
 
@@ -91,5 +92,61 @@ func TestActiveRemoveSkipNotFoundAfterTripExpires(t *testing.T) {
 	_, ok, err := deps.shopping.ActiveRemoveSkip(ctx, scope, itemID)
 	if err != nil || ok {
 		t.Fatalf("expired skip: ok=%v err=%v", ok, err)
+	}
+}
+
+// A purchase that lands after RemoveItem starts but before its write
+// transaction opens must not leave a skip behind.
+func TestRemoveItemSeesPurchaseThatLandsFirst(t *testing.T) {
+	deps := newTestStore(t)
+	ctx := context.Background()
+	scope := scopeOf(t, deps.db)
+	itemID := createTestItem(t, deps, ctx, "race-skip", "Race")
+	line := seedAutoLine(t, deps, itemID)
+	deps.shopping.SetBeforeRemoveWrite(func() {
+		if err := deps.shopping.MarkPurchased(ctx, scope, line.ID); err != nil {
+			t.Error(err)
+		}
+	})
+	if err := deps.shopping.RemoveItem(ctx, scope, line.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, err := deps.shopping.ActiveRemoveSkip(ctx, scope, itemID); err != nil || ok {
+		t.Fatalf("a bought line left a skip: ok=%v err=%v", ok, err)
+	}
+	lines := []shopping.PlannedLine{{ItemID: itemID, Quantity: 2, Note: "short 2"}}
+	if err := deps.shopping.SavePlannedLines(ctx, scope, lines, nil); err != nil {
+		t.Fatal(err)
+	}
+	active, err := deps.shopping.ListUnpurchased(ctx, scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	listed := false
+	for _, row := range active {
+		listed = listed || row.ItemID == itemID
+	}
+	if !listed {
+		t.Fatal("the next plan did not list the bought item again")
+	}
+}
+
+func TestRemoveManualLineRecordsNoSkip(t *testing.T) {
+	deps := newTestStore(t)
+	ctx := context.Background()
+	scope := scopeOf(t, deps.db)
+	itemID := createTestItem(t, deps, ctx, "manual-skip", "Manual")
+	line, err := deps.shopping.AddManualItem(ctx, scope, itemID, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := deps.shopping.RemoveItem(ctx, scope, line.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, err := deps.shopping.ActiveRemoveSkip(ctx, scope, itemID); err != nil || ok {
+		t.Fatalf("a manual line left a skip: ok=%v err=%v", ok, err)
+	}
+	if err := deps.shopping.RemoveItem(ctx, scope, line.ID); !errors.Is(err, shopping.ErrItemNotFound) {
+		t.Fatalf("second remove: %v", err)
 	}
 }

@@ -152,7 +152,7 @@ export const ShoppingListPage = () => {
     typeof navigator !== 'undefined' ? !navigator.onLine : false,
   );
   const [storeCanConnect, setStoreCanConnect] = useState(true);
-  const [householdStores, setHouseholdStores] = useState<{ id: string; name: string }[]>([]);
+  const [householdStores, setHouseholdStores] = useState<{ id: string; name: string; linkedProvider: string | null }[]>([]);
   const [chip, setChip] = useState(ALL_STORES_CHIP);
   const [whereToBuy, setWhereToBuy] = useState<WhereToBuyTarget | null>(null);
   const [linkedStoreName, setLinkedStoreName] = useState<string | null>(null);
@@ -545,6 +545,9 @@ export const ShoppingListPage = () => {
   const hasStores = householdStores.length > 0;
   const activeChip = householdStores.some((st) => st.id === chip) ? chip : ALL_STORES_CHIP;
   const activeStore = householdStores.find((st) => st.id === activeChip);
+  const linkedStore = householdStores.find((st) => st.linkedProvider === 'kroger');
+  const cartStoreName = linkedStore?.name ?? null;
+  const cartControlsHere = linkedStore === undefined || activeStore === undefined || activeStore.id === linkedStore.id;
   const untagged = (entry: ShoppingListEntry) => (entry.storeIds ?? []).length === 0;
   const onChip = (entry: ShoppingListEntry) => activeStore === undefined
     ? !(hasStores && untagged(entry))
@@ -553,10 +556,18 @@ export const ShoppingListPage = () => {
   for (const st of householdStores) {
     chipCounts[st.id] = entries.filter((entry) => (entry.storeIds ?? []).includes(st.id)).length;
   }
+  const sendEntries = linkedStore === undefined
+    ? entries
+    : entries.filter((entry) => untagged(entry) || (entry.storeIds ?? []).includes(linkedStore.id));
   const chipEntries = entries.filter(onChip);
   const toSendEntries = chipEntries.filter((entry) => !inCart(entry));
   const inCartEntries = entries.filter(inCart);
+  const chipNotes: Record<string, string> = {};
   const noStoreYetAll = hasStores ? entries.filter((entry) => untagged(entry) && !inCart(entry)) : [];
+
+  if (linkedStore !== undefined && noStoreYetAll.length > 0) {
+    chipNotes[linkedStore.id] = ` · plus ${noStoreYetAll.length} with no store yet`;
+  }
 
   const needle = searchQuery.trim().toLowerCase();
   const searching = needle !== '';
@@ -699,7 +710,7 @@ export const ShoppingListPage = () => {
         <SearchField value={searchQuery} onChange={setSearchQuery} label="Search shopping list" />
       )}
       {!loading && hasStores && (
-        <StoreChips stores={householdStores} selected={activeChip} counts={chipCounts} onSelect={setChip} />
+        <StoreChips stores={householdStores} selected={activeChip} counts={chipCounts} notes={chipNotes} onSelect={setChip} />
       )}
       {!loading && !hasStores && <AddStoresPrompt />}
       {whereToBuy !== null && (
@@ -712,18 +723,19 @@ export const ShoppingListPage = () => {
       )}
       <ProvisionButton
         provider={targetProvider}
-        entries={entries}
+        entries={sendEntries}
         explainEmpty={!loading}
         onFinished={() => void loadShoppingList()}
         canConnect={storeCanConnect}
         connectNoticeCtx={connectNoticeCtx}
+        storeName={cartStoreName}
         connectPanel={connectPanel}
         {...sendBarProps}
       >
         {({ bar, notices }) => (
           <>
-            {!hideOnlineStoreControls && bar}
-            {!hideOnlineStoreControls && notices}
+            {!hideOnlineStoreControls && cartControlsHere && bar}
+            {!hideOnlineStoreControls && cartControlsHere && notices}
             <NeedsAttentionSection
               status={listStatus}
               storeCtx={connectNoticeCtx}
@@ -819,9 +831,9 @@ export const ShoppingListPage = () => {
                 {noStoreYetEntries.map((entry) => renderRow(entry, ''))}
               </section>
             )}
-            {!loading && shownInCart.length > 0 && (
-              <section className="shopping-section" aria-label="In your Kroger cart">
-                <Title order={2} size="h5">In your Kroger cart</Title>
+            {!loading && cartControlsHere && shownInCart.length > 0 && (
+              <section className="shopping-section" aria-label={`In your ${cartStoreName ?? 'Kroger'} cart`}>
+                <Title order={2} size="h5">{`In your ${cartStoreName ?? 'Kroger'} cart`}</Title>
                 {shownInCart.map((entry) => renderRow(entry, sentMeta(entry.sent, cartState?.openSince)))}
               </section>
             )}

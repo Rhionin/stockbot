@@ -820,6 +820,7 @@ export type HostedErrorCode =
   | 'link_target_gone'
   | 'scan_not_found'
   | 'direction_unset'
+  | 'unit_count_range'
   | 'internal'
   | 'last_owner'
   | 'household_not_empty'
@@ -1178,6 +1179,7 @@ export const HOSTED_ERROR_SENTENCES: Record<HostedErrorCode, string> = {
   link_target_gone: "That item isn't available anymore. Pick another.",
   scan_not_found: 'This scan is no longer in the queue.',
   direction_unset: 'Choose stock in or stock out first.',
+  unit_count_range: 'The number of units has to be a whole number from 1 to 999.',
   internal: SERVER_ERROR_FALLBACK,
   last_owner: "You're the only household admin. Make another member a household admin first, or delete the household.",
   household_not_empty: 'You can only import into an empty household. This one already has items.',

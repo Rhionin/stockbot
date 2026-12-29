@@ -35,6 +35,8 @@ func knownCommitFailure(err error) (message, code string, ok bool) {
 		return inventory.ScanNotFoundMessage, inventory.CodeScanNotFound, true
 	case errors.Is(err, scan.ErrDirectionUnset):
 		return inventory.DirectionUnsetMessage, inventory.CodeDirectionUnset, true
+	case errors.Is(err, scan.ErrUnitCountRange):
+		return inventory.UnitCountRangeMessage, inventory.CodeUnitCountRange, true
 	case errors.Is(err, scan.ErrNotStockOut):
 		return inventory.NotStockOutMessage, inventory.CodeNotStockOut, true
 	default:
@@ -74,7 +76,7 @@ func commitStatus(err error) int {
 	switch {
 	case errors.Is(err, scan.ErrScanNotFound):
 		return http.StatusNotFound
-	case errors.Is(err, scan.ErrNotPending), errors.Is(err, scan.ErrDirectionUnset), errors.Is(err, scan.ErrProductUnresolved), errors.Is(err, scan.ErrNotStockOut):
+	case errors.Is(err, scan.ErrNotPending), errors.Is(err, scan.ErrDirectionUnset), errors.Is(err, scan.ErrProductUnresolved), errors.Is(err, scan.ErrNotStockOut), errors.Is(err, scan.ErrUnitCountRange):
 		return http.StatusBadRequest
 	default:
 		return http.StatusConflict

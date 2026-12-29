@@ -136,7 +136,7 @@ func TestMissingHouseholdIsRefused(t *testing.T) {
 		}
 	}
 	{
-		_, err := (*Targets)(nil).categoryByName(context.Background(), tenant.Scope{}, "")
+		_, err := categoryByName(context.Background(), tenant.Scope{}, nil, "")
 		if !errors.Is(err, tenant.ErrMissingHousehold) {
 			t.Fatalf("categoryByName: %v", err)
 		}
@@ -196,7 +196,7 @@ func TestMissingHouseholdIsRefused(t *testing.T) {
 		}
 	}
 	{
-		err := (*Targets)(nil).membership(context.Background(), tenant.Scope{}, "", "", "", false)
+		err := setMembership(context.Background(), tenant.Scope{}, nil, "", "", "", false)
 		if !errors.Is(err, tenant.ErrMissingHousehold) {
 			t.Fatalf("membership: %v", err)
 		}

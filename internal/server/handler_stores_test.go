@@ -543,3 +543,58 @@ func countListedStores(t *testing.T, fx *twoHouseholds) int {
 	}
 	return len(parsed.Stores)
 }
+
+func TestStoreLinkToKrogerWithoutLocation(t *testing.T) {
+	var smiths, macys string
+	runHandlerTests(t, []handlerTestCase{{
+		name: "link without location, second link refused, unlink",
+		setup: func(env testEnv) {
+			hid := primaryScope(t, env.DB).HouseholdID()
+			smiths = seedFixtureStore(t, env.DB, hid, "Smiths")
+			macys = seedFixtureStore(t, env.DB, hid, "Maceys")
+		},
+		httpExchange: httpExchange{method: http.MethodGet, url: "/api/stores", expectedStatus: http.StatusOK},
+		afterRequest: func(env testEnv) {
+			handler := handlerFromEnv(env)
+			executeExchange(t, handler, httpExchange{
+				method: http.MethodPatch, url: "/api/stores/" + smiths,
+				body: `{"linkedProvider":"kroger"}`, expectedStatus: http.StatusOK,
+				assertions: []assertion{{path: "$.linkedProvider", value: "kroger"}},
+			})
+			executeExchange(t, handler, httpExchange{
+				method: http.MethodPatch, url: "/api/stores/" + macys,
+				body: `{"linkedProvider":"kroger"}`, expectedStatus: http.StatusConflict,
+			})
+			executeExchange(t, handler, httpExchange{
+				method: http.MethodPatch, url: "/api/stores/" + macys,
+				body: `{"linkedProvider":"kroger","locationId":"12345678"}`, expectedStatus: http.StatusBadRequest,
+			})
+			executeExchange(t, handler, httpExchange{
+				method: http.MethodPatch, url: "/api/stores/" + smiths,
+				body: `{"linkedProvider":null}`, expectedStatus: http.StatusOK,
+				assertions: []assertion{{path: "$.linkedProvider", value: nil}},
+			})
+			executeExchange(t, handler, httpExchange{
+				method: http.MethodPatch, url: "/api/stores/" + macys,
+				body: `{"linkedProvider":"kroger"}`, expectedStatus: http.StatusOK,
+			})
+		},
+	}})
+}
+
+func TestStoreLinkRefusedForMember(t *testing.T) {
+	e := setupKrogerConnectGateEnv(t)
+	id := seedFixtureStore(t, e.db, e.house, "Smiths")
+	rec := e.member.authed(http.MethodPatch, "/api/stores/"+id, map[string]any{"linkedProvider": "kroger"})
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("member link status %d body %s", rec.Code, rec.Body.String())
+	}
+	var linked sql.NullString
+	if err := e.db.QueryRow(`SELECT linked_provider FROM stores WHERE id = ?`, id).Scan(&linked); err != nil || linked.Valid {
+		t.Fatalf("store linked after refusal: %v %v", linked, err)
+	}
+	rec = e.owner.authed(http.MethodPatch, "/api/stores/"+id, map[string]any{"linkedProvider": "kroger"})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("owner link status %d body %s", rec.Code, rec.Body.String())
+	}
+}
