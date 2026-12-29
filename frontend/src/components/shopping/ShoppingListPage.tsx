@@ -208,8 +208,10 @@ export const ShoppingListPage = () => {
     setRestock(snapshot);
     setListStatus(status !== null && typeof status === 'object' && !Array.isArray(status) ? status : null);
     void listGroups()
-      .then((data) => setGroups(Array.isArray(data) ? data : []))
-      .catch(() => setGroups([]));
+      .then((data) => {
+        if (generation === refreshGeneration.current) setGroups(Array.isArray(data) ? data : []);
+      })
+      .catch(() => undefined);
     return true;
   }, []);
 
