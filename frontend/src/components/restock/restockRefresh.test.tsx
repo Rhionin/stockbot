@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { UnreachableError, OFFLINE_SENTENCE } from '@stockbot/shared/contract';
 import type { CategorySummary, RestockSnapshot, SuggestionCard } from '../../restock/types';
 
 const api = vi.hoisted(() => ({
@@ -19,6 +20,7 @@ const api = vi.hoisted(() => ({
 
 vi.mock('../../api/client', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../api/client')>()), ...api }));
 
+import { ApiError } from '../../api/client';
 import { CategoryPage } from './CategoryPage';
 import { RestockSettings } from './RestockSettings';
 import { SuggestionsPage } from './SuggestionsPage';
@@ -106,14 +108,14 @@ describe('CategoryPage refresh', () => {
   });
 
   it('shows a rename failure inside the dialog and keeps the typed name', async () => {
-    api.renameCategory.mockRejectedValue(new Error('boom'));
+    api.renameCategory.mockRejectedValue(new ApiError(500, 'internal error: sqlite busy'));
     renderCategory();
     fireEvent.click(await screen.findByRole('button', { name: 'Actions for Snacks' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Rename' }));
     fireEvent.change(await screen.findByLabelText('Name'), { target: { value: 'Treats' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     const dialog = await screen.findByRole('dialog', { name: 'Rename' });
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('boom');
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent("Couldn't rename the category. Try again.");
     expect(within(dialog).getByLabelText('Name')).toHaveValue('Treats');
     expect(within(dialog).getByRole('button', { name: 'Save' })).toBeEnabled();
   });
@@ -125,7 +127,7 @@ describe('CategoryPage refresh', () => {
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Merge into…' }));
     const dialog = await screen.findByRole('dialog', { name: 'Merge into' });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Drinks' }));
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('conflict');
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent("Couldn't merge the categories. Try again.");
     expect(screen.getByRole('heading', { name: 'Snacks' })).toBeInTheDocument();
   });
 
@@ -134,7 +136,7 @@ describe('CategoryPage refresh', () => {
     renderCategory();
     fireEvent.click(await screen.findByRole('button', { name: 'Actions for Snacks' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete category…' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('x');
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't delete the category, so it's still here. Try again.");
     expect(screen.getByRole('heading', { name: 'Snacks' })).toBeInTheDocument();
   });
 
@@ -143,7 +145,68 @@ describe('CategoryPage refresh', () => {
     renderCategory();
     fireEvent.click(await screen.findByRole('button', { name: 'Actions for Snacks' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: /Don't restock/ }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('no preview');
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't check what would stop. Try again.");
+  });
+
+  it('shows the offline sentence when a rename cannot reach the server', async () => {
+    api.renameCategory.mockRejectedValue(new UnreachableError());
+    renderCategory();
+    fireEvent.click(await screen.findByRole('button', { name: 'Actions for Snacks' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Rename' }));
+    fireEvent.change(await screen.findByLabelText('Name'), { target: { value: 'Treats' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Rename' });
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(OFFLINE_SENTENCE);
+  });
+
+  it('keeps a Stockbot-coded message from the server', async () => {
+    api.deleteCategory.mockRejectedValue(new ApiError(409, 'That category still has a target.', 'category_in_use'));
+    renderCategory();
+    fireEvent.click(await screen.findByRole('button', { name: 'Actions for Snacks' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete category…' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('That category still has a target.');
+  });
+
+  it('holds Save as loading and sends one rename when pressed twice', async () => {
+    const pending = deferred<RestockSnapshot>();
+    api.renameCategory.mockReturnValue(pending.promise);
+    renderCategory();
+    fireEvent.click(await screen.findByRole('button', { name: 'Actions for Snacks' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Rename' }));
+    fireEvent.change(await screen.findByLabelText('Name'), { target: { value: 'Treats' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    const save = await screen.findByRole('button', { name: 'Save' });
+    await waitFor(() => expect(save).toHaveAttribute('data-loading'));
+    fireEvent.click(save);
+    expect(api.renameCategory).toHaveBeenCalledTimes(1);
+    await act(async () => { pending.resolve(snapshot(category('a', 'Treats'))); await pending.promise; });
+  });
+
+  it('disables the merge buttons while a merge is pending', async () => {
+    const pending = deferred<RestockSnapshot>();
+    api.mergeCategory.mockReturnValue(pending.promise);
+    renderCategory();
+    fireEvent.click(await screen.findByRole('button', { name: 'Actions for Snacks' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Merge into…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Merge into' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Drinks' }));
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Drinks' })).toBeDisabled());
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Drinks' }));
+    expect(api.mergeCategory).toHaveBeenCalledTimes(1);
+    await act(async () => { pending.resolve(snapshot(category('b', 'Drinks'))); await pending.promise; });
+  });
+
+  it('keeps the Stop dialog open with an error when confirming fails', async () => {
+    api.previewCategoryTarget.mockResolvedValue({ title: 'Stop restocking Snacks?', body: 'This stops it.', confirm: 'Stop restocking', stop: [], keep: [] });
+    api.setCategoryTarget.mockRejectedValue(new Error('raw failure'));
+    renderCategory();
+    fireEvent.click(await screen.findByRole('button', { name: 'Actions for Snacks' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Don't restock/ }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Stop restocking' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent("Couldn't stop restocking. Try again.");
+    expect(screen.getByRole('dialog')).toBe(dialog);
+    expect(within(dialog).getByRole('button', { name: 'Stop restocking' })).toBeEnabled();
   });
 });
 
@@ -177,8 +240,22 @@ describe('SuggestionsPage', () => {
     render(<SuggestionsPage />);
     fireEvent.click(await screen.findByRole('checkbox', { name: /Snacks two/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Add 1 to Snacks' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('nope');
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't add those items. Try again.");
     expect(screen.getByRole('checkbox', { name: /Snacks two/ })).not.toBeChecked();
+  });
+});
+
+describe('SuggestionsPage dismiss', () => {
+  it('shows a failed Not now beside the card', async () => {
+    api.getCategorySuggestions.mockResolvedValue([{
+      category: 'Snacks', new: true, freshOnly: false,
+      items: [{ itemId: 's1', name: 'Snacks one', reason: '', checked: true, source: 'name' }],
+    }]);
+    api.dismissCategorySuggestions.mockRejectedValue(new Error('raw'));
+    render(<SuggestionsPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Not now' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't dismiss this suggestion. Try again.");
+    expect(screen.getByRole('checkbox', { name: /Snacks one/ })).toBeChecked();
   });
 });
 
@@ -198,7 +275,7 @@ describe('RestockSettings', () => {
     fireEvent.change(await screen.findByLabelText('Name'), { target: { value: 'Pets' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create' }));
     const dialog = await screen.findByRole('dialog', { name: 'New category' });
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('exists');
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent("Couldn't create the category. Try again.");
     expect(within(dialog).getByLabelText('Name')).toHaveValue('Pets');
   });
 
@@ -207,7 +284,7 @@ describe('RestockSettings', () => {
     render(<MemoryRouter><RestockSettings /></MemoryRouter>);
     fireEvent.click(await screen.findByRole('button', { name: 'Actions for Snacks' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete category…' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('gone wrong');
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't delete the category, so it's still here. Try again.");
     expect(screen.getByText('Snacks')).toBeInTheDocument();
   });
 });
