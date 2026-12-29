@@ -64,8 +64,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe('StoresSection', () => {
   it('scrolls to and focuses the Stores heading when opened at #stores', async () => {
     fakeApi([mk('a', 'Smiths')]);
-    const scroll = vi.fn();
-    Element.prototype.scrollIntoView = scroll;
+    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView');
     window.location.hash = '#stores';
     try {
       render(<StoresSection />);
@@ -73,6 +72,7 @@ describe('StoresSection', () => {
       expect(scroll).toHaveBeenCalled();
       expect(screen.getByRole('heading', { name: 'Stores' })).toHaveFocus();
     } finally {
+      scroll.mockRestore();
       window.location.hash = '';
     }
   });
