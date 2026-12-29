@@ -272,7 +272,7 @@ export async function holdRoute(
 export async function rewriteJson<T>(
   page: Page,
   pattern: string | RegExp | ((url: URL) => boolean),
-  change: (body: T, route: Route) => T | void | Promise<T | void>,
+  change: (body: T, route: Route) => T | undefined | Promise<T | undefined>,
   options: { method?: string } = {},
 ): Promise<void> {
   await guardedRoute(page, pattern, async (route) => {
