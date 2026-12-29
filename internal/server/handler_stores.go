@@ -92,6 +92,11 @@ func (h *StoresHandler) HandlePatch(req Request[patchStoreBody, storePathParams]
 	if err != nil {
 		return store.Store{}, err
 	}
+	if h.Auth != nil && (patch.SetLinked || patch.SetLocation) {
+		if _, _, err := requireHouseholdOwner(req.Context, h.Auth, scope.HouseholdID()); err != nil {
+			return store.Store{}, err
+		}
+	}
 	st, err := h.Stores.Patch(req.Context, scope, req.PathParams.ID, patch)
 	if err != nil {
 		return store.Store{}, storeErr(err)

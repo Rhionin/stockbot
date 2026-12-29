@@ -4,7 +4,29 @@ import {
   describeCameraError,
   openCameraStream,
   shouldAcceptScan,
+  vibrateIfSupported,
 } from './cameraAccess';
+
+describe('vibrateIfSupported', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('vibrates when the browser supports it', () => {
+    const vibrate = vi.fn().mockReturnValue(true);
+    vi.stubGlobal('navigator', { vibrate });
+
+    vibrateIfSupported(40);
+
+    expect(vibrate).toHaveBeenCalledWith(40);
+  });
+
+  it('does nothing when the browser has no vibration API, as on iOS Safari', () => {
+    vi.stubGlobal('navigator', {});
+
+    expect(() => { vibrateIfSupported(40); }).not.toThrow();
+  });
+});
 
 describe('cameraBlockReason', () => {
   const originalSecure = window.isSecureContext;

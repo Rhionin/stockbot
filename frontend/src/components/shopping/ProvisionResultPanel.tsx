@@ -45,6 +45,7 @@ export interface ProvisionResultPanelProps {
   envelopeError?: ProvisionWholeRequestError;
   householdAdmin?: boolean;
   provider: ProviderInfo | null;
+  storeName?: string | null;
   cartUrl?: string;
   onDismiss: () => void;
   onTryAgain: () => void;
@@ -141,6 +142,7 @@ export const ProvisionResultPanel = ({
   envelopeError,
   householdAdmin,
   provider,
+  storeName,
   cartUrl,
   onDismiss,
   onTryAgain,
@@ -169,7 +171,7 @@ export const ProvisionResultPanel = ({
     resolveRef.current = onResolveUnknown;
   }, [onResolveUnknown]);
   const rowRefs = useRef<Record<string, HTMLDivElement | null>>({});
-  const storeLabel = provisionStoreLabel(provider?.displayName);
+  const storeLabel = provisionStoreLabel(storeName ?? provider?.displayName);
   const groups = useMemo(
     () => (report !== null ? groupProvisionResults(report) : null),
     [report],

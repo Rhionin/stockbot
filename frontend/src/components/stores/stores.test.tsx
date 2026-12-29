@@ -121,3 +121,44 @@ describe('WhereToBuySheet', () => {
     await waitFor(() => expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ storeIds: ['a'] }));
   });
 });
+
+describe('Kroger cart store setting', () => {
+  const withProviders = (calls: Call[]) => {
+    const inner = globalThis.fetch;
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) === '/api/providers') return Promise.resolve(json([{ id: 'kroger', displayName: 'Kroger' }]));
+      return inner(input, init);
+    }));
+    return calls;
+  };
+
+  it('lets an owner link Smith\'s and releases the old store first', async () => {
+    const calls = withProviders(fakeApi([mk('s', "Smith's"), mk('c', 'Costco', 'kroger')]));
+    render(<StoresSection isOwner />);
+    fireEvent.click(await screen.findByRole('radio', { name: "Smith's" }));
+    await waitFor(() => {
+      const patches = calls.filter((c) => c.method === 'PATCH').map((c) => [c.url, c.body]);
+      expect(patches).toEqual([
+        ['/api/stores/c', { linkedProvider: null }],
+        ['/api/stores/s', { linkedProvider: 'kroger' }],
+      ]);
+    });
+  });
+
+  it('shows the setting to a non-owner without letting them change it', async () => {
+    const calls = withProviders(fakeApi([mk('s', "Smith's")]));
+    render(<StoresSection isOwner={false} />);
+    const radio = await screen.findByRole('radio', { name: "Smith's" });
+    expect(radio).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(radio);
+    expect(calls.some((c) => c.method === 'PATCH')).toBe(false);
+    expect(screen.getByText('Only a household owner can change this.')).toBeTruthy();
+  });
+
+  it('hides the setting when Kroger is not available', async () => {
+    fakeApi([mk('s', "Smith's")]);
+    render(<StoresSection isOwner />);
+    await screen.findByText("Smith's");
+    expect(screen.queryByRole('radio')).toBeNull();
+  });
+});

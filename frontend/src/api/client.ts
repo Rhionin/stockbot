@@ -670,6 +670,16 @@ export function renameStore(id: string, name: string): Promise<HouseholdStore> {
   return apiFetch(`/api/stores/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ name }) });
 }
 
+/** Moves the Kroger cart link to `storeId` (or clears it), releasing the old store first. */
+export async function setStoreKrogerLink(storeId: string | null, currentId: string | null): Promise<void> {
+  if (currentId !== null && currentId !== storeId) {
+    await apiFetch(`/api/stores/${encodeURIComponent(currentId)}`, { method: 'PATCH', body: JSON.stringify({ linkedProvider: null }) });
+  }
+  if (storeId !== null && storeId !== currentId) {
+    await apiFetch(`/api/stores/${encodeURIComponent(storeId)}`, { method: 'PATCH', body: JSON.stringify({ linkedProvider: 'kroger' }) });
+  }
+}
+
 export function orderStores(storeIds: string[]): Promise<StoresListResponse> {
   return apiFetch('/api/stores/order', { method: 'PUT', body: JSON.stringify({ storeIds }) });
 }
