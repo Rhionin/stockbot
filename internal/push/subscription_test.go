@@ -535,6 +535,70 @@ func TestPushSubscriptionsStayInTheirHousehold(t *testing.T) {
 	}
 }
 
+func TestPushDeviceCleanupAndHostDeleteStayInTheirHousehold(t *testing.T) {
+	subs := newTestSubscriptions(t)
+	ctx := context.Background()
+	home := testScope(t, subs)
+	const cedarID = "0190bbbb-cccc-7000-8000-0000000000e5"
+	if _, err := subs.db.Exec(`
+		INSERT INTO households (id, name, created_at, channel_key, is_primary)
+		VALUES (?, 'Household Cedar', '2026-02-02T00:00:00Z', 'abcdef0123456789abcdef0123456789', 0)`, cedarID); err != nil {
+		t.Fatal(err)
+	}
+	cedar, err := tenant.New(cedarID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cedarPhone := sampleSub("https://push.example/b-phone")
+	cedarPhone.DeviceID = "shared-phone"
+	cedarPhone.Origin = "old.stockbot.example"
+	if err := subs.Save(ctx, cedar, cedarPhone); err != nil {
+		t.Fatal(err)
+	}
+	homeOld := sampleSub("https://push.example/a-old")
+	homeOld.DeviceID = "shared-phone"
+	homeOld.Origin = "old.stockbot.example"
+	if err := subs.Save(ctx, home, homeOld); err != nil {
+		t.Fatal(err)
+	}
+
+	homeNew := sampleSub("https://push.example/a-phone")
+	homeNew.DeviceID = "shared-phone"
+	homeNew.Origin = "old.stockbot.example"
+	if err := subs.Save(ctx, home, homeNew); err != nil {
+		t.Fatal(err)
+	}
+	homeRows, err := subs.List(ctx, home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(homeRows) != 1 || homeRows[0].Endpoint != homeNew.Endpoint {
+		t.Fatalf("home should keep only its newest device subscription, got %+v", homeRows)
+	}
+	cedarRows, err := subs.List(ctx, cedar)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cedarRows) != 1 || cedarRows[0].Endpoint != cedarPhone.Endpoint {
+		t.Fatalf("saving in home removed cedar's subscription: %+v", cedarRows)
+	}
+
+	n, err := subs.DeleteHost(ctx, home, "old.stockbot.example")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != 1 {
+		t.Fatalf("DeleteHost removed %d rows, want 1", n)
+	}
+	if homeRows, _ = subs.List(ctx, home); len(homeRows) != 0 {
+		t.Fatalf("home subscription survived DeleteHost: %+v", homeRows)
+	}
+	if cedarRows, _ = subs.List(ctx, cedar); len(cedarRows) != 1 || cedarRows[0].Endpoint != cedarPhone.Endpoint {
+		t.Fatalf("DeleteHost removed cedar's subscription: %+v", cedarRows)
+	}
+}
+
 func TestSaveChangedWritesWhenKeysOrDeviceChange(t *testing.T) {
 	subs := newTestSubscriptions(t)
 	ctx := context.Background()
