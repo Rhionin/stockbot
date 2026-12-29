@@ -5,23 +5,43 @@ import { defineConfig } from 'eslint/config'
 // A list item without a key, or keyed by its position, makes React reuse the
 // wrong row when the list changes. A repeated key cannot be seen in the source;
 // the Vitest setup turns React's warning about one into a failing test.
+const missingKeyMessage = 'A list item needs a stable key from its data, such as an id.';
+const positionKeyMessage = 'Do not key a list item by its position: use an id from its data.';
+
+// esquery's :has cannot be limited to an element's own attributes, so a key
+// on a nested child would count. Checking the first attribute slots by index
+// is exact for any element with up to this many attributes.
+const keyAttributeSlots = 16;
+const ownKeyMissing = Array.from({ length: keyAttributeSlots }, (_, slot) =>
+  `:not([openingElement.attributes.${slot}.name.name="key"])`).join('');
+// A fragment written as <>...</> cannot carry a key at all.
+const unkeyedItems = [`JSXElement${ownKeyMissing}`, 'JSXFragment'];
+
+const listCallbacks = [
+  'CallExpression[callee.property.name=/^(map|flatMap)$/] > :matches(ArrowFunctionExpression, FunctionExpression)',
+  'CallExpression[callee.object.name="Array"][callee.property.name="from"] > :matches(ArrowFunctionExpression, FunctionExpression)',
+];
+const wrappers = ['', ' > ConditionalExpression', ' > LogicalExpression', ' > ConditionalExpression > ConditionalExpression', ' > LogicalExpression > LogicalExpression'];
+const itemPaths = (callback) => wrappers.flatMap((wrapper) => [
+  `${callback}${wrapper}`,
+  `${callback} > BlockStatement > ReturnStatement${wrapper}`,
+]);
+
+const missingKeySelectors = [
+  ...listCallbacks.flatMap(itemPaths),
+  'CallExpression[callee.property.name="push"]',
+].flatMap((path) => unkeyedItems.map((item) => `${path} > ${item}`));
+
 // Exported so a test can run the real rule.
 export const listKeyRule = ['error',
-  {
-    selector: 'CallExpression[callee.property.name=/^(map|flatMap)$/] > ArrowFunctionExpression > JSXElement:not(:has(JSXAttribute[name.name="key"]))',
-    message: 'A list item needs a stable key from its data, such as an id.',
-  },
-  {
-    selector: 'CallExpression[callee.property.name=/^(map|flatMap)$/] > ArrowFunctionExpression > BlockStatement > ReturnStatement > JSXElement:not(:has(JSXAttribute[name.name="key"]))',
-    message: 'A list item needs a stable key from its data, such as an id.',
-  },
+  ...missingKeySelectors.map((selector) => ({ selector, message: missingKeyMessage })),
   {
     selector: 'JSXAttribute[name.name="key"] > JSXExpressionContainer > Identifier[name=/^(i|j|idx|index)$/]',
-    message: 'Do not key a list item by its position: use an id from its data.',
+    message: positionKeyMessage,
   },
   {
     selector: 'JSXAttribute[name.name="key"] > JSXExpressionContainer > TemplateLiteral > Identifier[name=/^(i|j|idx|index)$/]',
-    message: 'Do not key a list item by its position: use an id from its data.',
+    message: positionKeyMessage,
   },
 ];
 
