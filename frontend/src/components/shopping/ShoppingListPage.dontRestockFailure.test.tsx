@@ -47,7 +47,7 @@ const preview = { title: 'Stop restocking Pantry?', body: '1 item stops.', stop:
 
 type Failure = 'server' | 'offline';
 
-const setup = (route: { url: string; method: string; fail: () => Failure | null; ok: () => unknown }) => {
+const setup = (route: { url: string; method: string; fail: () => Failure | null; ok: () => unknown; hold?: Promise<void> }) => {
   const calls: string[] = [];
   vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
@@ -62,6 +62,13 @@ const setup = (route: { url: string; method: string; fail: () => Failure | null;
     if (url === '/api/restock/categories/cat-1/preview' && route.url !== url) return Promise.resolve(jsonResponse(preview));
     if (url === route.url && method === route.method) {
       calls.push(url);
+      if (route.hold) {
+        return route.hold.then(() => {
+          const held = route.fail();
+          if (held === 'server') return jsonResponse({ error: 'boom' }, 500);
+          return jsonResponse(route.ok());
+        });
+      }
       const failure = route.fail();
       if (failure === 'offline') return Promise.reject(new TypeError('Failed to fetch'));
       if (failure === 'server') return Promise.resolve(jsonResponse({ error: 'boom' }, 500));
@@ -163,5 +170,31 @@ describe.each<[Failure, string]>([
     failing = null;
     fireEvent.click(within(dialog).getByRole('button', { name: 'Stop restocking' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+});
+
+describe('Shopping list Stop dialog while the request is pending', () => {
+  it('disables the confirm button until the response arrives, then re-enables it with the alert', async () => {
+    let release: () => void = () => {};
+    const hold = new Promise<void>((resolve) => { release = resolve; });
+    const calls = setup({
+      url: '/api/restock/categories/cat-1/target',
+      method: 'PUT',
+      fail: () => 'server',
+      ok: () => ({}),
+      hold,
+    });
+    await openRowMenu("Don't restock Pantry…");
+    const dialog = await screen.findByRole('dialog');
+    const confirm = within(dialog).getByRole('button', { name: 'Stop restocking' });
+    fireEvent.click(confirm);
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Stop restocking' })).toBeDisabled());
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Stop restocking' }));
+    expect(calls).toHaveLength(1);
+
+    release();
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent("Couldn't stop restocking. Try again.");
+    expect(within(dialog).getByRole('button', { name: 'Stop restocking' })).not.toBeDisabled();
+    expect(calls).toHaveLength(1);
   });
 });
