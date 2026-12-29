@@ -2,6 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { NoteSaleDialog } from './NoteSaleDialog';
 import { ShoppingLineRow } from './ShoppingLineRow';
 import { ALL_STORES_CHIP, StoreChips } from './StoreChips';
+import { AddStoresPrompt } from './AddStoresPrompt';
+import { WhereToBuySheet, type WhereToBuySheetProps } from '../stores/WhereToBuySheet';
+
+type WhereToBuyTarget = WhereToBuySheetProps['target'];
 import { SHOPPING_TIP, SHOPPING_TIP_KEY, sentMeta } from './shoppingCopy';
 import { usePaneSequence } from '../inventory/paneContext';
 import { useRememberedHostState } from '../inventory/listViewContext';
@@ -140,6 +144,7 @@ export const ShoppingListPage = () => {
   const [storeCanConnect, setStoreCanConnect] = useState(true);
   const [householdStores, setHouseholdStores] = useState<{ id: string; name: string }[]>([]);
   const [chip, setChip] = useState(ALL_STORES_CHIP);
+  const [whereToBuy, setWhereToBuy] = useState<WhereToBuyTarget | null>(null);
   const [linkedStoreName, setLinkedStoreName] = useState<string | null>(null);
   const connectNoticeCtx = useMemo(() => storeNameCtx(linkedStoreName), [linkedStoreName]);
   const attentionNamesConnection = useMemo(
@@ -626,6 +631,9 @@ export const ShoppingListPage = () => {
             setPreview(next);
           });
         }}
+        onWhereToBuy={() => setWhereToBuy(entry.group
+          ? { kind: 'group', id: entry.group.id, name: entry.group.name }
+          : { kind: 'product', id: inventoryItem?.item.product.id ?? '', name: productName })}
         onNoteSale={() => openSale(entry.itemId)}
         onRemove={() => void removeEntry(entry)}
         storeTags={hasStores ? (entry.storeIds ?? []).map((id) => householdStores.find((st) => st.id === id)?.name ?? '').filter((n) => n !== '') : undefined}
@@ -679,6 +687,15 @@ export const ShoppingListPage = () => {
       )}
       {!loading && hasStores && (
         <StoreChips stores={householdStores} selected={activeChip} counts={chipCounts} onSelect={setChip} />
+      )}
+      {!loading && !hasStores && <AddStoresPrompt />}
+      {whereToBuy !== null && (
+        <WhereToBuySheet
+          opened
+          target={whereToBuy}
+          onClose={() => setWhereToBuy(null)}
+          onSaved={() => void refresh()}
+        />
       )}
       <ProvisionButton
         provider={targetProvider}

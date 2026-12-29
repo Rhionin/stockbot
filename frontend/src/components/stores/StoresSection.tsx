@@ -79,7 +79,7 @@ export function StoresSection() {
   };
 
   return (
-    <section aria-labelledby="stores-heading">
+    <section id="stores" aria-labelledby="stores-heading">
       <Title id="stores-heading" order={3}>Stores</Title>
       <Text size="sm">Where you shop. Tag products and groups with the stores that carry them.</Text>
       {error !== '' && <Alert color="red" variant="light" role="alert">{error}</Alert>}
