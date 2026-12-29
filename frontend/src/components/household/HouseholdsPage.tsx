@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { copyTextIfSupported } from '../../utils/clipboard';
 import { Alert, Badge, Button, Card, Group, Loader, Radio, RadioGroup, Stack, Text, TextInput, Title } from '@stockbot/ui/primitives';
 import { useNavigate } from 'react-router-dom';
 import { hostedErrorSentence, type RestockMode } from '@stockbot/shared/contract';
@@ -28,7 +29,7 @@ function hosted(error: unknown, fallback: string): string {
 }
 
 function copyLink(url: string) {
-  void navigator.clipboard?.writeText(url);
+  copyTextIfSupported(url);
 }
 
 export function HouseholdsPage() {
