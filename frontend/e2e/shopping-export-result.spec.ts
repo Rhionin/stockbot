@@ -334,7 +334,7 @@ test('screenshot 502-unavailable-no-store-390.png', async ({ page }) => {
     providers: [],
     exportEnvelope: { status: 502, code: 'provider_unavailable' },
   })
-  await openShoppingAndSend(page, 'Send to your store')
+  await openShoppingAndSend(page, 'Send to Kroger')
   await expect(page.getByText("Sends these items to your store's cart.")).toBeVisible()
   const panel = page.getByRole('status', { name: 'Cart send result' })
   await expect(panel.getByText("Nothing was sent. Your store isn't responding right now.")).toBeVisible()
@@ -655,7 +655,7 @@ test('failed request_incomplete after 502 retry: couldnt-be-sent section, halt c
       body: JSON.stringify(failedIncompleteBody),
     })
   })
-  await openShoppingAndSend(page, 'Send to Example store')
+  await openShoppingAndSend(page, 'Send to Kroger')
   const panel = page.getByRole('status', { name: 'Cart send result' })
   const envelopeTryAgain = panel.getByRole('button', { name: 'Try again' })
   await expect(envelopeTryAgain).toBeVisible()
@@ -667,7 +667,7 @@ test('failed request_incomplete after 502 retry: couldnt-be-sent section, halt c
   await expect(panel.getByText('Synthetic line A: Not sent. Send again to finish.')).toBeVisible()
   await expect(panel.getByRole('button', { name: /Try again:/ })).toHaveCount(0)
   await expect(panel.getByRole('button', { name: 'Try again' })).toHaveCount(0)
-  const send = page.getByRole('button', { name: 'Send to Example store' })
+  const send = page.getByRole('button', { name: 'Send to Kroger' })
   await expect(send).toBeVisible()
   const sendBox = await send.boundingBox()
   expect(sendBox!.width).toBeGreaterThanOrEqual(44)
