@@ -336,6 +336,31 @@ describe('GroupDetailPage', () => {
     expect(posts[2]?.target).toEqual({ kind: 'amount', value: 48 });
   });
 
+  it('keeps the typed group name when a refresh lands while Rename is open', async () => {
+    let current = baseGroup();
+    let groupLoads = 0;
+    renderDetail((url, init) => {
+      const method = init?.method ?? 'GET';
+      if (url === '/api/groups/g1' && method === 'GET') { groupLoads += 1; return json(current); }
+      if (url === '/api/groups' && method === 'GET') return json([current]);
+      if (url === '/api/products' && method === 'GET') return json([]);
+      if (url === '/api/inventory') return json([]);
+      if (url.startsWith('/api/products/')) return json({ barcodes: [] });
+      throw new Error(`Unexpected ${method} ${url}`);
+    });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Rename' }));
+    const renameDialog = await screen.findByRole('dialog', { name: 'Rename' });
+    expect(within(renameDialog).getByLabelText('Name')).toHaveValue('Gatorade powder');
+    fireEvent.change(within(renameDialog).getByLabelText('Name'), { target: { value: 'Sports powder' } });
+    const before = groupLoads;
+    current = { ...current, name: 'Gatorade mix' };
+    window.dispatchEvent(new Event('stockbot:item-changed'));
+    await waitFor(() => expect(groupLoads).toBe(before + 1));
+    await screen.findByRole('heading', { name: 'Gatorade mix' });
+    expect(within(screen.getByRole('dialog', { name: 'Rename' })).getByLabelText('Name')).toHaveValue('Sports powder');
+  });
+
   it('still renames the group and moves a member', async () => {
     let current = baseGroup();
     const calls: { url: string; body?: string }[] = [];
