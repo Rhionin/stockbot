@@ -124,6 +124,12 @@ func applyMigrations(db *sql.DB, stopBefore string) error {
 			}
 		}
 
+		if name == oneItemMigration {
+			if err := snapshotOneItemDB(db); err != nil {
+				return fmt.Errorf("apply migration %q: %w", name, err)
+			}
+		}
+
 		// Read the embedded SQL file.
 		sqlBytes, err := migrationsFS.ReadFile("migrations/" + name)
 		if err != nil {
@@ -169,6 +175,10 @@ func applyOneMigration(db *sql.DB, name, sqlText string) error {
 	// the schema_migrations row commit together or roll back entirely.
 	if name == targetsChangeMigration || name == shelveChangeMigration || name == backfillSourceMigration || name == backfillUnshelveMigration || name == householdKeyMigration || name == pushUserMigration || name == multiStoreMigration || name == tripScopedSkipsMigration || name == groupGoalsMigration {
 		if err := applyMigrationTx(db, name, sqlText); err != nil {
+			return err
+		}
+	} else if name == oneItemMigration {
+		if err := applyOneItemPerProduct(db, name, sqlText); err != nil {
 			return err
 		}
 	} else if name == placeholderPushMigration {

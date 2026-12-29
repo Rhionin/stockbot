@@ -3,13 +3,17 @@ package inventory_test
 import (
 	"context"
 	"database/sql"
+	"errors"
+	"fmt"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/Rhionin/stockbot/internal/app"
 	"github.com/Rhionin/stockbot/internal/inventory"
 	"github.com/Rhionin/stockbot/internal/product"
+	"github.com/google/uuid"
 )
 
 func itemRow(t *testing.T, db *sql.DB, id string) (userID string, shelved int, found bool) {
@@ -33,10 +37,13 @@ func TestItemWritesAreScopedToTheHousehold(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	if err := catalog.CreateProduct(ctx, product.Product{ID: "prod-sample-2", Name: "Sample rice"}); err != nil {
+		t.Fatal(err)
+	}
 	if err := inventory.InsertItemTx(ctx, db, oak, "", "item-oak-1", "prod-sample"); err != nil {
 		t.Fatal(err)
 	}
-	if err := inventory.InsertItemTx(ctx, db, oak, "person-1", "item-oak-2", "prod-sample"); err != nil {
+	if err := inventory.InsertItemTx(ctx, db, oak, "person-1", "item-oak-2", "prod-sample-2"); err != nil {
 		t.Fatal(err)
 	}
 	if user, _, ok := itemRow(t, db, "item-oak-2"); !ok || user != "person-1" {
@@ -144,5 +151,70 @@ func TestGetOrCreateItemHoldsWriteLockBetweenLookupAndInsert(t *testing.T) {
 	}
 	if item.ProductID != "prod-race" {
 		t.Fatalf("item product = %q", item.ProductID)
+	}
+}
+
+// A stock-in commit under a device user_id and GetOrCreateItem racing for the
+// same new products end with exactly one items row per product: the database
+// itself refuses a second row for a household and product.
+func TestGetOrCreateItemRacingAStockInLeavesOneRowPerProduct(t *testing.T) {
+	conn, err := app.OpenSQLite(filepath.Join(t.TempDir(), "pantry.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { conn.Close() })
+	if err := app.RunMigrations(conn); err != nil {
+		t.Fatal(err)
+	}
+	pantry := inventory.NewPantry(conn)
+	catalog := product.NewCatalog(conn)
+	ctx := context.Background()
+	scope := scopeOf(t, conn)
+	const products = 12
+	for i := 0; i < products; i++ {
+		if err := catalog.CreateProduct(ctx, product.Product{ID: fmt.Sprintf("race-%d", i), Name: "Race", Category: "Test"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	stockIn := func(productID string) error {
+		tx, err := conn.BeginTx(ctx, nil)
+		if err != nil {
+			return err
+		}
+		defer tx.Rollback()
+		var id string
+		err = tx.QueryRowContext(ctx, `SELECT id FROM items WHERE household_id = ? AND product_id = ?`, scope.HouseholdID(), productID).Scan(&id)
+		if err == nil {
+			return tx.Commit()
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		if err := inventory.InsertItemTx(ctx, tx, scope, "device-1", uuid.NewString(), productID); err != nil {
+			return err
+		}
+		return tx.Commit()
+	}
+	var wg sync.WaitGroup
+	errs := make(chan error, 2*products)
+	for i := 0; i < products; i++ {
+		id := fmt.Sprintf("race-%d", i)
+		wg.Add(2)
+		go func() { defer wg.Done(); errs <- stockIn(id) }()
+		go func() { defer wg.Done(); _, err := pantry.GetOrCreateItem(ctx, scope, id); errs <- err }()
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Fatalf("racing writer failed: %v", err)
+		}
+	}
+	var dupes int
+	if err := conn.QueryRow(`SELECT COUNT(*) FROM (SELECT 1 FROM items WHERE household_id = ? GROUP BY product_id HAVING COUNT(*) > 1)`, scope.HouseholdID()).Scan(&dupes); err != nil || dupes != 0 {
+		t.Fatalf("products with two rows = %d err %v", dupes, err)
+	}
+	if _, err := conn.Exec(`INSERT INTO items (id, user_id, product_id, household_id) VALUES ('late-dup', 'device-2', 'race-0', ?)`, scope.HouseholdID()); err == nil {
+		t.Fatal("a second row for the same product was accepted")
 	}
 }
