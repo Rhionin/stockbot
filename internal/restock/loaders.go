@@ -103,7 +103,7 @@ func loadDismissals(ctx context.Context, scope tenant.Scope, q Queryer) (map[str
 	return out, rows.Err()
 }
 
-func (t *Targets) categoryByName(ctx context.Context, scope tenant.Scope, name string) (string, error) {
+func categoryByName(ctx context.Context, scope tenant.Scope, q Queryer, name string) (string, error) {
 	if err := scope.Require(); err != nil {
 		return "", err
 	}
@@ -112,14 +112,14 @@ func (t *Targets) categoryByName(ctx context.Context, scope tenant.Scope, name s
 		return "", err
 	}
 	var id string
-	err = t.db.QueryRowContext(ctx, `SELECT id FROM categories WHERE household_id = ? AND name_key = ?`, scope.HouseholdID(), key).Scan(&id)
+	err = q.QueryRowContext(ctx, `SELECT id FROM categories WHERE household_id = ? AND name_key = ?`, scope.HouseholdID(), key).Scan(&id)
 	if err == nil {
 		return id, nil
 	}
 	if err != sql.ErrNoRows {
 		return "", fmt.Errorf("could not read categories: %w", err)
 	}
-	created, err := t.CreateCategory(ctx, scope, name)
+	created, err := createCategory(ctx, scope, q, name)
 	if err != nil {
 		return "", err
 	}

@@ -17,12 +17,16 @@ func (t *Targets) CreateCategory(ctx context.Context, scope tenant.Scope, name s
 	if err := scope.Require(); err != nil {
 		return CategorySummary{}, err
 	}
+	return createCategory(ctx, scope, t.db, name)
+}
+
+func createCategory(ctx context.Context, scope tenant.Scope, q Queryer, name string) (CategorySummary, error) {
 	key, err := nameKey(name)
 	if err != nil {
 		return CategorySummary{}, err
 	}
 	id := uuid.NewString()
-	_, err = t.db.ExecContext(ctx, `
+	_, err = q.ExecContext(ctx, `
 		INSERT INTO categories (id, household_id, name, name_key) VALUES (?, ?, ?, ?)`,
 		id, scope.HouseholdID(), strings.TrimSpace(name), key)
 	if err != nil {
@@ -157,29 +161,29 @@ func (t *Targets) MergeCategory(ctx context.Context, scope tenant.Scope, id, int
 
 // AddItemCategory puts an item in a category and keeps that choice.
 func (t *Targets) AddItemCategory(ctx context.Context, scope tenant.Scope, itemID, categoryID string) error {
-	return t.membership(ctx, scope, itemID, categoryID, "user", false)
+	return setMembership(ctx, scope, t.db, itemID, categoryID, "user", false)
 }
 
 // RemoveItemCategory sticks a removal so a later refresh does not put it back.
 func (t *Targets) RemoveItemCategory(ctx context.Context, scope tenant.Scope, itemID, categoryID string) error {
-	return t.membership(ctx, scope, itemID, categoryID, "user", true)
+	return setMembership(ctx, scope, t.db, itemID, categoryID, "user", true)
 }
 
-func (t *Targets) membership(ctx context.Context, scope tenant.Scope, itemID, categoryID, source string, removed bool) error {
+func setMembership(ctx context.Context, scope tenant.Scope, q Queryer, itemID, categoryID, source string, removed bool) error {
 	if err := scope.Require(); err != nil {
 		return err
 	}
-	if err := ensureItem(ctx, scope, t.db, itemID); err != nil {
+	if err := ensureItem(ctx, scope, q, itemID); err != nil {
 		return err
 	}
-	if err := ensureCategory(ctx, scope, t.db, categoryID); err != nil {
+	if err := ensureCategory(ctx, scope, q, categoryID); err != nil {
 		return err
 	}
 	var removedAt any
 	if removed {
 		removedAt = time.Now().UTC()
 	}
-	_, err := t.db.ExecContext(ctx, `
+	_, err := q.ExecContext(ctx, `
 		INSERT INTO item_categories (household_id, item_id, category_id, source, confirmed_at, removed_at)
 		VALUES (?, ?, ?, ?, ?, ?)
 		ON CONFLICT (household_id, item_id, category_id) DO UPDATE SET
