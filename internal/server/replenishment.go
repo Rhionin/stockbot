@@ -108,7 +108,10 @@ func supplyPlanSnapshot(supplySvc *supply.Service, pantry pantryLister, list *sh
 		}
 		groupOf := map[string]string{}
 		if list != nil {
-			groupOf, _ = list.ItemGroups(ctx, scope)
+			groupOf, err = list.ItemGroups(ctx, scope)
+			if err != nil {
+				return nil, nil, err
+			}
 		}
 		return plannedLines(lines, items), shelfMembers(items, groupOf), nil
 	}
