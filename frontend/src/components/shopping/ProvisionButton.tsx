@@ -28,6 +28,8 @@ export interface ProvisionButtonProps {
   householdAdmin?: boolean;
   canConnect?: boolean;
   connectNoticeCtx?: StoreNameContext;
+  /** The linked store's name, used in place of the provider's name. */
+  storeName?: string | null;
   /** Whether the next send starts a new cart; omit to show the plain hint. */
   cart?: CartState;
   /** Shown in Send's place while the provider needs connecting. */
@@ -68,6 +70,7 @@ export const ProvisionButton = ({
   householdAdmin,
   canConnect,
   connectNoticeCtx,
+  storeName,
   cart,
   connectPanel,
   children,
@@ -82,7 +85,7 @@ export const ProvisionButton = ({
 
   const staged = entries.some((entry) => provisionQuantity(entry) >= 1);
   const enabled = canProvision(provider, entries, inFlight);
-  const storeLabel = provisionStoreLabel(provider?.displayName);
+  const storeLabel = provisionStoreLabel(storeName ?? provider?.displayName);
   const sendLabel = provisionSendButtonLabel(storeLabel);
   const admin = householdAdmin ?? activeHouseholdAdmin();
 
@@ -235,6 +238,7 @@ export const ProvisionButton = ({
               envelopeError={envelopeError}
               householdAdmin={admin}
               provider={provider}
+              storeName={storeName}
               cartUrl={cartUrl}
               canConnect={canConnect}
               connectNoticeCtx={connectNoticeCtx}

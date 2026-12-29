@@ -1,16 +1,21 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Button, Group, Stack, Text, TextInput, Title } from '@stockbot/ui/primitives';
+import { Alert, Button, Group, Radio, RadioGroup, Stack, Text, TextInput, Title } from '@stockbot/ui/primitives';
 import { inlineFailure } from '@stockbot/shared/contract';
 import type { HouseholdStore } from '@stockbot/shared/types';
 import {
   createStore,
   deleteStore,
+  currentAuthSession,
+  listProviders,
   listStores,
+  setStoreKrogerLink,
   orderStores,
   renameStore,
   storeRemovalPreview,
   type StoreRemovalPreview,
 } from '../../api/client';
+
+const NO_CART_STORE = '__none__';
 
 function removalSummary(p: StoreRemovalPreview): string {
   const parts: string[] = [];
@@ -20,8 +25,17 @@ function removalSummary(p: StoreRemovalPreview): string {
   return parts.length === 0 ? 'Nothing on your list depends on it.' : `${parts.join('; ')}.`;
 }
 
+function ownerOfActiveHousehold(): boolean {
+  const session = currentAuthSession();
+  const id = session?.activeHouseholdId;
+  if (id === null || id === undefined || id === '') return false;
+  return session?.memberships.find((m) => m.householdId === id)?.role === 'owner';
+}
+
 /** Household settings: add, rename, reorder and remove stores. */
-export function StoresSection() {
+export function StoresSection({ isOwner }: { isOwner?: boolean } = {}) {
+  const owner = isOwner ?? ownerOfActiveHousehold();
+  const [krogerAvailable, setKrogerAvailable] = useState(false);
   const [stores, setStores] = useState<HouseholdStore[] | null>(null);
   const [error, setError] = useState('');
   const [newName, setNewName] = useState('');
@@ -32,6 +46,18 @@ export function StoresSection() {
   useEffect(() => {
     void reload().catch((e: unknown) => setError(inlineFailure(e, 'Unable to load stores.') ?? ''));
   }, [reload]);
+
+  useEffect(() => {
+    listProviders().then(
+      (providers) => setKrogerAvailable(providers.some((p) => p.id === 'kroger')),
+      () => setKrogerAvailable(false),
+    );
+  }, []);
+
+  const cartStore = stores?.find((st) => st.linkedProvider === 'kroger');
+  const chooseCartStore = (id: string | null) => {
+    void run(() => setStoreKrogerLink(id, cartStore?.id ?? null), 'Unable to change your Kroger cart store.');
+  };
 
   const run = async (action: () => Promise<unknown>, fallback: string) => {
     setError('');
@@ -111,6 +137,20 @@ export function StoresSection() {
             )}
           </Group>
         ))}
+        {krogerAvailable && stores !== null && stores.length > 0 && (
+          <RadioGroup
+            label="Your Kroger cart store"
+            description="The store whose name shows on Send, and whose cart your list goes to."
+            value={cartStore?.id ?? NO_CART_STORE}
+            onChange={(id) => chooseCartStore(id === NO_CART_STORE ? null : id)}
+          >
+            <Stack gap={4}>
+              {stores.map((st) => <Radio key={st.id} value={st.id} label={st.name} disabled={!owner} />)}
+              <Radio value={NO_CART_STORE} label="None" disabled={!owner} />
+            </Stack>
+            {!owner && <Text size="sm" c="dimmed">Only a household owner can change this.</Text>}
+          </RadioGroup>
+        )}
         {stores?.length === 0 && <Text size="sm">No stores yet.</Text>}
       </Stack>
       {removing !== null && (
