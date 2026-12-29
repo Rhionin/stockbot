@@ -107,7 +107,7 @@ describe('WhatsNewPage', () => {
     expect(button).toHaveFocus();
     finish(new Response('nope', { status: 500 }));
     await waitFor(() => expect(screen.getByRole('alert')).not.toBe(firstAlert));
-    expect(screen.getByRole('button', { name: 'Try again' })).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Try again' })).toHaveFocus());
   });
 
   it('shows four weeks at a time', async () => {

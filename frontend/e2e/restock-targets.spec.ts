@@ -115,6 +115,14 @@ test('don\'t restock removes the shopping row and keeps it off after reload', as
   await pane.getByRole('button', { name: 'Close' }).click()
   await expect(pane).toBeHidden()
 
+  const inventory = await request.get('/api/inventory')
+  expect(inventory.ok()).toBe(true)
+  const stocked = (await inventory.json() as { item: { id: string; product: { name: string } } }[])
+    .find((entry) => entry.item.product.name === productName)
+  if (!stocked) throw new Error(`${productName} missing from inventory`)
+  const targeted = await request.put(`/api/restock/items/${stocked.item.id}`, { data: { kind: 'amount', value: 3 } })
+  expect(targeted.ok()).toBe(true)
+
   await page.getByRole('link', { name: 'Scan Queue', exact: true }).click()
   await setScannerMode(page, 'stock_out')
   await commitSelectedScan(page, await scanBarcode(page, barcode))
@@ -123,7 +131,7 @@ test('don\'t restock removes the shopping row and keeps it off after reload', as
   await page.getByRole('button', { name: /the list$/ }).click()
   const derivedRow = page
     .getByRole('group', { name: productName, exact: true })
-    .filter({ has: page.getByText(/used \d+/) })
+    .filter({ has: page.getByText(/1 on hand/) })
   await expect(derivedRow).toBeVisible()
 
   await derivedRow.getByRole('button', { name: `Actions for ${productName}` }).click()

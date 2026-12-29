@@ -146,4 +146,37 @@ describe('ProductEditor', () => {
     expect(await screen.findByDisplayValue('House Sponge')).toBeInTheDocument();
     expect(reads).toBe(2);
   });
+
+  it('saves the "Doesn\'t have a barcode" mark', async () => {
+    const bodies: unknown[] = [];
+    const fetchMock = vi.fn((input: RequestInfo | URL, request?: RequestInit) => {
+      const url = String(input);
+      if (url === '/api/products/prod-beef' && request?.method === 'PUT') {
+        bodies.push(JSON.parse(String(request.body)));
+        return Promise.resolve(jsonResponse({
+          id: 'prod-beef', name: 'Ground beef', category: '', unitOfMeasure: '', createdAt: '2026-03-20T10:00:00Z', noBarcode: true,
+        }));
+      }
+      if (url === '/api/products/prod-beef') {
+        return Promise.resolve(jsonResponse({
+          id: 'prod-beef', name: 'Ground beef', category: '', unitOfMeasure: '', createdAt: '2026-03-20T10:00:00Z', barcodes: [],
+        }));
+      }
+      if (url === '/api/settings/contribution') {
+        return Promise.resolve(jsonResponse({ enabled: false, configured: false }));
+      }
+      throw new Error(`Unexpected request: ${url}`);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const onSaved = vi.fn();
+
+    render(<ProductEditor productId="prod-beef" onSaved={onSaved} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit product' }));
+    await screen.findByDisplayValue('Ground beef');
+    fireEvent.click(await screen.findByRole('switch', { name: "Doesn't have a barcode" }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save product' }));
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(bodies[0]).toMatchObject({ noBarcode: true });
+  });
 });

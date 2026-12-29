@@ -5,6 +5,7 @@ import type { ProductDetail, ProductWriteInput } from '@stockbot/shared/types';
 import { GroupedProductSettings } from '../groups/GroupedProductSettings';
 import { groupedGoalFromProductGroup, type GroupedGoalSource } from '../groups/groupedProductGoal';
 import { ContributeFields, type ContributeChoice } from './ContributeFields';
+import { NoBarcodeToggle } from './NoBarcodeToggle';
 import { NetSizeFields } from './NetSizeFields';
 import { emptyNetSizeDraft, sizeWrite, type NetSizeDraft } from './netSize';
 import { showShareNotice } from './shareNotice';
@@ -44,6 +45,42 @@ const LoadFailure = ({ message, onRetry }: { message: string; onRetry: () => voi
   </Stack>
 );
 
+const ProductSupply = ({ productId, group }: { productId: string; group: GroupedGoalSource | null }) => {
+  const [supplyOpen, setSupplyOpen] = useState(false);
+  if (group) return <GroupedProductSettings ctx={groupedGoalFromProductGroup(group)} />;
+  return (
+    <details onToggle={(event) => setSupplyOpen(event.currentTarget.open)}>
+      <summary>Supply</summary>
+      {supplyOpen && <SupplyOverride productId={productId} />}
+    </details>
+  );
+};
+
+interface WriteInputParts {
+  name: string;
+  category: string;
+  size: NetSizeDraft;
+  touched: { size: boolean; pack: boolean };
+  noBarcode: boolean | null;
+  share: ContributeChoice;
+  barcode: string;
+}
+
+const buildWriteInput = (parts: WriteInputParts): ProductWriteInput => {
+  const input: ProductWriteInput = {
+    name: parts.name,
+    category: parts.category,
+    ...sizeWrite(parts.size, parts.touched),
+  };
+  if (parts.noBarcode !== null) input.noBarcode = parts.noBarcode;
+  if (parts.share.contribute) {
+    input.contribute = true;
+    input.contributeTo = parts.share.contributeTo;
+    input.barcode = parts.barcode;
+  }
+  return input;
+};
+
 export const ProductEditor = ({ productId, onSaved, group = null }: ProductEditorProps) => {
   const [open, setOpen] = useState(false);
   const [product, setProduct] = useState<ProductDetail | null>(null);
@@ -53,10 +90,10 @@ export const ProductEditor = ({ productId, onSaved, group = null }: ProductEdito
   const [sizeTouched, setSizeTouched] = useState(false);
   const [packTouched, setPackTouched] = useState(false);
   const [barcode, setBarcode] = useState('');
+  const [noBarcodeEdit, setNoBarcodeEdit] = useState<boolean | null>(null);
   const [share, setShare] = useState<ContributeChoice>(emptyChoice);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
-  const [supplyOpen, setSupplyOpen] = useState(false);
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [loadError, setLoadError] = useState('');
   const [reloads, setReloads] = useState(0);
@@ -79,6 +116,7 @@ export const ProductEditor = ({ productId, onSaved, group = null }: ProductEdito
         setSizeTouched(false);
         setPackTouched(false);
         setBarcode(loaded.barcodes[0] ?? '');
+        setNoBarcodeEdit(null);
         setLoadState('ready');
       })
       .catch((requestError: unknown) => {
@@ -123,16 +161,15 @@ export const ProductEditor = ({ productId, onSaved, group = null }: ProductEdito
     if (name.trim() === '') return;
     setSaving(true);
     setError('');
-    const input: ProductWriteInput = {
+    const input = buildWriteInput({
       name: name.trim(),
       category,
-      ...sizeWrite(size, { size: sizeTouched, pack: packTouched }),
-    };
-    if (share.contribute) {
-      input.contribute = true;
-      input.contributeTo = share.contributeTo;
-      input.barcode = barcode.trim();
-    }
+      size,
+      touched: { size: sizeTouched, pack: packTouched },
+      noBarcode: noBarcodeEdit,
+      share,
+      barcode: barcode.trim(),
+    });
     try {
       const saved = await updateProduct(productId, input);
       showShareNotice(saved);
@@ -170,16 +207,11 @@ export const ProductEditor = ({ productId, onSaved, group = null }: ProductEdito
           setSize(next);
         }}
       />
-      {group ? (
-        <GroupedProductSettings ctx={groupedGoalFromProductGroup(group)} />
-      ) : (
-        <details
-          onToggle={(event) => setSupplyOpen(event.currentTarget.open)}
-        >
-          <summary>Supply</summary>
-          {supplyOpen && <SupplyOverride productId={productId} />}
-        </details>
-      )}
+      <ProductSupply productId={productId} group={group} />
+      <NoBarcodeToggle
+        checked={noBarcodeEdit ?? product?.noBarcode === true}
+        onChange={setNoBarcodeEdit}
+      />
       <ContributeFields allowProductOptIn={!upstream} onChange={setShare} />
       {share.contribute && (
         <TextInput
