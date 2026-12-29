@@ -112,7 +112,7 @@ func TestGetOrCreateItemHoldsWriteLockBetweenLookupAndInsert(t *testing.T) {
 	if err := app.RunMigrations(conn); err != nil {
 		t.Fatal(err)
 	}
-	other, err := sql.Open("sqlite", "file:"+path+"?_pragma=busy_timeout(0)")
+	other, err := app.OpenSQLite(path + "?_pragma=busy_timeout(0)")
 	if err != nil {
 		t.Fatal(err)
 	}
