@@ -334,7 +334,8 @@ test('screenshot 502-unavailable-no-store-390.png', async ({ page }) => {
     providers: [],
     exportEnvelope: { status: 502, code: 'provider_unavailable' },
   })
-  await openShoppingAndSend(page, 'Send to Kroger')
+  await routeShoppingStores(page, { canConnect: true, linkedProvider: null })
+  await openShoppingAndSend(page, 'Send to your store')
   await expect(page.getByText("Sends these items to your store's cart.")).toBeVisible()
   const panel = page.getByRole('status', { name: 'Cart send result' })
   await expect(panel.getByText("Nothing was sent. Your store isn't responding right now.")).toBeVisible()
