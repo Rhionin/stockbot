@@ -8,10 +8,12 @@ export interface WhereToBuySheetProps {
   opened: boolean;
   target: { kind: 'product' | 'group'; id: string; name: string };
   onClose: () => void;
+  /** Called after a toggle is saved, so a list behind the sheet can refresh. */
+  onSaved?: () => void;
 }
 
 /** One toggle per store: where this product or group can be bought. */
-export function WhereToBuySheet({ opened, target, onClose }: WhereToBuySheetProps) {
+export function WhereToBuySheet({ opened, target, onClose, onSaved }: WhereToBuySheetProps) {
   const [stores, setStores] = useState<HouseholdStore[] | null>(null);
   const [tagged, setTagged] = useState<string[]>([]);
   const [fromGroup, setFromGroup] = useState<string[]>([]);
@@ -47,6 +49,7 @@ export function WhereToBuySheet({ opened, target, onClose }: WhereToBuySheetProp
         ? await putProductStores(target.id, ordered)
         : await putGroupStores(target.id, ordered);
       setTagged(saved.storeIds);
+      onSaved?.();
     } catch (e) {
       setError(inlineFailure(e, 'Unable to save where to buy.') ?? '');
     } finally {

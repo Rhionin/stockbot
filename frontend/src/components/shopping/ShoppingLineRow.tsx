@@ -37,6 +37,8 @@ export interface ShoppingLineRowProps {
   onDontRestockCategory: () => void;
   onNoteSale: () => void;
   onRemove: () => void;
+  /** Opens the Where to buy sheet for this line's group or product. */
+  onWhereToBuy?: () => void;
   /** Names of the stores that carry this line. */
   storeTags?: string[];
   /** Shown when the household has stores: ticking marks the line bought everywhere. */
@@ -183,6 +185,7 @@ export const ShoppingLineRow = (props: ShoppingLineRowProps) => {
             {props.hasRestockRow && props.categoryName !== undefined && (
               <MenuItem onPress={props.onDontRestockCategory}>{`Don't restock ${props.categoryName}…`}</MenuItem>
             )}
+            {props.onWhereToBuy && <MenuItem onPress={props.onWhereToBuy}>Where to buy</MenuItem>}
             <MenuItem onPress={props.onNoteSale}>Note a sale on this item</MenuItem>
             <MenuItem color="red" onPress={props.onRemove}>{`Remove ${productName}`}</MenuItem>
           </Menu>
