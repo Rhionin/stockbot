@@ -153,8 +153,8 @@ describe('SuggestionsPage', () => {
     new: true,
     freshOnly: false,
     items: [
-      { itemId: `${name}-1`, name: `${name} one`, reason: '', checked: true },
-      { itemId: `${name}-2`, name: `${name} two`, reason: '', checked: true },
+      { itemId: `${name}-1`, name: `${name} one`, reason: '', checked: true, source: 'name' },
+      { itemId: `${name}-2`, name: `${name} two`, reason: '', checked: true, source: 'name' },
     ],
   });
 
