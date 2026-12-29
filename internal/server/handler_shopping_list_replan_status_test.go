@@ -16,6 +16,7 @@ import (
 	"github.com/Rhionin/stockbot/internal/changes"
 	"github.com/Rhionin/stockbot/internal/inventory"
 	"github.com/Rhionin/stockbot/internal/shopping"
+	"github.com/Rhionin/stockbot/internal/shopping/listmodel"
 )
 
 // --- T4 touched line (HTTP) ---
@@ -636,7 +637,7 @@ func TestReplanExportListStale(t *testing.T) {
 	t.Run("stale", func(t *testing.T) {
 		db := setupTestDB(t)
 		coalescer := shopping.NewListCoalescer(db, db, emptyReplanPlan(db), shopping.NewStore(db))
-		coalescer.DrainGate = func() { time.Sleep(3 * time.Second) }
+		entered := holdDrainGate(t, coalescer)
 		coalescer.SetDebounce(time.Millisecond)
 		handler, env := setupOnDB(t, db, nil, WithListCoalescer(coalescer))
 		script := carttest.NewScript().WithAddOutcomes(carttest.AddOutcome{
@@ -662,7 +663,7 @@ func TestReplanExportListStale(t *testing.T) {
 		}
 		beforeCalls := len(recorder.Calls())
 		_ = coalescer.Enqueue(context.Background(), scope, shopping.CauseListUpdated, nil, shopping.BurstMeta{})
-		time.Sleep(5 * time.Millisecond)
+		<-entered
 		wantBody := fmt.Sprintf(`{"error":%q,"code":"list_stale"}`, shopping.ListStaleSentence)
 		body := exchangeJSON(t, handler, http.MethodPost, "/api/shopping-list/export",
 			`{"provider":"`+string(provider.ID())+`"}`, http.StatusConflict)
@@ -857,12 +858,12 @@ func TestReplanBasisStableShape(t *testing.T) {
 	scope := primaryScope(t, env.DB)
 	pantry := inventory.NewPantry(env.DB)
 	shoppingList := shopping.NewStore(env.DB)
-	provision, err := loadShoppingSnapshot(context.Background(), scope, pantry, shoppingList)
+	provision, err := listmodel.LoadSnapshot(context.Background(), scope, pantry, shoppingList)
 	if err != nil {
 		t.Fatal(err)
 	}
 	ledger := cart.NewLedger(env.DB)
-	masterRows, err := presentShoppingList(req, scope, provision, ledger, env.Registry, nil, nil, nil)
+	masterRows, err := listmodel.PresentList(context.Background(), scope, listmodel.TargetProviderID(context.Background(), scope, providerQuery(req), env.Registry, nil), provision, ledger, env.Registry, nil, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

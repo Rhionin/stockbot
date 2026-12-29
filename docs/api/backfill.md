@@ -269,7 +269,7 @@ The client has to decide, on the same card, whether to offer **Add it and take i
 
 The field is `onHand`, a JSON number, the same name and meaning as `LinkSuggestion.onHand`: how many units of that item are on the shelf. It is an integer count, not a boolean.
 
-### Existing item
+### Existing item (removed)
 
 The link call stays `POST /api/scans/{id}/commit` with the product the household picked.
 
@@ -361,46 +361,9 @@ The count is read in the scan list query. A just-backfilled pair leaves `onHand`
 ]
 ```
 
-## Link suggestions
+## Link suggestions (removed)
 
-Both clients read the ranked links from `GET /api/scans/{id}/link-suggestions`. They do not commit the scan to refresh the list. Committing is a write, and a scan that already has a unit on hand would be taken out.
-
-`GET /api/scans/{id}/link-suggestions`
-
-The scan must still be `pending`, and its direction must be stock-out. The list is the same candidates a stock-out commit returns on `409` `no_item`: unshelved items in the scan's household that still have a unit on hand, in that same order. A longer barcode suffix outranks a shorter one, and a suffix outranks a name resemblance. Items with nothing on hand are left out. Shelved items are left out. Another household's items are left out. A pending stock-out that is already linked still returns the list, and that list does not include the scan's own product.
-
-The call writes nothing. It does not change the scan, the barcode, the item, or any stock move.
-
-`200`:
-
-```json
-{
-  "suggestions": [
-    {
-      "itemId": "item-pears",
-      "productId": "prod-pears",
-      "name": "Sliced Pears",
-      "onHand": 3
-    }
-  ]
-}
-```
-
-Each element is a `LinkSuggestion`: `itemId` (string), `productId` (string), `name` (string), `onHand` (number, how many units are on the shelf). `suggestions` is always an array. No match is:
-
-```json
-{ "suggestions": [] }
-```
-
-| HTTP | `code` | `error` |
-|---|---|---|
-| 404 | `scan_not_found` | This scan is no longer in the queue. |
-| 400 | `not_pending` | This scan was already handled. |
-| 400 | `direction_unset` | Choose stock in or stock out first. |
-| 400 | `not_stock_out` | This only works when taking something out. |
-| 500 | `internal` | Something went wrong. Try again. |
-
-`not_pending` is any scan that is not `pending`, including `committed`, `cancelled`, and `flagged`. `direction_unset` is a pending scan with no direction. `not_stock_out` is a pending stock-in. `500` uses the commit sentence and `code` `internal`. The real error stays in the server log.
+`GET /api/scans/{id}/link-suggestions` and the `linkProductId` commit field are gone (#1245). A barcode the household does not know is named on the card (**What is it?**) and saved as a new product with that barcode; nothing offers to attach it to an existing product. A stock-out of a barcode with no household item still answers `409` `no_item` with no `suggestions`. The client then shows the name field.
 
 ## Editing the count
 

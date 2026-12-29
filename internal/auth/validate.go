@@ -34,11 +34,20 @@ func normalizeName(raw string, field string) (string, error) {
 	return name, nil
 }
 
+// RestockMode is how a household's new items are handled.
+type RestockMode string
+
+const (
+	RestockAuto    RestockMode = "auto"
+	RestockAsk     RestockMode = "ask_restock"
+	RestockAskHold RestockMode = "ask_hold"
+)
+
 func normalizeRestock(raw string) (string, bool) {
-	switch strings.TrimSpace(raw) {
-	case "", "auto":
-		return "auto", true
-	case "ask_restock", "ask_hold":
+	switch RestockMode(strings.TrimSpace(raw)) {
+	case "", RestockAuto:
+		return string(RestockAuto), true
+	case RestockAsk, RestockAskHold:
 		return raw, true
 	default:
 		return "", false

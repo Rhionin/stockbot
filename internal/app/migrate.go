@@ -138,20 +138,7 @@ func applyMigrations(db *sql.DB, stopBefore string) error {
 			}
 		}
 
-		// 019 and 021 rebuild tables. 020 adds the shelved column and its trigger.
-		// 022 adds the unshelved flag on a backfill stock-in.
-		// 024 rebuilds household uniqueness. VACUUM INTO cannot run inside a
-		// transaction, so the snapshot above stays outside. Each of these
-		// files plus its schema_migrations row commit together, so a failure
-		// leaves neither the schema change nor a recorded migration.
-		// 030 adds nullable columns and new store tables. CJ approved B1 only when
-		// 030 runs in a single transaction (applyMigrationTx): every statement and
-		// the schema_migrations row commit together or roll back entirely.
-		if name == targetsChangeMigration || name == shelveChangeMigration || name == backfillSourceMigration || name == backfillUnshelveMigration || name == householdKeyMigration || name == pushUserMigration || name == multiStoreMigration || name == tripScopedSkipsMigration || name == groupGoalsMigration {
-			if err := applyMigrationTx(db, name, sqlText); err != nil {
-				return fmt.Errorf("apply migration %q: %w", name, err)
-			}
-		} else if err := applyMigration(db, name, sqlText); err != nil {
+		if err := applyOneMigration(db, name, sqlText); err != nil {
 			return fmt.Errorf("apply migration %q: %w", name, err)
 		}
 
@@ -165,6 +152,32 @@ func applyMigrations(db *sql.DB, stopBefore string) error {
 		log.Println("schema up to date, no migrations applied")
 	}
 
+	return nil
+}
+
+// applyOneMigration picks how a migration commits: some run in one
+// transaction with their schema_migrations row so a failure leaves neither.
+func applyOneMigration(db *sql.DB, name, sqlText string) error {
+	// 019 and 021 rebuild tables. 020 adds the shelved column and its trigger.
+	// 022 adds the unshelved flag on a backfill stock-in.
+	// 024 rebuilds household uniqueness. VACUUM INTO cannot run inside a
+	// transaction, so the snapshot above stays outside. Each of these
+	// files plus its schema_migrations row commit together, so a failure
+	// leaves neither the schema change nor a recorded migration.
+	// 030 adds nullable columns and new store tables. CJ approved B1 only when
+	// 030 runs in a single transaction (applyMigrationTx): every statement and
+	// the schema_migrations row commit together or roll back entirely.
+	if name == targetsChangeMigration || name == shelveChangeMigration || name == backfillSourceMigration || name == backfillUnshelveMigration || name == householdKeyMigration || name == pushUserMigration || name == multiStoreMigration || name == tripScopedSkipsMigration || name == groupGoalsMigration {
+		if err := applyMigrationTx(db, name, sqlText); err != nil {
+			return err
+		}
+	} else if name == placeholderPushMigration {
+		if err := applyPlaceholderPushCleanup(db, name, sqlText); err != nil {
+			return err
+		}
+	} else if err := applyMigration(db, name, sqlText); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -184,6 +197,36 @@ const tripScopedSkipsMigration = "031_trip_scoped_skips.sql"
 // groupGoalsMigration moves member targets into group goals and adds one-trip
 // list edits (#771). Backup rows, DDL and data commit together.
 const groupGoalsMigration = "032_group_goals.sql"
+
+// placeholderPushMigration deletes push subscriptions saved under the old
+// placeholder user 'user-1'. It runs with a hook so the deleted count is logged.
+const placeholderPushMigration = "039_drop_placeholder_push_subscriptions.sql"
+
+func applyPlaceholderPushCleanup(db *sql.DB, name, sqlText string) error {
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	res, err := tx.Exec(sqlText)
+	if err != nil {
+		return err
+	}
+	removed, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`INSERT INTO schema_migrations (filename) VALUES (?)`, name); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	if migrationProgressOn() {
+		log.Printf("push cleanup: removed %d placeholder subscriptions", removed)
+	}
+	return nil
+}
 
 // fillPrimaryHousehold writes the seeded household id into {{household}}.
 // Later migrations keep that id as the column default household 1 already had.

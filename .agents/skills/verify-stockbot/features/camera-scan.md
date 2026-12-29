@@ -49,8 +49,8 @@ Preconditions:
 Steps:
 
 - Open `/` and confirm `Scan with camera` is visible. The hardware status may
-  read `Scanner disconnected` in this environment; that sentence also mentions
-  the camera.
+  read `Scanner disconnected.` or `No scanner connected.` in this environment;
+  `Scan with camera` and `Connect a scanner` sit next to it.
 - Click `Scan with camera`.
 - If `Camera scanning unavailable` appears, fill `Type a barcode` with the seeded
   code and click `Add scan`.

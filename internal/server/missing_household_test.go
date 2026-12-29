@@ -6,12 +6,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Rhionin/stockbot/internal/shopping/listmodel"
 	"github.com/Rhionin/stockbot/internal/tenant"
 )
 
 func TestMissingHouseholdIsRefused(t *testing.T) {
 	{
-		_, err := loadShoppingSnapshot(context.Background(), tenant.Scope{}, nil, nil)
+		_, err := listmodel.LoadSnapshot(context.Background(), tenant.Scope{}, nil, nil)
 		if !errors.Is(err, tenant.ErrMissingHousehold) {
 			t.Fatalf("loadShoppingSnapshot: %v", err)
 		}

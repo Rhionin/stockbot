@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { install, resetStage, stage } from './householdStageFixtures'
-import { resetSharedState } from './helpers'
+import { axeScan, resetSharedState } from './helpers'
 import { krogerAppCopy } from '@stockbot/shared/krogerAppCopy'
 
 const MIN_TOUCH = 44
@@ -368,7 +368,7 @@ for (const scheme of ['light', 'dark'] as const) {
     const dialog = page.getByRole('dialog', { name: krogerAppCopy.title })
     await waitForStoreAppSetupModalSettled(page, dialog)
     await assertTouchTargetSize(page.getByRole('button', { name: krogerAppCopy.closeLabel }))
-    const axe = await new AxeBuilder({ page })
+    const axe = await axeScan(page)
       .include('[role="dialog"]')
       .analyze()
     expect(axe.violations).toEqual([])
@@ -382,6 +382,8 @@ test('store app remove error keeps the confirm label visible while loading at 39
   stage.role = 'owner'
   await install(page)
   let calls = 0
+  let releaseRemove = () => {}
+  const removeGate = new Promise<void>((resolve) => { releaseRemove = resolve })
   await stubStoreAppHousehold(page, {
     configured: true,
     clientIdLast4: '1234',
@@ -401,7 +403,7 @@ test('store app remove error keeps the confirm label visible while loading at 39
           body: JSON.stringify({ error: 'remove failed', code: 'internal' }),
         })
       }
-      await new Promise((resolve) => { setTimeout(resolve, 400) })
+      await removeGate
       return route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -443,6 +445,7 @@ test('store app remove error keeps the confirm label visible while loading at 39
   await expect(dialog.getByRole('alert')).toHaveText(krogerAppCopy.rmFailed)
   const secondAttempt = confirm.click()
   await expect(dialog.getByRole('button', { name: krogerAppCopy.rmBusy })).toBeVisible()
+  releaseRemove()
   await secondAttempt
   await expect.poll(() => calls).toBeGreaterThanOrEqual(2)
 })

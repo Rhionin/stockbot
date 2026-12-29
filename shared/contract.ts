@@ -3,6 +3,10 @@
 // both call these same routes.
 import type { BackfillCommitResponse, BackfillPairMoves, BatchCommitInput, BatchCommitResponse, CreateScanEntryInput, LastSendReason, SetScannerModeResponse, ShoppingListSendResultRow, StockOutCount } from './generated/api';
 export type { BackfillCommitResponse, BackfillPairMoves, BatchCommitInput, BatchCommitResponse, CreateScanEntryInput, SetScannerModeResponse, StockOutCount };
+import type { AcceptInviteAccount, AcceptInviteHousehold, AcceptInviteRequest, AcceptInviteResponse, AuthSession, ChangeRoleRequest, CreateHouseholdRequest, CreateHouseholdResponse, DeleteAccountRequest, DeleteHouseholdRequest, Household, HouseholdDeleted, HouseholdListResponse, HouseholdRole, InviteCreateRequest, InviteCreated, InviteListResponse, InvitePreview, InviteSummary, LoginRequest, LoginResponse, Member, MemberListResponse, RenameHouseholdRequest, ResetLinkCreated, ResetPasswordRequest, SessionHousehold, SessionHouseholdCard, SessionKind, SessionUser, SwitchHouseholdRequest } from './generated/api';
+export type { AcceptInviteAccount, AcceptInviteHousehold, AcceptInviteRequest, AcceptInviteResponse, AuthSession, ChangeRoleRequest, CreateHouseholdRequest, CreateHouseholdResponse, DeleteAccountRequest, DeleteHouseholdRequest, Household, HouseholdDeleted, HouseholdListResponse, HouseholdRole, InviteCreateRequest, InviteCreated, InviteListResponse, InvitePreview, InviteSummary, LoginRequest, LoginResponse, Member, MemberListResponse, RenameHouseholdRequest, ResetLinkCreated, ResetPasswordRequest, SessionHousehold, SessionHouseholdCard, SessionKind, SessionUser, SwitchHouseholdRequest };
+import type { CompletePairingRequest, CompletePairingResponse, Device, DeviceDiagnostic, DeviceDiagnosticInput, DeviceHeartbeatRequest, DeviceHeartbeatResponse, DeviceHubConfig, DeviceKind, DeviceListResponse, DeviceScanBatchItem, DeviceScanBatchRequest, DeviceScanBatchResponse, DeviceScanBatchResult, DeviceScanRequest, DeviceScanResponse, PairingCode, PairingHub, PairingLookup, RotatedDeviceToken, UpdateDeviceRequest } from './generated/api';
+export type { CompletePairingRequest, CompletePairingResponse, Device, DeviceDiagnostic, DeviceDiagnosticInput, DeviceHeartbeatRequest, DeviceHeartbeatResponse, DeviceHubConfig, DeviceKind, DeviceListResponse, DeviceScanBatchItem, DeviceScanBatchRequest, DeviceScanBatchResponse, DeviceScanBatchResult, DeviceScanRequest, DeviceScanResponse, PairingCode, PairingHub, PairingLookup, RotatedDeviceToken, UpdateDeviceRequest };
 import type { InventoryItem, Item, PantryLinkSuggestion, ProductSummary, ProvisionFailedReason, ProvisionReport, ProvisionResultStatus, ProvisionSkipReason, ProvisionUnknownReason, ScanDirection, ScanStatus, ShoppingListEntry, ShoppingListExportResultEntry, TargetConflictMember } from './types';
 
 export interface HouseholdSession {
@@ -36,6 +40,12 @@ export const SCANS_PATH = '/api/scans';
 // with nothing left are 0, and a removed unit is not counted.
 import type { ScanListEntry } from './generated/api';
 export type { ScanListEntry };
+import type { CommitScanRequest, HouseholdSettings, RestockMode } from './generated/api';
+export type { CommitScanRequest, HouseholdSettings, RestockMode };
+import type { ExportBarcodeOverrideV1, ExportCategoryV1, ExportDocumentV1, ExportGroupV1, ExportItemInstanceV1, ExportItemV1, ExportJob, ExportJobCreated, ExportProductV1, ExportScanEntryV1, ExportSettingsV1, ExportShoppingListItemV1, ExportStockMoveV1 } from './generated/api';
+import type { OperatorHouseholdView } from './generated/api';
+export type { OperatorHouseholdView };
+export type { ExportBarcodeOverrideV1, ExportCategoryV1, ExportDocumentV1, ExportGroupV1, ExportItemInstanceV1, ExportItemV1, ExportJob, ExportJobCreated, ExportProductV1, ExportScanEntryV1, ExportSettingsV1, ExportShoppingListItemV1, ExportStockMoveV1 };
 export const BATCH_COMMIT_PATH = '/api/scans/batch-commit';
 export const SCANNER_CONFIG_PATH = '/api/scanner/config';
 export const SCANNER_MODE_PATH = '/api/scanner/mode';
@@ -65,7 +75,16 @@ export function inventoryListPath(query?: string, userId?: string): string {
 // Commit outcomes for the web queue and the phone. Appended after the shared
 // routes so both apps import this module and neither keeps a second copy.
 
-export const NO_CLOSE_MATCH = 'No close match found.';
+export const UNKNOWN_SCAN_HEADING = 'What is it?';
+export const UNKNOWN_NAME_HINT = 'Type a name, like avocado oil';
+
+const unitsPhrase = (units: number): string => (units > 1 ? ` ${units}` : ' 1');
+
+export const saveAndMarkUsedLabel = (units: number): string => `Save and mark${unitsPhrase(units)} used`;
+export const saveAndAddLabel = (units: number): string => `Save and add${unitsPhrase(units)}`;
+export const addedAndMarkedUsed = (name: string, units: number): string =>
+  `Added ${name} and marked ${units > 1 ? units : 1} used.`;
+export const addedNamed = (name: string): string => `Added ${name}.`;
 
 export const BATCH_FAILURE_FALLBACK = 'Some scans could not be confirmed.';
 
@@ -97,6 +116,7 @@ export const PROVIDER_UNAVAILABLE_SENTENCE = "{provider} isn't responding. Try a
 export const CODE_UNAUTHORIZED = 'unauthorized';
 export const SIGN_IN_REQUIRED_SENTENCE = 'Sign in required.';
 export const INVALID_CREDENTIALS_SENTENCE = 'The username or password is incorrect.';
+export const SETUP_CODE_REJECTED_SENTENCE = 'That setup code is wrong or has expired. Check the code on the server and try again.';
 // A session that was accepted and then rejected. PM ruling for 401 after sign-in.
 export const SESSION_EXPIRED_SENTENCE = 'Sign in to continue.';
 export const SYNC_TOKEN_INVALID_SENTENCE = 'The sync token is not valid.';
@@ -161,11 +181,10 @@ export const CODE_PRODUCT_UNRESOLVED = 'product_unresolved';
 export const CODE_LINK_TARGET_GONE = 'link_target_gone';
 
 export interface CommitConflictBehavior {
-  linkOffer: boolean;
+  /** The scan needs a name: show the What is it? row. */
+  needsName: boolean;
   refreshInstances: boolean;
-  refreshSuggestions: boolean;
   showMessage: boolean;
-  hideEmptyMatch: boolean;
 }
 
 // Branch on the server's code, whatever the HTTP status was. An absent or
@@ -173,15 +192,13 @@ export interface CommitConflictBehavior {
 export function commitConflictBehavior(code: string | undefined): CommitConflictBehavior {
   switch (code) {
     case 'instance_gone':
-      return { linkOffer: false, refreshInstances: true, refreshSuggestions: false, showMessage: true, hideEmptyMatch: false };
+      return { needsName: false, refreshInstances: true, showMessage: true };
     case 'no_item':
-      return { linkOffer: true, refreshInstances: false, refreshSuggestions: false, showMessage: false, hideEmptyMatch: false };
+      return { needsName: true, refreshInstances: false, showMessage: false };
     case CODE_PRODUCT_UNRESOLVED:
-      return { linkOffer: true, refreshInstances: false, refreshSuggestions: false, showMessage: true, hideEmptyMatch: true };
-    case CODE_LINK_TARGET_GONE:
-      return { linkOffer: false, refreshInstances: false, refreshSuggestions: true, showMessage: true, hideEmptyMatch: false };
+      return { needsName: true, refreshInstances: false, showMessage: true };
     default:
-      return { linkOffer: false, refreshInstances: false, refreshSuggestions: false, showMessage: true, hideEmptyMatch: false };
+      return { needsName: false, refreshInstances: false, showMessage: true };
   }
 }
 
@@ -286,7 +303,6 @@ export const BACKFILL_SOURCE = 'backfill';
 
 export const NOTHING_ON_HAND_TO_TAKE_OUT = 'Nothing on hand to take out.';
 export const ADD_IT_AND_TAKE_IT_OUT = 'Add it and take it out';
-export const ADD_AS_A_NEW_ITEM = 'Add as a new item';
 export const ADDED_AND_TAKEN_OUT = 'Added and taken out.';
 export const ADDED_WHEN_TAKING_OUT = 'Added when taking out';
 
@@ -402,14 +418,6 @@ export function pairUndoCopy(itemName: string, reshelvesOnUndo: boolean | undefi
     confirm: PAIR_UNDO_CONFIRM,
     cancel: PAIR_UNDO_CANCEL,
   };
-}
-
-export function linkSuggestionsPath(id: string): string {
-  return `${SCANS_PATH}/${id}/link-suggestions`;
-}
-
-export interface LinkSuggestionsResponse {
-  suggestions: { itemId: string; productId: string; name: string; onHand: number }[];
 }
 
 // A backfill stock-in, and the stock-out recorded with it, cannot change count.
@@ -775,8 +783,6 @@ export function subscribeOfflineBanner(listener: () => void): () => void {
 
 export type HouseholdHeaderName = 'X-Household-Id';
 
-export type HouseholdRole = 'owner' | 'member';
-
 /** GET /api/households/{id}/kroger-app when DISABLE_KROGER is set. */
 export interface KrogerAppDisabled {
   status: 'disabled';
@@ -846,331 +852,12 @@ export interface HostedErrorBody {
   suggestions?: unknown;
 }
 
-export type SessionKind = 'signed_out' | 'account';
-
-export interface SessionHousehold {
-  householdId: string;
-  name: string;
-  role: HouseholdRole;
-  /** Set while the household is inside the restore window. */
-  deletedAt: string | null;
-}
-
-export interface AuthSession {
-  /** Null when nobody is signed in. */
-  user: { id: string; email: string; name: string } | null;
-  kind: SessionKind;
-  /** #364 list. `householdId` is the membership id. */
-  memberships: SessionHousehold[];
-  /** Switcher list. Same rows as `memberships`, with `id` instead of `householdId`. */
-  households: { id: string; name: string; role: HouseholdRole; deletedAt: string | null }[];
-  activeHouseholdId: string | null;
-  operator: boolean;
-}
-
-export interface LoginRequest {
-  email?: string;
-  password?: string;
-}
-
-/** Web sets the session cookie. Expo also receives `token` (`sbs_…`). */
-export interface LoginResponse extends AuthSession {
-  token?: string;
-}
-
-export interface SwitchHouseholdRequest {
-  householdId: string;
-}
-
-export interface ResetPasswordRequest {
-  code: string;
-  password: string;
-}
-
-export interface ResetLinkCreated {
-  url: string;
-  expiresAt: string;
-}
-
-export interface Household {
-  id: string;
-  name: string;
-  role: HouseholdRole;
-  deletedAt: string | null;
-  purgeAt: string | null;
-}
-
-export interface HouseholdDeleted extends Household {
-  message: 'Your household will be permanently deleted after 30 days. Backup copies are cleared within two weeks after that.';
-}
-
-export interface CreateHouseholdResponse {
-  id: string;
-  name: string;
-  role: 'owner';
-}
-
-export interface RenameHouseholdRequest {
-  name: string;
-}
-
-export interface DeleteHouseholdRequest {
-  confirmation: string;
-}
-
-export interface HouseholdListResponse {
-  households: AuthSession['memberships'];
-}
-
-export interface Member {
-  userId: string;
-  email: string;
-  role: HouseholdRole;
-}
-
-export interface MemberListResponse {
-  members: Member[];
-}
-
-export interface ChangeRoleRequest {
-  role: HouseholdRole;
-}
-
-export interface InviteCreateRequest {
-  email?: string;
-  /** Stored at create. Omit for member. Only an owner may send owner. */
-  role?: 'member' | 'owner';
-}
-
-export interface InviteCreated {
-  id: string;
-  code: string;
-  /** Server-built `<APP_BASE_URL>/invite/<code>`. APP_BASE_URL is per-stage config. */
-  url: string;
-  email: string | null;
-  /** The role stored at create. Accept echoes this and cannot change it. */
-  role: 'member' | 'owner';
-  expiresAt: string;
-}
-
-export interface InviteSummary {
-  id: string;
-  email: string | null;
-  role: 'member' | 'owner';
-  createdBy: string;
-  expiresAt: string;
-  status: 'open' | 'revoked' | 'used' | 'expired';
-}
-
-export interface InviteListResponse {
-  invites: InviteSummary[];
-}
-
-/** No `role` field. The role was stored when the invite was created. */
-export interface AcceptInviteRequest {
-  code: string;
-  account?: { name: string; email: string; password: string };
-  household?: { name: string; restockMode?: RestockMode };
-}
-
-/** LoginResponse plus the #364 accept fields. `token` is set only when `account` was sent. */
-export interface AcceptInviteResponse extends LoginResponse {
-  householdId: string;
-  name: string;
-  /** Echo of the role stored on the invite. Accept cannot choose or raise it. */
-  role: 'member' | 'owner';
-}
-
-export interface InvitePreview {
-  kind: 'start_household' | 'join_household';
-  /** Echo of the role stored at create. */
-  role: 'member' | 'owner';
-  householdName?: string;
-  invitedBy?: string;
-  expiresAt: string;
-}
-
-export interface PairingCode {
-  code: string;
-  qrPayload: string;
-  expiresAt: string;
-  /** Poll id for GET /api/devices/pair/{pairingId}. */
-  pairingId: string;
-  /** Same text as `code`, drawn as Code 128, and the typed-code fallback. */
-  barcodeValue: string;
-  /** Same text as `qrPayload`, drawn as QR. */
-  qrValue: string;
-}
-
-export interface PairingLookup {
-  pairingId: string;
-  status: 'pending' | 'complete' | 'expired';
-  expiresAt: string;
-  deviceId?: string;
-}
-
-export interface CompletePairingRequest {
-  code: string;
-  label?: string;
-  hub?: { kind: 'pi_hub' | 'box_hub' | 'esp32_scanner'; version: string; bootId: string };
-}
-
-export interface DeviceHubConfig {
-  label?: string;
-  controlBarcodes: { stockIn: string; stockOut: string };
-  idleSeconds: number;
-  defaultDirection?: 'stock_in' | 'stock_out';
-  inactivityRevertSeconds?: number;
-  commitMode?: 'queue' | 'immediate';
-  configVersion: number;
-}
-
-export interface CompletePairingResponse {
-  deviceId: string;
-  token: string;
-  config?: DeviceHubConfig;
-  heartbeatSeconds?: 60;
-}
-
-export type DeviceKind = 'pi_hub' | 'box_hub' | 'direct' | 'esp32_scanner';
-
 /** Captive-portal SSID prefix for ESP32 scanner setup APs. Must match firmware `kScannerSetupApPrefix`. */
 export const SCANNER_SETUP_SSID_PREFIX = 'Scanner-Setup-';
 
-export interface Device {
-  id: string;
-  label: string | null;
-  createdAt: string;
-  /** In-memory last contact. The database row is written on a status flip or every 5 minutes. */
-  lastSeenAt: string | null;
-  revokedAt: string | null;
-  kind: DeviceKind;
-  /** Server-computed from the in-memory lastSeenAt: within 300 seconds. */
-  online: boolean;
-  /** Last heartbeat queue depth. The hub disconnect confirm uses it as N. */
-  queued?: number;
-  defaultDirection?: 'stock_in' | 'stock_out';
-  inactivityRevertSeconds?: number;
-  commitMode?: 'queue' | 'immediate';
-  batteryPct?: number | null;
-  charging?: boolean | null;
-  diagnostics?: DeviceDiagnostic[];
-}
-
-export interface DeviceDiagnostic {
-  id: string;
-  bootId: string;
-  code: string;
-  uptimeS: number;
-  receivedAt: string;
-}
-
-export interface UpdateDeviceRequest {
-  label?: string;
-  defaultDirection?: 'stock_in' | 'stock_out';
-  inactivityRevertSeconds?: number;
-  commitMode?: 'queue' | 'immediate';
-}
-
-/** @deprecated Use UpdateDeviceRequest */
+/** @deprecated Use UpdateDeviceRequest. No Go struct decodes this; PATCH /api/devices/{id} reads UpdateDeviceRequest. */
 export interface RenameDeviceRequest {
   label: string;
-}
-
-export interface DeviceListResponse {
-  devices: Device[];
-}
-
-export interface DeviceScanRequest {
-  id: string;
-  barcode?: string;
-  scannedAt?: string;
-  direction?: ScanDirection;
-  unitCount?: number;
-  heartbeat?: boolean;
-}
-
-export interface DeviceScanResponse {
-  id: string;
-  /** `accepted` is the single-body form of a batch item's `created`. */
-  status: 'accepted' | 'duplicate';
-  cursor: string;
-  scanStatus?: 'queued' | 'committed' | 'flagged';
-  known?: boolean;
-  productName?: string | null;
-  barcode?: string;
-  direction?: ScanDirection;
-  queuedCount?: number;
-  delta?: number;
-  onHand?: number;
-  backfilled?: boolean;
-}
-
-/** Stage 1 batch on POST /api/device/scans. A body is a batch when it has `scans`. Both `scans` and `id` is validation. */
-export interface DeviceScanBatchRequest {
-  scans: {
-    id: string;
-    barcode?: string;
-    scannedAt?: string;
-    direction?: ScanDirection;
-    unitCount?: number;
-    ageMs?: number;
-    bootId?: string;
-  }[];
-  droppedCount?: number;
-}
-
-export interface DeviceScanBatchResponse {
-  results: {
-    id: string;
-    status: 'created' | 'duplicate' | 'conflict' | 'rejected';
-    /** Present only when status is `rejected`. */
-    code?: 'validation';
-    scanStatus?: 'queued' | 'committed' | 'flagged';
-    known?: boolean;
-    productName?: string | null;
-    barcode?: string;
-    direction?: ScanDirection;
-    queuedCount?: number;
-    delta?: number;
-    onHand?: number;
-    backfilled?: boolean;
-  }[];
-  config: DeviceHubConfig;
-}
-
-export interface DeviceHeartbeatRequest {
-  version: string;
-  bootId: string;
-  uptimeS: number;
-  queued: number;
-  droppedCount?: number;
-  clockSynced: boolean;
-  batteryPct?: number;
-  charging?: boolean;
-  diagnostics?: Pick<DeviceDiagnostic, 'id' | 'bootId' | 'code' | 'uptimeS'>[];
-}
-
-export interface DeviceHeartbeatResponse {
-  serverTime: string;
-  config: DeviceHubConfig;
-  heartbeatSeconds: 60;
-  rotateToken: boolean;
-  diagnosticsAccepted?: boolean;
-  update?: { version: string; url: string; sha256: string; sig: string };
-}
-
-export interface RotatedDeviceToken {
-  token: string;
-}
-
-export interface HostedCreateScanRequest {
-  /** Client UUID. Deduped on (household, user, id). A replay returns the original entry. */
-  id?: string;
-  barcode: string;
-  direction?: ScanDirection;
-  unitCount?: number;
-  expiresAt?: string;
 }
 
 export interface HostedScanEntry {
@@ -1192,17 +879,6 @@ export type ScanChanges =
   | { cursor: string; changed: false }
   | { cursor: string; changed: true; scans: HostedScanEntry[] };
 
-/** Committed and cancelled history. `since` does not apply. `nextBefore` is the next `before` query. */
-export interface ScanHistoryPage {
-  scans: HostedScanEntry[];
-  nextBefore: string | null;
-}
-
-export interface CommitScanRequest {
-  instanceId?: string;
-  linkProductId?: string;
-}
-
 export interface HostedInventoryItem extends Omit<InventoryItem, 'item'> {
   item: Omit<Item, 'userId'>;
 }
@@ -1214,141 +890,6 @@ export type InventoryChanges =
 export type ShoppingListChanges =
   | { cursor: string; changed: false }
   | { cursor: string; changed: true; items: ShoppingListEntry[] };
-
-export type RestockMode = 'auto' | 'ask_restock' | 'ask_hold';
-
-export interface CreateHouseholdRequest {
-  name: string;
-  restockMode?: RestockMode;
-  /** Stage 1 requires a start_household code. Later stages may omit it. */
-  inviteCode?: string;
-}
-
-/** GET and PATCH /api/household/settings. State only: never the password or its hash. */
-export interface HouseholdSettings {
-  restockMode: RestockMode;
-}
-
-export interface ExportProductV1 {
-  /** Source id inside the file. Import does not insert this id into the shared catalog. */
-  id: string;
-  name: string;
-  category: string;
-  unitOfMeasure: string;
-  barcodes: string[];
-}
-
-export interface ExportBarcodeOverrideV1 {
-  barcode: string;
-  productId: string;
-}
-
-export interface ExportItemV1 {
-  id: string;
-  productId: string;
-  category: string | null;
-  group: string | null;
-  /** Spreadsheet column "stock target" on items.csv. */
-  stockTarget: number | null;
-  createdAt: string;
-}
-
-export interface ExportItemInstanceV1 {
-  id: string;
-  itemId: string;
-  stockInAt: string;
-  expiresAt: string | null;
-  removedAt: string | null;
-  removalReason: 'consumed' | 'expired' | 'manual' | null;
-  createdAt: string;
-}
-
-export interface ExportShoppingListItemV1 {
-  id: string;
-  itemId: string;
-  quantity: number;
-  source: 'manual' | 'auto';
-  purchasedAt: string | null;
-  createdAt: string;
-}
-
-export interface ExportStockMoveV1 {
-  id: string;
-  itemId: string;
-  productId: string;
-  direction: 'in' | 'out';
-  quantity: number;
-  at: string;
-  source: 'scan' | 'manual';
-  scanEntryId: string | null;
-  createdAt: string;
-}
-
-export interface ExportGroupV1 {
-  id: string;
-  name: string;
-  productIds: string[];
-}
-
-export interface ExportCategoryV1 {
-  id: string;
-  name: string;
-  itemIds: string[];
-}
-
-/** Allowlist. channel_key is never a field. */
-export interface ExportSettingsV1 {
-  restockMode?: RestockMode;
-  supplyDefault?: string;
-}
-
-/** Flat scan row. productId is the file's product id and is remapped on import. */
-export interface ExportScanEntryV1 {
-  id: string;
-  barcode: string;
-  scannedAt: string;
-  direction: ScanDirection | null;
-  unitCount: number;
-  expiresAt: string | null;
-  status: ScanStatus;
-  productId: string | null;
-  committedAt: string | null;
-  createdAt: string;
-}
-
-export interface ExportDocumentV1 {
-  schemaVersion: 1;
-  importId: string;
-  exportedAt: string;
-  source: 'hosted' | 'pi';
-  householdName: string;
-  /** Optional. Absent on a Pi snapshot means the Pi user user-1. */
-  legacyUserId?: string;
-  products: ExportProductV1[];
-  barcodeOverrides: ExportBarcodeOverrideV1[];
-  items: ExportItemV1[];
-  itemInstances: ExportItemInstanceV1[];
-  scanEntries: ExportScanEntryV1[];
-  shoppingListItems: ExportShoppingListItemV1[];
-  stockMoves: ExportStockMoveV1[];
-  groups: ExportGroupV1[];
-  categories: ExportCategoryV1[];
-  settings: ExportSettingsV1;
-}
-
-export interface ExportJobCreated {
-  jobId: string;
-  /** Pi returns `ready`. Stage 3 returns `pending`. */
-  status: 'pending' | 'ready';
-}
-
-export interface ExportJob {
-  jobId: string;
-  status: 'pending' | 'ready' | 'failed';
-  jsonUrl: string | null;
-  csvUrl: string | null;
-  expiresAt: string | null;
-}
 
 export interface ImportUploadRequest {
   contentLength: number;
@@ -1378,10 +919,6 @@ export interface ImportJob {
   importId: string;
   status: ImportJobStatus;
   warnings: string[];
-}
-
-export interface DeleteAccountRequest {
-  confirmation: string;
 }
 
 export type LiveTransport = 'sse' | 'poll' | 'push';
@@ -1593,30 +1130,6 @@ export const INVITE_ACCEPT_PATH = '/api/invites/accept';
 export const OPERATOR_HOUSEHOLD_INVITES_PATH = '/api/operator/household-invites';
 export const OPERATOR_HOUSEHOLDS_PATH = '/api/operator/households';
 
-export interface OperatorHouseholdView {
-  id: string;
-  name: string;
-  isPrimary: boolean;
-  restockMode: RestockMode | string;
-  createdAt: string;
-  deletedAt?: string;
-  purgeAfter?: string;
-  memberCount: number;
-  productCount: number;
-  itemsOnHand: number;
-  pendingScans: number;
-  /** Non-revoked devices currently online (same presence window as GET /api/devices). */
-  scannersOnline: number;
-  /** Non-revoked devices not currently online. */
-  scannersOffline: number;
-  /**
-   * Scan units received in the rolling seven days before the server clock. Each unit
-   * is counted once: unit_count on scan_entries in the window, plus device receipts
-   * with no linked scan_entries row.
-   */
-  scansThisWeek: number;
-  lastActivityAt?: string;
-}
 export const DEVICES_PATH = '/api/devices';
 export const DEVICES_PAIR_PATH = '/api/devices/pair';
 export const EXPORT_PATH = '/api/export';

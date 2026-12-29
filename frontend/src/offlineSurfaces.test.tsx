@@ -163,7 +163,11 @@ describe('offline surfaces', () => {
 
   it('drops the disconnected line while offline', async () => {
     vi.stubGlobal('EventSource', FakeEventSource);
+    // Once the test goes offline, requests fail like a real lost connection.
+    // A late success (the paired-scanner refresh, say) would clear the banner.
+    let networkDown = false;
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
+      if (networkDown) return Promise.reject(new TypeError('Failed to fetch'));
       const url = String(input);
       if (url.endsWith('/api/scanner/config')) {
         return Promise.resolve(json({
@@ -182,10 +186,11 @@ describe('offline surfaces', () => {
 
     renderQueue();
     expect(await screen.findByText('No pending scans.')).toBeInTheDocument();
-    expect(screen.getByText('Scanner disconnected')).toBeInTheDocument();
+    expect(screen.getByText('Scanner disconnected.')).toBeInTheDocument();
+    networkDown = true;
     raiseOfflineBanner();
-    await waitFor(() => expect(screen.queryByText('Scanner disconnected')).not.toBeInTheDocument());
-    expect(screen.getByTestId('server-notice-banner')).toHaveTextContent(OFFLINE_SENTENCE);
+    await waitFor(() => expect(screen.queryByText('Scanner disconnected.')).not.toBeInTheDocument());
+    expect(await screen.findByTestId('server-notice-banner')).toHaveTextContent(OFFLINE_SENTENCE);
   });
 
   it('hides a partial line while offline', async () => {

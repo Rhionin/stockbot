@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AUTH_NOT_CONFIGURED_SENTENCE, AUTH_SETUP_SENTENCE, SESSION_EXPIRED_SENTENCE, serverNoticeText, UnreachableError, type AuthSession } from '@stockbot/shared/contract';
+import { clearOffAccount, LOCAL_OFF_OWNER } from '../product/offAccount';
 import { currentAuthSession, getSession, logout, setUnauthorizedHandler } from '../../api/client';
 import { ServerNoticeBanner } from '../shell/ServerNoticeBanner';
 import { AccountLoginPage } from './AccountLoginPage';
@@ -86,6 +87,7 @@ export const HouseholdGate = ({ children }: { children: ReactNode }) => {
   }, [phase, required]);
 
   const signOut = () => {
+    clearOffAccount(auth?.user?.id ?? LOCAL_OFF_OWNER);
     void logout().finally(() => {
       setAuth(null);
       setPhase('account');

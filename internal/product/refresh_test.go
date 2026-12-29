@@ -481,7 +481,6 @@ func assertNoLeakedGoroutines(t *testing.T, baseline int) {
 			t.Fatalf("goroutine leak: baseline %d, current %d", baseline, runtime.NumGoroutine())
 		}
 		runtime.Gosched()
-		time.Sleep(5 * time.Millisecond)
 	}
 }
 

@@ -22,7 +22,6 @@ the `background-scan-listener` spec. The changes are:
 | `SCANNER_DEVICE` | `/dev/pantry-scanner` | Evdev device path |
 | `STOCK_IN_CONTROL_BARCODE` | `STOCK_IN` | Mode-switching barcode |
 | `STOCK_OUT_CONTROL_BARCODE` | `STOCK_OUT` | Mode-switching barcode |
-| `HEADLESS_USER_ID` | `user-1` | User ID for headless scans |
 
 ## Local Development
 

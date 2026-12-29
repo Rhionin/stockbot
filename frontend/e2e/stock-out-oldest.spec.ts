@@ -59,9 +59,9 @@ test('stock-out lists every unit on hand to choose from', async ({ page, request
   const card = await scanBarcode(page, pickerBarcode)
   await card.getByRole('button', { name: 'More' }).click()
 
-  const picker = card.getByRole('radiogroup', { name: 'Instance to remove' })
+  const picker = card.getByRole('radiogroup', { name: 'Package to remove' })
   await expect(picker.getByRole('radio', { name: 'Expires Mar 5, 2031' })).toBeVisible()
   await expect(picker.getByRole('radio', { name: 'Expires Sep 15, 2031' })).toBeVisible()
-  await expect(card.getByLabel('Loading item instances')).toHaveCount(0)
-  await expect(card.getByText('Unable to load instances.')).toHaveCount(0)
+  await expect(card.getByLabel('Loading packages')).toHaveCount(0)
+  await expect(card.getByText('Unable to load packages.')).toHaveCount(0)
 })

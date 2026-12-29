@@ -80,6 +80,7 @@ func testReplanZeroAdjustmentAdvanceFaultRollback(t *testing.T) {
 		var obsErr error
 		defer func() { observerDone <- obsErr }()
 		<-faultEntered
+		waitBase := env.DB.Stats().WaitCount
 		listDone := make(chan struct{})
 		sumDone := make(chan struct{})
 		var listErr error
@@ -123,7 +124,7 @@ func testReplanZeroAdjustmentAdvanceFaultRollback(t *testing.T) {
 			rec := httptest.NewRecorder()
 			handler.ServeHTTP(rec, req)
 		}()
-		time.Sleep(50 * time.Millisecond)
+		waitForDBWaiters(t, env.DB, waitBase, 2)
 		release()
 		<-listDone
 		<-sumDone

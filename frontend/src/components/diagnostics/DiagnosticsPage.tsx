@@ -112,7 +112,7 @@ export const DiagnosticsPage = () => {
   const [pending, setPending] = useState(true);
 
   useEffect(() => {
-    let cancelled = false;
+    let cancelled = false as boolean;
     void (async () => {
       try {
         let res: Response;

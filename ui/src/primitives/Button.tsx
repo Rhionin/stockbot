@@ -6,6 +6,7 @@ import { useFocusHandle, type FocusHandle } from './focusHandle';
 import type { SizeKey, ThemeColor } from '../theme/themeVars';
 import { Loader } from './Loader';
 import { useAppNavigate } from './navigation';
+import { useNarrow } from './useNarrow';
 import { marginStyle, type MarginProps } from './spacing';
 import { variantColors, type Variant } from './variantColors';
 
@@ -101,7 +102,13 @@ export function Button({
   const [hovered, setHovered] = useState(false);
   const colors = variantColors(theme, variant, color);
   const inert = disabled || loading || busy;
-  const height = theme.rem(HEIGHT[size]);
+  // A busy button keeps keyboard focus (a disabled one drops it to the page),
+  // so on the web it is only aria-disabled; presses are refused in `press`.
+  // A busy submit stays disabled so Enter can't submit the form again.
+  const domDisabled = disabled || loading || (busy && submit);
+  // A phone-width window raises every button to the 44px touch target; desktop keeps the compact size.
+  const narrow = useNarrow();
+  const height = narrow && HEIGHT[size] < 44 ? theme.px(44) : theme.rem(HEIGHT[size]);
   const paddingX = theme.rem(PADDING_X[size]);
   const sectionPadding = theme.rem(PADDING_X[size] / 1.5);
   const fontSize = theme.length(`--stock-font-size-${size.replace('compact-', '') as SizeKey}`);
@@ -121,9 +128,9 @@ export function Button({
   const latest = useRef({ inert, onPress, submit, form, to, navigate });
   useLayoutEffect(() => {
     latest.current = { inert, onPress, submit, form, to, navigate };
-    if (web && host.current && !link) (host.current as unknown as HTMLButtonElement).disabled = inert;
+    if (web && host.current && !link) (host.current as unknown as HTMLButtonElement).disabled = domDisabled;
   });
-  useDomAttributes(host, { type: link ? undefined : submit ? 'submit' : 'button', 'aria-disabled': link && inert ? 'true' : undefined });
+  useDomAttributes(host, { type: link ? undefined : submit ? 'submit' : 'button', 'aria-disabled': (link && inert) || (inert && !domDisabled) ? 'true' : undefined });
   const press = useCallback(() => {
     const current = latest.current;
     if (current.inert) return;

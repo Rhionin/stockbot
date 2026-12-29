@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
-"""Guardrail against new sleeps in Go tests and new test seams in production code.
+"""Guardrail against unexplained sleeps in tests and new test seams in production code.
 
-Counts `time.Sleep(` calls per `*_test.go` file and package-level `var`s whose
-name ends in `Hook` or `ForTest` in non-test `.go` files, and compares them
-with scripts/go_test_sleeps_baseline.json. Both baselines may only shrink:
-when a count drops, lower the baseline in the same change.
+Rejects `time.Sleep(` and a bare `<-time.After(` wait in `*_test.go` files, and
+`time.sleep(` in `scripts/*_test.py`, unless the same line or the line above has
+`//sleep-ok: <reason>` (Go) or `# sleep-ok: <reason>` (Python) with a non-empty
+reason. Use the marker only where the sleep is the behaviour under test. A
+`case <-time.After(d):` inside a select is not a bare wait.
+
+Also compares package-level `var`s whose name ends in `Hook` or `ForTest` in
+non-test `.go` files with the `hooks` baseline in
+scripts/go_test_sleeps_baseline.json. That baseline may only shrink.
 
   scripts/check_go_test_sleeps.py [--root DIR] [--baseline FILE] [--write]
 """
@@ -18,7 +23,12 @@ import sys
 from pathlib import Path
 
 SKIP_DIRS = {".git", "node_modules", "vendor", "target", "dist", ".venv"}
-SLEEP_RE = re.compile(r"\btime\.Sleep\(")
+GO_SLEEP_RE = re.compile(r"\btime\.Sleep\(")
+GO_AFTER_RE = re.compile(r"<-\s*time\.After\(")
+GO_SELECT_CASE_RE = re.compile(r"^\s*case\b")
+GO_MARKER_RE = re.compile(r"//\s*sleep-ok:\s*\S")
+PY_SLEEP_RE = re.compile(r"\btime\.sleep\(")
+PY_MARKER_RE = re.compile(r"#\s*sleep-ok:\s*\S")
 VAR_SINGLE_RE = re.compile(r"^var\s+(\w+)\b")
 VAR_BLOCK_START_RE = re.compile(r"^var\s*\(\s*$")
 VAR_BLOCK_NAME_RE = re.compile(r"^\t(\w+)\b")
@@ -34,8 +44,29 @@ def go_files(root: Path):
         yield path, rel.as_posix()
 
 
-def count_sleeps(text: str) -> int:
-    return sum(len(SLEEP_RE.findall(line.split("//", 1)[0])) for line in text.splitlines())
+def py_test_files(root: Path):
+    for path in sorted((root / "scripts").glob("*_test.py")):
+        yield path, path.relative_to(root).as_posix()
+
+
+def unmarked_lines(text: str, marker: re.Pattern[str], comment: str, hit) -> list[int]:
+    """Return 1-based numbers of lines `hit` flags without a marker on them or just above."""
+    lines = text.splitlines()
+    found: list[int] = []
+    for i, line in enumerate(lines):
+        code = line.split(comment, 1)[0]
+        if not hit(code):
+            continue
+        if marker.search(line) or (i > 0 and marker.search(lines[i - 1])):
+            continue
+        found.append(i + 1)
+    return found
+
+
+def go_wait(code: str) -> bool:
+    return bool(GO_SLEEP_RE.search(code)) or (
+        bool(GO_AFTER_RE.search(code)) and not GO_SELECT_CASE_RE.match(code)
+    )
 
 
 def seam_vars(text: str) -> list[str]:
@@ -60,44 +91,34 @@ def seam_vars(text: str) -> list[str]:
 
 
 def scan(root: Path) -> dict:
-    sleeps: dict[str, int] = {}
+    sleeps: list[str] = []
     hooks: dict[str, list[str]] = {}
     for path, rel in go_files(root):
         text = path.read_text(encoding="utf-8", errors="replace")
         if rel.endswith("_test.go"):
-            n = count_sleeps(text)
-            if n:
-                sleeps[rel] = n
+            for n in unmarked_lines(text, GO_MARKER_RE, "//", go_wait):
+                sleeps.append(
+                    f"{rel}:{n}: fixed wait in a test. Wait on a channel, a fake clock or a poll "
+                    "helper instead, or add `//sleep-ok: <reason>` where the wait is the behaviour under test."
+                )
         else:
             found = seam_vars(text)
             if found:
                 hooks[rel] = found
+    for path, rel in py_test_files(root):
+        text = path.read_text(encoding="utf-8", errors="replace")
+        for n in unmarked_lines(text, PY_MARKER_RE, "#", lambda c: bool(PY_SLEEP_RE.search(c))):
+            sleeps.append(
+                f"{rel}:{n}: time.sleep in a test. Wait on the real condition instead, "
+                "or add `# sleep-ok: <reason>` where the wait is the behaviour under test."
+            )
     return {"sleeps": sleeps, "hooks": hooks}
 
 
 def compare(current: dict, baseline: dict) -> tuple[list[str], list[str]]:
     """Return (failures, shrink notices)."""
-    failures: list[str] = []
+    failures: list[str] = list(current["sleeps"])
     shrinks: list[str] = []
-    base_sleeps = baseline.get("sleeps", {})
-    for rel, n in sorted(current["sleeps"].items()):
-        allowed = base_sleeps.get(rel)
-        if allowed is None:
-            failures.append(
-                f"{rel}: {n} time.Sleep call(s) in a test file that has none in the baseline. "
-                "Wait on a channel, a fake clock or a poll helper instead."
-            )
-        elif n > allowed:
-            failures.append(
-                f"{rel}: {n} time.Sleep calls, baseline allows {allowed}. "
-                "Remove the new sleep instead of raising the baseline."
-            )
-        elif n < allowed:
-            shrinks.append(f"{rel}: sleeps dropped from {allowed} to {n}")
-    for rel, allowed in sorted(base_sleeps.items()):
-        if rel not in current["sleeps"]:
-            shrinks.append(f"{rel}: sleeps dropped from {allowed} to 0")
-
     base_hooks = baseline.get("hooks", {})
     for rel, names in sorted(current["hooks"].items()):
         allowed_names = set(base_hooks.get(rel, []))
@@ -125,7 +146,7 @@ def main(argv: list[str] | None = None) -> int:
 
     current = scan(args.root)
     if args.write:
-        args.baseline.write_text(json.dumps(current, indent=2, sort_keys=True) + "\n")
+        args.baseline.write_text(json.dumps({"hooks": current["hooks"]}, indent=2, sort_keys=True) + "\n")
         return 0
     baseline = json.loads(args.baseline.read_text())
     failures, shrinks = compare(current, baseline)

@@ -9,6 +9,7 @@ import (
 	"github.com/Rhionin/stockbot/internal/cart"
 	"github.com/Rhionin/stockbot/internal/cart/appcred"
 	"github.com/Rhionin/stockbot/internal/shopping"
+	"github.com/Rhionin/stockbot/internal/shopping/listmodel"
 	"github.com/Rhionin/stockbot/internal/supply"
 	"github.com/Rhionin/stockbot/internal/tenant"
 )
@@ -38,7 +39,7 @@ func (h *ShoppingListFillHandler) Handle(req Request[struct{}, struct{}]) ([]api
 	}
 
 	now := time.Now()
-	provision, err := loadShoppingSnapshot(req.Context, scope, h.Pantry, h.ShoppingList)
+	provision, err := listmodel.LoadSnapshot(req.Context, scope, h.Pantry, h.ShoppingList)
 	if err != nil {
 		return nil, InternalError(err)
 	}
@@ -82,9 +83,9 @@ func (h *ShoppingListFillHandler) Handle(req Request[struct{}, struct{}]) ([]api
 			return nil, InternalError(err)
 		}
 	}
-	lineCtx, err := loadLineStoreContext(req.Context, h.DB, scope)
+	lineCtx, err := listmodel.LoadLineStoreContext(req.Context, h.DB, scope)
 	if err != nil {
 		return nil, InternalError(err)
 	}
-	return presentShoppingList(req, scope, provision, h.Ledger, h.Registry, h.Adjustments, lineCtx, h.Credentials)
+	return listmodel.PresentList(req.Context, scope, listmodel.TargetProviderID(req.Context, scope, providerQuery(req), h.Registry, h.Credentials), provision, h.Ledger, h.Registry, h.Adjustments, lineCtx, h.Credentials)
 }

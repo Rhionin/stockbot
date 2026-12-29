@@ -6,63 +6,14 @@ import (
 
 	"github.com/Rhionin/stockbot/internal/inventory"
 	"github.com/Rhionin/stockbot/internal/shopping"
+	"github.com/Rhionin/stockbot/internal/shopping/listmodel"
 	"github.com/Rhionin/stockbot/internal/supply"
 	"github.com/Rhionin/stockbot/internal/tenant"
 )
 
-// shoppingProvision is the list after the supply snapshot has been written.
-type shoppingProvision struct {
-	Items  []inventory.Item
-	Counts map[string]int
-	Rows   []shopping.ShoppingListItem
-	Needs  []shopping.ReplenishmentItem
-	Deals  []shopping.Deal
-}
-
-type shoppingListReader interface {
-	ListManualItems(ctx context.Context, scope tenant.Scope) ([]shopping.ShoppingListItem, error)
-	ListUnpurchased(ctx context.Context, scope tenant.Scope) ([]shopping.ShoppingListItem, error)
-	ListDeals(ctx context.Context, scope tenant.Scope) ([]shopping.Deal, error)
-}
-
 type shoppingPlanWriter interface {
 	shoppingListReader
 	SavePlannedLines(ctx context.Context, scope tenant.Scope, lines []shopping.PlannedLine, members []shopping.ShelfMember) error
-}
-
-type pantryLister interface {
-	ListItems(ctx context.Context, scope tenant.Scope) ([]inventory.Item, error)
-	ListItemInstances(ctx context.Context, scope tenant.Scope, itemID string) ([]inventory.ItemInstance, error)
-}
-
-// loadShoppingSnapshot reads the staged cart. It does not recompute the supply plan.
-func loadShoppingSnapshot(ctx context.Context, scope tenant.Scope, pantry pantryLister, list shoppingListReader) (shoppingProvision, error) {
-	if err := scope.Require(); err != nil {
-		return shoppingProvision{}, err
-	}
-	items, err := pantry.ListItems(ctx, scope)
-	if err != nil {
-		return shoppingProvision{}, err
-	}
-	deals, err := list.ListDeals(ctx, scope)
-	if err != nil {
-		return shoppingProvision{}, err
-	}
-	counts, err := batchInstanceCounts(ctx, scope, pantry, items)
-	if err != nil {
-		return shoppingProvision{}, err
-	}
-	rows, err := list.ListUnpurchased(ctx, scope)
-	if err != nil {
-		return shoppingProvision{}, err
-	}
-	return shoppingProvision{
-		Items:  items,
-		Counts: counts,
-		Rows:   rows,
-		Needs:  replenishmentNeeds(items, counts),
-		Deals:  deals,
-	}, nil
 }
 
 // stageShoppingPlan snapshots the current supply plan into the staged cart.
@@ -71,7 +22,7 @@ func stageShoppingPlan(ctx context.Context, scope tenant.Scope, pantry pantryLis
 	if err := scope.Require(); err != nil {
 		return shoppingProvision{}, err
 	}
-	snap, err := loadShoppingSnapshot(ctx, scope, pantry, list)
+	snap, err := listmodel.LoadSnapshot(ctx, scope, pantry, list)
 	if err != nil {
 		return shoppingProvision{}, err
 	}
@@ -133,27 +84,6 @@ func shelfMembers(items []inventory.Item, groupOf map[string]string) []shopping.
 	return members
 }
 
-func productNameUnit(item inventory.Item) (string, string) {
-	if item.Product == nil {
-		return "", ""
-	}
-	return item.Product.Name, item.Product.UnitOfMeasure
-}
-
-func replenishmentNeeds(items []inventory.Item, counts map[string]int) []shopping.ReplenishmentItem {
-	needs := make([]shopping.ReplenishmentItem, 0, len(items))
-	for _, item := range items {
-		name, unit := productNameUnit(item)
-		needs = append(needs, shopping.ReplenishmentItem{
-			ItemID:        item.ID,
-			Name:          name,
-			UnitOfMeasure: unit,
-			CurrentCount:  counts[item.ID],
-		})
-	}
-	return needs
-}
-
 func itemName(needs []shopping.ReplenishmentItem, itemID string) string {
 	for _, item := range needs {
 		if item.ItemID == itemID {
@@ -182,35 +112,4 @@ func supplyPlanSnapshot(supplySvc *supply.Service, pantry pantryLister, list *sh
 		}
 		return plannedLines(lines, items), shelfMembers(items, groupOf), nil
 	}
-}
-
-type instanceCountBatch interface {
-	CountActiveInstances(ctx context.Context, scope tenant.Scope) (map[string]int, error)
-}
-
-func batchInstanceCounts(ctx context.Context, scope tenant.Scope, pantry pantryLister, items []inventory.Item) (map[string]int, error) {
-	if batch, ok := pantry.(instanceCountBatch); ok {
-		all, err := batch.CountActiveInstances(ctx, scope)
-		if err != nil {
-			return nil, err
-		}
-		counts := make(map[string]int, len(items))
-		for _, item := range items {
-			counts[item.ID] = all[item.ID]
-		}
-		return counts, nil
-	}
-	return loadInstanceCounts(ctx, scope, pantry.ListItemInstances, items)
-}
-
-func loadInstanceCounts(ctx context.Context, scope tenant.Scope, list func(context.Context, tenant.Scope, string) ([]inventory.ItemInstance, error), items []inventory.Item) (map[string]int, error) {
-	counts := make(map[string]int, len(items))
-	for _, item := range items {
-		instances, err := list(ctx, scope, item.ID)
-		if err != nil {
-			return nil, err
-		}
-		counts[item.ID] = len(instances)
-	}
-	return counts, nil
 }

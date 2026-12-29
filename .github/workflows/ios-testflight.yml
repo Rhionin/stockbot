@@ -1,0 +1,128 @@
+# Builds a signed iOS app and uploads it to TestFlight (ADR-007). Run by hand.
+# Until CJ has added the App Store Connect API key to the repository's
+# Actions secrets, it stops after one step and says what is missing.
+#
+# Secrets: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8_B64 (the .p8 file, base64).
+# Variable: APPLE_TEAM_ID (not secret). Signing is automatic: Xcode creates
+# and renews the certificate and profile through the API key, so no
+# certificate is stored here.
+name: iOS TestFlight
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-testflight
+  cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: android-shell
+
+jobs:
+  testflight:
+    name: Build and upload to TestFlight
+    # Same runner and Xcode as ios-simulator.yml; see the notes there.
+    runs-on: macos-26-intel
+    timeout-minutes: 60
+    env:
+      XCODE: '26.6'
+    steps:
+      - name: Check the App Store Connect setup
+        id: setup
+        working-directory: .
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8_B64: ${{ secrets.ASC_KEY_P8_B64 }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+        run: |
+          missing=""
+          for name in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8_B64 APPLE_TEAM_ID; do
+            if [ -z "${!name}" ]; then missing="${missing} ${name}"; fi
+          done
+          if [ -n "${missing}" ]; then
+            echo "TestFlight upload skipped: not set up yet. Missing:${missing}. See docs/design/adr-007-ios-webview-host.md." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+        shell: bash
+      - if: steps.setup.outputs.ready == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: steps.setup.outputs.ready == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: frontend/.nvmrc
+      - name: Install JavaScript dependencies
+        if: steps.setup.outputs.ready == 'true'
+        run: npm ci
+      - name: Use Xcode ${{ env.XCODE }}
+        if: steps.setup.outputs.ready == 'true'
+        run: |
+          sudo xcode-select -s "/Applications/Xcode_${XCODE}.app"
+          xcodebuild -version
+      - name: Generate the iOS project
+        if: steps.setup.outputs.ready == 'true'
+        env:
+          # TestFlight needs a new build number for every upload.
+          STOCKBOT_IOS_BUILD_NUMBER: ${{ github.run_number }}
+        run: npx expo prebuild --platform ios
+      - name: Write the API key
+        if: steps.setup.outputs.ready == 'true'
+        env:
+          ASC_KEY_P8_B64: ${{ secrets.ASC_KEY_P8_B64 }}
+        run: |
+          umask 077
+          printf '%s' "${ASC_KEY_P8_B64}" | base64 -d > "${RUNNER_TEMP}/asc-key.p8"
+      - name: Archive, sign and upload
+        if: steps.setup.outputs.ready == 'true'
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+        run: |
+          auth=(
+            -allowProvisioningUpdates
+            -authenticationKeyPath "${RUNNER_TEMP}/asc-key.p8"
+            -authenticationKeyID "${ASC_KEY_ID}"
+            -authenticationKeyIssuerID "${ASC_ISSUER_ID}"
+          )
+          xcodebuild archive \
+            -workspace ios/Stockbot.xcworkspace \
+            -scheme Stockbot \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/Stockbot.xcarchive \
+            DEVELOPMENT_TEAM="${APPLE_TEAM_ID}" \
+            CODE_SIGN_STYLE=Automatic \
+            "${auth[@]}" > archive.log 2>&1 || {
+              grep -n -E 'error:|fatal|\*\* ARCHIVE FAILED' archive.log | head -n 60
+              tail -n 60 archive.log
+              exit 1
+            }
+          cat > build/ExportOptions.plist <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>${APPLE_TEAM_ID}</string>
+            <key>signingStyle</key><string>automatic</string>
+          </dict>
+          </plist>
+          EOF
+          xcodebuild -exportArchive \
+            -archivePath build/Stockbot.xcarchive \
+            -exportOptionsPlist build/ExportOptions.plist \
+            -exportPath build/export \
+            "${auth[@]}"
+          echo "Uploaded build ${GITHUB_RUN_NUMBER} to App Store Connect. It shows in TestFlight once Apple finishes processing." | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
+      - name: Remove the API key
+        if: always() && steps.setup.outputs.ready == 'true'
+        run: rm -f "${RUNNER_TEMP}/asc-key.p8"

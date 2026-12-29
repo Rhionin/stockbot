@@ -78,7 +78,9 @@ if os.environ.get("APT_CONFIG"):
     with open(os.environ["APT_SEEN"], "a") as stream:
         stream.write(Path(os.environ["APT_CONFIG"]).read_text())
 if os.environ.get("BLOCK_SETUP"):
+    # sleep-ok: simulates a setup that hangs until the wrapper's timeout kills it
     time.sleep(60)
+# sleep-ok: simulates a setup that takes SETUP_SECONDS
 time.sleep(float(os.environ.get("SETUP_SECONDS", "0")))
 state = Path(os.environ["STATE"])
 count = int(state.read_text()) + 1 if state.exists() else 1
@@ -333,6 +335,7 @@ signal.signal(signal.SIGTERM, signal.SIG_IGN)
 with open(Path(os.path.abspath(sys.argv[0])).parents[2] / "blocker", "w") as stream:
     stream.write(f"{os.getpid()} {os.getuid()}")
 print("downloading slowly", flush=True)
+# sleep-ok: simulates a download that never finishes
 time.sleep(60)
 """
 

@@ -1,0 +1,72 @@
+# Proves design F for Open Food Facts contributions (docs/design/off-contribution-signin.md):
+# a browser page on another origin signs in with a person's own Open Food Facts
+# account and writes a product edit and a photo straight to Open Food Facts.
+# Staging only (world.openfoodfacts.net), with a throwaway staging account that the
+# owner saved as OFF_STAGING_USER / OFF_STAGING_PASS. Manual runs only, so the
+# secrets never reach pull-request or fork runs. GitHub masks both values in logs,
+# and the probe never prints the request body.
+name: Open Food Facts sign-in probe
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: off-signin-probe
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    name: Probe staging writes from a browser page
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: ghcr.io/rhionin/stockbot-e2e@sha256:e6788f050117d17e7a3da4bba085130ec55b08e122e8b4f7b3c2e8f19c987cf0
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+      options: --ipc=host --init
+    defaults:
+      run:
+        shell: bash
+        working-directory: frontend
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check the staging account is configured
+        env:
+          OFF_USER: ${{ secrets.OFF_STAGING_USER }}
+          OFF_PASS: ${{ secrets.OFF_STAGING_PASS }}
+        run: |
+          if [ -z "$OFF_USER" ] || [ -z "$OFF_PASS" ]; then
+            echo "::error::Save OFF_STAGING_USER and OFF_STAGING_PASS as repository secrets first."
+            exit 1
+          fi
+
+      - name: Run the probe
+        env:
+          OFF_USER: ${{ secrets.OFF_STAGING_USER }}
+          OFF_PASS: ${{ secrets.OFF_STAGING_PASS }}
+        run: timeout 300 node ../scripts/spikes/off-cors-probe.mjs | tee ../off-probe.jsonl
+
+      - name: Upload the results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: off-signin-probe
+          path: off-probe.jsonl
+          if-no-files-found: warn
+          retention-days: 14

@@ -136,6 +136,21 @@ describe('InventoryPage', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/inventory', expect.any(Object));
   });
 
+  it('explains an empty search and clears it from the message', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse([
+      inventoryItem('bread', 'Sourdough', 'Bakery', false),
+    ]))));
+    render(<MemoryRouter><InventoryPage /></MemoryRouter>);
+    await screen.findByText('Sourdough');
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search products or groups' }), { target: { value: 'zzz' } });
+    expect(screen.getByText('No products or groups match.')).toBeInTheDocument();
+    expect(screen.getByText('Search looks at names, categories, and barcodes.')).toBeInTheDocument();
+    const clears = screen.getAllByRole('button', { name: 'Clear search' });
+    expect(clears).toHaveLength(2);
+    fireEvent.click(clears[clears.length - 1]!);
+    expect(screen.getByText('Sourdough')).toBeInTheDocument();
+  });
+
   it('restores the full list with one click on Clear search', async () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse([
       inventoryItem('bread', 'Sourdough', 'Bakery', false),
@@ -360,33 +375,23 @@ describe('InventoryPage', () => {
     expect(within(dialog).getByText('There is nothing on hand.')).toBeInTheDocument();
   });
 
-  it('shows the opening banner only while the first scan is unfinished', async () => {
-    let opening = true;
+  it('leaves the opening-inventory banner to the Scan Queue', async () => {
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
-      const method = init?.method ?? 'GET';
       if (url === '/api/settings/supply') {
-        return Promise.resolve(jsonResponse({ months: 3, opening, wipePhrase: 'WIPE INVENTORY' }));
-      }
-      if (url === '/api/onboarding/complete' && method === 'POST') {
-        opening = false;
-        return Promise.resolve(jsonResponse({ startedAt: '2026-04-01T00:00:00Z' }));
+        return Promise.resolve(jsonResponse({ months: 3, opening: true, wipePhrase: 'WIPE INVENTORY' }));
       }
       if (url === '/api/inventory') {
         return Promise.resolve(jsonResponse([inventoryItem('bread', 'Sourdough', 'Bakery', false)]));
       }
-      throw new Error(`Unexpected request: ${method} ${url}`);
+      throw new Error(`Unexpected request: ${init?.method ?? 'GET'} ${url}`);
     });
     vi.stubGlobal('fetch', fetchMock);
 
     render(<MemoryRouter><InventoryPage /></MemoryRouter>);
     await screen.findByText('Sourdough');
-    expect(screen.getByRole('alert', { name: 'Opening inventory' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Wipe inventory' })).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'This scan is complete' }));
-    await waitFor(() => expect(screen.queryByRole('alert', { name: 'Opening inventory' })).not.toBeInTheDocument());
-    expect(fetchMock).toHaveBeenCalledWith('/api/onboarding/complete', expect.objectContaining({ method: 'POST' }));
+    expect(screen.queryByText('Opening inventory')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'This scan is complete' })).not.toBeInTheDocument();
   });
 
   it('shows the product barcode only in the open pane', async () => {

@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"database/sql"
 	"time"
 
 	"github.com/Rhionin/stockbot/internal/changes"
@@ -31,18 +32,51 @@ func (s *Service) IngestScans(ctx context.Context, p Principal, items []ScanInpu
 	if len(items) == 0 || len(items) > 50 {
 		return nil, validation()
 	}
-	if retry, blocked := s.limits.Blocked(s.clock(), "scan:"+p.DeviceID, scanLimit, scanWindow); blocked {
-		return nil, rateLimited(retry)
-	}
-	if _, blocked := s.limits.Hit(s.clock(), "scan:"+p.DeviceID, scanLimit, scanWindow); blocked {
-		return nil, rateLimited(time.Second)
-	}
-	for i := 1; i < len(items); i++ {
-		if _, blocked := s.limits.Hit(s.clock(), "scan:"+p.DeviceID, scanLimit, scanWindow); blocked {
-			return nil, rateLimited(time.Second)
-		}
+	if err := s.hitScanLimit(p, len(items)); err != nil {
+		return nil, err
 	}
 	now := s.clock()
+	prepared, order, groups := s.prepareBatch(ctx, p, items, now)
+
+	if s.deviceScanProcessor != nil {
+		return s.ingestScansWithProcessor(ctx, p, items, prepared, order, groups, dropped)
+	}
+
+	touch := s.presence.note(p.DeviceID, p.HouseholdID, now)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, AsError(err)
+	}
+	defer tx.Rollback()
+	out, created, freshDrop, err := s.writeScanBatch(ctx, tx, p, prepared, order, groups, dropped, touch, now)
+	if err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, AsError(err)
+	}
+	s.afterScanBatch(ctx, p, touch, created, freshDrop)
+	return out, nil
+}
+
+// hitScanLimit counts n scans against the device's rate limit and refuses the batch when it is over.
+func (s *Service) hitScanLimit(p Principal, n int) error {
+	if retry, blocked := s.limits.Blocked(s.clock(), "scan:"+p.DeviceID, scanLimit, scanWindow); blocked {
+		return rateLimited(retry)
+	}
+	if _, blocked := s.limits.Hit(s.clock(), "scan:"+p.DeviceID, scanLimit, scanWindow); blocked {
+		return rateLimited(time.Second)
+	}
+	for i := 1; i < n; i++ {
+		if _, blocked := s.limits.Hit(s.clock(), "scan:"+p.DeviceID, scanLimit, scanWindow); blocked {
+			return rateLimited(time.Second)
+		}
+	}
+	return nil
+}
+
+// prepareBatch validates each item, looks up its product, and returns the accepted items in scan order with their burst group numbers.
+func (s *Service) prepareBatch(ctx context.Context, p Principal, items []ScanInput, now time.Time) ([]preparedScan, []int, map[int]int) {
 	prepared := make([]preparedScan, len(items))
 	for i, item := range items {
 		prepared[i] = prepareScan(item, now)
@@ -81,22 +115,16 @@ func (s *Service) IngestScans(ctx context.Context, p Principal, items []ScanInpu
 		groups[idx] = group
 		prev = prepared[idx].at
 	}
+	return prepared, order, groups
+}
 
-	if s.deviceScanProcessor != nil {
-		return s.ingestScansWithProcessor(ctx, p, items, prepared, order, groups, dropped)
-	}
-
-	touch := s.presence.note(p.DeviceID, p.HouseholdID, now)
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return nil, AsError(err)
-	}
-	defer tx.Rollback()
+// writeScanBatch writes the batch inside tx; the caller owns the commit.
+func (s *Service) writeScanBatch(ctx context.Context, tx *sql.Tx, p Principal, prepared []preparedScan, order []int, groups map[int]int, dropped int, touch contact, now time.Time) ([]ScanResult, []createdScan, bool, error) {
 	if touch.write {
 		if _, err := tx.ExecContext(ctx, `
 			UPDATE devices SET last_seen_at = ? WHERE id = ? AND household_id = ?`,
 			stamp(now), p.DeviceID, p.HouseholdID); err != nil {
-			return nil, AsError(err)
+			return nil, nil, false, AsError(err)
 		}
 	}
 	if dropped > 0 {
@@ -104,15 +132,15 @@ func (s *Service) IngestScans(ctx context.Context, p Principal, items []ScanInpu
 			UPDATE devices SET dropped_total = dropped_total + ?
 			WHERE id = ? AND household_id = ?`,
 			dropped, p.DeviceID, p.HouseholdID); err != nil {
-			return nil, AsError(err)
+			return nil, nil, false, AsError(err)
 		}
 	}
-	out := make([]ScanResult, len(items))
+	out := make([]ScanResult, len(prepared))
 	var created []createdScan
 	for _, idx := range order {
 		result, row, err := s.insertScan(ctx, tx, p, prepared[idx], groups[idx])
 		if err != nil {
-			return nil, err
+			return nil, nil, false, err
 		}
 		out[idx] = result
 		if row.ScanID != "" {
@@ -126,14 +154,22 @@ func (s *Service) IngestScans(ctx context.Context, p Principal, items []ScanInpu
 	}
 	freshDrop := false
 	if dropped > 0 {
+		var err error
 		freshDrop, err = s.insertAlert(ctx, tx, p.HouseholdID, alertScansDropped, true)
 		if err != nil {
-			return nil, err
+			return nil, nil, false, err
 		}
 	}
+	if err := bumpScanScopes(ctx, tx, p.HouseholdID, created, touch.cameOnline); err != nil {
+		return nil, nil, false, err
+	}
+	return out, created, freshDrop, nil
+}
+
+func bumpScanScopes(ctx context.Context, tx *sql.Tx, householdID string, created []createdScan, cameOnline bool) error {
 	if len(created) > 0 {
-		if err := changes.Bump(ctx, tx, p.HouseholdID, changes.ScopeScans); err != nil {
-			return nil, AsError(err)
+		if err := changes.Bump(ctx, tx, householdID, changes.ScopeScans); err != nil {
+			return AsError(err)
 		}
 	}
 	stockBump := false
@@ -144,18 +180,20 @@ func (s *Service) IngestScans(ctx context.Context, p Principal, items []ScanInpu
 		}
 	}
 	if stockBump {
-		if err := changes.Bump(ctx, tx, p.HouseholdID, changes.ScopeStock); err != nil {
-			return nil, AsError(err)
+		if err := changes.Bump(ctx, tx, householdID, changes.ScopeStock); err != nil {
+			return AsError(err)
 		}
 	}
-	if touch.cameOnline {
-		if err := changes.Bump(ctx, tx, p.HouseholdID, changes.ScopeDevices); err != nil {
-			return nil, AsError(err)
+	if cameOnline {
+		if err := changes.Bump(ctx, tx, householdID, changes.ScopeDevices); err != nil {
+			return AsError(err)
 		}
 	}
-	if err := tx.Commit(); err != nil {
-		return nil, AsError(err)
-	}
+	return nil
+}
+
+// afterScanBatch publishes hints and starts lookups once the batch is committed.
+func (s *Service) afterScanBatch(ctx context.Context, p Principal, touch contact, created []createdScan, freshDrop bool) {
 	if touch.cameOnline && s.hints != nil {
 		s.hints.PublishHint(p.HouseholdID, "devices")
 	}
@@ -172,7 +210,6 @@ func (s *Service) IngestScans(ctx context.Context, p Principal, items []ScanInpu
 	if freshDrop {
 		s.announce(ctx, p.HouseholdID, alertScansDropped)
 	}
-	return out, nil
 }
 
 type createdScan struct {

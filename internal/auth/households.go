@@ -8,24 +8,30 @@ import (
 
 // HouseholdDetail is one household the caller belongs to.
 type HouseholdDetail struct {
+	Household `json:",inline"`
+	// Message is set only on the answer to a delete.
+	Message string `json:"message,omitempty"`
+}
+
+// Household is one household as the household routes answer it.
+type Household struct {
 	ID        string  `json:"id"`
 	Name      string  `json:"name"`
-	Role      string  `json:"role"`
+	Role      string  `json:"role" tstype:"HouseholdRole"`
 	DeletedAt *string `json:"deletedAt"`
 	PurgeAt   *string `json:"purgeAt"`
-	Message   string  `json:"message,omitempty"`
 }
 
 // HouseholdSettings is the state a member can read.
 type HouseholdSettings struct {
-	RestockMode string `json:"restockMode"`
+	RestockMode string `json:"restockMode" tstype:"RestockMode"`
 }
 
 // Member is one person in a household.
 type Member struct {
 	UserID string `json:"userId"`
 	Email  string `json:"email"`
-	Role   string `json:"role"`
+	Role   string `json:"role" tstype:"HouseholdRole"`
 }
 
 func (s *Service) ListHouseholds(ctx context.Context, userID string) ([]SessionHousehold, error) {
@@ -55,9 +61,9 @@ func (s *Service) GetHousehold(ctx context.Context, userID, householdID string) 
 		SELECT name, COALESCE(purge_after, '') FROM households WHERE id = ?`, householdID).Scan(&name, &purge); err != nil {
 		return HouseholdDetail{}, AsError(err)
 	}
-	return HouseholdDetail{
+	return HouseholdDetail{Household: Household{
 		ID: householdID, Name: name, Role: role, DeletedAt: strPtr(deleted), PurgeAt: strPtr(purge),
-	}, nil
+	}}, nil
 }
 
 func (s *Service) RenameHousehold(ctx context.Context, userID, householdID, name string) (HouseholdDetail, error) {
@@ -164,11 +170,22 @@ func (s *Service) ChangeRole(ctx context.Context, actor, householdID, target, ro
 	if actorRole != "owner" {
 		return Member{}, fail(CodeForbiddenRole, SentenceForbidden)
 	}
+	s.race("change-role-checked")
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return Member{}, AsError(err)
 	}
 	defer tx.Rollback()
+	actorRole, deleted, ok, err = s.membershipRole(ctx, tx, actor, householdID)
+	if err != nil || !ok || deleted != "" {
+		if err != nil {
+			return Member{}, err
+		}
+		return Member{}, notFound()
+	}
+	if actorRole != "owner" {
+		return Member{}, fail(CodeForbiddenRole, SentenceForbidden)
+	}
 	var current string
 	err = tx.QueryRowContext(ctx, `
 		SELECT role FROM memberships WHERE household_id = ? AND user_id = ?`, householdID, target).Scan(&current)
@@ -213,11 +230,22 @@ func (s *Service) RemoveMember(ctx context.Context, actor, householdID, target s
 	if actor != target && actorRole != "owner" {
 		return fail(CodeForbiddenRole, SentenceForbidden)
 	}
+	s.race("remove-member-checked")
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return AsError(err)
 	}
 	defer tx.Rollback()
+	actorRole, deleted, ok, err = s.membershipRole(ctx, tx, actor, householdID)
+	if err != nil || !ok || deleted != "" {
+		if err != nil {
+			return err
+		}
+		return notFound()
+	}
+	if actor != target && actorRole != "owner" {
+		return fail(CodeForbiddenRole, SentenceForbidden)
+	}
 	var role string
 	err = tx.QueryRowContext(ctx, `
 		SELECT role FROM memberships WHERE household_id = ? AND user_id = ?`, householdID, target).Scan(&role)

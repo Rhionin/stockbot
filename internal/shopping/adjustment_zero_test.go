@@ -96,12 +96,12 @@ func TestZeroAdjustmentWriteWithoutPrincipalRecordsNoActor(t *testing.T) {
 func TestZeroAdjustmentRaisedToFiveRefreshesActor(t *testing.T) {
 	store, db, scope := newTestShoppingStore(t)
 	seedAutoLine(t, db, scope, "line-35", "item-35")
+	store.SetClock(SteppingClock())
 	ctx := auth.WithPrincipal(context.Background(), auth.Principal{Kind: "account", UserID: "user-z0"})
 	if err := store.SetAdjustment(ctx, scope, "line-35", "kroger", 0); err != nil {
 		t.Fatal(err)
 	}
 	ctx = auth.WithPrincipal(context.Background(), auth.Principal{Kind: "account", UserID: "user-z5"})
-	time.Sleep(2 * time.Millisecond)
 	if err := store.SetAdjustment(ctx, scope, "line-35", "kroger", 5); err != nil {
 		t.Fatal(err)
 	}

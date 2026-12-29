@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { trackEventSource } from '../../telemetry/client';
 import { Alert, Badge, Button, Checkbox, Group, Loader, showToast, Stack, Tabs, Text, Title } from '@stockbot/ui/primitives';
 import { readLastKnownPref, writeLastKnownPref } from '../../api/lastKnown';
-import { createScanEntry, getInventoryList, getScannerConfig, listScanEntries, setScannerMode, stage1AuthActive } from '../../api/client';
+import { createScanEntry, getInventoryList, getScannerConfig, getSupplySettings, listDevices, listScanEntries, setScannerMode, stage1AuthActive } from '../../api/client';
+import { FirstRunChecklist } from './FirstRunChecklist';
+import { OpeningBanner } from '../inventory/OpeningBanner';
 import { usePaneSequence } from '../inventory/paneContext';
 import { eventText } from '../../api/eventPayload';
 import { clearOfflineNotice } from './offlineNotice';
@@ -13,6 +15,7 @@ import { HOUSEHOLD_SWITCH_EVENT } from '../household/liveHints';
 import { ServerNoticeBanner } from '../shell/ServerNoticeBanner';
 import { BarcodeInputField } from '../scanner/BarcodeInputField';
 import { focusBarcodeScanner } from '../scanner/focusBarcodeScanner';
+import { useHouseholdSession } from '../auth/householdSession';
 import { CameraScanner } from '../scanner/CameraScanner';
 import { BatchReviewPanel } from './BatchReviewPanel';
 import { ProcessingScanCard } from './ProcessingScanCard';
@@ -64,6 +67,8 @@ const reconcilePins = (
 
 const queueColumn = { display: 'flex', flexDirection: 'column', gap: 8 } as const;
 
+const PairingDialog = lazy(() => import('../household/PairingDialog').then((m) => ({ default: m.PairingDialog })));
+
 export type QueueView = 'stock_in' | 'stock_out';
 
 const MODE_PREF = 'scan-mode';
@@ -98,6 +103,11 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
   const [batchTakenOut, setBatchTakenOut] = useState(0);
   const [scanError, setScanError] = useState('');
   const [cameraOpen, setCameraOpen] = useState(false);
+  const [cameraRequest, setCameraRequest] = useState(() => (new URLSearchParams(window.location.search).get('camera') === '1' ? 1 : 0));
+  const [pairingOpen, setPairingOpen] = useState(false);
+  const [everPaired, setEverPaired] = useState(true);
+  const { auth } = useHouseholdSession();
+  const householdName = auth?.households.find((row) => row.id === auth.activeHouseholdId)?.name ?? 'this household';
   const [capturedBarcode, setCapturedBarcode] = useState('');
   const [sessionExpansion, setSessionExpansion] = useState<Record<string, boolean>>({});
   const captureHighlightTimer = useRef(0);
@@ -116,6 +126,8 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
   // A newer list wins. A live update that arrives while a list is in flight
   // is folded into that list, so the other rows are not thrown away.
   const inventoryEpoch = useRef(0);
+  const scanEpoch = useRef(0);
+  const scanLive = useRef<ScanListEntry[]>([]);
   const inventoryLive = useRef<InventoryItem[]>([]);
   const [cuedNothing, setCuedNothing] = useState<ReadonlySet<string>>(() => new Set());
   const [findItemOpen, setFindItemOpen] = useState(false);
@@ -187,17 +199,26 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
   // A batch outcome reloads the queue because cards just left. That refresh
   // must keep the line it recorded. Every other reload is a queue change.
   const loadQueue = useCallback(async (keepPartialLine = false) => {
+    const scanRequest = scanEpoch.current + 1;
+    scanEpoch.current = scanRequest;
+    scanLive.current = [];
     try {
       const [pending, flagged, qr] = await Promise.all([
         listScanEntries(userId, 'pending'),
         listScanEntries(userId, 'flagged'),
         listScanEntries(userId, 'qr'),
       ]);
-      setEntries(sortScansNewestFirst([...pending, ...flagged, ...qr]));
-      setSelectedIds((current) => current.filter((id) => pending.some((entry) => entry.id === id)));
+      if (scanEpoch.current !== scanRequest) return;
+      const merged = scanLive.current.reduce(
+        (list, event) => mergeScanEvent(list, event),
+        [...pending, ...flagged, ...qr],
+      );
+      const mergedPending = merged.filter((entry) => entry.status === 'pending');
+      setEntries(sortScansNewestFirst(merged));
+      setSelectedIds((current) => current.filter((id) => mergedPending.some((entry) => entry.id === id)));
       setFailureById((current) => {
         if (current.size === 0) return current;
-        const pendingIds = new Set(pending.map((entry) => entry.id));
+        const pendingIds = new Set(mergedPending.map((entry) => entry.id));
         let changed = false;
         const next = new Map<string, BatchFailureNotice>();
         for (const [id, notice] of current) {
@@ -231,7 +252,9 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
           // Keep the last list. An empty stand-in would mark every stock-out as nothing on hand.
         });
     } catch (requestError) {
-      setError(inlineFailure(requestError, 'Unable to load scan queue.') ?? '');
+      if (scanEpoch.current === scanRequest) {
+        setError(inlineFailure(requestError, 'Unable to load scan queue.') ?? '');
+      }
     } finally {
       setLoading(false);
     }
@@ -334,6 +357,7 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
         releasePinsRef.current(new Set([scanEntry.productId]));
       }
       setPartialLine(null);
+      scanLive.current = [...scanLive.current, scanEntry];
       setEntries((current) => {
         const next = sortScansNewestFirst(mergeScanEvent(current, scanEntry));
         setSelectedIds((selected) => pruneSelection(selected, next));
@@ -376,6 +400,10 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
       if (document.visibilityState === 'hidden') return;
       void loadQueue(true);
     });
+    eventSource.onopen = () => {
+      if (poll !== 0) window.clearInterval(poll);
+      poll = 0;
+    };
     eventSource.onerror = () => {
       if (!stage1AuthActive() || poll !== 0 || document.visibilityState === 'hidden') return;
       poll = window.setInterval(() => {
@@ -385,6 +413,12 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
     };
     };
     const onSwitch = () => {
+      setSelectedIds([]);
+      setFailureById(new Map());
+      setPinnedNone(new Map());
+      setProcessing([]);
+      setPartialLine(null);
+      setScanError('');
       void loadQueue(true);
       if (stage1AuthActive()) connect();
     };
@@ -647,13 +681,33 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
     );
   };
 
+  const refreshPairedScanners = useCallback(() => {
+    listDevices()
+      .then((devices) => setEverPaired(devices.some((row) => row.kind === 'esp32_scanner' && row.revokedAt == null)))
+      .catch(() => setEverPaired(true));
+  }, []);
+  useEffect(() => {
+    if (scannerConnected === false) refreshPairedScanners();
+  }, [scannerConnected, refreshPairedScanners]);
+
   // Later refreshes keep the rows on screen. A loader is only for the first
   // paint, when there is nothing to shift under the user's finger.
   const showInitialLoader = loading && entries.length === 0;
   const offline = useSyncExternalStore(subscribeOfflineBanner, offlineBannerActive, () => false);
+  const showRecovery = scannerConnected === false && !offline;
+
+  const [opening, setOpening] = useState(false);
+  useEffect(() => {
+    let live = true;
+    getSupplySettings()
+      .then((settings) => { if (live) setOpening(settings.opening); })
+      .catch(() => undefined);
+    return () => { live = false; };
+  }, []);
 
   return (
     <Stack gap={6} webHook="scan-page">
+      {opening && <OpeningBanner onComplete={() => setOpening(false)} />}
       <div className="scan-page-tools scan-toolbar" data-testid="scan-page-tools">
         <BarcodeInputField onScan={(barcode) => void captureBarcode(barcode)} />
         <div className="scan-toolbar-primary">
@@ -672,6 +726,8 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
           <CameraScanner
             onScan={noteCameraCapture}
             onOpenChange={setCameraOpen}
+            openRequest={cameraRequest}
+            hideLauncher={showRecovery}
           />
           <Button
             size="xs"
@@ -695,14 +751,31 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
             Scanner connected
           </Text>
         )}
-        {scannerConnected === false && !cameraOpen && !offline && (
-          <Text
-            size="xs"
-            webHook="scan-status scan-status--off"
-          >
-            <span>Scanner disconnected</span>
-            {'. You can scan with this device\'s camera instead.'}
-          </Text>
+        {showRecovery && (
+          <Group gap="xs" wrap="wrap" align="center" webHook={`scan-status ${everPaired ? 'scan-status--off' : 'scan-status--idle'}`}>
+            <Text size="xs">{everPaired ? 'Scanner disconnected.' : 'No scanner connected.'}</Text>
+            {!cameraOpen && (
+              <Button size="compact-xs" variant="light" onPress={() => setCameraRequest((n) => n + 1)}>
+                Scan with camera
+              </Button>
+            )}
+            <Button size="compact-xs" variant="default" onPress={() => setPairingOpen(true)}>
+              Connect a scanner
+            </Button>
+          </Group>
+        )}
+        {pairingOpen && (
+          <Suspense fallback={null}>
+            <PairingDialog
+              opened={pairingOpen}
+              householdName={householdName}
+              pairingContext="scanner"
+              onClose={() => {
+                setPairingOpen(false);
+                refreshPairedScanners();
+              }}
+            />
+          </Suspense>
         )}
         <Tabs
           value={modeKnown ? scannerMode : ''}
@@ -762,6 +835,11 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
           shell
           text={batchFailureBannerText(blockingFailures, confirmedCount) ?? ''}
           partial={partialLine ?? ''}
+        />
+        <FirstRunChecklist
+          householdId={auth?.activeHouseholdId ?? ''}
+          userId={userId}
+          pendingScans={entries.length}
         />
         {!offline && blockingFailures.length === 0 && skippedBanner !== null && (
           <Text
@@ -848,7 +926,6 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
                   onStorageFailure={(code, message) => noteStorageFailure(entry.id, code, message)}
                   onStocked={(productId) => releasePins(new Set([productId]))}
                   onChanged={() => void loadQueue()}
-                  userId={userId}
                 />
                 );
               })}

@@ -46,10 +46,57 @@ export const noRestrictedSyntaxRule = ['error', ...listKeyRule.slice(1), dangero
 // no-misused-promises catch dropped async work.
 /** react-hooks rules enforced as error in every tree that spreads typedLint. */
 export const reactHooksErrorRules = {
+  'react-hooks/rules-of-hooks': 'error',
   'react-hooks/exhaustive-deps': 'error',
+  'react-hooks/static-components': 'error',
+  'react-hooks/use-memo': 'error',
+  'react-hooks/preserve-manual-memoization': 'error',
   'react-hooks/incompatible-library': 'error',
+  'react-hooks/immutability': 'error',
+  'react-hooks/globals': 'error',
+  'react-hooks/refs': 'error',
+  'react-hooks/set-state-in-effect': 'error',
+  'react-hooks/error-boundaries': 'error',
+  'react-hooks/purity': 'error',
+  'react-hooks/set-state-in-render': 'error',
   'react-hooks/unsupported-syntax': 'error',
+  'react-hooks/config': 'error',
+  'react-hooks/gating': 'error',
+  'react-hooks/void-use-memo': 'error',
+  'react-hooks/no-deriving-state-in-effects': 'error',
+  'react-hooks/component-hook-factories': 'error',
+  'react-hooks/capitalized-calls': 'error',
+  'react-hooks/memoized-effect-dependencies': 'error',
+  'react-hooks/exhaustive-effect-dependencies': 'error',
+  'react-hooks/rule-suppression': 'error',
+  'react-hooks/fbt': 'error',
 };
+
+const fixedWaitMessage = 'Do not wait on a timer: hold the request with holdRoute, use expect.poll or waitFor, or fake timers with vi.advanceTimersByTimeAsync.';
+
+/** Fixed timer waits are banned in every test file, specs and Vitest alike. */
+export const testRestrictedSyntax = [
+  {
+    selector: 'CallExpression[callee.name="setTimeout"]',
+    message: fixedWaitMessage,
+  },
+  {
+    selector: 'CallExpression[callee.object.name=/^(window|globalThis)$/][callee.property.name="setTimeout"]',
+    message: fixedWaitMessage,
+  },
+];
+
+/** Selectors only the Playwright specs are held to. */
+export const e2eRestrictedSyntax = [
+  {
+    selector: 'CallExpression[callee.property.name="locator"][arguments.0.type="Literal"][arguments.0.value=/^[.#][A-Za-z_-]/]',
+    message: 'Do not locate by CSS class or id: use getByRole, getByLabel or a data-ui locator.',
+  },
+  {
+    selector: 'CallExpression[callee.property.name="waitForTimeout"]',
+    message: 'Do not sleep: wait for a visible state with expect(locator) or expect.poll.',
+  },
+];
 
 export const typedLint = defineConfig([
   {
@@ -89,6 +136,34 @@ export const typedLint = defineConfig([
       '@typescript-eslint/require-await': 'off',
       ...reactHooksErrorRules,
       'no-restricted-syntax': noRestrictedSyntaxRule,
+    },
+  },
+  {
+    // Size and branching caps for application code. Offenders that existed when
+    // the caps landed are recorded in eslint-suppressions.json; that file only
+    // shrinks (npm run lint:prune). Split the function rather than suppress it.
+    files: ['**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}', '**/e2e/**'],
+    rules: {
+      'max-lines-per-function': ['error', { max: 150, skipBlankLines: true, skipComments: true }],
+      complexity: ['error', 20],
+    },
+  },
+  {
+    // Specs find things the way a user does. A CSS class or id breaks on a
+    // restyle without telling anyone, and a fixed sleep is either too slow or
+    // flaky. The list-key and innerHTML bans are restated because a later
+    // no-restricted-syntax entry replaces the earlier one.
+    files: ['**/e2e/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-syntax': ['error', ...noRestrictedSyntaxRule.slice(1), ...testRestrictedSyntax, ...e2eRestrictedSyntax],
+    },
+  },
+  {
+    files: ['**/*.test.{ts,tsx}'],
+    ignores: ['**/e2e/**'],
+    rules: {
+      'no-restricted-syntax': ['error', ...noRestrictedSyntaxRule.slice(1), ...testRestrictedSyntax],
     },
   },
   {

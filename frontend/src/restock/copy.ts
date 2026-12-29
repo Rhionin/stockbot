@@ -13,6 +13,8 @@ export const restockCopy = {
   sectionBody: "The most specific target wins. Anything that doesn't set one uses the household default.",
   applies: (applies: number, total: number) => `Applies to ${applies} of ${total} items. 0 means don't restock anything by default.`,
   notRestocked: (count: number) => `${count} ${count === 1 ? "item isn't" : "items aren't"} restocked.`,
+  categoryApplies: "A category's restock target applies to every item in it, unless the item or its group sets its own.",
+  setTheirOwn: (count: number) => `${count} set their own target`,
   review: 'Review',
   suggestions: (count: number) => `${count} ${count === 1 ? 'suggestion' : 'suggestions'} from Open Food Facts tags and product names`,
   nothingChanges: 'Nothing changes until you add it.',

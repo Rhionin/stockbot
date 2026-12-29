@@ -12,7 +12,6 @@ const authNotConfigured = JSON.parse(
 ) as { code: string };
 import type { ItemInstanceWithStatus, ScanEntry } from '@stockbot/shared/types';
 import { formatExpiryDate } from './queueUtils';
-import { openLinkOptions } from './openLinkOptions';
 
 const entry: ScanEntry = {
   id: 'scan-1',
@@ -467,7 +466,7 @@ describe('ScanEntryCard direct numeric input', () => {
       />,
     );
 
-    const input = screen.getByLabelText('Unit count') as HTMLInputElement;
+    const input = screen.getByLabelText<HTMLInputElement>('Unit count');
     expect(input).toHaveValue('3');
     fireEvent.change(input, { target: { value: '5' } });
     fireEvent.blur(input);
@@ -491,7 +490,7 @@ describe('ScanEntryCard direct numeric input', () => {
       />,
     );
 
-    const input = screen.getByLabelText('Unit count') as HTMLInputElement;
+    const input = screen.getByLabelText<HTMLInputElement>('Unit count');
     expect(input).toHaveValue('3');
     
     fireEvent.change(input, { target: { value: '0' } });
@@ -516,7 +515,7 @@ describe('ScanEntryCard direct numeric input', () => {
       />,
     );
 
-    const input = screen.getByLabelText('Unit count') as HTMLInputElement;
+    const input = screen.getByLabelText<HTMLInputElement>('Unit count');
     expect(input).toHaveValue('3');
     
     fireEvent.change(input, { target: { value: '2.5' } });
@@ -549,7 +548,7 @@ describe('ScanEntryCard direct numeric input', () => {
       />,
     );
 
-    const input = screen.getByLabelText('Unit count') as HTMLInputElement;
+    const input = screen.getByLabelText<HTMLInputElement>('Unit count');
     expect(input).toHaveValue('3');
     fireEvent.change(input, { target: { value: '5' } });
     fireEvent.blur(input);
@@ -557,7 +556,7 @@ describe('ScanEntryCard direct numeric input', () => {
     await waitFor(() => {
       const errorAlerts = screen.getAllByRole('alert');
       const unitCountError = errorAlerts.find(alert => 
-        alert.textContent?.includes('Unable to update unit count.')
+        alert.textContent.includes('Unable to update unit count.')
       );
       expect(unitCountError).toBeInTheDocument();
     });
@@ -585,7 +584,7 @@ describe('ScanEntryCard direct numeric input', () => {
       />,
     );
 
-    const input = screen.getByLabelText('Unit count') as HTMLInputElement;
+    const input = screen.getByLabelText<HTMLInputElement>('Unit count');
     expect(input).toHaveValue('3');
     fireEvent.change(input, { target: { value: '5' } });
     fireEvent.blur(input);
@@ -593,7 +592,7 @@ describe('ScanEntryCard direct numeric input', () => {
     await waitFor(() => {
       const errorAlerts = screen.getAllByRole('alert');
       const unitCountError = errorAlerts.find(alert => 
-        alert.textContent?.includes('Unable to update unit count.')
+        alert.textContent.includes('Unable to update unit count.')
       );
       expect(unitCountError).toBeInTheDocument();
     });
@@ -619,7 +618,7 @@ describe('ScanEntryCard direct numeric input', () => {
       />,
     );
 
-    const input = screen.getByLabelText('Unit count') as HTMLInputElement;
+    const input = screen.getByLabelText<HTMLInputElement>('Unit count');
     expect(input).toHaveValue('3');
     fireEvent.change(input, { target: { value: '5' } });
     fireEvent.blur(input);
@@ -627,7 +626,7 @@ describe('ScanEntryCard direct numeric input', () => {
     await waitFor(() => {
       const errorAlerts = screen.getAllByRole('alert');
       const unitCountError = errorAlerts.find(alert => 
-        alert.textContent?.includes('Unable to update unit count.')
+        alert.textContent.includes('Unable to update unit count.')
       );
       expect(unitCountError).toBeInTheDocument();
     });
@@ -636,7 +635,7 @@ describe('ScanEntryCard direct numeric input', () => {
     
     const errorAlertsAfter = screen.queryAllByRole('alert');
     const unitCountErrorAfter = errorAlertsAfter.find(alert => 
-      alert.textContent?.includes('Unable to update unit count.')
+      alert.textContent.includes('Unable to update unit count.')
     );
     expect(unitCountErrorAfter).toBeUndefined();
   });
@@ -856,7 +855,7 @@ describe('ScanEntryCard expiration date input', () => {
     renderStockInExpiry({ expiresAt: '2026-05-15T00:00:00Z' });
     revealExpiry();
 
-    const input = screen.getByLabelText('Expiration date') as HTMLInputElement;
+    const input = screen.getByLabelText<HTMLInputElement>('Expiration date');
     expect(input).toHaveValue('2026-05-15');
     fireEvent.blur(input);
 
@@ -877,7 +876,7 @@ describe('ScanEntryCard expiration date input', () => {
     renderStockInExpiry({ expiresAt: '2026-05-15T00:00:00Z' });
     revealExpiry();
 
-    const input = screen.getByLabelText('Expiration date') as HTMLInputElement;
+    const input = screen.getByLabelText<HTMLInputElement>('Expiration date');
     expect(input).toHaveValue('2026-05-15');
     fireEvent.change(input, { target: { value: '2026-06-01' } });
     fireEvent.blur(input);
@@ -885,7 +884,7 @@ describe('ScanEntryCard expiration date input', () => {
     await waitFor(() => {
       const errorAlerts = screen.getAllByRole('alert');
       const expiryError = errorAlerts.find(alert =>
-        alert.textContent?.includes('Unable to update expiration date.')
+        alert.textContent.includes('Unable to update expiration date.')
       );
       expect(expiryError).toBeInTheDocument();
     });
@@ -906,7 +905,7 @@ describe('ScanEntryCard expiration date input', () => {
     renderStockInExpiry({ expiresAt: null });
     revealExpiry();
 
-    const input = screen.getByLabelText('Expiration date') as HTMLInputElement;
+    const input = screen.getByLabelText<HTMLInputElement>('Expiration date');
     expect(input).toHaveValue('');
     fireEvent.change(input, { target: { value: '2026-06-01' } });
     fireEvent.blur(input);
@@ -914,7 +913,7 @@ describe('ScanEntryCard expiration date input', () => {
     await waitFor(() => {
       const errorAlerts = screen.getAllByRole('alert');
       const expiryError = errorAlerts.find(alert =>
-        alert.textContent?.includes('Unable to update expiration date.')
+        alert.textContent.includes('Unable to update expiration date.')
       );
       expect(expiryError).toBeInTheDocument();
     });
@@ -935,14 +934,14 @@ describe('ScanEntryCard expiration date input', () => {
     renderStockInExpiry({ expiresAt: '2026-05-15T00:00:00Z' });
     revealExpiry();
 
-    const input = screen.getByLabelText('Expiration date') as HTMLInputElement;
+    const input = screen.getByLabelText<HTMLInputElement>('Expiration date');
     fireEvent.change(input, { target: { value: '2026-06-01' } });
     fireEvent.blur(input);
 
     await waitFor(() => {
       const errorAlerts = screen.getAllByRole('alert');
       const expiryError = errorAlerts.find(alert =>
-        alert.textContent?.includes('Unable to update expiration date.')
+        alert.textContent.includes('Unable to update expiration date.')
       );
       expect(expiryError).toBeInTheDocument();
     });
@@ -984,14 +983,14 @@ describe('ScanEntryCard expiration date input', () => {
     renderStockInExpiry({ expiresAt: '2026-05-15T00:00:00Z' });
     revealExpiry();
 
-    const input = screen.getByLabelText('Expiration date') as HTMLInputElement;
+    const input = screen.getByLabelText<HTMLInputElement>('Expiration date');
     fireEvent.change(input, { target: { value: '2026-06-01' } });
     fireEvent.blur(input);
 
     await waitFor(() => {
       const errorAlerts = screen.getAllByRole('alert');
       const expiryError = errorAlerts.find(alert =>
-        alert.textContent?.includes('Unable to update expiration date.')
+        alert.textContent.includes('Unable to update expiration date.')
       );
       expect(expiryError).toBeInTheDocument();
     });
@@ -1151,7 +1150,7 @@ describe('ScanEntryCard stock-in confirmation', () => {
     expect(screen.queryByLabelText('Expiration date')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Change expiration' }));
-    const input = screen.getByLabelText('Expiration date') as HTMLInputElement;
+    const input = screen.getByLabelText<HTMLInputElement>('Expiration date');
     expect(input).toHaveValue('2026-05-15');
     fireEvent.change(input, { target: { value: '2026-07-04' } });
     fireEvent.blur(input);
@@ -1315,216 +1314,5 @@ describe('ScanEntryCard group hint', () => {
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
     const posts = fetchMock.mock.calls.filter(([url]) => String(url) === '/api/group-suggestions/from-scan');
     expect(posts).toHaveLength(1);
-  });
-
-  it('opens What is it as a sheet instead of the resolver on the row', async () => {
-    const fetchMock = vi.fn((input: RequestInfo | URL) => {
-      const url = String(input);
-      if (url === '/api/products') return Promise.resolve(jsonResponse([]));
-      throw new Error(`Unexpected request: ${url}`);
-    });
-    vi.stubGlobal('fetch', fetchMock);
-    render(
-      <ScanEntryCard
-        entry={{ ...entry, status: 'flagged', direction: null, product: undefined, productId: null }}
-        selected={false}
-        onSelectedChange={vi.fn()}
-        onChanged={vi.fn()}
-      />,
-    );
-
-    expect(screen.getByRole('button', { name: 'What is it?' })).toBeInTheDocument();
-    expect(screen.queryByLabelText('Search products')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'What is it?' }));
-    expect(await screen.findByLabelText('Search products')).toBeInTheDocument();
-  });
-});
-
-const noItemBody = {
-  error: 'barcode is not linked',
-  code: 'no_item',
-  suggestions: [
-    { itemId: 'item-pears', productId: 'prod-pears', name: 'Sliced Pears', onHand: 3 },
-    { itemId: 'item-slices', productId: 'prod-slices', name: 'Pear Slices', onHand: 1 },
-  ],
-};
-
-const errorResponse = (body: unknown, status: number) =>
-  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
-
-describe('ScanEntryCard unmatched stock-out', () => {
-  const renderStockOut = (onChanged = vi.fn()) => {
-    render(
-      <ScanEntryCard
-        entry={{ ...entry, product: { id: 'product-1', name: 'Lite Pear Slices In Pear Juice', category: 'Fruit', unitOfMeasure: 'can' } }}
-        selected={false}
-        onSelectedChange={vi.fn()}
-        onChanged={onChanged}
-      />,
-    );
-  };
-
-  it('shows pantry suggestions in rank order and does not commit until one is picked', async () => {
-    const fetchMock = vi.fn((input: RequestInfo | URL, request?: RequestInit) => {
-      const url = String(input);
-      if (url === '/api/products') return Promise.resolve(jsonResponse([]));
-      if (url === '/api/scans/scan-1/commit' && request?.method === 'POST') {
-        const body = JSON.parse(String(request.body)) as { linkProductId?: string };
-        if (body.linkProductId === 'prod-pears') {
-          return Promise.resolve(jsonResponse({ ...entry, status: 'committed', productId: 'prod-pears' }));
-        }
-        return Promise.resolve(errorResponse(noItemBody, 409));
-      }
-      throw new Error(`Unexpected ${request?.method ?? 'GET'} request: ${url}`);
-    });
-    vi.stubGlobal('fetch', fetchMock);
-    const onChanged = vi.fn();
-    renderStockOut(onChanged);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
-
-    const offer = await screen.findByRole('region', { name: 'New item' });
-    expect(offer).toHaveTextContent('New item');
-    expect(within(offer).queryByRole('button', { name: /^Link / })).not.toBeInTheDocument();
-    expect(within(offer).queryByLabelText('Search products')).not.toBeInTheDocument();
-    await openLinkOptions(offer);
-    expect(within(offer).getByLabelText('Search products')).toBeInTheDocument();
-    expect(within(offer).queryByText('barcode is not linked', { exact: false })).not.toBeInTheDocument();
-    expect(within(offer).queryByText('Not in your pantry', { exact: false })).not.toBeInTheDocument();
-    const rows = within(offer).getAllByRole('listitem');
-    expect(rows.map((row) => row.textContent)).toEqual([
-      'Sliced Pears3 in stockLink',
-      'Pear Slices1 in stockLink',
-    ]);
-    expect(within(nth(rows, 0)).getByText('3 in stock')).toBeInTheDocument();
-    expect(onChanged).not.toHaveBeenCalled();
-
-    fireEvent.click(within(offer).getByRole('button', { name: 'Link Sliced Pears' }));
-    await waitFor(() => expect(onChanged).toHaveBeenCalled());
-    const linkCall = fetchMock.mock.calls.find(([, request]) => {
-      const body = request?.body ? JSON.parse(String(request.body)) as { linkProductId?: string } : {};
-      return body.linkProductId === 'prod-pears';
-    });
-    expect(linkCall).toBeDefined();
-  });
-
-  it('dismisses the suggestions without linking', async () => {
-    const fetchMock = vi.fn((input: RequestInfo | URL, request?: RequestInit) => {
-      const url = String(input);
-      if (url === '/api/products') return Promise.resolve(jsonResponse([]));
-      if (url === '/api/scans/scan-1/commit') return Promise.resolve(errorResponse(noItemBody, 409));
-      throw new Error(`Unexpected ${request?.method ?? 'GET'} request: ${url}`);
-    });
-    vi.stubGlobal('fetch', fetchMock);
-    const onChanged = vi.fn();
-    renderStockOut(onChanged);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
-    const offer = await screen.findByRole('region', { name: 'New item' });
-    fireEvent.click(within(offer).getByRole('button', { name: 'Dismiss' }));
-
-    await waitFor(() => expect(screen.queryByRole('region', { name: 'New item' })).not.toBeInTheDocument());
-    expect(onChanged).not.toHaveBeenCalled();
-    expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/commit'))).toHaveLength(1);
-    expect(screen.getByRole('article', { name: 'Scan 123' })).toBeInTheDocument();
-  });
-});
-
-const householdRow = (id: string, name: string) => ({
-  item: {
-    id: `item-${id}`,
-    userId: 'default-user',
-    productId: `prod-${id}`,
-    product: { id: `prod-${id}`, name, category: 'Grocery', unitOfMeasure: 'box' },
-    targetQuantity: null,
-    createdAt: '2026-03-20T10:00:00Z',
-  },
-  instanceCount: 1,
-  nearExpiryCount: 0,
-  expiredCount: 0,
-  needsAttention: false,
-});
-
-const staleSuggestion = { itemId: 'item-stale', productId: 'prod-stale', name: 'Stale Oats', onHand: 1 };
-const keptSuggestion = { itemId: 'item-kept', productId: 'prod-kept', name: 'Kept Oats', onHand: 2 };
-
-describe('ScanEntryCard gone link target', () => {
-  it.each([
-    {
-      name: 'drops the gone suggestion and reloads the household list',
-      suggestions: [staleSuggestion, keptSuggestion],
-      remaining: 'Kept Oats',
-    },
-    {
-      name: 'drops the only suggestion and says no close match was found',
-      suggestions: [staleSuggestion],
-      remaining: '',
-    },
-  ])('$name', async ({ suggestions, remaining }) => {
-    const inventoryGets: { url: string; method: string }[] = [];
-    const commitBodies: { linkProductId?: string }[] = [];
-    const fetchMock = vi.fn((input: RequestInfo | URL, request?: RequestInit) => {
-      const url = String(input);
-      if (url === '/api/inventory/item-1/instances') return Promise.resolve(jsonResponse(instances));
-      if (url === '/api/inventory') {
-        inventoryGets.push({ url, method: request?.method ?? 'GET' });
-        return Promise.resolve(jsonResponse([
-          householdRow('stale', 'Stale Oats'),
-          householdRow('kept', 'Kept Oats'),
-        ]));
-      }
-      if (url === '/api/scans/scan-1/commit' && request?.method === 'POST') {
-        const body = JSON.parse(String(request.body)) as { linkProductId?: string };
-        commitBodies.push(body);
-        if (body.linkProductId === 'prod-stale') {
-          return Promise.resolve(errorResponse({
-            error: "That item isn't available anymore. Pick another.",
-            code: 'link_target_gone',
-          }, 409));
-        }
-        return Promise.resolve(errorResponse({
-          error: 'barcode is not linked',
-          code: 'no_item',
-          suggestions,
-        }, 409));
-      }
-      throw new Error(`Unexpected ${request?.method ?? 'GET'} request: ${url}`);
-    });
-    vi.stubGlobal('fetch', fetchMock);
-    render(
-      <ScanEntryCard
-        entry={entry}
-        itemId="item-1"
-        selected={false}
-        onSelectedChange={vi.fn()}
-        onChanged={vi.fn()}
-      />,
-    );
-
-    fireEvent.click(screen.getByRole('button', { name: 'More', expanded: false }));
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
-    await openLinkOptions();
-    fireEvent.click(await screen.findByRole('button', { name: 'Link Stale Oats' }));
-
-    await waitFor(() => {
-      expect(inventoryGets).toEqual([
-        { url: '/api/inventory', method: 'GET' },
-        { url: '/api/inventory', method: 'GET' },
-      ]);
-    });
-    expect(commitBodies).toEqual([{}, { linkProductId: 'prod-stale' }]);
-    expect(screen.queryByRole('button', { name: 'Link Stale Oats' })).not.toBeInTheDocument();
-    if (remaining === '') {
-      expect(screen.getByText('No close match found.')).toBeInTheDocument();
-    } else {
-      expect(screen.getByRole('button', { name: `Link ${remaining}` })).toBeInTheDocument();
-    }
-    fireEvent.focus(screen.getByLabelText('Search products'));
-    expect(screen.queryByRole('option', { name: 'Stale Oats', hidden: true })).not.toBeInTheDocument();
-    if (remaining !== '') {
-      expect(await screen.findByRole('option', { name: remaining, hidden: true })).toBeInTheDocument();
-    }
-    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
-    expect(screen.getByRole('button', { name: 'More', expanded: false })).toBeInTheDocument();
   });
 });

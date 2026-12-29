@@ -11,7 +11,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Rhionin/stockbot/internal/app"
 	"github.com/Rhionin/stockbot/internal/changes"
 	"github.com/Rhionin/stockbot/internal/shopping"
 	"github.com/Rhionin/stockbot/internal/tenant"
@@ -234,7 +233,7 @@ func TestReplanGETDoesNotEnqueueCoalescer(t *testing.T) {
 func TestReplanListStaleOnDrainTimeout(t *testing.T) {
 	db := setupTestDB(t)
 	coalescer := shopping.NewListCoalescer(db, db, emptyReplanPlan(db), shopping.NewStore(db))
-	coalescer.DrainGate = func() { time.Sleep(500 * time.Millisecond) }
+	entered := holdDrainGate(t, coalescer)
 	coalescer.SetDebounce(time.Millisecond)
 	handler, env := setupOnDB(t, db, nil, WithListCoalescer(coalescer))
 	scope := primaryScope(t, env.DB)
@@ -242,7 +241,7 @@ func TestReplanListStaleOnDrainTimeout(t *testing.T) {
 	mustExecTest(t, env.DB, `INSERT INTO shopping_list_items (id, household_id, user_id, item_id, quantity, source, note, created_at)
 		VALUES ('line-571-stale', ?, ?, 'item-571-stale', 6, 'auto', '', datetime('now'))`, scope.HouseholdID(), scope.HouseholdID())
 	_ = coalescer.Enqueue(context.Background(), scope, shopping.CauseListUpdated, []string{shopping.ItemLineKey("item-571-stale")}, shopping.BurstMeta{})
-	time.Sleep(5 * time.Millisecond)
+	<-entered
 	var listBody, sumBody []byte
 	var wg sync.WaitGroup
 	wg.Add(2)
@@ -348,38 +347,21 @@ func notOnListCount(off []map[string]any) int {
 	return n
 }
 
-func TestReplanAfterGroupGoalsDropsSoloLinesOnce(t *testing.T) {
-	_, env := setupTestWithDB(t)
-	scope := primaryScope(t, env.DB)
-	hid := scope.HouseholdID()
-	createItemViaStockIn(t, env.DB, env.ProductStore, "user-1", "prod-r-a", "RA", "item-r-a")
-	createItemViaStockIn(t, env.DB, env.ProductStore, "user-1", "prod-r-b", "RB", "item-r-b")
-	mustExecTest(t, env.DB, `INSERT INTO product_groups (id, household_id, user_id, name, name_key, goal_items) VALUES ('grp-r', ?, ?, 'R', 'r', 2)`, hid, hid)
-	mustExecTest(t, env.DB, `INSERT INTO product_group_members (household_id, group_id, product_id) VALUES (?, 'grp-r', 'prod-r-a'), (?, 'grp-r', 'prod-r-b')`, hid, hid)
-	beginUsing(t, env.DB, time.Now().Add(-time.Hour))
-	mustExecTest(t, env.DB, `INSERT INTO shopping_list_items (id, household_id, user_id, item_id, quantity, source, created_at) VALUES ('line-solo', ?, ?, 'item-r-a', 4, 'auto', datetime('now'))`, hid, hid)
-
-	if err := app.ReplanAfterGroupGoals(context.Background(), env.DB, time.Now(), HouseholdListPlanner(env.DB)); err != nil {
-		t.Fatal(err)
+// holdDrainGate blocks the coalescer's writer job until the test ends and
+// signals the returned channel once the job is running, so a drain timeout is
+// observed without sleeping.
+func holdDrainGate(t *testing.T, coalescer *shopping.ListCoalescer) <-chan struct{} {
+	t.Helper()
+	entered := make(chan struct{}, 1)
+	release := make(chan struct{})
+	var once sync.Once
+	t.Cleanup(func() { once.Do(func() { close(release) }) })
+	coalescer.DrainGate = func() {
+		select {
+		case entered <- struct{}{}:
+		default:
+		}
+		<-release
 	}
-	var solo int
-	if err := env.DB.QueryRow(`SELECT COUNT(*) FROM shopping_list_items WHERE household_id = ? AND COALESCE(group_id, '') = ''`, hid).Scan(&solo); err != nil {
-		t.Fatal(err)
-	}
-	if solo != 0 {
-		t.Fatalf("a stale solo line for a grouped product is still on the list")
-	}
-	var marked int
-	if err := env.DB.QueryRow(`SELECT COUNT(*) FROM household_settings WHERE household_id = ? AND key = 'list_replan_032'`, hid).Scan(&marked); err != nil || marked != 1 {
-		t.Fatalf("refresh not recorded: %d %v", marked, err)
-	}
-
-	mustExecTest(t, env.DB, `INSERT INTO shopping_list_items (id, household_id, user_id, item_id, quantity, source, created_at) VALUES ('line-later', ?, ?, 'item-r-b', 4, 'auto', datetime('now'))`, hid, hid)
-	if err := app.ReplanAfterGroupGoals(context.Background(), env.DB, time.Now(), HouseholdListPlanner(env.DB)); err != nil {
-		t.Fatal(err)
-	}
-	var later int
-	if err := env.DB.QueryRow(`SELECT COUNT(*) FROM shopping_list_items WHERE id = 'line-later'`).Scan(&later); err != nil || later != 1 {
-		t.Fatalf("the refresh ran a second time: %d %v", later, err)
-	}
+	return entered
 }

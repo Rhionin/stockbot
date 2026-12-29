@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Rhionin/stockbot/internal/api"
 	"github.com/Rhionin/stockbot/internal/auth"
 	"github.com/Rhionin/stockbot/internal/export"
 	"github.com/google/uuid"
@@ -64,10 +65,7 @@ func (s *accounts) createExport(req Request[noBody, noBody], p auth.Principal) (
 		return nil, err
 	}
 	job := s.saveExport(p.HouseholdID, bundle)
-	return jsonStatus(http.StatusAccepted, struct {
-		JobID  string `json:"jobId"`
-		Status string `json:"status"`
-	}{JobID: job.id, Status: "ready"}), nil
+	return jsonStatus(http.StatusAccepted, api.ExportJobCreated{JobID: job.id, Status: "ready"}), nil
 }
 
 func (s *accounts) exportStatus(req Request[noBody, idPath], p auth.Principal) (any, error) {
@@ -76,13 +74,7 @@ func (s *accounts) exportStatus(req Request[noBody, idPath], p auth.Principal) (
 		return nil, err
 	}
 	expires := job.expires.UTC().Format(time.RFC3339)
-	return struct {
-		JobID     string `json:"jobId"`
-		Status    string `json:"status"`
-		JSONURL   string `json:"jsonUrl"`
-		CSVURL    string `json:"csvUrl"`
-		ExpiresAt string `json:"expiresAt"`
-	}{
+	return api.ExportJobResponse{
 		JobID: job.id, Status: "ready",
 		JSONURL:   "/api/export/" + job.id + "/stockbot-export.json",
 		CSVURL:    "/api/export/" + job.id + "/items.csv",

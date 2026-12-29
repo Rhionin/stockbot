@@ -109,10 +109,92 @@ describe('react lint policy fixtures', () => {
   });
 });
 
+const enforcedHooksRules = [
+  'react-hooks/static-components',
+  'react-hooks/use-memo',
+  'react-hooks/void-use-memo',
+  'react-hooks/preserve-manual-memoization',
+  'react-hooks/incompatible-library',
+  'react-hooks/immutability',
+  'react-hooks/globals',
+  'react-hooks/refs',
+  'react-hooks/set-state-in-effect',
+  'react-hooks/no-deriving-state-in-effects',
+  'react-hooks/error-boundaries',
+  'react-hooks/purity',
+  'react-hooks/set-state-in-render',
+  'react-hooks/unsupported-syntax',
+  'react-hooks/component-hook-factories',
+  'react-hooks/capitalized-calls',
+  'react-hooks/config',
+  'react-hooks/gating',
+  'react-hooks/memoized-effect-dependencies',
+  'react-hooks/exhaustive-effect-dependencies',
+  'react-hooks/rule-suppression',
+  'react-hooks/fbt',
+] as const;
+
+// Installed rules left out on purpose, each with the reason.
+const omittedHooksRules: Record<string, string> = {
+  hooks: 'flags a property such as copy.useX as a hook',
+  todo: 'compiler bail-out report, not a code mistake',
+  invariant: 'compiler bail-out report, not a code mistake',
+  syntax: 'compiler bail-out report, not a code mistake',
+  'memo-dependencies': 'overlaps exhaustive-deps, which already covers useMemo and useCallback',
+};
+
+describe('react compiler rule fixtures', () => {
+  const cases: Array<[string, string]> = [
+    ['react-hooks/static-components', `
+      export function Outer() {
+        function Inner() { return <b />; }
+        return <Inner />;
+      }`],
+    ['react-hooks/set-state-in-render', `
+      import { useState } from 'react';
+      export function Bad() {
+        const [n, setN] = useState(0);
+        setN(n + 1);
+        return <b>{n}</b>;
+      }`],
+    ['react-hooks/purity', `
+      export function Bad() {
+        return <b>{Math.random()}</b>;
+      }`],
+    ['react-hooks/refs', `
+      import { useRef } from 'react';
+      export function Bad() {
+        const ref = useRef(0);
+        return <b>{ref.current}</b>;
+      }`],
+  ];
+  it.each(cases)('errors on %s in frontend/, shared/, and ui/', async (ruleId, source) => {
+    for (const tree of ['frontend', 'shared', 'ui'] as const) {
+      const messages = await lintSnippet(tree, source, 'compiler-fixture.tsx');
+      expect(ruleErrors(messages, ruleId).length, `${ruleId} ${tree}`).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe('react-hooks rule coverage', () => {
+  it('enforces or names every rule the installed plugin exports', async () => {
+    const { reactHooksErrorRules } = await typedLintPolicy();
+    const enforced = Object.keys(reactHooksErrorRules).map((id) => id.replace('react-hooks/', ''));
+    const installed = Object.keys(reactHooks.rules);
+    const unaccounted = installed.filter((id) => !enforced.includes(id) && !(id in omittedHooksRules));
+    expect(unaccounted).toEqual([]);
+    expect(enforced.filter((id) => id in omittedHooksRules)).toEqual([]);
+    expect([...enforced].sort()).toEqual(
+      ['rules-of-hooks', 'exhaustive-deps', ...enforcedHooksRules.map((id) => id.replace('react-hooks/', ''))].sort(),
+    );
+  });
+});
+
 describe('react lint config severity', () => {
   const ruleIds = [
     'react-hooks/rules-of-hooks',
     'react-hooks/exhaustive-deps',
+    ...enforcedHooksRules,
     'no-restricted-syntax',
   ] as const;
 

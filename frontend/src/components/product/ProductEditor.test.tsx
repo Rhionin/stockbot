@@ -90,4 +90,60 @@ describe('ProductEditor', () => {
       }),
     );
   });
+
+  const product = {
+    id: 'prod-1',
+    name: 'House Sponge',
+    category: 'Cleaning',
+    unitOfMeasure: 'each',
+    createdAt: '2026-03-20T10:00:00Z',
+    source: 'user',
+    barcodes: [],
+  };
+
+  it('shows no editable fields while the product loads', async () => {
+    let release: (response: Response) => void = () => {};
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        if (String(input) === '/api/products/prod-1') {
+          return new Promise<Response>((resolve) => {
+            release = resolve;
+          });
+        }
+        return Promise.resolve(jsonResponse({ enabled: false, configured: false }));
+      }),
+    );
+    render(<ProductEditor productId="prod-1" onSaved={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit product' }));
+
+    expect(screen.getByRole('status', { name: 'Loading product' })).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: /^Product name/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save product' })).not.toBeInTheDocument();
+
+    release(jsonResponse(product));
+    expect(await screen.findByDisplayValue('House Sponge')).toBeInTheDocument();
+    expect(screen.queryByRole('status', { name: 'Loading product' })).not.toBeInTheDocument();
+  });
+
+  it('offers Try again after a failed load and fills the form on success', async () => {
+    let reads = 0;
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      if (String(input) === '/api/products/prod-1') {
+        reads += 1;
+        return Promise.resolve(reads === 1 ? jsonResponse({ error: 'boom' }, 500) : jsonResponse(product));
+      }
+      return Promise.resolve(jsonResponse({ enabled: false, configured: false }));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<ProductEditor productId="prod-1" onSaved={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit product' }));
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: /^Product name/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByDisplayValue('House Sponge')).toBeInTheDocument();
+    expect(reads).toBe(2);
+  });
 });

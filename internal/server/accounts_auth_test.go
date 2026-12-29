@@ -40,6 +40,13 @@ func TestAccountsAuthFlow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	badReq := accountsRequest(http.MethodPost, "/setup", "", nil, app.EntryPublic, "")
+	badReq.Body = io.NopCloser(strings.NewReader("{not json"))
+	badRec := httptest.NewRecorder()
+	handler.ServeHTTP(badRec, badReq)
+	if badRec.Code != http.StatusBadRequest || !strings.Contains(badRec.Body.String(), `"code":"validation"`) {
+		t.Fatalf("POST /setup with bad JSON = %d %s", badRec.Code, badRec.Body.String())
+	}
 	created := accountsDo(handler, http.MethodPost, "/setup", "", map[string]string{
 		"setupCode": code, "name": "Ada Lovelace", "email": "Ada@Pantry.Test", "password": "correct horse",
 	}, app.EntryPublic, "")

@@ -96,6 +96,16 @@ describe('the scripts the app injects', () => {
     );
   });
 
+  it('tells the page it runs on iOS, and treats any other platform as Android', () => {
+    const run = (script: string) => {
+      const assigned = /^window\.StockbotShell = (.*); true;$/.exec(script)?.[1] ?? '{}';
+      return (JSON.parse(assigned) as { platform?: string }).platform;
+    };
+    expect(run(bridgeScript('none', '0.1.0', 'ios'))).toBe('ios');
+    expect(run(bridgeScript('none', '0.1.0', 'android'))).toBe('android');
+    expect(run(bridgeScript('none', '0.1.0', 'web'))).toBe('android');
+  });
+
   it('delivers a reply as data even when it looks like code', () => {
     const hostile = 'a"}); window.hacked = true; ({"';
     const reply = { type: 'push.token', token: hostile } as const;

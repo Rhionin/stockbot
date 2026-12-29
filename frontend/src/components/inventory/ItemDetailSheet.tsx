@@ -4,7 +4,10 @@ import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router-dom';
 import { Alert, Button, Group, Loader, Text } from '@stockbot/ui/primitives';
 import type { HistoryView, InventoryItem, ItemInstanceWithStatus } from '@stockbot/shared/types';
+import { formatMemberSize } from '../groups/copy';
 import { ProductEditor } from '../product/ProductEditor';
+import { OpenFoodFactsRow } from '../product/OpenFoodFactsRow';
+import { openFoodFactsBarcode, type OffProduct } from '../product/offProduct';
 import type { RestockItem } from '../../restock/types';
 import { Disclosure } from './Disclosure';
 import { ItemInstanceList } from './ItemInstanceList';
@@ -61,6 +64,8 @@ export interface ItemDetailSheetProps {
   instances: ItemInstanceWithStatus[] | null;
   /** Barcodes from the product read; null until known. */
   barcodes: string[] | null;
+  /** Provenance fields from the product read; null until known. */
+  provenance?: OffProduct | null;
   /** Inventory's cached row, shown while the item's details load. */
   previewItem?: InventoryItem | null;
   loading: boolean;
@@ -78,6 +83,7 @@ export interface ItemDetailSheetProps {
   onAddCategory?: () => void;
   onRemoveCategory: (id: string) => void;
   onAddToGroup: () => void;
+  onWhereToBuy?: () => void;
   onRemoveFromGroup?: () => void;
   onStartGroup?: () => void;
   onHandChange: (delta: number) => void;
@@ -91,6 +97,7 @@ export function ItemDetailSheet({
   item,
   instances,
   barcodes,
+  provenance,
   previewItem,
   loading,
   loadError,
@@ -107,6 +114,7 @@ export function ItemDetailSheet({
   onAddCategory,
   onRemoveCategory,
   onAddToGroup,
+  onWhereToBuy,
   onRemoveFromGroup,
   onStartGroup,
   onHandChange,
@@ -349,6 +357,9 @@ export function ItemDetailSheet({
                         {!groupId && onStartGroup && (
                           <Button variant="subtle" size="xs" onPress={onStartGroup}>Start a group with this</Button>
                         )}
+                        {onWhereToBuy && (
+                          <Button variant="default" size="xs" onPress={onWhereToBuy}>Where to buy…</Button>
+                        )}
                       </Group>
                     </div>
                   )}
@@ -388,6 +399,11 @@ export function ItemDetailSheet({
                   <HistoryPage key={item.item.id} inlineItemId={item.item.id} revision={historyRevision} unit={product.unitOfMeasure}
                     onChanged={onQuietSaved} onView={onHistoryView} onFailed={onHistoryFailed} />
                 </section>
+                {provenance && openFoodFactsBarcode(provenance, barcodes) !== null && (
+                  <section className="item-detail-section" aria-label="Open Food Facts">
+                    <OpenFoodFactsRow key={item.item.productId} product={provenance} name={item.item.product.name} quantity={formatMemberSize(item.item.product)} barcode={openFoodFactsBarcode(provenance, barcodes) ?? ''} />
+                  </section>
+                )}
                 <Disclosure title="Product details" summary="Barcode and edit" headingId="item-detail-product-heading" className="item-detail-section">
                   {barcodes !== null && barcodes.length > 0 && (
                     <dl className="item-detail-facts">

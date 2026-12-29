@@ -39,6 +39,8 @@ type Product struct {
 	// PackCount is how many individual units one scan of this barcode adds.
 	// Empty means it has not been remembered yet.
 	PackCount *int `json:"packCount,omitempty"`
+	// Barcodes is filled only by ListProducts so the shelf can search by barcode.
+	Barcodes []string `json:"barcodes,omitempty"`
 }
 
 // ProductSummary is a lightweight projection of Product used by API responses
@@ -235,7 +237,42 @@ func (r *Catalog) ListProducts(ctx context.Context, scope tenant.Scope) ([]Produ
 		}
 		return visible[i].Name < visible[j].Name
 	})
+	if err := r.attachListBarcodes(ctx, scope, visible); err != nil {
+		return nil, err
+	}
 	return visible, nil
+}
+
+// attachListBarcodes fills Barcodes for each listed product with the same
+// visibility rule as ListBarcodesForProduct, in one query.
+func (r *Catalog) attachListBarcodes(ctx context.Context, scope tenant.Scope, products []Product) error {
+	if len(products) == 0 {
+		return nil
+	}
+	rows, err := r.reader().QueryContext(ctx, `
+		SELECT product_id, barcode FROM barcodes
+		WHERE (source = 'user_override' AND household_id = ?)
+		   OR (source = 'global' AND user_id = '')
+		ORDER BY barcode ASC`, scope.HouseholdID())
+	if err != nil {
+		return fmt.Errorf("could not load product barcodes: %w", err)
+	}
+	defer rows.Close()
+	codes := map[string][]string{}
+	for rows.Next() {
+		var productID, barcode string
+		if err := rows.Scan(&productID, &barcode); err != nil {
+			return fmt.Errorf("could not load product barcodes: %w", err)
+		}
+		codes[productID] = append(codes[productID], barcode)
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("could not load product barcodes: %w", err)
+	}
+	for i := range products {
+		products[i].Barcodes = codes[products[i].ID]
+	}
+	return nil
 }
 
 // UpdateDetails writes category, unit, image, and size for one product.

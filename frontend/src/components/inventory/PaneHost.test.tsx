@@ -33,4 +33,20 @@ describe('pane sequence', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.getByTestId('sequence')).toHaveTextContent('closed'));
   });
+
+  it('returns focus to the opening link after close, but not when the user already moved focus', async () => {
+    render(<MemoryRouter initialEntries={['/inventory']}><PaneHost><Host /></PaneHost></MemoryRouter>);
+    const frame = () => new Promise<void>((resolve) => { window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve())); });
+    fireEvent.click(screen.getByRole('link', { name: 'A' }));
+    await waitFor(() => expect(screen.getByTestId('sequence')).toHaveTextContent('a,b,c'));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.getByRole('link', { name: 'A' })).toHaveFocus());
+
+    fireEvent.click(screen.getByRole('link', { name: 'A' }));
+    await waitFor(() => expect(screen.getByTestId('sequence')).toHaveTextContent('a,b,c'));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    screen.getByRole('button', { name: 'Filter' }).focus();
+    await frame();
+    expect(screen.getByRole('button', { name: 'Filter' })).toHaveFocus();
+  });
 });

@@ -1,3 +1,4 @@
+import './kitPrint.css';
 import { useCallback, useState } from 'react';
 
 export function useKitPrintRoot() {

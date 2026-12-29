@@ -16,6 +16,7 @@ RUN npm ci
 # Copy them before the production bundle.
 COPY shared/ /src/shared/
 COPY ui/ /src/ui/
+COPY docs/release-notes/ /src/docs/release-notes/
 COPY frontend/ ./
 # Stamp the bundle with the build identity so the menu names the code the page
 # is running, not whatever server answers later.

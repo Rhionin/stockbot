@@ -3,7 +3,8 @@
  *
  * How to use it:
  *   const backend = installFakeBackend();            // stubs global fetch; undone by vi.unstubAllGlobals
- *   backend.on('GET', scansQuery('user-1', 'pending'), () => [scan]);   // path from shared/contract.ts
+ *   backend.scans([scan]);                            // typed from shared/contract.ts response types
+ *   backend.on('GET', scansQuery('user-1', 'pending'), () => [scan]);   // typed only for paths in TypedRoutes
  *   backend.on('POST', scanCommitPath('scan-1'), jsonReply({ error: 'x', code: 'no_item' }, 409));
  *   backend.on('POST', BATCH_COMMIT_PATH, contractFixture('scan-batch-commit-partial').body);
  *
@@ -19,7 +20,20 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { vi } from 'vitest';
-import { BATCH_COMMIT_PATH, SCANNER_CONFIG_PATH, SCANNER_MODE_PATH, SCANS_PATH } from '@stockbot/shared/contract';
+import {
+  AUTH_SESSION_PATH,
+  BATCH_COMMIT_PATH,
+  SCANNER_CONFIG_PATH,
+  SCANNER_MODE_PATH,
+  SCANS_PATH,
+  scanCommitPath,
+  type AuthSession,
+  type BatchCommitResponse,
+  type CommitScanResponse,
+  type ScanListEntry,
+  type SetScannerModeResponse,
+} from '@stockbot/shared/contract';
+import type { InventoryItem, Product, ScannerConfig } from '@stockbot/shared/types';
 
 export type FakeMethod = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
 
@@ -70,10 +84,41 @@ const matches = (route: Route, req: FakeRequest): boolean => {
   return [...wanted].every(([k, v]) => req.query.get(k) === v);
 };
 
+// A reply typed from the shared contract: the body, a Response (for error statuses), or a function of the request.
+// A body that drifts from the real response type fails `npm run typecheck`.
+export type TypedReply<T> = T | Response | ((req: FakeRequest) => T | Response | Promise<T | Response>);
+
+// Routes whose reply is checked against the shared contract: method, then exact path.
+// Any other path (a RegExp, a path with an id, or one with no contract type yet) takes an untyped reply:
+// '/api/groups', '/api/group-suggestions', '/api/restock*', '/api/items/*', '/api/moves/*', '/api/history',
+// '/api/products/search', '/api/products/lookup', '/api/inventory/*', '/api/auth/login', and PATCH /api/scans/*.
+export interface TypedRoutes {
+  GET: {
+    [AUTH_SESSION_PATH]: AuthSession;
+    '/api/inventory': InventoryItem[];
+    '/api/products': Product[];
+  };
+}
+
+type UntypedReply = HandlerFn | Response | string | number | boolean | null | object;
+
+// A mapped path must get its contract type; the untyped form is only for paths absent from TypedRoutes.
+type ReplyFor<M extends FakeMethod, P extends Matcher> = M extends keyof TypedRoutes
+  ? P extends keyof TypedRoutes[M] ? TypedReply<TypedRoutes[M][P]> : UntypedReply
+  : UntypedReply;
+
 export interface FakeBackend {
-  on(method: FakeMethod, match: Matcher, handler: HandlerFn): FakeBackend;
-  // eslint-disable-next-line @typescript-eslint/unified-signatures -- the function overload gives the handler's req its type
-  on(method: FakeMethod, match: Matcher, reply: unknown): FakeBackend;
+  /** GET /api/scans (any query) */
+  scans(reply: TypedReply<ScanListEntry[]>): FakeBackend;
+  /** GET /api/scanner/config */
+  scannerConfig(reply: TypedReply<ScannerConfig>): FakeBackend;
+  /** POST /api/scanner/mode */
+  scannerMode(reply: TypedReply<SetScannerModeResponse>): FakeBackend;
+  /** POST /api/scans/batch-commit */
+  batchCommit(reply: TypedReply<BatchCommitResponse>): FakeBackend;
+  /** POST /api/scans/{id}/commit */
+  scanCommit(id: string, reply: TypedReply<CommitScanResponse>): FakeBackend;
+  on<M extends FakeMethod, P extends Matcher>(method: M, match: P, reply: ReplyFor<M, P>): FakeBackend;
   requests: FakeRequest[];
 }
 
@@ -86,20 +131,20 @@ export function installFakeBackend(): FakeBackend {
       routes.unshift({ method, match, handler });
       return backend;
     },
+    scans: (reply) => backend.on('GET', SCANS_PATH, reply),
+    scannerConfig: (reply) => backend.on('GET', SCANNER_CONFIG_PATH, reply),
+    scannerMode: (reply) => backend.on('POST', SCANNER_MODE_PATH, reply),
+    batchCommit: (reply) => backend.on('POST', BATCH_COMMIT_PATH, reply),
+    scanCommit: (id, reply) => backend.on('POST', scanCommitPath(id), reply),
   };
 
   backend
-    .on('GET', SCANS_PATH, [])
-    .on('GET', SCANNER_CONFIG_PATH, {
-      stockInBarcode: 'STOCK_IN',
-      stockOutBarcode: 'STOCK_OUT',
-      currentMode: 'stock_out',
-      connected: false,
-    })
-    .on('POST', SCANNER_MODE_PATH, { mode: 'stock_in' })
+    .scans([])
+    .scannerConfig({ stockInBarcode: 'STOCK_IN', stockOutBarcode: 'STOCK_OUT', currentMode: 'stock_out', connected: false })
+    .scannerMode({ mode: 'stock_in' })
     .on('GET', '/api/inventory', [])
     .on('GET', '/api/products', [])
-    .on('POST', BATCH_COMMIT_PATH, {});
+    .batchCommit({ updatedCount: 0 });
 
   vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const raw = String(input);

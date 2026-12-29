@@ -216,7 +216,7 @@ export const ProvisionButton = ({
             <Text size="sm">{provisionEmptyListNote(storeLabel)}</Text>
           )}
           {showUnconfigured && provider !== null && (
-            <Text size="sm" c="dimmed">{provider.displayName} is unconfigured.</Text>
+            <Text size="sm" c="dimmed">{provider.displayName} isn't set up on this server yet.</Text>
           )}
           {showHttpError && (
             <Stack gap="xs" role="status" aria-live="polite" aria-label="Cart send result">

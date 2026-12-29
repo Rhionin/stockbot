@@ -45,6 +45,18 @@ module.exports = {
       permissions: ['CAMERA'],
       ...(pushEnabled ? { googleServicesFile } : {}),
     },
+    // ADR-007. Builds for the iPhone simulator without signing; a device or
+    // TestFlight build needs an Apple Developer account.
+    ios: {
+      bundleIdentifier: 'app.stockbot',
+      // ios-testflight.yml sets this from the workflow run number.
+      ...(process.env.STOCKBOT_IOS_BUILD_NUMBER ? { buildNumber: process.env.STOCKBOT_IOS_BUILD_NUMBER } : {}),
+      supportsTablet: false,
+      infoPlist: {
+        NSCameraUsageDescription: 'Stockbot uses the camera to scan barcodes.',
+        ITSAppUsesNonExemptEncryption: false,
+      },
+    },
     extra: { pushEnabled },
   },
 }

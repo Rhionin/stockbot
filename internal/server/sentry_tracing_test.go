@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -140,9 +141,22 @@ func TestClientConfigReturnsBrowserDSN(t *testing.T) {
 	}
 }
 
-func TestBrowserCSPKeepsConnectSrcSelf(t *testing.T) {
-	if !strings.HasSuffix(browserCSP, "connect-src 'self'") {
-		t.Fatalf("connect-src must stay 'self' so Sentry goes through the tunnel: %s", browserCSP)
+func TestBrowserCSPConnectSrcIsSelfPlusFactsDatabases(t *testing.T) {
+	want := "connect-src 'self' https://world.openfoodfacts.org https://world.openproductsfacts.org https://world.openbeautyfacts.org https://world.openpetfoodfacts.org"
+	if !strings.HasSuffix(browserCSP, want) {
+		t.Fatalf("connect-src must be 'self' plus the four Facts databases and nothing else: %s", browserCSP)
+	}
+}
+
+func TestBrowserCSPMatchesBothCaddyfiles(t *testing.T) {
+	for _, name := range []string{"Caddyfile", "Caddyfile.tunnel"} {
+		raw, err := os.ReadFile(filepath.Join("..", "..", "deploy", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(raw), `Content-Security-Policy "`+browserCSP+`"`) {
+			t.Errorf("deploy/%s has a Content-Security-Policy that differs from browserCSP", name)
+		}
 	}
 }
 

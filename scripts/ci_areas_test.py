@@ -71,6 +71,9 @@ class CiAreasTest(unittest.TestCase):
     def test_go_and_vitest_read_the_api_contract_doc(self) -> None:
         self.assertEqual(running("docs/design/api-contract.md"), {"go", "frontend"})
 
+    def test_go_reads_the_environment_reference(self) -> None:
+        self.assertEqual(running("docs/environment.md"), {"go"})
+
     def test_vitest_reads_scanner_core_source(self) -> None:
         got = running("firmware/rust/crates/stockbot-scanner-core/src/setup_network.rs")
         self.assertEqual(got, {"firmware", "frontend"})
@@ -94,6 +97,9 @@ class CiAreasTest(unittest.TestCase):
         # the OpenTofu checks have nothing to do with the Fly app config.
         self.assertEqual(running("fly.toml"), {"go"})
         self.assertEqual(running("docs/ops/fly-cutover.md"), set())
+
+    def test_release_notes_run_the_format_check_and_the_image_build(self) -> None:
+        self.assertEqual(running("docs/release-notes/2026-10-25.md"), {"frontend", "e2e", "docker"})
 
     def test_infra_changes_run_only_the_infra_check(self) -> None:
         self.assertEqual(running("infra/cloudflare/main.tf", "infra/cloudflare/README.md"), {"infra"})
@@ -136,6 +142,7 @@ class CiAreasTest(unittest.TestCase):
             "scripts/check_go_test_sleeps.py",
             "scripts/check_go_test_sleeps_test.py",
             "scripts/go_test_sleeps_baseline.json",
+            "scripts/foreman_janitor_test.py",
         ):
             self.assertIn("go", running(path))
 

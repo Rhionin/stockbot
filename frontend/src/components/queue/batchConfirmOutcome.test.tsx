@@ -7,8 +7,7 @@ import { BATCH_COMMIT_PATH, SCANS_PATH, SERVER_ERROR_FALLBACK } from '@stockbot/
 import { showUndo } from '../restock/undo';
 import { ScanQueuePage } from './ScanQueuePage';
 import { formatExpiryDate } from './queueUtils';
-import type { ItemInstanceWithStatus, ScanEntry } from '@stockbot/shared/types';
-import { openLinkOptions } from './openLinkOptions';
+import type { InventoryItem, ItemInstanceWithStatus, Product, ScanEntry } from '@stockbot/shared/types';
 import { contractFixture, installFakeBackend } from '../../test/fakeBackend';
 
 class FakeEventSource {
@@ -30,11 +29,12 @@ class FakeEventSource {
   close() {}
 }
 
-const product = (id: string, name: string) => ({
+const product = (id: string, name: string): Product => ({
   id,
   name,
   category: 'Grocery',
   unitOfMeasure: 'carton',
+  createdAt: '2026-03-20T10:00:00Z',
 });
 
 const scanEntry = (overrides: Partial<ScanEntry>): ScanEntry => ({
@@ -87,7 +87,7 @@ const keptLabel = `Expires ${formatExpiryDate(keptInstance.expiresAt!)}`;
 const jsonResponse = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
-const householdItem = (id: string, name: string, instanceCount: number) => ({
+const householdItem = (id: string, name: string, instanceCount: number): InventoryItem => ({
   item: {
     id: `item-${id}`,
     userId: 'user-1',
@@ -95,6 +95,7 @@ const householdItem = (id: string, name: string, instanceCount: number) => ({
     product: product(`prod-${id}`, name),
     targetQuantity: null,
     createdAt: '2026-03-20T10:00:00Z',
+    replenishmentMode: 'target',
   },
   instanceCount,
   nearExpiryCount: 0,
@@ -102,24 +103,7 @@ const householdItem = (id: string, name: string, instanceCount: number) => ({
   needsAttention: false,
 });
 
-const searchHousehold = [
-  householdItem('empty', 'Empty Oats', 0),
-  householdItem('rice', 'Plain Rice', 2),
-];
-
-const scanName = (barcode: string) => new RegExp(`^Scan ${barcode}(,|$)`);
-
-const queueNotices = (role: 'status' | 'alert') => {
-  const queue = screen.queryByLabelText('Scan queue entries');
-  return queue === null ? [] : within(queue).queryAllByRole(role).filter((el) => el.closest('article') === null);
-};
-const successBanners = () => queueNotices('status');
-const failureBanners = () => queueNotices('alert');
-const squash = (text: string | null) => text?.replace(/\s+/g, ' ').trim();
-
-const searchCatalog = [product('prod-catalog', 'Catalog Oats')];
-
-const inventory = [
+const inventory: InventoryItem[] = [
   {
     item: {
       id: 'item-milk',
@@ -128,6 +112,7 @@ const inventory = [
       product: product('prod-milk', 'Milk'),
       targetQuantity: null,
       createdAt: '2026-03-20T10:00:00Z',
+      replenishmentMode: 'target',
     },
     instanceCount: 2,
     nearExpiryCount: 0,
@@ -142,6 +127,7 @@ const inventory = [
       product: product('prod-oats', 'Oats'),
       targetQuantity: null,
       createdAt: '2026-03-20T10:00:00Z',
+      replenishmentMode: 'target',
     },
     instanceCount: 1,
     nearExpiryCount: 0,
@@ -150,10 +136,20 @@ const inventory = [
   },
 ];
 
+const scanName = (barcode: string) => new RegExp(`^Scan ${barcode}(,|$)`);
+
+const queueNotices = (role: 'status' | 'alert') => {
+  const queue = screen.queryByLabelText('Scan queue entries');
+  return queue === null ? [] : within(queue).queryAllByRole(role).filter((el) => el.closest('article') === null);
+};
+const successBanners = () => queueNotices('status');
+const failureBanners = () => queueNotices('alert');
+const squash = (text: string | null) => text?.replace(/\s+/g, ' ').trim();
+
 const householdFor = (row: { household?: unknown; wiped?: boolean; cards?: ScanEntry[] }) => {
-  const listed: unknown[] = Array.isArray(row.household) ? (row.household as unknown[]) : inventory;
+  const listed: InventoryItem[] = Array.isArray(row.household) ? (row.household as InventoryItem[]) : inventory;
   if (row.wiped) return listed;
-  const rows = [...listed] as ReturnType<typeof householdItem>[];
+  const rows = [...listed];
   const seen = new Set(rows.map((item) => item.item.productId));
   const ensure = (productId: string | null, name: string) => {
     if (productId === null || productId === '' || seen.has(productId)) return;
@@ -236,7 +232,7 @@ interface OutcomeCase {
   openMore?: boolean;
   household?: unknown;
   wiped?: boolean;
-  catalog?: unknown;
+  catalog?: Product[];
   stillSelected?: boolean;
   fixed?: boolean;
   toast?: string;
@@ -399,38 +395,6 @@ const cases: OutcomeCase[] = [
     instanceFetches: 1,
     toast: SERVER_ERROR_FALLBACK,
     noSearchOn: ['111'],
-  },
-  {
-    name: 'unlinked stock-out with no suggestions keeps search',
-    action: 'confirm-milk',
-    pendingAfter: 'both',
-    commit: { status: 409, body: { error: 'barcode is not linked', code: 'no_item', suggestions: [] } },
-    visible: ['New item', 'No close match found.'],
-    absent: ['No close match. Search or add it as new.', 'No stocked item matches this barcode.', 'barcode is not linked'],
-    pendingBarcodes: ['111', '222'],
-    goneBarcodes: [],
-    cardWithoutAlert: '111',
-    dismiss: true,
-    unlinked: 'empty',
-  },
-  {
-    name: 'unlinked stock-out with suggestions offers Link and search',
-    action: 'confirm-milk',
-    pendingAfter: 'both',
-    commit: {
-      status: 409,
-      body: {
-        error: 'barcode is not linked',
-        code: 'no_item',
-        suggestions: [{ itemId: 'item-nearby', productId: 'prod-nearby', name: 'Rolled Oats Nearby', onHand: 1 }],
-      },
-    },
-    visible: ['New item', 'Rolled Oats Nearby'],
-    absent: ['barcode is not linked', 'No close match found.'],
-    pendingBarcodes: ['111', '222'],
-    goneBarcodes: [],
-    cardWithoutAlert: '111',
-    unlinked: 'suggestions',
   },
   {
     name: 'a short shelf shows the partial note',
@@ -632,137 +596,6 @@ const cases: OutcomeCase[] = [
     cardReason: { barcode: '222', text: 'Nothing on hand to take out.' },
   },
   {
-    name: 'product_unresolved shows the server sentence and search',
-    action: 'confirm-milk',
-    pendingAfter: 'both',
-    commit: {
-      status: 400,
-      body: { error: 'Choose which item this is first.', code: 'product_unresolved' },
-    },
-    visible: ['Choose which item this is first.', 'New item'],
-    absent: ['No close match found.'],
-    pendingBarcodes: ['111', '222'],
-    goneBarcodes: [],
-    cardWithoutAlert: '111',
-    unlinked: 'search',
-    toast: 'Choose which item this is first.',
-  },
-  {
-    name: 'batch product_unresolved opens search only on that card',
-    action: 'batch',
-    pendingAfter: 'both',
-    batch: {
-      updatedCount: 2,
-      failedIds: ['scan-milk', 'scan-oats'],
-      failedReasons: ['Choose which item this is first.', 'Nothing on hand to take out.'],
-      failedCodes: ['product_unresolved', 'none_on_hand'],
-    },
-    visible: ['Choose which item this is first.', 'Nothing on hand to take out.', 'New item'],
-    absent: ['No close match found.'],
-    pendingBarcodes: ['111', '222'],
-    goneBarcodes: [],
-    cardReason: { barcode: '111', text: 'Choose which item this is first.' },
-    searchOn: ['111'],
-    noSearchOn: ['222'],
-    amberBarcodes: ['222'],
-  },
-  {
-    name: 'a batch without failedCodes still shows only the reason',
-    action: 'batch',
-    pendingAfter: 'oats',
-    batch: {
-      updatedCount: 2,
-      committedIds: ['scan-milk'],
-      failedIds: ['scan-oats'],
-      failedReasons: ['Nothing on hand to take out.'],
-    },
-    visible: ['Nothing on hand to take out.', fallback],
-    absent: ['New item', 'No close match found.'],
-    once: [fallback],
-    pendingBarcodes: ['222'],
-    goneBarcodes: ['111'],
-    cardReason: { barcode: '222', text: 'Nothing on hand to take out.' },
-    noSearchOn: ['222'],
-  },
-  {
-    name: 'link_target_gone drops the stale suggestion without another commit',
-    action: 'confirm-milk',
-    pendingAfter: 'both',
-    household: [householdItem('stale', 'Stale Oats', 1), householdItem('kept', 'Kept Oats', 2)],
-    commit: {
-      status: 409,
-      body: {
-        error: 'Which item is this?',
-        code: 'no_item',
-        suggestions: [
-          { itemId: 'item-stale', productId: 'prod-stale', name: 'Stale Oats', onHand: 1 },
-          { itemId: 'item-kept', productId: 'prod-kept', name: 'Kept Oats', onHand: 2 },
-        ],
-      },
-    },
-    relink: {
-      name: 'Stale Oats',
-      remaining: 'Kept Oats',
-      status: 409,
-      body: {
-        error: "That item isn't available anymore. Pick another.",
-        code: 'link_target_gone',
-      },
-    },
-    visible: ["That item isn't available anymore. Pick another.", 'Kept Oats', 'New item'],
-    absent: ['Stale Oats', 'No close match found.', 'No inventory item is available'],
-    pendingBarcodes: ['111', '222'],
-    goneBarcodes: [],
-    cardWithoutAlert: '111',
-    toast: "That item isn't available anymore. Pick another.",
-    instanceFetches: 0,
-    hideMore: '111',
-  },
-  {
-    name: 'link_target_gone with nothing left keeps search and the no-match line',
-    action: 'confirm-milk',
-    pendingAfter: 'both',
-    household: [householdItem('stale', 'Stale Oats', 1)],
-    commit: {
-      status: 409,
-      body: {
-        error: 'Which item is this?',
-        code: 'no_item',
-        suggestions: [
-          { itemId: 'item-stale', productId: 'prod-stale', name: 'Stale Oats', onHand: 1 },
-        ],
-      },
-    },
-    relink: {
-      name: 'Stale Oats',
-      remaining: null,
-      status: 409,
-      body: {
-        error: "That item isn't available anymore. Pick another.",
-        code: 'link_target_gone',
-      },
-    },
-    visible: ["That item isn't available anymore. Pick another.", 'No close match found.', 'New item'],
-    absent: ['Stale Oats', 'No inventory item is available'],
-    pendingBarcodes: ['111', '222'],
-    goneBarcodes: [],
-    hideMore: '111',
-    cardWithoutAlert: '111',
-    toast: "That item isn't available anymore. Pick another.",
-  },
-  {
-    name: 'More stays hidden while the link card is open',
-    action: 'confirm-milk',
-    pendingAfter: 'both',
-    commit: { status: 409, body: { error: 'barcode is not linked', code: 'no_item', suggestions: [] } },
-    visible: ['New item', 'No close match found.'],
-    absent: ['No inventory item is available'],
-    pendingBarcodes: ['111', '222'],
-    goneBarcodes: [],
-    hideMore: '111',
-    cardWithoutAlert: '111',
-  },
-  {
     name: 'a known product missing from the list stays confirmable',
     action: 'view',
     pendingAfter: 'both',
@@ -811,72 +644,6 @@ const cases: OutcomeCase[] = [
     pendingBarcodes: ['111', '222'],
     goneBarcodes: [],
     cardWithoutAlert: '111',
-  },
-  {
-    name: 'an empty search lists household items, including zero on hand',
-    action: 'confirm-milk',
-    pendingAfter: 'both',
-    commit: { status: 409, body: { error: 'barcode is not linked', code: 'no_item', suggestions: [] } },
-    household: searchHousehold,
-    catalog: searchCatalog,
-    searchLook: { query: '', present: ['Empty Oats', 'Plain Rice'], absent: ['Catalog Oats'] },
-    visible: ['New item'],
-    absent: ['Catalog Oats', 'No inventory item is available'],
-    pendingBarcodes: ['111', '222'],
-    goneBarcodes: [],
-  },
-  {
-    name: 'search matches a household item without matching case',
-    action: 'confirm-milk',
-    pendingAfter: 'both',
-    commit: { status: 409, body: { error: 'barcode is not linked', code: 'no_item', suggestions: [] } },
-    household: searchHousehold,
-    catalog: searchCatalog,
-    searchLook: { query: 'oats', present: ['Empty Oats'], absent: ['Plain Rice', 'Catalog Oats'] },
-    visible: ['New item'],
-    absent: ['Catalog Oats'],
-    pendingBarcodes: ['111', '222'],
-    goneBarcodes: [],
-  },
-  {
-    name: 'picking a household search result commits that product',
-    action: 'confirm-milk',
-    pendingAfter: 'oats',
-    commit: { status: 409, body: { error: 'barcode is not linked', code: 'no_item', suggestions: [] } },
-    household: searchHousehold,
-    catalog: searchCatalog,
-    searchPick: { query: 'oats', option: 'Empty Oats', productId: 'prod-empty', absent: ['Plain Rice', 'Catalog Oats'] },
-    visible: [],
-    absent: ['Catalog Oats'],
-    pendingBarcodes: ['222'],
-    goneBarcodes: ['111'],
-    quiet: true,
-  },
-  {
-    name: 'search with no household match says nothing matched',
-    action: 'confirm-milk',
-    pendingAfter: 'both',
-    commit: { status: 409, body: { error: 'barcode is not linked', code: 'no_item', suggestions: [] } },
-    household: searchHousehold,
-    catalog: searchCatalog,
-    searchLook: { query: 'zzzz', present: [], absent: ['Empty Oats', 'Plain Rice', 'Catalog Oats'], unmatched: true },
-    visible: ['No matching products.', 'New item'],
-    absent: [],
-    pendingBarcodes: ['111', '222'],
-    goneBarcodes: [],
-  },
-  {
-    name: 'the link search opens on focus and click and closes on blur',
-    action: 'confirm-milk',
-    pendingAfter: 'both',
-    commit: { status: 409, body: { error: 'barcode is not linked', code: 'no_item', suggestions: [] } },
-    household: searchHousehold,
-    catalog: searchCatalog,
-    searchLook: { query: '', present: ['Empty Oats', 'Plain Rice'], absent: ['Catalog Oats'], toggle: true },
-    visible: ['New item'],
-    absent: [],
-    pendingBarcodes: ['111', '222'],
-    goneBarcodes: [],
   },
   {
     name: 'an all-success batch with no failedIds shows no banner',
@@ -1253,7 +1020,6 @@ describe('scan commit outcomes', () => {
     let batchRound = 0;
     let releaseSecondBatch = () => {};
     let instanceFetches = 0;
-    let inventoryFetches = 0;
     const commitBodies: { linkProductId?: string }[] = [];
     const batchRequests: Record<string, unknown>[] = [];
     const backend = installFakeBackend();
@@ -1283,10 +1049,6 @@ describe('scan commit outcomes', () => {
         pending = row.pendingAfterConfirm ?? row.pendingAfter;
         const parsed = (req.body ?? {}) as { linkProductId?: string };
         commitBodies.push(parsed);
-        if (parsed.linkProductId && row.relink) return jsonResponse(row.relink.body, row.relink.status);
-        if (parsed.linkProductId && row.searchPick) {
-          return { ...committedMilk, productId: parsed.linkProductId };
-        }
         const commit = row.commit ?? { status: 200, body: committedMilk };
         if (commit.empty) return new Response(null, { status: commit.status });
         return jsonResponse(commit.body, commit.status);
@@ -1298,10 +1060,7 @@ describe('scan commit outcomes', () => {
       })
       .on('GET', /status=pending/, () =>
         pending === 'crowd' ? (row.cards ?? []) : pendingEntries(pending, row.kept ?? []))
-      .on('GET', '/api/inventory', () => {
-        inventoryFetches += 1;
-        return householdFor(row);
-      })
+      .on('GET', '/api/inventory', () => householdFor(row))
       .on('GET', '/api/products/lookup', { product: null, source: '' })
       .on('GET', '/api/products', () => row.catalog ?? []);
 
@@ -1404,57 +1163,6 @@ describe('scan commit outcomes', () => {
       leaveRef.current();
     }
 
-    if (row.relink && milkCard) {
-      const beforeInventory = inventoryFetches;
-      await openLinkOptions(milkCard);
-      fireEvent.click(await within(milkCard).findByRole('button', { name: `Link ${row.relink.name}` }));
-      await waitFor(() => expect(inventoryFetches).toBeGreaterThan(beforeInventory));
-    }
-    if (row.searchLook && milkCard) {
-      await openLinkOptions(milkCard);
-      const search = await within(milkCard).findByLabelText('Search products');
-      if (row.searchLook.toggle) {
-        fireEvent.focus(search);
-        expect(search).toHaveAttribute('aria-expanded', 'true');
-        for (const name of row.searchLook.present) {
-          expect(await within(milkCard).findByRole('option', { name, hidden: true })).toBeInTheDocument();
-        }
-        fireEvent.blur(search);
-        expect(search.getAttribute('aria-expanded')).not.toBe('true');
-        fireEvent.click(search);
-        expect(search).toHaveAttribute('aria-expanded', 'true');
-      }
-      if (row.searchLook.query !== '') {
-        fireEvent.change(search, { target: { value: row.searchLook.query } });
-      } else if (!row.searchLook.toggle) {
-        fireEvent.focus(search);
-      }
-      for (const name of row.searchLook.present) {
-        expect(await within(milkCard).findByRole('option', { name, hidden: true })).toBeInTheDocument();
-      }
-      for (const name of row.searchLook.absent) {
-        expect(within(milkCard).queryByRole('option', { name, hidden: true })).not.toBeInTheDocument();
-      }
-      if (row.searchLook.unmatched) {
-        expect(within(milkCard).getByText('No matching products.')).toBeInTheDocument();
-      }
-    }
-    if (row.searchPick && milkCard) {
-      await openLinkOptions(milkCard);
-      const search = await within(milkCard).findByLabelText('Search products');
-      fireEvent.change(search, { target: { value: row.searchPick.query } });
-      fireEvent.focus(search);
-      fireEvent.click(search);
-      expect(await within(milkCard).findByRole('option', { name: row.searchPick.option, hidden: true })).toBeInTheDocument();
-      for (const name of row.searchPick.absent) {
-        expect(within(milkCard).queryByRole('option', { name, hidden: true })).not.toBeInTheDocument();
-      }
-      fireEvent.click(within(milkCard).getByRole('option', { name: row.searchPick.option, hidden: true }));
-    }
-
-    if (row.visible.some((text) => text === 'No close match found.' || text === 'Rolled Oats Nearby')) {
-      await openLinkOptions();
-    }
     await waitFor(() => {
       for (const barcode of row.goneBarcodes) {
         expect(screen.queryByRole('article', { name: scanName(barcode) })).not.toBeInTheDocument();
@@ -1474,7 +1182,7 @@ describe('scan commit outcomes', () => {
         expect(within(card).queryByRole('alert')).not.toBeInTheDocument();
       }
       if (row.quiet) {
-        const extra = screen.queryAllByRole('alert').filter((alert) => !alert.textContent?.includes('Mode:'));
+        const extra = screen.queryAllByRole('alert').filter((alert) => !alert.textContent.includes('Mode:'));
         expect(extra).toEqual([]);
       }
       if (row.bannerGone) {
@@ -1515,7 +1223,7 @@ describe('scan commit outcomes', () => {
       if (row.bannerKind === 'failure') {
         const alerts = failureBanners();
         expect(alerts).toHaveLength(1);
-        const bannerText = alerts[0]?.textContent?.replace(/\s+/g, ' ').trim();
+        const bannerText = alerts[0]?.textContent.replace(/\s+/g, ' ').trim();
         expect(bannerText?.startsWith(fallback)).toBe(true);
         expect(bannerText).toContain(row.bannerLine);
         const line = screen.getByText(row.bannerLine ?? '');
@@ -1589,104 +1297,13 @@ describe('scan commit outcomes', () => {
       const card = screen.getByRole('article', { name: scanName(row.cardOnce.barcode) });
       expect(within(card).getAllByText(row.cardOnce.text)).toHaveLength(1);
     }
-    if (row.unlinked) {
-      const card = screen.getByRole('article', { name: scanName('111') });
-      expect(within(card).getByRole('region', { name: 'New item' })).toBeInTheDocument();
-      await openLinkOptions(card);
-      expect(within(card).getByLabelText('Search products')).toBeInTheDocument();
-      expect(within(card).queryByText('Not in your pantry', { exact: false })).not.toBeInTheDocument();
-      expect(within(card).queryByText('Nothing on hand', { exact: false })).not.toBeInTheDocument();
-      if (row.unlinked === 'empty') {
-        expect(within(card).getByText('No close match found.')).toBeInTheDocument();
-        expect(within(card).queryByRole('button', { name: /^Link / })).not.toBeInTheDocument();
-      } else if (row.unlinked === 'search') {
-        expect(within(card).queryByText('No close match found.')).not.toBeInTheDocument();
-        expect(within(card).queryByRole('button', { name: /^Link / })).not.toBeInTheDocument();
-      } else {
-        expect(within(card).getByRole('button', { name: 'Link Rolled Oats Nearby' })).toBeInTheDocument();
-        expect(within(card).queryByText('No close match found.')).not.toBeInTheDocument();
-      }
-    }
-    for (const barcode of row.searchOn ?? []) {
-      const card = screen.getByRole('article', { name: scanName(barcode) });
-      expect(within(card).getByRole('region', { name: 'New item' })).toBeInTheDocument();
-      await openLinkOptions(card);
-      expect(within(card).getByLabelText('Search products')).toBeInTheDocument();
-      expect(within(card).queryByText('No close match found.')).not.toBeInTheDocument();
-    }
-    for (const barcode of row.noSearchOn ?? []) {
-      const card = screen.getByRole('article', { name: scanName(barcode) });
-      expect(within(card).queryByLabelText('Search products')).not.toBeInTheDocument();
-      expect(within(card).queryByRole('region', { name: 'New item' })).not.toBeInTheDocument();
-    }
-    if (row.relink) {
-      const card = screen.getByRole('article', { name: scanName('111') });
-      expect(within(card).queryByRole('button', { name: `Link ${row.relink.name}` })).not.toBeInTheDocument();
-      if (row.relink.remaining === null) {
-        expect(within(card).getByText('No close match found.')).toBeInTheDocument();
-        expect(within(card).getByLabelText('Search products')).toBeInTheDocument();
-        expect(within(card).queryByRole('button', { name: /^Link / })).not.toBeInTheDocument();
-      } else {
-        expect(within(card).getByRole('button', { name: `Link ${row.relink.remaining}` })).toBeInTheDocument();
-        const search = within(card).getByLabelText('Search products');
-        fireEvent.focus(search);
-        expect(within(card).queryByRole('option', { name: row.relink.name, hidden: true })).not.toBeInTheDocument();
-        expect(await within(card).findByRole('option', { name: row.relink.remaining, hidden: true })).toBeInTheDocument();
-      }
-      expect(commitBodies).toEqual([{}, { linkProductId: 'prod-stale' }]);
-    }
     if (row.hideMore) {
       const card = screen.getByRole('article', { name: scanName(row.hideMore) });
       expect(within(card).queryByRole('button', { name: 'More' })).not.toBeInTheDocument();
-    }
-    if (row.searchPick) {
-      expect(commitBodies).toContainEqual({ linkProductId: row.searchPick.productId });
     }
     if (row.dismiss) {
       expect(screen.getByRole('button', { name: 'Dismiss' })).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /^Link / })).not.toBeInTheDocument();
     }
-  });
-
-  it('keeps an open link search when a different card commits', async () => {
-    let pending: PendingSet = 'both';
-    const household = [
-      householdItem('milk', 'Milk', 2),
-      householdItem('oats', 'Oats', 2),
-      householdItem('empty', 'Empty Oats', 0),
-    ];
-    installFakeBackend()
-      .on('POST', /\/commit$/, (req) => {
-        if (req.url.includes('scan-oats')) {
-          pending = 'milk';
-          return { ...oats, status: 'committed' };
-        }
-        return jsonResponse({ error: 'barcode is not linked', code: 'no_item', suggestions: [] }, 409);
-      })
-      .on('GET', /status=pending/, () => pendingEntries(pending, []))
-      .on('GET', '/api/inventory', household)
-      .on('GET', '/api/products', [product('prod-catalog', 'Catalog Oats')]);
-
-    render(<ScanQueuePage />);
-    const milkCard = await screen.findByRole('article', { name: scanName('111') });
-    const oatsCard = screen.getByRole('article', { name: scanName('222') });
-    fireEvent.click(within(milkCard).getByRole('button', { name: 'Confirm' }));
-    await openLinkOptions(milkCard);
-    const search = await within(milkCard).findByLabelText('Search products');
-    fireEvent.change(search, { target: { value: 'Oats' } });
-    expect(await within(milkCard).findByRole('option', { name: 'Empty Oats', hidden: true })).toBeInTheDocument();
-
-    fireEvent.click(within(oatsCard).getByRole('button', { name: 'Confirm' }));
-
-    await waitFor(() => {
-      expect(screen.queryByRole('article', { name: scanName('222') })).not.toBeInTheDocument();
-    });
-    const stillOpen = screen.getByRole('article', { name: scanName('111') });
-    expect(within(stillOpen).getByRole('region', { name: 'New item' })).toBeInTheDocument();
-    const stillSearch = within(stillOpen).getByLabelText('Search products');
-    expect(stillSearch).toHaveValue('Oats');
-    fireEvent.focus(stillSearch);
-    expect(await within(stillOpen).findByRole('option', { name: 'Empty Oats', hidden: true })).toBeInTheDocument();
-    expect(within(stillOpen).queryByRole('option', { name: 'Catalog Oats', hidden: true })).not.toBeInTheDocument();
   });
 });

@@ -1,0 +1,23 @@
+{
+  "classOnly": [
+    "scan-session-select",
+    "shelf-select"
+  ],
+  "dead": [
+    "drawer-close",
+    "drawer-header",
+    "drawer-title",
+    "modal-body",
+    "modal-close",
+    "modal-header",
+    "modal-inner",
+    "modal-overlay",
+    "modal-root",
+    "scan-direction-hint--stock_in",
+    "scan-direction-hint--stock_out",
+    "scan-entry-qty",
+    "scan-view-tabs--stock_in",
+    "scan-view-tabs--stock_out",
+    "shopping-row-remove"
+  ]
+}

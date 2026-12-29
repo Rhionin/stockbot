@@ -373,6 +373,17 @@ func TestRunBuffersWhileServerIsDown(t *testing.T) {
 		_ = pr.Close()
 	})
 	tick := make(chan time.Time, 1)
+	// Run arms its timer once per pass through the loop, so each receive here
+	// means the pass before it, and everything it handled, has finished.
+	armed := make(chan struct{}, 64)
+	waitPass := func() {
+		t.Helper()
+		select {
+		case <-armed:
+		case <-time.After(10 * time.Second):
+			t.Fatal("run did not finish its pass")
+		}
+	}
 	var restarted string
 	h, _ := newTestHub(t, api, func(o *Options) {
 		o.Now = func() time.Time {
@@ -386,7 +397,13 @@ func TestRunBuffersWhileServerIsDown(t *testing.T) {
 			t.Error("Run slept inside a retry")
 			return errors.New("run must not sleep")
 		}
-		o.After = func(time.Duration) <-chan time.Time { return tick }
+		o.After = func(time.Duration) <-chan time.Time {
+			select {
+			case armed <- struct{}{}:
+			default:
+			}
+			return tick
+		}
 		o.OnRestart = func(path string) error {
 			restarted = path
 			return nil
@@ -424,16 +441,11 @@ func TestRunBuffersWhileServerIsDown(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	deadline := time.Now().Add(5 * time.Second)
-	for {
-		depth, _ := h.Queued()
-		if depth == 3 {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("queued %d while the server was down", depth)
-		}
-		time.Sleep(10 * time.Millisecond)
+	for range 4 {
+		waitPass()
+	}
+	if depth, _ := h.Queued(); depth != 3 {
+		t.Fatalf("queued %d while the server was down", depth)
 	}
 	api.mu.Lock()
 	startupBeats := len(api.beats)
@@ -446,23 +458,17 @@ func TestRunBuffersWhileServerIsDown(t *testing.T) {
 	now = start.Add(HeartbeatInterval)
 	clockMu.Unlock()
 	fireTick(tick)
+	waitPass()
 
-	deadline = time.Now().Add(5 * time.Second)
-	for {
-		api.mu.Lock()
-		n := len(api.beats)
-		var queued int
-		if n > 0 {
-			queued = api.beats[n-1].Queued
-		}
-		api.mu.Unlock()
-		if n >= 2 && queued == 3 && h.RollbackPending() && currentTarget(t, h.releaseRoot) == prev {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("beats %d queued %d rollback %v current %s", n, queued, h.RollbackPending(), currentTarget(t, h.releaseRoot))
-		}
-		time.Sleep(10 * time.Millisecond)
+	api.mu.Lock()
+	n := len(api.beats)
+	queued := 0
+	if n > 0 {
+		queued = api.beats[n-1].Queued
+	}
+	api.mu.Unlock()
+	if n < 2 || queued != 3 || !h.RollbackPending() || currentTarget(t, h.releaseRoot) != prev {
+		t.Fatalf("beats %d queued %d rollback %v current %s", n, queued, h.RollbackPending(), currentTarget(t, h.releaseRoot))
 	}
 
 	api.mu.Lock()
@@ -473,17 +479,12 @@ func TestRunBuffersWhileServerIsDown(t *testing.T) {
 	clockMu.Unlock()
 	fireTick(tick)
 
-	deadline = time.Now().Add(5 * time.Second)
-	for {
-		depth, _ := h.Queued()
-		if depth == 0 && len(api.batches) > 0 {
-			break
-		}
-		fireTick(tick)
-		if time.Now().After(deadline) {
-			t.Fatalf("queue %d batches %d after recovery", depth, len(api.batches))
-		}
-		time.Sleep(10 * time.Millisecond)
+	waitPass()
+	api.mu.Lock()
+	sentBatches := len(api.batches)
+	api.mu.Unlock()
+	if depth, _ := h.Queued(); depth != 0 || sentBatches == 0 {
+		t.Fatalf("queue %d batches %d after recovery", depth, sentBatches)
 	}
 	seen := map[string]int{}
 	api.mu.Lock()

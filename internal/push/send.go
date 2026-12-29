@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Rhionin/stockbot/internal/events"
+	"github.com/Rhionin/stockbot/internal/publichost"
 	"github.com/Rhionin/stockbot/internal/tenant"
 	webpush "github.com/SherClockHolmes/webpush-go"
 )
@@ -38,7 +39,12 @@ func pushRecordSize(payload []byte) uint32 {
 	return uint32(len(payload) + pushRecordOverhead)
 }
 
-var pushClient = &http.Client{Timeout: 15 * time.Second}
+// pushClient does not follow redirects: a push service answers directly, and
+// a redirect could point the request at an internal address.
+var pushClient = &http.Client{
+	Timeout:       15 * time.Second,
+	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+}
 
 // Sender delivers a notice to every stored browser and drops subscriptions
 // the push service says are gone.
@@ -57,13 +63,17 @@ func NewSender(subs *Subscriptions, cfg Config) *Sender {
 // when a batch settles, so a scan already confirmed is not announced again.
 // A batch that was still waiting out its quiet period is armed again from
 // the due time stored for it, so a restart does not drop that alert.
-// The listener stops when ctx ends.
-func Listen(ctx context.Context, scope tenant.Scope, b *events.Broadcaster, sender *Sender, scans scanReader) {
+// The listener stops when ctx ends; the returned channel closes once it has
+// stopped and left the broadcaster.
+func Listen(ctx context.Context, scope tenant.Scope, b *events.Broadcaster, sender *Sender, scans scanReader) <-chan struct{} {
+	stopped := make(chan struct{})
 	if b == nil || sender == nil || !sender.cfg.CanSend() || !scope.Valid() {
-		return
+		close(stopped)
+		return stopped
 	}
 	msgs, unsub := b.SubscribeAll()
 	go func() {
+		defer close(stopped)
 		defer unsub()
 		byHouse := map[string]*attention{}
 		ensure := func(id string) *attention {
@@ -120,6 +130,7 @@ func Listen(ctx context.Context, scope tenant.Scope, b *events.Broadcaster, send
 			alerts.handle(msg)
 		}
 	}()
+	return stopped
 }
 
 // Notify pushes one notice to subscriptions for the current public host.
@@ -201,6 +212,10 @@ func (s *Sender) deliverAll(ctx context.Context, scope tenant.Scope, notice Noti
 	for _, sub := range send {
 		if !s.canReach(sub) {
 			skipped++
+			continue
+		}
+		if !sub.IsFCM() && !publichost.Name(endpointHostname(sub.Endpoint)) {
+			log.Printf("scan alerts: skipped a subscription whose address is not a public push service")
 			continue
 		}
 		status, _ := s.deliver(ctx, sub, payload)
@@ -307,6 +322,14 @@ func deliverWebPush(client webpush.HTTPClient, cfg Config, sub Subscription, pay
 		return 0, err
 	}
 	return 0, nil
+}
+
+func endpointHostname(raw string) string {
+	parsed, err := url.Parse(raw)
+	if err != nil {
+		return ""
+	}
+	return parsed.Hostname()
 }
 
 func endpointHost(raw string) string {

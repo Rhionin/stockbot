@@ -26,8 +26,6 @@ type Kroger struct {
 	ClientID     string
 	ClientSecret string
 	RedirectURI  string
-	// ModalityRaw is the trimmed value as set, for seeding households.
-	ModalityRaw string
 	// Modality is PICKUP or DELIVERY; anything else falls back to PICKUP.
 	Modality  string
 	BatchSize int
@@ -48,9 +46,6 @@ type Config struct {
 	ExternalLookupDisabled bool
 
 	Kroger Kroger
-
-	// RetiredScannerUserID is the value of the retired single-account variable.
-	RetiredScannerUserID string
 
 	StockInBarcode  string
 	StockOutBarcode string
@@ -101,10 +96,9 @@ func Load(getenv func(string) string) Config {
 		ClientID:     trim("KROGER_CLIENT_ID"),
 		ClientSecret: trim("KROGER_CLIENT_SECRET"),
 		RedirectURI:  trim("KROGER_REDIRECT_URI"),
-		ModalityRaw:  trim("KROGER_MODALITY"),
 		BatchSize:    DefaultKrogerBatchSize,
 	}
-	c.Kroger.Modality = strings.ToUpper(c.Kroger.ModalityRaw)
+	c.Kroger.Modality = strings.ToUpper(trim("KROGER_MODALITY"))
 	if c.Kroger.Modality == "" {
 		c.Kroger.Modality = "PICKUP"
 	} else if c.Kroger.Modality != "PICKUP" && c.Kroger.Modality != "DELIVERY" {
@@ -119,8 +113,6 @@ func Load(getenv func(string) string) Config {
 			c.Kroger.BatchSize = n
 		}
 	}
-
-	c.RetiredScannerUserID = getenv(retiredScannerKey)
 
 	c.StockInBarcode = orDefault("STOCK_IN_CONTROL_BARCODE", "STOCK_IN")
 	c.StockOutBarcode = orDefault("STOCK_OUT_CONTROL_BARCODE", "STOCK_OUT")
@@ -138,9 +130,6 @@ func Load(getenv func(string) string) Config {
 	c.FCMServiceKey = trim("FCM_SERVICE_ACCOUNT_B64")
 	return c
 }
-
-// retiredScannerKey names the variable that used to pick the only account.
-const retiredScannerKey = "HEADLESS_" + "USER_ID"
 
 // duration parses a Go duration. A value that parses is used as given, even
 // when non-positive: 0s is a legitimate "always revalidate" debugging setting.

@@ -34,7 +34,7 @@ type ProviderCredentialDeleteHandler struct {
 }
 
 func (h *ProviderCredentialPutHandler) Handle(req Request[providerCredentialBody, providerCredentialParams]) (*api.CredentialView, error) {
-	if req.PathParams.ProviderID == "kroger" {
+	if req.PathParams.ProviderID == krogerProviderID {
 		return nil, NotFound("provider is not registered")
 	}
 	if err := h.requireServerOperator(req.Context); err != nil {
@@ -115,7 +115,7 @@ func (h *ProviderCredentialPutHandler) Handle(req Request[providerCredentialBody
 }
 
 func (h *ProviderCredentialDeleteHandler) Handle(req Request[struct{}, providerCredentialParams]) (*api.CredentialView, error) {
-	if req.PathParams.ProviderID == "kroger" {
+	if req.PathParams.ProviderID == krogerProviderID {
 		return nil, NotFound("provider is not registered")
 	}
 	if err := h.requireServerOperator(req.Context); err != nil {

@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
+import { holdRoute } from './helpers';
 
 const shotDir = process.env.ZERO_FOR_TRIP_SHOTS ?? '/opt/cursor/artifacts';
 mkdirSync(shotDir, { recursive: true });
@@ -147,7 +148,6 @@ type ListMockState = {
 
 type MockOptions = {
   offListOnly?: boolean;
-  dontRestockDelayMs?: number;
   dontRestockFails?: boolean;
   groupLine?: boolean;
 };
@@ -195,7 +195,6 @@ async function installShoppingMocks(
         body: JSON.stringify({ error: 'synthetic failure' }),
       });
     }
-    if (options.dontRestockDelayMs) await new Promise((resolve) => setTimeout(resolve, options.dontRestockDelayMs));
     return route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -211,7 +210,6 @@ async function installShoppingMocks(
     if (options.dontRestockFails) {
       return route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'fail' }) });
     }
-    if (options.dontRestockDelayMs) await new Promise((resolve) => setTimeout(resolve, options.dontRestockDelayMs));
     return route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -441,7 +439,11 @@ test.describe('zero for trip screenshots (synthetic)', () => {
       });
 
       test(`loading state ${viewport.label}px ${theme}`, async ({ page }) => {
-        await installShoppingMocks(page, { dontRestockDelayMs: 3000 });
+        await installShoppingMocks(page);
+        const held = await holdRoute(page, '**/api/restock/items/item-synth-tea/dont-restock', {
+          method: 'POST',
+          forward: (route) => route.fallback(),
+        });
         await prepareReducedMotion(page);
         if (theme === 'dark') await page.emulateMedia({ colorScheme: 'dark' });
         await page.setViewportSize({ width: viewport.width, height: viewport.height });
@@ -454,6 +456,7 @@ test.describe('zero for trip screenshots (synthetic)', () => {
         const duringWidth = (await button.boundingBox())!.width;
         expect(Math.abs(beforeWidth - duringWidth)).toBeLessThanOrEqual(0.5);
         await row.screenshot({ path: join(shotDir, `679-nudge-loading${suffix}.png`) });
+        held.release();
       });
 
       test(`error state ${viewport.label}px ${theme}`, async ({ page }) => {

@@ -1,6 +1,5 @@
-import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
-import { violationText } from './helpers'
+import { axeScan, violationText } from './helpers'
 
 async function createProduct(
   request: APIRequestContext,
@@ -21,7 +20,7 @@ async function setScheme(page: Page, scheme: 'light' | 'dark') {
 }
 
 async function expectClean(page: Page) {
-  const results = await new AxeBuilder({ page }).include("[data-ui~='bin-page']").analyze()
+  const results = await axeScan(page).include("[data-ui~='bin-page']").analyze()
   expect(results.violations, violationText(results.violations)).toEqual([])
 }
 

@@ -8,6 +8,7 @@ import (
 
 	"github.com/Rhionin/stockbot/internal/api"
 	"github.com/Rhionin/stockbot/internal/auth"
+	barcodec "github.com/Rhionin/stockbot/internal/barcode"
 	"github.com/Rhionin/stockbot/internal/product"
 	"github.com/Rhionin/stockbot/internal/scan"
 	"github.com/Rhionin/stockbot/internal/tenant"
@@ -55,7 +56,7 @@ type ScanCreateHandler struct {
 }
 
 func (h *ScanCreateHandler) Handle(req Request[api.CreateScanRequest, struct{}]) (Created, error) {
-	if req.Body.Barcode == "" {
+	if scan.TrimASCII(req.Body.Barcode) == "" {
 		return Created{}, BadRequest("barcode is required")
 	}
 	if scan.LooksLikePairingCode(req.Body.Barcode) {
@@ -93,7 +94,7 @@ func (h *ScanCreateHandler) Handle(req Request[api.CreateScanRequest, struct{}])
 		return Created{Value: created}, nil
 	}
 
-	log.Printf("scan received: barcode=%q direction=%s user=%s", req.Body.Barcode, directionLabel(req.Body.Direction), req.Body.UserID)
+	log.Printf("scan received: barcode=%s direction=%s user=%s", barcodec.LogRef(req.Body.Barcode), directionLabel(req.Body.Direction), req.Body.UserID)
 
 	notice := scan.AnnounceProcessing(h.Events, scope.HouseholdID(), req.Body.UserID, req.Body.Barcode, req.Body.Direction, scannedAt)
 
@@ -116,7 +117,7 @@ func (h *ScanCreateHandler) Handle(req Request[api.CreateScanRequest, struct{}])
 		return Created{}, InternalError(err)
 	}
 
-	log.Printf("scan queued: id=%s barcode=%q direction=%s status=%s unitCount=%d", created.ID, created.Barcode, directionLabel(created.Direction), created.Status, created.UnitCount)
+	log.Printf("scan queued: id=%s barcode=%s direction=%s status=%s unitCount=%d", created.ID, barcodec.LogRef(created.Barcode), directionLabel(created.Direction), created.Status, created.UnitCount)
 
 	return Created{Value: created}, nil
 }

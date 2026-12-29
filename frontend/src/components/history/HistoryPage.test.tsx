@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { pressMenuItem } from '../../test/menuAction';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { undoPreviewPath } from '@stockbot/shared/contract';
@@ -56,11 +57,12 @@ const view: HistoryView = {
 
 let backend: FakeBackend;
 const ITEM_HISTORY = '/api/items/item-1/history';
-const seedItem = (next: unknown) => backend.on('GET', ITEM_HISTORY, next);
+const seedItem = (next: object) => backend.on('GET', ITEM_HISTORY, next);
 const previewRequests = () => backend.requests.filter((r) => r.path.endsWith('/preview'));
 const unreadablePreview = () => Promise.reject(new TypeError('Failed to fetch'));
 const moveRequests = (method: string) => backend.requests.filter((r) => r.method === method && r.path.startsWith('/api/moves/') && !r.path.endsWith('/preview'));
-const settle = () => act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
+// Fake backends answer on microtasks, so draining them settles the page without a timer.
+const settle = () => act(async () => { for (let turn = 0; turn < 20; turn += 1) await Promise.resolve(); });
 
 const renderHistory = (path = '/inventory/item-1/history') => render(
   <MemoryRouter initialEntries={[path]}>
@@ -118,23 +120,32 @@ describe('HistoryPage', () => {
     expect(screen.queryByText('1 short')).not.toBeInTheDocument();
   });
 
-  it.each([
-    { count: 40, shown: true },
-    { count: 39, shown: false },
-  ])('says older moves are on the History page only when $count moves came back: $shown', async ({ count, shown }) => {
-    const moves = Array.from({ length: count }, (_, index) => ({ ...view.moves[0]!, id: `move-${index}`, quantity: index + 1 }));
+  it('keeps Show more until the server says nothing older is left', async () => {
+    const page = (from: number, count: number) => Array.from({ length: count }, (_, index) => ({
+      ...view.moves[0]!, id: `move-${from + index}`, quantity: from + index + 1,
+    }));
+    seedItem({ ...view, moves: page(0, 40), nextBefore: 'cursor-1' });
+    backend.on('GET', `${ITEM_HISTORY}?before=cursor-1`, { ...view, moves: page(40, 40), nextBefore: 'cursor-2' });
+    backend.on('GET', `${ITEM_HISTORY}?before=cursor-2`, { ...view, moves: page(80, 5) });
+    render(<><MemoryRouter><HistoryPage inlineItemId="item-1" /></MemoryRouter></>);
+
+    await screen.findByText('Used 1');
+    expect(screen.getAllByRole('listitem')).toHaveLength(40);
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
+    await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(80));
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
+    await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(85));
+    expect(screen.queryByRole('button', { name: 'Show more' })).not.toBeInTheDocument();
+  });
+
+  it('shows no Show more when the server reports nothing older', async () => {
+    const moves = Array.from({ length: 40 }, (_, index) => ({ ...view.moves[0]!, id: `move-${index}`, quantity: index + 1 }));
     seedItem({ ...view, moves });
     render(<><MemoryRouter><HistoryPage inlineItemId="item-1" /></MemoryRouter></>);
 
     await screen.findByText('Used 1');
-    const note = /Showing the latest 40 movements/;
-    expect(screen.getAllByRole('listitem')).toHaveLength(count);
-    if (shown) {
-      expect(screen.getByText(note)).toBeInTheDocument();
-      expect(screen.getByRole('link', { name: 'History page' })).toHaveAttribute('href', '/history');
-    } else {
-      expect(screen.queryByText(note)).not.toBeInTheDocument();
-    }
+    expect(screen.getAllByRole('listitem')).toHaveLength(40);
+    expect(screen.queryByRole('button', { name: 'Show more' })).not.toBeInTheDocument();
   });
 
   it('opens the inline history with the stock chart and leaves the working to the rate', async () => {
@@ -170,7 +181,7 @@ describe('HistoryPage', () => {
     </MemoryRouter></>);
     await screen.findByText('Used 1');
     fireEvent.click(screen.getByRole('button', { name: /Actions for Used 1/ }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Change quantity' }));
+    await pressMenuItem('Change quantity');
     expect(await screen.findByRole('dialog', { name: 'Change quantity' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Browser Back', hidden: true }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Change quantity' })).not.toBeInTheDocument());
@@ -211,7 +222,7 @@ describe('HistoryPage', () => {
     await screen.findByText('Used 1');
 
     fireEvent.click(screen.getByRole('button', { name: /Actions for Used 1/ }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Change quantity' }));
+    await pressMenuItem('Change quantity');
     const field = screen.getByLabelText('How many units were actually used?');
     fireEvent.change(field, { target: { value: '2' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save quantity' }));
@@ -227,7 +238,7 @@ describe('HistoryPage', () => {
     await screen.findByText('Used 1');
 
     fireEvent.click(screen.getByRole('button', { name: /Actions for Used 1/ }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Undo this use' }));
+    await pressMenuItem('Undo this use');
     const dialog = screen.getByRole('dialog', { name: 'Undo this use?' });
     expect(within(dialog).getByText(/goes back on the shelf/)).toBeInTheDocument();
 
@@ -235,7 +246,7 @@ describe('HistoryPage', () => {
     expect(moveRequests('DELETE')).toEqual([]);
 
     fireEvent.click(screen.getByRole('button', { name: /Actions for Used 1/ }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Undo this use' }));
+    await pressMenuItem('Undo this use');
     fireEvent.click(screen.getByRole('button', { name: 'Undo this use' }));
 
     await waitFor(() => expect(screen.queryByText('Used 1')).not.toBeInTheDocument());
@@ -259,7 +270,7 @@ describe('HistoryPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Actions for Stocked in 1/ }));
     expect(screen.queryByRole('menuitem', { name: 'Change quantity' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Undo this stock in' }));
+    await pressMenuItem('Undo this stock in');
     const added = screen.getByRole('dialog', { name: 'Undo "Add it and take it out"?' });
     expect(within(added).getByText('This removes both the add and the take-out for Black Beans, as if neither happened.')).toBeInTheDocument();
     await waitFor(() => expect(within(added).getByText('Black Beans will be hidden from your inventory again, since none are on hand.')).toBeVisible());
@@ -269,7 +280,7 @@ describe('HistoryPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Actions for Used 1/ }));
     expect(screen.queryByRole('menuitem', { name: 'Change quantity' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Undo this use' }));
+    await pressMenuItem('Undo this use');
     const used = screen.getByRole('dialog', { name: 'Undo "Add it and take it out"?' });
     expect(within(used).queryByText(/goes back on the shelf/)).not.toBeInTheDocument();
     await waitFor(() => expect(within(used).getByText('Black Beans will be hidden from your inventory again, since none are on hand.')).toBeVisible());
@@ -305,7 +316,7 @@ describe('HistoryPage', () => {
     });
     renderHistory();
     fireEvent.click(await screen.findByRole('button', { name: /Actions for Stocked in 1/ }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Undo this stock in' }));
+    await pressMenuItem('Undo this stock in');
     const dialog = screen.getByRole('dialog', { name: 'Undo "Add it and take it out"?' });
     expect(within(dialog).getByText(pairBody)).toBeInTheDocument();
     await waitFor(() => expect(previewRequests()).toHaveLength(1));
@@ -326,12 +337,54 @@ describe('HistoryPage', () => {
     expect(previewRequests()).toEqual([]);
   });
 
+  it('retries a failed load with Try again, and keeps the message after a second failure', async () => {
+    seedItem(jsonReply({ error: 'Unable to load history.' }, 500));
+    renderHistory();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Unable to load history.');
+    const reads = () => backend.requests.filter((r) => r.method === 'GET' && r.path === ITEM_HISTORY).length;
+    const before = reads();
+    seedItem(jsonReply({ error: 'Unable to load history.' }, 500));
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(reads()).toBe(before + 1));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Unable to load history.');
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+
+    seedItem(view);
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('heading', { name: 'Black Beans' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+  });
+
+  it('offers Go to Inventory on an empty product history and Go to the group on a group', async () => {
+    seedItem({ ...view, moves: [] });
+    backend.on('GET', '/api/groups/group-1/history', { ...view, kind: 'group', moves: [] });
+    const first = renderHistory();
+    expect(await screen.findByText(/No stock moves yet/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Go to Inventory' })).toHaveAttribute('href', '/inventory');
+    first.unmount();
+    renderHistory('/groups/group-1/history');
+    expect(await screen.findByText(/No stock moves yet/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Go to the group' })).toHaveAttribute('href', '/groups/group-1');
+  });
+
+  it('clears a filter that matches nothing with Show all moves', async () => {
+    seedItem({ ...view, moves: view.moves.filter((move) => move.direction === 'out') });
+    renderHistory('/groups/group-1/history');
+    backend.on('GET', '/api/groups/group-1/history', { ...view, kind: 'group', moves: view.moves.filter((move) => move.direction === 'out') });
+    fireEvent.click(await screen.findByRole('button', { name: 'Stocked in' }));
+    expect(await screen.findByText('No stocked-in moves in this list.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Show all moves' }));
+    expect(screen.queryByText('No stocked-in moves in this list.')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Recent' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('does not preview while the dialog is closed or for a normal move', async () => {
     renderHistory();
     await screen.findByText('Used 1');
     expect(previewRequests()).toEqual([]);
     fireEvent.click(screen.getByRole('button', { name: /Actions for Used 1/ }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Undo this use' }));
+    await pressMenuItem('Undo this use');
     expect(screen.getByRole('dialog', { name: 'Undo this use?' })).toBeInTheDocument();
     expect(previewRequests()).toEqual([]);
   });
@@ -360,7 +413,7 @@ describe('HistoryPage', () => {
 
   const openPairUndo = async () => {
     fireEvent.click(await screen.findByRole('button', { name: /Actions for Stocked in 1/ }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Undo this stock in' }));
+    await pressMenuItem('Undo this stock in');
     return screen.getByRole('dialog', { name: 'Undo "Add it and take it out"?' });
   };
 
@@ -460,7 +513,7 @@ describe('HistoryPage', () => {
     renderHistory();
     await screen.findByText('Used 1');
     fireEvent.click(screen.getByRole('button', { name: /Actions for Used 1/ }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Change quantity' }));
+    await pressMenuItem('Change quantity');
     fireEvent.click(screen.getByRole('button', { name: 'Save quantity' }));
     expect(await screen.findByText(sentence)).toBeInTheDocument();
   });
@@ -485,6 +538,6 @@ describe('HistoryPage', () => {
     renderHistory('/groups/group-1/history');
 
     expect(await screen.findByRole('heading', { name: 'Beans' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Group' })).toHaveAttribute('href', '/groups/group-1');
+    expect(screen.queryByRole('link', { name: /^Back to / })).not.toBeInTheDocument();
   });
 });

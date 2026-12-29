@@ -248,13 +248,15 @@ func TestReplanCoalescerCompletesAfterDrainTimeout(t *testing.T) {
 		return []shopping.PlannedLine{{ItemID: itemID, Quantity: 3}}, nil, nil
 	}, deps.shopping)
 	manualDebounce(coalescer)
-	coalescer.DrainGate = func() { time.Sleep(300 * time.Millisecond) }
+	release := gateUntilReleased(t)
+	coalescer.DrainGate = release.wait
 	if err := coalescer.Enqueue(ctx, scope, shopping.CauseTakenOut, []string{key}, shopping.BurstMeta{N: 1, Direction: "taken_out"}); err != nil {
 		t.Fatal(err)
 	}
 	if coalescer.Drain(ctx, scope.HouseholdID(), 50*time.Millisecond) {
 		t.Fatal("expected first drain to time out")
 	}
+	release.open()
 	if !coalescer.Drain(ctx, scope.HouseholdID(), 2*time.Second) {
 		t.Fatal("expected second drain to complete")
 	}
@@ -422,8 +424,9 @@ func TestReplanCoalescerDrainCancelKeepsJob(t *testing.T) {
 	ctx := context.Background()
 	itemID := createTestItem(t, deps, ctx, "prod-p2-arch", "P2 Arch")
 	key := shopping.ItemLineKey(itemID)
+	release := gateUntilReleased(t)
 	coalescer := shopping.NewListCoalescer(deps.db, deps.db, func(_ context.Context, _ tenant.Scope, _ time.Time) ([]shopping.PlannedLine, []shopping.ShelfMember, error) {
-		time.Sleep(300 * time.Millisecond)
+		release.wait()
 		return []shopping.PlannedLine{{ItemID: itemID, Quantity: 3}}, nil, nil
 	}, deps.shopping)
 	manualDebounce(coalescer)
@@ -433,6 +436,7 @@ func TestReplanCoalescerDrainCancelKeepsJob(t *testing.T) {
 		t.Fatal("expected first drain to time out")
 	}
 	cancel()
+	release.open()
 	if !coalescer.Drain(ctx, scope.HouseholdID(), 2*time.Second) {
 		t.Fatal("expected drain to finish job after cancel")
 	}
@@ -520,7 +524,8 @@ func TestReplanCoalescerDrainDuringRunAppliesPendingKeys(t *testing.T) {
 		return []shopping.PlannedLine{{ItemID: itemA, Quantity: 2}, {ItemID: itemB, Quantity: 4}}, nil, nil
 	}, deps.shopping)
 	manualDebounce(coalescer)
-	coalescer.DrainGate = func() { time.Sleep(300 * time.Millisecond) }
+	release := gateUntilReleased(t)
+	coalescer.DrainGate = release.wait
 	_ = coalescer.Enqueue(ctx, scope, shopping.CauseTakenOut, []string{shopping.ItemLineKey(itemA)}, shopping.BurstMeta{N: 1, Direction: "taken_out"})
 	if coalescer.Drain(ctx, scope.HouseholdID(), 50*time.Millisecond) {
 		t.Fatal("expected first drain timeout while job runs")
@@ -529,6 +534,7 @@ func TestReplanCoalescerDrainDuringRunAppliesPendingKeys(t *testing.T) {
 	if coalescer.Drain(ctx, scope.HouseholdID(), 50*time.Millisecond) {
 		t.Fatal("expected second drain timeout while follow-up pending")
 	}
+	release.open()
 	if !coalescer.Drain(ctx, scope.HouseholdID(), 3*time.Second) {
 		t.Fatal("expected final drain to finish both keys")
 	}
@@ -540,6 +546,22 @@ func TestReplanCoalescerDrainDuringRunAppliesPendingKeys(t *testing.T) {
 		t.Fatalf("B row count %d want 1", n)
 	}
 }
+
+// releaseGate blocks a job until the test opens it, so a Drain timeout is
+// deterministic instead of racing a sleep.
+type releaseGate struct {
+	ch   chan struct{}
+	once sync.Once
+}
+
+func gateUntilReleased(t *testing.T) *releaseGate {
+	g := &releaseGate{ch: make(chan struct{})}
+	t.Cleanup(g.open)
+	return g
+}
+
+func (g *releaseGate) wait() { <-g.ch }
+func (g *releaseGate) open() { g.once.Do(func() { close(g.ch) }) }
 
 func mustExecShopping(t *testing.T, db *sql.DB, q string, args ...any) {
 	t.Helper()

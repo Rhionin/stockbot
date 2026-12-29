@@ -119,12 +119,14 @@ function PaneHostSession({ children, showPane }: { children: ReactNode; showPane
     const candidates = [previous, ...order.slice(index + 1).map((entry) => entry.itemId), ...order.slice(0, Math.max(0, index)).reverse().map((entry) => entry.itemId)];
     let timer = 0;
     const frame = window.requestAnimationFrame(() => {
+      const active = document.activeElement;
+      const focusFree = !active || active === document.body || active.id.startsWith('shelf-open-');
       const links = Array.from(document.querySelectorAll<HTMLElement>('[data-item-id]'));
       for (const id of candidates) {
         const target = links.find((link) => link.dataset['itemId'] === id && !link.getAttribute('aria-label')?.startsWith('Photo of '));
         if (!target) continue;
         if (!restorePosition && typeof target.scrollIntoView === 'function') target.scrollIntoView({ block: 'nearest' });
-        target.focus({ preventScroll: true });
+        if (focusFree) target.focus({ preventScroll: true });
         const row = target.closest('article, li');
         row?.classList.add('is-return');
         row?.setAttribute('aria-current', 'true');

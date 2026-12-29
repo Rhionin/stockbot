@@ -21,6 +21,11 @@ type Service struct {
 	streams  *Streams
 	presence *presence
 
+	// directScanner reports whether this server's own scanner is connected.
+	// While it is nil or false, kind=direct devices stay out of device lists
+	// and counts and are never online.
+	directScanner func() bool
+
 	mu            sync.Mutex
 	resetAttempts map[string]int
 
@@ -34,6 +39,16 @@ type Service struct {
 	productLookup       DeviceProductResolver
 	deviceScanProcessor DeviceScanProcessor
 	deviceIngestEvents  DeviceIngestEventPublisher
+
+	// raceHook lets a test run a competing write between a check and the
+	// write transaction that depends on it. Nil in production.
+	raceHook func(step string)
+}
+
+func (s *Service) race(step string) {
+	if s.raceHook != nil {
+		s.raceHook(step)
+	}
 }
 
 // NewService uses the pantry database. setupDir is the display-file directory.
@@ -47,6 +62,17 @@ func NewService(db *sql.DB, setupDir string) *Service {
 		presence:      newPresence(),
 		resetAttempts: map[string]int{},
 	}
+}
+
+// SetDirectScanner supplies a live check for whether this server's own scanner
+// is connected. Without one, or while it reports false, the direct device is
+// hidden from device lists and counts and is never reported online.
+func (s *Service) SetDirectScanner(connected func() bool) {
+	s.directScanner = connected
+}
+
+func (s *Service) directScannerConnected() bool {
+	return s.directScanner != nil && s.directScanner()
 }
 
 func (s *Service) clock() time.Time {
@@ -145,37 +171,47 @@ type SessionUser struct {
 
 // SessionHousehold is one membership on the session payload.
 type SessionHousehold struct {
-	HouseholdID string  `json:"householdId"`
-	Name        string  `json:"name"`
-	Role        string  `json:"role"`
-	DeletedAt   *string `json:"deletedAt"`
+	HouseholdID string `json:"householdId"`
+	Name        string `json:"name"`
+	Role        string `json:"role" tstype:"HouseholdRole"`
+	// DeletedAt is set while the household is inside the restore window.
+	DeletedAt *string `json:"deletedAt"`
 }
 
 // HouseholdCard is the same membership with the switcher field name.
 type HouseholdCard struct {
 	ID        string  `json:"id"`
 	Name      string  `json:"name"`
-	Role      string  `json:"role"`
+	Role      string  `json:"role" tstype:"HouseholdRole"`
 	DeletedAt *string `json:"deletedAt"`
 }
 
-// SessionView is GET /api/auth/session and the login payload, without the token.
+// SessionState is GET /api/auth/session: who is signed in and which households they belong to.
+type SessionState struct {
+	// User is null when nobody is signed in.
+	User *SessionUser `json:"user"`
+	Kind string       `json:"kind" tstype:"SessionKind"`
+	// Memberships is the membership list; householdId is the membership id.
+	Memberships []SessionHousehold `json:"memberships"`
+	// Households is the switcher list: the same rows as Memberships with id instead of householdId.
+	Households        []HouseholdCard `json:"households"`
+	ActiveHouseholdID *string         `json:"activeHouseholdId"`
+	Operator          bool            `json:"operator"`
+}
+
+// SessionView is the login payload: the session plus, for Expo clients, the session token.
 type SessionView struct {
-	User              *SessionUser       `json:"user"`
-	Kind              string             `json:"kind"`
-	Memberships       []SessionHousehold `json:"memberships"`
-	Households        []HouseholdCard    `json:"households"`
-	ActiveHouseholdID *string            `json:"activeHouseholdId"`
-	Operator          bool               `json:"operator"`
-	Token             string             `json:"token,omitempty"`
+	SessionState `json:",inline"`
+	// Token is the sbs_ session token. The web sets a cookie instead, so it is absent there.
+	Token string `json:"token,omitempty"`
 }
 
 func emptySession(kind string) SessionView {
-	return SessionView{
+	return SessionView{SessionState: SessionState{
 		Kind:        kind,
 		Memberships: []SessionHousehold{},
 		Households:  []HouseholdCard{},
-	}
+	}}
 }
 
 // Authenticate checks the local directory. A missing account and a wrong
@@ -208,6 +244,7 @@ func (s *Service) Authenticate(ctx context.Context, email, password string) (Acc
 		return Account{}, unauthorized()
 	}
 	acct.Operator = op == 1
+	acct.pwHash = hash
 	return acct, nil
 }
 
@@ -242,17 +279,37 @@ func (s *Service) LoginAccount(ctx context.Context, email, password, kind string
 		}
 		return SessionView{}, err
 	}
-	active, err := s.pickActive(ctx, s.db, acct.ID)
+	s.race("login-verified")
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return SessionView{}, AsError(err)
+	}
+	defer tx.Rollback()
+	var stored string
+	err = tx.QueryRowContext(ctx, `
+		SELECT pw_hash FROM users WHERE id = ? AND deleted_at IS NULL`, acct.ID).Scan(&stored)
+	if err == sql.ErrNoRows || (err == nil && stored != acct.pwHash) {
+		ae := unauthorized()
+		ae.Count = true
+		return SessionView{}, ae
+	}
+	if err != nil {
+		return SessionView{}, AsError(err)
+	}
+	active, err := s.pickActive(ctx, tx, acct.ID)
 	if err != nil {
 		return SessionView{}, err
 	}
-	token, err := s.insertSession(ctx, s.db, acct.ID, sessionKind(kind), "personal", active)
+	token, err := s.insertSession(ctx, tx, acct.ID, sessionKind(kind), "personal", active)
 	if err != nil {
 		return SessionView{}, err
 	}
-	view, err := s.accountView(ctx, s.db, acct.ID, active)
+	view, err := s.accountView(ctx, tx, acct.ID, active)
 	if err != nil {
 		return SessionView{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return SessionView{}, AsError(err)
 	}
 	view.Token = token
 	return view, nil
@@ -421,23 +478,34 @@ func (s *Service) SwitchHousehold(ctx context.Context, token, householdID string
 	if p.Kind != "account" {
 		return SessionView{}, notFound()
 	}
-	role, _, ok, err := s.membershipRole(ctx, s.db, p.UserID, householdID)
-	if err != nil {
+	if _, _, ok, err := s.membershipRole(ctx, s.db, p.UserID, householdID); err != nil {
 		return SessionView{}, err
-	}
-	if !ok {
+	} else if !ok {
 		return SessionView{}, notFound()
 	}
-	if _, err := s.db.ExecContext(ctx, `
+	s.race("switch-checked")
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return SessionView{}, AsError(err)
+	}
+	defer tx.Rollback()
+	if _, _, ok, err := s.membershipRole(ctx, tx, p.UserID, householdID); err != nil {
+		return SessionView{}, err
+	} else if !ok {
+		return SessionView{}, notFound()
+	}
+	if _, err := tx.ExecContext(ctx, `
 		UPDATE sessions SET active_household_id = ? WHERE id_hash = ?`,
 		householdID, HashOpaque(token)); err != nil {
 		return SessionView{}, AsError(err)
 	}
-	view, err = s.accountView(ctx, s.db, p.UserID, householdID)
+	view, err = s.accountView(ctx, tx, p.UserID, householdID)
 	if err != nil {
 		return SessionView{}, err
 	}
-	_ = role
+	if err := tx.Commit(); err != nil {
+		return SessionView{}, AsError(err)
+	}
 	return view, nil
 }
 

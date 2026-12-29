@@ -105,7 +105,7 @@ describe('buildShelf', () => {
     const built = rows();
     expect(built.some((row) => row.kind === 'item' && row.item.item.productId === 'lemon')).toBe(false);
     const oat = built.find((row) => row.kind === 'item');
-    expect(oat).toEqual({ kind: 'item', id: 'oat', item: expect.anything() as unknown, qualifier: expect.any(String) as unknown });
+    expect(oat).toEqual({ kind: 'item', id: 'oat', item: expect.anything() as unknown, barcodes: [], qualifier: expect.any(String) as unknown });
   });
 
   it('takes an item row\'s package size from the catalog, since the inventory read has none', () => {
@@ -134,6 +134,25 @@ describe('buildShelf', () => {
     expect(filterShelf(built, '', 'ungrouped').map((row) => row.id)).toEqual(['oat']);
     expect(filterShelf(built, 'glacier', 'all').map((row) => row.id)).toEqual(['powder']);
     expect(filterShelf(built, 'bakery', 'all')).toEqual([]);
+  });
+
+  it('finds a product or group by barcode, in full or by its last digits', () => {
+    const built = buildShelf({
+      items: [item('oat', 'Oat milk'), item('rice', 'Rice'), item('lemon', 'Lemon-Lime')],
+      groups: [powder()],
+      suggestions: [],
+      catalog: [
+        product('oat', 'Oat milk', { barcodes: ['0012345678905'] }),
+        product('rice', 'Rice', { barcodes: ['0099999678905'] }),
+        product('lemon', 'Lemon-Lime', { barcodes: ['0055550001111'] }),
+      ],
+      householdMonths: 3,
+    });
+    expect(filterShelf(built, '0012345678905', 'all').map((row) => row.id)).toEqual(['oat']);
+    expect(filterShelf(built, ' 678905 ', 'all').map((row) => row.id)).toEqual(['oat', 'rice']);
+    expect(filterShelf(built, '001111', 'all').map((row) => row.id)).toEqual(['powder']);
+    expect(filterShelf(built, '000000', 'all')).toEqual([]);
+    expect(filterShelf(built, '1111', 'all')).toEqual([]);
   });
 
   it('notes Pick a rule only while the rule is unset', () => {

@@ -210,25 +210,19 @@ func TestRunHTTPServersShutsThePeerDownWhenServeReturnsBeforeStop(t *testing.T) 
 
 func readEntry(t *testing.T, addr string) string {
 	t.Helper()
-	deadline := time.Now().Add(2 * time.Second)
-	var last error
-	for time.Now().Before(deadline) {
-		res, err := http.Get("http://" + addr + "/")
-		if err != nil {
-			last = err
-			time.Sleep(10 * time.Millisecond)
-			continue
-		}
-		defer res.Body.Close()
-		body, err := io.ReadAll(res.Body)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if res.StatusCode != http.StatusOK {
-			t.Fatalf("status %d %s", res.StatusCode, body)
-		}
-		return string(body)
+	// openListeners has already bound the socket, so the connection queues
+	// until Serve accepts it.
+	res, err := http.Get("http://" + addr + "/")
+	if err != nil {
+		t.Fatalf("GET %s: %v", addr, err)
 	}
-	t.Fatalf("GET %s: %v", addr, last)
-	return ""
+	defer res.Body.Close()
+	body, err := io.ReadAll(res.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("status %d %s", res.StatusCode, body)
+	}
+	return string(body)
 }

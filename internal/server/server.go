@@ -4,7 +4,9 @@ package server
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"github.com/Rhionin/stockbot/internal/sentryproxy"
+	"github.com/Rhionin/stockbot/internal/telemetry"
 	"net/http"
 	"strings"
 
@@ -57,10 +59,16 @@ type config struct {
 	site             app.RuntimeConfig
 	gate             *accounts
 	hosting          Hosting
+	backupStatus     *telemetry.BackupStatus
 }
 
 // Option is a functional option for NewHandler.
 type Option func(*config)
+
+// WithBackupStatus makes /api/telemetry report the nightly backup outcome.
+func WithBackupStatus(b *telemetry.BackupStatus) Option {
+	return func(c *config) { c.backupStatus = b }
+}
 
 // WithCartRegistry supplies the grocery-provider registry and fulfillment
 // ledger that back the provider and provisioning endpoints. When unset, the
@@ -264,6 +272,9 @@ type deviceProductResolver struct {
 
 func (r deviceProductResolver) Lookup(ctx context.Context, scope tenant.Scope, barcode string) (auth.DeviceProductMatch, error) {
 	res, err := r.lookup.Lookup(ctx, scope, barcode)
+	if errors.Is(err, product.ErrNotLookupable) {
+		return auth.DeviceProductMatch{}, nil
+	}
 	if err != nil {
 		return auth.DeviceProductMatch{}, err
 	}

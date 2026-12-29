@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ToastHost } from '@stockbot/ui/primitives';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -112,7 +112,7 @@ describe('ShoppingListPage', () => {
     expect(screen.getByRole('button', { name: 'Update the list' })).toBeInTheDocument();
     expect(within(table).getByText('Brown Rice')).toBeInTheDocument();
     expect(within(table).queryByText('Derived')).not.toBeInTheDocument();
-    expect(within(table).getByText('Green Tea')).toBeInTheDocument();
+    expect(await within(table).findByText('Green Tea')).toBeInTheDocument();
     expect(within(table).queryByText('replacing 2 you used')).not.toBeInTheDocument();
     expect(within(table).queryByText('Set a target quantity for automatic restocking.')).not.toBeInTheDocument();
 
@@ -191,7 +191,7 @@ describe('ShoppingListPage', () => {
     renderPage();
 
     const table = await screen.findByRole('region', { name: 'Shopping plan entries' });
-    expect(within(table).getByText('Green Tea')).toBeInTheDocument();
+    expect(await within(table).findByText('Green Tea')).toBeInTheDocument();
     expect(screen.queryByLabelText('Client ID')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Client secret')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Redirect URI')).not.toBeInTheDocument();
@@ -204,7 +204,7 @@ describe('ShoppingListPage', () => {
 
     expect(await screen.findByText(krogerAppCopy.linkNeed)).toBeInTheDocument();
     expect(screen.queryByText(/sent to Kroger/)).not.toBeInTheDocument();
-    expect(within(table).getByText('Green Tea')).toBeInTheDocument();
+    expect(await within(table).findByText('Green Tea')).toBeInTheDocument();
   });
 
   it('notes a sale without a preferred brand or an always-buy choice', async () => {
@@ -296,7 +296,8 @@ describe('ShoppingListPage', () => {
     renderPage();
 
     const table = await screen.findByRole('region', { name: 'Shopping plan entries' });
-    expect(within(table).getByText('Great Value Cut Green Beans')).toBeInTheDocument();
+    // The region renders empty while the list loads, so wait for the line itself.
+    expect(await within(table).findByText('Great Value Cut Green Beans')).toBeInTheDocument();
     expect(within(table).getByText('Cut green beans')).toBeInTheDocument();
     expect(within(table).queryByText('Always my favorite')).not.toBeInTheDocument();
     expect(within(table).queryByText('Pick a rule')).not.toBeInTheDocument();
@@ -481,12 +482,7 @@ describe('ShoppingListPage', () => {
         }
         expect(init?.body).toBe(JSON.stringify({ itemId: 'busy-b' }));
         lineItemId = 'busy-b';
-        return new Promise((resolve) => {
-          setTimeout(
-            () => resolve(jsonResponse({ ...entry, itemId: 'busy-b' })),
-            40,
-          );
-        });
+        return Promise.resolve(jsonResponse({ ...entry, itemId: 'busy-b' }));
       }
       throw new Error(`Unexpected request: ${url} ${method}`);
     });
@@ -639,6 +635,7 @@ describe('ShoppingListPage', () => {
     renderPage();
 
     await screen.findByRole('region', { name: 'Shopping plan entries' });
+    await waitFor(() => expect(screen.queryByLabelText('Loading shopping plan')).not.toBeInTheDocument());
     expect(screen.queryByLabelText('Grocery providers')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Send to Kroger' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Connect' })).not.toBeInTheDocument();
@@ -648,7 +645,7 @@ describe('ShoppingListPage', () => {
     expect(screen.queryByRole('button', { name: 'Send to your store' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Send to /i })).not.toBeInTheDocument();
     expect(
-      filterSpy.mock.calls.some((args) => args[0]?.some((row) => providerList.isKrogerProviderDisabled(row))),
+      filterSpy.mock.calls.some((args) => args[0].some((row) => providerList.isKrogerProviderDisabled(row))),
     ).toBe(true);
     filterSpy.mockRestore();
   });
@@ -713,6 +710,86 @@ describe('ShoppingListPage', () => {
     fireEvent.blur(screen.getByRole('textbox', { name: 'Amount for Green Tea' }));
     await waitFor(() => expect(adjustmentBody).toBe(JSON.stringify({ adjustment: 3 })));
     expect(adjustmentBody).not.toBe(JSON.stringify({ adjustment: 2 }));
+  });
+
+  describe('in-place refresh', () => {
+    const setup = () => {
+      const pending: Array<(quantity: number) => void> = [];
+      const entryWith = (quantity: number) => shoppingListEntry({
+        id: 'manual-1', itemId: 'tea', quantity, source: 'manual', purchasedAt: null,
+      });
+      const provider = [{
+        id: 'kroger',
+        displayName: 'Kroger',
+        capabilities: { auth: 'oauth2_authorization_code', delivery: 'server_push', confirmation: 'per_request', mutation: 'add_only', identity: 'derived' },
+        connectionState: 'connected',
+        credentialsConfigured: true,
+      }];
+      let holdLists = false;
+      vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        const method = init?.method ?? 'GET';
+        if (url === '/api/auth/session') {
+          return Promise.resolve(jsonResponse({
+            user: { id: 'user-1', email: 'admin@testhousehold.test', name: 'Admin' },
+            kind: 'account',
+            memberships: [{ householdId: 'hh-1', name: 'Pantry', role: 'owner', deletedAt: null }],
+            households: [{ id: 'hh-1', name: 'Pantry', role: 'owner', deletedAt: null }],
+            activeHouseholdId: 'hh-1',
+            operator: false,
+          }));
+        }
+        if (url === '/api/providers') return Promise.resolve(jsonResponse(provider));
+        if (url.startsWith('/api/shopping-list') && method === 'GET') {
+          if (url.includes('status=1')) return Promise.resolve(jsonResponse([entryWith(2)]));
+          if (!holdLists) return Promise.resolve(jsonResponse([entryWith(2)]));
+          return new Promise<Response>((resolve) => {
+            pending.push((quantity) => resolve(jsonResponse([entryWith(quantity)])));
+          });
+        }
+        if (url === '/api/inventory') return Promise.resolve(jsonResponse([inventoryItem('tea', 'Green Tea', null)]));
+        if (url === '/api/restock') return Promise.resolve(jsonResponse(null, 404));
+        throw new Error(`Unexpected request: ${method} ${url}`);
+      }));
+      return { pending, hold: () => { holdLists = true; } };
+    };
+
+    it('keeps the table and amount input mounted while a later load runs', async () => {
+      const { pending, hold } = setup();
+      resetStage1Client();
+      await getSession();
+      renderPage();
+      const input = await screen.findByRole('textbox', { name: 'Amount for Green Tea' });
+
+      hold();
+      window.dispatchEvent(new Event('stockbot:item-changed'));
+      await waitFor(() => expect(pending).toHaveLength(1));
+
+      expect(screen.queryByText('Loading shopping plan')).toBeNull();
+      expect(screen.getByRole('textbox', { name: 'Amount for Green Tea' })).toBe(input);
+      expect(screen.getByRole('button', { name: 'Update the list' })).toBeEnabled();
+      pending[0]?.(2);
+    });
+
+    it('ignores an older response that finishes after a newer one', async () => {
+      const { pending, hold } = setup();
+      resetStage1Client();
+      await getSession();
+      renderPage();
+      await screen.findByRole('textbox', { name: 'Amount for Green Tea' });
+
+      hold();
+      window.dispatchEvent(new Event('stockbot:item-changed'));
+      await waitFor(() => expect(pending).toHaveLength(1));
+      window.dispatchEvent(new Event('stockbot:item-changed'));
+      await waitFor(() => expect(pending).toHaveLength(2));
+
+      pending[1]?.(5);
+      await waitFor(() => expect(screen.getByRole('textbox', { name: 'Amount for Green Tea' })).toHaveValue('5'));
+      pending[0]?.(2);
+      await act(async () => { for (let turn = 0; turn < 20; turn += 1) await Promise.resolve(); });
+      expect(screen.getByRole('textbox', { name: 'Amount for Green Tea' })).toHaveValue('5');
+    });
   });
 
   it('keeps the Skipped this trip toggle at least 44px tall', async () => {
@@ -1434,7 +1511,7 @@ describe('ShoppingListPage', () => {
 
     renderPage();
     const table = await screen.findByRole('region', { name: 'Shopping plan entries' });
-    expect(within(table).getByText('Synth list A')).toBeInTheDocument();
+    expect(await within(table).findByText('Synth list A')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Actions for Synth list A' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Change target…' }));

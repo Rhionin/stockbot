@@ -4,7 +4,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { BATCH_FAILURE_FALLBACK, BUSY_SENTENCE, NOTHING_ON_HAND_TITLE, NO_SPACE_SENTENCE, OFFLINE_SENTENCE } from '@stockbot/shared/contract';
 import { ScanQueuePage } from './ScanQueuePage';
 import type { ScanEntry } from '@stockbot/shared/types';
-import { openLinkOptions } from './openLinkOptions';
+import { HOUSEHOLD_SWITCH_EVENT } from '../household/liveHints';
 
 class FakeEventSource {
   static instances: FakeEventSource[] = [];
@@ -92,6 +92,7 @@ interface QueueHarness {
   failInventory?: boolean;
   holdInventory?: boolean;
   batchResult?: Record<string, unknown>;
+  failModeSwitch?: boolean;
 }
 
 const renderQueue = (harness: QueueHarness) => {
@@ -153,21 +154,6 @@ const renderQueue = (harness: QueueHarness) => {
       if (id === 'scan-nospace-fail' || id === 'scan-nospace-first') {
         return Promise.resolve(json({ error: NO_SPACE_SENTENCE, code: 'no_space' }, 507));
       }
-      if (id === 'scan-link-ok' || id === 'scan-link-fail') {
-        const body = JSON.parse(String(init?.body ?? '{}')) as { linkProductId?: string };
-        if (typeof body.linkProductId === 'string' && body.linkProductId !== '') {
-          if (id === 'scan-link-fail') {
-            return Promise.resolve(json({ error: NO_SPACE_SENTENCE, code: 'no_space' }, 507));
-          }
-          pending = pending.filter((entry) => entry.id !== id);
-          return Promise.resolve(json({ status: 'committed' }));
-        }
-        return Promise.resolve(json({
-          error: 'Which item is this?',
-          code: 'no_item',
-          suggestions: [{ itemId: 'item-pears', productId: 'prod-pears', name: 'Sliced Pears', onHand: 3 }],
-        }, 409));
-      }
       if (id === 'scan-offline') {
         offlineCommits += 1;
         if (offlineCommits === 1) return Promise.reject(new TypeError('Failed to fetch'));
@@ -210,6 +196,7 @@ const renderQueue = (harness: QueueHarness) => {
       }));
     }
     if (url.endsWith('/api/scanner/mode') && method === 'POST') {
+      if (harness.failModeSwitch) return Promise.resolve(json({ error: 'Scanner is offline.' }, 500));
       return Promise.resolve(json({ mode: 'stock_in' }));
     }
     return Promise.reject(new Error(`Unexpected request: ${method} ${url}`));
@@ -221,7 +208,10 @@ const renderQueue = (harness: QueueHarness) => {
       <ScanQueuePage />
     </>,
   );
-  return { commits, batches, batchBodies, patches, releaseInventory, fetchMock };
+  const replacePending = (next: ScanEntry[]) => {
+    pending = next;
+  };
+  return { commits, batches, batchBodies, patches, releaseInventory, fetchMock, replacePending };
 };
 
 const milk = scan({ id: 'scan-milk', barcode: '111', productId: 'prod-milk', product: product('prod-milk', 'Milk') });
@@ -261,7 +251,7 @@ describe('nothing on hand queue', () => {
       scans: [milk, missing, zero, unresolved],
       inventory: [shelf('milk', 'Milk', 2), shelf('zero', 'Empty oats', 0)],
       amber: ['333'],
-      normal: ['111', '222', '444'],
+      normal: ['111', '222'],
       pill: '1 with nothing on hand',
       skip: 'Confirm skips the 1 with nothing on hand.',
     },
@@ -279,7 +269,7 @@ describe('nothing on hand queue', () => {
       scans: [milk, unresolved],
       inventory: [shelf('milk', 'Milk', 2)],
       amber: [],
-      normal: ['111', '444'],
+      normal: ['111'],
       pill: null,
       skip: null,
     },
@@ -351,19 +341,6 @@ describe('nothing on hand queue', () => {
     await screen.findByRole('article', { name: `Scan 333, ${NOTHING_ON_HAND_TITLE}` });
     expect(screen.getByRole('checkbox', { name: 'Select all eligible scans for batch approval' })).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByRole('button', { name: 'Confirm 0 selected scans' })).toBeDisabled();
-  });
-
-  it('an absent product shows the link offer, not an amber card', async () => {
-    renderQueue({ scans: [missing], inventory: [] });
-    const card = await screen.findByRole('article', { name: 'Scan 222' });
-    expect(within(card).queryByText(NOTHING_ON_HAND_TITLE)).not.toBeInTheDocument();
-    expect(within(card).queryByText('No inventory item is available for this product.')).not.toBeInTheDocument();
-    expect(within(card).queryByText('Not in your pantry')).not.toBeInTheDocument();
-    fireEvent.click(within(card).getByRole('button', { name: 'Confirm' }));
-    expect(await within(card).findByRole('region', { name: 'New item' })).toBeInTheDocument();
-    expect(within(card).queryByText(NOTHING_ON_HAND_TITLE)).not.toBeInTheDocument();
-    expect(within(card).queryByText('No inventory item is available for this product.')).not.toBeInTheDocument();
-    expect(within(card).queryByText('Not in your pantry')).not.toBeInTheDocument();
   });
 
   it('removes an empty card', async () => {
@@ -592,7 +569,7 @@ describe('nothing on hand queue', () => {
     expect(batchBodies).toEqual([{ scanEntryIds: ['scan-oats', 'scan-rice'], commit: true }]);
     expect(screen.queryByRole('article', { name: 'Scan 333' })).not.toBeInTheDocument();
     const banner = statusBanner();
-    expect(banner?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+    expect(banner?.textContent.replace(/\s+/g, ' ').trim()).toBe(
       '1 taken out. 1 with nothing on hand is still in the queue. Each one has its own Add it and take it out button.',
     );
     expect(within(banner as HTMLElement).getByText('1 taken out.')).toBeVisible();
@@ -629,8 +606,89 @@ describe('nothing on hand queue', () => {
     await confirmBatch(2);
     await waitFor(() => {
       const banner = statusBanner();
-      expect(banner?.textContent?.replace(/\s+/g, ' ').trim()).toContain('1 with nothing on hand is still in the queue.');
+      expect(banner?.textContent.replace(/\s+/g, ' ').trim()).toContain('1 with nothing on hand is still in the queue.');
       expect((screen.getByLabelText('Scan queue entries')).scrollTop).toBe(0);
+    });
+  });
+
+  describe('household switch', () => {
+    const oats = scan({ id: 'scan-oats', barcode: '333', productId: 'prod-oats', product: product('prod-oats', 'Oats') });
+    const rice = scan({ id: 'scan-rice', barcode: '666', productId: 'prod-rice', product: product('prod-rice', 'Rice') });
+    const oatsB = { ...oats, barcode: '888' };
+    const riceB = { ...rice, barcode: '999' };
+    const inventory = [shelf('oats', 'Oats', 2), shelf('rice', 'Rice', 2)];
+
+    const switchHousehold = async (replacePending: (next: ScanEntry[]) => void) => {
+      replacePending([oatsB, riceB]);
+      await act(async () => { window.dispatchEvent(new Event(HOUSEHOLD_SWITCH_EVENT)); });
+      expect(await screen.findByRole('article', { name: 'Scan 999' })).toBeInTheDocument();
+    };
+
+    it('drops the old household\'s pin, failure notice and lookup notice', async () => {
+      const { replacePending } = renderQueue({
+        scans: [oats, rice],
+        inventory,
+        batchResult: {
+          updatedCount: 0,
+          committedIds: [],
+          failedIds: ['scan-oats', 'scan-rice'],
+          failedReasons: [BUSY_SENTENCE, 'Nothing on hand to take out.'],
+          failedCodes: ['busy', 'none_on_hand'],
+        },
+      });
+      expect(await screen.findByRole('article', { name: 'Scan 333' })).toBeInTheDocument();
+      await confirmBatch(2);
+      await screen.findByRole('article', { name: `Scan 666, ${NOTHING_ON_HAND_TITLE}` });
+      await waitFor(() => expect(failureBanner()).not.toBeNull());
+      act(() => {
+        FakeEventSource.instances[0]?.dispatch('scan_processing', {
+          id: 'lookup-1', userId: 'user-1', barcode: '555', direction: 'stock_out', scannedAt: '2026-03-20T16:03:00Z',
+        });
+      });
+      expect(await screen.findByText('Looking up product')).toBeInTheDocument();
+
+      await switchHousehold(replacePending);
+
+      const riceCard = screen.getByRole('article', { name: 'Scan 999' });
+      expect(within(riceCard).getByRole('button', { name: 'Confirm' })).toBeInTheDocument();
+      expect(screen.queryByText(NOTHING_ON_HAND_TITLE)).not.toBeInTheDocument();
+      expect(failureBanner()).toBeNull();
+      expect(screen.queryByText('Looking up product')).not.toBeInTheDocument();
+    });
+
+    it('drops the old household\'s scanner mode error', async () => {
+      const { replacePending } = renderQueue({ scans: [oats], inventory, failModeSwitch: true });
+      expect(await screen.findByRole('article', { name: 'Scan 333' })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('tab', { name: /Stock in/ }));
+      const alert = await screen.findByText(/Scanner is offline|Unable to switch scanner mode/);
+
+      replacePending([{ ...oats, barcode: '888', direction: 'stock_in' }]);
+      await act(async () => { window.dispatchEvent(new Event(HOUSEHOLD_SWITCH_EVENT)); });
+      expect(await screen.findByRole('article', { name: 'Scan 888' })).toBeInTheDocument();
+      expect(alert).not.toBeInTheDocument();
+    });
+
+    it('drops the old household\'s partial-batch line', async () => {
+      const { replacePending } = renderQueue({
+        scans: [oats, rice],
+        inventory,
+        batchResult: {
+          updatedCount: 1,
+          committedIds: ['scan-oats'],
+          failedIds: ['scan-rice'],
+          failedReasons: [BUSY_SENTENCE],
+          failedCodes: ['busy'],
+          stockOutCounts: { 'scan-oats': { removedCount: 1, requestedCount: 2 } },
+        },
+      });
+      expect(await screen.findByRole('article', { name: 'Scan 333' })).toBeInTheDocument();
+      await confirmBatch(2);
+      const partialLine = 'Only 1 of 2 Oats was on hand, so 1 was taken out.';
+      await waitFor(() => expect(failureBanner()?.textContent).toContain(partialLine));
+
+      await switchHousehold(replacePending);
+
+      expect(screen.queryByText(partialLine)).not.toBeInTheDocument();
     });
   });
 
@@ -666,8 +724,12 @@ describe('nothing on hand queue', () => {
       },
     });
     expect(await screen.findByRole('article', { name: 'Scan 333' })).toBeInTheDocument();
-    await confirmBatch(2);
     const queue = screen.getByLabelText('Scan queue entries');
+    // Start scrolled down, so the wait below proves the banner's scroll to the
+    // top has run. jsdom starts at 0, and a scroll still pending would
+    // otherwise land after the 240 set below.
+    queue.scrollTop = 120;
+    await confirmBatch(2);
     await waitFor(() => {
       expect(statusBanner()).not.toBeNull();
       expect(queue.scrollTop).toBe(0);
@@ -713,7 +775,7 @@ describe('nothing on hand queue', () => {
     await confirmBatch(3);
     await waitFor(() => {
       const failure = batchBanner();
-      expect(failure?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Some scans could not be confirmed.');
+      expect(failure?.textContent.replace(/\s+/g, ' ').trim()).toBe('Some scans could not be confirmed.');
     });
     expect(statusBanner()).toBeNull();
     expect(screen.queryByText(/still in the queue/)).not.toBeInTheDocument();
@@ -753,41 +815,6 @@ describe('nothing on hand queue', () => {
     fireEvent.click(await screen.findByRole('tab', { name: /Stock out/ }));
     await waitFor(() => expect(within(screen.getByRole('article', { name: 'Scan 666' })).getByRole('button', { name: 'Confirm' })).toBeInTheDocument());
     expect(screen.queryByText(NOTHING_ON_HAND_TITLE)).not.toBeInTheDocument();
-    expectNoBatchBanner();
-  });
-
-  it('A mixed batch stays red until its non-amber failure is resolved.', async () => {
-    const rice = scan({
-      id: 'scan-rice',
-      barcode: '666',
-      productId: 'prod-rice',
-      product: product('prod-rice', 'Rice'),
-    });
-    const open = scan({ id: 'scan-open', barcode: '444', productId: null, product: undefined });
-    renderQueue({
-      scans: [rice, open],
-      inventory: [shelf('rice', 'Rice', 2)],
-      batchResult: {
-        updatedCount: 0,
-        committedIds: [],
-        failedIds: ['scan-rice', 'scan-open'],
-        failedReasons: ['Nothing on hand to take out.', 'Choose which item this is first.'],
-        failedCodes: ['none_on_hand', 'product_unresolved'],
-      },
-    });
-    expect(await screen.findByRole('article', { name: 'Scan 666' })).toBeInTheDocument();
-    await confirmBatch(2);
-    await waitFor(() => {
-      const failure = batchBanner();
-      expect(failure?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Some scans could not be confirmed.');
-      expect(within(failure as HTMLElement).getByRole('alert')).toBeInTheDocument();
-    });
-    expect(screen.getAllByText('Some scans could not be confirmed.')).toHaveLength(1);
-    expect(screen.getByRole('article', { name: `Scan 666, ${NOTHING_ON_HAND_TITLE}` })).toBeInTheDocument();
-    expect(within(screen.getByRole('article', { name: 'Scan 444' })).getByText('Choose which item this is first.')).toBeInTheDocument();
-    fireEvent.click(within(screen.getByRole('article', { name: 'Scan 444' })).getByRole('button', { name: 'Confirm' }));
-    await waitFor(() => expect(screen.queryByRole('article', { name: 'Scan 444' })).not.toBeInTheDocument());
-    expect(screen.getByRole('article', { name: `Scan 666, ${NOTHING_ON_HAND_TITLE}` })).toBeInTheDocument();
     expectNoBatchBanner();
   });
 
@@ -887,7 +914,7 @@ describe('nothing on hand queue', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select all eligible scans for batch approval' }));
     fireEvent.click(screen.getByRole('button', { name: `Confirm ${scans.length} selected scans` }));
     await waitFor(() => {
-      expect(batchBanner()?.textContent?.replace(/\s+/g, ' ').trim()).toBe(banner);
+      expect(batchBanner()?.textContent.replace(/\s+/g, ' ').trim()).toBe(banner);
     });
     const card = screen.getByRole('article', { name: 'Scan 444' });
     if (onCard) {
@@ -1166,59 +1193,6 @@ describe('nothing on hand queue', () => {
   });
 
   it.each([
-    { name: 'a successful link clears a busy notice', id: 'scan-link-ok', code: 'busy', banner: BUSY_SENTENCE, linked: true },
-    { name: 'a successful link clears a no_space notice', id: 'scan-link-ok', code: 'no_space', banner: NO_SPACE_SENTENCE, linked: true },
-    { name: 'a failed link keeps a busy notice', id: 'scan-link-fail', code: 'busy', banner: BUSY_SENTENCE, linked: false },
-    { name: 'a failed link keeps a no_space notice', id: 'scan-link-fail', code: 'no_space', banner: NO_SPACE_SENTENCE, linked: false },
-  ])('$name', async ({ id, code, banner, linked }) => {
-    const oats = scan({
-      id,
-      barcode: '555',
-      productId: 'prod-oats',
-      product: product('prod-oats', 'Oats'),
-    });
-    const rice = scan({
-      id: 'scan-rice',
-      barcode: '666',
-      productId: 'prod-rice',
-      product: product('prod-rice', 'Rice'),
-    });
-    const { commits } = renderQueue({
-      scans: [oats, rice],
-      inventory: [shelf('oats', 'Oats', 2), shelf('rice', 'Rice', 2)],
-      batchResult: {
-        updatedCount: 0,
-        committedIds: [],
-        failedIds: [oats.id, rice.id],
-        failedReasons: [banner, banner],
-        failedCodes: [code, code],
-      },
-    });
-    expect(await screen.findByRole('article', { name: 'Scan 555' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Select all eligible scans for batch approval' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm 2 selected scans' }));
-    const card = screen.getByRole('article', { name: 'Scan 555' });
-    expect((await screen.findByText(banner)).closest(BANNER)).not.toBeNull();
-    fireEvent.click(within(card).getByRole('button', { name: 'Confirm' }));
-    await openLinkOptions(card);
-    fireEvent.click(await within(card).findByRole('button', { name: 'Link Sliced Pears' }));
-    if (linked) {
-      await waitFor(() => expect(screen.queryByRole('article', { name: 'Scan 555' })).not.toBeInTheDocument());
-      expect(batchBanner()).toBeNull();
-      expect(screen.queryByText(banner)).not.toBeInTheDocument();
-      expect(screen.getByRole('article', { name: 'Scan 666' })).toBeInTheDocument();
-      return;
-    }
-    await waitFor(() => expect(commits.filter((commit) => commit === id)).toHaveLength(2));
-    expect(toasts()).toEqual([]);
-    expect(screen.getAllByText(banner)).toHaveLength(1);
-    expect(batchBanner()?.textContent).toContain(banner);
-    expect(within(screen.getByRole('article', { name: 'Scan 555' })).queryByText(banner)).not.toBeInTheDocument();
-    expect(screen.getByRole('article', { name: 'Scan 555' })).toBeInTheDocument();
-    expect(screen.getByRole('article', { name: 'Scan 666' })).toBeInTheDocument();
-  });
-
-  it.each([
     { name: 'a first busy confirm is only the banner', id: 'scan-busy-first', sentence: BUSY_SENTENCE },
     { name: 'a first no_space confirm is only the banner', id: 'scan-nospace-first', sentence: NO_SPACE_SENTENCE },
   ])('$name', async ({ id, sentence }) => {
@@ -1307,90 +1281,8 @@ describe('nothing on hand queue', () => {
     expect(toasts()).toEqual([]);
     expect(screen.queryByText('confirmed.', { exact: false })).not.toBeInTheDocument();
     expect(screen.getAllByText(sentence)).toHaveLength(1);
-    expect(batchBanner()?.textContent?.replace(/\s+/g, ' ').trim()).toBe(sentence);
+    expect(batchBanner()?.textContent.replace(/\s+/g, ' ').trim()).toBe(sentence);
     expect(within(screen.getByRole('article', { name: 'Scan 777' })).queryByText(sentence)).not.toBeInTheDocument();
-  });
-
-  it('a busy retry leaves the other card and the banner alone', async () => {
-    const oats = scan({
-      id: 'scan-oats',
-      barcode: '555',
-      productId: 'prod-oats',
-      product: product('prod-oats', 'Oats'),
-    });
-    const rice = scan({
-      id: 'scan-busy-fail',
-      barcode: '666',
-      productId: 'prod-rice',
-      product: product('prod-rice', 'Rice'),
-    });
-    const { commits } = renderQueue({
-      scans: [oats, rice],
-      inventory: [shelf('oats', 'Oats', 2), shelf('rice', 'Rice', 2)],
-      batchResult: {
-        updatedCount: 0,
-        committedIds: [],
-        failedIds: [oats.id, rice.id],
-        failedReasons: [BUSY_SENTENCE, 'Which item is this?'],
-        failedCodes: ['busy', 'no_item'],
-      },
-    });
-    expect(await screen.findByRole('article', { name: 'Scan 555' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Select all eligible scans for batch approval' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm 2 selected scans' }));
-    const banner = 'Some scans could not be confirmed.';
-    expect((await screen.findByText(banner)).closest(BANNER)).not.toBeNull();
-    expect(within(screen.getByRole('article', { name: 'Scan 666' })).getByText('Which item is this?')).toBeInTheDocument();
-    fireEvent.click(within(screen.getByRole('article', { name: 'Scan 666' })).getByRole('button', { name: 'Confirm' }));
-    await waitFor(() => expect(commits).toContain('scan-busy-fail'));
-    expect(toasts()).toEqual([]);
-    expect(screen.queryByText(BUSY_SENTENCE)).not.toBeInTheDocument();
-    expect(screen.getAllByText(banner)).toHaveLength(1);
-    expect(batchBanner()?.textContent?.replace(/\s+/g, ' ').trim()).toBe(banner);
-    expect(within(screen.getByRole('article', { name: 'Scan 666' })).getByText('Which item is this?')).toBeInTheDocument();
-    expect(screen.getByRole('article', { name: 'Scan 555' })).toBeInTheDocument();
-    expect(within(screen.getByRole('article', { name: 'Scan 555' })).queryByText('Which item is this?')).not.toBeInTheDocument();
-  });
-
-  it('a no_space retry leaves the other card and the banner alone', async () => {
-    const oats = scan({
-      id: 'scan-oats',
-      barcode: '555',
-      productId: 'prod-oats',
-      product: product('prod-oats', 'Oats'),
-    });
-    const rice = scan({
-      id: 'scan-nospace-fail',
-      barcode: '666',
-      productId: 'prod-rice',
-      product: product('prod-rice', 'Rice'),
-    });
-    const { commits } = renderQueue({
-      scans: [oats, rice],
-      inventory: [shelf('oats', 'Oats', 2), shelf('rice', 'Rice', 2)],
-      batchResult: {
-        updatedCount: 0,
-        committedIds: [],
-        failedIds: [oats.id, rice.id],
-        failedReasons: [BUSY_SENTENCE, 'Which item is this?'],
-        failedCodes: ['busy', 'no_item'],
-      },
-    });
-    expect(await screen.findByRole('article', { name: 'Scan 555' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Select all eligible scans for batch approval' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm 2 selected scans' }));
-    const banner = 'Some scans could not be confirmed.';
-    expect((await screen.findByText(banner)).closest(BANNER)).not.toBeNull();
-    expect(within(screen.getByRole('article', { name: 'Scan 666' })).getByText('Which item is this?')).toBeInTheDocument();
-    fireEvent.click(within(screen.getByRole('article', { name: 'Scan 666' })).getByRole('button', { name: 'Confirm' }));
-    await waitFor(() => expect(commits).toContain('scan-nospace-fail'));
-    expect(toasts()).toEqual([]);
-    expect(screen.queryByText(NO_SPACE_SENTENCE)).not.toBeInTheDocument();
-    expect(screen.getAllByText(banner)).toHaveLength(1);
-    expect(batchBanner()?.textContent?.replace(/\s+/g, ' ').trim()).toBe(banner);
-    expect(within(screen.getByRole('article', { name: 'Scan 666' })).getByText('Which item is this?')).toBeInTheDocument();
-    expect(screen.getByRole('article', { name: 'Scan 555' })).toBeInTheDocument();
-    expect(within(screen.getByRole('article', { name: 'Scan 555' })).queryByText('Which item is this?')).not.toBeInTheDocument();
   });
 
   it('a batch response with no committedIds key has no confirmed prefix', async () => {
@@ -1427,7 +1319,7 @@ describe('nothing on hand queue', () => {
     expect(screen.queryByText('confirmed.', { exact: false })).not.toBeInTheDocument();
   });
 
-  const bannerText = () => batchBanner()?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+  const bannerText = () => batchBanner()?.textContent.replace(/\s+/g, ' ').trim() ?? '';
 
   it.each([
     {
@@ -1457,15 +1349,6 @@ describe('nothing on hand queue', () => {
       ],
       confirmBarcode: '701',
       banner: 'Some scans could not be confirmed.',
-    },
-    {
-      name: 'resolving the last failure',
-      failures: [
-        { id: 'scan-a', barcode: '701', name: 'Oats', code: 'busy', message: BUSY_SENTENCE },
-        { id: 'scan-b', barcode: '702', name: 'Rice', code: 'no_item', message: 'Which item is this?' },
-      ],
-      confirmBarcode: '702',
-      banner: '',
     },
   ])('$name', async ({ failures, confirmBarcode, banner }) => {
     const scans = failures.map((failure) => scan({

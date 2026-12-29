@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { CloseIcon } from './CloseIcon.web';
+import { useOverlayHistory } from './overlayHistory.web';
 
 const TABBABLE = [
   'a[href]',
@@ -84,6 +85,8 @@ export function DialogFrame({
   useEffect(() => {
     latestClose.current = onClose;
   });
+
+  useOverlayHistory(opened, () => latestClose.current());
 
   useEffect(() => {
     if (!opened) return undefined;

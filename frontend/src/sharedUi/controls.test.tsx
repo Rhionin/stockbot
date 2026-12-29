@@ -84,10 +84,10 @@ describe('PasswordInput', () => {
     expect(type()).toBe('password');
   });
 
-  it('keeps focus in the field when the toggle is pressed and stays out of the tab order', () => {
+  it('keeps focus in the field when the toggle is pressed and stays reachable by Tab', () => {
     render(<PasswordInput label="Password" value="" onChangeText={() => {}} />);
     const toggle = screen.getByRole('button', { name: 'Toggle password visibility' });
-    expect(toggle).toHaveAttribute('tabindex', '-1');
+    expect(toggle).not.toHaveAttribute('tabindex', '-1');
     const mouseDown = createEvent.mouseDown(toggle);
     fireEvent(toggle, mouseDown);
     expect(mouseDown.defaultPrevented).toBe(true);

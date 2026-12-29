@@ -31,7 +31,9 @@ import {
   startExport,
 } from '../../api/client';
 import { useHouseholdSession } from '../auth/householdSession';
+import { formatOperatorHouseholdRestockLabel } from './operatorHouseholdCopy';
 import { ScannersSection } from './ScannersSection';
+import { StoresSection } from '../stores/StoresSection';
 import { StoreAppSection } from './storeApp/StoreAppSection';
 import { krogerCallbackIsError, krogerCallbackMessage, linkedCartStoreName, storeNameCtx } from './storeApp/krogerAppMessages';
 import './storeApp/storeApp.css';
@@ -50,6 +52,35 @@ function inviteLabel(invite: InviteSummary): string {
 
 function copyLink(url: string) {
   void navigator.clipboard?.writeText(url);
+}
+
+const INVITE_PANEL_KEY = 'stockbot.createdInvite';
+const COPY_FAILED_SENTENCE = "Couldn't copy. Select the link and copy it.";
+
+type CreatedInvite = { id: string; url: string; scope: string };
+
+function loadCreatedInvite(scope: string): CreatedInvite | null {
+  try {
+    const parsed: unknown = JSON.parse(window.sessionStorage.getItem(INVITE_PANEL_KEY) ?? 'null');
+    if (parsed !== null && typeof parsed === 'object') {
+      const { id, url, scope: savedScope } = parsed as Record<string, unknown>;
+      if (typeof id === 'string' && typeof url === 'string' && url !== '' && savedScope === scope) {
+        return { id, url, scope };
+      }
+    }
+  } catch {
+    // unreadable storage means no saved panel
+  }
+  return null;
+}
+
+function saveCreatedInvite(invite: CreatedInvite | null) {
+  try {
+    if (invite === null) window.sessionStorage.removeItem(INVITE_PANEL_KEY);
+    else window.sessionStorage.setItem(INVITE_PANEL_KEY, JSON.stringify(invite));
+  } catch {
+    // the panel still shows for this visit
+  }
 }
 
 type MemberBusy = { id: string; action: 'role' | 'remove' | 'reset' } | null;
@@ -77,8 +108,13 @@ export function HouseholdPage() {
   const [membersError, setMembersError] = useState('');
   const [memberResetUrls, setMemberResetUrls] = useState<Record<string, string>>({});
   const [memberBusy, setMemberBusy] = useState<MemberBusy>(null);
+  const [memberConfirm, setMemberConfirm] = useState<{ id: string; action: 'role' | 'remove' } | null>(null);
   const [inviteRole, setInviteRole] = useState<'member' | 'owner'>('member');
-  const [createdInviteUrl, setCreatedInviteUrl] = useState('');
+  const inviteScope = `${auth?.user?.id ?? ''}:${householdId}`;
+  const [savedInvite, setCreatedInvite] = useState<CreatedInvite | null>(() => loadCreatedInvite(inviteScope));
+  const createdInvite = savedInvite?.scope === inviteScope ? savedInvite : null;
+  const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const [renewingInviteId, setRenewingInviteId] = useState('');
   const [inviteError, setInviteError] = useState('');
   const [inviteLoading, setInviteLoading] = useState(false);
   const [revokingInviteId, setRevokingInviteId] = useState('');
@@ -145,13 +181,43 @@ export function HouseholdPage() {
     void Promise.resolve().then(load);
   }, [load]);
 
+  const showCreatedInvite = (invite: CreatedInvite) => {
+    setCreatedInvite(invite);
+    setCopyStatus('idle');
+    saveCreatedInvite(invite);
+  };
+
+  const copyCreatedInvite = async (url: string) => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopyStatus('copied');
+    } catch {
+      setCopyStatus('failed');
+    }
+  };
+
+  const renew = async (invite: InviteSummary) => {
+    setInviteError('');
+    setRenewingInviteId(invite.id);
+    try {
+      const created = await createInvite(invite.role === 'owner' ? { role: 'owner' } : {});
+      showCreatedInvite({ id: created.id, url: created.url, scope: inviteScope });
+      await revokeInvite(invite.id);
+      await load();
+    } catch (requestError) {
+      setInviteError(hosted(requestError, hostedErrorSentence('forbidden_role')));
+    } finally {
+      setRenewingInviteId('');
+    }
+  };
+
   const create = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setInviteError('');
     setInviteLoading(true);
     try {
       const created = await createInvite(owner && inviteRole === 'owner' ? { role: 'owner' } : {});
-      setCreatedInviteUrl(created.url);
+      showCreatedInvite({ id: created.id, url: created.url, scope: inviteScope });
       await load();
     } catch (requestError) {
       setInviteError(hosted(requestError, hostedErrorSentence('forbidden_role')));
@@ -235,6 +301,7 @@ export function HouseholdPage() {
     }
   };
 
+  const ownerCount = members.filter((member) => member.role === 'owner').length;
   const memberRowBusy = (userId: string) => memberBusy?.id === userId;
   const memberActionLoading = (userId: string, action: 'role' | 'remove' | 'reset') =>
     memberBusy?.id === userId && memberBusy.action === action;
@@ -266,6 +333,10 @@ export function HouseholdPage() {
     setRevokingInviteId(inviteId);
     try {
       await revokeInvite(inviteId);
+      if (createdInvite?.id === inviteId) {
+        setCreatedInvite(null);
+        saveCreatedInvite(null);
+      }
       await load();
     } catch (requestError) {
       setInviteError(hosted(requestError, hostedErrorSentence('forbidden_role')));
@@ -299,7 +370,7 @@ export function HouseholdPage() {
           <Text mt="sm">{household?.name ?? active?.name ?? 'Household'}</Text>
         )}
       </section>
-      {settings && <Text>Restock mode: {settings.restockMode.replaceAll('_', ' ')}</Text>}
+      {settings && <Text>{formatOperatorHouseholdRestockLabel(settings.restockMode)}</Text>}
 
       <section aria-labelledby="members-heading">
         <Title id="members-heading" order={3}>Members</Title>
@@ -318,18 +389,17 @@ export function HouseholdPage() {
                   </Button>
                 </Group>
               )}
-              {owner && (
+              {owner && member.role === 'owner' && ownerCount < 2 && (
+                <Text size="sm" c="dimmed">Stockbot needs at least one owner. Make someone else an owner first.</Text>
+              )}
+              {owner && !(member.role === 'owner' && ownerCount < 2) && (
                 <Group gap="xs">
                   <Button
                     size="compact-sm"
                     variant="default"
                     disabled={memberRowBusy(member.userId)}
                     loading={memberActionLoading(member.userId, 'role')}
-                    onPress={() => {
-                      void runMemberAction(member.userId, 'role', () =>
-                        changeMemberRole(householdId, member.userId, member.role === 'owner' ? 'member' : 'owner').then(() => undefined),
-                      );
-                    }}
+                    onPress={() => setMemberConfirm({ id: member.userId, action: 'role' })}
                   >
                     {member.role === 'owner' ? 'Make member' : 'Make owner'}
                   </Button>
@@ -338,12 +408,15 @@ export function HouseholdPage() {
                     variant="default"
                     disabled={memberRowBusy(member.userId)}
                     loading={memberActionLoading(member.userId, 'remove')}
-                    onPress={() => {
-                      void runMemberAction(member.userId, 'remove', () => removeMember(householdId, member.userId).then(() => undefined));
-                    }}
+                    aria-label={`Remove ${member.email}`}
+                    onPress={() => setMemberConfirm({ id: member.userId, action: 'remove' })}
                   >
                     Remove
                   </Button>
+                </Group>
+              )}
+              {owner && (
+                <Group gap="xs">
                   <Button
                     size="compact-sm"
                     variant="subtle"
@@ -353,6 +426,35 @@ export function HouseholdPage() {
                   >
                     Reset link
                   </Button>
+                </Group>
+              )}
+              {owner && memberConfirm?.id === member.userId && (
+                <Group gap="xs" role="group" aria-label={`Confirm change for ${member.email}`}>
+                  <Text>
+                    {memberConfirm.action === 'remove'
+                      ? `Remove ${member.email} from this household?`
+                      : member.role === 'owner'
+                        ? `Make ${member.email} a member? They will no longer be a household admin.`
+                        : `Make ${member.email} a household admin?`}
+                  </Text>
+                  <Button
+                    size="compact-sm"
+                    variant="default"
+                    aria-label={memberConfirm.action === 'remove' ? `Confirm remove ${member.email}` : `Confirm role change for ${member.email}`}
+                    onPress={() => {
+                      const action = memberConfirm.action;
+                      setMemberConfirm(null);
+                      void runMemberAction(member.userId, action, () =>
+                        (action === 'remove'
+                          ? removeMember(householdId, member.userId)
+                          : changeMemberRole(householdId, member.userId, member.role === 'owner' ? 'member' : 'owner')
+                        ).then(() => undefined),
+                      );
+                    }}
+                  >
+                    {memberConfirm.action === 'remove' ? 'Remove' : 'Confirm'}
+                  </Button>
+                  <Button size="compact-sm" variant="subtle" onPress={() => setMemberConfirm(null)}>Cancel</Button>
                 </Group>
               )}
             </li>
@@ -376,13 +478,27 @@ export function HouseholdPage() {
             <Button submit loading={inviteLoading}>Create invite</Button>
           </Group>
         </form>
-        {createdInviteUrl !== '' && (
-          <Group gap="xs" mt="sm" wrap="wrap">
-            <Text role="status">Invite link: {createdInviteUrl}</Text>
-            <Button size="compact-sm" variant="default" onPress={() => copyLink(createdInviteUrl)}>
-              Copy link
-            </Button>
-          </Group>
+        {createdInvite !== null && (
+          <Stack gap="xs" mt="sm">
+            <Group gap="xs" wrap="wrap">
+              <Text role="status">Invite link: {createdInvite.url}</Text>
+              <Button size="compact-sm" variant="default" onPress={() => { void copyCreatedInvite(createdInvite.url); }}>
+                Copy link
+              </Button>
+              {typeof navigator.share === 'function' && (
+                <Button
+                  size="compact-sm"
+                  variant="default"
+                  onPress={() => { void navigator.share({ url: createdInvite.url }).catch(() => undefined); }}
+                >
+                  Share
+                </Button>
+              )}
+              {copyStatus === 'copied' && <Text role="status">Copied</Text>}
+              {copyStatus === 'failed' && <Text role="alert">{COPY_FAILED_SENTENCE}</Text>}
+            </Group>
+            <Text>Copy this link now. It will not be shown again.</Text>
+          </Stack>
         )}
         <ul className="household-list">
           {invites.filter((invite) => invite.status === 'open' || invite.status === 'revoked').map((invite) => (
@@ -390,6 +506,16 @@ export function HouseholdPage() {
               <span>{invite.email ?? 'Anyone with the link'}</span>
               <span>{invite.role === 'owner' ? 'Owner' : 'Member'}</span>
               <span>{inviteLabel(invite)}</span>
+              {invite.status === 'open' && createdInvite?.id !== invite.id && (
+                <Button
+                  size="compact-sm"
+                  variant="default"
+                  loading={renewingInviteId === invite.id}
+                  onPress={() => { void renew(invite); }}
+                >
+                  Create a new link
+                </Button>
+              )}
               {invite.status === 'open' && (
                 <Button
                   size="compact-sm"
@@ -424,6 +550,8 @@ export function HouseholdPage() {
         setupStepOnOpen={setupStepOnOpen}
         onSetupOpened={() => setSetupStepOnOpen(undefined)}
       />
+
+      <StoresSection />
 
       <ScannersSection householdName={household?.name ?? active?.name ?? 'Household'} isOwner={isOwner} />
 

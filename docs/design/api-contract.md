@@ -773,7 +773,7 @@ After that same ASCII-only trim, classification uses ASCII byte checks only (`in
 
 1. **Product barcode** — 1 through 14 ASCII digits (UPC-E, GTIN-8/12/13/14): full tiered lookup (household mappings, global catalog, confirmed-miss gate, Product Opener fan-out, `barcode_misses` when appropriate).
 2. **Local-only code** — a single token of ASCII letters and digits only (no hyphens or punctuation), length 4 through 20, with **at least one letter and at least one digit** (FNSKU, ASIN, and similar): lookup consults **only** this household’s mappings and local product tables — never an outside host and never `barcode_misses`. A local miss yields the same flagged scan card as today (no new status or API shape).
-3. **QR** — everything else: URLs and schemes, whitespace, punctuation, hyphen, 21+ character tokens, letters-only tokens, digit-only strings of 15 or more, tokens shorter than 4, empty input, and any value still containing non-ASCII or control bytes (U+0085, U+00A0, BOM, NUL). No lookup and no `barcode_misses`; stored QR text is capped and logs omit the raw payload.
+3. **QR** — everything else: URLs and schemes, whitespace, punctuation, hyphen, 21+ character tokens, letters-only tokens, digit-only strings of 15 or more, tokens shorter than 4, empty input, and any value still containing non-ASCII or control bytes (U+0085, U+00A0, BOM, NUL). No lookup and no `barcode_misses`; stored QR text is capped at 128 UTF-8 bytes (including the trailing "…") and logs omit the raw payload. Local-only tokens appear in logs only as a short SHA-256 prefix. Device ingest stays digits-only on purpose.
 
 `GET /api/products/lookup` uses the same classifier. QR-shaped values return `200` with an empty `product` and touch no external services. Local-only values run the local tier only. Pairing-shaped values still return `400` with the pairing scan message before classification.
 
@@ -1176,13 +1176,13 @@ Phone camera or a keyboard wedge in the browser. Same body as today's create, wi
 | | |
 |---|---|
 | X-Household-Id | Required |
-| Request | Query `since` (scope cursor) for the queue, or `status` plus `limit` and `before` for history. `status` is `pending`, `flagged`, `committed`, `cancelled`, or `qr`. `userId` is not a query parameter. |
-| Response | Queue: `200` `ScanChanges`. Unchanged sends `Cache-Control: no-store`. History: `200` `ScanHistoryPage`. |
+| Request | Query `since` (scope cursor) for the queue, or `status` plus `before` for history. `status` is `pending`, `flagged`, `committed`, `cancelled`, or `qr`. `userId` is not a query parameter. |
+| Response | Queue: `200` `ScanChanges`. Unchanged sends `Cache-Control: no-store`. History: `200` `HostedScanEntry[]`, one page of 40 rows. `since` does not apply. |
 | Errors | `unauthorized`, `validation`, `not_found` |
 
 An omitted `status` returns the queue the Scan screen shows today: pending, flagged, and qr. Decided by PM in [the review comment](https://github.com/Rhionin/stockbot/pull/364#issuecomment-6357031445). `since` applies to that queue. The cursor is the `scans` scope cursor, not a cursor per status.
 
-`committed` and `cancelled` are history. `since` does not apply to that paging. They are paginated with `limit` (default 50, maximum 100) and `before` (the previous page's `nextBefore`). The page is newest first. The body returns `nextBefore: string | null`, null on the last page. `since` on a history status, or `before` on a queue status, is `validation`.
+`committed` and `cancelled` are history. `since` does not apply to that paging. They are paginated in pages of 40 (no `limit` parameter). The first page holds the newest 40 rows. `before` is the id of the oldest row the client already has, and returns the 40 rows older than it. Rows within a page are oldest first. A page shorter than 40 is the last one, and an unknown or other-household `before` returns an empty page. `GET /api/scans/history` is the committed-only form of the same paging. `since` on a history status, or `before` on a queue status, is `validation`.
 
 ```ts
 interface HostedScanEntry {
@@ -1217,7 +1217,7 @@ A scan in another household is `not_found`. Today's handler returns an uncoded 4
 
 ### POST /api/scans/{id}/commit
 
-Today's body: `{ "instanceId"?: string, "linkProductId"?: string }`.
+Today's body: `{ "instanceId"?: string, "backfill"?: true }`.
 
 | | |
 |---|---|
@@ -1233,10 +1233,10 @@ Status codes that already exist, unchanged:
 | `product_unresolved` | 400 | The scan has no product yet. Sentence: `Choose which item this is first.` |
 | `direction_unset` | 400 | No stock direction. |
 | `scan_not_found` | 404 | The scan is not in this household's queue. |
-| `no_item` | 409 | A single stock-out whose barcode is not linked. Body may include `suggestions`, as today. |
+| `no_item` | 409 | A single stock-out whose barcode is not linked. The body has no `suggestions`; the client asks for a name. |
 | `none_on_hand` | 409 | Stock-out and the shelf is empty. |
 | `instance_gone` | 409 | The chosen unit is already gone. Body may include `members`, as today. |
-| `link_target_gone` | 409 | `linkProductId` does not name a live item. |
+| `link_target_gone` | 409 | The product a scan is pointed at (PATCH `productId`) is not a live item. |
 
 A committed retry stays in `committedIds` and is not a `not_pending` failure. Batch `busy` and `no_space` are specified on `POST /api/scans/batch-commit`.
 
@@ -1859,6 +1859,7 @@ Authoritative detail lives in `docs/specs/835-unified-item-page.md` (PR #838). A
 - `GET /api/history`: each `moves[]` entry includes `itemId: string`.
 - `GET /api/items/{itemId}/history` and `GET /api/groups/{groupId}/history`: each `moves[]` entry includes `itemId: string`.
 - `GET /api/items/{itemId}/history` only: top-level `productId: string` and `shelved: boolean` (`true` when the item row is wiped). Group history responses omit `productId` and `shelved`.
+- `GET /api/items/{itemId}/history` paging: `moves` is the newest 40 by default. Optional `limit` (1 to 100, else `400`) and `before` (a previous response's `nextBefore`; an unreadable cursor is `400`). The response adds `nextBefore: string`, omitted on the last page. Moves that share a timestamp page without gaps or repeats. Group history is not paged.
 - `PATCH` / `DELETE /api/moves/{id}` responses reuse the item history view and pick up the same fields.
 
 ### `PUT /api/groups/{id}/target` (§6.2, §8.2)

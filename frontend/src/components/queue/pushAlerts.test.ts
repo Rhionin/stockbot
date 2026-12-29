@@ -202,7 +202,6 @@ describe('ensurePushSubscription', () => {
       {
         endpoint: 'https://push.example/device',
         keys: { p256dh: 'p256', auth: 'auth' },
-        userId: 'user-1',
         deviceId: localStorage.getItem('pantry-push-device'),
       },
     ]);
@@ -231,12 +230,37 @@ describe('ensurePushSubscription', () => {
     });
 
     await ensurePushSubscription();
-    localStorage.removeItem('pantry-push-registered');
+    localStorage.removeItem('pantry-push-registered-v2');
     await ensurePushSubscription();
     expect(posted).toHaveLength(2);
-    expect(nth(posted, 0).userId).toBe('user-1');
+    expect(nth(posted, 0)).not.toHaveProperty('userId');
     expect(nth(posted, 0).deviceId).toBeTruthy();
     expect(nth(posted, 1).deviceId).toBe(nth(posted, 0).deviceId);
+  });
+
+  it('registers once more when only the old registered marker is stored', async () => {
+    FakeNotification.permission = 'granted';
+    vi.stubGlobal('Notification', FakeNotification);
+    writeScanAlertPreference(true);
+    localStorage.setItem('pantry-push-registered', 'https://push.example/device');
+    const posted: unknown[] = [];
+    installPush();
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith('/api/push/vapid-public-key')) {
+        return Promise.resolve(jsonResponse({ publicKey: 'BElk' }));
+      }
+      if (url.endsWith('/api/push/subscriptions') && init?.method === 'POST') {
+        posted.push(JSON.parse(String(init.body)));
+        return Promise.resolve(jsonResponse({ endpoint: 'https://push.example/device' }));
+      }
+      throw new Error(`Unexpected request: ${url}`);
+    });
+
+    await ensurePushSubscription();
+    expect(posted).toHaveLength(1);
+    await ensurePushSubscription();
+    expect(posted).toHaveLength(1);
   });
 
   it('does not subscribe or warn when this device is off', async () => {

@@ -2,8 +2,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastHost, cleanToasts } from '@stockbot/ui/primitives';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ScanQueuePage } from './ScanQueuePage';
+import { HOUSEHOLD_SWITCH_EVENT } from '../household/liveHints';
 import { nth } from '@stockbot/shared/indexed';
 import type { ScanEntry } from '@stockbot/shared/types';
+
+const stage1 = vi.hoisted(() => ({ active: false }));
+vi.mock('../../api/client', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../api/client')>();
+  return { ...actual, stage1AuthActive: () => stage1.active || actual.stage1AuthActive() };
+});
 
 // Records the URL a component connects to, the listeners it registers, and
 // whether it closes the connection, so tests can simulate the server pushing
@@ -33,6 +40,9 @@ class FakeEventSource {
   hasListener(type: string) {
     return (this.listeners.get(type)?.length ?? 0) > 0;
   }
+
+  onopen: (() => void) | null = null;
+  onerror: (() => void) | null = null;
 
   dispatch(type: string, payload: unknown) {
     for (const listener of this.listeners.get(type) ?? []) {
@@ -2051,6 +2061,7 @@ describe('ScanQueuePage', () => {
     function queueFetch(options: {
       mode?: 'stock_in' | 'stock_out';
       connected?: boolean;
+      scannerPaired?: boolean;
       onScan?: (body: { barcode: string; direction?: string }) => ScanEntry;
       onMode?: (mode: string) => void;
     }) {
@@ -2061,6 +2072,19 @@ describe('ScanQueuePage', () => {
           const body = init.body ? (JSON.parse(String(init.body)) as { mode: string }) : { mode: '' };
           options.onMode?.(body.mode);
           return Promise.resolve(jsonResponse({ mode: body.mode }));
+        }
+        if (url.endsWith('/api/devices')) {
+          return Promise.resolve(jsonResponse({
+            devices: options.scannerPaired === false ? [] : [{
+              id: 'dev-1', label: 'Pantry', kind: 'esp32_scanner', revokedAt: null,
+              createdAt: '2026-03-01T00:00:00Z', lastSeenAt: null, online: false,
+            }],
+          }));
+        }
+        if (url.endsWith('/api/devices/pair') && init?.method === 'POST') {
+          return Promise.resolve(jsonResponse({
+            code: 'ABCDEF', qrPayload: 'q', pairingId: 'p1', qrValue: 'q', barcodeValue: 'PAIR:ABC', expiresAt: '2999-01-01T00:00:00Z',
+          }));
         }
         if (url.endsWith('/api/scanner/config')) {
           return Promise.resolve(jsonResponse({
@@ -2114,10 +2138,33 @@ describe('ScanQueuePage', () => {
 
       render(<ScanQueuePage />);
 
-      expect(await screen.findByText('Scanner disconnected')).toBeInTheDocument();
-      expect(screen.getByText(/scan with this device's camera instead/i)).toBeInTheDocument();
+      expect(await screen.findByText('Scanner disconnected.')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Scan with camera' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Connect a scanner' })).toBeInTheDocument();
       expect(getUserMedia).not.toHaveBeenCalled();
+    });
+
+    it('says no scanner is connected when none was ever paired', async () => {
+      vi.stubGlobal('fetch', queueFetch({ connected: false, scannerPaired: false }));
+
+      render(<ScanQueuePage />);
+
+      expect(await screen.findByText('No scanner connected.')).toBeInTheDocument();
+      expect(screen.queryByText('Scanner disconnected.')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Connect a scanner' })).toBeInTheDocument();
+    });
+
+    it('opens the pairing dialog from the status line and keeps it after the camera opens', async () => {
+      installDetector('0123456789012');
+      vi.stubGlobal('fetch', queueFetch({ connected: false }));
+
+      render(<ScanQueuePage />);
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Scan with camera' }));
+      const connect = await screen.findByRole('button', { name: 'Connect a scanner' });
+      fireEvent.click(connect);
+
+      expect(await screen.findByLabelText('Pairing code')).toBeInTheDocument();
     });
 
     it('enqueues a camera barcode in the current scanner mode', async () => {
@@ -2557,5 +2604,165 @@ describe('ScanQueuePage find by name', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(instances).toEqual(['add', 'undo']));
+  });
+});
+
+describe('ScanQueuePage opening banner', () => {
+  const stubServer = (opening: boolean) => {
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith('/api/settings/supply')) return Promise.resolve(jsonResponse({ opening }));
+      if (url.endsWith('/api/onboarding/complete') && init?.method === 'POST') {
+        return Promise.resolve(jsonResponse({ startedAt: '2026-12-01T00:00:00Z' }));
+      }
+      if (url.includes('/api/scans')) return Promise.resolve(jsonResponse([]));
+      if (url.startsWith('/api/inventory') || url === '/api/products') return Promise.resolve(jsonResponse([]));
+      if (url.endsWith('/api/scanner/config')) {
+        return Promise.resolve(jsonResponse({ stockInBarcode: 'STOCK_IN', stockOutBarcode: 'STOCK_OUT', currentMode: 'stock_in' }));
+      }
+      return Promise.resolve(jsonResponse([]));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal('EventSource', FakeEventSource);
+    return fetchMock;
+  };
+
+  it('shows the opening banner while opening and hides it after This scan is complete', async () => {
+    const fetchMock = stubServer(true);
+    render(<ScanQueuePage />);
+
+    expect(await screen.findByText('Opening inventory')).toBeInTheDocument();
+    expect(screen.getByText('Scan what you already have. Stockbot counts it as your starting stock, not as something you used.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'This scan is complete' }));
+
+    await waitFor(() => expect(screen.queryByText('Opening inventory')).not.toBeInTheDocument());
+    expect(fetchMock).toHaveBeenCalledWith('/api/onboarding/complete', expect.objectContaining({ method: 'POST' }));
+  });
+
+  it('does not show the opening banner when the household is not opening', async () => {
+    const fetchMock = stubServer(false);
+    render(<ScanQueuePage />);
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/settings/supply', expect.anything()));
+    await act(async () => {});
+    expect(screen.queryByText('Opening inventory')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'This scan is complete' })).not.toBeInTheDocument();
+  });
+});
+
+describe('ScanQueuePage overlapping loads and stream fallback', () => {
+  beforeEach(() => {
+    FakeEventSource.instances = [];
+    stage1.active = false;
+    vi.stubGlobal('EventSource', FakeEventSource);
+  });
+
+  afterEach(() => {
+    stage1.active = false;
+    vi.useRealTimers();
+  });
+
+  // Each load asks for the pending list first, so the nth pending request
+  // identifies the nth load. A load without a held answer gets its entry list.
+  function serveLoads(loads: Array<Promise<ScanEntry[]> | ScanEntry[]>) {
+    let pendingRequests = 0;
+    const fetchMock = withScannerModeServer((input) => {
+      const url = String(input);
+      if (url.includes('status=pending')) {
+        const answer = loads[Math.min(pendingRequests, loads.length - 1)] ?? [];
+        pendingRequests += 1;
+        return Promise.resolve(answer).then((entries) => jsonResponse(entries));
+      }
+      if (url.includes('status=flagged') || url.includes('status=qr')) return Promise.resolve(jsonResponse([]));
+      if (url === '/api/inventory' || url.startsWith('/api/inventory?') || url === '/api/products') {
+        return Promise.resolve(jsonResponse([]));
+      }
+      throw new Error(`Unexpected request: ${url}`);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    return { pendingRequests: () => pendingRequests };
+  }
+
+  it('ignores an older list that finishes after a newer one', async () => {
+    let releaseOlder: (entries: ScanEntry[]) => void = () => {};
+    const older = new Promise<ScanEntry[]>((resolve) => { releaseOlder = resolve; });
+    const served = serveLoads([older, []]);
+
+    render(<ScanQueuePage />);
+    await vi.waitFor(() => expect(served.pendingRequests()).toBe(1));
+    nth(FakeEventSource.instances, 0).dispatch('hint', { type: 'scans' });
+    await screen.findByText('No pending scans.');
+
+    await act(async () => {
+      releaseOlder([scanEntry({ id: 'handled', barcode: '111' })]);
+    });
+
+    expect(screen.getByText('No pending scans.')).toBeInTheDocument();
+    expect(screen.queryByRole('article', { name: /^Scan 111(,|$)/ })).not.toBeInTheDocument();
+  });
+
+  it('keeps a live scan that arrived while a list was loading and drops one that left', async () => {
+    let releaseList: (entries: ScanEntry[]) => void = () => {};
+    const list = new Promise<ScanEntry[]>((resolve) => { releaseList = resolve; });
+    const served = serveLoads([list]);
+
+    render(<ScanQueuePage />);
+    await vi.waitFor(() => expect(served.pendingRequests()).toBe(1));
+    const eventSource = nth(FakeEventSource.instances, 0);
+    eventSource.dispatch('scan', scanEntry({ id: 'arrived', barcode: '222', direction: 'stock_out' }));
+    eventSource.dispatch('scan', scanEntry({ id: 'handled', barcode: '111', direction: 'stock_out', status: 'committed' }));
+
+    await act(async () => {
+      releaseList([scanEntry({ id: 'handled', barcode: '111', direction: 'stock_out' })]);
+    });
+
+    expect(await findScan('222')).toBeInTheDocument();
+    expect(screen.queryByRole('article', { name: /^Scan 111(,|$)/ })).not.toBeInTheDocument();
+  });
+
+  it('polls every two seconds while the stream is down and stops once it reconnects', async () => {
+    stage1.active = true;
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const served = serveLoads([[]]);
+
+    render(<ScanQueuePage />);
+    await screen.findByText('No pending scans.');
+    const eventSource = nth(FakeEventSource.instances, 0);
+    const baseline = served.pendingRequests();
+
+    await act(async () => { eventSource.onerror?.(); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+    expect(served.pendingRequests()).toBe(baseline + 1);
+
+    await act(async () => { eventSource.onopen?.(); });
+    const afterReconnect = served.pendingRequests();
+    await act(async () => { await vi.advanceTimersByTimeAsync(6000); });
+    expect(served.pendingRequests()).toBe(afterReconnect);
+  });
+  it('drops the old household\'s scans, selection and late loads when the household switches', async () => {
+    const householdA = scanEntry({ id: 'scan-1', barcode: 'AAA', direction: 'stock_out' });
+    const householdB = scanEntry({ id: 'scan-1', barcode: 'BBB', direction: 'stock_out' });
+    let releaseLate: (entries: ScanEntry[]) => void = () => {};
+    const lateA = new Promise<ScanEntry[]>((resolve) => { releaseLate = resolve; });
+    const served = serveLoads([[householdA], lateA, [householdB]]);
+
+    render(<ScanQueuePage />);
+    const cardA = await findScan('AAA');
+    const checkbox = within(cardA).getByRole('checkbox');
+    fireEvent.click(checkbox);
+    expect(checkbox).toBeChecked();
+
+    // A refresh for household A is still in flight when the household switches.
+    await act(async () => { window.dispatchEvent(new Event('stockbot:item-changed')); });
+    await vi.waitFor(() => expect(served.pendingRequests()).toBe(2));
+    await act(async () => { window.dispatchEvent(new Event(HOUSEHOLD_SWITCH_EVENT)); });
+
+    const cardB = await findScan('BBB');
+    expect(screen.queryByRole('article', { name: /^Scan AAA(,|$)/ })).not.toBeInTheDocument();
+    expect(within(cardB).getByRole('checkbox')).not.toBeChecked();
+
+    await act(async () => { releaseLate([householdA]); });
+    expect(screen.queryByRole('article', { name: /^Scan AAA(,|$)/ })).not.toBeInTheDocument();
+    expect(await findScan('BBB')).toBeInTheDocument();
   });
 });

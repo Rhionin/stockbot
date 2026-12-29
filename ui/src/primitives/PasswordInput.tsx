@@ -3,6 +3,7 @@ import { Pressable } from 'react-native';
 import { useTheme, webProps } from '../theme';
 import type { SizeKey } from '../theme/themeVars';
 import { inputHeight, TextInput, type TextInputProps } from './TextInput';
+import { useNarrow } from './useNarrow';
 import { VisibilityIcon } from './VisibilityIcon';
 
 // Mantine's --psi-button-size-* and --psi-icon-size-* in design pixels.
@@ -18,8 +19,10 @@ export interface PasswordInputProps extends Omit<TextInputProps, 'secureTextEntr
 }
 
 /** Mantine's PasswordInput: a text input with a show/hide toggle at its right end. */
-export function PasswordInput({ size = 'sm', touch, disabled, autoComplete = 'off', visible: visibleProp, onVisibilityChange, toggleLabel = 'Toggle password visibility', ...rest }: PasswordInputProps) {
+export function PasswordInput({ size = 'sm', touch: touchProp, disabled, autoComplete = 'off', autoCapitalize = 'none', autoCorrect = false, spellCheck = false, visible: visibleProp, onVisibilityChange, toggleLabel = 'Toggle password visibility', ...rest }: PasswordInputProps) {
   const theme = useTheme();
+  const narrow = useNarrow();
+  const touch = touchProp ?? narrow;
   const [ownVisible, setOwnVisible] = useState(false);
   const visible = visibleProp ?? ownVisible;
   const [hovered, setHovered] = useState(false);
@@ -35,6 +38,9 @@ export function PasswordInput({ size = 'sm', touch, disabled, autoComplete = 'of
       touch={touch}
       disabled={disabled}
       autoComplete={autoComplete}
+      autoCapitalize={autoCapitalize}
+      autoCorrect={autoCorrect}
+      spellCheck={spellCheck}
       secureTextEntry={!visible}
       rightSectionWidth={touch ? 44 : sectionWidth}
       rightSection={disabled ? null : (
@@ -42,7 +48,6 @@ export function PasswordInput({ size = 'sm', touch, disabled, autoComplete = 'of
           role="button"
           aria-label={toggleLabel}
           aria-pressed={visible}
-          tabIndex={-1}
           onPress={() => {
             setOwnVisible(!visible);
             onVisibilityChange?.(!visible);

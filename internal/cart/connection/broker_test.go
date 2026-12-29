@@ -166,12 +166,12 @@ func TestAccessTokenSharesOneRefreshAcrossConcurrentCallers(t *testing.T) {
 	broker := connection.NewTokenBroker(dir)
 	release := make(chan struct{})
 	entered := make(chan struct{})
-	secondQueued := make(chan struct{})
+	joined := make(chan struct{})
+	broker.SetJoinHook(func() { close(joined) })
 	var calls int32
 	refreshFn := func(string) (string, string, time.Duration, error) {
 		atomic.AddInt32(&calls, 1)
 		close(entered)
-		<-secondQueued
 		<-release
 		return "shared-token", "refresh-2", time.Hour, nil
 	}
@@ -202,8 +202,13 @@ func TestAccessTokenSharesOneRefreshAcrossConcurrentCallers(t *testing.T) {
 		results <- tok
 	}()
 
-	time.Sleep(20 * time.Millisecond)
-	close(secondQueued)
+	select {
+	case <-joined:
+	case <-time.After(2 * time.Second):
+		close(release)
+		wg.Wait()
+		t.Fatal("second caller never joined the in-flight refresh")
+	}
 	close(release)
 	wg.Wait()
 	close(results)

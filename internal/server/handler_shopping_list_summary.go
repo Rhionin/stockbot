@@ -9,6 +9,7 @@ import (
 	"github.com/Rhionin/stockbot/internal/cart/appcred"
 	"github.com/Rhionin/stockbot/internal/cart/connection"
 	"github.com/Rhionin/stockbot/internal/shopping"
+	"github.com/Rhionin/stockbot/internal/shopping/listmodel"
 	"github.com/Rhionin/stockbot/internal/supply"
 	"github.com/Rhionin/stockbot/internal/tenant"
 )
@@ -39,28 +40,31 @@ func (h *ShoppingListSummaryHandler) Handle(req Request[struct{}, struct{}]) (Sh
 	if err != nil {
 		return ShoppingListSummaryResponse{}, InternalError(err)
 	}
-	asm := listAssembler{
+	asm := listmodel.Assembler{
 		Coalescer: h.Coalescer, Supply: h.Supply, SupplyRead: supply.Open(h.ReadDB),
 		Shopping: h.Shopping, Pantry: h.Pantry, Ledger: h.Ledger, Registry: h.Registry,
 		Adjustments: h.Adjustments, Credentials: h.Credentials, DB: h.DB, ReadDB: h.ReadDB,
-		ConnectionDir: h.ConnectionDir, ProviderEnv: h.ProviderEnv, Auth: h.Auth,
+		ConnectionDir: h.ConnectionDir, StoreDisabled: h.ProviderEnv.Disabled,
+		ViewerIsOwner: func(ctx context.Context, householdID string) (bool, error) {
+			return viewerIsHouseholdOwner(ctx, h.Auth, householdID)
+		},
 	}
 	if h.Shopping == nil {
 		if s, ok := h.ShoppingList.(*shopping.Store); ok {
 			asm.Shopping = s
 		}
 	}
-	built, err := asm.assembleShoppingListReplan(req, scope, true)
+	built, err := asm.Assemble(req.Context, scope, providerQuery(req), true)
 	if err != nil {
 		return ShoppingListSummaryResponse{}, err
 	}
-	short := countReplanShortNowStatus(built.StatusItems)
+	short := listmodel.CountShortNowStatus(built.StatusItems)
 	attention := 0
 	for _, g := range built.AttentionGroups {
 		attention += g.Count
 	}
 	return ShoppingListSummaryResponse{
-		ShortNow: short, NeedsAttention: attention, NotOnList: countReplanNotOnList(built.OffList),
+		ShortNow: short, NeedsAttention: attention, NotOnList: listmodel.CountNotOnList(built.OffList),
 		Cursor: built.Cursor, ListStale: built.ListStale, AttentionGroups: built.AttentionGroups,
 		LastTripEndedAt: built.LastTripEndedAt, LastTripEndedBy: built.LastTripEndedBy, StoreDisabled: built.StoreDisabled,
 	}, nil

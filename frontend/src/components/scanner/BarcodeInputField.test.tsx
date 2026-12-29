@@ -24,7 +24,7 @@ describe('BarcodeInputField', () => {
     const onScan = vi.fn();
     renderField(onScan);
 
-    const input = screen.getByLabelText(/barcode scanner input/i) as HTMLInputElement;
+    const input = screen.getByLabelText<HTMLInputElement>(/barcode scanner input/i);
     fireEvent.change(input, { target: { value: '0123456789012' } });
     fireEvent.keyDown(input, { key: 'Enter' });
 
@@ -60,7 +60,7 @@ describe('BarcodeInputField', () => {
     const onScan = vi.fn();
     renderField(onScan);
 
-    const input = screen.getByLabelText(/barcode scanner input/i) as HTMLInputElement;
+    const input = screen.getByLabelText<HTMLInputElement>(/barcode scanner input/i);
     const controlBarcode = 'STOCK_IN';
 
     // Simulate the scanner typing each character in turn. A controlled input

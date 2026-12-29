@@ -76,6 +76,7 @@ func TestSetAdjustmentWriteAtZero(t *testing.T) {
 func TestSetAdjustmentUpdatePaths(t *testing.T) {
 	store, db, scope := newTestShoppingStore(t)
 	seedAutoLine(t, db, scope, "line-u", "item-u")
+	store.SetClock(SteppingClock())
 	ctx := auth.WithPrincipal(context.Background(), auth.Principal{Kind: "account", UserID: "user-a"})
 	if err := store.SetAdjustment(ctx, scope, "line-u", "kroger", 3); err != nil {
 		t.Fatal(err)
@@ -90,7 +91,6 @@ func TestSetAdjustmentUpdatePaths(t *testing.T) {
 		Scan(&exp1, &set1); err != nil {
 		t.Fatal(err)
 	}
-	time.Sleep(2 * time.Millisecond)
 	ctx = auth.WithPrincipal(context.Background(), auth.Principal{Kind: "account", UserID: "user-c"})
 	if err := store.SetAdjustment(ctx, scope, "line-u", "kroger", 0); err != nil {
 		t.Fatal(err)

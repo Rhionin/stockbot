@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	barcodec "github.com/Rhionin/stockbot/internal/barcode"
 )
 
 // TestScanCreateHandlerLookupOutcomes locks in the found/not-found behavior of
@@ -603,4 +605,75 @@ func TestScanCreateHandler_QRPayloadPrivacy(t *testing.T) {
 	}
 
 	runHandlerTests(t, tests)
+}
+
+func countScanEntries(env testEnv) int {
+	env.T.Helper()
+	var n int
+	if err := env.DB.QueryRow(`SELECT COUNT(*) FROM scan_entries`).Scan(&n); err != nil {
+		env.T.Fatalf("count scan_entries: %v", err)
+	}
+	return n
+}
+
+func TestScanCreateHandler_WhitespaceOnlyBarcodeCreatesNoRow(t *testing.T) {
+	runHandlerTests(t, []handlerTestCase{
+		{
+			name: "whitespace-only barcode is rejected and creates no row",
+			httpExchange: httpExchange{
+				method:         "POST",
+				path:           "/api/scans",
+				body:           `{"barcode":"  \t ","userId":"u1","direction":"stock_in"}`,
+				expectedStatus: http.StatusBadRequest,
+				assertions:     []assertion{{path: "$.code", value: "validation"}},
+			},
+			afterRequest: func(env testEnv) {
+				if got := countScanEntries(env); got != 0 {
+					env.T.Fatalf("scan_entries = %d, want 0", got)
+				}
+			},
+		},
+		{
+			name: "a real barcode still creates one row",
+			httpExchange: httpExchange{
+				method:         "POST",
+				path:           "/api/scans",
+				body:           `{"barcode":"036000291452","userId":"u1","direction":"stock_in"}`,
+				expectedStatus: http.StatusCreated,
+			},
+			afterRequest: func(env testEnv) {
+				if got := countScanEntries(env); got != 1 {
+					env.T.Fatalf("scan_entries = %d, want 1", got)
+				}
+			},
+		},
+	})
+}
+
+func TestScanCreateHandler_LogsHashLocalOnlyTokens(t *testing.T) {
+	var logs bytes.Buffer
+	previous := log.Writer()
+	log.SetOutput(&logs)
+	t.Cleanup(func() { log.SetOutput(previous) })
+	const token = "X002MB5N7L"
+	runHandlerTests(t, []handlerTestCase{
+		{
+			name: "local-only token is hashed in logs",
+			httpExchange: httpExchange{
+				method:         "POST",
+				path:           "/api/scans",
+				body:           `{"barcode":"X002MB5N7L","userId":"u1","direction":"stock_in"}`,
+				expectedStatus: http.StatusCreated,
+			},
+			afterRequest: func(env testEnv) {
+				out := logs.String()
+				if strings.Contains(out, token) {
+					env.T.Fatalf("logs leaked token: %q", out)
+				}
+				if !strings.Contains(out, barcodec.LogRef(token)) || !strings.HasPrefix(barcodec.LogRef(token), "token#") {
+					env.T.Fatalf("logs lack token hash: %q", out)
+				}
+			},
+		},
+	})
 }

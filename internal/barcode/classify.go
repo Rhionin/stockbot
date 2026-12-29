@@ -1,6 +1,11 @@
 package barcode
 
-import "strings"
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"strings"
+)
 
 // asciiSpace is the only whitespace removed before classification. U+0085,
 // U+00A0, and U+FEFF stay put.
@@ -84,4 +89,18 @@ func isLocalOnlyToken(raw string) bool {
 		}
 	}
 	return hasLetter && hasDigit
+}
+
+// LogRef is how a scan appears in logs. A product barcode is public and stays
+// as is. A local-only token can be a private order or inventory code, so it is
+// logged as a short SHA-256 prefix. A QR payload is never logged.
+func LogRef(raw string) string {
+	switch Classify(raw) {
+	case LookupProduct:
+		return fmt.Sprintf("%q", TrimASCII(raw))
+	case LookupLocalOnly:
+		sum := sha256.Sum256([]byte(TrimASCII(raw)))
+		return "token#" + hex.EncodeToString(sum[:])[:8]
+	}
+	return "qr"
 }

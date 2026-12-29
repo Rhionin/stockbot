@@ -76,7 +76,7 @@ async function assertTouchTargetSize(locator: Locator) {
 async function assertAppHeaderTouchTargets(page: Page) {
   await assertTouchTargetSize(page.getByRole('button', { name: 'Menu' }))
   for (const name of ['Scan Queue', 'Inventory', 'History', 'Shopping List'] as const) {
-    await assertTouchTargetSize(page.getByRole('link', { name }))
+    await assertTouchTargetSize(page.getByRole('link', { name, exact: true }))
   }
 }
 
@@ -622,10 +622,10 @@ test('app header control layout matches master at 1280x800', async ({ page }) =>
   await openAdmin(page, 1280, 800)
   await page.goto('/')
   const menu = await page.getByRole('button', { name: 'Menu' }).boundingBox()
-  const scanQueue = await page.getByRole('link', { name: 'Scan Queue' }).boundingBox()
-  const inventory = await page.getByRole('link', { name: 'Inventory' }).boundingBox()
-  const history = await page.getByRole('link', { name: 'History' }).boundingBox()
-  const shopping = await page.getByRole('link', { name: 'Shopping List' }).boundingBox()
+  const scanQueue = await page.getByRole('link', { name: 'Scan Queue', exact: true }).boundingBox()
+  const inventory = await page.getByRole('link', { name: 'Inventory', exact: true }).boundingBox()
+  const history = await page.getByRole('link', { name: 'History', exact: true }).boundingBox()
+  const shopping = await page.getByRole('link', { name: 'Shopping List', exact: true }).boundingBox()
   const header = await page.getByTestId('app-header').boundingBox()
   expect(header).not.toBeNull()
   expect(header!.height).toBeLessThanOrEqual(52)
@@ -757,7 +757,7 @@ async function assertTryAgainButtonSizing(
     return Math.abs(leftSpace - rightSpace) <= 1
   }), 'Idle Try again text is centered in the button').resolves.toBe(true)
   await expect(tryAgain.getByTestId('retry-spinner').evaluate((el) => {
-    const busy = el.closest('[data-testid="retry-label-busy"]') as HTMLElement | null
+    const busy = el.closest<HTMLElement>('[data-testid="retry-label-busy"]')
     return busy !== null && getComputedStyle(busy).visibility === 'hidden'
   }), 'Idle Try again hides the busy spinner').resolves.toBe(true)
   if (captureScreenshots) {
@@ -777,7 +777,7 @@ async function assertTryAgainButtonSizing(
   })).resolves.toEqual({ opacity: '1', visibility: 'visible' })
   await expect(busyButton.getByTestId('retry-spinner').evaluate((el) => {
     const box = el.getBoundingClientRect()
-    const busy = el.closest('[data-testid="retry-label-busy"]') as HTMLElement | null
+    const busy = el.closest<HTMLElement>('[data-testid="retry-label-busy"]')
     const busyStyle = busy ? getComputedStyle(busy) : getComputedStyle(el)
     return box.width > 0 && box.height > 0 && busyStyle.visibility === 'visible'
   }), 'Busy Try again shows a visible spinner').resolves.toBe(true)
@@ -834,7 +834,7 @@ test('admin households select a restock radio when tapping the label padding', a
   await assertRadioRowTapPoints(page, '[data-ui~="households-admin-page"]', 'Ask before restocking new items')
 })
 
-test('manage household keeps compact member controls at 390x844', async ({ page }) => {
+test('manage household member controls meet 44px at 390x844', async ({ page }) => {
   resetStage()
   stage.kind = 'account'
   stage.role = 'owner'
@@ -848,5 +848,5 @@ test('manage household keeps compact member controls at 390x844', async ({ page 
   await expect(remove).toBeVisible()
   const box = await remove.boundingBox()
   expect(box).not.toBeNull()
-  expect(Math.ceil(box!.height)).toBeLessThan(44)
+  expect(Math.floor(box!.height)).toBeGreaterThanOrEqual(44)
 })

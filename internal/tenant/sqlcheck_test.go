@@ -316,12 +316,10 @@ func TestTableOwnershipRejectsWriteOutsideOwner(t *testing.T) {
 	}
 }
 
-func TestTableOwnershipAllowsOwnerReadsAndExceptions(t *testing.T) {
+func TestTableOwnershipAllowsOwnerAndReads(t *testing.T) {
 	root := t.TempDir()
 	writeFixture(t, root, "internal/cart/connection/own.go", ownedWriteSQL)
 	writeFixture(t, root, "internal/server/read.go", "package p\nconst q = `SELECT state FROM provider_connections WHERE household_id = ?`\n")
-	writeFixture(t, root, "internal/app/kroger_cutover.go", ownedWriteSQL)
-	writeFixture(t, root, "internal/app/kroger_legacy_connection_cleanup.go", "package p\nconst q = `DELETE FROM provider_connections WHERE household_id = ?`\n")
 	problems, err := ScanRepo(root)
 	if err != nil {
 		t.Fatal(err)
@@ -337,7 +335,6 @@ func TestTableOwnershipHouseholdSettings(t *testing.T) {
 	writeFixture(t, root, "internal/rogue/delete.go", "package p\nconst q = `DELETE FROM household_settings WHERE household_id = ? AND key = ?`\n")
 	writeFixture(t, root, "internal/rogue/read.go", "package p\nconst q = `SELECT value FROM household_settings WHERE household_id = ? AND key = ?`\n")
 	writeFixture(t, root, "internal/householdsettings/own.go", "package p\nconst q = `DELETE FROM household_settings WHERE household_id = ? AND key = ?`\n")
-	writeFixture(t, root, "internal/app/replan_032.go", "package p\nconst q = `INSERT INTO household_settings (household_id, key, value) VALUES (?, ?, ?)`\n")
 	problems, err := ScanRepo(root)
 	if err != nil {
 		t.Fatal(err)

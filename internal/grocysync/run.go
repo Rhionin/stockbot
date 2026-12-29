@@ -100,10 +100,13 @@ func Run(ctx context.Context, cfg Config) error {
 	}
 	pantry := NewPantryClient(cfg.PantryURL, cfg.PantryToken)
 	rec := &Reconciler{Pantry: pantry, Grocy: api, Map: m, Now: time.Now, Loc: cfg.Loc}
-	return loop(ctx, cfg.Interval, rec, pantry)
+	return loop(ctx, cfg.Interval, nudgeDebounce, rec, pantry)
 }
 
-func loop(ctx context.Context, interval time.Duration, rec *Reconciler, pantry *PantryClient) error {
+// nudgeDebounce waits out a burst of pantry events so one reconcile covers it.
+const nudgeDebounce = 2 * time.Second
+
+func loop(ctx context.Context, interval, debounce time.Duration, rec *Reconciler, pantry *PantryClient) error {
 	nudge := make(chan struct{}, 1)
 	go func() {
 		for ctx.Err() == nil {
@@ -142,7 +145,7 @@ func loop(ctx context.Context, interval time.Duration, rec *Reconciler, pantry *
 			reconcile()
 		case <-nudge:
 			if delay == nil {
-				delay = time.NewTimer(2 * time.Second)
+				delay = time.NewTimer(debounce)
 				delayC = delay.C
 				continue
 			}
@@ -152,7 +155,7 @@ func loop(ctx context.Context, interval time.Duration, rec *Reconciler, pantry *
 				default:
 				}
 			}
-			delay.Reset(2 * time.Second)
+			delay.Reset(debounce)
 		case <-delayC:
 			reconcile()
 		}

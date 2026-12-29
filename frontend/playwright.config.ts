@@ -52,6 +52,7 @@ export default defineConfig({
       command: process.env['E2E_PREBUILT_WEB'] === '1'
         ? `VITE_API_PROXY_TARGET=${apiURL} npx vite preview --host 127.0.0.1 --port 5173 --strictPort`
         : `VITE_API_PROXY_TARGET=${apiURL} npm run dev -- --host 127.0.0.1`,
+      env: { ...process.env, RELEASE_NOTES_DIR: join(process.cwd(), 'e2e', 'fixtures', 'release-notes') },
       url: webURL,
       reuseExistingServer: false,
       timeout: 120_000,

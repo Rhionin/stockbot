@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"testing"
+	"time"
 )
 
 // fakeGrocy is the slice of Grocy's API this sidecar calls.
@@ -28,6 +30,7 @@ type fakeGrocy struct {
 	bookingError   string
 	undoError      string
 	systemInfoCode int
+	called         chan struct{}
 }
 
 type fakeStock struct {
@@ -65,6 +68,21 @@ func newFakeGrocy() *fakeGrocy {
 		objects: map[string]map[int]map[string]any{},
 		txs:     map[string]*fakeTx{},
 		fields:  map[int]map[string]string{},
+		called:  make(chan struct{}, 1),
+	}
+}
+
+// waitForCall blocks until the fake has served a request matching method and
+// fragment, waking on each request rather than polling.
+func (f *fakeGrocy) waitForCall(t *testing.T, method, fragment string) {
+	t.Helper()
+	timeout := time.After(10 * time.Second)
+	for f.count(method, fragment) == 0 {
+		select {
+		case <-f.called:
+		case <-timeout:
+			t.Fatalf("grocy never saw %s %s", method, fragment)
+		}
 	}
 }
 
@@ -108,6 +126,10 @@ func (f *fakeGrocy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	raw, _ := io.ReadAll(r.Body)
 	f.calls = append(f.calls, r.Method+" "+r.URL.RequestURI())
+	select {
+	case f.called <- struct{}{}:
+	default:
+	}
 	if len(raw) > 0 {
 		f.bodies = append(f.bodies, string(raw))
 	}

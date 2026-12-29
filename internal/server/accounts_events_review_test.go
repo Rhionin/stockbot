@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -151,13 +152,9 @@ func TestAccountStreamsAreCappedPerSession(t *testing.T) {
 	const firstSession = "sess-a"
 	const secondSession = "sess-b"
 	for range 10 {
-		open(firstSession)
+		waitBody(t, open(firstSession), ": ok")
 	}
 	key := auth.SessionStreamKey(firstSession)
-	deadline := time.Now().Add(2 * time.Second)
-	for streams.Live(key) < 10 && time.Now().Before(deadline) {
-		time.Sleep(5 * time.Millisecond)
-	}
 	if streams.Live(key) != 10 {
 		t.Fatalf("session bucket has %d streams", streams.Live(key))
 	}
@@ -182,10 +179,7 @@ func TestAccountStreamsAreCappedPerSession(t *testing.T) {
 		t.Fatal("sessions shared one stream bucket")
 	}
 	second := open(secondSession)
-	deadline = time.Now().Add(2 * time.Second)
-	for streams.Live(other) < 1 && time.Now().Before(deadline) {
-		time.Sleep(5 * time.Millisecond)
-	}
+	waitBody(t, second, ": ok")
 	if streams.Live(other) != 1 || second.Status() == http.StatusTooManyRequests {
 		t.Fatalf("second session live %d status %d", streams.Live(other), second.Status())
 	}
@@ -338,12 +332,12 @@ func scopeForPath(path string) string {
 	}
 }
 
-func reviewStack(t *testing.T) (http.Handler, *auth.Service, *sql.DB) {
+func reviewStack(t *testing.T, extra ...Option) (http.Handler, *auth.Service, *sql.DB) {
 	t.Helper()
 	db := openMigratedDB(t, filepath.Join(t.TempDir(), "pantry.db"))
 	setupDir := t.TempDir()
 	svc := auth.NewService(db, setupDir)
-	handler, _ := setupOnDB(t, db, nil, WithAccounts(svc, accountsSite(t)))
+	handler, _ := setupOnDB(t, db, nil, append([]Option{WithAccounts(svc, accountsSite(t))}, extra...)...)
 	if rec := accountsDo(handler, http.MethodGet, "/setup", "", nil, app.EntryPublic, ""); rec.Code != http.StatusOK {
 		t.Fatalf("setup page %d", rec.Code)
 	}
@@ -400,26 +394,16 @@ func reviewOpenEvents(t *testing.T, handler http.Handler, token string) (*stream
 
 func waitBody(t *testing.T, rec *streamRecorder, needle string) {
 	t.Helper()
-	deadline := time.Now().Add(3 * time.Second)
-	for time.Now().Before(deadline) {
-		if strings.Contains(rec.Body(), needle) {
-			return
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	t.Fatalf("body missing %q: %q", needle, rec.Body())
+	rec.waitUntil(t, 3*time.Second,
+		func(body string, _ int) bool { return strings.Contains(body, needle) },
+		func() string { return fmt.Sprintf("body missing %q: %q", needle, rec.Body()) })
 }
 
 func waitCode(t *testing.T, rec *streamRecorder, want int) {
 	t.Helper()
-	deadline := time.Now().Add(3 * time.Second)
-	for time.Now().Before(deadline) {
-		if rec.Status() == want {
-			return
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	t.Fatalf("status %d, want %d, body %s", rec.Status(), want, rec.Body())
+	rec.waitUntil(t, 3*time.Second,
+		func(_ string, status int) bool { return status == want },
+		func() string { return fmt.Sprintf("status %d, want %d, body %s", rec.Status(), want, rec.Body()) })
 }
 
 func waitDone(t *testing.T, done <-chan struct{}, message string) {
@@ -440,4 +424,105 @@ func sseData(t *testing.T, body, needle string) string {
 	}
 	t.Fatalf("missing frame %s in %q", needle, body)
 	return ""
+}
+
+func TestSessionDeleteRefusesAnotherUsersSession(t *testing.T) {
+	handler, _, db := reviewStack(t)
+	hash, err := auth.HashPassword(context.Background(), "correct horse")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`
+		INSERT INTO users (id, name, email_norm, pw_hash, idp, operator, created_at)
+		VALUES ('user-birch', 'Member Birch', 'birch@example.test', ?, 'local', 0, '2026-04-04T00:00:00Z')`, hash); err != nil {
+		t.Fatal(err)
+	}
+	tokenA := reviewLogin(t, handler, "alpha@example.test", "correct horse")
+	tokenA2 := reviewLogin(t, handler, "alpha@example.test", "correct horse")
+	tokenB := reviewLogin(t, handler, "birch@example.test", "correct horse")
+
+	refused := reviewCall(t, handler, http.MethodDelete, "/api/sessions/"+auth.HashOpaque(tokenB), tokenA, nil)
+	if refused.Code != http.StatusNotFound {
+		t.Fatalf("deleting another user's session %d %s", refused.Code, refused.Body.String())
+	}
+	if rec := reviewCall(t, handler, http.MethodGet, "/api/auth/session", tokenB, nil); rec.Code != http.StatusOK ||
+		!strings.Contains(rec.Body.String(), "birch@example.test") {
+		t.Fatalf("B's session no longer works %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := reviewCall(t, handler, http.MethodDelete, "/api/sessions/"+auth.HashOpaque(tokenB), tokenB, nil); rec.Code != http.StatusNoContent {
+		t.Fatalf("B could not revoke their own session after the refused attempt %d %s", rec.Code, rec.Body.String())
+	}
+
+	own := reviewCall(t, handler, http.MethodDelete, "/api/sessions/"+auth.HashOpaque(tokenA2), tokenA, nil)
+	if own.Code != http.StatusNoContent {
+		t.Fatalf("revoking own other session %d %s", own.Code, own.Body.String())
+	}
+	if rec := reviewCall(t, handler, http.MethodGet, "/api/auth/session", tokenA, nil); rec.Code != http.StatusOK ||
+		!strings.Contains(rec.Body.String(), "alpha@example.test") {
+		t.Fatalf("A's remaining session stopped working %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestRemovingAMemberDropsTheirRepairedPushRowAndBlocksNewOnes(t *testing.T) {
+	handler, _, db := reviewStack(t, WithPush(testPushConfig(t, nil)))
+	owner := reviewLogin(t, handler, "alpha@example.test", "correct horse")
+	var house string
+	if err := db.QueryRow(`SELECT id FROM households WHERE is_primary = 1`).Scan(&house); err != nil {
+		t.Fatal(err)
+	}
+	hash, err := auth.HashPassword(context.Background(), "correct horse")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const member = "user-birch"
+	for _, stmt := range []string{
+		`INSERT INTO users (id, name, email_norm, pw_hash, idp, operator, created_at)
+			VALUES ('user-birch', 'Member Birch', 'birch@example.test', '` + hash + `', 'local', 0, '2026-04-04T00:00:00Z')`,
+		`INSERT INTO memberships (household_id, user_id, role, created_at)
+			VALUES ('` + house + `', 'user-birch', 'member', '2026-04-04T00:00:00Z')`,
+		`INSERT INTO push_subscriptions (endpoint, household_id, p256dh, auth, origin, user_id, device_id, kind)
+			VALUES ('https://push.example/old', '` + house + `', 'p256dh-key', 'auth-key', '', 'user-1', '', 'webpush')`,
+	} {
+		if _, err := db.Exec(stmt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	memberToken := reviewLogin(t, handler, "birch@example.test", "correct horse")
+	save := func(token, endpoint string) int {
+		body := map[string]any{"endpoint": endpoint, "keys": map[string]string{"p256dh": "p256dh-key", "auth": "auth-key"}}
+		return reviewCall(t, handler, http.MethodPost, "/api/push/subscriptions", token, body).Code
+	}
+	if code := save(memberToken, "https://push.example/old"); code != http.StatusOK {
+		t.Fatalf("member save = %d", code)
+	}
+	if code := save(owner, "https://push.example/owner"); code != http.StatusOK {
+		t.Fatalf("owner save = %d", code)
+	}
+	count := func(endpoint string) int {
+		var n int
+		if err := db.QueryRow(`SELECT COUNT(*) FROM push_subscriptions WHERE endpoint = ?`, endpoint).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if count("https://push.example/old") != 1 {
+		t.Fatal("repaired row missing before removal")
+	}
+
+	removed := reviewCall(t, handler, http.MethodDelete, "/api/households/"+house+"/members/"+member, owner, nil)
+	if removed.Code != http.StatusNoContent {
+		t.Fatalf("remove %d %s", removed.Code, removed.Body.String())
+	}
+	if count("https://push.example/old") != 0 {
+		t.Fatal("removed member's repaired push row survived")
+	}
+	if count("https://push.example/owner") != 1 {
+		t.Fatal("removing a member deleted another member's push row")
+	}
+	if code := save(memberToken, "https://push.example/new"); code == http.StatusOK {
+		t.Fatalf("removed member's session saved a push subscription")
+	}
+	if count("https://push.example/new") != 0 {
+		t.Fatal("removed member's session wrote a push row")
+	}
 }

@@ -11,7 +11,10 @@ import (
 	"github.com/Rhionin/stockbot/internal/tenant"
 )
 
-const trailLimit = 40
+const (
+	trailLimit    = 40
+	maxTrailLimit = 100
+)
 
 // Journal reads and corrects stock moves.
 type Journal struct {
@@ -34,8 +37,13 @@ func NewJournal(db *sql.DB) *Journal {
 	return &Journal{db: db}
 }
 
-// Product is the history of one inventory item in this household.
+// Product is the newest page of moves for one inventory item in this household.
 func (j *Journal) Product(ctx context.Context, scope tenant.Scope, itemID string, now time.Time) (View, error) {
+	return j.ProductPage(ctx, scope, itemID, now, Page{})
+}
+
+// ProductPage is Product with an optional cursor for older moves.
+func (j *Journal) ProductPage(ctx context.Context, scope tenant.Scope, itemID string, now time.Time, page Page) (View, error) {
 	if err := scope.Require(); err != nil {
 		return View{}, err
 	}
@@ -47,7 +55,7 @@ func (j *Journal) Product(ctx context.Context, scope tenant.Scope, itemID string
 	if err := ensure(ctx, scope, tx); err != nil {
 		return View{}, err
 	}
-	view, err := productView(ctx, scope, tx, itemID, now)
+	view, err := productView(ctx, scope, tx, itemID, now, page)
 	if err != nil {
 		return View{}, err
 	}
@@ -80,7 +88,7 @@ func (j *Journal) Group(ctx context.Context, scope tenant.Scope, groupID string,
 	return view, nil
 }
 
-func productView(ctx context.Context, scope tenant.Scope, tx *sql.Tx, itemID string, now time.Time) (View, error) {
+func productView(ctx context.Context, scope tenant.Scope, tx *sql.Tx, itemID string, now time.Time, page Page) (View, error) {
 	if err := scope.Require(); err != nil {
 		return View{}, err
 	}
@@ -108,7 +116,7 @@ func productView(ctx context.Context, scope tenant.Scope, tx *sql.Tx, itemID str
 	if err != nil {
 		return View{}, err
 	}
-	moves, err := listMoves(ctx, scope, tx, []string{itemID})
+	moves, next, err := listMoves(ctx, scope, tx, []string{itemID}, page)
 	if err != nil {
 		return View{}, err
 	}
@@ -118,16 +126,17 @@ func productView(ctx context.Context, scope tenant.Scope, tx *sql.Tx, itemID str
 	}
 	wiped := shelved != 0
 	return View{
-		Kind:      "product",
-		ID:        itemID,
-		ProductID: productID,
-		Name:      name,
-		Detail:    productDetail(unit, base, dimension, pack),
-		OnHand:    onHand,
-		Shelved:   &wiped,
-		Pace:      paceFromView(now, onHand, shared, uses),
-		Reason:    shared.Reason,
-		Moves:     moves,
+		Kind:       "product",
+		ID:         itemID,
+		ProductID:  productID,
+		Name:       name,
+		Detail:     productDetail(unit, base, dimension, pack),
+		OnHand:     onHand,
+		Shelved:    &wiped,
+		Pace:       paceFromView(now, onHand, shared, uses),
+		Reason:     shared.Reason,
+		Moves:      moves,
+		NextBefore: next,
 	}, nil
 }
 
@@ -185,7 +194,7 @@ func groupView(ctx context.Context, scope tenant.Scope, tx *sql.Tx, groupID stri
 	if err != nil {
 		return View{}, err
 	}
-	moves, err := listMoves(ctx, scope, tx, itemIDs)
+	moves, _, err := listMoves(ctx, scope, tx, itemIDs, Page{})
 	if err != nil {
 		return View{}, err
 	}
@@ -249,38 +258,66 @@ func listUses(ctx context.Context, scope tenant.Scope, tx *sql.Tx, itemIDs []str
 	return uses, rows.Err()
 }
 
-func listMoves(ctx context.Context, scope tenant.Scope, tx *sql.Tx, itemIDs []string) ([]Move, error) {
+func listMoves(ctx context.Context, scope tenant.Scope, tx *sql.Tx, itemIDs []string, page Page) ([]Move, string, error) {
 	if err := scope.Require(); err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	if len(itemIDs) == 0 {
-		return []Move{}, nil
+		return []Move{}, "", nil
+	}
+	limit := page.Limit
+	if limit <= 0 {
+		limit = trailLimit
+	}
+	if limit > maxTrailLimit {
+		limit = maxTrailLimit
+	}
+	args := []any{scope.HouseholdID(), scope.HouseholdID()}
+	args = append(args, idsAsArgs(itemIDs)...)
+	after := ""
+	if page.Before != "" {
+		cursor, err := parseCursor(page.Before)
+		if err != nil {
+			return nil, "", err
+		}
+		after = ` AND (m.at < ? OR (m.at = ? AND (` + directionRank + ` > ? OR (` + directionRank + ` = ? AND m.id < ?))))`
+		args = append(args, cursor.at, cursor.at, cursor.rank, cursor.rank, cursor.id)
 	}
 	query := `
 		SELECT m.id, m.direction, m.quantity, m.at, m.source, m.product_id, ` + product.DisplayNameSQL("p") + `, m.item_id
 		FROM stock_moves m
 		JOIN products p ON p.id = m.product_id
-		WHERE m.household_id = ? AND m.item_id IN (` + sqlx.Placeholders(len(itemIDs)) + `)
+		WHERE m.household_id = ? AND m.item_id IN (` + sqlx.Placeholders(len(itemIDs)) + `)` + after + `
 		ORDER BY ` + historyListOrder + `
 		LIMIT ?`
-	args := append([]any{scope.HouseholdID(), scope.HouseholdID()}, idsAsArgs(itemIDs)...)
-	args = append(args, trailLimit)
+	args = append(args, limit+1)
 	rows, err := tx.QueryContext(ctx, query, args...)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	defer rows.Close()
 	moves := []Move{}
+	var lastAt time.Time
 	for rows.Next() {
 		var move Move
 		var at time.Time
 		if err := rows.Scan(&move.ID, &move.Direction, &move.Quantity, &at, &move.Source, &move.ProductID, &move.ProductName, &move.ItemID); err != nil {
-			return nil, err
+			return nil, "", err
 		}
 		move.At = at.UTC().Format(time.RFC3339)
 		moves = append(moves, move)
+		if len(moves) == limit {
+			lastAt = at
+		}
 	}
-	return moves, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, "", err
+	}
+	if len(moves) <= limit {
+		return moves, "", nil
+	}
+	moves = moves[:limit]
+	return moves, formatCursor(lastAt, moves[limit-1]), nil
 }
 
 func loadMove(ctx context.Context, scope tenant.Scope, tx *sql.Tx, id string) (moveRow, error) {

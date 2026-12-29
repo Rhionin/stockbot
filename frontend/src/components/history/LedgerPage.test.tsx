@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { pressMenuItem } from '../../test/menuAction';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nth } from '@stockbot/shared/indexed';
@@ -48,7 +49,7 @@ const moves: LedgerMove[] = [
 ];
 
 let backend: FakeBackend;
-const seedLedger = (ledger: unknown) => backend.on('GET', '/api/history', ledger);
+const seedLedger = (ledger: object) => backend.on('GET', '/api/history', ledger);
 const previewRequests = () => backend.requests.filter((r) => r.path.endsWith('/preview'));
 const moveRequests = (method: string) => backend.requests.filter((r) => r.method === method && r.path.startsWith('/api/moves/') && !r.path.endsWith('/preview'));
 
@@ -119,13 +120,31 @@ describe('LedgerPage', () => {
     expect(screen.getByText('Oats')).toBeInTheDocument();
   });
 
+  it('never shows stock-ins under Used or the previous rows under a new search, and sends no request for either change',async () => {
+    renderLedger();
+    await screen.findByText('Chickpeas');
+    const reads = () => backend.requests.filter((r) => r.method === 'GET' && r.path.startsWith('/api/history')).length;
+    const before = reads();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Used' }));
+    expect(screen.getByRole('button', { name: 'Used' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByText('Milk')).not.toBeInTheDocument();
+    expect(screen.queryByText('Oats')).not.toBeInTheDocument();
+    expect(screen.getByText('Chickpeas')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Search products or groups'), { target: { value: 'milk' } });
+    expect(screen.queryByText('Chickpeas')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Search products or groups')).toHaveValue('milk');
+    expect(reads()).toBe(before);
+  });
+
   it('changes a quantity and undoes a move with the same actions as one product', async () => {
     backend.on('PATCH', '/api/moves/move-peas', {}).on('DELETE', '/api/moves/move-milk', {});
     renderLedger();
     await screen.findByText('Chickpeas');
 
     fireEvent.click(screen.getByRole('button', { name: /Actions for Chickpeas, 1 used/ }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Change quantity' }));
+    await pressMenuItem('Change quantity');
     const field = screen.getByLabelText('How many units were actually used?');
     fireEvent.change(field, { target: { value: '2' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save quantity' }));
@@ -134,7 +153,7 @@ describe('LedgerPage', () => {
 
     expect(previewRequests()).toEqual([]);
     fireEvent.click(screen.getByRole('button', { name: /Actions for Milk, 2 stocked in/ }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Undo this stock in' }));
+    await pressMenuItem('Undo this stock in');
     const dialog = screen.getByRole('dialog', { name: 'Undo this stock in?' });
     expect(previewRequests()).toEqual([]);
     expect(within(dialog).getByText(/leave the shelf/)).toBeInTheDocument();
@@ -142,7 +161,7 @@ describe('LedgerPage', () => {
     expect(moveRequests('DELETE')).toEqual([]);
 
     fireEvent.click(screen.getByRole('button', { name: /Actions for Milk, 2 stocked in/ }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Undo this stock in' }));
+    await pressMenuItem('Undo this stock in');
     const confirm = await screen.findByRole('dialog', { name: 'Undo this stock in?' });
     fireEvent.click(within(confirm).getByRole('button', { name: 'Undo stock in' }));
     await vi.waitFor(() => expect(moveRequests('DELETE').map((r) => r.path)).toEqual(['/api/moves/move-milk']));
@@ -298,7 +317,7 @@ describe('LedgerPage', () => {
     fireEvent.click(screen.getByRole('button', { name: /Actions for Chickpeas, 1 used/ }));
     expect(screen.queryByRole('menuitem', { name: 'Change quantity' })).not.toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'Undo this use' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Undo this use' }));
+    await pressMenuItem('Undo this use');
     const dialog = screen.getByRole('dialog', { name: 'Undo "Add it and take it out"?' });
     expect(within(dialog).getByText('This removes both the add and the take-out for Chickpeas, as if neither happened.')).toBeInTheDocument();
     await waitFor(() => expect(within(dialog).getByText('Chickpeas will be hidden from your inventory again, since none are on hand.')).toBeVisible());
@@ -332,7 +351,7 @@ describe('LedgerPage', () => {
     });
     renderLedger();
     fireEvent.click(await screen.findByRole('button', { name: /Actions for Chickpeas, 1 stocked in/ }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Undo this stock in' }));
+    await pressMenuItem('Undo this stock in');
     const dialog = screen.getByRole('dialog', { name: 'Undo "Add it and take it out"?' });
     expect(within(dialog).getByText('This removes both the add and the take-out for Chickpeas, as if neither happened.')).toBeInTheDocument();
     await waitFor(() => expect(previewRequests().map((r) => r.path)).toContain(undoPreviewPath('move-bf')));
@@ -362,6 +381,49 @@ describe('LedgerPage', () => {
     expect(screen.queryByText(/No stock moves yet/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Loading history')).not.toBeInTheDocument();
     expect(previewRequests()).toEqual([]);
+  });
+
+  it('retries a failed ledger load with Try again and keeps the search text', async () => {
+    seedLedger(jsonReply({ error: 'Unable to load history.' }, 500));
+    renderLedger();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Unable to load history.');
+    fireEvent.change(screen.getByLabelText('Search products or groups'), { target: { value: 'chick' } });
+    const reads = () => backend.requests.filter((r) => r.method === 'GET' && r.path === '/api/history').length;
+    const before = reads();
+    seedLedger(jsonReply({ error: 'Unable to load history.' }, 500));
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(reads()).toBeGreaterThan(before));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Unable to load history.');
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Search products or groups')).toHaveValue('chick');
+
+    backend.on('GET', '/api/history', { moves: [] });
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('No moves match that search.')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('offers Go to Inventory on an empty ledger and Clear search when a search matches nothing', async () => {
+    seedLedger({ moves: [] });
+    renderLedger();
+    expect(await screen.findByText(/No stock moves yet/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Go to Inventory' })).toHaveAttribute('href', '/inventory');
+    fireEvent.change(screen.getByLabelText('Search products or groups'), { target: { value: 'zzz' } });
+    expect(screen.getByText('No moves match that search.')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Go to Inventory' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(screen.getByLabelText('Search products or groups')).toHaveValue('');
+    expect(screen.getByText(/No stock moves yet/)).toBeInTheDocument();
+  });
+
+  it('clears a direction filter that matches nothing with Show all moves', async () => {
+    seedLedger({ moves: [] });
+    renderLedger();
+    await screen.findByText(/No stock moves yet/);
+    fireEvent.click(screen.getByRole('button', { name: 'Used' }));
+    expect(screen.getByText('No uses in this list.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Show all moves' }));
+    expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('keeps the loaded ledger visible when a refresh fails', async () => {

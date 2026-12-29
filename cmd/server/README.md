@@ -15,6 +15,8 @@ go run ./cmd/server
 
 ## Configuration
 
+Every variable, with its default and whether it is secret, is listed in [docs/environment.md](../../docs/environment.md).
+
 | Environment Variable | Default | Description |
 |---------------------|---------|-------------|
 | `ADDR` | `:8080` | The one listen address. `LAN_LISTEN_ADDR` fills it only when `ADDR` is empty. `PUBLIC_LISTEN_ADDR` is ignored |
@@ -34,7 +36,11 @@ go run ./cmd/server
 | `KROGER_BATCH_SIZE` | `50` | Items per Kroger cart request (1 to 999). Anything else logs a note and uses 50 |
 | `DISABLE_KROGER` | `false` | `true` turns the Kroger provider off |
 | `DEPLOY_TRIGGER_PATH` | empty | Trigger file the signed deploy hook writes. Empty uses the container default. See `DEPLOY_HOOK_SECRET` in `deploy/.env.example` |
-| `BACKUP_AGE_RECIPIENT` | empty | Extra age recipient(s) for `stockbot-backup`, added to the recipients file. Read by the backup command, not the server |
+| `BACKUP_AGE_RECIPIENT` | empty | age public key for backups. `stockbot-backup` adds it to the recipients file; the server's nightly backup encrypts to it and stays off while it is empty |
+| `BACKUP_NIGHTLY_UTC_TIME` | `10:30` | UTC time (`HH:MM`) of the server's nightly encrypted backup to R2 `nightly/` |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | empty | R2 credentials for the nightly backup (Litestream reads the same names in `deploy/entrypoint.sh`). The nightly backup is off without them |
+| `R2_BUCKET` | `pantry-pi-backups` | Bucket for the nightly backup |
+| `R2_ENDPOINT` | empty | Overrides the R2 endpoint built from `R2_ACCOUNT_ID`, for tests |
 | `PANTRY_URL` | `http://pantry:8080` | Pantry address the Grocy sync sidecar calls. Read by `grocy-sync`, not the server |
 | `GROCY_SYNC_MAP` | `/data/map.db` | Mapping database the Grocy sync sidecar keeps. Read by `grocy-sync`, not the server |
 | `PRODUCT_CACHE_TTL` | `720h` | Product cache TTL before refresh |
@@ -46,7 +52,6 @@ go run ./cmd/server
 | `PRODUCT_OPENER_PASSWORD` | empty | Password for that account. Never invent one |
 | `STOCK_IN_CONTROL_BARCODE` | `STOCK_IN` | Barcode to switch to stock-in mode |
 | `STOCK_OUT_CONTROL_BARCODE` | `STOCK_OUT` | Barcode to switch to stock-out mode |
-| `HEADLESS_USER_ID` | `user-1` | User ID for headless scan operations |
 | `SENTRY_DSN` | empty | Error reporting. Empty disables it and makes no network calls |
 | `SENTRY_ENVIRONMENT` | empty | Sent with errors when `SENTRY_DSN` is set. Empty means `production` |
 | `SENTRY_TUNNEL_PROJECT_IDS` | empty | Comma-separated project ids the browser tunnel may forward. Empty hides `POST /api/sentry-tunnel` |
@@ -169,7 +174,7 @@ or paths, and `Cache-Control` is `no-store`. Error reports use this same
 
 `POST /api/sentry-tunnel` forwards a Sentry envelope to the ingest host in
 `SENTRY_DSN`. A browser or mobile SDK points its tunnel option at
-`/api/sentry-tunnel`, so the app keeps `connect-src 'self'` and does not
+`/api/sentry-tunnel`, so Sentry traffic stays same-origin and the app does not
 call the ingest host itself.
 
 | | |

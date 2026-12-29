@@ -101,6 +101,11 @@ const device = (overrides: Partial<Device>): Device => ({
   revokedAt: null,
   kind: 'pi_hub',
   online: true,
+  droppedTotal: 0,
+  droppedCount: 0,
+  defaultDirection: 'stock_out',
+  inactivityRevertSeconds: 180,
+  commitMode: 'queue',
   ...overrides,
 });
 
@@ -144,6 +149,96 @@ describe('household management', () => {
     FakeEventSource.instances = [];
     vi.stubGlobal('EventSource', FakeEventSource);
     resetStage1Client();
+    window.sessionStorage.clear();
+  });
+
+  function stubInviteApi(opts: { existing?: boolean } = {}) {
+    let invites: Array<{ id: string; email: null; role: 'member'; createdBy: string; expiresAt: string; status: string }> =
+      opts.existing ? [{ id: 'old', email: null, role: 'member', createdBy: 'user-1', expiresAt: '2026-06-01T00:00:00Z', status: 'open' }] : [];
+    const calls: string[] = [];
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      calls.push(`${init?.method ?? 'GET'} ${url}`);
+      if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
+      if (url.includes('/members')) return Promise.resolve(json({ members: [] }));
+      if (url === '/api/invites' && init?.method === 'POST') {
+        invites = [...invites, { id: 'new', email: null, role: 'member', createdBy: 'user-1', expiresAt: '2026-06-01T00:00:00Z', status: 'open' }];
+        return Promise.resolve(json({ id: 'new', code: 'fresh', url: 'https://app.example/invite/fresh', email: null, role: 'member', expiresAt: '2026-06-01T00:00:00Z' }));
+      }
+      if (url === '/api/invites/old/revoke') {
+        invites = invites.map((row) => (row.id === 'old' ? { ...row, status: 'revoked' } : row));
+        return Promise.resolve(json({}));
+      }
+      if (url === '/api/invites') return Promise.resolve(json({ invites }));
+      if (url === '/api/household/settings') return Promise.resolve(json({ restockMode: 'auto' }));
+      if (url === '/api/households/hh-1') return Promise.resolve(json({ id: 'hh-1', name: 'Pantry', role: 'owner', deletedAt: null, purgeAt: null }));
+      return Promise.reject(new Error(url));
+    }));
+    return calls;
+  }
+
+  it('confirms a copied invite link and keeps the panel after a remount', async () => {
+    stubInviteApi();
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    const first = renderStage(<HouseholdPage />, session('owner'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Create invite' }));
+    expect(await screen.findByText(/Invite link: https:\/\/app.example\/invite\/fresh/)).toBeVisible();
+    expect(screen.getByText('Copy this link now. It will not be shown again.')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Copy link' }));
+    expect(await screen.findByText('Copied')).toBeVisible();
+    expect(writeText).toHaveBeenCalledWith('https://app.example/invite/fresh');
+    first.unmount();
+
+    renderStage(<HouseholdPage />, session('owner'));
+    expect(await screen.findByText(/Invite link: https:\/\/app.example\/invite\/fresh/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Copy link' })).toBeVisible();
+  });
+
+  it('does not show a saved invite link to another household or another user', async () => {
+    stubInviteApi();
+    const first = renderStage(<HouseholdPage />, session('owner'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Create invite' }));
+    expect(await screen.findByText(/Invite link: https:\/\/app.example\/invite\/fresh/)).toBeVisible();
+    first.unmount();
+
+    const otherHousehold = { ...session('owner'), activeHouseholdId: 'hh-2' };
+    const second = renderStage(<HouseholdPage />, otherHousehold);
+    await screen.findByRole('button', { name: 'Create invite' });
+    expect(screen.queryByText(/Invite link:/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Copy link' })).not.toBeInTheDocument();
+    second.unmount();
+
+    const base = session('owner');
+    const otherUser = { ...base, user: { id: 'user-2', email: 'bea@example.com', name: 'Bea' } };
+    const third = renderStage(<HouseholdPage />, otherUser);
+    await screen.findByRole('button', { name: 'Create invite' });
+    expect(screen.queryByText(/Invite link:/)).not.toBeInTheDocument();
+    third.unmount();
+
+    renderStage(<HouseholdPage />, session('owner'));
+    expect(await screen.findByText(/Invite link: https:\/\/app.example\/invite\/fresh/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Copy link' })).toBeVisible();
+  });
+
+  it('says so when the clipboard refuses the invite link', async () => {
+    stubInviteApi();
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('denied')) }, configurable: true });
+    renderStage(<HouseholdPage />, session('owner'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Create invite' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Copy link' }));
+    expect(await screen.findByText("Couldn't copy. Select the link and copy it.")).toBeVisible();
+    expect(screen.queryByText('Copied')).not.toBeInTheDocument();
+  });
+
+  it('replaces an open invite with a new link and revokes the old one', async () => {
+    const calls = stubInviteApi({ existing: true });
+    renderStage(<HouseholdPage />, session('owner'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Create a new link' }));
+    expect(await screen.findByText(/Invite link: https:\/\/app.example\/invite\/fresh/)).toBeVisible();
+    await waitFor(() => expect(calls).toContain('POST /api/invites/old/revoke'));
+    expect(await screen.findByText('Cancelled')).toBeVisible();
   });
 
   it('hides owner controls from a member and lets an owner manage people and invites', async () => {
@@ -154,6 +249,7 @@ describe('household management', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       calls.push(`${init?.method ?? 'GET'} ${url}`);
       if (url.includes('/members') && (init?.method === undefined)) {
         return Promise.resolve(json({ members: [
@@ -185,6 +281,7 @@ describe('household management', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       if (url.includes('/members') && init?.method === undefined) {
         return Promise.resolve(json({ members: [{ userId: 'user-2', email: 'bea@example.com', role: 'member' }] }));
       }
@@ -240,11 +337,54 @@ describe('household management', () => {
     expect(calls.length).toBeGreaterThan(0);
   });
 
+  const stubMembers = (members: { userId: string; email: string; role: 'owner' | 'member' }[]) => {
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
+      if (url.includes('/members') && init?.method === undefined) return Promise.resolve(json({ members }));
+      if (url === '/api/invites') return Promise.resolve(json({ invites: [] }));
+      if (url === '/api/household/settings') return Promise.resolve(json({ restockMode: 'ask_restock' }));
+      if (url === '/api/households/hh-1') return Promise.resolve(json({ id: 'hh-1', name: 'Pantry', role: 'owner', deletedAt: null, purgeAt: null }));
+      return Promise.reject(new Error(url));
+    }));
+  };
+
+  it('offers the only owner no way to demote or remove themselves, and says why', async () => {
+    stubMembers([
+      { userId: 'user-1', email: 'ada@example.com', role: 'owner' },
+      { userId: 'user-2', email: 'bea@example.com', role: 'member' },
+    ]);
+    renderStage(<HouseholdPage />, session('owner'));
+    expect(await screen.findByText('bea@example.com')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Make member' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Remove ada@example.com' })).not.toBeInTheDocument();
+    expect(screen.getByText('Stockbot needs at least one owner. Make someone else an owner first.')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Make owner' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Remove bea@example.com' })).toBeVisible();
+    expect(screen.getByText('Ask before restocking new items')).toBeVisible();
+    expect(screen.queryByText(/Restock mode/)).not.toBeInTheDocument();
+  });
+
+  it('offers both owner actions when there are two owners', async () => {
+    stubMembers([
+      { userId: 'user-1', email: 'ada@example.com', role: 'owner' },
+      { userId: 'user-2', email: 'bea@example.com', role: 'owner' },
+    ]);
+    renderStage(<HouseholdPage />, session('owner'));
+    expect(await screen.findByText('bea@example.com')).toBeVisible();
+    expect(screen.getAllByRole('button', { name: 'Make member' })).toHaveLength(2);
+    expect(screen.getByRole('button', { name: 'Remove ada@example.com' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Remove bea@example.com' })).toBeVisible();
+    expect(screen.queryByText(/needs at least one owner/)).not.toBeInTheDocument();
+  });
+
   it('lets an owner rename the household and refresh the session', async () => {
     const replaceAuth = vi.fn();
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       if (url.includes('/members') && init?.method === undefined) {
         return Promise.resolve(json({ members: [{ userId: 'user-1', email: 'ada@example.com', role: 'owner' }] }));
       }
@@ -277,6 +417,7 @@ describe('household management', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       if (url.includes('/members') && init?.method === undefined) {
         return Promise.resolve(json({ members: [{ userId: 'user-1', email: 'ada@example.com', role: 'member' }] }));
       }
@@ -294,6 +435,7 @@ describe('household management', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       if (url.includes('/members') && init?.method === undefined) {
         return Promise.resolve(json({ members: [{ userId: 'user-1', email: 'ada@example.com', role: 'owner' }] }));
       }
@@ -319,6 +461,7 @@ describe('household management', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       if (url === '/api/operator/households') {
         operatorList();
         return Promise.resolve(json({
@@ -375,6 +518,7 @@ describe('household management', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       if (url.includes('/members') && init?.method === undefined) {
         return Promise.resolve(json({ members: [{ userId: 'user-2', email: 'bea@example.com', role: 'member' }] }));
       }
@@ -397,6 +541,7 @@ describe('household management', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       if (url === '/api/providers') return Promise.resolve(json([]));
       if (url === '/api/group-suggestions') return Promise.resolve(json([]));
       if (url === '/api/build') return Promise.resolve(json({}));
@@ -423,6 +568,7 @@ describe('household management', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       if (url === '/api/auth/session') return Promise.resolve(json(auth));
       if (url === '/api/config') return Promise.resolve(json({ live: 'sse', minClientVersion: { expo: '1.0.0' }, entry: 'public' }));
       if (url === '/api/providers' || url === '/api/group-suggestions') return Promise.resolve(json([]));
@@ -445,6 +591,7 @@ describe('household management', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       if (url === '/api/auth/session') return Promise.resolve(json(auth));
       if (url === '/api/config') return Promise.resolve(json({ live: 'sse', minClientVersion: { expo: '1.0.0' }, entry: 'public' }));
       if (url === '/api/providers' || url === '/api/group-suggestions') return Promise.resolve(json([]));
@@ -483,6 +630,7 @@ describe('household management', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       if (url.includes('/members')) return Promise.resolve(json({ members: [] }));
       if (url === '/api/invites') return Promise.resolve(json({ invites: [] }));
       if (url === '/api/household/settings') return Promise.resolve(json({ restockMode: 'auto' }));
@@ -499,6 +647,7 @@ describe('household management', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       if (url.includes('/members') && init?.method === undefined) {
         return Promise.resolve(json({ members: [{ userId: 'user-2', email: 'bea@example.com', role: 'member' }] }));
       }
@@ -519,6 +668,7 @@ describe('household management', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       if (url.includes('/members') && init?.method === undefined) {
         return Promise.resolve(json({ members: [{ userId: 'user-2', email: 'bea@example.com', role: 'member' }] }));
       }
@@ -544,6 +694,7 @@ describe('household management', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       if (url === '/api/auth/session/household' && init?.method === 'POST') {
         expect(JSON.parse(String(init.body))).toEqual({ householdId: 'hh-2' });
         return Promise.resolve(json(next));
@@ -565,6 +716,7 @@ describe('household management', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       calls.push(`${init?.method ?? 'GET'} ${url}`);
       if (url === '/api/operator/household-invites' && init?.method === 'POST') {
         return Promise.resolve(json({ id: 'op-1', code: 'AUTO-CODE', url: 'https://app.example/invite/AUTO-CODE', email: null, role: 'owner', expiresAt: '2026-06-01T00:00:00Z' }));
@@ -583,9 +735,34 @@ describe('household management', () => {
     const start = screen.getByRole('form', { name: 'Start a household' });
     fireEvent.change(within(start).getByRole('textbox', { name: /Household name/ }), { target: { value: 'Cabin' } });
     fireEvent.click(within(start).getByRole('button', { name: 'Create household' }));
-    expect(await screen.findByRole('status')).toHaveTextContent('Cabin was created.');
+    expect(await screen.findByRole('status')).toHaveTextContent('Cabin was created and is now your active household.');
     expect(calls.some((row) => row.includes('/api/operator/household-invites'))).toBe(true);
     await waitFor(() => expect(replaceAuth).toHaveBeenCalled());
+  });
+
+  it('says the household was created but not switched to when the follow-up switch fails', async () => {
+    const auth = session('owner');
+    const replaceAuth = vi.fn();
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
+      if (url === '/api/households' && init?.method === 'POST') {
+        return Promise.resolve(json({ id: 'hh-4', name: 'Loft', role: 'owner' }));
+      }
+      if (url === '/api/auth/session/household' && init?.method === 'POST') {
+        return Promise.resolve(json({ error: 'boom', code: 'internal' }, 500));
+      }
+      return Promise.reject(new Error(url));
+    }));
+    renderStage(<HouseholdsPage />, auth, replaceAuth);
+    const start = screen.getByRole('form', { name: 'Start a household' });
+    fireEvent.change(within(start).getByRole('textbox', { name: /Household name/ }), { target: { value: 'Loft' } });
+    fireEvent.change(within(start).getByRole('textbox', { name: /Invite code/ }), { target: { value: 'START-1' } });
+    fireEvent.click(within(start).getByRole('button', { name: 'Create household' }));
+    const notice = await screen.findByRole('status');
+    expect(notice).toHaveTextContent("Loft was created, but you're still in Pantry. Use Switch next to Loft in the list to make it active.");
+    expect(notice).not.toHaveTextContent('now your active household');
   });
 
   it('extracts invite codes from full invite URLs when starting a household', async () => {
@@ -593,6 +770,7 @@ describe('household management', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       if (url === '/api/households' && init?.method === 'POST') {
         expect(JSON.parse(String(init.body))).toEqual({ name: 'Lake', restockMode: 'auto', inviteCode: 'START-9999' });
         return Promise.resolve(json({ id: 'hh-9', name: 'Lake', role: 'owner' }));
@@ -607,13 +785,14 @@ describe('household management', () => {
     fireEvent.change(within(start).getByRole('textbox', { name: /Household name/ }), { target: { value: 'Lake' } });
     fireEvent.change(within(start).getByRole('textbox', { name: /Invite code/ }), { target: { value: 'https://stockbot.rhionin.com/invite/START-9999' } });
     fireEvent.click(within(start).getByRole('button', { name: 'Create household' }));
-    expect(await screen.findByRole('status')).toHaveTextContent('Lake was created.');
+    expect(await screen.findByRole('status')).toHaveTextContent('Lake was created and is now your active household.');
   });
 
   it('shows an inline invite-not-found error when creating a household', async () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       if (url === '/api/households' && init?.method === 'POST') {
         return Promise.resolve(json({ error: 'missing', code: 'not_found' }, 404));
       }
@@ -637,6 +816,7 @@ describe('household management', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       if (url === '/api/operator/household-invites' && init?.method === 'POST') {
         return Promise.resolve(json({ id: 'op-2', code: 'OP-CODE', url: 'https://app.example/invite/OP-CODE', email: null, role: 'owner', expiresAt: '2026-06-01T00:00:00Z' }));
       }
@@ -653,6 +833,7 @@ describe('household management', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       if (url === '/api/operator/household-invites' && init?.method === 'POST') {
         return Promise.resolve(json({ error: 'nope', code: 'forbidden_role' }, 403));
       }
@@ -682,6 +863,7 @@ describe('devices, pairing, and live hints', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       if (url === '/api/devices' && init?.method === undefined) return Promise.resolve(json({ devices }));
       if (url === '/api/devices/hub' && init?.method === 'PATCH') {
         devices = devices.map((row) => row.id === 'hub' ? { ...row, label: 'Porch hub' } : row);
@@ -787,6 +969,7 @@ describe('devices, pairing, and live hints', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       if (url === '/api/devices') return Promise.resolve(json({ devices: [] }));
       if (url === '/api/devices/pair' && init?.method === 'POST') {
         return Promise.resolve(json({
@@ -840,6 +1023,7 @@ describe('devices, pairing, and live hints', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       if (url === '/api/auth/session') return Promise.resolve(json(auth));
       if (url.includes('/api/scans') && url.includes('pending')) {
         pendingLoads += 1;
@@ -870,6 +1054,7 @@ describe('devices, pairing, and live hints', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       if (url.includes('/members') && init?.method === undefined) {
         return Promise.resolve(json({ members: [{ userId: 'user-1', email: 'ada@example.com', role: 'member' }] }));
       }
@@ -892,6 +1077,7 @@ describe('devices, pairing, and live hints', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       if (url.includes('/members') && init?.method === undefined) {
         return Promise.resolve(json({ members: [{ userId: 'user-1', email: 'ada@example.com', role: 'owner' }] }));
       }
@@ -943,6 +1129,7 @@ describe('devices, pairing, and live hints', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       if (url === '/api/devices' && init?.method === undefined) return Promise.resolve(json({ devices: [row] }));
       if (url === '/api/devices/scan-1' && init?.method === 'PATCH') {
         const body = JSON.parse(String(init.body));
@@ -1028,6 +1215,7 @@ describe('devices, pairing, and live hints', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       if (url === '/api/devices' && init?.method === undefined) return Promise.resolve(json({ devices: [row] }));
       if (url === '/api/devices/scan-1' && init?.method === 'PATCH') {
         return Promise.resolve(json({ error: 'nope', code: 'forbidden_role' }, 403));
@@ -1047,6 +1235,7 @@ describe('devices, pairing, and live hints', () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
       const url = String(input);
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
+      if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       if (url === '/api/devices') return Promise.resolve(json({ devices: [] }));
       if (url.includes('/api/devices/pair/pair-1')) {
         return Promise.resolve(json({ pairingId: 'pair-1', status: 'pending', expiresAt: '2099-01-01T00:00:00Z' }));

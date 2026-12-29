@@ -118,7 +118,7 @@ describe('store app secret clearing', () => {
     fireEvent.click(screen.getByRole('button', { name: krogerAppCopy.stepsDisclosure }));
     const navButtons = stepNavButtons();
     fireEvent.click(navButtons[5]!);
-    const secret = (await screen.findByLabelText(/App secret/i)) as HTMLInputElement;
+    const secret = await screen.findByLabelText<HTMLInputElement>(/App secret/i);
     expect(secret.value).toBe('');
     expect(document.body.innerHTML).not.toContain(SECRET);
   });

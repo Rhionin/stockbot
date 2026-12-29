@@ -13,7 +13,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Rhionin/stockbot/internal/app"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -125,59 +124,6 @@ func TestStartServesTheListener(t *testing.T) {
 	}
 }
 
-func TestStartSeedsKrogerCutoverFromEnv(t *testing.T) {
-	quietSite(t)
-	lan := freeAddr(t)
-	dir := t.TempDir()
-	dbPath := filepath.Join(dir, "pantry.db")
-	t.Setenv("DB_PATH", dbPath)
-	t.Setenv("SETUP_DIR", dir)
-	t.Setenv("LAN_LISTEN_ADDR", lan)
-	t.Setenv("PUBLIC_LISTEN_ADDR", "off")
-	t.Setenv("DISABLE_EXTERNAL_PRODUCT_LOOKUP", "true")
-	t.Setenv("APP_BASE_URL", "https://pantry.example.test")
-	t.Setenv("APP_NAME", "Pantry Test")
-	t.Setenv("PANTRY_SESSION_SECRET", "sample-session-secret-0123456789abcd")
-	t.Setenv("KROGER_CLIENT_ID", "boot-cut-id")
-	t.Setenv("KROGER_CLIENT_SECRET", "boot-cut-secret")
-	t.Setenv("KROGER_MODALITY", "DELIVERY")
-
-	stop := make(chan struct{})
-	done := make(chan error, 1)
-	go func() { done <- start(stop) }()
-	waitHealth(t, lan, done)
-	close(stop)
-	select {
-	case err := <-done:
-		if err != nil {
-			t.Fatal(err)
-		}
-	case <-time.After(8 * time.Second):
-		t.Fatal("server did not shut down")
-	}
-
-	db, err := app.OpenSQLite(dbPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-	var flag string
-	if err := db.QueryRow(`SELECT value FROM app_settings WHERE key = 'kroger_app_cutover_v1'`).Scan(&flag); err != nil || flag != "1" {
-		t.Fatalf("cutover flag = %q err=%v", flag, err)
-	}
-	var legacyCleanup string
-	if err := db.QueryRow(`SELECT value FROM app_settings WHERE key = 'kroger_legacy_connection_cleanup_v1'`).Scan(&legacyCleanup); err != nil || legacyCleanup != "1" {
-		t.Fatalf("legacy kroger connection cleanup flag = %q err=%v", legacyCleanup, err)
-	}
-	var clientID, modality string
-	if err := db.QueryRow(`SELECT client_id, modality FROM provider_app_credentials WHERE provider_id = 'kroger' LIMIT 1`).Scan(&clientID, &modality); err != nil {
-		t.Fatal(err)
-	}
-	if clientID != "boot-cut-id" || modality != "DELIVERY" {
-		t.Fatalf("saved app client=%q modality=%q", clientID, modality)
-	}
-}
-
 func TestProcessMainStopsWhenTheProcessIsSignaled(t *testing.T) {
 	quietSite(t)
 	lan := freeAddr(t)
@@ -193,7 +139,6 @@ func TestProcessMainStopsWhenTheProcessIsSignaled(t *testing.T) {
 	t.Setenv("SCANNER_DEVICE", filepath.Join(dir, "missing-scanner"))
 	t.Setenv("PANTRY_AUTH_FILE", filepath.Join(dir, "missing-auth"))
 	t.Setenv("SENTRY_DSN", "https://public@sentry.example/1")
-	t.Setenv("HEADLESS_USER_ID", "user-1")
 
 	done := make(chan struct{})
 	go func() {
@@ -238,7 +183,7 @@ func quietSite(t *testing.T) {
 		"DEPLOY_HOOK_SECRET", "DEPLOY_TRIGGER_PATH", "PANTRY_SYNC_TOKEN",
 		"PANTRY_RETAILER_API_KEY", "PANTRY_RETAILER_API_URL",
 		"PRODUCT_CACHE_TTL", "PRODUCT_MISS_TTL",
-		"SCAN_INPUT", "SCANNER_DEVICE", "HEADLESS_USER_ID",
+		"SCAN_INPUT", "SCANNER_DEVICE",
 		"DB_PATH",
 	} {
 		t.Setenv(key, "")
@@ -265,6 +210,8 @@ func waitHealth(t *testing.T, addr string, done <-chan error) {
 	t.Helper()
 	deadline := time.Now().Add(45 * time.Second)
 	var last error
+	poll := time.NewTicker(20 * time.Millisecond)
+	defer poll.Stop()
 	for time.Now().Before(deadline) {
 		select {
 		case err := <-done:
@@ -272,18 +219,20 @@ func waitHealth(t *testing.T, addr string, done <-chan error) {
 		default:
 		}
 		res, err := http.Get("http://" + addr + "/health")
-		if err != nil {
-			last = err
-			time.Sleep(20 * time.Millisecond)
-			continue
+		if err == nil {
+			body, _ := io.ReadAll(res.Body)
+			res.Body.Close()
+			if res.StatusCode == http.StatusOK {
+				return
+			}
+			err = fmt.Errorf("status %d %s", res.StatusCode, body)
 		}
-		body, _ := io.ReadAll(res.Body)
-		res.Body.Close()
-		if res.StatusCode == http.StatusOK {
-			return
+		last = err
+		select {
+		case err := <-done:
+			t.Fatalf("start returned before /health: %v", err)
+		case <-poll.C:
 		}
-		last = fmt.Errorf("status %d %s", res.StatusCode, body)
-		time.Sleep(20 * time.Millisecond)
 	}
 	t.Fatalf("GET /health: %v", last)
 }

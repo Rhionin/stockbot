@@ -187,10 +187,9 @@ func (c *Catalog) Patch(ctx context.Context, scope tenant.Scope, id string, in P
 				locID = nil
 				locChain = nil
 			} else {
-				if lp != "kroger" {
-					return Store{}, invalid("Check what you entered and try again.", "linkedProvider")
+				if linked, err = validateLinkedProvider(&lp); err != nil {
+					return Store{}, err
 				}
-				linked = &lp
 			}
 		}
 	}
@@ -393,6 +392,11 @@ func (c *Catalog) Delete(ctx context.Context, scope tenant.Scope, id string) err
 func (c *Catalog) deleteStoreTx(ctx context.Context, tx *sql.Tx, scope tenant.Scope, id string, position int) error {
 	if _, err := tx.ExecContext(ctx, `
 		DELETE FROM product_stores WHERE household_id = ? AND store_id = ?`,
+		scope.HouseholdID(), id); err != nil {
+		return fmt.Errorf("could not remove the store: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `
+		DELETE FROM group_stores WHERE household_id = ? AND store_id = ?`,
 		scope.HouseholdID(), id); err != nil {
 		return fmt.Errorf("could not remove the store: %w", err)
 	}

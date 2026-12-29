@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { BackHandler, Linking, View } from 'react-native'
+import { BackHandler, Linking, Platform, View } from 'react-native'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import * as Notifications from 'expo-notifications'
 import { WebView } from 'react-native-webview'
@@ -82,7 +82,7 @@ function Screen() {
           key={attempt}
           ref={web}
           source={{ uri }}
-          injectedJavaScriptBeforeContentLoaded={bridgeScript(pushEnabled ? 'fcm' : 'none', appVersion)}
+          injectedJavaScriptBeforeContentLoaded={bridgeScript(pushEnabled ? 'fcm' : 'none', appVersion, Platform.OS)}
           onMessage={(event) => {
             if (!trustedPage(event.nativeEvent.url, APP_URL)) return
             const request = parseRequest(event.nativeEvent.data)
@@ -93,6 +93,9 @@ function Screen() {
           sharedCookiesEnabled
           domStorageEnabled
           mediaPlaybackRequiresUserAction={false}
+          allowsInlineMediaPlayback
+          mediaCapturePermissionGrantType="grantIfSameHostElsePrompt"
+          allowsBackForwardNavigationGestures
           onNavigationStateChange={(state) => {
             canGoBack.current = state.canGoBack
           }}

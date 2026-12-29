@@ -1,5 +1,5 @@
 import { useContext, useState } from 'react';
-import { ActionIcon, Badge, Menu, MenuItem, Text } from '@stockbot/ui/primitives';
+import { ActionIcon, Badge, Button, Checkbox, Menu, MenuItem, Text } from '@stockbot/ui/primitives';
 import type { ShoppingListEntry } from '@stockbot/shared/types';
 import { PaneContext } from '../inventory/paneContext';
 import { groupGoalCopy } from '../groups/groupGoalCopy';
@@ -37,6 +37,12 @@ export interface ShoppingLineRowProps {
   onDontRestockCategory: () => void;
   onNoteSale: () => void;
   onRemove: () => void;
+  /** Names of the stores that carry this line. */
+  storeTags?: string[];
+  /** Shown when the household has stores: ticking marks the line bought everywhere. */
+  onBought?: () => void;
+  /** On a store's chip, tags an untagged line for that store. */
+  hasIt?: { label: string; onPress: () => void };
 }
 
 const GroupIcon = () => (
@@ -76,6 +82,13 @@ export const ShoppingLineRow = (props: ShoppingLineRowProps) => {
   return (
     <div className="shopping-row" data-ui="shopping-row" role="group" aria-label={productName}>
       <div className="shopping-row__main">
+        {props.onBought && (
+          <Checkbox
+            checked={false}
+            onChange={props.onBought}
+            aria-label={`Bought ${productName}`}
+          />
+        )}
         <ShoppingRowThumb src={imageUrl} name={title} />
         <div className="shopping-row__text">
           <Text fw={600} webHook="shopping-row-name">{title}</Text>
@@ -104,6 +117,11 @@ export const ShoppingLineRow = (props: ShoppingLineRowProps) => {
                 )}
               </>
             )}
+            {props.storeTags !== undefined && props.storeTags.length > 0 && (
+              <span className="shopping-row__stores" data-ui="shopping-row-stores">
+                {props.storeTags.map((name) => <Badge key={name} variant="light" color="gray">{name}</Badge>)}
+              </span>
+            )}
             {hasSale && <Badge variant="light" color="teal" webHook="shopping-row-sale">{entry.note}</Badge>}
           </Text>
         </div>
@@ -112,7 +130,7 @@ export const ShoppingLineRow = (props: ShoppingLineRowProps) => {
             variant="subtle"
             aria-label={`Pick a different ${group.name}`}
             aria-haspopup="dialog"
-            style={{ width: 36, height: 44, minWidth: 36, minHeight: 44 }}
+            style={{ width: 44, height: 44, minWidth: 44, minHeight: 44 }}
             onPress={() => setPickOpen(true)}
           >
             <PickIcon />
@@ -145,7 +163,7 @@ export const ShoppingLineRow = (props: ShoppingLineRowProps) => {
           <Menu
             position="bottom-end"
             target={(targetProps) => (
-              <ActionIcon {...targetProps} variant="subtle" aria-label={`Actions for ${productName}`} style={{ width: 36, height: 44, minWidth: 36, minHeight: 44 }}>
+              <ActionIcon {...targetProps} variant="subtle" aria-label={`Actions for ${productName}`} style={{ width: 44, height: 44, minWidth: 44, minHeight: 44 }}>
                 <Text span aria-hidden>⋮</Text>
               </ActionIcon>
             )}
@@ -170,6 +188,9 @@ export const ShoppingLineRow = (props: ShoppingLineRowProps) => {
           </Menu>
         )}
       </div>
+      {props.hasIt && (
+        <Button size="xs" variant="light" onPress={props.hasIt.onPress}>{props.hasIt.label}</Button>
+      )}
       {canPick && (
         <TripBuyPickSheet
           groupName={group.name}

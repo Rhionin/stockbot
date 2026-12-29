@@ -105,6 +105,7 @@ type Registry struct {
 	cssAssets    assetMax
 
 	tunnel tunnelStats
+	backup *BackupStatus
 
 	clientAPI     map[string]*apiRouteStats
 	firstPaintAPI map[string]*apiRouteStats
@@ -389,6 +390,10 @@ type Snapshot struct {
 	Client        ClientSnapshot   `json:"client"`
 	PageLoad      PageLoadSnapshot `json:"pageLoad"`
 	SentryTunnel  TunnelSnapshot   `json:"sentryTunnel"`
+	// LastBackupAt and LastBackupOK are empty until a nightly backup has run
+	// in this process.
+	LastBackupAt string `json:"lastBackupAt"`
+	LastBackupOK *bool  `json:"lastBackupOk"`
 }
 
 // NewRegistry returns an empty registry stamped with the current time.
@@ -667,6 +672,22 @@ func (r *Registry) AcceptClientReport(in InboundReport) error {
 	return nil
 }
 
+// routeSnapshots lists per-route stats sorted by route. The caller holds r.mu.
+func (r *Registry) routeSnapshots() []RouteSnapshot {
+	routes := make([]RouteSnapshot, 0, len(r.routes))
+	for name, stats := range r.routes {
+		routes = append(routes, RouteSnapshot{
+			Route:        name,
+			Requests:     stats.requests,
+			ClientErrors: stats.clientErrors,
+			ServerErrors: stats.serverErrors,
+			Latency:      stats.latency.snapshot(),
+		})
+	}
+	sort.Slice(routes, func(i, j int) bool { return routes[i].Route < routes[j].Route })
+	return routes
+}
+
 // Snapshot returns the current counters. The subscriber function, if set, is
 // called without holding the registry lock.
 func (r *Registry) Snapshot() Snapshot {
@@ -685,17 +706,7 @@ func (r *Registry) Snapshot() Snapshot {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	routes := make([]RouteSnapshot, 0, len(r.routes))
-	for name, stats := range r.routes {
-		routes = append(routes, RouteSnapshot{
-			Route:        name,
-			Requests:     stats.requests,
-			ClientErrors: stats.clientErrors,
-			ServerErrors: stats.serverErrors,
-			Latency:      stats.latency.snapshot(),
-		})
-	}
-	sort.Slice(routes, func(i, j int) bool { return routes[i].Route < routes[j].Route })
+	routes := r.routeSnapshots()
 
 	byEvent := make(map[string]EventSnapshot, len(r.byEvent))
 	for name, stats := range r.byEvent {
@@ -720,6 +731,7 @@ func (r *Registry) Snapshot() Snapshot {
 		active = 0
 	}
 
+	backupAt, backupOK := r.backup.read()
 	return Snapshot{
 		Status:        "ok",
 		StartedAt:     r.started.UTC().Format(time.RFC3339),
@@ -772,6 +784,8 @@ func (r *Registry) Snapshot() Snapshot {
 		},
 		PageLoad:     r.pageLoadSnapshot(routes),
 		SentryTunnel: r.tunnel.snapshot(),
+		LastBackupAt: backupAt,
+		LastBackupOK: backupOK,
 	}
 }
 

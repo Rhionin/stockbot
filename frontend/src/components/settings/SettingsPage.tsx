@@ -4,6 +4,7 @@ import { getDefaultGroupRule, getSupplySettings, setDefaultGroupRule } from '../
 import { ruleLabels } from '../groups/copy';
 import { WipeInventoryDialog } from '../inventory/WipeInventoryDialog';
 import { RestockSettings } from '../restock/RestockSettings';
+import { OffAccountSetting } from './OffAccountSetting';
 import { ScanAlertSetting } from './ScanAlertSetting';
 import { inlineFailure } from '@stockbot/shared/contract';
 
@@ -54,6 +55,7 @@ export const SettingsPage = () => {
       />
       <ScanAlertSetting />
       <RestockSettings />
+      <OffAccountSetting />
       {error !== '' && <Alert color="red" py="xs">{error}</Alert>}
       <Stack gap="xs" mt="xl">
         <Text size="sm" c="dimmed">

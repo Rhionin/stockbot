@@ -2,6 +2,7 @@ import { expect, test, type Page, type Route } from '@playwright/test'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
+import { holdRoute } from './helpers'
 import { routeShoppingStores } from './shoppingStoresFixture'
 
 const shotDir = process.env.PROVISION_EXPORT_SHOTS ?? join(tmpdir(), 'stockbot-provision-export-shots')
@@ -64,7 +65,6 @@ type ExportCase =
 interface MockOptions {
   exportBody?: Record<string, unknown>
   exportStatus?: number
-  delayExportMs?: number
   sessionHousehold?: string
   exportEnvelope?: { status: number; code: string; error?: string }
   providers?: typeof krogerProvider[] | []
@@ -233,9 +233,6 @@ async function installShoppingMocks(page: Page, options: MockOptions) {
       return
     }
     if (route.request().method() === 'POST' && url.includes('/export')) {
-      if (options.delayExportMs) {
-        await new Promise((resolve) => setTimeout(resolve, options.delayExportMs))
-      }
       if (options.exportEnvelope) {
         const { status, code, error } = options.exportEnvelope
         await route.fulfill({
@@ -415,13 +412,17 @@ test('loading clears the previous panel at 390px', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await installShoppingMocks(page, {
     exportBody: exportBodies['all-sent'],
-    delayExportMs: 600,
+  })
+  const exportHeld = await holdRoute(page, '**/api/shopping-list/**/export*', {
+    method: 'POST',
+    forward: (route) => route.fallback(),
   })
   await page.goto('/shopping')
   await page.getByRole('button', { name: 'Send to Kroger' }).click()
   await expect(page.getByRole('button', { name: 'Sending…' })).toBeVisible()
   await expect(page.getByRole('status', { name: 'Cart send result' })).toHaveCount(0)
   await saveShot(page, 'loading-390.png')
+  exportHeld.release()
   await expect(page.getByRole('status', { name: 'Cart send result' })).toBeVisible()
 })
 

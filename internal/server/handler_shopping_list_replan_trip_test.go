@@ -230,6 +230,7 @@ func testReplanTripFaultRollback(t *testing.T, putAway bool) {
 		case <-stopReads:
 			return
 		}
+		waitBase := env.DB.Stats().WaitCount
 		listDone := make(chan struct{})
 		sumDone := make(chan struct{})
 		go func() {
@@ -244,7 +245,7 @@ func testReplanTripFaultRollback(t *testing.T, putAway bool) {
 			rec := httptest.NewRecorder()
 			handler.ServeHTTP(rec, req)
 		}()
-		time.Sleep(50 * time.Millisecond)
+		waitForDBWaiters(t, env.DB, waitBase, 2)
 		release()
 		<-listDone
 		<-sumDone

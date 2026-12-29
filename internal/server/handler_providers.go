@@ -35,7 +35,7 @@ func (h *ProvidersHandler) krogerAdapter() *kroger.Adapter {
 	if h.Registry == nil {
 		return nil
 	}
-	if p, ok := h.Registry.Get("kroger"); ok {
+	if p, ok := h.Registry.Get(krogerProviderID); ok {
 		if a, ok := p.(*kroger.Adapter); ok {
 			return a
 		}
@@ -112,7 +112,7 @@ func (h *ListProvidersHandler) Handle(req Request[struct{}, struct{}]) ([]Provid
 			Mutation:     string(caps.Mutation),
 			Identity:     string(caps.Identity),
 		}
-		if string(id) == "kroger" && h.EnvFallback.Disabled {
+		if string(id) == krogerProviderID && h.EnvFallback.Disabled {
 			infos = append(infos, ProviderInfo{
 				ID:          string(id),
 				DisplayName: provider.DisplayName(),
@@ -135,7 +135,7 @@ func (h *ListProvidersHandler) Handle(req Request[struct{}, struct{}]) ([]Provid
 			return nil, InternalError(err)
 		}
 		info.CredentialsConfigured = hasApp
-		if _, ok := provider.(cart.AppCredentialSink); ok && string(id) != "kroger" {
+		if _, ok := provider.(cart.AppCredentialSink); ok && string(id) != krogerProviderID {
 			view, viewErr := h.credentialView(req.Context, scope, provider)
 			if viewErr != nil {
 				return nil, InternalError(viewErr)
@@ -196,10 +196,10 @@ func (h *ProviderAuthorizeHandler) Handle(req Request[struct{}, ProviderAuthoriz
 	if err != nil {
 		return nil, err
 	}
-	if string(providerID) == "kroger" && h.EnvFallback.Disabled {
+	if string(providerID) == krogerProviderID && h.EnvFallback.Disabled {
 		return nil, StoreDisabled()
 	}
-	if string(providerID) == "kroger" {
+	if string(providerID) == krogerProviderID {
 		return h.authorizeKroger(req, scope, provider)
 	}
 	allowed, err := cart.OAuthAuthorizeAllowed(req.Context, h.ConnectionDir.DB(), scope, cart.OAuthConnectInput{
@@ -277,7 +277,7 @@ func (h *ProviderCallbackHandler) Handle(req Request[struct{}, ProviderCallbackR
 	} else if ok {
 		return denied, nil
 	}
-	if string(providerID) == "kroger" {
+	if string(providerID) == krogerProviderID {
 		return h.callbackKroger(req.Context, scope, query)
 	}
 

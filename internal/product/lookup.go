@@ -2,12 +2,17 @@ package product
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
 	barcodec "github.com/Rhionin/stockbot/internal/barcode"
 	"github.com/Rhionin/stockbot/internal/tenant"
 )
+
+// ErrNotLookupable is returned by Lookup for a QR payload. It is not a failure:
+// callers treat the scan as QR and must not store a lookup result for it.
+var ErrNotLookupable = errors.New("scan is a QR payload, not a barcode")
 
 // defaultMissTTL is the default age at which a confirmed-miss record expires.
 const defaultMissTTL = 7 * 24 * time.Hour
@@ -93,6 +98,7 @@ func (s *LookupService) missTTL() time.Duration {
 //  4. Open Products Facts external API (all four Product Opener databases)
 //
 // Returns:
+//   - ErrNotLookupable when the scan is a QR payload rather than a barcode or token
 //   - LookupResult with Product set if a match is found
 //   - LookupResult with IsFound() == false if no product is found anywhere
 //   - error if a non-recoverable error occurs
@@ -112,7 +118,7 @@ func (s *LookupService) Lookup(ctx context.Context, scope tenant.Scope, barcode 
 	trimmed := barcodec.TrimASCII(barcode)
 	kind := barcodec.Classify(barcode)
 	if kind == barcodec.LookupQR {
-		return LookupResult{}, nil
+		return LookupResult{}, ErrNotLookupable
 	}
 
 	// Tier 1 & 2: this household's mapping, then the global catalog.

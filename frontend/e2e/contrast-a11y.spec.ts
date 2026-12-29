@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type APIRequestContext, type Locator, type Page, type TestInfo } from '@playwright/test'
 import { writeFileSync } from 'node:fs'
-import { resetSharedState, violationText } from './helpers'
+import { axeScan, resetSharedState, violationText } from './helpers'
 import { install, resetStage, stage } from './householdStageFixtures'
 import { krogerAppCopy } from '@stockbot/shared/krogerAppCopy'
 
@@ -100,7 +100,7 @@ function colorContrast(page: Page) {
 }
 
 function axeOnDialog(page: Page) {
-  return new AxeBuilder({ page }).include('[role="dialog"]')
+  return axeScan(page).include('[role="dialog"]')
 }
 
 async function waitForStoreAppDialogSettled(page: Page, dialog: Locator) {
@@ -168,7 +168,7 @@ const widths = [390, 1280, 1440] as const
 
 const routes = [
   { path: '/', name: 'scan queue', ready: 'Scans add to stock' },
-  { path: '/shopping', name: 'shopping', ready: 'Kroger is unconfigured.' },
+  { path: '/shopping', name: 'shopping', ready: "Kroger isn't set up on this server yet." },
   { path: '/settings', name: 'settings', ready: 'Wipe inventory' },
   { path: '/diagnostics', name: 'diagnostics', ready: 'Diagnostics' },
   { path: '/inventory?review=1', name: 'inbox', ready: 'Suggestions' },
@@ -265,7 +265,7 @@ test.describe('text contrast on each page', () => {
       const measured: { name: string; app: string; os: string; width: number; foreground: string; background: string; ratio: number }[] = []
       if (route.path === '/') {
         const hint = page.getByText('Scans add to stock')
-        const status = page.getByText('Scanner disconnected')
+        const status = page.getByText(/Scanner disconnected\.|No scanner connected\./)
         await expect(status).toBeVisible()
         measured.push({ name: 'scan-direction-hint', ...mode, width, ...await expectContrast(hint) })
         measured.push({ name: 'scan-status', ...mode, width, ...await expectContrast(status) })
@@ -273,7 +273,7 @@ test.describe('text contrast on each page', () => {
       if (route.path === '/shopping') {
         await expect(page.getByText(/\d+ on hand/).first()).toBeVisible()
         await expect(page.getByText(/used \d+/).first()).toBeVisible()
-        const kroger = page.getByText('Kroger is unconfigured.')
+        const kroger = page.getByText("Kroger isn't set up on this server yet.")
         const remove = page.getByRole('button', { name: 'Actions for Plain rice' })
         const note = page.getByText(/\d+ on hand/).first()
         const send = page.getByRole('button', { name: /Send to/ })

@@ -8,6 +8,9 @@ type Account struct {
 	Email    string
 	Name     string
 	Operator bool
+
+	// pwHash is the stored hash the password was verified against.
+	pwHash string
 }
 
 // IdentityProvider is the directory a sign-in checks.

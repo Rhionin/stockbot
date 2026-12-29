@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { useListView } from '../inventory/listViewContext';
 import { ProductLink } from '../inventory/ProductLink';
 import { usePaneSequence } from '../inventory/paneContext';
 import {
-  ActionIcon, Alert, Anchor, Button, Group, Loader, Menu, MenuDivider, MenuItem, Modal, Stack, Text, TextInput, Title,
+  ActionIcon, Alert, Button, Group, Loader, Menu, MenuDivider, MenuItem, Modal, Stack, Text, TextInput, Title,
 } from '@stockbot/ui/primitives';
 import {
   deleteCategory, getRestock, mergeCategory, previewCategoryTarget, renameCategory, setCategoryTarget,
@@ -14,6 +13,7 @@ import { restockCopy } from '../../restock/copy';
 import { StopDialog } from './StopDialog';
 import { TargetEditor } from './TargetEditor';
 import { inlineFailure } from '@stockbot/shared/contract';
+import '../history/history.css';
 import './restock.css';
 
 function Kebab() {
@@ -27,7 +27,6 @@ function Kebab() {
 }
 
 export function CategoryPage() {
-  const listView = useListView();
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const [category, setCategory] = useState<CategorySummary | null>(null);
@@ -95,7 +94,6 @@ export function CategoryPage() {
 
   return (
     <Stack gap="sm" webHook="shelf-page">
-      <Anchor to={listView.rememberedUrl('/inventory?filter=categories')} webHook="history-back">Inventory</Anchor>
       {error !== '' && <Alert color="red">{error}</Alert>}
       {category && (
         <>
@@ -141,6 +139,7 @@ export function CategoryPage() {
             </div>
           </div>
           <Text size="sm" c="dimmed">Items get this target unless they, or their group, set their own.</Text>
+          {items.length === 0 && <Text c="dimmed">No items in this category yet.</Text>}
           <div className="shelf-list">
             {items.map((item) => (
               <article key={item.itemId} className="shelf-row">

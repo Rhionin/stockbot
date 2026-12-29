@@ -2,6 +2,7 @@ package events_test
 
 import (
 	"context"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -158,9 +159,20 @@ func TestLiveHubInterfaceCopiesFramesAndIgnoresANilHub(t *testing.T) {
 		t.Fatalf("legacy = %+v %s", legacy.EventType, legacy.Data)
 	}
 
-	for range 24 {
+	// Fill the frame buffer one frame at a time, waiting for each to land so the
+	// copying goroutine keeps ahead of the publisher, then publish past it.
+	for i := range 24 {
 		hub.Publish(context.Background(), "house-north", events.LiveHint{Type: "stock", Cursor: "v1.c"}, nil)
-		time.Sleep(time.Millisecond)
+		if i >= cap(frames) {
+			continue
+		}
+		deadline := time.Now().Add(time.Second)
+		for len(frames) <= i {
+			if time.Now().After(deadline) {
+				t.Fatalf("frame %d never reached the stream", i)
+			}
+			runtime.Gosched()
+		}
 	}
 	n := drainEvents(t, frames)
 	if n == 0 {

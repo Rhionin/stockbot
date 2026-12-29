@@ -30,6 +30,7 @@ type Reply = Record<string, unknown> | null;
 // page posts the way the real shell does, and records what was asked.
 function installApp(options: {
   push?: 'fcm' | 'none';
+  platform?: 'android' | 'ios';
   replies?: Partial<Record<'push.enable' | 'push.disable' | 'push.status', Reply>>;
   serverFCM?: boolean;
 } = {}) {
@@ -40,14 +41,14 @@ function installApp(options: {
     'push.status': { type: 'push.permission', value: 'granted' } as Reply,
     ...options.replies,
   };
-  vi.stubGlobal('StockbotShell', { platform: 'android', push: options.push ?? 'fcm', version: '0.1.0' });
+  vi.stubGlobal('StockbotShell', { platform: options.platform ?? 'android', push: options.push ?? 'fcm', version: '0.1.0' });
   vi.stubGlobal('ReactNativeWebView', {
     postMessage: (raw: string) => {
       const message = JSON.parse(raw) as { type: 'push.enable' | 'push.disable' | 'push.status' };
       asked.push(message.type);
       const reply = replies[message.type];
       if (reply === null) return;
-      setTimeout(() => window.dispatchEvent(new CustomEvent(SHELL_EVENT, { detail: reply })), 0);
+      queueMicrotask(() => window.dispatchEvent(new CustomEvent(SHELL_EVENT, { detail: reply })));
     },
   });
   // A browser would reach for the service worker. The app must not.
@@ -99,6 +100,17 @@ describe('the Android app bridge', () => {
     expect(shellPushAvailable()).toBe(false);
   });
 
+  it('recognises the iOS app, which has no push', () => {
+    installApp({ platform: 'ios', push: 'none' });
+    expect(shellInfo()).toEqual({ platform: 'ios', push: 'none' });
+    expect(shellPushAvailable()).toBe(false);
+  });
+
+  it('rejects an unknown platform', () => {
+    installApp({ platform: 'windows' as 'ios', push: 'none' });
+    expect(shellInfo()).toBeNull();
+  });
+
   it('gives up when the app does not answer', async () => {
     installApp({ replies: { 'push.enable': null } });
     await expect(askShell('push.enable', 20)).resolves.toBeNull();
@@ -124,7 +136,8 @@ describe('scan alerts in the Android app', () => {
 
     expect(result).toEqual({ ok: true });
     expect(app.posted).toHaveLength(1);
-    expect(app.posted[0]).toMatchObject({ kind: 'fcm', token: TOKEN, userId: 'user-1' });
+    expect(app.posted[0]).toMatchObject({ kind: 'fcm', token: TOKEN });
+    expect(app.posted[0]).not.toHaveProperty('userId');
     expect(app.posted[0]).not.toHaveProperty('endpoint');
     expect(app.serviceWorker.register).not.toHaveBeenCalled();
     expect(backgroundAlertsEnabled()).toBe(true);
@@ -219,6 +232,21 @@ describe('scan alerts in the Android app', () => {
     // No PushManager here, which only the browser path checks for.
     expect(result).toEqual({ ok: false, reason: 'no-push' });
     expect(app.asked).toEqual([]);
+  });
+});
+
+describe('the Settings switch in the iOS app', () => {
+  it('shows alerts as unavailable and never uses browser web push', async () => {
+    const app = installApp({ platform: 'ios', push: 'none' });
+    const pushManager = vi.fn();
+    vi.stubGlobal('PushManager', function PushManager() { pushManager(); });
+    render(<SettingsPage />);
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent("This build of the app can't receive alerts."));
+    expect(screen.getByRole('switch', { name: 'Scan alerts on this device' })).toBeDisabled();
+    expect(app.serviceWorker.register).not.toHaveBeenCalled();
+    expect(app.asked).toEqual([]);
+    expect(app.posted).toHaveLength(0);
+    expect(pushManager).not.toHaveBeenCalled();
   });
 });
 

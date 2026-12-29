@@ -23,7 +23,7 @@ const banner = '1 taken out. 2 with nothing on hand are still in the queue. Each
 const added = 'Added and taken out.'
 
 const settle = async (page: Page) => {
-  await expect(page.locator('.scan-entry-card--changed-animated, .scan-entry-card--just-captured')).toHaveCount(0)
+  await expect(page.locator('article[data-motion="animating"]')).toHaveCount(0)
   await page.evaluate(async () => {
     const pending = document.getAnimations().filter((animation) => {
       return animation.effect?.getComputedTiming().iterations !== Infinity

@@ -78,7 +78,10 @@ async function queueScans(request: APIRequestContext) {
 async function settle(page: Page) {
   await page.waitForLoadState('networkidle')
   await page.evaluate(() => document.fonts.ready)
-  await page.waitForTimeout(400)
+  await page.evaluate(async () => {
+    await Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => {})))
+    await new Promise(requestAnimationFrame)
+  })
 }
 
 async function shot(page: Page, name: string) {

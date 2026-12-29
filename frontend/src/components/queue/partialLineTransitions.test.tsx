@@ -50,6 +50,7 @@ const stockedShelf = (productId: string, name: string) => ({
     product: product(productId, name),
     targetQuantity: null,
     createdAt: '2026-03-20T10:00:00Z',
+    replenishmentMode: 'target' as const,
   },
   instanceCount: 2,
   nearExpiryCount: 0,
@@ -174,7 +175,7 @@ describe('partial line transitions', () => {
             committedIds: [chips.id],
             failedIds: [kept.id],
             failedReasons: [amberOnly ? 'Nothing on hand to take out.' : 'Choose which item this is first.'],
-            failedCodes: [amberOnly ? 'none_on_hand' : 'product_unresolved'],
+            failedCodes: [amberOnly ? 'none_on_hand' : 'internal'],
             stockOutCounts: { [chips.id]: partialCount },
           };
         }

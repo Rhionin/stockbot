@@ -39,6 +39,9 @@ func validateKind(kind string) (string, error) {
 	}
 }
 
+// linkedProviderKroger is the only provider a store can link to for location lookup.
+const linkedProviderKroger = "kroger"
+
 func validateLinkedProvider(raw *string) (*string, error) {
 	if raw == nil {
 		return nil, nil
@@ -47,7 +50,7 @@ func validateLinkedProvider(raw *string) (*string, error) {
 	if p == "" {
 		return nil, nil
 	}
-	if p != "kroger" {
+	if p != linkedProviderKroger {
 		return nil, invalid("Check what you entered and try again.", "linkedProvider")
 	}
 	return &p, nil

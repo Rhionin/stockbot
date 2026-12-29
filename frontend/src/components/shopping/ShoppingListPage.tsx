@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { NoteSaleDialog } from './NoteSaleDialog';
 import { ShoppingLineRow } from './ShoppingLineRow';
+import { ALL_STORES_CHIP, StoreChips } from './StoreChips';
 import { SHOPPING_TIP, SHOPPING_TIP_KEY, sentMeta } from './shoppingCopy';
 import { usePaneSequence } from '../inventory/paneContext';
 import { useRememberedHostState } from '../inventory/listViewContext';
@@ -39,6 +40,9 @@ import {
   setItemTarget,
   listProviders,
   listStores,
+  getProductStores,
+  putProductStores,
+  markShoppingListItemPurchased,
   stage1AuthActive,
   removeShoppingListItem,
   swapShoppingLine,
@@ -134,6 +138,8 @@ export const ShoppingListPage = () => {
     typeof navigator !== 'undefined' ? !navigator.onLine : false,
   );
   const [storeCanConnect, setStoreCanConnect] = useState(true);
+  const [householdStores, setHouseholdStores] = useState<{ id: string; name: string }[]>([]);
+  const [chip, setChip] = useState(ALL_STORES_CHIP);
   const [linkedStoreName, setLinkedStoreName] = useState<string | null>(null);
   const connectNoticeCtx = useMemo(() => storeNameCtx(linkedStoreName), [linkedStoreName]);
   const attentionNamesConnection = useMemo(
@@ -168,7 +174,12 @@ export const ShoppingListPage = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally omits searchParams after first pass
   }, [connectNoticeCtx]);
 
-  const refresh = useCallback(async () => {
+  const refreshGeneration = useRef(0);
+  const hasLoaded = useRef(false);
+
+  // Newer request wins: a slower, older response is dropped. Returns whether this response was applied.
+  const refresh = useCallback(async (): Promise<boolean> => {
+    const generation = ++refreshGeneration.current;
     const providerList = await listProviders();
     const providerRows = providerListEntries(providerList);
     const target = providerRows.find((row) => row.credentialsConfigured) ?? providerRows[0];
@@ -184,9 +195,11 @@ export const ShoppingListPage = () => {
         .then((stores) => ({ ok: true as const, stores }))
         .catch(() => ({ ok: false as const })),
     ]);
+    if (generation !== refreshGeneration.current) return false;
     // A failed stores read is not a member. Keep the last canConnect (the pre-load default is true).
     if (storesResult.ok) {
       setStoreCanConnect(storesResult.stores.canConnect);
+      setHouseholdStores(storesResult.stores.stores);
       setLinkedStoreName(linkedCartStoreName(storesResult.stores.stores));
     }
     setProviders(providerList);
@@ -197,6 +210,7 @@ export const ShoppingListPage = () => {
     void listGroups()
       .then((data) => setGroups(Array.isArray(data) ? data : []))
       .catch(() => setGroups([]));
+    return true;
   }, []);
 
   useEffect(() => {
@@ -211,13 +225,15 @@ export const ShoppingListPage = () => {
   }, []);
 
   const loadShoppingList = useCallback(async () => {
-    setLoading(true);
+    if (!hasLoaded.current) setLoading(true);
     setError('');
     try {
-      await refresh();
+      if (await refresh()) {
+        hasLoaded.current = true;
+        setLoading(false);
+      }
     } catch (requestError) {
       setError(requestErrorMessage(requestError, 'Unable to load the shopping list.'));
-    } finally {
       setLoading(false);
     }
   }, [refresh]);
@@ -446,6 +462,28 @@ export const ShoppingListPage = () => {
     }
   };
 
+  const markBought = async (entry: ShoppingListEntry) => {
+    setEntries((current) => current.filter((e) => e.id !== entry.id));
+    try {
+      await markShoppingListItemPurchased(entry.id);
+    } catch (e) {
+      setError(requestErrorMessage(e, 'Could not mark that as bought.'));
+    }
+    await refresh();
+  };
+
+  const tagForStore = async (entry: ShoppingListEntry, storeId: string) => {
+    const productId = inventoryByItemId.get(entry.itemId)?.item.product.id;
+    if (productId === undefined) return;
+    try {
+      const current = await getProductStores(productId);
+      await putProductStores(productId, [...current.storeIds, storeId]);
+      await refresh();
+    } catch (e) {
+      setError(requestErrorMessage(e, 'Could not save where to buy.'));
+    }
+  };
+
   const removeEntry = async (entry: ShoppingListEntry) => {
     if (entry.id === '') return;
     setError('');
@@ -493,8 +531,21 @@ export const ShoppingListPage = () => {
 
   const cartState = targetProvider === null ? undefined : cartStateFor(listStatus, targetProvider.id);
   const inCart = (entry: ShoppingListEntry) => entry.sent > 0 && entry.quantity === 0 && entry.adjustment !== 0;
-  const toSendEntries = entries.filter((entry) => !inCart(entry));
+  const hasStores = householdStores.length > 0;
+  const activeChip = householdStores.some((st) => st.id === chip) ? chip : ALL_STORES_CHIP;
+  const activeStore = householdStores.find((st) => st.id === activeChip);
+  const untagged = (entry: ShoppingListEntry) => (entry.storeIds ?? []).length === 0;
+  const onChip = (entry: ShoppingListEntry) => activeStore === undefined
+    ? !(hasStores && untagged(entry))
+    : (entry.storeIds ?? []).includes(activeStore.id);
+  const chipCounts: Record<string, number> = { [ALL_STORES_CHIP]: entries.length };
+  for (const st of householdStores) {
+    chipCounts[st.id] = entries.filter((entry) => (entry.storeIds ?? []).includes(st.id)).length;
+  }
+  const chipEntries = entries.filter(onChip);
+  const toSendEntries = chipEntries.filter((entry) => !inCart(entry));
   const inCartEntries = entries.filter(inCart);
+  const noStoreYetAll = hasStores ? entries.filter((entry) => untagged(entry) && !inCart(entry)) : [];
 
   const needle = searchQuery.trim().toLowerCase();
   const searching = needle !== '';
@@ -505,6 +556,7 @@ export const ShoppingListPage = () => {
     ...(entry.group?.members.map((member) => member.name) ?? []),
   );
   const shownToSend = searching ? toSendEntries.filter(entryMatches) : toSendEntries;
+  const noStoreYetEntries = searching ? noStoreYetAll.filter(entryMatches) : noStoreYetAll;
   const shownInCart = searching ? inCartEntries.filter(entryMatches) : inCartEntries;
   const shownOffList = searching
     ? zeroForTripOffList.filter((row) => matches(
@@ -513,7 +565,7 @@ export const ShoppingListPage = () => {
       ...(groups.find((group) => group.id === row.groupId)?.members.map((member) => member.name) ?? []),
     ))
     : zeroForTripOffList;
-  const noSearchMatches = searching && !loading && shownToSend.length + shownInCart.length + shownOffList.length === 0
+  const noSearchMatches = searching && !loading && shownToSend.length + noStoreYetEntries.length + shownInCart.length + shownOffList.length === 0
     && entries.length + zeroForTripOffList.length > 0;
 
   const renderRow = (entry: ShoppingListEntry, sentNote: string) => {
@@ -574,6 +626,11 @@ export const ShoppingListPage = () => {
         }}
         onNoteSale={() => openSale(entry.itemId)}
         onRemove={() => void removeEntry(entry)}
+        storeTags={hasStores ? (entry.storeIds ?? []).map((id) => householdStores.find((st) => st.id === id)?.name ?? '').filter((n) => n !== '') : undefined}
+        onBought={hasStores && entry.id !== '' ? () => void markBought(entry) : undefined}
+        hasIt={activeStore !== undefined && untagged(entry)
+          ? { label: `${activeStore.name} has it`, onPress: () => void tagForStore(entry, activeStore.id) }
+          : undefined}
       />
     );
   };
@@ -617,6 +674,9 @@ export const ShoppingListPage = () => {
       </div>
       {!loading && entries.length + zeroForTripOffList.length > 0 && (
         <SearchField value={searchQuery} onChange={setSearchQuery} label="Search shopping list" />
+      )}
+      {!loading && hasStores && (
+        <StoreChips stores={householdStores} selected={activeChip} counts={chipCounts} onSelect={setChip} />
       )}
       <ProvisionButton
         provider={targetProvider}
@@ -667,6 +727,16 @@ export const ShoppingListPage = () => {
                 <Button size="xs" variant="subtle" onPress={() => setSearchQuery('')}>Clear search</Button>
               </Group>
             )}
+            {!loading && !showDecisions && error === '' && (
+              <Stack gap="xs" align="flex-start" webHook="shopping-empty">
+                <Group gap="xs" wrap="wrap">
+                  <Button size="xs" variant="light" onPress={() => { setDecisionsOpen(true); setAddOpen(true); }}>
+                    Add the first item
+                  </Button>
+                  <Button size="xs" variant="default" to="/inventory">Go to Inventory</Button>
+                </Group>
+              </Stack>
+            )}
             {!loading && showDecisions && (!searching || shownToSend.length > 0) && (
               <section className="shopping-section" aria-label="To send">
                 <Title order={2} size="h5">To send</Title>
@@ -709,6 +779,12 @@ export const ShoppingListPage = () => {
                   </Group>
                 </Form>
                 )}
+              </section>
+            )}
+            {!loading && noStoreYetEntries.length > 0 && (
+              <section className="shopping-section" aria-label="No store yet">
+                <Title order={2} size="h5">No store yet</Title>
+                {noStoreYetEntries.map((entry) => renderRow(entry, ''))}
               </section>
             )}
             {!loading && shownInCart.length > 0 && (

@@ -39,7 +39,6 @@ func scrubSentryEvent(event *sentry.Event) *sentry.Event {
 		}
 	}
 	// The no-space warning is a fixed sentence with no household data.
-	// Replacing it would hide the report CaptureMessage sent.
 	if event.Message != "" && event.Message != clientmsg.NoSpace {
 		event.Message = genericServerMessage(typ)
 	}

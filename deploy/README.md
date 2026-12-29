@@ -808,6 +808,14 @@ docker compose -f docker-compose.hub.yml up -d
 
 The device token is kept in the `hub-data` volume. Scans made while the server is unreachable are buffered there and sent when it returns. If the scanner is unplugged, the hub exits and Docker restarts it until the scanner is back. Do not run it beside the server container on the same scanner: both would read the device.
 
+### Updating the hub
+
+`pantry-update.sh` and its timer belong to the retired server stack and do not manage the hub. Run `deploy/hub-update.sh` as a user in the docker group (no sudo, no writes under `/opt/pantry`). It runs `docker compose --env-file /dev/null -f /opt/pantry/docker-compose.hub.yml pull hub` and `up -d hub`, then waits for the container healthcheck. It never touches `pantry-cloudflared`, which carries `ssh.rhionin.com`.
+
+To run it on a schedule, an optional user-level timer works (nothing installs it): `~/.config/systemd/user/hub-update.service` with `ExecStart=/path/to/hub-update.sh`, and `hub-update.timer` with `OnCalendar=daily` and `Persistent=true`, then `systemctl --user enable --now hub-update.timer` (and `loginctl enable-linger` so it runs while logged out).
+
+The compose file limits the hub to 256 MB and checks that its credentials are readable and paired (`stockbot-hub --healthcheck`).
+
 ## Continuous replication (Litestream)
 
 The image's entrypoint (`deploy/entrypoint.sh`) starts the server as before unless `LITESTREAM_REPLICA_URL` is set. When it is set, a missing `/data/pantry.db` is restored from the replica, and the server runs under `litestream replicate`. For R2 use `s3://<bucket>/litestream/pantry`; credentials come from `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` and `R2_ACCOUNT_ID` (the names the nightly backup uses), or `LITESTREAM_ACCESS_KEY_ID`, `LITESTREAM_SECRET_ACCESS_KEY` and `LITESTREAM_ENDPOINT`. The Pi leaves it unset. The Litestream version and checksums are pinned in the Dockerfile. The nightly encrypted backup is unchanged.

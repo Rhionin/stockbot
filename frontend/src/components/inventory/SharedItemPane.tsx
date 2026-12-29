@@ -6,6 +6,7 @@ import {
 import type { GroupSuggestion, InventoryItem } from '@stockbot/shared/types';
 import { inlineFailure } from '@stockbot/shared/contract';
 import { AddToGroupSheet } from './AddToGroupSheet';
+import { WhereToBuySheet } from '../stores/WhereToBuySheet';
 import { ItemDetailSheet } from './ItemDetailSheet';
 import { loadItemDetail, type ItemDetailData } from './loadItemDetail';
 import { usePaneHost } from './paneContext';
@@ -67,7 +68,7 @@ export function SharedItemPane() {
     : undefined;
   return <>
     <ItemDetailSheet
-      itemId={itemId} item={item} instances={data?.instances ?? null} barcodes={data?.product.barcodes ?? null}
+      itemId={itemId} item={item} instances={data?.instances ?? null} barcodes={data?.product.barcodes ?? null} provenance={data?.product ?? null}
       previewItem={!current ? cached : null}
       loading={itemId !== null && !item && (!current || !!inventory?.loading)} loadError={actionError || current?.error || inventory?.error || ''}
       offlineWithData={!!inventory?.offline && !!item} knownAt={inventory?.knownAt ?? ''} groupName={group?.name ?? null} groupId={group?.id ?? null}
@@ -80,6 +81,7 @@ export function SharedItemPane() {
       } : undefined}
       onRemoveCategory={(id) => { if (itemId) void removeItemCategory(itemId, id).then(refreshStanding); }}
       onAddToGroup={() => openChild('group')}
+      onWhereToBuy={() => openChild('stores')}
       onRemoveFromGroup={group && item ? () => {
         setActionError('');
         void removeGroupMember(group.id, item.item.productId).then(refreshStanding, fail('Unable to remove that product.'));
@@ -99,6 +101,7 @@ export function SharedItemPane() {
     {item && child === 'group' && <AddToGroupSheet opened productId={item.item.productId} productName={item.item.product.name}
       fromGroupId={group?.id} groups={data?.groups ?? inventory?.groups ?? []} suggestions={data ? suggestions : inventory?.suggestions ?? []}
       onClose={close} onChanged={() => { close(); refreshStanding(); }} />}
+    {item && child === 'stores' && <WhereToBuySheet opened target={{ kind: 'product', id: item.item.productId, name: item.item.product.name }} onClose={close} />}
     <TargetEditor opened={child === 'target'} sessionId={itemId ?? ''} title={`Restock target for ${item?.item.product.name ?? ''}`}
       initial={restockItem?.target} onClose={close} onSave={async (target) => { if (itemId) { await setItemTarget(itemId, target); refreshStanding(); } }}
       explain={restockItem ? (

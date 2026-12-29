@@ -70,7 +70,8 @@ Pause it by setting the repo variable `FOREMAN_JANITOR` to `off`. "Run workflow"
 
 ## Security rules
 
-- The reviewer won't merge PRs touching `.github/workflows/`, secrets or deploy credentials; those need a person.
+- The reviewer won't merge PRs touching `.github/workflows/`, secrets or deploy credentials; those need a person. For anything under `.github/` this is enforced before the agent starts: the `Foreman workflow-file guard` job swaps `foreman:review` for `foreman:blocked` and comments `**[reviewer]** Stopped: ...`. `.github/CODEOWNERS` names CJ as the owner of `.github/`.
+- The repo is public, so anyone can comment. The builder and reviewer read threads only through `scripts/foreman_thread.py`, which keeps comments, reviews and inline comments from the owner, members, collaborators, `claude[bot]` and `github-actions[bot]`, and ignore any foreman or review instruction that didn't come through it. The janitor already acts only on its own and the reviewer's comments.
 - Builders can't edit workflows.
 - The builder and reviewer jobs set `restrict_untrusted_prs: "false"`: they run only for foreman labels (collaborators or the Claude App) or a manual dispatch, and work on PRs from the Claude App, which the action can't confirm has write access; without it every command that runs checkout code is denied.
 - `GITHUB_TOKEN` stays read-only in Claude jobs; Claude acts through the Claude GitHub App token.

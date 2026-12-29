@@ -33,16 +33,16 @@ export const StockOutInstanceSelector = ({
   const instances: ItemInstanceWithStatus[] = data ?? [];
   const error = requestError === undefined
     ? ''
-    : inlineFailure(requestError, 'Unable to load instances.') ?? '';
+    : inlineFailure(requestError, 'Unable to load packages.') ?? '';
 
-  if (loading) return <Loader size="sm" aria-label="Loading item instances" />;
+  if (loading) return <Loader size="sm" aria-label="Loading packages" />;
   if (error !== '') return <Alert color="red">{error}</Alert>;
-  if (instances.length === 0) return <Text c="dimmed">No available instances.</Text>;
+  if (instances.length === 0) return <Text c="dimmed">No packages available.</Text>;
 
   return (
     <RadioGroup
-      label="Instance to remove"
-      description="Instances are ordered by earliest expiration date."
+      label="Package to remove"
+      description="Packages are ordered by earliest expiration date."
       value={value}
       onChange={onChange}
     >

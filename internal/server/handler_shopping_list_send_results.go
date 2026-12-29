@@ -11,6 +11,7 @@ import (
 	"github.com/Rhionin/stockbot/internal/api"
 	"github.com/Rhionin/stockbot/internal/cart"
 	"github.com/Rhionin/stockbot/internal/cart/appcred"
+	"github.com/Rhionin/stockbot/internal/shopping/listmodel"
 	"github.com/Rhionin/stockbot/internal/tenant"
 )
 
@@ -66,7 +67,7 @@ func (h *ShoppingListSendResultsHandler) Handle(req Request[struct{}, struct{}])
 func (h *ShoppingListSendResultsHandler) resolveProvider(ctx context.Context, scope tenant.Scope, named string) (string, error) {
 	providerID := named
 	if providerID == "" {
-		if id, ok := soleHouseholdConfiguredProvider(ctx, scope, h.Registry, h.Credentials); ok {
+		if id, ok := listmodel.SoleConfiguredProvider(ctx, scope, h.Registry, h.Credentials); ok {
 			return id, nil
 		}
 		if h.Registry != nil {
@@ -96,7 +97,7 @@ func (h *ShoppingListSendResultsHandler) resolveProvider(ctx context.Context, sc
 }
 
 func (h *ShoppingListSendResultsHandler) householdConfigured(ctx context.Context, scope tenant.Scope, providerID string) (bool, error) {
-	return householdProviderConfigured(ctx, scope, providerID, h.Credentials)
+	return listmodel.ProviderConfigured(ctx, scope, providerID, h.Credentials)
 }
 
 func parseSendResultsItemIDs(query url.Values) (map[string]struct{}, error) {
