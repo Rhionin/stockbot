@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { computeExpiryStatus } from './expiry';
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
@@ -12,8 +12,8 @@ const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 // SHALL satisfy: expired when expiresAt < now; near_expiry when 0 <= (expiresAt - now) <= warningDays;
 // and ok otherwise. Instances with no expiration date SHALL always have status ok.
 describe('computeExpiryStatus', () => {
-  it('always returns ok when there is no expiration date', () => {
-    fc.assert(
+  it('always returns ok when there is no expiration date', async () => {
+    await fc.assert(
       fc.property(
         fc.date({ noInvalidDate: true }),
         fc.integer({ min: 1, max: 30 }),
@@ -24,8 +24,8 @@ describe('computeExpiryStatus', () => {
     );
   });
 
-  it('satisfies all three status branches for arbitrary dates and warning periods', () => {
-    fc.assert(
+  it('satisfies all three status branches for arbitrary dates and warning periods', async () => {
+    await fc.assert(
       fc.property(
         fc.date({
           min: new Date('2020-01-01T00:00:00Z'),
