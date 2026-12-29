@@ -83,7 +83,7 @@ const missingSources = [
 ];
 const positionSources = [
   `${rows} <ul>{rows.map((r, index) => <li key={index}>{r}</li>)}</ul>`,
-  `${rows} <ul>{rows.map((r, i) => <li key={\`${'${r}'}-${'${i}'}\`}>{r}</li>)}</ul>`,
+  `${rows} <ul>{rows.map((r, i) => <li key={\`\${r}-\${i}\`}>{r}</li>)}</ul>`,
 ];
 const goodSources = [
   `${rows} <ul>{rows.map((r) => <li key={r}>{r}</li>)}</ul>`,
