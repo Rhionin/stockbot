@@ -606,7 +606,7 @@ export const ShoppingListPage = () => {
     };
     return (
       <ShoppingLineRow
-        key={entry.id === '' ? `auto-${entry.itemId}` : entry.id}
+        key={entry.id === '' || entry.source === 'auto' ? `auto-${entry.itemId}` : entry.id}
         entry={entry}
         productName={productName}
         imageUrl={inventoryItem?.item.product.imageUrl}
