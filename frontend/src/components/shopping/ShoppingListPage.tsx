@@ -138,7 +138,7 @@ export const ShoppingListPage = () => {
     typeof navigator !== 'undefined' ? !navigator.onLine : false,
   );
   const [storeCanConnect, setStoreCanConnect] = useState(true);
-  const [householdStores, setHouseholdStores] = useState<{ id: string; name: string }[]>([]);
+  const [householdStores, setHouseholdStores] = useState<{ id: string; name: string; linkedProvider: string | null }[]>([]);
   const [chip, setChip] = useState(ALL_STORES_CHIP);
   const [linkedStoreName, setLinkedStoreName] = useState<string | null>(null);
   const connectNoticeCtx = useMemo(() => storeNameCtx(linkedStoreName), [linkedStoreName]);
