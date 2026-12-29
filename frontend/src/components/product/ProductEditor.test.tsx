@@ -147,7 +147,7 @@ describe('ProductEditor', () => {
     expect(reads).toBe(2);
   });
 
-  it('saves the "Doesn\'t have a barcode" mark and leaves it out when untouched', async () => {
+  it('saves the "Doesn\'t have a barcode" mark', async () => {
     const bodies: unknown[] = [];
     const fetchMock = vi.fn((input: RequestInfo | URL, request?: RequestInit) => {
       const url = String(input);
