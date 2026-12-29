@@ -1,0 +1,42 @@
+name: Release notes reminder
+
+# Opens an issue when the newest docs/release-notes/ week ended more than 9 days
+# ago, and closes it once fresh notes are on master.
+on:
+  schedule:
+    - cron: '23 15 * * *'
+  push:
+    branches: [master]
+    paths:
+      - docs/release-notes/**
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Log what would change without doing it
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+  issues: write
+
+# Two runs at once could each open a reminder.
+concurrency:
+  group: release-notes-reminder
+  cancel-in-progress: false
+
+jobs:
+  remind:
+    name: Remind
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Open, update or close the reminder
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ inputs.dry_run || 'false' }}
+        run: python3 scripts/release_notes_reminder.py
