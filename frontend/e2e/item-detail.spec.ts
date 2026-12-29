@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test'
-import { axeScan, holdRoute, resetSharedState } from './helpers'
+import { axeScan, guardedRoute, holdRoute, resetSharedState, rewriteJson } from './helpers'
 
 const artifactDir = process.env.STOCKBOT_ARTIFACT_DIR ?? '/opt/cursor/artifacts'
 
@@ -263,28 +263,22 @@ test.describe.serial('item detail sheet and list view', () => {
 
   test('shows inventory details immediately and replaces them with fresh detail data', async ({ page }) => {
     const image = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="100" height="100"%3E%3Crect width="100" height="100" fill="orange"/%3E%3C/svg%3E'
-    await page.route('**/api/inventory', async (route) => {
-      const response = await route.fetch()
-      const list = await response.json() as { item: { id: string; product: { imageUrl?: string; externalSource?: string } } }[]
+    await rewriteJson<{ item: { id: string; product: { imageUrl?: string; externalSource?: string } } }[]>(page, '**/api/inventory', (list) => {
       for (const entry of list) {
         if (entry.item.id === items[1].itemId) {
           entry.item.product.imageUrl = image
           entry.item.product.externalSource = 'openfoodfacts'
         }
       }
-      await route.fulfill({ response, json: list })
     })
-    await page.route(`**/api/products/${items[1].productId}`, async (route) => {
-      const response = await route.fetch()
-      const product = await response.json() as { imageUrl?: string; externalSource?: string }
+    await rewriteJson<{ imageUrl?: string; externalSource?: string }>(page, `**/api/products/${items[1].productId}`, (product) => {
       product.imageUrl = image
       product.externalSource = 'openfoodfacts'
-      await route.fulfill({ response, json: product })
     })
     let release: () => void = () => {}
     let removed = false
     let pending = new Promise<void>((resolve) => { release = resolve })
-    await page.route(`**/api/items/${items[1].itemId}/history`, async (route) => {
+    await guardedRoute(page, `**/api/items/${items[1].itemId}/history`, async (route) => {
       await pending
       if (removed) {
         await route.fulfill({ status: 404, json: { error: 'Not found' } })
@@ -336,19 +330,13 @@ test.describe.serial('item detail sheet and list view', () => {
 
   test('a decoded detail photo is visible even before its load event is handled', async ({ page }) => {
     const image = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="100" height="100"%3E%3Crect width="100" height="100" fill="orange"/%3E%3C/svg%3E'
-    await page.route('**/api/inventory', async (route) => {
-      const response = await route.fetch()
-      const list = await response.json() as { item: { id: string; product: { imageUrl?: string } } }[]
+    await rewriteJson<{ item: { id: string; product: { imageUrl?: string } } }[]>(page, '**/api/inventory', (list) => {
       for (const entry of list) {
         if (entry.item.id === items[1].itemId) entry.item.product.imageUrl = image
       }
-      await route.fulfill({ response, json: list })
     })
-    await page.route(`**/api/products/${items[1].productId}`, async (route) => {
-      const response = await route.fetch()
-      const product = await response.json() as { imageUrl?: string }
+    await rewriteJson<{ imageUrl?: string }>(page, `**/api/products/${items[1].productId}`, (product) => {
       product.imageUrl = image
-      await route.fulfill({ response, json: product })
     })
     await page.addInitScript(() => {
       document.addEventListener('load', (event) => {
@@ -382,20 +370,14 @@ test.describe.serial('item detail sheet and list view', () => {
   test('real product photos stay thumbnail sized, and the row keeps its photo while a pane is open', async ({ page }) => {
     const portrait = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="320" height="640"%3E%3Crect width="320" height="640" fill="orange"/%3E%3C/svg%3E'
     const landscape = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="640" height="320"%3E%3Crect width="640" height="320" fill="teal"/%3E%3C/svg%3E'
-    await page.route('**/api/inventory', async (route) => {
-      const response = await route.fetch()
-      const list = await response.json() as { item: { id: string; product: { imageUrl?: string } } }[]
+    await rewriteJson<{ item: { id: string; product: { imageUrl?: string } } }[]>(page, '**/api/inventory', (list) => {
       for (const entry of list) {
         if (entry.item.id === items[1].itemId) entry.item.product.imageUrl = portrait
         if (entry.item.id === items[2].itemId) entry.item.product.imageUrl = landscape
       }
-      await route.fulfill({ response, json: list })
     })
-    await page.route(`**/api/products/${items[1].productId}`, async (route) => {
-      const response = await route.fetch()
-      const product = await response.json() as { imageUrl?: string }
+    await rewriteJson<{ imageUrl?: string }>(page, `**/api/products/${items[1].productId}`, (product) => {
       product.imageUrl = portrait
-      await route.fulfill({ response, json: product })
     })
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/inventory')

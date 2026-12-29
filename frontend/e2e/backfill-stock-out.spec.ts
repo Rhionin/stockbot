@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
-import { createKnownProduct, resetToStockIn, scanBarcode, setScannerMode } from './helpers'
+import { createKnownProduct, resetToStockIn, rewriteJson, scanBarcode, setScannerMode } from './helpers'
 
 const reviewDir = process.env.REVIEW_SHOTS
 if (reviewDir !== undefined) mkdirSync(reviewDir, { recursive: true })
@@ -89,17 +89,10 @@ test('unknown barcode at 390 px: name it, one tap marks it used, toast, undo', a
 
   // The current server flags a barcode lookup that has no name. The name-it row
   // handles flagged and unknown pending scans the same way.
-  await page.route((url) => url.pathname === '/api/scans' && url.searchParams.get('status') === 'flagged', async (route) => {
-    const response = await route.fetch()
-    const rows = await response.json() as { barcode: string }[]
-    await route.fulfill({
-      status: response.status(),
-      contentType: 'application/json',
-      body: JSON.stringify(rows.map((row) => row.barcode === barcode
-        ? { ...row, status: 'pending', productId: null, product: null }
-        : row)),
-    })
-  })
+  await rewriteJson<{ barcode: string }[]>(page, (url) => url.pathname === '/api/scans' && url.searchParams.get('status') === 'flagged', (rows) =>
+    rows.map((row) => row.barcode === barcode
+      ? { ...row, status: 'pending', productId: null, product: null }
+      : row))
 
   await page.route((url) => url.pathname.endsWith('/commit'), async (route) => {
     if (route.request().method() !== 'POST') {
