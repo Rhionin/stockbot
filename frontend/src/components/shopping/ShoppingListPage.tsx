@@ -63,6 +63,7 @@ import { eventText } from '../../api/eventPayload';
 import type { RestockSnapshot } from '../../restock/types';
 import { restockCopy } from '../../restock/copy';
 import { StopDialog } from '../restock/StopDialog';
+import { actionFailure } from '../restock/actionError';
 import { TargetEditor } from '../restock/TargetEditor';
 import { showUndo } from '../restock/undo';
 import type { RestockPreview, RestockTarget } from '../../restock/types';
@@ -127,6 +128,16 @@ export const ShoppingListPage = () => {
   const [error, setError] = useState('');
   const [swapBusyByLine, setSwapBusyByLine] = useState<Record<string, boolean>>({});
   const [swapErrorByLine, setSwapErrorByLine] = useState<Record<string, string>>({});
+  const [menuErrorByLine, setMenuErrorByLine] = useState<Record<string, string>>({});
+  const [stopBusy, setStopBusy] = useState(false);
+  const [stopError, setStopError] = useState('');
+  const setMenuError = (rowKey: string, message: string) => {
+    setMenuErrorByLine((prev) => {
+      const next = { ...prev };
+      if (message === '') delete next[rowKey]; else next[rowKey] = message;
+      return next;
+    });
+  };
   const [krogerNotice, setKrogerNotice] = useState('');
   const [krogerNoticeIsError, setKrogerNoticeIsError] = useState(false);
   const [listStatus, setListStatus] = useState<ShoppingListStatusResponse | null>(null);
@@ -600,7 +611,7 @@ export const ShoppingListPage = () => {
         groupSettingsId={groupedLine ? groupSettingsId : undefined}
         categoryName={category?.name}
         swapBusy={Boolean(swapBusyByLine[entry.id])}
-        swapError={swapErrorByLine[entry.id]}
+        swapError={swapErrorByLine[entry.id] ?? menuErrorByLine[entry.id]}
         nudge={{
           offline,
           loading: nudgeLoadingKey === entry.id,
@@ -612,18 +623,25 @@ export const ShoppingListPage = () => {
         onChangeTarget={() => setEditorId(entry.itemId)}
         onDontRestock={() => {
           if (restockRow == null) return;
+          setMenuError(entry.id, '');
           void dontRestockItem(restockRow.itemId).then((result) => {
             showUndo(result.title, result.detail, () => {
               void (result.previous ? setItemTarget(restockRow.itemId, result.previous) : clearItemTarget(restockRow.itemId)).then(() => refresh());
             });
             void refresh();
+          }, (requestError: unknown) => {
+            setMenuError(entry.id, actionFailure(requestError, "Couldn't stop restocking. Try again."));
           });
         }}
         onDontRestockCategory={() => {
           if (category === undefined) return;
+          setMenuError(entry.id, '');
           void previewCategoryTarget(category.id, { kind: 'months', value: 0 }).then((next) => {
             setPendingCategory(category.id);
+            setStopError('');
             setPreview(next);
+          }, (requestError: unknown) => {
+            setMenuError(entry.id, actionFailure(requestError, "Couldn't check what would stop. Try again."));
           });
         }}
         onNoteSale={() => openSale(entry.itemId)}
@@ -908,13 +926,19 @@ export const ShoppingListPage = () => {
       <StopDialog
         opened={preview !== null}
         preview={preview}
-        onClose={() => { setPreview(null); setPendingCategory(''); }}
+        busy={stopBusy}
+        error={stopError}
+        onClose={() => { setPreview(null); setPendingCategory(''); setStopError(''); }}
         onConfirm={() => {
+          setStopBusy(true);
+          setStopError('');
           void setCategoryTarget(pendingCategory, { kind: 'months', value: 0 }).then(() => {
             setPreview(null);
             setPendingCategory('');
             void refresh();
-          });
+          }, (requestError: unknown) => {
+            setStopError(actionFailure(requestError, "Couldn't stop restocking. Try again."));
+          }).finally(() => setStopBusy(false));
         }}
       />
     </Stack>
