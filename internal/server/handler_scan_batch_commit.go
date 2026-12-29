@@ -47,6 +47,10 @@ func (h *ScanBatchCommitHandler) Handle(req Request[api.BatchCommitRequest, stru
 		}
 	}
 
+	if req.Body.UnitCount != nil && !scan.ValidUnitCount(*req.Body.UnitCount) {
+		return api.BatchCommitResponse{}, unitCountRangeError()
+	}
+
 	scope, err := requestScope(req.Context)
 	if err != nil {
 		return api.BatchCommitResponse{}, err

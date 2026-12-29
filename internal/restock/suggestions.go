@@ -48,15 +48,20 @@ func (t *Targets) ApplySuggestions(ctx context.Context, scope tenant.Scope, cate
 	if len(itemIDs) == 0 {
 		return fmt.Errorf("Choose at least one item.")
 	}
-	id, err := t.categoryByName(ctx, scope, category)
+	tx, err := t.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("could not apply the suggestions: %w", err)
+	}
+	defer tx.Rollback()
+	id, err := categoryByName(ctx, scope, tx, category)
 	if err != nil {
 		return err
 	}
-	snap, err := Load(ctx, scope, t.reader())
+	snap, err := Load(ctx, scope, tx)
 	if err != nil {
 		return err
 	}
-	cards, err := suggest(ctx, scope, t.db, snap.Items)
+	cards, err := suggest(ctx, scope, tx, snap.Items)
 	if err != nil {
 		return err
 	}
@@ -74,11 +79,11 @@ func (t *Targets) ApplySuggestions(ctx context.Context, scope tenant.Scope, cate
 		if source == "" {
 			source = "user"
 		}
-		if err := t.membership(ctx, scope, itemID, id, source, false); err != nil {
+		if err := setMembership(ctx, scope, tx, itemID, id, source, false); err != nil {
 			return err
 		}
 	}
-	return nil
+	return tx.Commit()
 }
 
 // DismissSuggestions hides a card's items until someone adds them by hand.
@@ -90,8 +95,16 @@ func (t *Targets) DismissSuggestions(ctx context.Context, scope tenant.Scope, ca
 	if err != nil {
 		return err
 	}
+	tx, err := t.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("could not dismiss the suggestions: %w", err)
+	}
+	defer tx.Rollback()
 	for _, itemID := range itemIDs {
-		if _, err := t.db.ExecContext(ctx, `
+		if err := ensureItem(ctx, scope, tx, itemID); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `
 			INSERT INTO category_suggestion_dismissals (household_id, item_id, category_key)
 			VALUES (?, ?, ?)
 			ON CONFLICT (household_id, item_id, category_key) DO NOTHING`,
@@ -99,7 +112,7 @@ func (t *Targets) DismissSuggestions(ctx context.Context, scope tenant.Scope, ca
 			return fmt.Errorf("could not dismiss the suggestion: %w", err)
 		}
 	}
-	return nil
+	return tx.Commit()
 }
 
 // SaveOffTags stores raw Open Food Facts tags for a product, dropping en:undefined.

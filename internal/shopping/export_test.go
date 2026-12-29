@@ -18,3 +18,6 @@ func SteppingClock() func() time.Time {
 		return t
 	}
 }
+
+// SetBeforeRemoveWrite runs fn in RemoveItem just before its write transaction opens.
+func (s *Store) SetBeforeRemoveWrite(fn func()) { s.beforeRemoveWrite = fn }

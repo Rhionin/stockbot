@@ -119,6 +119,9 @@ func (r *Queue) commitStockOutTx(ctx context.Context, scope tenant.Scope, tx *sq
 	if scanEntry.ProductID == nil || *scanEntry.ProductID == "" {
 		return 0, "", fmt.Errorf("scan entry must have a product_id")
 	}
+	if !ValidUnitCount(scanEntry.UnitCount) {
+		return 0, "", ErrUnitCountRange
+	}
 	if err := claimScan(ctx, scope, tx, scanEntry.ID); err != nil {
 		return 0, "", err
 	}
