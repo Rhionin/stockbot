@@ -63,10 +63,10 @@ describe('mergeInventoryEvent', () => {
   // mergeInventoryEvent SHALL produce a list containing an item with the event's
   // item id, equal to the event, exactly once, and every other item already in
   // the list SHALL remain unchanged and in the same relative order.
-  it('Property 11: upserts the item matching the event, keeping others unchanged and in order', () => {
+  it('Property 11: upserts the item matching the event, keeping others unchanged and in order', async () => {
     const itemArbitrary = fc.uuid().map((id) => inventoryItem(id));
 
-    fc.assert(fc.property(
+    await fc.assert(fc.property(
       fc.uniqueArray(itemArbitrary, { maxLength: 20, selector: (item) => item.item.id }),
       itemArbitrary,
       (items, event) => {

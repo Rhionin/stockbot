@@ -168,8 +168,8 @@ describe('groupScansIntoBatches', () => {
     expect(groupScansIntoBatches([])).toEqual([]);
   });
 
-  it('groups only by consecutive scannedAt gaps', () => {
-    fc.assert(fc.property(
+  it('groups only by consecutive scannedAt gaps', async () => {
+    await fc.assert(fc.property(
       fc.array(fc.record({
         id: fc.uuid(),
         offsetMs: fc.integer({ min: 0, max: 60 * 60 * 1000 }),
@@ -338,7 +338,7 @@ describe('mergeScanEvent', () => {
   // containing no entry with the event's id when the event's status is committed or
   // cancelled; in both cases every other entry already in the list SHALL remain unchanged
   // and in the same relative order.
-  it('Property 9: upserts displayable entries and removes non-displayable ones', () => {
+  it('Property 9: upserts displayable entries and removes non-displayable ones', async () => {
     const statusArbitrary: fc.Arbitrary<ScanStatus> = fc.constantFrom(
       'pending',
       'flagged',
@@ -351,7 +351,7 @@ describe('mergeScanEvent', () => {
       status: statusArbitrary,
     }).map(({ id, status }) => scanEntry({ id, status }));
 
-    fc.assert(fc.property(
+    await fc.assert(fc.property(
       fc.uniqueArray(entryArbitrary, { maxLength: 20, selector: (entry) => entry.id }),
       entryArbitrary,
       (entries, event) => {
@@ -385,8 +385,8 @@ describe('pruneSelection', () => {
   // For any list of selected entry ids and any list of currently displayed entries,
   // pruneSelection SHALL produce a list containing exactly the ids from the input that
   // name an entry present in the displayed list, in the same relative order, and no others.
-  it('Property 10: keeps exactly the selected ids present in the displayed list, in order', () => {
-    fc.assert(fc.property(
+  it('Property 10: keeps exactly the selected ids present in the displayed list, in order', async () => {
+    await fc.assert(fc.property(
       fc.array(fc.uuid(), { maxLength: 20 }),
       fc.array(fc.uuid(), { maxLength: 20 }).map((ids) => ids.map((id) => scanEntry({ id }))),
       (selectedIds, entries) => {
@@ -420,10 +420,10 @@ describe('isValidUnitCount', () => {
   //
   // For any number, isValidUnitCount SHALL return true if and only if that number
   // is an integer greater than or equal to one.
-  it('Property 1: returns true for positive integers and false otherwise', () => {
+  it('Property 1: returns true for positive integers and false otherwise', async () => {
     const numberArbitrary = fc.integer();
 
-    fc.assert(fc.property(
+    await fc.assert(fc.property(
       numberArbitrary,
       (value) => {
         const expected = Number.isInteger(value) && value >= 1;
@@ -525,7 +525,7 @@ describe('toggleSelectAll', () => {
   // Batch_Eligible_Entry is selected if and only if at least one Batch_Eligible_Entry
   // was unselected beforehand, and in which the selected/unselected state of every
   // entry that is not a Batch_Eligible_Entry is unchanged from the input selection.
-  it('Property 2: toggles eligible entries and preserves non-eligible entries', () => {
+  it('Property 2: toggles eligible entries and preserves non-eligible entries', async () => {
     const directionArbitrary = fc.oneof(
       fc.constant('stock_in'),
       fc.constant('stock_out'),
@@ -543,7 +543,7 @@ describe('toggleSelectAll', () => {
       direction: directionArbitrary,
     }).map(({ id, status, direction }) => scanEntry({ id, status, direction }));
 
-    fc.assert(fc.property(
+    await fc.assert(fc.property(
       fc.uniqueArray(entryArbitrary, { maxLength: 20, selector: (entry) => entry.id }),
       fc.array(fc.uuid(), { maxLength: 20 }),
       (entries, selectedIds) => {
@@ -587,8 +587,8 @@ describe('formatReviewCount', () => {
     expect(formatReviewCount(4321)).toBe('99+');
   });
 
-  it('caps every count over 99 and shows the exact value otherwise', () => {
-    fc.assert(fc.property(
+  it('caps every count over 99 and shows the exact value otherwise', async () => {
+    await fc.assert(fc.property(
       fc.integer({ min: 0, max: 10000 }),
       (count) => {
         const expected = count > 99 ? '99+' : String(count);
@@ -609,7 +609,7 @@ describe('getEntriesForView', () => {
   // 'stock_out' or is null, and appears in exactly one of the two results — never both,
   // never neither.
 
-  it('Property 3: partitions entries so each belongs to exactly one view', () => {
+  it('Property 3: partitions entries so each belongs to exactly one view', async () => {
     const directionArbitrary = fc.oneof(
       fc.constant('stock_in'),
       fc.constant('stock_out'),
@@ -620,7 +620,7 @@ describe('getEntriesForView', () => {
       direction: directionArbitrary,
     }).map(({ id, direction }) => scanEntry({ id, direction }));
 
-    fc.assert(fc.property(
+    await fc.assert(fc.property(
       fc.array(entryArbitrary, { maxLength: 20 }),
       (entries) => {
         const stockInEntries = getEntriesForView(entries, 'stock_in');

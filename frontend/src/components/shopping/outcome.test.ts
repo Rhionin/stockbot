@@ -15,8 +15,8 @@ describe('summarizeNames', () => {
     expect(summary.shown[0]).toBe('Item 0');
   });
 
-  it('never shows more than the cap and accounts for every name', () => {
-    fc.assert(fc.property(
+  it('never shows more than the cap and accounts for every name', async () => {
+    await fc.assert(fc.property(
       fc.array(fc.string(), { maxLength: 80 }),
       (names) => {
         const summary = summarizeNames(names);

@@ -24,16 +24,16 @@ const expectedUtc = (iso: string): string => {
 };
 
 describe('formatCommitTime', () => {
-  it('renders ISO 8601 timestamps as a short date and zone', () => {
-    fc.assert(
+  it('renders ISO 8601 timestamps as a short date and zone', async () => {
+    await fc.assert(
       fc.property(isoTimeArbitrary, (iso) => {
         expect(formatCommitTime(iso, 'UTC')).toBe(expectedUtc(iso));
       }),
     );
   });
 
-  it('keeps a non-ISO stamp visible and drops empty input', () => {
-    fc.assert(
+  it('keeps a non-ISO stamp visible and drops empty input', async () => {
+    await fc.assert(
       fc.property(
         fc.string().filter((value) => value.trim() !== '' && ISO_TIME.exec(value.trim()) === null),
         (value) => {
@@ -74,8 +74,8 @@ describe('formatAge', () => {
 });
 
 describe('formatBuildLabel', () => {
-  it('keeps the full commit and includes only the identity fields that are present', () => {
-    fc.assert(
+  it('keeps the full commit and includes only the identity fields that are present', async () => {
+    await fc.assert(
       fc.property(
         fc.string(),
         fc.string(),
