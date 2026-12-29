@@ -62,6 +62,21 @@ function fakeApi(initial: FakeStore[], tags: { product?: string[]; group?: strin
 afterEach(() => vi.unstubAllGlobals());
 
 describe('StoresSection', () => {
+  it('scrolls to and focuses the Stores heading when opened at #stores', async () => {
+    fakeApi([mk('a', 'Smiths')]);
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    window.location.hash = '#stores';
+    try {
+      render(<StoresSection />);
+      await screen.findByText(/Smiths/);
+      expect(scroll).toHaveBeenCalled();
+      expect(screen.getByRole('heading', { name: 'Stores' })).toHaveFocus();
+    } finally {
+      window.location.hash = '';
+    }
+  });
+
   it('adds, renames, reorders and removes a store', async () => {
     const calls = fakeApi([mk('a', 'Smiths', 'kroger'), mk('b', 'Costco')]);
     render(<StoresSection />);

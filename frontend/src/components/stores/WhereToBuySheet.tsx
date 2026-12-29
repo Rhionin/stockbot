@@ -13,7 +13,7 @@ export interface WhereToBuySheetProps {
 }
 
 /** One toggle per store: where this product or group can be bought. */
-export function WhereToBuySheet({ opened, target, onClose, onSaved }:WhereToBuySheetProps) {
+export function WhereToBuySheet({ opened, target, onClose, onSaved }: WhereToBuySheetProps) {
   const [stores, setStores] = useState<HouseholdStore[] | null>(null);
   const [tagged, setTagged] = useState<string[]>([]);
   const [fromGroup, setFromGroup] = useState<string[]>([]);

@@ -4,8 +4,6 @@ import { ShoppingLineRow } from './ShoppingLineRow';
 import { ALL_STORES_CHIP, StoreChips } from './StoreChips';
 import { AddStoresPrompt } from './AddStoresPrompt';
 import { WhereToBuySheet, type WhereToBuySheetProps } from '../stores/WhereToBuySheet';
-
-type WhereToBuyTarget = WhereToBuySheetProps['target'];
 import { SHOPPING_TIP, SHOPPING_TIP_KEY, sentMeta } from './shoppingCopy';
 import { usePaneSequence } from '../inventory/paneContext';
 import { useRememberedHostState } from '../inventory/listViewContext';
@@ -90,6 +88,8 @@ import {
   shoppingRedirectMismatchMessage,
   storeNameCtx,
 } from '../household/storeApp/krogerAppMessages';
+
+type WhereToBuyTarget = WhereToBuySheetProps['target'];
 
 // Older servers and test doubles may omit cart, so read it as optional.
 const cartStateFor = (status: Partial<ShoppingListStatusResponse> | null, providerId: string) =>
@@ -631,9 +631,11 @@ export const ShoppingListPage = () => {
             setPreview(next);
           });
         }}
-        onWhereToBuy={() => setWhereToBuy(entry.group
-          ? { kind: 'group', id: entry.group.id, name: entry.group.name }
-          : { kind: 'product', id: inventoryItem?.item.product.id ?? '', name: productName })}
+        onWhereToBuy={entry.group !== undefined || inventoryItem !== undefined
+          ? () => setWhereToBuy(entry.group
+            ? { kind: 'group', id: entry.group.id, name: entry.group.name }
+            : { kind: 'product', id: inventoryItem?.item.product.id ?? '', name: productName })
+          : undefined}
         onNoteSale={() => openSale(entry.itemId)}
         onRemove={() => void removeEntry(entry)}
         storeTags={hasStores ? (entry.storeIds ?? []).map((id) => householdStores.find((st) => st.id === id)?.name ?? '').filter((n) => n !== '') : undefined}
