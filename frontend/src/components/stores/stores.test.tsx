@@ -112,7 +112,7 @@ describe('Kroger cart store setting', () => {
     const inner = globalThis.fetch;
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       if (String(input) === '/api/providers') return Promise.resolve(json([{ id: 'kroger', displayName: 'Kroger' }]));
-      return (inner as typeof fetch)(input, init);
+      return inner(input, init);
     }));
     return calls;
   };
