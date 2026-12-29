@@ -3,8 +3,11 @@ package inventory_test
 import (
 	"context"
 	"database/sql"
+	"path/filepath"
+	"strings"
 	"testing"
 
+	"github.com/Rhionin/stockbot/internal/app"
 	"github.com/Rhionin/stockbot/internal/inventory"
 	"github.com/Rhionin/stockbot/internal/product"
 )
@@ -95,32 +98,51 @@ func TestItemWritesAreScopedToTheHousehold(t *testing.T) {
 	}
 }
 
-// A scan commit can add the household's item for a product, under its own
-// user_id, just before GetOrCreateItem writes. The lookup is by household and
-// product, so GetOrCreateItem returns that row instead of adding a second.
-func TestGetOrCreateItemFindsRowAddedUnderAnotherUserID(t *testing.T) {
-	pantry, catalog, db := newTestPantry(t)
+// A scan commit can try to add the household's item for a product, under its
+// own user_id, between GetOrCreateItem's lookup and its insert. The lookup and
+// insert share one write transaction, so the scan's insert is refused while
+// it is open and the household ends with one row.
+func TestGetOrCreateItemHoldsWriteLockBetweenLookupAndInsert(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "pantry.db")
+	conn, err := app.OpenSQLite(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { conn.Close() })
+	if err := app.RunMigrations(conn); err != nil {
+		t.Fatal(err)
+	}
+	other, err := sql.Open("sqlite", "file:"+path+"?_pragma=busy_timeout(0)")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { other.Close() })
+
+	pantry := inventory.NewPantry(conn)
+	catalog := product.NewCatalog(conn)
 	ctx := context.Background()
-	scope := scopeOf(t, db)
+	scope := scopeOf(t, conn)
 	if err := catalog.CreateProduct(ctx, product.Product{ID: "prod-race", Name: "Race", Category: "Test"}); err != nil {
 		t.Fatal(err)
 	}
+	var sideErr error
 	pantry.SetBeforeItemWrite(func() {
-		if _, err := db.ExecContext(ctx,
+		_, sideErr = other.ExecContext(ctx,
 			`INSERT INTO items (id, user_id, product_id, household_id) VALUES ('item-from-scan', 'device-1', 'prod-race', ?)`,
-			scope.HouseholdID()); err != nil {
-			t.Error(err)
-		}
+			scope.HouseholdID())
 	})
 	item, err := pantry.GetOrCreateItem(ctx, scope, "prod-race")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if item.ID != "item-from-scan" {
-		t.Fatalf("got item %q, want the row the scan added", item.ID)
+	if sideErr == nil || !strings.Contains(strings.ToLower(sideErr.Error()), "locked") && !strings.Contains(strings.ToLower(sideErr.Error()), "busy") {
+		t.Fatalf("concurrent insert error = %v, want a locked/busy refusal", sideErr)
 	}
 	var n int
-	if err := db.QueryRow(`SELECT COUNT(*) FROM items WHERE household_id = ? AND product_id = 'prod-race'`, scope.HouseholdID()).Scan(&n); err != nil || n != 1 {
+	if err := conn.QueryRow(`SELECT COUNT(*) FROM items WHERE household_id = ? AND product_id = 'prod-race'`, scope.HouseholdID()).Scan(&n); err != nil || n != 1 {
 		t.Fatalf("items rows = %d err %v, want 1", n, err)
+	}
+	if item.ProductID != "prod-race" {
+		t.Fatalf("item product = %q", item.ProductID)
 	}
 }

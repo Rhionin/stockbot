@@ -61,7 +61,7 @@ type Pantry struct {
 	db   *sql.DB
 	read *sql.DB
 
-	// beforeItemWrite runs in GetOrCreateItem just before its write transaction opens.
+	// beforeItemWrite runs in GetOrCreateItem after its first lookup, while its write transaction is open.
 	beforeItemWrite func()
 
 	// Broadcaster publishes an Inventory_Event after each successful
@@ -102,9 +102,6 @@ func (r *Pantry) GetOrCreateItem(ctx context.Context, scope tenant.Scope, produc
 	if err := scope.Require(); err != nil {
 		return nil, err
 	}
-	if r.beforeItemWrite != nil {
-		r.beforeItemWrite()
-	}
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, fmt.Errorf("GetOrCreateItem begin: %w", err)
@@ -116,6 +113,9 @@ func (r *Pantry) GetOrCreateItem(ctx context.Context, scope tenant.Scope, produc
 	}
 	if item != nil {
 		return item, nil
+	}
+	if r.beforeItemWrite != nil {
+		r.beforeItemWrite()
 	}
 
 	itemID := uuid.NewString()

@@ -114,6 +114,21 @@ func TestRemoveItemSeesPurchaseThatLandsFirst(t *testing.T) {
 	if _, ok, err := deps.shopping.ActiveRemoveSkip(ctx, scope, itemID); err != nil || ok {
 		t.Fatalf("a bought line left a skip: ok=%v err=%v", ok, err)
 	}
+	lines := []shopping.PlannedLine{{ItemID: itemID, Quantity: 2, Note: "short 2"}}
+	if err := deps.shopping.SavePlannedLines(ctx, scope, lines, nil); err != nil {
+		t.Fatal(err)
+	}
+	active, err := deps.shopping.ListUnpurchased(ctx, scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	listed := false
+	for _, row := range active {
+		listed = listed || row.ItemID == itemID
+	}
+	if !listed {
+		t.Fatal("the next plan did not list the bought item again")
+	}
 }
 
 func TestRemoveManualLineRecordsNoSkip(t *testing.T) {
