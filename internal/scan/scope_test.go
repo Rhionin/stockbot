@@ -59,7 +59,10 @@ func TestScanEntriesStayInsideTheHousehold(t *testing.T) {
 	if err := queue.UpdateScanEntry(ctx, other, created.ID, nil, nil, nil, nil, &cancelled); err == nil {
 		t.Fatal("other household cancelled the scan")
 	}
-	if err := queue.BatchUpdateScanEntries(ctx, other, []string{created.ID}, &direction, nil, nil); err != nil {
+	stockOut := scan.StockOut
+	newCount := 5
+	newExpiry := time.Now().UTC().Add(48 * time.Hour)
+	if err := queue.BatchUpdateScanEntries(ctx, other, []string{created.ID}, &stockOut, &newCount, &newExpiry); err != nil {
 		t.Fatal(err)
 	}
 	again, err := queue.CreateScanEntry(ctx, other, scan.ScanEntry{
@@ -81,6 +84,9 @@ func TestScanEntriesStayInsideTheHousehold(t *testing.T) {
 	if err != nil || owner == nil {
 		t.Fatalf("owner read %+v err %v", owner, err)
 	}
+	if owner.Direction == nil || *owner.Direction != scan.StockIn || owner.ExpiresAt != nil {
+		t.Fatalf("other household's batch update changed direction or expiry: %+v", owner)
+	}
 	if owner.UnitCount != 1 || owner.Status != scan.Pending || owner.UserID != "scanner" {
 		t.Fatalf("owner entry changed %+v", owner)
 	}
@@ -97,6 +103,13 @@ func TestScanEntriesStayInsideTheHousehold(t *testing.T) {
 	}
 	if len(owners) != 1 || owners[0].ID != created.ID {
 		t.Fatalf("owner list %+v", owners)
+	}
+	if err := queue.BatchUpdateScanEntries(ctx, primary, []string{created.ID}, &stockOut, &newCount, &newExpiry); err != nil {
+		t.Fatal(err)
+	}
+	updated, err := queue.GetScanEntry(ctx, primary, created.ID)
+	if err != nil || updated == nil || updated.Direction == nil || *updated.Direction != scan.StockOut || updated.UnitCount != newCount || updated.ExpiresAt == nil {
+		t.Fatalf("owner's own batch update did not apply: %+v err %v", updated, err)
 	}
 }
 
