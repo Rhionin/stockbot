@@ -94,3 +94,33 @@ func TestItemWritesAreScopedToTheHousehold(t *testing.T) {
 		t.Fatal("delete removed another household's item")
 	}
 }
+
+// A scan commit can add the household's item for a product, under its own
+// user_id, just before GetOrCreateItem writes. The lookup is by household and
+// product, so GetOrCreateItem returns that row instead of adding a second.
+func TestGetOrCreateItemFindsRowAddedUnderAnotherUserID(t *testing.T) {
+	pantry, catalog, db := newTestPantry(t)
+	ctx := context.Background()
+	scope := scopeOf(t, db)
+	if err := catalog.CreateProduct(ctx, product.Product{ID: "prod-race", Name: "Race", Category: "Test"}); err != nil {
+		t.Fatal(err)
+	}
+	pantry.SetBeforeItemWrite(func() {
+		if _, err := db.ExecContext(ctx,
+			`INSERT INTO items (id, user_id, product_id, household_id) VALUES ('item-from-scan', 'device-1', 'prod-race', ?)`,
+			scope.HouseholdID()); err != nil {
+			t.Error(err)
+		}
+	})
+	item, err := pantry.GetOrCreateItem(ctx, scope, "prod-race")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if item.ID != "item-from-scan" {
+		t.Fatalf("got item %q, want the row the scan added", item.ID)
+	}
+	var n int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM items WHERE household_id = ? AND product_id = 'prod-race'`, scope.HouseholdID()).Scan(&n); err != nil || n != 1 {
+		t.Fatalf("items rows = %d err %v, want 1", n, err)
+	}
+}
