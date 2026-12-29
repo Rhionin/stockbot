@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import type { InventoryItem } from '@stockbot/shared/types';
 import { filterInventoryItems } from './inventoryFilter';
 
@@ -32,14 +32,14 @@ describe('filterInventoryItems', () => {
   });
 
   // **Validates: Requirements 2.4**
-  it('Property 11: returns exactly the name or category matches', () => {
+  it('Property 11: returns exactly the name or category matches', async () => {
     const itemArbitrary = fc.record({
       id: fc.uuid(),
       name: fc.string({ maxLength: 30 }),
       category: fc.string({ maxLength: 30 }),
     });
 
-    fc.assert(fc.property(
+    await fc.assert(fc.property(
       fc.array(itemArbitrary, { maxLength: 30 }),
       fc.string({ maxLength: 20 }),
       (generatedItems, query) => {

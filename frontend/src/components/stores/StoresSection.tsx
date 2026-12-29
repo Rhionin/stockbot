@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Button, Group, Stack, Text, TextInput, Title } from '@stockbot/ui/primitives';
 import { inlineFailure } from '@stockbot/shared/contract';
 import type { HouseholdStore } from '@stockbot/shared/types';
@@ -27,6 +27,13 @@ export function StoresSection() {
   const [newName, setNewName] = useState('');
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
   const [removing, setRemoving] = useState<{ store: HouseholdStore; preview: StoreRemovalPreview } | null>(null);
+
+  const section = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (window.location.hash !== '#stores' || section.current === null) return;
+    section.current.scrollIntoView();
+    section.current.querySelector<HTMLElement>('#stores-heading')?.focus();
+  }, []);
 
   const reload = useCallback(() => listStores().then((r) => setStores(r.stores)), []);
   useEffect(() => {
@@ -79,8 +86,8 @@ export function StoresSection() {
   };
 
   return (
-    <section aria-labelledby="stores-heading">
-      <Title id="stores-heading" order={3}>Stores</Title>
+    <section id="stores" ref={section} aria-labelledby="stores-heading">
+      <Title id="stores-heading" order={3} tabIndex={-1}>Stores</Title>
       <Text size="sm">Where you shop. Tag products and groups with the stores that carry them.</Text>
       {error !== '' && <Alert color="red" variant="light" role="alert">{error}</Alert>}
       <Stack gap="xs">
