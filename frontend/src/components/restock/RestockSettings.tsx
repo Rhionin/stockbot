@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ActionIcon, Button, Group, Menu, MenuItem, Modal, Stack, Text, TextInput, Title } from '@stockbot/ui/primitives';
+import { ActionIcon, Alert, Button, Group, Menu, MenuItem, Modal, Stack, Text, TextInput, Title } from '@stockbot/ui/primitives';
+import { actionFailure } from './actionError';
 import { createCategory, deleteCategory, getRestock, setHouseholdTarget } from '../../api/client';
 import type { RestockSnapshot, RestockTarget } from '../../restock/types';
 import { restockCopy } from '../../restock/copy';
@@ -24,12 +25,18 @@ export function RestockSettings() {
   const [more, setMore] = useState(false);
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState('');
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [createBusy, setCreateBusy] = useState(false);
+  const [createError, setCreateError] = useState('');
+  const [deleteError, setDeleteError] = useState('');
 
   const load = useCallback(async () => {
     try {
       setSnap(await getRestock());
+      setLoadFailed(false);
     } catch {
       setSnap(null);
+      setLoadFailed(true);
     }
   }, []);
 
@@ -37,6 +44,38 @@ export function RestockSettings() {
     void Promise.resolve().then(load);
   }, [load]);
 
+  const create = async () => {
+    setCreateBusy(true);
+    setCreateError('');
+    try {
+      await createCategory(name);
+      setCreating(false);
+      await load();
+    } catch (requestError) {
+      setCreateError(actionFailure(requestError, "Couldn't create the category. Try again."));
+    } finally {
+      setCreateBusy(false);
+    }
+  };
+
+  const remove = async (categoryId: string) => {
+    setDeleteError('');
+    try {
+      await deleteCategory(categoryId);
+      await load();
+    } catch (requestError) {
+      setDeleteError(actionFailure(requestError, "Couldn't delete the category, so it's still here. Try again."));
+    }
+  };
+
+  if (!snap && loadFailed) {
+    return (
+      <div className="restock-settings">
+        <Alert color="red">Couldn't load restock settings.</Alert>
+        <Button size="xs" variant="light" mt="xs" onPress={() => void load()}>Try again</Button>
+      </div>
+    );
+  }
   if (!snap) return null;
 
   const shown = more ? snap.categories : snap.categories.slice(0, 6);
@@ -61,9 +100,10 @@ export function RestockSettings() {
       </Group>
       <Group justify="space-between" mt="lg">
         <Title order={2} size="h4">Categories</Title>
-        <Button size="xs" variant="subtle" onPress={() => { setName(''); setCreating(true); }}>+ New category</Button>
+        <Button size="xs" variant="subtle" onPress={() => { setName(''); setCreateError(''); setCreating(true); }}>+ New category</Button>
       </Group>
       <Text size="sm" c="dimmed">Shared by everyone in the household.</Text>
+      {deleteError !== '' && <Alert color="red">{deleteError}</Alert>}
       {snap.suggestionCount > 0 && (
         <div className="restock-suggest">
           <Text size="sm" style={{ flex: 1 }}><b>{restockCopy.suggestions(snap.suggestionCount)}</b></Text>
@@ -89,7 +129,7 @@ export function RestockSettings() {
             <MenuItem to={`/inventory/categories/${category.id}`}>Restock target…</MenuItem>
             <MenuItem color="red" onPress={() => {
               if (window.confirm(`Delete ${category.name}? Items stay in inventory.`)) {
-                void deleteCategory(category.id).then(() => load());
+                void remove(category.id);
               }
             }}
             >
@@ -107,7 +147,8 @@ export function RestockSettings() {
       <Modal opened={creating} onClose={() => setCreating(false)} title="New category">
         <Stack>
           <TextInput label="Name" value={name} onChangeText={setName} />
-          <Button onPress={() => void createCategory(name).then(() => { setCreating(false); void load(); })}>Create</Button>
+          {createError !== '' && <Alert color="red">{createError}</Alert>}
+          <Button loading={createBusy} onPress={() => void create()}>Create</Button>
         </Stack>
       </Modal>
     </div>
