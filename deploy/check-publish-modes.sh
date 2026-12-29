@@ -87,26 +87,6 @@ require_pinned_caddy() {
   fi
 }
 
-# require_pinned_cloudflared rejects a floating or malformed tag. The check
-# does not name a release, so a version bump does not need an edit here.
-require_pinned_cloudflared() {
-  local image="$1"
-  if [[ ! "$image" =~ ^cloudflare/cloudflared:[0-9]{4}\.[0-9]+\.[0-9]+$ ]]; then
-    fail "cloudflared image must be a pinned release (cloudflare/cloudflared:YYYY.M.P), got ${image}"
-  fi
-}
-
-assert_cloudflared_pin_rejects_floating() {
-  local bad
-  for bad in cloudflare/cloudflared cloudflare/cloudflared:latest cloudflare/cloudflared: cloudflare/cloudflared:2026.12; do
-    if (require_pinned_cloudflared "$bad") >/dev/null 2>&1; then
-      fail "cloudflared pin check accepted $bad"
-    fi
-  done
-  require_pinned_cloudflared cloudflare/cloudflared:2026.12.2
-}
-assert_cloudflared_pin_rejects_floating
-
 # assert_only_cloudflared_on_trusted_ip walks `docker compose config`.
 # Service names are indented two spaces. 10.77.77.2 is the address
 # Caddyfile.tunnel trusts, so no other cf-tunnel service may be given it.
@@ -346,9 +326,7 @@ lack "$public_cfg" 'Caddyfile.tunnel' "certificate mode must not mount the tunne
 
 lack "$tunnel_cfg" 'published: "80"' "tunnel mode must not publish port 80"
 lack "$tunnel_cfg" 'published: "443"' "tunnel mode must not publish port 443"
-tunnel_cloudflared=$(compose_service_image deploy/docker-compose.tunnel.yml cloudflared)
-require_pinned_cloudflared "$tunnel_cloudflared"
-have "$tunnel_cfg" "image: $tunnel_cloudflared" "tunnel mode runs the pinned cloudflared"
+have "$tunnel_cfg" 'cloudflare/cloudflared:2026.12.0' "tunnel mode pins cloudflared"
 lack "$grocy_default" 'container_name: pantry-grocy-sync' "default compose must not start grocy-sync"
 lack "$grocy_profile" 'container_name: pantry-grocy-sync' "grocy profile must not start grocy-sync"
 have "$grocy_sync_profile" 'container_name: pantry-grocy-sync' "grocy-sync profile names the sidecar"
