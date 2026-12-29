@@ -4,6 +4,7 @@ import { applyCategorySuggestions, dismissCategorySuggestions, getCategorySugges
 import type { SuggestionCard } from '../../restock/types';
 import { restockCopy } from '../../restock/copy';
 import { inlineFailure } from '@stockbot/shared/contract';
+import { actionFailure } from './actionError';
 import './restock.css';
 
 export function SuggestionsPage() {
@@ -11,6 +12,8 @@ export function SuggestionsPage() {
   const [picked, setPicked] = useState<Record<string, string[]>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [applying, setApplying] = useState('');
+  const [cardErrors, setCardErrors] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -33,6 +36,36 @@ export function SuggestionsPage() {
   useEffect(() => {
     void Promise.resolve().then(load);
   }, [load]);
+
+  const apply = async (category: string, ids: string[]) => {
+    setApplying(category);
+    setCardErrors((current) => ({ ...current, [category]: '' }));
+    try {
+      await applyCategorySuggestions(category, ids);
+      const next = await getCategorySuggestions();
+      setCards(next);
+      setPicked((current) => {
+        const merged: Record<string, string[]> = {};
+        for (const card of next) {
+          merged[card.category] = current[card.category] ?? card.items.filter((item) => item.checked).map((item) => item.itemId);
+        }
+        return merged;
+      });
+    } catch (requestError) {
+      setCardErrors((current) => ({ ...current, [category]: actionFailure(requestError, "Couldn't add those items. Try again.") }));
+    } finally {
+      setApplying('');
+    }
+  };
+
+  const dismiss = async (card: SuggestionCard) => {
+    setCardErrors((current) => ({ ...current, [card.category]: '' }));
+    try {
+      setCards(await dismissCategorySuggestions(card.category, card.items.map((item) => item.itemId)));
+    } catch (requestError) {
+      setCardErrors((current) => ({ ...current, [card.category]: actionFailure(requestError, "Couldn't dismiss this suggestion. Try again.") }));
+    }
+  };
 
   const toggle = (category: string, itemId: string, on: boolean) => {
     setPicked((current) => {
@@ -86,15 +119,17 @@ export function SuggestionsPage() {
             <Group mt="sm">
               <Button
                 size="xs"
-                disabled={chosen.length === 0}
-                onPress={() => void applyCategorySuggestions(card.category, chosen).then(() => load())}
+                disabled={chosen.length === 0 || applying !== ''}
+                loading={applying === card.category}
+                onPress={() => void apply(card.category, chosen)}
               >
                 {`Add ${chosen.length} to ${card.category}`}
               </Button>
-              <Button size="xs" variant="default" onPress={() => void dismissCategorySuggestions(card.category, card.items.map((item) => item.itemId)).then(setCards)}>
+              <Button size="xs" variant="default" onPress={() => void dismiss(card)}>
                 Not now
               </Button>
             </Group>
+            {(cardErrors[card.category] ?? '') !== '' && <Alert color="red" mt="xs">{cardErrors[card.category]}</Alert>}
           </section>
         );
       })}
