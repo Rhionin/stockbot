@@ -41,3 +41,9 @@ export interface MenuItemProps {
   'aria-expanded'?: boolean;
   'aria-controls'?: string;
 }
+
+export interface MenuLabelProps {
+  children?: ReactNode;
+  /** Web-only CSS hook (`data-ui`). */
+  webHook?: string;
+}

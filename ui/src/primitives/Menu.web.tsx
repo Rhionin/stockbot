@@ -9,12 +9,11 @@ import {
   useState,
   type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
-  type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useAppNavigate } from './navigation';
 import { useOverlayHistory } from './overlayHistory.web';
-import type { MenuItemProps, MenuProps, MenuTargetProps } from './menuTypes';
+import type { MenuItemProps, MenuLabelProps, MenuProps, MenuTargetProps } from './menuTypes';
 
 export type { MenuItemProps, MenuProps, MenuTargetProps } from './menuTypes';
 
@@ -261,7 +260,7 @@ export function MenuItem({ children, onPress, to, color, disabled = false, leftS
 }
 
 /** A quiet heading over a group of items. */
-export function MenuLabel({ children, webHook }: { children?: ReactNode; webHook?: string }) {
+export function MenuLabel({ children, webHook }: MenuLabelProps) {
   return <div data-ui={webHook ? `menu-label ${webHook}` : 'menu-label'} style={menuLabelStyle}>{children}</div>;
 }
 
