@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { commitSelectedScan, createKnownProduct, inventoryRow, resetToStockIn, scanBarcode, setScannerMode, violationText } from './helpers'
+import { commitSelectedScan, createKnownProduct, inventoryRow, resetToStockIn, rewriteJson, scanBarcode, setScannerMode, violationText } from './helpers'
 
 const barcode = '210000231231'
 const productName = 'Restock Oats'
@@ -175,20 +175,13 @@ test('restock headings follow the app theme when the OS scheme differs', async (
   })
   expect(added.ok()).toBe(true)
 
-  await page.route('**/api/providers', async (route) => {
-    if (route.request().method() !== 'GET') {
-      await route.continue()
-      return
-    }
-    const response = await route.fetch()
-    const rows = await response.json() as { credentialsConfigured?: boolean; connectionState?: string }[]
+  await rewriteJson<{ credentialsConfigured?: boolean; connectionState?: string }[]>(page, '**/api/providers', (rows) => {
     if (Array.isArray(rows)) {
       for (const row of rows) {
         row.credentialsConfigured = true
         row.connectionState = 'connected'
       }
     }
-    await route.fulfill({ response, json: rows })
   })
 
   for (const [os, app] of [['light', 'light'], ['dark', 'dark'], ['light', 'dark'], ['dark', 'light']] as const) {

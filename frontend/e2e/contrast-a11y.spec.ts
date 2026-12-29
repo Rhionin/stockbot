@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type APIRequestContext, type Locator, type Page, type TestInfo } from '@playwright/test'
 import { writeFileSync } from 'node:fs'
-import { axeScan, resetSharedState, violationText } from './helpers'
+import { axeScan, resetSharedState, rewriteJson, violationText } from './helpers'
 import { install, resetStage, stage } from './householdStageFixtures'
 import { krogerAppCopy } from '@stockbot/shared/krogerAppCopy'
 
@@ -202,18 +202,10 @@ test.afterEach(() => {
 async function installBasis(page: Page) {
   // The API does not send basis. Attach it in the browser so the stock-note
   // ink renders without changing what the server returns.
-  await page.route('**/api/shopping-list**', async (route) => {
-    const incoming = route.request()
-    if (incoming.method() !== 'GET' || new URL(incoming.url()).pathname !== '/api/shopping-list') {
-      await route.continue()
-      return
-    }
-    const response = await route.fetch()
-    const rows = await response.json() as { basis?: { instanceCount: number } }[]
+  await rewriteJson<{ basis?: { instanceCount: number } }[]>(page, (url) => url.pathname === '/api/shopping-list', (rows) => {
     if (Array.isArray(rows)) {
       for (const row of rows) row.basis = { instanceCount: 1 }
     }
-    await route.fulfill({ response, json: rows })
   })
 }
 
