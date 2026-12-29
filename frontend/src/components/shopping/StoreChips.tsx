@@ -15,10 +15,15 @@ export interface StoreChipsProps {
 /** One chip per store, plus All; each shows how many lines it holds. A single row that scrolls sideways. */
 export const StoreChips = ({ stores, selected, counts, notes = {}, onSelect }: StoreChipsProps) => {
   const row = useRef<HTMLDivElement>(null);
+  const first = useRef(true);
   useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
     const active = row.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
     active?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }, [selected, stores.length]);
+  }, [selected]);
   return (
     <div ref={row} className="store-chips" role="group" aria-label="Filter by store">
       {[{ id: ALL_STORES_CHIP, name: 'All' }, ...stores].map((chip) => (
