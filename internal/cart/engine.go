@@ -321,6 +321,17 @@ func (e *Engine) resolveIdentities(ctx context.Context, scope tenant.Scope, prov
 		if err != nil {
 			return nil, nil, fmt.Errorf("failed to list barcodes for %s: %w", entry.ProductID, err)
 		}
+		if len(barcodes) == 0 {
+			// A product marked "no barcode by design" cannot reach the cart, so
+			// it stays on the list without a send result.
+			byDesign, err := e.catalog.HasNoBarcode(ctx, scope, entry.ProductID)
+			if err != nil {
+				return nil, nil, fmt.Errorf("failed to read product %s: %w", entry.ProductID, err)
+			}
+			if byDesign {
+				continue
+			}
+		}
 
 		// Try each barcode until we find a valid identity
 		var identity ProductIdentity
