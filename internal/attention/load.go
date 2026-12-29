@@ -41,7 +41,12 @@ func LoadSendResults(ctx context.Context, db *sql.DB, scope tenant.Scope, provid
 		FROM cart_line_results
 		WHERE household_id = ? AND provider_id = ?
 		  AND attempted_at >= ?
-		  AND status IN ('failed','unknown','skipped')`,
+		  AND status IN ('failed','unknown','skipped')
+		  AND NOT (COALESCE(reason,'') = 'no_upc' AND EXISTS (
+		    SELECT 1 FROM items i
+		    JOIN household_settings hs ON hs.household_id = i.household_id
+		      AND hs.key = 'product_no_barcode:' || i.product_id
+		    WHERE i.id = cart_line_results.item_id AND i.household_id = cart_line_results.household_id))`,
 		scope.HouseholdID(), providerID, cutoffStr)
 	if err != nil {
 		return nil, fmt.Errorf("could not load send results: %w", err)

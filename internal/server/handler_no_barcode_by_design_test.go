@@ -111,3 +111,41 @@ func TestProductNoBarcodeRefusedForAnotherHousehold(t *testing.T) {
 		t.Fatal("another household's product was marked")
 	}
 }
+
+func TestMarkingAFlaggedItemClearsItsNeedsAttention(t *testing.T) {
+	handler, env := setupTestWithContributor(t, nil)
+	_, beefKey := shortItemBaseline(t, handler, env, "item-beef", "prod-beef", "Ground beef")
+	provider := carttest.NewFake(cart.Capabilities{
+		Auth:         cart.AuthNone,
+		Delivery:     cart.DeliveryServerPush,
+		Confirmation: cart.ConfirmPerRequest,
+		Mutation:     cart.MutateAddOnly,
+		Identity:     cart.IdentityDerived,
+	}, carttest.NewScript())
+	if err := env.Registry.Register(provider, cart.WithCredentialsConfigured(true)); err != nil {
+		t.Fatal(err)
+	}
+	seedDefaultExportApp(t, env.DB, string(provider.ID()))
+
+	exchangeJSON(t, handler, http.MethodPost, "/api/shopping-list/export", `{"provider":"test-none-server_push"}`, http.StatusOK)
+	doc := statusGET(t, handler, "", "test-none-server_push")
+	if na := needsAttentionForLine(t, doc, beefKey); na["reason"] != "no_barcode" {
+		t.Fatalf("before marking, reason = %v, want no_barcode", na["reason"])
+	}
+
+	exchangeJSON(t, handler, http.MethodPut, "/api/products/prod-beef",
+		`{"name":"Ground beef","category":"","unitOfMeasure":"","noBarcode":true}`, http.StatusOK)
+	exchangeJSON(t, handler, http.MethodPost, "/api/shopping-list/export", `{"provider":"test-none-server_push"}`, http.StatusOK)
+
+	doc = statusGET(t, handler, "", "test-none-server_push")
+	for _, row := range statusItems(doc) {
+		if row["lineKey"] != beefKey {
+			continue
+		}
+		if na, ok := row["needsAttention"].(map[string]any); ok && na != nil {
+			t.Fatalf("marked item still flagged: %v", na)
+		}
+		return
+	}
+	t.Fatal("marked item missing from the list")
+}
