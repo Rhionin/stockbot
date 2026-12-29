@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Button, Group, Text, showToast } from '@stockbot/ui/primitives';
 import { clearItemTarget, setItemTarget } from '../../api/client';
 import type { RestockItem, RestockTarget } from '../../restock/types';
@@ -22,8 +22,22 @@ export const SelectRestockActions = (props: SelectRestockActionsProps) => {
   const { productIds, restockByProduct, onDone } = props;
   const [editing, setEditing] = useState(false);
   const [failures, setFailures] = useState<string[]>([]);
+  const [busy, setBusy] = useState<'set' | 'zero' | null>(null);
+  const running = useRef(false);
 
-  const apply = async (target: RestockTarget) => {
+  const apply = async (target: RestockTarget, which: 'set' | 'zero') => {
+    if (running.current) return;
+    running.current = true;
+    setBusy(which);
+    try {
+      await applyBatch(target);
+    } finally {
+      running.current = false;
+      setBusy(null);
+    }
+  };
+
+  const applyBatch = async (target: RestockTarget) => {
     const done: RestockItem[] = [];
     const failed: string[] = [];
     for (const productId of productIds) {
@@ -70,8 +84,8 @@ export const SelectRestockActions = (props: SelectRestockActionsProps) => {
   return (
     <>
       <Group gap="xs" wrap="wrap">
-        <Button variant="light" onPress={() => setEditing(true)}>{`Set restock target for these ${count}`}</Button>
-        <Button variant="light" onPress={() => void apply({ kind: 'months', value: 0 })}>{`Don't restock these ${count}`}</Button>
+        <Button variant="light" disabled={busy !== null} loading={busy === 'set'} onPress={() => setEditing(true)}>{`Set restock target for these ${count}`}</Button>
+        <Button variant="light" disabled={busy !== null && busy !== 'zero'} loading={busy === 'zero'} onPress={() => void apply({ kind: 'months', value: 0 }, 'zero')}>{`Don't restock these ${count}`}</Button>
       </Group>
       {failures.length > 0 && (
         <Text size="sm" c="red">{`Couldn't set a target for ${failures.join(', ')}.`}</Text>
@@ -82,7 +96,7 @@ export const SelectRestockActions = (props: SelectRestockActionsProps) => {
         title={count === 1 ? 'Restock target for this product' : `Restock target for these ${count} products`}
         explain={<Text size="sm">This sets a restock target on each product, so they will no longer follow the household, category, or group default.</Text>}
         onClose={() => setEditing(false)}
-        onSave={apply}
+        onSave={(target) => apply(target, 'set')}
       />
     </>
   );
