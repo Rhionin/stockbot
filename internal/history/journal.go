@@ -3,6 +3,7 @@ package history
 import (
 	"context"
 	"database/sql"
+	"strings"
 	"time"
 
 	"github.com/Rhionin/stockbot/internal/product"
@@ -47,6 +48,24 @@ func (j *Journal) ProductPage(ctx context.Context, scope tenant.Scope, itemID st
 	if err := scope.Require(); err != nil {
 		return View{}, err
 	}
+	return j.viewOf(ctx, scope, func(tx *sql.Tx) (View, error) {
+		return productView(ctx, scope, tx, itemID, now, page)
+	})
+}
+
+// viewOf builds a view on the read pool when one is configured. The repair
+// step only reads once the shelf is grouped; when it has to write, the
+// read-only connection refuses and the view is built again on the writer.
+func (j *Journal) viewOf(ctx context.Context, scope tenant.Scope, build func(tx *sql.Tx) (View, error)) (View, error) {
+	if j.read != nil {
+		view, err := j.viewOnReader(ctx, scope, build)
+		if err == nil {
+			return view, nil
+		}
+		if !strings.Contains(strings.ToLower(err.Error()), "readonly") {
+			return View{}, err
+		}
+	}
 	tx, err := j.db.BeginTx(ctx, nil)
 	if err != nil {
 		return View{}, err
@@ -55,7 +74,7 @@ func (j *Journal) ProductPage(ctx context.Context, scope tenant.Scope, itemID st
 	if err := ensure(ctx, scope, tx); err != nil {
 		return View{}, err
 	}
-	view, err := productView(ctx, scope, tx, itemID, now, page)
+	view, err := build(tx)
 	if err != nil {
 		return View{}, err
 	}
@@ -65,27 +84,30 @@ func (j *Journal) ProductPage(ctx context.Context, scope tenant.Scope, itemID st
 	return view, nil
 }
 
+func (j *Journal) viewOnReader(ctx context.Context, scope tenant.Scope, build func(tx *sql.Tx) (View, error)) (View, error) {
+	tx, err := j.read.BeginTx(ctx, nil)
+	if err != nil {
+		return View{}, err
+	}
+	defer tx.Rollback()
+	if err := repair(ctx, scope, tx); err != nil {
+		return View{}, err
+	}
+	view, err := build(tx)
+	if err != nil {
+		return View{}, err
+	}
+	return view, tx.Commit()
+}
+
 // Group is the history of every product in a group, added together.
 func (j *Journal) Group(ctx context.Context, scope tenant.Scope, groupID string, now time.Time) (View, error) {
 	if err := scope.Require(); err != nil {
 		return View{}, err
 	}
-	tx, err := j.db.BeginTx(ctx, nil)
-	if err != nil {
-		return View{}, err
-	}
-	defer tx.Rollback()
-	if err := ensure(ctx, scope, tx); err != nil {
-		return View{}, err
-	}
-	view, err := groupView(ctx, scope, tx, groupID, now)
-	if err != nil {
-		return View{}, err
-	}
-	if err := tx.Commit(); err != nil {
-		return View{}, err
-	}
-	return view, nil
+	return j.viewOf(ctx, scope, func(tx *sql.Tx) (View, error) {
+		return groupView(ctx, scope, tx, groupID, now)
+	})
 }
 
 func productView(ctx context.Context, scope tenant.Scope, tx *sql.Tx, itemID string, now time.Time, page Page) (View, error) {
