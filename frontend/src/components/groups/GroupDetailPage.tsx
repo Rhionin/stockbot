@@ -144,7 +144,6 @@ export const GroupDetailPage = () => {
         getSupplySettings().catch(() => null),
       ]);
       setGroup(view);
-      setName(view.name);
       setOthers(all.filter((item) => item.id !== view.id));
       setHouseholdMonths(settings?.months);
       setCandidates(ungroupedProducts(products, inventory, [view, ...all]));
