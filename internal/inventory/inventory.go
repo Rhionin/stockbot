@@ -122,7 +122,7 @@ func (r *Pantry) GetOrCreateItem(ctx context.Context, scope tenant.Scope, produc
 	householdID := scope.HouseholdID()
 	res, err := tx.ExecContext(ctx,
 		`INSERT INTO items (id, user_id, product_id, household_id) VALUES (?, ?, ?, ?)
-		 ON CONFLICT(user_id, product_id) DO NOTHING`,
+		 ON CONFLICT DO NOTHING`,
 		itemID, householdID, productID, householdID,
 	)
 	if err != nil {
