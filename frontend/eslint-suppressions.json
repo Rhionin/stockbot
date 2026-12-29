@@ -630,9 +630,6 @@
     }
   },
   "src/components/shopping/ShoppingListPage.tsx": {
-    "@typescript-eslint/no-dynamic-delete": {
-      "count": 3
-    },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3
     },

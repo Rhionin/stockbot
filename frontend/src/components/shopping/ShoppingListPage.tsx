@@ -133,9 +133,8 @@ export const ShoppingListPage = () => {
   const [stopError, setStopError] = useState('');
   const setMenuError = (rowKey: string, message: string) => {
     setMenuErrorByLine((prev) => {
-      const next = { ...prev };
-      if (message === '') delete next[rowKey]; else next[rowKey] = message;
-      return next;
+      const rest = Object.fromEntries(Object.entries(prev).filter(([key]) => key !== rowKey));
+      return message === '' ? rest : { ...rest, [rowKey]: message };
     });
   };
   const [krogerNotice, setKrogerNotice] = useState('');
@@ -333,9 +332,7 @@ export const ShoppingListPage = () => {
         setInlineSkipConfirm((prev) => ({ ...prev, [entry.id]: true }));
       } else {
         setInlineSkipConfirm((prev) => {
-          const next = { ...prev };
-          delete next[entry.id];
-          return next;
+          return Object.fromEntries(Object.entries(prev).filter(([key]) => key !== entry.id));
         });
       }
       await refresh();
@@ -366,9 +363,7 @@ export const ShoppingListPage = () => {
     if (offline || nudgeLoadingKey !== null) return;
     setNudgeLoadingKey(rowKey);
     setNudgeErrorByRow((prev) => {
-      const next = { ...prev };
-      delete next[rowKey];
-      return next;
+      return Object.fromEntries(Object.entries(prev).filter(([key]) => key !== rowKey));
     });
     const groupName = line.groupName?.trim();
     try {
@@ -459,9 +454,7 @@ export const ShoppingListPage = () => {
         current.map((row) => (row.id === lineId ? { ...row, ...updated } : row)),
       );
       setSwapErrorByLine((current) => {
-        const next = { ...current };
-        delete next[lineId];
-        return next;
+        return Object.fromEntries(Object.entries(current).filter(([key]) => key !== lineId));
       });
       try {
         await refresh();
