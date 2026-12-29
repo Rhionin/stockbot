@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { axeScan, violationText } from './helpers'
+import { axeScan, rewriteJson, settleRoutes, violationText } from './helpers'
 
 const viewports = [
   { name: 'phone', width: 390, height: 844 },
@@ -7,9 +7,7 @@ const viewports = [
 ]
 
 async function mockCategories(page: Page) {
-  await page.route('**/api/restock', async (route) => {
-    const response = await route.fetch()
-    const body = (await response.json()) as { categories: unknown[] }
+  await rewriteJson<{ categories: unknown[] }>(page, '**/api/restock', (body) => {
     const label = { valueLabel: '3 months', sourceLabel: 'Household default' }
     body.categories = [
       { id: 'c-pantry', name: 'Pantry staples with a deliberately long category name that must wrap', items: 12, ownTargets: 2, ...label },
@@ -17,7 +15,6 @@ async function mockCategories(page: Page) {
       { id: 'c-empty-a', name: 'Produce', items: 0, ownTargets: 0, ...label },
       { id: 'c-empty-b', name: 'Breads & bakery', items: 0, ownTargets: 0, ...label },
     ]
-    await route.fulfill({ response, json: body })
   })
 }
 
@@ -74,6 +71,8 @@ for (const vp of viewports) {
       await expect(page.getByRole('button', { name: 'Show 2 empty categories' })).toHaveAttribute('aria-expanded', 'false')
       await page.getByRole('button', { name: /^Dairy/ }).click()
       await expect(page).toHaveURL(/\/inventory\/categories\/c-dairy$/)
+      await expect(page.getByRole('heading', { name: 'Dairy', level: 1 })).toBeVisible()
+      await settleRoutes(page)
     })
 
     for (const scheme of ['light', 'dark'] as const) {
