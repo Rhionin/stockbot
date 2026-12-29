@@ -88,8 +88,12 @@ func (r *Catalog) SaveBrand(ctx context.Context, scope tenant.Scope, productID, 
 	return nil
 }
 
+// NoBarcodeSettingKeyPrefix is the household settings key prefix that marks a
+// product as having no barcode by design; the product id follows it.
+const NoBarcodeSettingKeyPrefix = "product_no_barcode:"
+
 func productNoBarcodeSettingKey(productID string) string {
-	return "product_no_barcode:" + productID
+	return NoBarcodeSettingKeyPrefix + productID
 }
 
 // SetNoBarcode marks or unmarks a product as having no barcode by design for

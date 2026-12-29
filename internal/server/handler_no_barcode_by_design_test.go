@@ -30,10 +30,35 @@ func TestSendSkipsProductsMarkedWithoutBarcode(t *testing.T) {
 	}
 	seedDefaultExportApp(t, env.DB, string(provider.ID()))
 
-	exchangeJSON(t, handler, http.MethodPost, "/api/shopping-list/export", `{"provider":"test-none-server_push"}`, http.StatusOK)
+	out := exchangeJSON(t, handler, http.MethodPost, "/api/shopping-list/export", `{"provider":"test-none-server_push"}`, http.StatusOK)
 
 	if calls := provider.(interface{ Calls() []string }).Calls(); containsString(calls, "Add") {
 		t.Fatalf("cart Add was called: %v", calls)
+	}
+	var sent struct {
+		SkippedCount int `json:"skippedCount"`
+		Results      []struct {
+			ItemID string `json:"itemId"`
+		} `json:"results"`
+		Entries []struct {
+			ItemID string `json:"itemId"`
+		} `json:"entries"`
+	}
+	if err := json.Unmarshal(out, &sent); err != nil {
+		t.Fatal(err)
+	}
+	if sent.SkippedCount != 1 {
+		t.Fatalf("skippedCount = %d, want 1 (only the unmarked line)", sent.SkippedCount)
+	}
+	for _, r := range sent.Results {
+		if r.ItemID == "item-beef" {
+			t.Fatal("marked item appears in the Send results")
+		}
+	}
+	for _, e := range sent.Entries {
+		if e.ItemID == "item-beef" {
+			t.Fatal("marked item appears in the Send entries")
+		}
 	}
 	doc := statusGET(t, handler, "", "test-none-server_push")
 	if na := needsAttentionForLine(t, doc, oatsKey); na["reason"] != "no_barcode" {
