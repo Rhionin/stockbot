@@ -92,6 +92,13 @@ describe('Shopping list with a store linked to the Kroger cart', () => {
     expect(screen.getByText("Sends these items to your Smith's cart.")).toBeTruthy();
   });
 
+  it('counts the lines Send will include on the linked chip, skipping other stores', async () => {
+    setup('smiths');
+    await screen.findByRole('button', { name: "Send to Smith's" });
+    fireEvent.click(screen.getByRole('button', { name: "Smith's 0 · plus 2 with no store yet" }));
+    expect(screen.getByText('2 lines to send')).toBeTruthy();
+  });
+
   it('shows the cart controls on All and the linked chip, not on another store', async () => {
     setup('smiths');
     await screen.findByRole('button', { name: "Send to Smith's" });

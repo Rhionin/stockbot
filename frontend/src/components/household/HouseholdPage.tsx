@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { copyTextIfSupported } from '../../utils/clipboard';
 import { Alert, Button, Group, Radio, RadioGroup, Stack, Text, TextInput, Title } from '@stockbot/ui/primitives';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -51,7 +52,7 @@ function inviteLabel(invite: InviteSummary): string {
 }
 
 function copyLink(url: string) {
-  void navigator.clipboard?.writeText(url);
+  copyTextIfSupported(url);
 }
 
 const INVITE_PANEL_KEY = 'stockbot.createdInvite';
@@ -564,10 +565,10 @@ export function HouseholdPage() {
           <Group>
             <Button loading={exporting} onPress={() => { void exportHousehold(); }}>Export household</Button>
           </Group>
-          {(exportLinks?.jsonUrl || exportLinks?.csvUrl) && (
+          {exportLinks !== null && (exportLinks.jsonUrl || exportLinks.csvUrl) && (
             <Group gap="md">
-              {exportLinks?.jsonUrl && <a href={exportLinks.jsonUrl}>Download JSON</a>}
-              {exportLinks?.csvUrl && <a href={exportLinks.csvUrl}>Download CSV</a>}
+              {exportLinks.jsonUrl && <a href={exportLinks.jsonUrl}>Download JSON</a>}
+              {exportLinks.csvUrl && <a href={exportLinks.csvUrl}>Download CSV</a>}
             </Group>
           )}
           {household?.deletedAt ? (

@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -431,8 +432,8 @@ func TestPublicProxyIsOptIn(t *testing.T) {
 	if !ok {
 		t.Fatal("cloudflared service missing")
 	}
-	if cloudflared.Image != "cloudflare/cloudflared:2026.12.0" {
-		t.Fatalf("cloudflared image = %q", cloudflared.Image)
+	if !regexp.MustCompile(`^cloudflare/cloudflared:\d{4}\.\d+\.\d+$`).MatchString(cloudflared.Image) {
+		t.Fatalf("cloudflared image = %q, want a pinned cloudflare/cloudflared:YYYY.M.P release", cloudflared.Image)
 	}
 	if len(cloudflared.Profiles) != 1 || cloudflared.Profiles[0] != "tunnel" {
 		t.Fatalf("cloudflared profiles = %v", cloudflared.Profiles)

@@ -170,7 +170,7 @@ export const ProvisionButton = ({
       {needsConnect ? connectPanel : (
         <>
           <div className="shopping-send-summary">
-            {cart !== undefined && (
+            {(cart !== undefined || (storeName ?? '') !== '') && (
               <Text webHook="shopping-send-count" size="sm" fw={600}>
                 {toSend === 1 ? '1 line to send' : `${toSend} lines to send`}
               </Text>
