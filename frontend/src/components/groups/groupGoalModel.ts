@@ -23,16 +23,22 @@ type GroupGoalFields =
 
 /** A group as an older server sent it: the goal fields may be absent or null. */
 export type WireProductGroup = Omit<ProductGroup, GroupGoalFields> & {
-  [K in GroupGoalFields]?: ProductGroup[K] | null;
+  [K in GroupGoalFields]?: ProductGroup[K];
 };
 
 /** Bridges pre-T1 GET JSON (legacy fields only) until #778 is on the server. */
 export function normalizeProductGroup(group: WireProductGroup): ProductGroup {
-  const hasVersion = group.version !== undefined && group.version !== '';
-  const hasDefaults = group.defaultKind !== undefined && group.defaultMonths !== undefined;
-  if (hasVersion && hasDefaults && group.target !== undefined) {
+  if (
+    group.version !== undefined && group.version !== ''
+    && group.defaultKind !== undefined && group.defaultMonths !== undefined
+    && group.target !== undefined
+  ) {
     return {
       ...group,
+      target: group.target,
+      version: group.version,
+      defaultKind: group.defaultKind,
+      defaultMonths: group.defaultMonths,
       amountAvailable: group.amountAvailable ?? false,
       amountUnit: group.amountUnit ?? null,
       amountBlockers: group.amountBlockers ?? [],
