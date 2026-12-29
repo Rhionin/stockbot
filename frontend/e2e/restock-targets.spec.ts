@@ -273,3 +273,28 @@ test('phone width keeps the default pill and the not-restocked filter inside', a
   await expect(chip).toBeVisible()
   await expectInside(chip, 'html')
 })
+
+test('a failed rename shows its message beside the dialog at 390px', async ({ page, request }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const restock = await request.get('/api/restock')
+  const body = await restock.json() as { categories: { id: string; name: string }[] }
+  const produce = body.categories.find((category) => category.name === 'Produce')
+  if (!produce) throw new Error('Produce category missing')
+  await page.route(`**/api/restock/categories/${produce.id}`, async (route) => {
+    if (route.request().method() !== 'PATCH') {
+      await route.fallback()
+      return
+    }
+    await route.fulfill({ status: 500, json: { error: 'internal error: sqlite busy' } })
+  })
+  await page.goto(`/inventory/categories/${produce.id}`)
+  await page.getByRole('button', { name: 'Actions for Produce' }).click()
+  await page.getByRole('menuitem', { name: 'Rename' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Rename' })
+  await dialog.getByLabel('Name').fill('Greens')
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  const alert = dialog.getByRole('alert')
+  await expect(alert).toHaveText("Couldn't rename the category. Try again.")
+  await expect(alert).toBeInViewport()
+  await expect(dialog.getByLabel('Name')).toHaveValue('Greens')
+})
