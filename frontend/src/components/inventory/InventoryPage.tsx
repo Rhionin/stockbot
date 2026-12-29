@@ -390,6 +390,8 @@ const InventoryContent = () => {
     const linked = initialLinkedItem;
     if (loading || showingSaved || expandedLinkedItem.current || !linked || itemParam !== linked) return undefined;
     const group = rows.find((row) => row.kind === 'group' && row.members.some((member) => member.itemId === linked));
+    // The shelf rows can still be empty on the render where loading turns false.
+    if (rows.length === 0) return undefined;
     expandedLinkedItem.current = true;
     if (!group || group.kind !== 'group') return undefined;
     let frame = 0;
