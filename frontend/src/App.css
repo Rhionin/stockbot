@@ -464,6 +464,25 @@ a.group-row {
   gap: 0.25rem;
 }
 
+.store-chips {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.5rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.store-chips::-webkit-scrollbar {
+  display: none;
+}
+
+.store-chips > * {
+  flex: 0 0 auto;
+}
+
 .provision-control-wrap {
   display: contents;
 }

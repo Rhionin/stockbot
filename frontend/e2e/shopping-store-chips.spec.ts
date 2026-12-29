@@ -39,3 +39,33 @@ test('switching store chips filters the shopping list at phone width', async ({ 
   await page.getByRole('button', { name: 'All 2' }).click()
   await expect(page.getByRole('group', { name: 'Brown Rice', exact: true })).toBeVisible()
 })
+
+test('many store chips stay on one scrolling row and the header icons are touch-sized', async ({ page }) => {
+  resetStage()
+  await install(page)
+  const names = ["Smith's", 'Costco', 'Walmart', 'Target', 'Trader Joes', 'Whole Foods']
+  await page.route('**/api/providers', (route) => route.fulfill(json([])))
+  await page.route('**/api/stores', (route) => route.fulfill(json({
+    stores: names.map((n, i) => store(`s${i}`, n, i)), defaultStoreId: null, lookupsEnabled: false, canConnect: false,
+  })))
+  await page.route('**/api/inventory', (route) => route.fulfill(json([inventoryItem('peas', 'Green Peas')])))
+  await page.route('**/api/shopping-list*', (route) => route.fulfill(json([line('a', 'peas', ['s0'])])))
+
+  await page.goto('/')
+  await page.getByLabel('Email').fill('ada@example.com')
+  await page.getByRole('textbox', { name: 'Password' }).fill('correct-horse-battery')
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await page.goto('/shopping')
+
+  const row = page.getByRole('group', { name: 'Filter by store' })
+  await expect(row.getByRole('button')).toHaveCount(names.length + 1)
+  const tops = await row.getByRole('button').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)))
+  expect(new Set(tops).size).toBe(1)
+  expect(await row.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true)
+
+  for (const name of ['Update the list', 'List tools']) {
+    const box = await page.getByRole('button', { name, exact: true }).first().boundingBox()
+    expect(box!.width).toBeGreaterThanOrEqual(44)
+    expect(box!.height).toBeGreaterThanOrEqual(44)
+  }
+})

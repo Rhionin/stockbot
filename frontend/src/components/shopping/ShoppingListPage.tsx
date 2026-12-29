@@ -686,17 +686,18 @@ export const ShoppingListPage = () => {
         <div className="shopping-toolbar-actions">
           <ActionIcon
             variant="subtle"
+            size={44}
             aria-label="Update the list"
             disabled={loading || filling}
             onPress={() => void fillCart()}
           >
-            <Text span aria-hidden>↻</Text>
+            <Text span fz={24} aria-hidden>↻</Text>
           </ActionIcon>
           <Menu
             position="bottom-end"
             target={(props) => (
-              <ActionIcon {...props} variant="subtle" aria-label="List tools">
-                <Text span aria-hidden>⋮</Text>
+              <ActionIcon {...props} variant="subtle" size={44} aria-label="List tools">
+                <Text span fz={24} aria-hidden>⋮</Text>
               </ActionIcon>
             )}
           >
