@@ -5,5 +5,5 @@ func GroupSummariesSQL() (string, []any) {
 	return groupSummariesQuery, repeatArg("h", groupSummariesParams)
 }
 
-// SetBeforeItemWrite runs fn in GetOrCreateItem just before its write transaction opens.
+// SetBeforeItemWrite runs fn in GetOrCreateItem after its first lookup, inside its write transaction.
 func (r *Pantry) SetBeforeItemWrite(fn func()) { r.beforeItemWrite = fn }
