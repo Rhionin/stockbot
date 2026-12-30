@@ -3,7 +3,8 @@
 - Hypothesis: the `atoms3lite_u173_bench` target alone now does what the separate direct-LCD build did
   in experiments 021 and 022, and H-15 in `../FINDINGS.md`.
 - Date: written 2026-12-29, before the run
-- Build: not yet flashed. It waits for the battery baseline in experiment 023.
+- Build: `8f7654243e3b`, ELF SHA-256 931e898287a7768129510de8dbc0fab51100902ac1ae706594403833ecd92f0c,
+  flashed after the battery baseline in experiment 023. Same bootloader and partition table as 022.
 
 ## The one change
 
@@ -20,4 +21,22 @@ power-on, and the reader gets 3 s to start before a failure counts.
 
 ## Evidence
 
+PC USB, isolated bench server, 2026-12-30 UTC. Scans injected over serial at one a second.
+
+| Check | Result |
+| --- | --- |
+| Live burst | 60 sent, 60 cleared, one boot. Send to empty queue: median 383 ms, p95 520 ms, max 1315 ms. Server receipts 1002 to 1062 |
+| Offline, server stopped and Wi-Fi off | 61 sent, 60 saved, 1 `scan_refused` |
+| Software restart, server still stopped | 60 waiting before and after |
+| Server restored | Empty 11.9 s later. Server receipts 1062 to 1122 |
+| Boot after restart | `U173 ready at 0 (firmware 3)`, `bench: reread_s=0 mute=true`, no brownout entries |
+
+Baseline for H-15, old build `ae2f8780b02b`: all five recent power-on boots (b21, b22, b24, b25,
+b26) logged `scanner_i2c` at 0 s.
+
+Not yet run: five power cycles, and the 15 s hold.
+
 ## Verdict
+
+**Burst and offline replay confirmed**, matching experiments 021 and 022 with the single build.
+H-15 and the hold behaviour are still open: they need hands.
