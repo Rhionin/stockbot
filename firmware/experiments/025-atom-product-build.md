@@ -34,9 +34,17 @@ PC USB, isolated bench server, 2026-12-30 UTC. Scans injected over serial at one
 Baseline for H-15, old build `ae2f8780b02b`: all five recent power-on boots (b21, b22, b24, b25,
 b26) logged `scanner_i2c` at 0 s.
 
-Not yet run: five power cycles, and the 15 s hold.
+Owner's hands-on checks, same build. The owner reported all done with nothing wrong.
+
+| Check | Result |
+| --- | --- |
+| Power cycles | Four power-on boots recorded (b30 to b33), none with `scanner_i2c`. Five were asked for |
+| 15 s hold while running | Owner: no setup screen, no erase. Pairing intact afterwards. No log of the hold itself |
+| Real read of one product | One new receipt for a known product (1122 to 1123) at 05:08:00 |
+
+Also seen: a 10-byte non-product read just after a USB-reset boot, ignored, as in experiment 020.
 
 ## Verdict
 
-**Burst and offline replay confirmed**, matching experiments 021 and 022 with the single build.
-H-15 and the hold behaviour are still open: they need hands.
+**Confirmed.** The single build matches experiments 021 and 022. H-15 holds on four power cycles
+against five of five failures before (F-029). One real read is not a test of scanning throughput.

@@ -36,9 +36,9 @@ On the device now: build `8f7654243e3b` with a bench address.
 
 | # | Date | Build | Change | Why | Result | Status |
 |---|---|---|---|---|---|---|
-| AT-1 | 2026-12-30 | `8f765424` | The bench prototype's behaviour (manual trigger, fresh press, background uploads, delayed progress screen, NVS queue) is the only Atom build. Differs from R-8, which stays for the StickS3 | What was tested was not what would ship | 60 of 60 live at p95 520 ms; 60 saved, restarted and replayed (exp. 025) | Kept. Real reads not yet tried on this build |
-| AT-2 | 2026-12-30 | `8f765424` | Wi-Fi setup and reset only from a button held at power-on | A 10 s scanning hold was a factory reset | Host tests. Not yet tried by hand | Kept, unproven |
-| AT-3 | 2026-12-30 | `8f765424` | 3 s start-up grace for the reader (H-15) | `scanner_i2c` at every power-on | Not yet power-cycled | Kept, unproven |
+| AT-1 | 2026-12-30 | `8f765424` | The bench prototype's behaviour (manual trigger, fresh press, background uploads, delayed progress screen, NVS queue) is the only Atom build. Differs from R-8, which stays for the StickS3 | What was tested was not what would ship | 60 of 60 live at p95 520 ms; 60 saved, restarted and replayed (exp. 025) | Kept. One real read delivered |
+| AT-2 | 2026-12-30 | `8f765424` | Wi-Fi setup and reset only from a button held at power-on | A 10 s scanning hold was a factory reset | Owner: a 15 s hold did nothing but scan (exp. 025). The power-on gestures are host-tested only | Kept |
+| AT-3 | 2026-12-30 | `8f765424` | 3 s start-up grace for the reader | `scanner_i2c` at every power-on | No fault on four power cycles (F-029) | Kept, confirmed |
 
 ## Reader (U173): when it reads
 

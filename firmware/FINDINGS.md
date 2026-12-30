@@ -52,16 +52,9 @@ section for a part before changing it.
 
 | F-027 | The same U173 and replacement Grove cable run on an AtomS3 Lite, but restart this StickS3 as soon as its reader supply turns on, even on PC USB with Wi-Fi off. This points to the StickS3's supply. It does not show whether this unit or the design is at fault. **The StickS3 is parked** until a second StickS3 or a measurement of its power rails is available. | `experiments/019-verified-reader-loads.md`, `020-atom-direct-reader.md`, 2026-12-16 to 18 |
 | F-028 | On the A151 Atomic Battery Base, fully charged, the AtomS3 Lite with U173 and U120 ran about 31 minutes on one boot with no brownout while idle (reader not decoding, no scans). One run. | `experiments/023-atom-battery-base.md`, build `ae2f8780b02b`, 2026-12-30 |
+| F-029 | (was H-15) The Atom's `scanner_i2c` at power-on was a normal slow reader start reported as a fault. With 3 s of grace, four power-on boots logged none, against five of five before. | `experiments/025-atom-product-build.md`, build `8f7654243e3b`, 2026-12-30 |
 
 ## Open hypotheses
-
-### H-15: the Atom reports a normal reader start as a fault
-
-The reader powers up with the board and may not answer for a moment. Both power-on boots on
-2026-12-30 logged `scanner_i2c` at 0 s, and the USB-reset boot after them did not. The fix gives it
-the same 3 s grace a switched supply gets.
-
-Settled by: `experiments/025-atom-product-build.md`.
 
 ### H-14: the Atomic Battery Base can carry the Atom, reader and LCD for a grocery session
 
