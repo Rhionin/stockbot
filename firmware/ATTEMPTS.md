@@ -25,10 +25,20 @@ attempt. It is not a reference to return to.
 |---|---|---|
 | 2026-12-08 | An edit that added H-7 deleted H-5 and H-6 from FINDINGS.md | Restored the same day. Check the diff of the findings file after each edit |
 
-## On the stick now (2026-12-08)
+## On the stick now
 
-Build `74b4f7e71782-dirty`, uncommitted on `claude/sticks3-telemetry`. It holds every *kept* and
-*undecided* row below. The 2-second re-trigger (R-5) and the reader rest (P-6) are not in it.
+Not recorded. Later experiments (018, 019) flashed diagnostic images, and the StickS3 is parked
+(F-027). The rows below are the history up to 2026-12-09.
+
+## AtomS3 Lite
+
+On the device now: build `8f7654243e3b` with a bench address.
+
+| # | Date | Build | Change | Why | Result | Status |
+|---|---|---|---|---|---|---|
+| AT-1 | 2026-12-30 | `8f765424` | The bench prototype's behaviour (manual trigger, fresh press, background uploads, delayed progress screen, NVS queue) is the only Atom build. Differs from R-8, which stays for the StickS3 | What was tested was not what would ship | 60 of 60 live at p95 520 ms; 60 saved, restarted and replayed (exp. 025) | Kept. One real read delivered |
+| AT-2 | 2026-12-30 | `8f765424` | Wi-Fi setup and reset only from a button held at power-on | A 10 s scanning hold was a factory reset | Owner: a 15 s hold did nothing but scan (exp. 025). The power-on gestures are host-tested only | Kept |
+| AT-3 | 2026-12-30 | `8f765424` | 3 s start-up grace for the reader | `scanner_i2c` at every power-on | No fault on four power cycles (F-029) | Kept, confirmed |
 
 ## Reader (U173): when it reads
 

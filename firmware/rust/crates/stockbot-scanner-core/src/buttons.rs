@@ -77,6 +77,24 @@ impl ButtonPoller {
     }
 }
 
+/// Splits the one button of an AtomS3 into the trigger and mode levels the poller reads. A press
+/// scans. Only a press that began at power-on is the mode button, so holding to scan can never
+/// reach Wi-Fi setup or factory reset.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct OneButton {
+    /// `None` until the first sample; then whether the power-on press is still held.
+    power_on_hold: Option<bool>,
+}
+
+impl OneButton {
+    /// Returns `(trigger_pressed, mode_pressed)`.
+    pub fn split(&mut self, pressed: bool) -> (bool, bool) {
+        let mode = pressed && *self.power_on_hold.get_or_insert(pressed);
+        self.power_on_hold = Some(mode);
+        (pressed && !mode, mode)
+    }
+}
+
 /// Hands one decoded event to the controller.
 pub fn dispatch<RS: RingStorage>(
     controller: &mut ScannerController<'_, RS>,

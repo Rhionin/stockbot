@@ -9,6 +9,11 @@ pub const LINGER_MS: u64 = 1_000;
 /// After power-on the reader needs this long before a failure to answer counts as a fault.
 pub const WARMUP_MS: u64 = 3_000;
 
+/// The same grace for a reader whose supply cannot be switched: it powers up with the board.
+pub fn starting_with_board(now_ms: u64) -> bool {
+    now_ms < WARMUP_MS
+}
+
 /// Give the radio time to complete its initial association before starting the reader.
 /// A finite limit keeps scanning available when the saved network is unavailable.
 pub const INITIAL_JOIN_WAIT_MS: u64 = 15_000;

@@ -13,7 +13,9 @@ use stockbot_scanner_core::brownout_log;
 use esp_idf_svc::hal::delay::FreeRtos;
 use stockbot_scanner_core::i2c::I2cBus;
 use stockbot_scanner_core::diagnostics::{DiagnosticCode, FaultSignals};
-use stockbot_scanner_core::reader_supply::{reader_start_radio_busy, ReaderSupply};
+use stockbot_scanner_core::reader_supply::{
+    reader_start_radio_busy, starting_with_board, ReaderSupply,
+};
 use stockbot_scanner_core::u173;
 use stockbot_scanner_core::{classify_barcode, OperationalState, ScanLine, ScannerHal};
 
@@ -35,7 +37,7 @@ pub struct ScannerU173<B: I2cBus> {
     /// What the controller last asked for; applied again whenever the reader (re)starts.
     want_decoding: bool,
     requested: bool,
-    #[cfg(atom_direct)]
+    #[cfg(feature = "atoms3lite_u173_bench")]
     rearm_at: Option<u64>,
     check_mode_at: u64,
     probe_after_ms: u64,
@@ -56,7 +58,7 @@ impl<B: I2cBus> ScannerU173<B> {
             present: false,
             want_decoding: false,
             requested: false,
-            #[cfg(atom_direct)]
+            #[cfg(feature = "atoms3lite_u173_bench")]
             rearm_at: None,
             check_mode_at: 0,
             probe_after_ms: 0,
@@ -123,7 +125,10 @@ impl<B: I2cBus> ScannerU173<B> {
     fn warming_up(&self, now_ms: u64) -> bool {
         self.supply
             .as_ref()
-            .is_some_and(|(supply, _)| supply.warming_up(now_ms))
+            .map_or_else(
+                || starting_with_board(now_ms),
+                |(supply, _)| supply.warming_up(now_ms),
+            )
     }
 
     pub fn set_fault_signals(&mut self, faults: FaultSignals) { self.faults = faults; }
@@ -140,7 +145,7 @@ impl<B: I2cBus> ScannerU173<B> {
     }
 
     fn drive_reader(&mut self, on: bool) -> Result<(), u173::I2cError> {
-        #[cfg(atom_direct)]
+        #[cfg(feature = "atoms3lite_u173_bench")]
         {
             // Keep the bridge in manual mode. Switching modes on release can
             // produce a spurious 10-byte result even with nothing in view.
@@ -148,17 +153,17 @@ impl<B: I2cBus> ScannerU173<B> {
             log::info!("scanner: manual trigger {on}");
             Ok(())
         }
-        #[cfg(not(atom_direct))]
+        #[cfg(not(feature = "atoms3lite_u173_bench"))]
         u173::set_decoding(&mut self.bus, on)
     }
 
     /// Wakes the reader and puts it in manual trigger mode; marks it present on success. While the
     /// reader is still starting after power-on, a failure is expected and not a fault.
     fn try_begin(&mut self, now_ms: u64) {
-        #[cfg(atom_direct)]
+        #[cfg(feature = "atoms3lite_u173_bench")]
         { self.rearm_at = None; }
         FreeRtos::delay_ms(SETTLE_MS);
-        #[cfg(atom_direct)]
+        #[cfg(feature = "atoms3lite_u173_bench")]
         {
             // Give the bridge's first-access mode command time to finish before ours.
             let mut version = [0];
@@ -198,12 +203,12 @@ impl<B: I2cBus> ScannerHal for ScannerU173<B> {
     fn poll(&mut self, now_ms: u64, out: &mut Vec<ScanLine>) {
         if !crate::MATRIX { self.serial.poll(now_ms, out); }
         let decode = if crate::MATRIX { matches!(crate::MODE.get(), b'D' | b'E') } else { self.requested };
-        #[cfg(atom_direct)]
+        #[cfg(feature = "atoms3lite_u173_bench")]
         let rearm = decode && self.rearm_at.is_some_and(|at| now_ms >= at);
-        #[cfg(not(atom_direct))]
+        #[cfg(not(feature = "atoms3lite_u173_bench"))]
         let rearm = false;
         if self.want_decoding != decode || rearm {
-            #[cfg(atom_direct)]
+            #[cfg(feature = "atoms3lite_u173_bench")]
             { self.rearm_at = None; }
             self.want_decoding = decode;
             crumb::set(brownout_log::READER, decode);
@@ -261,7 +266,7 @@ impl<B: I2cBus> ScannerHal for ScannerU173<B> {
                 );
                 // Manual mode reads once. Give the user time to move the
                 // product away without blocking the button or upload worker.
-                #[cfg(atom_direct)]
+                #[cfg(feature = "atoms3lite_u173_bench")]
                 if decode {
                     self.rearm_at = Some(now_ms + 300);
                 }
