@@ -51,6 +51,7 @@ section for a part before changing it.
 | F-025 | The brownout detector is already at its lowest threshold, about 2.44 V (`CONFIG_ESP_BROWNOUT_DET_LVL=7`). A brownout means the 3.3 V rail fell by about 0.9 V, not a slight dip. | Build sdkconfig; ESP-IDF v5.3.6 `esp32s3/Kconfig.system`, 2026-12-08 |
 
 | F-027 | The same U173 and replacement Grove cable run on an AtomS3 Lite, but restart this StickS3 as soon as its reader supply turns on, even on PC USB with Wi-Fi off. This points to the StickS3's supply. It does not show whether this unit or the design is at fault. **The StickS3 is parked** until a second StickS3 or a measurement of its power rails is available. | `experiments/019-verified-reader-loads.md`, `020-atom-direct-reader.md`, 2026-12-16 to 18 |
+| F-028 | On the A151 Atomic Battery Base, fully charged, the AtomS3 Lite with U173 and U120 ran about 31 minutes on one boot with no brownout while idle (reader not decoding, no scans). One run. | `experiments/023-atom-battery-base.md`, build `ae2f8780b02b`, 2026-12-30 |
 
 ## Open hypotheses
 
@@ -67,7 +68,10 @@ Settled by: `experiments/025-atom-product-build.md`.
 Estimated 200 to 300 mA at 5 V against a 300 mA rating and 0.63 Wh usable, so 25 to 40 minutes
 (handoff estimate, unmeasured). The Atom has run 8.6 hours on PC USB without a reset.
 
-Settled by: `experiments/023-atom-battery-base.md`.
+The idle half held (F-028, about 31 minutes). Scanning load is still untested.
+
+Settled by: a loaded battery run, planned once the firmware can report battery voltage and inject
+scans on its own.
 
 ### H-13: powering the reader only while scanning lets the stick scan on battery
 

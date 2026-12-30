@@ -50,4 +50,30 @@ this Atom has run 8.6 hours on PC USB without a reset, so this run tests the sup
 
 ## Evidence
 
+Owner charged the base to full, unplugged USB and switched it ON, with nothing in front of the
+reader. UTC times, 2026-12-30. Heartbeats from the bench server, pings from the bench PC every 15 s.
+
+```text
+~03:54:00  cold start: boot b24-34-3f2e9700 (uptime 59 s at the first heartbeat)
+03:55:01   diagnostics b24: reset_power_on, scanner_i2c (both uptime 0)
+04:25:00   last server write: same boot, uptime 1860 s, queued 0, dropped 0
+04:25:03   last ping reply; none in the following 6 minutes
+```
+
 ## Verdict
+
+**Confirmed for an idle scanner: it ran about 31 minutes on one boot.** No restart and no brownout
+code. Within the predicted 20 to 45 minutes.
+
+Limits:
+
+- **Idle only.** This build reads in manual mode, so the reader was not decoding, and no scans were
+  sent. A session with scanning should draw more and be shorter.
+- One run. The cell's age and temperature were not varied.
+- A run that ends with power gone leaves no reset record, so an empty cell and the base cutting out
+  under load look the same. No restart was seen either way.
+- About 1.2 W on average, if 85% of the 0.74 Wh nominal is usable. That figure is assumed, not
+  measured.
+
+The 30-minute grocery session has no margin. `scanner_i2c` at 0 s appeared again on this power-on,
+which is the baseline for H-15.
