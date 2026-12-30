@@ -6,7 +6,7 @@ use common::controller_fakes::{
     MockClient, MockDisplay, MockFeedback, MockNvs, MockPortal, MockPower, MockScanner, MockWifi,
 };
 use common::memory_ring_storage::MemoryRingStorage;
-use stockbot_scanner_core::buttons::{dispatch, ButtonEvent, ButtonPoller, DEBOUNCE_MS};
+use stockbot_scanner_core::buttons::{dispatch, ButtonEvent, ButtonPoller, OneButton, DEBOUNCE_MS};
 use stockbot_scanner_core::{Direction, RingBuffer, ScannerController};
 
 fn sample(poller: &mut ButtonPoller, now_ms: u64, trigger: bool, mode: bool) -> Vec<ButtonEvent> {
@@ -138,6 +138,7 @@ fn debounce_survives_timestamp_wraparound() {
 struct Rig {
     scanner: MockScanner,
     feedback: MockFeedback,
+    factory_resets: u32,
 }
 
 impl Rig {
@@ -145,6 +146,7 @@ impl Rig {
         Self {
             scanner: MockScanner::default(),
             feedback: MockFeedback::default(),
+            factory_resets: 0,
         }
     }
 
@@ -173,6 +175,8 @@ impl Rig {
         );
         controller.begin(1000, 0, "");
         drive(&mut controller);
+        drop(controller);
+        self.factory_resets = nvs.factory_reset_calls;
     }
 }
 
@@ -246,4 +250,59 @@ fn dispatch_maps_each_event_to_the_controller_call() {
         dispatch(c, ButtonEvent::ModeUp, 8100);
         assert_eq!(c.ui_screen(), stockbot_scanner_core::UiScreen::SWifiSetup);
     });
+}
+
+/// Samples one physical button every 10 ms from `from_ms` to `to_ms`, like the AtomS3 loop.
+fn hold(
+    controller: &mut ScannerController<'_, MemoryRingStorage>,
+    poller: &mut ButtonPoller,
+    button: &mut OneButton,
+    (from_ms, to_ms): (u64, u64),
+    pressed: bool,
+) {
+    for now_ms in (from_ms..to_ms).step_by(10) {
+        let (trigger, mode) = button.split(pressed);
+        feed(controller, poller, now_ms, trigger, mode);
+    }
+}
+
+#[test]
+fn one_button_held_while_running_only_scans() {
+    let mut rig = Rig::new();
+    rig.run(|c| {
+        let (mut p, mut b) = (ButtonPoller::new(), OneButton::default());
+        hold(c, &mut p, &mut b, (2_000, 2_100), false);
+        hold(c, &mut p, &mut b, (2_100, 32_000), true);
+        assert!(c.trigger_continuous_mode());
+        hold(c, &mut p, &mut b, (32_000, 32_100), false);
+        assert!(!c.trigger_continuous_mode());
+        assert_ne!(c.ui_screen(), stockbot_scanner_core::UiScreen::SWifiSetup);
+    });
+    assert_eq!(rig.factory_resets, 0);
+}
+
+#[test]
+fn one_button_held_from_power_on_opens_wifi_setup_then_scans() {
+    let mut rig = Rig::new();
+    rig.run(|c| {
+        let (mut p, mut b) = (ButtonPoller::new(), OneButton::default());
+        hold(c, &mut p, &mut b, (2_000, 8_000), true);
+        assert!(!c.trigger_continuous_mode());
+        hold(c, &mut p, &mut b, (8_000, 8_100), false);
+        assert_eq!(c.ui_screen(), stockbot_scanner_core::UiScreen::SWifiSetup);
+        hold(c, &mut p, &mut b, (9_000, 9_100), true);
+        assert!(c.trigger_continuous_mode());
+    });
+    assert_eq!(rig.factory_resets, 0);
+}
+
+#[test]
+fn one_button_held_ten_seconds_from_power_on_resets() {
+    let mut rig = Rig::new();
+    rig.run(|c| {
+        let (mut p, mut b) = (ButtonPoller::new(), OneButton::default());
+        hold(c, &mut p, &mut b, (2_000, 13_000), true);
+        hold(c, &mut p, &mut b, (13_000, 13_100), false);
+    });
+    assert_eq!(rig.factory_resets, 1);
 }

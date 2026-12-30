@@ -572,16 +572,19 @@ fn esp_crate_atoms3_bench_drivers_are_gated_and_share_the_grove_bus() {
     let main_rs = fs::read_to_string(esp_root.join("src/main.rs")).expect("main.rs");
     let atoms3 = "#[cfg(feature = \"atoms3lite_u173_bench\")]";
     let cargo = fs::read_to_string(esp_root.join("Cargo.toml")).expect("ESP manifest");
-    assert!(cargo.contains(r#"atoms3lite_u173_lcd = ["atoms3lite_u173_bench"]"#));
-    let lcd_gate = r#"#[cfg(all(feature = "atoms3lite_u173_bench", any(not(atom_direct), feature = "atoms3lite_u173_lcd")))]"#;
-    assert!(main_rs.contains(&format!("{lcd_gate}\nmod display_u120;")));
+    // One AtomS3 build: nothing but the bench endpoint may differ from what is shipped.
+    assert!(!cargo.contains("atoms3lite_u173_lcd"));
     assert!(main_rs.contains(&format!(
-        "{lcd_gate}\n    let mut display = display_u120::U120Display::new(grove_bus);"
+        "{atoms3}\n    let mut display = display_u120::U120Display::new(grove_bus);"
     )));
-    assert!(main_rs.contains(
-        "#[cfg(all(atom_direct, not(feature = \"atoms3lite_u173_lcd\")))]\n    let mut display = bench::LogDisplay::default();"
-    ));
-    for module in ["button_atoms3", "feedback_atoms3"] {
+    for file in ["main.rs", "scanner_u173.rs", "display_u120.rs", "bench.rs"] {
+        let source = fs::read_to_string(esp_root.join("src").join(file)).expect("source");
+        assert!(
+            !source.contains("atom_direct"),
+            "{file} must behave the same with or without a bench endpoint"
+        );
+    }
+    for module in ["button_atoms3", "display_u120", "feedback_atoms3"] {
         assert!(
             main_rs.contains(&format!("{atoms3}\nmod {module};")),
             "main.rs must declare mod {module} behind atoms3lite_u173_bench"
@@ -596,7 +599,7 @@ fn esp_crate_atoms3_bench_drivers_are_gated_and_share_the_grove_bus() {
         "let mut display = display_u120::U120Display::new(grove_bus);",
         "feedback_atoms3::LedFeedback::new(peripherals.rmt.channel0, peripherals.pins.gpio35);",
         "let atoms3_button = button_atoms3::AtomS3Button::new(peripherals.pins.gpio41)?;",
-        "let pressed = atoms3_button.is_pressed();\n                (pressed, pressed && !cfg!(atom_direct))",
+        "let (trigger_pressed, mode_pressed) = one_button.split(atoms3_button.is_pressed());",
     ] {
         assert!(main_rs.contains(needle), "main.rs must contain {needle}");
     }

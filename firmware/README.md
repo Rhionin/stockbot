@@ -28,7 +28,8 @@ The captive portal advertises a Wi-Fi network named `Scanner-Setup-XXXX`, where 
 ### Day-1 bench — `atoms3lite_u173_bench`
 
 - `AtomS3 Lite` (`C124`) + `A162` Grove hub + `U120` LCD (`I2C @ 0x3E`) + `U173` (`0x21`) on `GPIO2`/`GPIO1`. Both units share the one Grove I2C bus at 100 kHz and run from USB 5 V.
-- Front button `GPIO41`: trigger and mode in one. Short press toggles `Stock out` ↔ `Stock in`; hold 5 s for Wi-Fi setup, 10 s to erase.
+- Front button `GPIO41`: hold to scan. The reader reads only while it is held, and the same product again needs a new press. To reach Wi-Fi setup or erase, hold the button **while connecting power**: release after 5 s for setup, or after 10 s to erase. A hold that starts while the scanner is running never does either. Change stock direction with the `STOCK-IN` / `STOCK-OUT` barcodes.
+- Unsent scans are kept in NVS, up to 60.
 - RGB LED `GPIO35`: flashes green (stock in) or orange (stock out) for about 30 ms per scan. There is no speaker.
 
 ### Setup B — `atoms3lite_symcode_hid`
@@ -203,8 +204,8 @@ cargo build --release --features atoms3lite_u173_bench
 
 1. Boot log. It shows `display: U120 ready (firmware N)` and `scanner: U173 ready (firmware N)`. A `display:` error line means the U120 did not answer at `0x3E`; the scanner keeps working without a screen and tries the U120 again every 5 s, on the next screen change.
 2. Screen states (#747). The scanner screens appear on the U120 in landscape: a coloured title strip, white text in the middle and a coloured line at the bottom, the same layout as the StickS3. Step through them and check each one: the setup screen before Wi-Fi, the connected banner, the idle screen in stock in and in stock out, a scan result, an unknown barcode, and the offline-queued screen (stop the server for that one). If the picture is upside down, change `ROTATION_LANDSCAPE` from 1 to 3 in `stockbot-scanner-core/src/u120.rs`. If the colours are wrong (for example red shows as green or blue), the pixel byte order is the other way round: change `byteswap_cmd(false)` to `byteswap_cmd(true)` in `U120::begin` in the same file. A full screen takes about a second over the shared 100 kHz bus; later changes redraw only the rows that changed.
-3. Real scans through the U173. Once paired, the AtomS3 is on USB power, so the reader decodes hands free: hold a product barcode under it. The scan reaches the hub (Scan Queue or stock change), the screen shows the result, and the RGB LED flashes green in stock in or orange in stock out. If the LED shows the wrong colour (for example red instead of green), the LED takes a different colour order than GRB; see `grb` in `stockbot-scanner-esp/src/feedback_atoms3.rs`.
-4. Button (GPIO41, both trigger and mode). Press and release quickly (under 5 s): it toggles stock in and out, and the screen changes to the new direction. If the screen was dimmed, the first press only wakes it. Hold 5 s up to 10 s: the screen shows the Wi-Fi setup hold, and releasing starts Wi-Fi setup. Hold 10 s or more: the screen shows the erase warning, and releasing erases the pairing (factory reset), so do this one last. Before pairing, holding the button also turns the reader on, so you can scan a pairing barcode with it.
+3. Real scans through the U173. Hold the button and aim at a product barcode. The scan reaches the hub (Scan Queue or stock change) and the screen shows the result. The RGB LED stays off: successful scans need no signal, and the error signal is not built yet.
+4. Button (GPIO41). Holding it while the scanner runs only scans, however long. Unplug, hold the button, and plug in again: release between 5 and 10 s to start Wi-Fi setup. Release after 10 s or more to erase the pairing (factory reset), so do this one last.
 5. Unplug the U120 while the scanner runs, scan something, then plug it back in. Scans keep working, the log shows a `display:` warning, and the screen comes back at the next screen change.
 
 ## First bench flash (AtomS3 Lite, `atoms3lite_symcode_hid`)

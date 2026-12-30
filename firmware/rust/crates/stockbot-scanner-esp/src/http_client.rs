@@ -47,7 +47,7 @@ impl EspDeviceClient {
         #[cfg(bench_ca)]
         trust_bench_ca();
         let mut client = Self::default();
-        if crate::MATRIX || cfg!(atom_direct) {
+        if crate::MATRIX || cfg!(feature = "atoms3lite_u173_bench") {
             let (tx, rx) = std::sync::mpsc::sync_channel::<Request>(1);
             // Construct the ESP connection on its owner thread. No HAL handles cross threads.
             std::thread::Builder::new().name("scan-http".into()).stack_size(16384)

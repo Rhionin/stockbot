@@ -50,7 +50,24 @@ section for a part before changing it.
 | F-024 | Our power-chip start-up matches M5Stack's own library (M5Unified): the same I2C sleep and watchdog writes, and it also turns the Grove 5 V on by default. There is no vendor power setting we skip. | M5Unified `Power_Class.inl`, `M5PM1_Class.inl`, `M5Unified.inl`, read 2026-12-08 |
 | F-025 | The brownout detector is already at its lowest threshold, about 2.44 V (`CONFIG_ESP_BROWNOUT_DET_LVL=7`). A brownout means the 3.3 V rail fell by about 0.9 V, not a slight dip. | Build sdkconfig; ESP-IDF v5.3.6 `esp32s3/Kconfig.system`, 2026-12-08 |
 
+| F-027 | The same U173 and replacement Grove cable run on an AtomS3 Lite, but restart this StickS3 as soon as its reader supply turns on, even on PC USB with Wi-Fi off. This points to the StickS3's supply. It does not show whether this unit or the design is at fault. **The StickS3 is parked** until a second StickS3 or a measurement of its power rails is available. | `experiments/019-verified-reader-loads.md`, `020-atom-direct-reader.md`, 2026-12-16 to 18 |
+
 ## Open hypotheses
+
+### H-15: the Atom reports a normal reader start as a fault
+
+The reader powers up with the board and may not answer for a moment. Both power-on boots on
+2026-12-30 logged `scanner_i2c` at 0 s, and the USB-reset boot after them did not. The fix gives it
+the same 3 s grace a switched supply gets.
+
+Settled by: `experiments/025-atom-product-build.md`.
+
+### H-14: the Atomic Battery Base can carry the Atom, reader and LCD for a grocery session
+
+Estimated 200 to 300 mA at 5 V against a 300 mA rating and 0.63 Wh usable, so 25 to 40 minutes
+(handoff estimate, unmeasured). The Atom has run 8.6 hours on PC USB without a reset.
+
+Settled by: `experiments/023-atom-battery-base.md`.
 
 ### H-13: powering the reader only while scanning lets the stick scan on battery
 

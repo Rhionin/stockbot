@@ -21,7 +21,6 @@ bench-serial = []
 sticks3_u173 = ["bench-serial"]
 sticks3_u173_uart = ["bench-serial"]
 atoms3lite_u173_bench = ["bench-serial"]
-atoms3lite_u173_lcd = ["atoms3lite_u173_bench"]
 atoms3lite_symcode_hid = ["bench-serial", "dep:stockbot-usb-host"]
 
 [profile.release]

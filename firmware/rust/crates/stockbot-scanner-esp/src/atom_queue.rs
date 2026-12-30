@@ -6,7 +6,9 @@ pub struct AtomSlots(Option<EspDefaultNvs>);
 
 impl AtomSlots {
     pub fn open(partition: EspDefaultNvsPartition) -> Self {
-        Self(EspDefaultNvs::new(partition, "atom_queue", true).ok())
+        // Bench scans keep their own queue, so a later real build never uploads them.
+        let namespace = if cfg!(atom_direct) { "atom_queue" } else { "live_queue" };
+        Self(EspDefaultNvs::new(partition, namespace, true).ok())
     }
 
     fn nvs(&mut self) -> Result<&mut EspDefaultNvs, RingIoError> {

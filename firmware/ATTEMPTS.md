@@ -25,10 +25,10 @@ attempt. It is not a reference to return to.
 |---|---|---|
 | 2026-12-08 | An edit that added H-7 deleted H-5 and H-6 from FINDINGS.md | Restored the same day. Check the diff of the findings file after each edit |
 
-## On the stick now (2026-12-08)
+## On the stick now
 
-Build `74b4f7e71782-dirty`, uncommitted on `claude/sticks3-telemetry`. It holds every *kept* and
-*undecided* row below. The 2-second re-trigger (R-5) and the reader rest (P-6) are not in it.
+Not recorded. Later experiments (018, 019) flashed diagnostic images, and the StickS3 is parked
+(F-027). The rows below are the history up to 2026-12-09.
 
 ## Reader (U173): when it reads
 
