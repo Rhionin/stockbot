@@ -244,12 +244,17 @@ export const ShoppingListPage = () => {
   const loadShoppingList = useCallback(async () => {
     if (!hasLoaded.current) setLoading(true);
     setError('');
+    // refresh bumps the generation before its first await, so this is the generation of this load.
+    const pending = refresh();
+    const generation = refreshGeneration.current;
     try {
-      if (await refresh()) {
+      if (await pending) {
         hasLoaded.current = true;
         setLoading(false);
       }
     } catch (requestError) {
+      // A newer refresh owns the page state; an older failure must not cover its result.
+      if (generation !== refreshGeneration.current) return;
       setError(requestErrorMessage(requestError, 'Unable to load the shopping list.'));
       setLoading(false);
     }
