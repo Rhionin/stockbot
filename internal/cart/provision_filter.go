@@ -8,6 +8,10 @@ type provisionFilterKey struct{}
 type ProvisionFilter struct {
 	CanSendToCart func(itemID, productID string, runStoreID *string) bool
 	ScopedItemIDs map[string]struct{} // nil exports every sendable line
+	// BeforeSend runs once Provision holds the household's in-flight slot and
+	// before it reads anything, so a send refused as already in progress never
+	// runs it. An error ends the send.
+	BeforeSend func(ctx context.Context) error
 }
 
 // WithProvisionFilter attaches line filtering to ctx for Engine.Provision.

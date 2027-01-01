@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -103,6 +104,17 @@ func (env *provisionEnv) connect(t *testing.T, providerID ProviderID) {
 	}))
 }
 
+// addHousehold inserts a second household and returns its scope.
+func (env *provisionEnv) addHousehold(t *testing.T, id string) tenant.Scope {
+	t.Helper()
+	_, err := env.db.Exec(`INSERT INTO households (id, name, restock_mode, created_at, channel_key, is_primary)
+		VALUES (?, 'Other', '', '2026-01-01T00:00:00Z', ?, 0)`, id, strings.ReplaceAll(id, "-", ""))
+	require.NoError(t, err)
+	scope, err := tenant.New(id)
+	require.NoError(t, err)
+	return scope
+}
+
 // fakeProvider is a capability-declaring test provider. It embeds pointers to
 // the behavior mixins its capabilities require and no others, so its method set
 // satisfies exactly the corresponding narrow cart interfaces (the same shape
@@ -130,7 +142,7 @@ type fakeScript struct {
 	perLine       map[ProductIdentity]bool
 	identityByBar map[string]ProductIdentity
 	refreshErr    error
-	addBlock      chan struct{} // when non-nil, Add blocks until it is closed
+	addBlock      chan struct{} // when non-nil, the first Add blocks until it is closed
 	addStarted    chan struct{} // closed by Add once it is running
 	addCalls      int
 }
@@ -139,6 +151,7 @@ type serverPushBehavior struct{ script *fakeScript }
 
 func (b *serverPushBehavior) Add(ctx context.Context, cred Credential, req ProvisionRequest) (ProvisionResult, error) {
 	b.script.addCalls++
+	first := b.script.addCalls == 1
 	if b.script.addStarted != nil {
 		select {
 		case <-b.script.addStarted:
@@ -146,7 +159,7 @@ func (b *serverPushBehavior) Add(ctx context.Context, cred Credential, req Provi
 			close(b.script.addStarted)
 		}
 	}
-	if b.script.addBlock != nil {
+	if b.script.addBlock != nil && first {
 		<-b.script.addBlock
 	}
 
