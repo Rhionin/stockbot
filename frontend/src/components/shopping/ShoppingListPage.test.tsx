@@ -945,8 +945,7 @@ describe('ShoppingListPage', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
     renderPage();
-    await screen.findByRole('region', { name: 'Shopping plan entries' });
-    expect(screen.getByRole('button', { name: 'Actions for Cracker A' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Actions for Cracker A' })).toBeInTheDocument();
     const amount = screen.getByRole('textbox', { name: 'Amount for Cracker A' });
     fireEvent.change(amount, { target: { value: '0' } });
     fireEvent.blur(amount);
