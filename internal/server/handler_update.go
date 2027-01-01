@@ -106,6 +106,9 @@ func applySizeText(prod *product.Product, body api.ProductWriteBody) error {
 	if !ok {
 		return BadRequest("Enter a size and a unit together.")
 	}
+	if parsed.HasPack && !product.ValidPackCount(parsed.PackCount) {
+		return BadRequest(product.PackCountMessage)
+	}
 	prod.ApplyParsedSize(parsed)
 	return nil
 }
