@@ -688,6 +688,58 @@ describe('alert dedup', () => {
     expect(retried.uptime.lastAlertAt).toBe(new Date(hour + 5 * 60 * 1000).toISOString());
     expect(retried.backup).toEqual(saved.backup);
   });
+
+  it('pings and checks backups when every state write fails', async () => {
+    const store = new MemoryStore();
+    seedSnapshot(store, 'nightly/fresh.pantry.db.gz.age', NOW - HOUR, 80);
+    let writes = 0;
+    const failingWrites: ObjectStore = {
+      list: (prefix) => store.list(prefix),
+      getText: (key) => store.getText(key),
+      async putText() {
+        writes += 1;
+        const err = new Error('r2 put failed: secret-bucket-token');
+        err.name = 'R2Error';
+        throw err;
+      },
+    };
+    const pings: string[] = [];
+    const pingImpl = (async (input: RequestInfo | URL) => {
+      pings.push(String(input));
+      return new Response('', { status: 200 });
+    }) as typeof fetch;
+    const errors: string[] = [];
+    const original = console.error;
+    console.error = (...args: unknown[]) => {
+      errors.push(args.map((arg) => String(arg)).join(' '));
+    };
+    let report: Awaited<ReturnType<typeof runWatch>> | undefined;
+    try {
+      report = await runWatch(bindings(failingWrites, new Inbox(), {
+        HC_UPTIME_URL: 'https://hc-ping.example/uptime',
+        HC_BACKUP_URL: 'https://hc-ping.example/backup',
+      }), {
+        nowMs: NOW,
+        runBackup: true,
+        fetchImpl: jsonFetch(200, '{}'),
+        pingImpl,
+      });
+    } finally {
+      console.error = original;
+    }
+    expect(writes).toBe(2);
+    expect(report?.uptime).toMatchObject({ ok: true });
+    expect(report?.backup).toMatchObject({ ok: true });
+    expect(store.lists).toContain('nightly/');
+    expect(pings).toEqual([
+      'https://hc-ping.example/uptime',
+      'https://hc-ping.example/backup',
+    ]);
+    const log = errors.join('\n');
+    expect(log).toContain('could not write watch state');
+    expect(log).toContain('R2Error');
+    expect(log).not.toContain('secret-bucket-token');
+  });
 });
 
 describe('email adapter', () => {
