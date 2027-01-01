@@ -59,3 +59,32 @@ test('a double tap on Add store shows the pending state and sends one request', 
   await expect(add).not.toHaveAttribute('data-loading')
   expect(posts).toEqual(['Costco'])
 })
+
+for (const [width, height] of [[390, 844], [320, 700]] as const) {
+  test(`a failed Add shows its error on screen beside the button at ${width}px`, async ({ page }) => {
+    await openHousehold(page, width, height)
+    await routeStores(page, ['Aldi', 'Bashas', 'Costco'])
+    await page.route('**/api/stores', async (route) => {
+      if (route.request().method() !== 'POST') {
+        await route.fallback()
+        return
+      }
+      await route.fulfill({
+        status: 400,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'That store name is already taken.', code: 'invalid_input' }),
+      })
+    })
+    await page.goto('/household')
+
+    const stores = page.getByRole('region', { name: 'Stores' })
+    await expect(stores.getByRole('group', { name: 'Costco' })).toBeVisible()
+    await stores.getByRole('textbox', { name: 'Add a store' }).fill('Aldi')
+    await stores.getByRole('button', { name: 'Add store' }).click()
+
+    const alert = stores.getByRole('alert')
+    await expect(alert).toHaveText('That store name is already taken.')
+    await expect(alert).toBeInViewport({ ratio: 1 })
+    await expect(stores.getByRole('textbox', { name: 'Add a store' })).toHaveValue('Aldi')
+  })
+}
