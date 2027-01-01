@@ -63,3 +63,57 @@
   border-color: transparent;
   font-weight: 600;
 }
+
+/* Phones: the amount is a small chip; tapping it opens the stepper in a bottom sheet. */
+.amount-chip {
+  appearance: none;
+  flex: none;
+  box-sizing: border-box;
+  min-width: 44px;
+  height: 44px;
+  padding: 0 var(--stock-spacing-sm);
+  border: 1px solid var(--stock-color-gray-4);
+  border-radius: 999px;
+  background: var(--stock-color-body);
+  color: var(--stock-color-text);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.amount-chip:focus-visible {
+  outline: 2px solid var(--stock-focus-ring);
+  outline-offset: 1px;
+}
+
+.amount-chip--readonly {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-color: transparent;
+  cursor: default;
+}
+
+/* The skip confirm and its nudge sit under the chip; give them room to read while they show. */
+[data-ui~='zero-for-trip-change-amount-block']:has(> .amount-chip) > :not(.amount-chip) {
+  width: 10rem;
+  text-align: end;
+}
+
+.amount-sheet__stepper {
+  display: flex;
+  justify-content: center;
+}
+
+/* In the phone sheet the stepper has the room for full 44px+ touch targets. */
+.amount-sheet__stepper .amount-stepper {
+  width: 184px;
+  height: 52px;
+}
+
+.amount-sheet__stepper .amount-stepper__button,
+.amount-sheet__stepper .amount-stepper__value {
+  flex-basis: 60px;
+  width: 60px;
+}
