@@ -529,11 +529,16 @@ a.group-row {
 /* Phones keep Send in reach while the list scrolls. The bar renders above the
    list, so it pins under the header: a bottom pin never engages on a box that
    starts above the rows. While the on-screen keyboard is open it drops back
-   into the page, as the tab bar hides. */
+   into the page, as the tab bar hides.
+   The scroll container (.app-shell-main) already pads its top by the header
+   height plus the shell padding, and browsers measure a sticky offset from
+   inside that padding. So the offset only takes back the shell padding: with
+   top set to the header height the bar pinned a second header height lower,
+   mid-list, with rows showing above it. */
 @media (max-width: 47.99em) {
   .shopping-send-bar {
     position: sticky;
-    top: var(--app-shell-header-height);
+    top: calc(-1 * var(--app-shell-padding));
     z-index: 2;
     padding: 0.75rem;
     background: var(--stock-color-body);
