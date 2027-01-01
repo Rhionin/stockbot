@@ -400,8 +400,8 @@ func suggestionMembersFor(ctx context.Context, scope tenant.Scope, q querier, id
 		return out, nil
 	}
 	holders := make([]string, len(ids))
-	args := make([]any, 0, len(ids)+2)
-	args = append(args, scope.HouseholdID())
+	args := make([]any, 0, len(ids)+3)
+	args = append(args, scope.HouseholdID(), scope.HouseholdID())
 	for i, id := range ids {
 		holders[i] = "?"
 		args = append(args, id)
@@ -409,7 +409,7 @@ func suggestionMembersFor(ctx context.Context, scope tenant.Scope, q querier, id
 	args = append(args, scope.HouseholdID())
 	rows, err := q.QueryContext(ctx, `
 		SELECT m.suggestion_id, m.product_id, COALESCE(`+product.DisplayNameSQL("p")+`, ''), m.included, m.caution,
-		       COALESCE(p.image_url, ''), COALESCE(p.category, ''), COALESCE(p.unit_of_measure, ''),
+		       COALESCE(p.image_url, ''), `+product.CategorySQL("p")+`, COALESCE(p.unit_of_measure, ''),
 		       p.net_base_value, COALESCE(p.net_dimension, ''), p.pack_count
 		FROM group_suggestion_members m
 		LEFT JOIN products p ON p.id = m.product_id

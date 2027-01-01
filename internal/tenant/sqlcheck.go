@@ -35,6 +35,7 @@ var HouseholdTables = []string{
 	"group_suggestions",
 	"history_repair",
 	"household_password",
+	"household_product_categories",
 	"household_product_overrides",
 	"household_settings",
 	"invites",

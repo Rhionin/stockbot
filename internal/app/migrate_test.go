@@ -76,6 +76,7 @@ func TestMigrationApplies(t *testing.T) {
 		"group_suggestions",
 		"history_repair",
 		"household_password",
+		"household_product_categories",
 		"household_product_overrides",
 		"household_settings",
 		"households",
@@ -170,13 +171,13 @@ func TestMigrationIsIdempotent(t *testing.T) {
 	// One schema_migrations row per applied .sql file; the second RunMigrations
 	// must not re-apply any file, so the count equals the number of migration
 	// files (001 through 005, both 006 files, both 007 files, 008 through 020,
-	// both 021 files, 022, 022a through 022f, 023, 024, 025, 026, 027, 028, 030, 031, 032, 033, 034, and 035).
+	// both 021 files, 022, 022a through 022f, 023 through 028, and 030 through 042).
 	var count int
 	if err := conn.QueryRow(`SELECT COUNT(*) FROM schema_migrations`).Scan(&count); err != nil {
 		t.Fatalf("count schema_migrations: %v", err)
 	}
-	if count != 49 {
-		t.Errorf("schema_migrations should have 49 rows after two runs, got %d", count)
+	if count != 50 {
+		t.Errorf("schema_migrations should have 50 rows after two runs, got %d", count)
 	}
 }
 

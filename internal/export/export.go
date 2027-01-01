@@ -426,7 +426,8 @@ func loadProducts(ctx context.Context, db *sql.DB, householdID string) (map[stri
 		SELECT p.id,
 			COALESCE(NULLIF((SELECT o.display_name FROM household_product_overrides o
 				WHERE o.product_id = p.id AND o.household_id = ?), ''), p.name),
-			COALESCE(p.category, ''),
+			COALESCE((SELECT hc.category FROM household_product_categories hc
+				WHERE hc.product_id = p.id AND hc.household_id = ?), p.category, ''),
 			COALESCE(p.unit_of_measure, '')
 		FROM products p
 		WHERE p.id IN (SELECT product_id FROM items WHERE household_id = ?)
@@ -436,7 +437,7 @@ func loadProducts(ctx context.Context, db *sql.DB, householdID string) (map[stri
 		   OR p.id IN (SELECT b.product_id FROM barcodes b WHERE b.household_id = ? AND b.source = 'user_override')
 		   OR p.id IN (SELECT o2.product_id FROM household_product_overrides o2 WHERE o2.household_id = ?)
 		ORDER BY p.id`,
-		householdID, householdID, householdID, householdID, householdID, householdID, householdID)
+		householdID, householdID, householdID, householdID, householdID, householdID, householdID, householdID)
 	if err != nil {
 		return nil, err
 	}

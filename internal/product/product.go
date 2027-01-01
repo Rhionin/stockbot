@@ -215,6 +215,10 @@ func (r *Catalog) ListProducts(ctx context.Context, scope tenant.Scope) ([]Produ
 	if err != nil {
 		return nil, err
 	}
+	categories, err := r.overrideCategories(ctx, scope)
+	if err != nil {
+		return nil, err
+	}
 	primary := -1
 	visible := make([]Product, 0, len(products))
 	for i := range products {
@@ -231,6 +235,9 @@ func (r *Catalog) ListProducts(ctx context.Context, scope tenant.Scope) ([]Produ
 		if name, overridden := names[products[i].ID]; overridden {
 			products[i].Name = name
 			products[i].NameOverridden = true
+		}
+		if category, own := categories[products[i].ID]; own {
+			products[i].Category = category
 		}
 		visible = append(visible, products[i])
 	}
@@ -278,17 +285,18 @@ func (r *Catalog) attachListBarcodes(ctx context.Context, scope tenant.Scope, pr
 	return nil
 }
 
-// UpdateDetails writes category, unit, image, and size for one product.
-// It does not write the name. A household's name is an override.
+// UpdateDetails writes unit, image, and size for one product: facts every
+// household shares. It does not write the name or the category; a household's
+// name and category are its own (SaveDisplayName, SaveCategory).
 func (r *Catalog) UpdateDetails(ctx context.Context, product Product) error {
 	if err := product.validateNetSize(); err != nil {
 		return err
 	}
 	res, err := r.db.ExecContext(ctx,
-		`UPDATE products SET category = ?, unit_of_measure = ?, image_url = ?,
+		`UPDATE products SET unit_of_measure = ?, image_url = ?,
 		        net_base_value = ?, net_dimension = ?, net_size_origin = ?, pack_count = ?
 		 WHERE id = ?`,
-		nullableString(product.Category), nullableString(product.UnitOfMeasure),
+		nullableString(product.UnitOfMeasure),
 		nullableString(product.ImageURL),
 		nullableFloat(product.NetBaseValue), nullableString(product.NetDimension), nullableString(product.NetSizeOrigin), nullableIntPtr(product.PackCount),
 		product.ID,
