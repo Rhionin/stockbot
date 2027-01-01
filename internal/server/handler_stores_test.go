@@ -598,3 +598,45 @@ func TestStoreLinkRefusedForMember(t *testing.T) {
 		t.Fatalf("owner link status %d body %s", rec.Code, rec.Body.String())
 	}
 }
+
+func TestStoreLocationChangeRefusedForMember(t *testing.T) {
+	e := setupKrogerConnectGateEnv(t)
+	id := seedFixtureStore(t, e.db, e.house, "Smiths")
+	when := time.Now().UTC().Format(time.RFC3339Nano)
+	if _, err := e.db.Exec(`UPDATE stores SET linked_provider = 'kroger', location_id = '70100123', location_chain = 'Kroger' WHERE id = ?`, id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.db.Exec(`INSERT INTO store_availability (household_id, store_id, product_id, location_id, status, checked_at, status_expires_at)
+		VALUES (?, ?, 'prod-1', '70100123', 'carried', ?, ?)`, e.house, id, when, when); err != nil {
+		t.Fatal(err)
+	}
+	body := map[string]any{"locationId": "01400441", "locationChain": "Smiths"}
+
+	rec := e.member.authed(http.MethodPatch, "/api/stores/"+id, body)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("member location status %d body %s", rec.Code, rec.Body.String())
+	}
+	var locID, locChain string
+	if err := e.db.QueryRow(`SELECT location_id, location_chain FROM stores WHERE id = ?`, id).Scan(&locID, &locChain); err != nil {
+		t.Fatal(err)
+	}
+	if locID != "70100123" || locChain != "Kroger" {
+		t.Fatalf("location changed after refusal: %s %s", locID, locChain)
+	}
+	var cached int
+	if err := e.db.QueryRow(`SELECT COUNT(*) FROM store_availability WHERE store_id = ?`, id).Scan(&cached); err != nil || cached != 1 {
+		t.Fatalf("availability rows after refusal = %d (%v), want 1", cached, err)
+	}
+
+	rec = e.owner.authed(http.MethodPatch, "/api/stores/"+id, body)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("owner location status %d body %s", rec.Code, rec.Body.String())
+	}
+	var got struct {
+		LocationID    string `json:"locationId"`
+		LocationChain string `json:"locationChain"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil || got.LocationID != "01400441" || got.LocationChain != "Smiths" {
+		t.Fatalf("owner location response %s (%v)", rec.Body.String(), err)
+	}
+}
