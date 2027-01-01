@@ -545,8 +545,14 @@ export function parseWatchState(text: string): WatchState {
   }
 }
 
+// A failed write only costs alert deduplication for one run; the pings and the
+// backup check after it must still happen.
 async function writeWatchState(store: ObjectStore, state: WatchState): Promise<void> {
-  await store.putText(STATE_KEY, JSON.stringify(state));
+  try {
+    await store.putText(STATE_KEY, JSON.stringify(state));
+  } catch (err) {
+    console.error(JSON.stringify({ message: 'could not write watch state', error: errorName(err) }));
+  }
 }
 
 function normalizeCheck(value: unknown): CheckState {

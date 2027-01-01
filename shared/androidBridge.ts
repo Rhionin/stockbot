@@ -62,6 +62,26 @@ export function parseReply(detail: unknown): PushReply | null {
   return null;
 }
 
+/**
+ * replyAnswers is true when reply can be the app's answer to request. The
+ * reply carries no request id, so this is how the page keeps one request from
+ * taking another's reply. push.token-changed is never an answer: the app sends
+ * it on its own when Firebase rotates the token. Any request can fail with
+ * push.error (the app says so when push is unavailable).
+ */
+export function replyAnswers(request: PushRequest, reply: PushReply): boolean {
+  switch (reply.type) {
+    case 'push.token-changed':
+      return false;
+    case 'push.error':
+      return true;
+    case 'push.permission':
+      return request === 'push.status';
+    case 'push.token':
+      return request !== 'push.status';
+  }
+}
+
 /** trustedPage is true only for the Stockbot site, judged by origin and not by prefix. */
 export function trustedPage(pageUrl: string, appUrl: string): boolean {
   try {

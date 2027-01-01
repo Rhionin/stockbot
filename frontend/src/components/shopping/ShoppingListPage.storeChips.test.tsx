@@ -36,12 +36,15 @@ const line = (id: string, itemId: string, storeIds?: string[]): ShoppingListEntr
   ...(storeIds ? { storeIds } : {}),
 });
 
-const setup = () => {
-  let rows: ShoppingListEntry[] = [
-    line('a', 'peas', ['smiths']),
-    line('b', 'rice', ['smiths', 'costco']),
-    line('c', 'tea'),
-  ];
+const defaultRows = (): ShoppingListEntry[] => [
+  line('a', 'peas', ['smiths']),
+  line('b', 'rice', ['smiths', 'costco']),
+  line('c', 'tea'),
+];
+
+const setup = (initialRows: ShoppingListEntry[] = defaultRows()) => {
+  let rows = initialRows;
+  const groupTags: Record<string, string[]> = { 'grp-tea': ['smiths'] };
   const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     const method = init?.method ?? 'GET';
@@ -51,6 +54,16 @@ const setup = () => {
         stores: [store('smiths', "Smith's", 0), store('costco', 'Costco', 1)],
         defaultStoreId: null, lookupsEnabled: false, canConnect: false,
       }));
+    }
+    const groupTagged = /^\/api\/groups\/([\w-]+)\/stores$/.exec(url);
+    if (groupTagged) {
+      const groupId = groupTagged[1] ?? '';
+      if (method === 'PUT') {
+        const ids = (JSON.parse(String(init?.body)) as { storeIds: string[] }).storeIds;
+        groupTags[groupId] = ids;
+        rows = rows.map((r) => (r.group?.id === groupId ? { ...r, storeIds: ids } : r));
+      }
+      return Promise.resolve(json({ storeIds: groupTags[groupId] ?? [] }));
     }
     const tagged = /^\/api\/products\/product-(\w+)\/stores$/.exec(url);
     if (tagged) {
@@ -82,6 +95,7 @@ const setup = () => {
       </MemoryRouter>
     </>,
   );
+  return { fetchMock, groupTags };
 };
 
 beforeEach(() => {
@@ -146,5 +160,26 @@ describe('Shopping list store chips', () => {
     fireEvent.click(screen.getByRole('button', { name: 'All 2' }));
     expect(screen.queryByRole('group', { name: 'Green Peas' })).toBeNull();
     expect(screen.getByRole('group', { name: 'Brown Rice' })).toBeTruthy();
+  });
+
+  it('on a group row, has-it tags the group so every member keeps the store', async () => {
+    const teaGroup = {
+      id: 'grp-tea', name: 'Tea', rule: 'favorite', ruleConfirmed: true,
+      members: [
+        { itemId: 'tea', productId: 'product-tea', name: 'Green Tea', onHand: 0 },
+        { itemId: 'rice', productId: 'product-rice', name: 'Brown Rice', onHand: 0 },
+      ],
+    } as NonNullable<ShoppingListEntry['group']>;
+    const { fetchMock, groupTags } = setup([line('a', 'peas', ['smiths']), { ...line('g', 'tea'), group: teaGroup }]);
+    fireEvent.click(await chipButton('Costco 0'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Costco has it' }));
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'No store yet' })).toBeNull());
+
+    expect(groupTags['grp-tea']).toEqual(['smiths', 'costco']);
+    const productWrites = fetchMock.mock.calls.filter(([input, init]) => (
+      /^\/api\/products\/.+\/stores$/.test(String(input)) && init?.method === 'PUT'
+    ));
+    expect(productWrites).toHaveLength(0);
+    expect(screen.getByRole('button', { name: 'Costco 1' })).toBeTruthy();
   });
 });

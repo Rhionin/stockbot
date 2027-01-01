@@ -989,7 +989,8 @@ func TestScanResolveFlaggedEntry(t *testing.T) {
 				method:         "PATCH",
 				path:           "/api/scans/scan-resolve-bad-prod",
 				body:           `{"productId":"prod-does-not-exist","status":"pending"}`,
-				expectedStatus: http.StatusInternalServerError,
+				expectedStatus: http.StatusNotFound,
+				assertions:     []assertion{{path: "$.code", value: "not_found"}},
 			},
 		},
 	}

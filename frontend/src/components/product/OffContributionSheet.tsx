@@ -75,42 +75,73 @@ function refusalText(error: unknown): string {
   return error instanceof PhotoRefused ? error.text : offFailureText(error);
 }
 
-/** Picking a file opens the crop view; accepting its edit turns the file into the slot's photo. */
+/**
+ * Picking a file opens the crop view; accepting its edit turns the file into the slot's photo.
+ * The crop preview's object URL lives in `pendingSrc` so every way out (Cancel, Use photo,
+ * closing the sheet, unmount, a newer pick) revokes it. The newest pick wins, and Cancel,
+ * closing or unmounting abandons a "Use photo" still in flight.
+ */
 function usePhotoPicker(setPhotos: Dispatch<SetStateAction<PhotoMap>>, setSlotErrors: Dispatch<SetStateAction<ErrorMap>>) {
   const [pending, setPending] = useState<Pending | null>(null);
   const [cropping, setCropping] = useState(false);
+  const pendingSrc = useRef<string | null>(null);
+  const pickGeneration = useRef(0);
+  const acceptGeneration = useRef(0);
+
+  const releasePreview = () => {
+    if (pendingSrc.current !== null) URL.revokeObjectURL(pendingSrc.current);
+    pendingSrc.current = null;
+  };
+
+  useEffect(() => () => {
+    pickGeneration.current += 1;
+    acceptGeneration.current += 1;
+    if (pendingSrc.current !== null) URL.revokeObjectURL(pendingSrc.current);
+    pendingSrc.current = null;
+  }, []);
 
   const pick = async (slot: Slot, file: File) => {
+    const request = ++pickGeneration.current;
     setSlotErrors((current) => ({ ...current, [slot]: '' }));
     try {
       const { width, height } = await inspectOffPhoto(file);
-      setPending({ slot, file, width, height, src: URL.createObjectURL(file) });
+      if (request !== pickGeneration.current) return;
+      releasePreview();
+      const src = URL.createObjectURL(file);
+      pendingSrc.current = src;
+      setPending({ slot, file, width, height, src });
     } catch (error) {
       setSlotErrors((current) => ({ ...current, [slot]: refusalText(error) }));
     }
   };
 
   const closeCrop = () => {
-    if (pending) URL.revokeObjectURL(pending.src);
+    pickGeneration.current += 1;
+    acceptGeneration.current += 1;
+    releasePreview();
     setPending(null);
+    setCropping(false);
   };
 
   const accept = async (edit: PhotoEdit) => {
     if (pending === null) return;
     const { slot, file } = pending;
+    const request = ++acceptGeneration.current;
+    const abandoned = () => request !== acceptGeneration.current;
     setCropping(true);
     try {
       const blob = await prepareOffPhoto(file, edit);
+      if (abandoned()) return;
       setPhotos((current) => {
         const old = current[slot];
         if (old) URL.revokeObjectURL(old.preview);
         return { ...current, [slot]: { blob, preview: URL.createObjectURL(blob), state: 'ready' } };
       });
     } catch (error) {
+      if (abandoned()) return;
       setSlotErrors((current) => ({ ...current, [slot]: refusalText(error) }));
     } finally {
-      setCropping(false);
-      closeCrop();
+      if (!abandoned()) closeCrop();
     }
   };
 
@@ -205,7 +236,7 @@ export function OffContributionSheet({ opened, onClose, barcode, database, name:
   };
 
   return (
-    <Modal opened={opened} onClose={onClose} title={pending ? 'Crop photo' : `Add to ${databaseName}`} size="md">
+    <Modal opened={opened} onClose={() => { closeCrop(); onClose(); }} title={pending ? 'Crop photo' : `Add to ${databaseName}`} size="md">
       {account === null ? (
         <Stack gap="sm">
           <Text size="sm">Link your Open Food Facts account in Settings to add products from here.</Text>

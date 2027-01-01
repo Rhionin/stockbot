@@ -55,7 +55,8 @@ function showScannerSettings(device: Device): boolean {
 type DeviceScannerListProps = {
   devices: Device[];
   isOwner: boolean;
-  onDevicesChange: (devices: Device[]) => void;
+  /** Applies a saved change to the newest list, whatever reloads ran meanwhile. */
+  onDevicesChange: (update: (current: Device[]) => Device[]) => void;
   onReload: () => void;
 };
 
@@ -83,7 +84,7 @@ export function DeviceScannerList({
     });
     try {
       const updated = await updateDevice(device.id, patch);
-      onDevicesChange(devices.map((row) => (row.id === updated.id ? updated : row)));
+      onDevicesChange((current) => current.map((row) => (row.id === updated.id ? updated : row)));
       setSavedDeviceId(device.id);
     } catch (requestError) {
       setSettingsErrorById((prev) => ({
@@ -93,7 +94,7 @@ export function DeviceScannerList({
     } finally {
       setSavingDeviceId(null);
     }
-  }, [devices, onDevicesChange]);
+  }, [onDevicesChange]);
 
   return (
     <>

@@ -272,7 +272,7 @@ func applyUpstreamSize(p *Product, summary *ProductSummary) {
 	p.NetBaseValue = &base
 	p.NetDimension = summary.NetDimension
 	p.NetSizeOrigin = OriginOff
-	if p.PackCount == nil && summary.PackCount != nil && *summary.PackCount >= 1 {
+	if p.PackCount == nil && summary.PackCount != nil && ValidPackCount(*summary.PackCount) {
 		pack := *summary.PackCount
 		p.PackCount = &pack
 	}

@@ -22,7 +22,8 @@ type ProductWriteBody struct {
 	NetAmount     *float64 `json:"netAmount,omitzero" tstype:"number | null,optional"`
 	NetUnit       string   `json:"netUnit,omitzero" tstype:"string | null,optional"`
 	PackCount     *int     `json:"packCount,omitzero" tstype:"number | null,optional"`
-	// NoBarcode marks or unmarks the product as having no barcode by design.
+	// NoBarcode marks or unmarks the product as having no barcode by design,
+	// for the writing household only, on create and on update.
 	// Absent leaves the mark alone.
 	NoBarcode    *bool `json:"noBarcode,omitzero" tstype:"boolean | null,optional"`
 	NetSizeSet   bool  `json:"-"`

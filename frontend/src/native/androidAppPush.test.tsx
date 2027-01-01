@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { SettingsPage } from '../components/settings/SettingsPage';
 import {
   backgroundAlertsEnabled,
@@ -124,6 +124,93 @@ describe('the Android app bridge', () => {
     stop();
     window.dispatchEvent(new CustomEvent(SHELL_EVENT, { detail: { type: 'push.token-changed', token: 'after-stop' } }));
     expect(seen).toEqual(['new-token']);
+  });
+});
+
+// A hand-driven app: it records what the page asks and replies only when the test says.
+function installQuietApp() {
+  const asked: string[] = [];
+  vi.stubGlobal('StockbotShell', { platform: 'android', push: 'fcm', version: '0.1.0' });
+  vi.stubGlobal('ReactNativeWebView', {
+    postMessage: (raw: string) => { asked.push((JSON.parse(raw) as { type: string }).type); },
+  });
+  const reply = (detail: Record<string, unknown>) => act(async () => {
+    window.dispatchEvent(new CustomEvent(SHELL_EVENT, { detail }));
+    for (let turn = 0; turn < 10; turn += 1) await Promise.resolve();
+  });
+  return { asked, reply };
+}
+
+function watch<T>(promise: Promise<T>) {
+  const state: { settled: boolean; value?: T } = { settled: false };
+  void promise.then((value) => { state.settled = true; state.value = value; });
+  return state;
+}
+
+const granted = { type: 'push.permission', value: 'granted' };
+const token = (value: string) => ({ type: 'push.token', token: value });
+
+describe('overlapping requests to the Android app', () => {
+  it('gives push.enable its token even when a permission reply arrives first', async () => {
+    const app = installQuietApp();
+    const enable = watch(askShell('push.enable'));
+    const status = watch(askShell('push.status'));
+    await waitFor(() => expect(app.asked).toEqual(['push.enable']));
+
+    await app.reply(granted);
+    expect(enable.settled).toBe(false);
+    expect(status.settled).toBe(false);
+
+    await app.reply(token('device-1'));
+    expect(enable.value).toEqual(token('device-1'));
+    await waitFor(() => expect(app.asked).toEqual(['push.enable', 'push.status']));
+    expect(status.settled).toBe(false);
+
+    await app.reply(granted);
+    expect(status.value).toEqual(granted);
+  });
+
+  it('gives push.status its permission even when a token reply arrives first', async () => {
+    const app = installQuietApp();
+    const status = watch(askShell('push.status'));
+    const enable = watch(askShell('push.enable'));
+    await waitFor(() => expect(app.asked).toEqual(['push.status']));
+
+    await app.reply(token('device-1'));
+    expect(status.settled).toBe(false);
+    expect(enable.settled).toBe(false);
+
+    await app.reply(granted);
+    expect(status.value).toEqual(granted);
+    await waitFor(() => expect(app.asked).toEqual(['push.status', 'push.enable']));
+
+    await app.reply(token('device-1'));
+    expect(enable.value).toEqual(token('device-1'));
+  });
+
+  it('never answers a request with a token change, which still reaches its listener', async () => {
+    const app = installQuietApp();
+    const changes: string[] = [];
+    const stop = onShellTokenChanged((value) => changes.push(value));
+    const enable = watch(askShell('push.enable'));
+    const disable = watch(askShell('push.disable'));
+    await waitFor(() => expect(app.asked).toEqual(['push.enable']));
+
+    await app.reply({ type: 'push.token-changed', token: 'rotated-1' });
+    expect(enable.settled).toBe(false);
+    expect(disable.settled).toBe(false);
+
+    await app.reply(token('device-1'));
+    expect(enable.value).toEqual(token('device-1'));
+    await waitFor(() => expect(app.asked).toEqual(['push.enable', 'push.disable']));
+
+    await app.reply({ type: 'push.token-changed', token: 'rotated-2' });
+    expect(disable.settled).toBe(false);
+
+    await app.reply(token('device-2'));
+    expect(disable.value).toEqual(token('device-2'));
+    stop();
+    expect(changes).toEqual(['rotated-1', 'rotated-2']);
   });
 });
 

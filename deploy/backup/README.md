@@ -226,8 +226,9 @@ variable name that is a shell identifier is printed. The value is not.
 
 The restored app runs on an internal Docker network, with no published
 port and no route to the internet. A second container on that same
-network, not on the default bridge and not via localhost, requests
-`GET /api/build` and `GET /api/products`. The script refuses to start
+network, not on the default bridge and not via localhost, expects 200
+from `GET /health` and `GET /api/build`, and 401 from `GET /api/products`
+(the sign-in gate is intact). The script refuses to start
 when `/opt/pantry/docker-compose.yml` is present, so it does not run on
 the Pi.
 
@@ -240,8 +241,9 @@ docker pull curlimages/curl@sha256:c1fe1679c34d9784c1b0d1e5f62ac0a79fca01fb6377c
 
 The script checks the plaintext sha256, runs the integrity check,
 compares row counts with the manifest, starts the image against the
-copy with no internet, requests `GET /api/build` and `GET /api/products`,
-prints the elapsed time, and deletes its scratch directory. It does not
+copy with no internet, runs those three requests, prints the elapsed
+time, and deletes its scratch directory, the drill container and its
+network, also when the drill fails or is stopped. It does not
 delete an identity file that lives outside that directory. `age` must
 be installed on this computer. `stockbot-backup` on `PATH` is used for
 the verify step when it is present.
