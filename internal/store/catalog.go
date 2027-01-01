@@ -17,6 +17,9 @@ import (
 // Catalog stores household grocery stores.
 type Catalog struct {
 	db *sql.DB
+	// beforePatchTx, when set, runs in Patch just before its write transaction
+	// opens; tests use it to commit a competing change at that point.
+	beforePatchTx func()
 }
 
 // NewCatalog opens the store catalog on db.
@@ -148,78 +151,39 @@ func (c *Catalog) Create(ctx context.Context, scope tenant.Scope, in CreateInput
 	return st, nil
 }
 
-// Patch updates one store.
+// Patch updates one store. The current row is read inside the write
+// transaction, so a field the request leaves out keeps whatever another
+// request committed meanwhile.
 func (c *Catalog) Patch(ctx context.Context, scope tenant.Scope, id string, in PatchInput) (Store, error) {
 	if err := scope.Require(); err != nil {
 		return Store{}, err
 	}
-	cur, err := c.getStoreRow(ctx, scope, id)
-	if err != nil {
-		return Store{}, err
+	if c.beforePatchTx != nil {
+		c.beforePatchTx()
 	}
-	name := cur.name
-	key := cur.nameKey
-	if in.Name != nil {
-		name, key, err = NameKey(*in.Name)
-		if err != nil {
-			return Store{}, err
-		}
-	}
-	kind := cur.kind
-	if in.Kind != nil {
-		kind, err = validateKind(*in.Kind)
-		if err != nil {
-			return Store{}, err
-		}
-	}
-	linked := cur.linked
-	locID := cur.locationID
-	locChain := cur.locationChain
-	if in.SetLinked {
-		if in.LinkedProvider == nil {
-			linked = nil
-			locID = nil
-			locChain = nil
-		} else {
-			lp := strings.TrimSpace(*in.LinkedProvider)
-			if lp == "" {
-				linked = nil
-				locID = nil
-				locChain = nil
-			} else {
-				if linked, err = validateLinkedProvider(&lp); err != nil {
-					return Store{}, err
-				}
-			}
-		}
-	}
-	if in.SetLocation {
-		if linked == nil {
-			return Store{}, invalid("Choose a store location.", "locationId")
-		}
-		locID = trimPtr(in.LocationID)
-		locChain = trimPtr(in.LocationChain)
-	}
-	if linked != nil {
-		lid, lch := locID, locChain
-		if err := validateLocation(linked, lid, lch); err != nil {
-			return Store{}, err
-		}
-	}
-	locationChanged := !ptrEqual(locID, cur.locationID) || !ptrEqual(locChain, cur.locationChain)
-	unlinked := cur.linked != nil && linked == nil
-
 	tx, err := c.db.BeginTx(ctx, nil)
 	if err != nil {
 		return Store{}, fmt.Errorf("could not update the store: %w", err)
 	}
 	defer tx.Rollback()
-	when := c.now()
+	cur, err := getStoreRow(ctx, tx, scope, id)
+	if err != nil {
+		return Store{}, err
+	}
+	next, err := mergePatch(cur, in)
+	if err != nil {
+		return Store{}, err
+	}
+	if in.MoveLink && next.linked != nil && !ptrEqual(cur.linked, next.linked) {
+		if err := releaseLinkTx(ctx, tx, scope, *next.linked, id, c.now()); err != nil {
+			return Store{}, fmt.Errorf("could not update the store: %w", err)
+		}
+	}
 	res, err := tx.ExecContext(ctx, `
 		UPDATE stores SET name = ?, name_key = ?, kind = ?, linked_provider = ?,
 			location_id = ?, location_chain = ?, updated_at = ?
 		WHERE id = ? AND household_id = ?`,
-		name, key, kind, linked, locID, locChain, when, id, scope.HouseholdID())
+		next.name, next.nameKey, next.kind, next.linked, next.locationID, next.locationChain, c.now(), id, scope.HouseholdID())
 	if err = sqlUnique(err); err != nil {
 		return Store{}, err
 	}
@@ -227,15 +191,10 @@ func (c *Catalog) Patch(ctx context.Context, scope tenant.Scope, id string, in P
 	if n == 0 {
 		return Store{}, notFound()
 	}
+	locationChanged := !ptrEqual(next.locationID, cur.locationID) || !ptrEqual(next.locationChain, cur.locationChain)
+	unlinked := cur.linked != nil && next.linked == nil
 	if locationChanged || unlinked {
-		if _, err := tx.ExecContext(ctx, `
-			DELETE FROM store_availability WHERE household_id = ? AND store_id = ?`,
-			scope.HouseholdID(), id); err != nil {
-			return Store{}, fmt.Errorf("could not update the store: %w", err)
-		}
-		if _, err := tx.ExecContext(ctx, `
-			DELETE FROM store_checks WHERE household_id = ? AND store_id = ?`,
-			scope.HouseholdID(), id); err != nil {
+		if err := clearStoreChecksTx(ctx, tx, scope, id); err != nil {
 			return Store{}, fmt.Errorf("could not update the store: %w", err)
 		}
 	}
@@ -246,6 +205,93 @@ func (c *Catalog) Patch(ctx context.Context, scope tenant.Scope, id string, in P
 		return Store{}, fmt.Errorf("could not update the store: %w", err)
 	}
 	return c.getStore(ctx, scope, id)
+}
+
+// mergePatch applies the fields in sets over cur and validates the result.
+func mergePatch(cur storeRow, in PatchInput) (storeRow, error) {
+	next := cur
+	var err error
+	if in.Name != nil {
+		if next.name, next.nameKey, err = NameKey(*in.Name); err != nil {
+			return storeRow{}, err
+		}
+	}
+	if in.Kind != nil {
+		if next.kind, err = validateKind(*in.Kind); err != nil {
+			return storeRow{}, err
+		}
+	}
+	if in.SetLinked {
+		lp := ""
+		if in.LinkedProvider != nil {
+			lp = strings.TrimSpace(*in.LinkedProvider)
+		}
+		if lp == "" {
+			next.linked, next.locationID, next.locationChain = nil, nil, nil
+		} else if next.linked, err = validateLinkedProvider(&lp); err != nil {
+			return storeRow{}, err
+		}
+	}
+	if in.SetLocation {
+		if next.linked == nil {
+			return storeRow{}, invalid("Choose a store location.", "locationId")
+		}
+		next.locationID = trimPtr(in.LocationID)
+		next.locationChain = trimPtr(in.LocationChain)
+	}
+	if err := validateLocation(next.linked, next.locationID, next.locationChain); err != nil {
+		return storeRow{}, err
+	}
+	return next, nil
+}
+
+// releaseLinkTx unlinks every store but keepID from provider, clearing its
+// location and checks as an unlink does.
+func releaseLinkTx(ctx context.Context, tx *sql.Tx, scope tenant.Scope, provider, keepID, when string) error {
+	rows, err := tx.QueryContext(ctx, `
+		SELECT id FROM stores WHERE household_id = ? AND linked_provider = ? AND id <> ?`,
+		scope.HouseholdID(), provider, keepID)
+	if err != nil {
+		return err
+	}
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return err
+		}
+		ids = append(ids, id)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, id := range ids {
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE stores SET linked_provider = NULL, location_id = NULL, location_chain = NULL, updated_at = ?
+			WHERE id = ? AND household_id = ?`, when, id, scope.HouseholdID()); err != nil {
+			return err
+		}
+		if err := clearStoreChecksTx(ctx, tx, scope, id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// clearStoreChecksTx drops a store's cached availability and check runs, which
+// no longer hold once its location changes or it is unlinked.
+func clearStoreChecksTx(ctx context.Context, tx *sql.Tx, scope tenant.Scope, id string) error {
+	if _, err := tx.ExecContext(ctx, `
+		DELETE FROM store_availability WHERE household_id = ? AND store_id = ?`,
+		scope.HouseholdID(), id); err != nil {
+		return err
+	}
+	_, err := tx.ExecContext(ctx, `
+		DELETE FROM store_checks WHERE household_id = ? AND store_id = ?`,
+		scope.HouseholdID(), id)
+	return err
 }
 
 // SetOrder replaces the full store order.
@@ -449,9 +495,13 @@ type storeRow struct {
 }
 
 func (c *Catalog) getStoreRow(ctx context.Context, scope tenant.Scope, id string) (storeRow, error) {
+	return getStoreRow(ctx, c.db, scope, id)
+}
+
+func getStoreRow(ctx context.Context, q rowQuerier, scope tenant.Scope, id string) (storeRow, error) {
 	var row storeRow
 	var linked, locID, locChain sql.NullString
-	err := c.db.QueryRowContext(ctx, `
+	err := q.QueryRowContext(ctx, `
 		SELECT id, name, name_key, kind, linked_provider, location_id, location_chain, position
 		FROM stores WHERE id = ? AND household_id = ?`, id, scope.HouseholdID()).Scan(
 		&row.id, &row.name, &row.nameKey, &row.kind, &linked, &locID, &locChain, &row.position)

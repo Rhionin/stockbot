@@ -132,17 +132,14 @@ describe('Kroger cart store setting', () => {
     return calls;
   };
 
-  it('lets an owner link Smith\'s and releases the old store first', async () => {
+  it('lets an owner move the link to Smith\'s in a single request', async () => {
     const calls = withProviders(fakeApi([mk('s', "Smith's"), mk('c', 'Costco', 'kroger')]));
     render(<StoresSection isOwner />);
     fireEvent.click(await screen.findByRole('radio', { name: "Smith's" }));
-    await waitFor(() => {
-      const patches = calls.filter((c) => c.method === 'PATCH').map((c) => [c.url, c.body]);
-      expect(patches).toEqual([
-        ['/api/stores/c', { linkedProvider: null }],
-        ['/api/stores/s', { linkedProvider: 'kroger' }],
-      ]);
-    });
+    await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true));
+    await waitFor(() => expect(calls.filter((c) => c.method === 'GET' && c.url === '/api/stores').length).toBeGreaterThan(1));
+    const patches = calls.filter((c) => c.method === 'PATCH').map((c) => [c.url, c.body]);
+    expect(patches).toEqual([['/api/stores/s', { linkedProvider: 'kroger', moveLink: true }]]);
   });
 
   it('shows the setting to a non-owner without letting them change it', async () => {
