@@ -14,6 +14,7 @@ import {
   storeRemovalPreview,
   type StoreRemovalPreview,
 } from '../../api/client';
+import { useLatestRequest } from '../../utils/useLatestRequest';
 
 const NO_CART_STORE = '__none__';
 
@@ -49,9 +50,19 @@ export function StoresSection({ isOwner }: { isOwner?: boolean } = {}) {
     section.current.querySelector<HTMLElement>('#stores-heading')?.focus();
   }, []);
 
-  const reload = useCallback(() => listStores().then((r) => setStores(r.stores)), []);
+  const beginList = useLatestRequest();
+  const beginPreview = useLatestRequest();
+  const reload = useCallback(async () => {
+    const isLatest = beginList();
+    try {
+      const r = await listStores();
+      if (isLatest()) setStores(r.stores);
+    } catch (e) {
+      if (isLatest()) throw e;
+    }
+  }, [beginList]);
   useEffect(() => {
-    void reload().catch((e: unknown) => setError(inlineFailure(e, 'Unable to load stores.') ?? ''));
+    void Promise.resolve().then(reload).catch((e: unknown) => setError(inlineFailure(e, 'Unable to load stores.') ?? ''));
   }, [reload]);
 
   useEffect(() => {
@@ -99,9 +110,10 @@ export function StoresSection({ isOwner }: { isOwner?: boolean } = {}) {
 
   const askRemove = (store: HouseholdStore) => {
     setError('');
+    const isLatest = beginPreview();
     void storeRemovalPreview(store.id).then(
-      (preview) => setRemoving({ store, preview }),
-      (e: unknown) => setError(inlineFailure(e, 'Unable to check that store.') ?? ''),
+      (preview) => { if (isLatest()) setRemoving({ store, preview }); },
+      (e: unknown) => { if (isLatest()) setError(inlineFailure(e, 'Unable to check that store.') ?? ''); },
     );
   };
 
