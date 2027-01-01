@@ -19,4 +19,14 @@ not the one the guide covers) or if the button no longer reads.
 
 ## Evidence
 
+2026-12-31. Scanning 21614301 gave a two-tone beep (low, high) not heard before. A real product then
+read as before.
+
+| State | Interval | Energy, charge | Average |
+| --- | --- | --- | --- |
+| After the code, untouched, no power cycle | 9 min | 224 mWh, 44 mAh | 1430 mW, 281 mA |
+
+Not yet tried: the same after a power cycle. The guide says the engine sleeps only when idle in its
+button, continuous or pulse reading modes; which mode this unit's bridge chip uses is not known.
+
 ## Verdict
