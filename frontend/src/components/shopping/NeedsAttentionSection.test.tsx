@@ -375,4 +375,75 @@ describe('Needs attention section', () => {
     expect(screen.getByText("1 item can't be sent until your store account is connected.")).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Connect your store account' })).toBeInTheDocument();
   });
+
+  describe("marking an item as having no barcode", () => {
+    const beefTarget = { ...noTarget, itemId: 'item-beef' };
+    const noBarcode = (itemId: string) =>
+      attention('no_barcode', { ...noneFix, target: { ...noTarget, itemId } }, { detail: 'no_upc' });
+    const products: Record<string, string> = { 'item-beef': 'prod-beef', 'item-tea': 'prod-tea' };
+    const renderMarkable = (status: ShoppingListStatusResponse, onChanged: () => void = () => undefined) =>
+      render(
+        <MemoryRouter>
+          <NeedsAttentionSection status={status} storeCtx={ctx} onChanged={onChanged} productIdForItem={(id) => products[id]} />
+        </MemoryRouter>,
+      );
+    const stubProductApi = (put: () => Promise<Response>) => {
+      const bodies: unknown[] = [];
+      const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+        if (init?.method === 'PUT') {
+          bodies.push({ url, body: JSON.parse(String(init.body)) as unknown });
+          return put();
+        }
+        return jsonResponse({
+          id: 'prod-beef', name: 'Ground beef', category: 'Meat', unitOfMeasure: 'lb bag', createdAt: '2026-03-20T10:00:00Z', noBarcode: false,
+        });
+      });
+      vi.stubGlobal('fetch', fetchMock);
+      return bodies;
+    };
+
+    it('marks the product from the row and refreshes the list, keeping its name, category and unit', async () => {
+      const bodies = stubProductApi(() => jsonResponse({ id: 'prod-beef', name: 'Ground beef', category: 'Meat' }));
+      const onChanged = vi.fn();
+      renderMarkable(statusOf([line('a', 'Ground beef', noBarcode('item-beef'))]), onChanged);
+      fireEvent.click(screen.getByRole('button', { name: "Ground beef doesn't have a barcode" }));
+      await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
+      expect(bodies).toEqual([{
+        url: expect.stringContaining('/api/products/prod-beef') as unknown,
+        body: { name: 'Ground beef', category: 'Meat', unitOfMeasure: 'lb bag', noBarcode: true },
+      }]);
+    });
+
+    it('gives each flagged item its own button', () => {
+      renderMarkable(statusOf([
+        line('a', 'Ground beef', noBarcode('item-beef')),
+        line('b', 'Tea', noBarcode('item-tea')),
+      ]));
+      const block = screen.getByRole('group', { name: /barcode/i });
+      expect(within(block).getByRole('button', { name: "Ground beef doesn't have a barcode" })).toBeInTheDocument();
+      expect(within(block).getByRole('button', { name: "Tea doesn't have a barcode" })).toBeInTheDocument();
+    });
+
+    it('offers no barcode button for rows flagged for other reasons', () => {
+      renderMarkable(statusOf([line('a', 'Ground beef', attention('no_store_match', { ...noneFix, target: beefTarget }))]));
+      expect(screen.queryByRole('button', { name: /doesn't have a barcode/ })).not.toBeInTheDocument();
+    });
+
+    it('offers no barcode button when the product behind the row is unknown', () => {
+      renderMarkable(statusOf([line('a', 'Mystery', noBarcode('item-unknown'))]));
+      expect(screen.getByText('Mystery')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /doesn't have a barcode/ })).not.toBeInTheDocument();
+    });
+
+    it('says so on the row when the save fails, and leaves the list as it was', async () => {
+      stubProductApi(() => Promise.resolve(new Response(JSON.stringify({ error: 'Only owners can change products.' }), {
+        status: 403, headers: { 'Content-Type': 'application/json' },
+      })));
+      const onChanged = vi.fn();
+      renderMarkable(statusOf([line('a', 'Ground beef', noBarcode('item-beef'))]), onChanged);
+      fireEvent.click(screen.getByRole('button', { name: "Ground beef doesn't have a barcode" }));
+      expect(await screen.findByRole('alert')).toBeInTheDocument();
+      expect(onChanged).not.toHaveBeenCalled();
+    });
+  });
 });

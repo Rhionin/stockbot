@@ -1,9 +1,9 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { pressMenuItem } from '../../test/menuAction';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import type { ShoppingListEntry } from '@stockbot/shared/types';
-import { PaneContext } from '../inventory/paneContext';
+import { PaneHost } from '../inventory/PaneHost';
 import { shoppingListEntry } from '../../testFixtures/wire';
 import { ShoppingLineRow, type ShoppingLineRowProps } from './ShoppingLineRow';
 
@@ -16,9 +16,17 @@ const baseEntry = (fields: Partial<ShoppingListEntry> = {}) => shoppingListEntry
   ...fields,
 });
 
-const renderRow = (entry: ShoppingListEntry, props: Partial<ShoppingLineRowProps> = {}, openItem = vi.fn()) => render(
-  <MemoryRouter>
-    <PaneContext.Provider value={{ openItem } as never}>
+const Url = () => {
+  const location = useLocation();
+  return <output data-testid="url">{location.pathname}{location.search}</output>;
+};
+
+const openedItem = () => new URLSearchParams(screen.getByTestId('url').textContent.replace(/^[^?]*/, '')).get('item');
+
+const renderRow = (entry: ShoppingListEntry, props: Partial<ShoppingLineRowProps> = {}) => render(
+  <MemoryRouter initialEntries={['/shopping']}>
+    <PaneHost>
+    <Url />
     <ShoppingLineRow
       entry={entry}
       productName="Rolled oats"
@@ -40,7 +48,7 @@ const renderRow = (entry: ShoppingListEntry, props: Partial<ShoppingLineRowProps
       onRemove={vi.fn()}
       {...props}
     />
-    </PaneContext.Provider>
+    </PaneHost>
   </MemoryRouter>,
 );
 
@@ -94,16 +102,45 @@ describe('ShoppingLineRow meta line', () => {
   });
 });
 
-describe('ShoppingLineRow name', () => {
-  it('is plain text, and the row menu opens the item', async () => {
-    const openItem = vi.fn();
-    renderRow(baseEntry(), {}, openItem);
-    expect(screen.getByText('Rolled oats')).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Rolled oats' })).not.toBeInTheDocument();
+describe('ShoppingLineRow opens the item', () => {
+  it('opens the item details when the name is tapped', () => {
+    renderRow(baseEntry());
+    fireEvent.click(screen.getByRole('link', { name: 'Details for Rolled oats' }));
+    expect(openedItem()).toBe('oats');
+  });
+
+  it('opens the item details when the rest of the row is tapped', () => {
+    renderRow(baseEntry({ basis: { mode: 'target', instanceCount: 0, consumedUnits: 2, requested: 2, targetQuantity: 2 } }));
+    fireEvent.click(screen.getByText('0 on hand'));
+    expect(openedItem()).toBe('oats');
+  });
+
+  it('leaves the details closed when a control on the row is used', async () => {
+    renderRow(baseEntry(), { onBought: vi.fn() });
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Bought Rolled oats' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for Rolled oats' }));
+    await screen.findByRole('menuitem', { name: 'Open item' });
+    expect(openedItem()).toBeNull();
+  });
+
+  it('opens the chosen member of a group row', () => {
+    renderRow(baseEntry({
+      itemId: 'skippy',
+      group: { id: 'pb', name: 'Peanut butter', rule: 'favorite', ruleConfirmed: true, members: [
+        { itemId: 'jif', productId: 'p1', name: 'Peanut butter, creamy', onHand: 1 },
+        { itemId: 'skippy', productId: 'p2', name: 'Peanut butter, crunchy', onHand: 0 },
+      ] },
+    }));
+    fireEvent.click(screen.getByRole('link', { name: 'Details for Peanut butter, crunchy' }));
+    expect(openedItem()).toBe('skippy');
+  });
+
+  it('still opens the item from the row menu', async () => {
+    renderRow(baseEntry());
     screen.getByRole('button', { name: 'Actions for Rolled oats' }).click();
     await screen.findByRole('menuitem', { name: 'Open item' });
     await pressMenuItem('Open item');
-    expect(openItem).toHaveBeenCalledWith('oats');
+    expect(openedItem()).toBe('oats');
   });
 });
 
