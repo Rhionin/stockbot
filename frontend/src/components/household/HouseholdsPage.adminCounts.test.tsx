@@ -88,9 +88,13 @@ describe('HouseholdsPage admin server list', () => {
     resetStage1Client();
     vi.restoreAllMocks();
     vi.stubEnv('TZ', 'UTC');
+    // The fixtures are dated 2026; a real clock in a later year adds the year to every date.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-06-15T12:00:00Z'));
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllEnvs();
   });
 
