@@ -45,6 +45,8 @@ test('a double tap on Add store shows the pending state and sends one request', 
   await expect(stores.getByRole('group', { name: 'Bashas' })).toBeVisible()
   await stores.getByRole('textbox', { name: 'Add a store' }).fill('Costco')
   const add = stores.getByRole('button', { name: 'Add store' })
+  // Scroll first so the click doesn't move the page and only a layout shift changes the box.
+  await add.scrollIntoViewIfNeeded()
   const before = await add.boundingBox()
   await add.dblclick()
   await held.seen
