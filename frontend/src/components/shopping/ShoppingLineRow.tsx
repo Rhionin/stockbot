@@ -2,6 +2,8 @@ import { useContext, useState } from 'react';
 import { ActionIcon, Badge, Button, Checkbox, Menu, MenuItem, Text } from '@stockbot/ui/primitives';
 import type { ShoppingListEntry } from '@stockbot/shared/types';
 import { PaneContext } from '../inventory/paneContext';
+import { ProductLink } from '../inventory/ProductLink';
+import { useRowOpensItem } from './rowOpen';
 import { groupGoalCopy } from '../groups/groupGoalCopy';
 import { onHandState } from '../../stockState';
 import type { RestockSnapshot } from '../../restock/types';
@@ -81,9 +83,10 @@ export const ShoppingLineRow = (props: ShoppingLineRowProps) => {
   const exceptionSource = entry.source === 'manual' && onHandCount !== undefined ? ' · Added by you' : '';
   const hasSale = entry.note !== '' && /sale/i.test(entry.note);
   const canPick = group !== undefined && group.members.length > 1 && entry.id !== '';
+  const rowOpens = useRowOpensItem(entry.itemId);
   return (
     <div className="shopping-row" data-ui="shopping-row" role="group" aria-label={productName}>
-      <div className="shopping-row__main">
+      <div className="shopping-row__main" {...rowOpens}>
         {props.onBought && (
           <Checkbox
             checked={false}
@@ -93,7 +96,9 @@ export const ShoppingLineRow = (props: ShoppingLineRowProps) => {
         )}
         <ShoppingRowThumb src={imageUrl} name={title} />
         <div className="shopping-row__text">
-          <Text fw={600} webHook="shopping-row-name">{title}</Text>
+          <Text fw={600} webHook="shopping-row-name">
+            <ProductLink itemId={entry.itemId} className="shopping-row__open" label={`Details for ${title}`}>{title}</ProductLink>
+          </Text>
           <Text size="xs" c="dimmed" webHook="shopping-row-meta">
             {props.swapError !== undefined && props.swapError !== '' ? (
               <span className="shopping-row__error" role="alert">{props.swapError}</span>
