@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { Stack, Text } from '@stockbot/ui/primitives';
+import { Button, Drawer, Stack, Text } from '@stockbot/ui/primitives';
 import { webStyle } from '@stockbot/ui/theme';
 import type { ShoppingGroupTargetLike } from '@stockbot/shared/shoppingRestockGate';
 import { ZERO_FOR_TRIP_INLINE_CONFIRM } from '@stockbot/shared/zeroForTripCopy';
 import { shouldShowZeroForTripNudge, type RestockNudgeTarget } from '@stockbot/shared/zeroForTripNudge';
 import type { RestockSnapshot } from '../../restock/types';
 import { ZeroForTripNudge, type ZeroForTripNudgeProps } from './ZeroForTripNudge';
+import { usePhoneLayout } from './usePhoneLayout';
 import './amountStepper.css';
 
 export const AMOUNT_SAVE_DELAY_MS = 600;
@@ -39,17 +40,29 @@ export function ChangeAmountWithSkipConfirm({
   nudge,
 }: ChangeAmountWithSkipConfirmProps) {
   const showNudge = showInlineConfirm && nudge != null && shouldShowZeroForTripNudge(line, restock, groups);
+  const phone = usePhoneLayout();
 
   return (
     <Stack gap={6} webHook="zero-for-trip-change-amount-block">
-      <AmountStepper
-        key={inputKey}
-        productName={productName}
-        entryId={entryId}
-        defaultQuantity={defaultQuantity}
-        saveDelayMs={saveDelayMs}
-        onSave={onBlurSave}
-      />
+      {phone ? (
+        <AmountChip
+          inputKey={inputKey}
+          productName={productName}
+          entryId={entryId}
+          defaultQuantity={defaultQuantity}
+          saveDelayMs={saveDelayMs}
+          onSave={onBlurSave}
+        />
+      ) : (
+        <AmountStepper
+          key={inputKey}
+          productName={productName}
+          entryId={entryId}
+          defaultQuantity={defaultQuantity}
+          saveDelayMs={saveDelayMs}
+          onSave={onBlurSave}
+        />
+      )}
       <Text
         size="sm"
         role="status"
@@ -73,18 +86,89 @@ export function ChangeAmountWithSkipConfirm({
   );
 }
 
-function AmountStepper({
+/**
+ * On phones the stepper takes too much of the row, so the row shows the amount as a small
+ * "×5" chip. Tapping it opens a bottom sheet with the same stepper; closing the sheet saves.
+ */
+function AmountChip({
+  inputKey,
   productName,
   entryId,
   defaultQuantity,
   saveDelayMs,
   onSave,
 }: {
+  inputKey: string;
   productName: string;
   entryId: string;
   defaultQuantity: number;
   saveDelayMs: number;
   onSave: (value: number | string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  // What the sheet's stepper shows until the saved amount comes back from the server.
+  const [live, setLive] = useState<string | null>(null);
+  const [savedQuantity, setSavedQuantity] = useState(defaultQuantity);
+  if (savedQuantity !== defaultQuantity) {
+    setSavedQuantity(defaultQuantity);
+    setLive(null);
+  }
+  const shown = live === null ? String(defaultQuantity) : live === '' ? '0' : live;
+  return (
+    <>
+      <button
+        type="button"
+        className="amount-chip"
+        data-ui="shopping-amount-chip"
+        aria-haspopup="dialog"
+        aria-label={`Change amount for ${productName}, now ${shown}`}
+        onClick={() => setOpen(true)}
+      >
+        <span aria-hidden>{`×${shown}`}</span>
+      </button>
+      <Drawer
+        opened={open}
+        onClose={() => setOpen(false)}
+        title={`How many ${productName}?`}
+        position="bottom"
+        size="xs"
+        bodyWebHook="shopping-amount-sheet"
+      >
+        {open && (
+          <Stack gap="md">
+            <div className="amount-sheet__stepper">
+              <AmountStepper
+                key={inputKey}
+                productName={productName}
+                entryId={entryId}
+                defaultQuantity={defaultQuantity}
+                saveDelayMs={saveDelayMs}
+                onSave={onSave}
+                onTextChange={setLive}
+              />
+            </div>
+            <Button fullWidth onPress={() => setOpen(false)}>Done</Button>
+          </Stack>
+        )}
+      </Drawer>
+    </>
+  );
+}
+
+function AmountStepper({
+  productName,
+  entryId,
+  defaultQuantity,
+  saveDelayMs,
+  onSave,
+  onTextChange,
+}: {
+  productName: string;
+  entryId: string;
+  defaultQuantity: number;
+  saveDelayMs: number;
+  onSave: (value: number | string) => void;
+  onTextChange?: (text: string) => void;
 }) {
   const [text, setText] = useState(String(defaultQuantity));
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -117,6 +201,7 @@ function AmountStepper({
 
   const change = (next: string) => {
     setText(next);
+    onTextChange?.(next);
     pending.current = next;
     if (timer.current !== null) clearTimeout(timer.current);
     timer.current = setTimeout(flush, saveDelayMs);

@@ -321,13 +321,27 @@ async function prepareReducedMotion(page: import('@playwright/test').Page) {
   await page.emulateMedia({ reducedMotion: 'reduce' });
 }
 
+// Phones show the amount as a "×2" chip that opens the stepper in a sheet; wider screens show the stepper in the row.
+const onPhone = (page: import('@playwright/test').Page) => (page.viewportSize()?.width ?? 1280) < 768;
+const amountChip = (page: import('@playwright/test').Page, product: string) =>
+  page.getByRole('button', { name: new RegExp(`^Change amount for ${product},`) });
+
+async function expectAmount(page: import('@playwright/test').Page, product: string, value: string) {
+  if (onPhone(page)) await expect(amountChip(page, product)).toHaveText(`×${value}`);
+  else await expect(page.getByRole('textbox', { name: `Amount for ${product}` })).toHaveValue(value);
+}
+
 async function skipToZero(page: import('@playwright/test').Page, label: string) {
   await page.goto('/shopping');
   await expect(page.getByRole('heading', { name: 'Shopping list' })).toBeVisible();
+  const product = label.replace(/^Amount for /, '');
+  if (onPhone(page)) await amountChip(page, product).click();
   const amount = page.getByRole('textbox', { name: label });
   await amount.fill('0');
   await amount.blur();
   await expect(amount).toHaveValue('0');
+  if (onPhone(page)) await page.getByRole('button', { name: 'Done' }).click();
+  await expectAmount(page, product, '0');
   await expect(page.getByText("Don't want")).toBeVisible();
 }
 
@@ -349,7 +363,7 @@ async function openOffList(page: import('@playwright/test').Page) {
   await toggle.click();
   const statusRow = page.getByTestId('shopping-not-on-list-row').first();
   await expect(statusRow.getByText("Don't want")).toBeVisible();
-  await expect(statusRow.getByRole('textbox', { name: /Amount for/ })).toBeVisible();
+  await expect(statusRow.getByRole('textbox', { name: /Amount for/ }).or(statusRow.getByRole('button', { name: /^Change amount for/ }))).toBeVisible();
   await expect.poll(async () => statusRow.evaluate((el) => {
     const rowBottom = el.getBoundingClientRect().bottom;
     let node = el.parentElement;
@@ -386,7 +400,7 @@ test.describe('zero for trip inline nudge', () => {
     await skipToZero(page, 'Amount for Synth Tea');
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Shopping list' })).toBeVisible();
-    await expect(page.getByRole('textbox', { name: 'Amount for Synth Tea' })).toHaveValue('0');
+    await expectAmount(page, 'Synth Tea', '0');
     await expect(page.getByText('Skipped for this trip. It comes back next trip.')).toBeVisible();
     await expect(page.getByText("Don't want it back next trip?")).toBeVisible();
   });
@@ -408,7 +422,7 @@ test.describe('zero for trip inline nudge', () => {
     await skipToZero(page, 'Amount for Synth Tea');
     await page.getByRole('button', { name: "Don't restock Synth Tea" }).click();
     await expect(page.getByText("Couldn't change the restock target. Try again.")).toBeVisible();
-    await expect(page.getByRole('textbox', { name: 'Amount for Synth Tea' })).toHaveValue('0');
+    await expectAmount(page, 'Synth Tea', '0');
     await expect(page.getByText('Skipped for this trip. It comes back next trip.')).toBeVisible();
     expect(adjustmentPuts).toHaveLength(1);
   });
