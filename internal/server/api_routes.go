@@ -397,7 +397,7 @@ func registerScanRoutes(apiMux *http.ServeMux, d *apiDeps) {
 	}
 	scanListHandler := &ScanListHandler{Queue: scanQueue, DB: d.readDB, Groups: d.groups}
 	scanHistoryHandler := &ScanHistoryHandler{Queue: scanQueue}
-	scanUpdateHandler := &ScanUpdateHandler{Queue: scanQueue}
+	scanUpdateHandler := &ScanUpdateHandler{Queue: scanQueue, Catalog: d.catalog}
 	scanCommitHandler := &ScanCommitHandler{Queue: scanQueue, AfterCommit: d.afterCommit}
 	scanBatchCommitHandler := &ScanBatchCommitHandler{Queue: scanQueue, AfterCommit: d.afterCommit}
 
