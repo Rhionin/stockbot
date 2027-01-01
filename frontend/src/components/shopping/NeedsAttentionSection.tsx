@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Anchor, Button, Group, Stack, Text, Title } from '@stockbot/ui/primitives';
-import { authorizeProvider, getProduct, resolveUnknownProvision, updateProduct } from '../../api/client';
+import { authorizeProvider, resolveUnknownProvision } from '../../api/client';
+import { showUndo } from '../restock/undo';
+import { saveNoBarcode } from './noBarcodeMark';
 import { inlineFailure } from '@stockbot/shared/contract';
 import { krogerAppAskAdminConnect, type StoreNameContext } from '@stockbot/shared/krogerAppCopy';
 import {
@@ -24,7 +26,7 @@ import {
 } from '@stockbot/shared/provisionExportUX';
 import type { ShoppingListStatusResponse } from '@stockbot/shared/types';
 import { groupGoalCopy } from '../groups/groupGoalCopy';
-import { NO_BARCODE_BUTTON, NO_BARCODE_FAILED, noBarcodeButtonAria } from './shoppingCopy';
+import { NO_BARCODE_BUTTON, NO_BARCODE_FAILED, NO_BARCODE_MARKED, NO_BARCODE_UNDO_FAILED, noBarcodeButtonAria } from './shoppingCopy';
 import { buildAttentionModel, type AttentionBlock, type AttentionRow } from './needsAttentionModel';
 
 export interface NeedsAttentionSectionProps {
@@ -88,20 +90,20 @@ export const NeedsAttentionSection = ({ status, storeCtx, onChanged, productIdFo
     return itemId === null ? undefined : productIdForItem?.(itemId);
   };
 
-  // Same save as the "Doesn't have a barcode" switch on the item: the product keeps its
-  // name, category and unit, and only the no-barcode mark changes.
+  const undoNoBarcode = (name: string, productId: string) => {
+    saveNoBarcode(productId, false).then(onChanged, () => {
+      showUndo({ title: name, detail: NO_BARCODE_UNDO_FAILED, color: 'red' });
+    });
+  };
+
   const markNoBarcode = async (row: AttentionRow, productId: string) => {
     setPending(row.key);
     setError(row.key, '');
     try {
-      const product = await getProduct(productId);
-      await updateProduct(productId, {
-        name: product.name,
-        category: product.category,
-        unitOfMeasure: product.unitOfMeasure,
-        noBarcode: true,
-      });
+      await saveNoBarcode(productId, true);
       onChanged();
+      const name = displayName(row);
+      showUndo({ title: name, detail: NO_BARCODE_MARKED, onUndo: () => undoNoBarcode(name, productId) });
     } catch (requestError) {
       // An offline or server notice already shows app-wide, so only other failures get a line here.
       setError(row.key, inlineFailure(requestError, NO_BARCODE_FAILED) ?? '');
@@ -183,12 +185,15 @@ export const NeedsAttentionSection = ({ status, storeCtx, onChanged, productIdFo
     const connectionError = errors[block.id];
     // A shared connection fix leads with its heading and action; a row's name leads its own sentence.
     const connection = block.kind === 'connection';
+    // Rows with their own action read as a plain list of rows: name on the left, a compact
+    // action on the right, like the Shopping List rows, instead of bullets over big buttons.
+    const rowActions = block.rows.some((row) => noBarcodeProduct(row) !== undefined);
     const names = (
-      <ul className="needs-attention-names">
+      <ul className={rowActions ? 'needs-attention-names needs-attention-rows' : 'needs-attention-names'}>
         {block.rows.map((row) => {
           const noBarcodeProductId = noBarcodeProduct(row);
           return (
-          <li key={row.key}>
+          <li key={row.key} className={rowActions ? 'needs-attention-row' : undefined}>
             <span className="needs-attention-name">{displayName(row)}</span>
             {block.kind !== 'answer' && row.attention.stuck && (
               <Text size="xs" fw={600} c="red">{STUCK_ROW_LABEL}</Text>
@@ -204,10 +209,10 @@ export const NeedsAttentionSection = ({ status, storeCtx, onChanged, productIdFo
             )}
             {noBarcodeProductId !== undefined && (
               <Button
-                webHook="needs-attention-action"
+                webHook="needs-attention-row-action"
                 style={actionHeight}
-                variant="light"
-                size="xs"
+                variant="subtle"
+                size="compact-sm"
                 aria-label={noBarcodeButtonAria(displayName(row))}
                 loading={pending === row.key}
                 onPress={() => void markNoBarcode(row, noBarcodeProductId)}
