@@ -5,6 +5,7 @@ import { ScanQueuePage } from './ScanQueuePage';
 import { HOUSEHOLD_SWITCH_EVENT } from '../household/liveHints';
 import { nth } from '@stockbot/shared/indexed';
 import type { ScanEntry } from '@stockbot/shared/types';
+import { stubQueueFetch } from '../../test/openQueue';
 
 const stage1 = vi.hoisted(() => ({ active: false }));
 vi.mock('../../api/client', async (importOriginal) => {
@@ -156,7 +157,7 @@ describe('ScanQueuePage', () => {
       }
       throw new Error(`Unexpected request: ${url}`);
     });
-    vi.stubGlobal('fetch', fetchMock);
+    stubQueueFetch(fetchMock);
 
     render(<ScanQueuePage />);
 
@@ -214,7 +215,7 @@ describe('ScanQueuePage', () => {
       }
       throw new Error(`Unexpected request: ${url}`);
     });
-    vi.stubGlobal('fetch', fetchMock);
+    stubQueueFetch(fetchMock);
 
     render(<ScanQueuePage />);
     await screen.findByText('No pending scans.');
@@ -262,7 +263,7 @@ describe('ScanQueuePage', () => {
       }
       throw new Error(`Unexpected request: ${url}`);
     });
-    vi.stubGlobal('fetch', fetchMock);
+    stubQueueFetch(fetchMock);
 
     render(<ScanQueuePage />);
     await screen.findByText('No pending scans.');
@@ -310,7 +311,7 @@ describe('ScanQueuePage', () => {
       }
       throw new Error(`Unexpected request: ${url}`);
     });
-    vi.stubGlobal('fetch', fetchMock);
+    stubQueueFetch(fetchMock);
 
     render(<ScanQueuePage />);
     await screen.findByText('No pending scans.');
@@ -353,7 +354,7 @@ describe('ScanQueuePage', () => {
       }
       throw new Error(`Unexpected request: ${url}`);
     });
-    vi.stubGlobal('fetch', fetchMock);
+    stubQueueFetch(fetchMock);
 
     render(<ScanQueuePage />);
     await screen.findByText('No pending scans.');
@@ -392,7 +393,7 @@ describe('ScanQueuePage', () => {
       if ((url === '/api/inventory' || url.startsWith('/api/inventory?')) || url === '/api/products') return Promise.resolve(jsonResponse([]));
       throw new Error(`Unexpected request: ${url}`);
     });
-    vi.stubGlobal('fetch', fetchMock);
+    stubQueueFetch(fetchMock);
 
     render(<ScanQueuePage />);
     await expectScannerMode('stock_out');
@@ -438,7 +439,7 @@ describe('ScanQueuePage', () => {
         if ((url === '/api/inventory' || url.startsWith('/api/inventory?')) || url === '/api/products') return Promise.resolve(jsonResponse([]));
         throw new Error(`Unexpected request: ${url}`);
       });
-      vi.stubGlobal('fetch', fetchMock);
+      stubQueueFetch(fetchMock);
 
       render(<ScanQueuePage />);
       await expectScannerMode('stock_out');
@@ -487,7 +488,7 @@ describe('ScanQueuePage', () => {
         if ((url === '/api/inventory' || url.startsWith('/api/inventory?')) || url === '/api/products') return Promise.resolve(jsonResponse([]));
         throw new Error(`Unexpected request: ${url}`);
       });
-      vi.stubGlobal('fetch', fetchMock);
+      stubQueueFetch(fetchMock);
 
       render(<ScanQueuePage />);
       await act(async () => {
@@ -550,7 +551,7 @@ describe('ScanQueuePage', () => {
       }
       throw new Error(`Unexpected request: ${url}`);
     });
-    vi.stubGlobal('fetch', fetchMock);
+    stubQueueFetch(fetchMock);
 
     render(<ScanQueuePage />);
     await screen.findByText('No pending scans.');
@@ -576,7 +577,7 @@ describe('ScanQueuePage', () => {
       }
       throw new Error(`Unexpected request: ${url}`);
     });
-    vi.stubGlobal('fetch', fetchMock);
+    stubQueueFetch(fetchMock);
 
     render(<ScanQueuePage />);
     await screen.findByText('No pending scans.');
@@ -593,7 +594,7 @@ describe('ScanQueuePage', () => {
   });
 
   it('shows a lookup in progress at the top until the scan event arrives', async () => {
-    vi.stubGlobal('fetch', (input: RequestInfo | URL) => {
+    stubQueueFetch((input: RequestInfo | URL) => {
       const url = String(input);
       if (url.includes('status=pending')) {
         return Promise.resolve(jsonResponse([
@@ -646,7 +647,7 @@ describe('ScanQueuePage', () => {
   });
 
   it('clears a failed lookup and shows the failure message', async () => {
-    vi.stubGlobal('fetch', (input: RequestInfo | URL) => {
+    stubQueueFetch((input: RequestInfo | URL) => {
       const url = String(input);
       if (url.includes('status=pending') || url.includes('status=flagged') || url.includes('status=qr')) {
         return Promise.resolve(jsonResponse([]));
@@ -682,7 +683,7 @@ describe('ScanQueuePage', () => {
   });
 
   it('shows whether the scanner device is connected', async () => {
-    vi.stubGlobal('fetch', (input: RequestInfo | URL) => {
+    stubQueueFetch((input: RequestInfo | URL) => {
       const url = String(input);
       if (url.includes('status=pending') || url.includes('status=flagged') || url.includes('status=qr')) {
         return Promise.resolve(jsonResponse([]));
@@ -711,7 +712,7 @@ describe('ScanQueuePage', () => {
       }
       throw new Error(`Unexpected request: ${url}`);
     });
-    vi.stubGlobal('fetch', fetchMock);
+    stubQueueFetch(fetchMock);
 
     render(<ScanQueuePage />);
     await screen.findByText('Barcode: 111');
@@ -725,7 +726,7 @@ describe('ScanQueuePage', () => {
 
   it('closes the event stream connection on unmount', async () => {
     const fetchMock = vi.fn(() => Promise.resolve(jsonResponse([])));
-    vi.stubGlobal('fetch', fetchMock);
+    stubQueueFetch(fetchMock);
 
     const { unmount } = render(<ScanQueuePage />);
     await screen.findByText('No pending scans.');
@@ -755,7 +756,7 @@ describe('ScanQueuePage', () => {
       }
       throw new Error(`Unexpected request: ${url}`);
     });
-    vi.stubGlobal('fetch', withScannerModeServer(fetchMock));
+    stubQueueFetch(withScannerModeServer(fetchMock));
 
     render(<ScanQueuePage />);
 
@@ -812,7 +813,7 @@ describe('ScanQueuePage', () => {
       }
       throw new Error(`Unexpected request: ${url}`);
     });
-    vi.stubGlobal('fetch', fetchMock);
+    stubQueueFetch(fetchMock);
 
     const { unmount } = render(<ScanQueuePage />);
 
@@ -861,7 +862,7 @@ describe('ScanQueuePage', () => {
       if ((url === '/api/inventory' || url.startsWith('/api/inventory?')) || url === '/api/products') return Promise.resolve(jsonResponse([]));
       throw new Error(`Unexpected request: ${url}`);
     });
-    vi.stubGlobal('fetch', fetchMock);
+    stubQueueFetch(fetchMock);
 
     render(<ScanQueuePage />);
     await screen.findByText('No pending scans.');
@@ -897,7 +898,7 @@ describe('ScanQueuePage', () => {
       }
       throw new Error(`Unexpected request: ${url}`);
     });
-    vi.stubGlobal('fetch', withScannerModeServer(fetchMock));
+    stubQueueFetch(withScannerModeServer(fetchMock));
 
     render(<ScanQueuePage />);
 
@@ -931,7 +932,7 @@ describe('ScanQueuePage', () => {
       }
       throw new Error(`Unexpected request: ${url}`);
     });
-    vi.stubGlobal('fetch', fetchMock);
+    stubQueueFetch(fetchMock);
 
     render(<ScanQueuePage />);
 
@@ -960,7 +961,7 @@ describe('ScanQueuePage', () => {
       }
       throw new Error(`Unexpected request: ${url}`);
     });
-    vi.stubGlobal('fetch', fetchMock);
+    stubQueueFetch(fetchMock);
 
     render(<ScanQueuePage />);
 
@@ -992,7 +993,7 @@ describe('ScanQueuePage', () => {
       }
       throw new Error(`Unexpected request: ${url}`);
     });
-    vi.stubGlobal('fetch', withScannerModeServer(fetchMock));
+    stubQueueFetch(withScannerModeServer(fetchMock));
 
     render(<ScanQueuePage />);
 
@@ -1033,7 +1034,7 @@ describe('ScanQueuePage', () => {
       }
       throw new Error(`Unexpected request: ${url}`);
       });
-      vi.stubGlobal('fetch', withScannerModeServer(fetchMock));
+      stubQueueFetch(withScannerModeServer(fetchMock));
 
       render(<ScanQueuePage />);
 
@@ -1078,7 +1079,7 @@ describe('ScanQueuePage', () => {
       }
       throw new Error(`Unexpected request: ${url}`);
       });
-      vi.stubGlobal('fetch', withScannerModeServer(fetchMock));
+      stubQueueFetch(withScannerModeServer(fetchMock));
 
       render(<ScanQueuePage />);
 
@@ -1138,7 +1139,7 @@ describe('ScanQueuePage', () => {
       }
       throw new Error(`Unexpected request: ${url}`);
       });
-      vi.stubGlobal('fetch', withScannerModeServer(fetchMock));
+      stubQueueFetch(withScannerModeServer(fetchMock));
 
       render(<ScanQueuePage />);
 
@@ -1195,7 +1196,7 @@ describe('ScanQueuePage', () => {
       }
       throw new Error(`Unexpected request: ${url}`);
       });
-      vi.stubGlobal('fetch', withScannerModeServer(fetchMock));
+      stubQueueFetch(withScannerModeServer(fetchMock));
 
       render(<ScanQueuePage />);
 
@@ -1257,7 +1258,7 @@ describe('ScanQueuePage', () => {
       }
       throw new Error(`Unexpected request: ${url}`);
       });
-      vi.stubGlobal('fetch', withScannerModeServer(fetchMock));
+      stubQueueFetch(withScannerModeServer(fetchMock));
 
       render(<ScanQueuePage />);
 
@@ -1318,7 +1319,7 @@ describe('ScanQueuePage', () => {
       }
       throw new Error(`Unexpected request: ${url}`);
       });
-      vi.stubGlobal('fetch', fetchMock);
+      stubQueueFetch(fetchMock);
 
       render(<ScanQueuePage />);
 
@@ -1342,7 +1343,7 @@ describe('ScanQueuePage', () => {
       }
       throw new Error(`Unexpected request: ${url}`);
       });
-      vi.stubGlobal('fetch', fetchMock);
+      stubQueueFetch(fetchMock);
 
       render(<ScanQueuePage />);
 
@@ -1366,7 +1367,7 @@ describe('ScanQueuePage', () => {
       }
       throw new Error(`Unexpected request: ${url}`);
       });
-      vi.stubGlobal('fetch', fetchMock);
+      stubQueueFetch(fetchMock);
 
       render(<ScanQueuePage />);
 
@@ -1406,7 +1407,7 @@ describe('ScanQueuePage', () => {
       }
       throw new Error(`Unexpected request: ${url}`);
       });
-      vi.stubGlobal('fetch', fetchMock);
+      stubQueueFetch(fetchMock);
 
       render(<ScanQueuePage />);
 
@@ -1443,7 +1444,7 @@ describe('ScanQueuePage', () => {
       }
       throw new Error(`Unexpected request: ${url}`);
       });
-      vi.stubGlobal('fetch', withScannerModeServer(fetchMock));
+      stubQueueFetch(withScannerModeServer(fetchMock));
 
       render(<ScanQueuePage />);
 
@@ -1497,7 +1498,7 @@ describe('ScanQueuePage', () => {
       }
       throw new Error(`Unexpected request: ${url}`);
       });
-      vi.stubGlobal('fetch', fetchMock);
+      stubQueueFetch(fetchMock);
 
       render(<ScanQueuePage />);
 
@@ -1543,7 +1544,7 @@ describe('ScanQueuePage', () => {
       }
       throw new Error(`Unexpected request: ${url}`);
       });
-      vi.stubGlobal('fetch', fetchMock);
+      stubQueueFetch(fetchMock);
 
       render(<ScanQueuePage />);
 
@@ -1582,7 +1583,7 @@ describe('ScanQueuePage', () => {
       }
       throw new Error(`Unexpected request: ${url}`);
       });
-      vi.stubGlobal('fetch', withScannerModeServer(fetchMock));
+      stubQueueFetch(withScannerModeServer(fetchMock));
 
       render(<ScanQueuePage />);
 
@@ -1671,7 +1672,7 @@ describe('ScanQueuePage', () => {
       });
 
     it('shows a per-tab count badge for each direction, including null-direction entries under stock out', async () => {
-      vi.stubGlobal('fetch', seedQueue([
+      stubQueueFetch(seedQueue([
         scanEntry({ id: 'in-1', barcode: '111', direction: 'stock_in' }),
         scanEntry({ id: 'out-1', barcode: '222', direction: 'stock_out' }),
         scanEntry({ id: 'null-1', barcode: '333', direction: null }),
@@ -1688,7 +1689,7 @@ describe('ScanQueuePage', () => {
     });
 
     it('hides the badge for a direction with an empty queue but keeps the tab', async () => {
-      vi.stubGlobal('fetch', seedQueue([
+      stubQueueFetch(seedQueue([
         scanEntry({ id: 'out-1', barcode: '222', direction: 'stock_out' }),
       ]));
 
@@ -1707,7 +1708,7 @@ describe('ScanQueuePage', () => {
       const manyStockIn = Array.from({ length: 150 }, (_unused, index) =>
         scanEntry({ id: `in-${index}`, barcode: String(index), direction: 'stock_in' }));
 
-      vi.stubGlobal('fetch', seedQueue(manyStockIn));
+      stubQueueFetch(seedQueue(manyStockIn));
 
       render(<ScanQueuePage />);
 
@@ -1719,7 +1720,7 @@ describe('ScanQueuePage', () => {
       const ninetyNineStockIn = Array.from({ length: 99 }, (_unused, index) =>
         scanEntry({ id: `in-${index}`, barcode: String(index), direction: 'stock_in' }));
 
-      vi.stubGlobal('fetch', seedQueue(ninetyNineStockIn));
+      stubQueueFetch(seedQueue(ninetyNineStockIn));
 
       render(<ScanQueuePage />);
 
@@ -1728,7 +1729,7 @@ describe('ScanQueuePage', () => {
     });
 
     it('drops a tab badge live when its queue empties over the event stream', async () => {
-      vi.stubGlobal('fetch', seedQueue([
+      stubQueueFetch(seedQueue([
         scanEntry({ id: 'in-1', barcode: '111', direction: 'stock_in' }),
         scanEntry({ id: 'out-1', barcode: '222', direction: 'stock_out' }),
       ]));
@@ -1823,7 +1824,7 @@ describe('ScanQueuePage', () => {
         }
         throw new Error(`Unexpected request: ${url}`);
       });
-      vi.stubGlobal('fetch', fetchMock);
+      stubQueueFetch(fetchMock);
 
       render(<ScanQueuePage />);
 
@@ -1871,7 +1872,7 @@ describe('ScanQueuePage', () => {
         category: 'Grocery',
         unitOfMeasure: 'bag',
       });
-      vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
+      stubQueueFetch(vi.fn((input: RequestInfo | URL) => {
         const url = String(input);
         if (url.includes('status=pending')) {
           return Promise.resolve(jsonResponse([
@@ -1967,7 +1968,7 @@ describe('ScanQueuePage', () => {
       // outlive the second flash.
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
       try {
-        vi.stubGlobal('fetch', sessionQueue([
+        stubQueueFetch(sessionQueue([
           scanEntry({
             id: 'oats', barcode: '111', direction: 'stock_in',
             scannedAt: '2026-03-20T16:00:00Z', unitCount: 1,
@@ -2011,7 +2012,7 @@ describe('ScanQueuePage', () => {
     });
 
     it('pulls a rescanned card out of an older session to the top', async () => {
-      vi.stubGlobal('fetch', sessionQueue([
+      stubQueueFetch(sessionQueue([
         scanEntry({
           id: 'yogurt', barcode: '444', direction: 'stock_in',
           scannedAt: '2026-03-20T15:00:00Z', product: product('yogurt', 'Yogurt'), productId: 'yogurt',
@@ -2134,7 +2135,7 @@ describe('ScanQueuePage', () => {
     it('points a disconnected hardware scanner at the camera and does not open it yet', async () => {
       const getUserMedia = vi.fn();
       vi.stubGlobal('navigator', { ...navigator, mediaDevices: { getUserMedia } });
-      vi.stubGlobal('fetch', queueFetch({ connected: false }));
+      stubQueueFetch(queueFetch({ connected: false }));
 
       render(<ScanQueuePage />);
 
@@ -2145,7 +2146,7 @@ describe('ScanQueuePage', () => {
     });
 
     it('says no scanner is connected when none was ever paired', async () => {
-      vi.stubGlobal('fetch', queueFetch({ connected: false, scannerPaired: false }));
+      stubQueueFetch(queueFetch({ connected: false, scannerPaired: false }));
 
       render(<ScanQueuePage />);
 
@@ -2156,7 +2157,7 @@ describe('ScanQueuePage', () => {
 
     it('opens the pairing dialog from the status line and keeps it after the camera opens', async () => {
       installDetector('0123456789012');
-      vi.stubGlobal('fetch', queueFetch({ connected: false }));
+      stubQueueFetch(queueFetch({ connected: false }));
 
       render(<ScanQueuePage />);
 
@@ -2170,7 +2171,7 @@ describe('ScanQueuePage', () => {
     it('enqueues a camera barcode in the current scanner mode', async () => {
       installDetector('0123456789012');
       const posts: Array<{ barcode: string; direction?: string }> = [];
-      vi.stubGlobal('fetch', queueFetch({
+      stubQueueFetch(queueFetch({
         mode: 'stock_out',
         connected: false,
         onScan: (body) => {
@@ -2193,7 +2194,7 @@ describe('ScanQueuePage', () => {
       installDetector('STOCK_IN');
       const posts: string[] = [];
       const modes: string[] = [];
-      vi.stubGlobal('fetch', queueFetch({
+      stubQueueFetch(queueFetch({
         mode: 'stock_out',
         onScan: (body) => {
           posts.push(body.barcode);
@@ -2232,7 +2233,7 @@ describe('ScanQueuePage', () => {
     it('selecting the Stock out tab sets the direction and tags the next scan with it', async () => {
       const modes: string[] = [];
       const posts: Array<{ barcode: string; direction?: string; userId?: string }> = [];
-      vi.stubGlobal('fetch', queueFetch({
+      stubQueueFetch(queueFetch({
         mode: 'stock_in',
         onMode: (mode) => modes.push(mode),
         onScan: (body) => {
@@ -2269,7 +2270,7 @@ describe('ScanQueuePage', () => {
     it('keeps the camera open while the Stock out tab changes the direction', async () => {
       installIdleCamera();
       const modes: string[] = [];
-      vi.stubGlobal('fetch', queueFetch({
+      stubQueueFetch(queueFetch({
         mode: 'stock_in',
         onMode: (mode) => modes.push(mode),
       }));
@@ -2303,7 +2304,7 @@ describe('ScanQueuePage', () => {
     });
 
     it('shows the server error when a mode switch cannot be saved', async () => {
-      vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      stubQueueFetch(vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input);
         if (url.endsWith('/api/scanner/mode') && init?.method === 'POST') {
           return Promise.resolve(new Response(JSON.stringify({ error: 'The scanner mode could not be saved.' }), {
@@ -2358,7 +2359,7 @@ describe('ScanQueuePage', () => {
       const pending = new Promise<Response>((resolve) => {
         releasePending = resolve;
       });
-      vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
+      stubQueueFetch(vi.fn((input: RequestInfo | URL) => {
         const url = String(input);
         if (url.includes('status=pending')) return pending;
         if (url.includes('status=flagged') || url.includes('status=qr')) return Promise.resolve(jsonResponse([]));
@@ -2424,7 +2425,7 @@ describe('ScanQueuePage', () => {
         }
         throw new Error(`Unexpected request: ${url}`);
       });
-      vi.stubGlobal('fetch', fetchMock);
+      stubQueueFetch(fetchMock);
       render(<ScanQueuePage />);
       return { patches, releaseRefresh, pendingLoads: () => pendingLoads };
     };
@@ -2521,7 +2522,7 @@ describe('QR misread', () => {
       }
       throw new Error(`Unexpected request: ${url}`);
     });
-    vi.stubGlobal('fetch', fetchMock);
+    stubQueueFetch(fetchMock);
 
     render(<ScanQueuePage />);
 
@@ -2584,7 +2585,7 @@ describe('ScanQueuePage find by name', () => {
       }
       throw new Error(`Unexpected request: ${url} ${init?.method ?? ''}`);
     });
-    vi.stubGlobal('fetch', fetchMock);
+    stubQueueFetch(fetchMock);
 
     render(<><ToastHost /><ScanQueuePage /></>);
     await expectScannerMode('stock_in');
@@ -2622,7 +2623,7 @@ describe('ScanQueuePage opening banner', () => {
       }
       return Promise.resolve(jsonResponse([]));
     });
-    vi.stubGlobal('fetch', fetchMock);
+    stubQueueFetch(fetchMock);
     vi.stubGlobal('EventSource', FakeEventSource);
     return fetchMock;
   };
@@ -2679,7 +2680,7 @@ describe('ScanQueuePage overlapping loads and stream fallback', () => {
       }
       throw new Error(`Unexpected request: ${url}`);
     });
-    vi.stubGlobal('fetch', fetchMock);
+    stubQueueFetch(fetchMock);
     return { pendingRequests: () => pendingRequests };
   }
 

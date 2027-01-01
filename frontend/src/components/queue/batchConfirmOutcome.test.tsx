@@ -1058,7 +1058,7 @@ describe('scan commit outcomes', () => {
         const first = [goneInstance, keptInstance];
         return instanceFetches === 1 ? first : (row.instancesAfter ?? first);
       })
-      .on('GET', /status=pending/, () =>
+      .on('GET', '/api/scans', () =>
         pending === 'crowd' ? (row.cards ?? []) : pendingEntries(pending, row.kept ?? []))
       .on('GET', '/api/inventory', () => householdFor(row))
       .on('GET', '/api/products/lookup', { product: null, source: '' })

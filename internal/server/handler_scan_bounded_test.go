@@ -52,6 +52,7 @@ func TestScanQueueReturnsOnlyOpenRowsOldestFirst(t *testing.T) {
 	handler, env := setupTestWithDB(t)
 	finishOpening(env)
 	seedBoundedScans(t, env, scan.HistoryPageSize*3)
+	seedLooseScan(env, "open-qr", "https://example.test/qr", scan.StockIn, 1, nil, scan.QR, time.Date(2026, 5, 1, 7, 30, 0, 0, time.UTC))
 	other, err := tenant.New(cedarHousehold(t, env.DB))
 	if err != nil {
 		t.Fatal(err)
@@ -66,7 +67,7 @@ func TestScanQueueReturnsOnlyOpenRowsOldestFirst(t *testing.T) {
 
 	for _, path := range []string{"/api/scans", "/api/scans?since=0", "/api/scans?userId=user-1"} {
 		got := listedScanIDs(t, exchangeJSON(t, handler, http.MethodGet, path, "", http.StatusOK))
-		if strings.Join(got, ",") != "open-b,open-a" {
+		if strings.Join(got, ",") != "open-b,open-a,open-qr" {
 			t.Fatalf("%s = %v, want the open rows oldest first and nothing from another household", path, got)
 		}
 	}

@@ -564,6 +564,28 @@ func (r *Registry) ObserveWriteError(eventType string) {
 
 // AcceptClientReport validates and stores one browser report.
 func (r *Registry) AcceptClientReport(in InboundReport) error {
+	if err := validateClientReport(in); err != nil {
+		return err
+	}
+	r.storeClientReport(in)
+	return nil
+}
+
+// AcceptClientReports stores a batch of browser reports. One bad report
+// rejects the whole batch, so a batch is either kept or not.
+func (r *Registry) AcceptClientReports(in []InboundReport) error {
+	for _, report := range in {
+		if err := validateClientReport(report); err != nil {
+			return err
+		}
+	}
+	for _, report := range in {
+		r.storeClientReport(report)
+	}
+	return nil
+}
+
+func validateClientReport(in InboundReport) error {
 	if _, ok := clientKinds[in.Kind]; !ok {
 		return errUnknownKind
 	}
@@ -581,7 +603,10 @@ func (r *Registry) AcceptClientReport(in InboundReport) error {
 		badResourceBytes(in.CSSTransferBytes) || badResourceBytes(in.CSSEncodedBytes) {
 		return errBadResources
 	}
+	return nil
+}
 
+func (r *Registry) storeClientReport(in InboundReport) {
 	rep := ClientReport{
 		At:                 time.Now().UTC().Format(time.RFC3339),
 		Kind:               in.Kind,
@@ -669,7 +694,6 @@ func (r *Registry) AcceptClientReport(in InboundReport) error {
 				rep.Kind, rep.Page, rep.Route, rep.Status, rep.DurationMs, rep.Skipped, suppressed, rep.Message)
 		}
 	}
-	return nil
 }
 
 // routeSnapshots lists per-route stats sorted by route. The caller holds r.mu.

@@ -5,6 +5,7 @@ import { BATCH_FAILURE_FALLBACK, BUSY_SENTENCE, NOTHING_ON_HAND_TITLE, NO_SPACE_
 import { ScanQueuePage } from './ScanQueuePage';
 import type { ScanEntry } from '@stockbot/shared/types';
 import { HOUSEHOLD_SWITCH_EVENT } from '../household/liveHints';
+import { stubQueueFetch } from '../../test/openQueue';
 
 class FakeEventSource {
   static instances: FakeEventSource[] = [];
@@ -201,7 +202,7 @@ const renderQueue = (harness: QueueHarness) => {
     }
     return Promise.reject(new Error(`Unexpected request: ${method} ${url}`));
   });
-  vi.stubGlobal('fetch', fetchMock);
+  stubQueueFetch(fetchMock);
   render(
     <>
       <ToastHost />

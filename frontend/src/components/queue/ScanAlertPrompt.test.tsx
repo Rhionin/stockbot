@@ -3,6 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import { ScanQueuePage } from './ScanQueuePage';
 import { openScanAlert } from './browserScanAlert';
 import { setBackgroundAlerts } from './pushAlerts';
+import { stubQueueFetch } from '../../test/openQueue';
 
 class FakeNotification {
   static permission: NotificationPermission = 'default';
@@ -44,7 +45,7 @@ describe('ScanQueuePage scan alerts', () => {
     FakeNotification.requestPermission = vi.fn(() => Promise.resolve<NotificationPermission>('default'));
     vi.stubGlobal('Notification', FakeNotification);
     vi.stubGlobal('EventSource', FakeEventSource);
-    vi.stubGlobal('fetch', (input: RequestInfo | URL) => {
+    stubQueueFetch((input: RequestInfo | URL) => {
       const url = String(input);
       if (url.includes('status=pending') || url.includes('status=flagged') || url.includes('status=qr')) return Promise.resolve(jsonResponse([]));
       if ((url === '/api/inventory' || url.startsWith('/api/inventory?')) || url === '/api/products') return Promise.resolve(jsonResponse([]));
@@ -69,7 +70,7 @@ describe('ScanQueuePage scan alerts', () => {
   it('selects the tab a scan alert named', async () => {
     const modePosts: string[] = [];
     vi.stubGlobal('EventSource', FakeEventSource);
-    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+    stubQueueFetch((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (url.endsWith('/api/scanner/mode') && init?.method === 'POST') {
         const body = JSON.parse(String(init.body)) as { mode: string };
@@ -101,7 +102,7 @@ describe('ScanQueuePage scan alerts', () => {
     const modePosts: string[] = [];
     window.history.replaceState({ stockbotPaneSeeded: true }, '', '/?scanAlert=stock_out&item=item-1#history');
     vi.stubGlobal('EventSource', FakeEventSource);
-    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+    stubQueueFetch((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (url.endsWith('/api/scanner/mode') && init?.method === 'POST') {
         const body = JSON.parse(String(init.body)) as { mode: string };

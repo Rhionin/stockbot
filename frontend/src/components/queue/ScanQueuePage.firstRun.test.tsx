@@ -4,6 +4,7 @@ import { ScanQueuePage } from './ScanQueuePage';
 import { HouseholdSessionContext } from '../auth/householdSession';
 import type { AuthSession } from '@stockbot/shared/contract';
 import type { ScanEntry } from '@stockbot/shared/types';
+import { stubQueueFetch } from '../../test/openQueue';
 
 class QuietEventSource {
   onopen: (() => void) | null = null;
@@ -26,7 +27,7 @@ const json = (body: unknown) =>
 
 function installBackend(options: { paired: boolean }) {
   const created: ScanEntry[] = [];
-  vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+  stubQueueFetch(vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     if (url.endsWith('/api/scans') && init?.method === 'POST') {
       const body = JSON.parse(String(init.body)) as { barcode: string };

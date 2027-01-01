@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OFFLINE_SENTENCE, UPDATING_SENTENCE, applyHttpResponse, serverNoticeText } from '@stockbot/shared/contract';
 import { getSession, listScanEntries, resetStage1Client, stage1AuthActive } from './client';
+import { stubQueueFetch } from '../test/openQueue';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -22,7 +23,7 @@ describe('stage-1 session compatibility', () => {
 
   it('reads only the stage-1 session route', async () => {
     const urls: string[] = [];
-    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
+    stubQueueFetch(vi.fn((input: RequestInfo | URL) => {
       const url = String(input);
       urls.push(url);
       if (url === '/api/auth/session') return Promise.resolve(json({ ...account, kind: 'signed_out', user: null, activeHouseholdId: null }));
@@ -36,7 +37,7 @@ describe('stage-1 session compatibility', () => {
 
   it('does not fall back when the stage-1 route cannot be reached', async () => {
     let calls = 0;
-    vi.stubGlobal('fetch', vi.fn(() => {
+    stubQueueFetch(vi.fn(() => {
       calls += 1;
       return Promise.reject(new TypeError('Failed to fetch'));
     }));
@@ -46,7 +47,7 @@ describe('stage-1 session compatibility', () => {
 
   it('strips userId and sends the household only after a stage-1 session', async () => {
     const seen: { url: string; household: string | null }[] = [];
-    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+    stubQueueFetch(vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       const headers = new Headers(init?.headers);
       seen.push({ url, household: headers.get('X-Household-Id') });
