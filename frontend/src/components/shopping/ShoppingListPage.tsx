@@ -42,7 +42,9 @@ import {
   setItemTarget,
   listProviders,
   listStores,
+  getGroupStores,
   getProductStores,
+  putGroupStores,
   putProductStores,
   markShoppingListItemPurchased,
   stage1AuthActive,
@@ -488,12 +490,19 @@ export const ShoppingListPage = () => {
     await refresh();
   };
 
+  // A group line can swap to another member, so its tag goes on the group, which covers every member.
   const tagForStore = async (entry: ShoppingListEntry, storeId: string) => {
+    const groupId = entry.group?.id;
     const productId = inventoryByItemId.get(entry.itemId)?.item.product.id;
-    if (productId === undefined) return;
+    if (groupId === undefined && productId === undefined) return;
     try {
-      const current = await getProductStores(productId);
-      await putProductStores(productId, [...current.storeIds, storeId]);
+      if (groupId !== undefined) {
+        const current = await getGroupStores(groupId);
+        await putGroupStores(groupId, [...current.storeIds, storeId]);
+      } else if (productId !== undefined) {
+        const current = await getProductStores(productId);
+        await putProductStores(productId, [...current.storeIds, storeId]);
+      }
       await refresh();
     } catch (e) {
       setError(requestErrorMessage(e, 'Could not save where to buy.'));
