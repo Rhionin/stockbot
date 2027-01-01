@@ -43,10 +43,13 @@ func TestShoppingListGETByteIdenticalAcross030(t *testing.T) {
 	for _, c := range lent {
 		mustExecTest(t, conn, `ALTER TABLE `+c.table+` ADD COLUMN `+c.column)
 	}
+	// 042's household categories table is read the same way; lend it too.
+	mustExecTest(t, conn, `CREATE TABLE household_product_categories (household_id TEXT NOT NULL, product_id TEXT NOT NULL, category TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (household_id, product_id))`)
 	before := shoppingListBody(t, handler)
 	for _, c := range lent {
 		mustExecTest(t, conn, `ALTER TABLE `+c.table+` DROP COLUMN `+strings.Fields(c.column)[0])
 	}
+	mustExecTest(t, conn, `DROP TABLE household_product_categories`)
 	if err := app.RunMigrations(conn); err != nil {
 		t.Fatal(err)
 	}
