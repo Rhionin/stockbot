@@ -214,6 +214,18 @@ func restoreLink(root, previous string) error {
 	return swapLink(filepath.Join(root, "current"), previous)
 }
 
+// restoreCurrent points current back at previous, or removes current when
+// there was no release before the one being undone.
+func restoreCurrent(root, previous string) error {
+	if previous != "" {
+		return restoreLink(root, previous)
+	}
+	if err := os.Remove(filepath.Join(root, "current")); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return nil
+}
+
 func pruneReleases(root string) {
 	current, _ := os.Readlink(filepath.Join(root, "current"))
 	previous, _ := os.Readlink(filepath.Join(root, "previous"))

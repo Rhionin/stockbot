@@ -741,6 +741,7 @@ export const ShoppingListPage = () => {
               status={listStatus}
               storeCtx={connectNoticeCtx}
               onChanged={() => void loadShoppingList()}
+              productIdForItem={(itemId) => inventoryByItemId.get(itemId)?.item.product.id}
             />
             {loading && <Loader aria-label="Loading shopping plan" />}
             {krogerNotice !== '' && (
