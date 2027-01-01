@@ -655,9 +655,33 @@ a.group-row {
   margin-top: 0.35rem;
 }
 
-.needs-attention-names li > [data-ui~='needs-attention-action'] {
+/* A list whose rows carry their own action: no bullets, name left, compact action right. */
+.needs-attention-rows {
+  list-style: none;
+  padding-left: 0;
+}
+
+.needs-attention-rows .needs-attention-row {
   display: flex;
-  margin-top: var(--stock-spacing-xs);
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--stock-spacing-sm);
+  min-height: 44px;
+  margin-top: 0;
+}
+
+.needs-attention-rows .needs-attention-row + .needs-attention-row {
+  border-top: 1px solid var(--stock-color-default-border);
+}
+
+.needs-attention-row > .needs-attention-name {
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+
+.needs-attention-row > [role='alert'] {
+  flex-basis: 100%;
 }
 
 @media (min-width: 48em) {

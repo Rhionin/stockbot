@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { ToastHost } from '@stockbot/ui/primitives';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { krogerAppAskAdminConnect } from '@stockbot/shared/krogerAppCopy';
 import {
@@ -16,6 +17,7 @@ import type {
   ShoppingListStatusEntry,
   ShoppingListStatusResponse,
 } from '@stockbot/shared/types';
+import { nth } from '@stockbot/shared/indexed';
 import { NeedsAttentionSection } from './NeedsAttentionSection';
 
 const ctx = { store: 'Kroger', storePossessive: "Kroger's" };
@@ -384,15 +386,16 @@ describe('Needs attention section', () => {
     const renderMarkable = (status: ShoppingListStatusResponse, onChanged: () => void = () => undefined) =>
       render(
         <MemoryRouter>
+          <ToastHost />
           <NeedsAttentionSection status={status} storeCtx={ctx} onChanged={onChanged} productIdForItem={(id) => products[id]} />
         </MemoryRouter>,
       );
-    const stubProductApi = (put: () => Promise<Response>) => {
+    const stubProductApi = (put: (call: number) => Promise<Response>) => {
       const bodies: unknown[] = [];
       const fetchMock = vi.fn((url: string, init?: RequestInit) => {
         if (init?.method === 'PUT') {
           bodies.push({ url, body: JSON.parse(String(init.body)) as unknown });
-          return put();
+          return put(bodies.length);
         }
         return jsonResponse({
           id: 'prod-beef', name: 'Ground beef', category: 'Meat', unitOfMeasure: 'lb bag', createdAt: '2026-03-20T10:00:00Z', noBarcode: false,
@@ -412,6 +415,39 @@ describe('Needs attention section', () => {
         url: expect.stringContaining('/api/products/prod-beef') as unknown,
         body: { name: 'Ground beef', category: 'Meat', unitOfMeasure: 'lb bag', noBarcode: true },
       }]);
+    });
+
+    it('offers an undo that clears the mark again and refreshes the list', async () => {
+      const bodies = stubProductApi(() => jsonResponse({ id: 'prod-beef', name: 'Ground beef', category: 'Meat' }));
+      const onChanged = vi.fn();
+      renderMarkable(statusOf([line('a', 'Ground beef', noBarcode('item-beef'))]), onChanged);
+      fireEvent.click(screen.getByRole('button', { name: "Ground beef doesn't have a barcode" }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+      await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(2));
+      expect(bodies.map((call) => (call as { body: { noBarcode: boolean } }).body.noBarcode)).toEqual([true, false]);
+    });
+
+    it('says how to turn the mark off on the item when the undo fails', async () => {
+      stubProductApi((call) => call === 1
+        ? jsonResponse({ id: 'prod-beef', name: 'Ground beef', category: 'Meat' })
+        : Promise.resolve(new Response(JSON.stringify({ error: 'nope' }), { status: 400, headers: { 'Content-Type': 'application/json' } })));
+      const onChanged = vi.fn();
+      renderMarkable(statusOf([line('a', 'Ground beef', noBarcode('item-beef'))]), onChanged);
+      fireEvent.click(screen.getByRole('button', { name: "Ground beef doesn't have a barcode" }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+      expect(await screen.findByText(/Couldn't undo/)).toBeInTheDocument();
+      expect(onChanged).toHaveBeenCalledTimes(1);
+    });
+
+    it('puts each button on its own item\'s row, next to the name', () => {
+      renderMarkable(statusOf([
+        line('a', 'Ground beef', noBarcode('item-beef')),
+        line('b', 'Tea', noBarcode('item-tea')),
+      ]));
+      const rows = screen.getAllByRole('listitem');
+      expect(within(nth(rows, 0)).getByText('Ground beef')).toBeInTheDocument();
+      expect(within(nth(rows, 0)).getByRole('button', { name: "Ground beef doesn't have a barcode" })).toHaveTextContent('Mark no barcode');
+      expect(within(nth(rows, 1)).getByRole('button', { name: "Tea doesn't have a barcode" })).toBeInTheDocument();
     });
 
     it('gives each flagged item its own button', () => {
