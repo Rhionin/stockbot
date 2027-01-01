@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Drawer, Stack, Switch, Text } from '@stockbot/ui/primitives';
+import { Alert, Drawer, Loader, Stack, Switch, Text } from '@stockbot/ui/primitives';
 import { inlineFailure } from '@stockbot/shared/contract';
 import type { HouseholdStore } from '@stockbot/shared/types';
 import { getGroupStores, getProductStores, listStores, putGroupStores, putProductStores } from '../../api/client';
@@ -67,6 +67,7 @@ export function WhereToBuySheet({ opened, target, onClose, onSaved }: WhereToBuy
     >
       <Stack gap="sm">
         {error !== '' && <Alert color="red" variant="light" role="alert">{error}</Alert>}
+        {stores === null && error === '' && <Loader aria-label="Loading stores" />}
         {stores !== null && stores.length === 0 && (
           <Text size="sm">Add a store in household settings first.</Text>
         )}

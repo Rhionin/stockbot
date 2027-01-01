@@ -122,6 +122,39 @@ describe('WhereToBuySheet', () => {
   });
 });
 
+describe('WhereToBuySheet while stores load', () => {
+  const holdStores = () => {
+    let answer: (response: Response) => void = () => undefined;
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === '/api/stores') return new Promise<Response>((resolve) => { answer = resolve; });
+      if (url === '/api/products/p1/stores') return Promise.resolve(json({ storeIds: [], groupStoreIds: [], effectiveStoreIds: [] }));
+      return Promise.resolve(json({}, 404));
+    }));
+    render(<WhereToBuySheet opened target={{ kind: 'product', id: 'p1', name: 'Beef' }} onClose={() => {}} />);
+    return (response: Response) => answer(response);
+  };
+
+  it('shows a labelled loading indicator until the stores arrive', async () => {
+    const answer = holdStores();
+    expect(await screen.findByRole('progressbar', { name: 'Loading stores' })).toBeInTheDocument();
+    expect(screen.queryByRole('switch')).toBeNull();
+
+    answer(json({ stores: [mk('a', 'Costco')], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
+    expect(await screen.findByRole('switch', { name: 'Costco' })).toBeInTheDocument();
+    expect(screen.queryByRole('progressbar', { name: 'Loading stores' })).toBeNull();
+  });
+
+  it('replaces the loading indicator with the error when the stores fail to load', async () => {
+    const answer = holdStores();
+    expect(await screen.findByRole('progressbar', { name: 'Loading stores' })).toBeInTheDocument();
+
+    answer(json({ error: 'Stores are unavailable right now.', code: 'internal' }, 500));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Stores are unavailable right now.');
+    expect(screen.queryByRole('progressbar', { name: 'Loading stores' })).toBeNull();
+  });
+});
+
 describe('Kroger cart store setting', () => {
   const withProviders = (calls: Call[]) => {
     const inner = globalThis.fetch;
