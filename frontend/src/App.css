@@ -649,6 +649,11 @@ a.group-row {
   margin-top: 0.35rem;
 }
 
+.needs-attention-names li > [data-ui~='needs-attention-action'] {
+  display: flex;
+  margin-top: var(--stock-spacing-xs);
+}
+
 @media (min-width: 48em) {
   .needs-attention-block[data-layout='stacked'] > [data-ui~='needs-attention-fix'] {
     justify-self: start;
