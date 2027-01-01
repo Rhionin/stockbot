@@ -8,7 +8,9 @@ import {
 } from '@stockbot/shared/zeroForTripCopy';
 import { shouldShowZeroForTripNudge, type RestockNudgeTarget } from '@stockbot/shared/zeroForTripNudge';
 import type { RestockSnapshot } from '../../restock/types';
+import { ProductLink } from '../inventory/ProductLink';
 import { ShoppingRowThumb } from './ShoppingRowThumb';
+import { useRowOpensItem } from './rowOpen';
 import { ChangeAmountWithSkipConfirm } from './ChangeAmountWithSkipConfirm';
 import { ZeroForTripNudge, type ZeroForTripNudgeProps } from './ZeroForTripNudge';
 
@@ -53,12 +55,17 @@ export function ZeroForTripStatusBlock({
   const sentence = formatZeroForTripStatusLine(actorFields);
   const line = nudgeLineFromRow(row, productName);
   const showNudge = nudge != null && shouldShowZeroForTripNudge(line, restock, groups);
+  // A group's skipped row stands for several items, so only a single item opens details.
+  const itemId = row.groupId ? undefined : row.itemId ?? undefined;
+  const rowOpens = useRowOpensItem(itemId);
 
   return (
-    <div className="shopping-row__main">
+    <div className="shopping-row__main" {...rowOpens}>
       <ShoppingRowThumb src={imageUrl} name={title} />
       <div className="shopping-row__text">
-        <Text fw={600} webHook="shopping-row-name">{title}</Text>
+        <Text fw={600} webHook="shopping-row-name">
+          <ProductLink itemId={itemId} className="shopping-row__open" label={`Details for ${title}`}>{title}</ProductLink>
+        </Text>
         <Text size="xs" c="dimmed" webHook="shopping-row-meta">{sentence}</Text>
       </div>
       {changeAmount != null && (
