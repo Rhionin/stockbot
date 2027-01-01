@@ -77,6 +77,14 @@ async function expectSendInReach(page: Page) {
   expect(sendBox.y + sendBox.height).toBeLessThanOrEqual(navBox.y + 1)
 }
 
+// Once the list has scrolled, the pinned bar sits right under the header, so no
+// row shows in a gap between them.
+async function expectBarFlushUnderHeader(page: Page) {
+  const barBox = (await page.locator("[data-ui~='shopping-send-bar']").boundingBox())!
+  const headerBox = (await page.locator("[data-ui~='app-shell-header']").boundingBox())!
+  expect(Math.abs(barBox.y - (headerBox.y + headerBox.height))).toBeLessThanOrEqual(2)
+}
+
 for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 700 }]) {
   test(`Send stays in reach while a long list scrolls at ${viewport.width}px`, async ({ page }) => {
     await page.setViewportSize(viewport)
@@ -85,6 +93,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 700 }
 
     await scrollListTo(page, 'middle')
     await expectSendInReach(page)
+    await expectBarFlushUnderHeader(page)
 
     await scrollListTo(page, 'bottom')
     await expectSendInReach(page)
