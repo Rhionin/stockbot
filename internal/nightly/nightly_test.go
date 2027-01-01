@@ -157,6 +157,40 @@ func TestFailedUploadReportsErrorCheckIn(t *testing.T) {
 	}
 }
 
+func TestFailedBackupKeepsOlderSnapshots(t *testing.T) {
+	store := newStore()
+	var seeded []string
+	for _, day := range []int{24, 25, 26} {
+		base := fmt.Sprintf("nightly/2026-12-%02dT103000Z", day)
+		store.objs[base+".pantry.db.gz.age"] = []byte("x")
+		store.objs[base+".manifest.json"] = []byte("{}")
+		seeded = append(seeded, base+".pantry.db.gz.age", base+".manifest.json")
+	}
+	store.failPut = true
+	job, _, mon, st, _ := newJob(t, store)
+	job.Keep = 2
+	if err := job.RunOnce(context.Background()); err == nil {
+		t.Fatal("expected an error")
+	}
+	if len(mon.results) != 1 || mon.results[0] || st.ok || st.n != 1 {
+		t.Fatalf("monitor=%v status=%+v", mon.results, st)
+	}
+	sort.Strings(seeded)
+	if got := store.keys(); strings.Join(got, ",") != strings.Join(seeded, ",") {
+		t.Fatalf("a failed backup changed the bucket: %v", got)
+	}
+
+	store.failPut = false
+	if err := job.RunOnce(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range []string{"nightly/2026-12-24T103000Z.pantry.db.gz.age", "nightly/2026-12-25T103000Z.pantry.db.gz.age"} {
+		if _, ok := store.objs[k]; ok {
+			t.Fatalf("a successful backup kept %s beyond Keep", k)
+		}
+	}
+}
+
 func TestTrimKeepsNewest30NightlyOnly(t *testing.T) {
 	store := newStore()
 	for i := 1; i <= 35; i++ {
