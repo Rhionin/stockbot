@@ -163,13 +163,32 @@ if [[ "$*" == *" -d "* ]]; then
   printf '%s\n' "drill-container"
   exit 0
 fi
-if [[ "$*" == *"/api/build"* || "$*" == *"/api/products"* ]]; then
+if [[ "$*" == *"http://pantry-drill-"* && -n "${ABORT_ON_PROBE:-}" ]]; then
+  # Stop the drill the way Ctrl-C or a closed terminal would, mid-smoke.
+  drill_pid=$(printf '%s\n' "$*" | sed -n 's/.*--network pantry-drill-\([0-9]*\).*/\1/p')
+  kill -TERM "$drill_pid"
+  printf '000'
+  exit 0
+fi
+if [[ "$*" == *"/api/products"* ]]; then
+  # The real server refuses /api/products without a session.
+  printf '%s' "${PRODUCTS_CODE:-401}"
+  exit 0
+fi
+if [[ "$*" == *"/health"* || "$*" == *"/api/build"* ]]; then
   printf '200'
   exit 0
 fi
 exit 0
 EOF
 chmod +x "$work/bin/docker"
+cat >"$work/bin/shred" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"${SHRED_LOG:?}"
+[[ "$1" == -u ]] && rm -f "$2"
+exit 0
+EOF
+chmod +x "$work/bin/shred"
 cat >"$work/bin/age" <<EOF
 #!/usr/bin/env bash
 set -euo pipefail
@@ -195,6 +214,7 @@ drill() {
   local rc
   set +e
   DOCKER_LOG="$work/docker.log" \
+    SHRED_LOG="$work/shred.log" \
     SMOKE_PID="$work/smoke.pid" \
     PATH="$work/bin:$PATH" \
     BACKUP_DRILL_DOCKER="$work/bin/docker" \
@@ -231,7 +251,8 @@ grep -q 'drill finished in' "$work/out" || fail "elapsed time was not reported"
 [[ -f "$work/cj-age.txt" ]] || fail "identity file outside scratch was deleted"
 log=$(cat "$work/docker.log")
 [[ "$log" == *"network create --internal"* ]] || fail "smoke network was not internal"
-[[ "$log" == *"/api/build"* && "$log" == *"/api/products"* ]] || fail "probe did not ask for the API"
+[[ "$log" == *"/health"* && "$log" == *"/api/build"* && "$log" == *"/api/products"* ]] || fail "probe did not ask for the API"
+[[ "$log" == *"rm -f pantry-drill-"* && "$log" == *"network rm pantry-drill-"* ]] || fail "smoke container or network was left behind"
 [[ "$log" == *"-p "* || "$log" == *127.0.0.1:* ]] && fail "smoke published a host port"
 app_line=$(printf '%s\n' "$log" | grep ' -d ' | head -1)
 probe_line=$(printf '%s\n' "$log" | grep '/api/build' | head -1)
@@ -310,9 +331,28 @@ grep -q 'refusing to run on the pantry Pi' "$work/err" || fail "pi refusal missi
 rc=$(drill --identity "$work/cj-age.txt" --paste-identity --bucket-dir "$work/bucket")
 [[ "$rc" == 2 ]] || fail "both identity modes rc=$rc"
 
+rc=$(PRODUCTS_CODE=200 drill --identity "$work/cj-age.txt" --bucket-dir "$work/bucket")
+[[ "$rc" == 1 ]] || fail "open /api/products rc=$rc err=$(cat "$work/err")"
+grep -q 'did not require a sign-in' "$work/err" || fail "open /api/products was not reported"
+
+: >"$work/docker.log"
+rc=$(ABORT_ON_PROBE=1 drill --identity "$work/cj-age.txt" --bucket-dir "$work/bucket")
+[[ "$rc" == 143 ]] || fail "stopped drill rc=$rc err=$(cat "$work/err")"
+abort_log=$(cat "$work/docker.log")
+abort_net=$(printf '%s\n' "$abort_log" | grep ' -d ' | head -1 | sed -n 's/.*--network \([^ ]*\).*/\1/p')
+[[ "$abort_net" == pantry-drill-* ]] || fail "stopped drill never started the app: $abort_log"
+printf '%s\n' "$abort_log" | grep -qx "rm -f $abort_net" || fail "stopped drill left the container running"
+printf '%s\n' "$abort_log" | grep -qx "network rm $abort_net" || fail "stopped drill left the network behind"
+abort_scratch=$(printf '%s\n' "$abort_log" | grep ' -d ' | head -1 | sed -n 's/.* -v \([^ :]*\)\/data:\/data .*/\1/p')
+[[ "$abort_scratch" == */pantry-restore-drill.* ]] || fail "could not find the stopped drill's scratch: $abort_log"
+[[ ! -e "$abort_scratch" ]] || fail "stopped drill left its scratch directory"
+[[ "$(grep -c "http://pantry-drill-" "$work/docker.log")" -le 1 ]] || fail "stopped drill kept probing"
+
+: >"$work/shred.log"
 rc=$(printf '%s\n' "$(cat "$work/cj-age.txt")" | drill --paste-identity --bucket-dir "$work/bucket")
 [[ "$rc" == 0 ]] || fail "paste identity rc=$rc err=$(cat "$work/err") out=$(cat "$work/out")"
 grep -q 'scratch removed' "$work/out" || fail "pasted drill did not remove scratch"
+grep -q '^-u .*/pantry-restore-drill\.[^/]*/age-identity\.txt$' "$work/shred.log" || fail "pasted identity was not shredded on a normal exit"
 [[ -f "$work/cj-age.txt" ]] || fail "source identity was deleted after paste"
 [[ "$(cat "$work/out" "$work/err")" != *AGE-SECRET-KEY-* ]] || fail "pasted identity was printed"
 if find /dev/shm /tmp -maxdepth 2 -name 'age-identity.txt' -print 2>/dev/null | grep -q .; then

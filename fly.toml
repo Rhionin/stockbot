@@ -5,6 +5,13 @@
 app = "stockbot-inventory"
 primary_region = "sjc"
 
+# On a stop or deploy, Litestream (PID 1) passes the signal to the server,
+# waits for it to drain (shutdownTimeout in cmd/server) and then uploads the
+# last WAL frames to R2. Fly's default is SIGINT and 5s before SIGKILL, which
+# the server's own drain uses up.
+kill_signal = "SIGTERM"
+kill_timeout = "30s"
+
 # One machine: the database is a single SQLite file on one volume.
 [[vm]]
   size = "shared-cpu-1x"

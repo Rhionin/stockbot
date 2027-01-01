@@ -194,7 +194,17 @@ if [[ -d /dev/shm && -w /dev/shm ]]; then
 fi
 scratch=$(mktemp -d "$scratch_parent/pantry-restore-drill.XXXXXX")
 chmod 0700 "$scratch"
+DOCKER="${BACKUP_DRILL_DOCKER:-docker}"
+net=""
+saved_stty=""
 cleanup() {
+  if [[ -n "$saved_stty" ]]; then
+    stty "$saved_stty" 2>/dev/null || true
+  fi
+  if [[ -n "$net" ]]; then
+    "$DOCKER" rm -f "$net" >/dev/null 2>&1 || true
+    "$DOCKER" network rm "$net" >/dev/null 2>&1 || true
+  fi
   if [[ "$paste_identity" -eq 1 && -n "${identity:-}" && -f "$identity" ]]; then
     case "$identity" in
       "$scratch"/*)
@@ -208,12 +218,15 @@ cleanup() {
   fi
   rm -rf "$scratch"
 }
-trap cleanup EXIT INT TERM
+# INT and TERM exit, so the EXIT trap tears everything down once and the
+# drill does not carry on after it was stopped.
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 if [[ "$paste_identity" -eq 1 ]]; then
   identity="$scratch/age-identity.txt"
   echo "Paste the age identity, then end input." >&2
-  saved_stty=""
   if [[ -t 0 ]]; then
     saved_stty=$(stty -g)
     stty -echo
@@ -224,6 +237,7 @@ if [[ "$paste_identity" -eq 1 ]]; then
   set -e
   if [[ -n "$saved_stty" ]]; then
     stty "$saved_stty"
+    saved_stty=""
   fi
   if [[ "$paste_status" -ne 0 ]]; then
     echo "could not read the pasted age identity" >&2
@@ -366,7 +380,6 @@ print("secrets ok files=%s" % manifest.get("file_count", ""))
 PY
 fi
 
-DOCKER="${BACKUP_DRILL_DOCKER:-docker}"
 image="${PANTRY_DRILL_IMAGE:-ghcr.io/rhionin/pantry:latest}"
 probe_image="${PANTRY_DRILL_PROBE_IMAGE:-curlimages/curl@sha256:c1fe1679c34d9784c1b0d1e5f62ac0a79fca01fb6377cdd33e90473c6f9f9a69}"
 mkdir -p "$scratch/data"
@@ -379,7 +392,8 @@ fi
 net="pantry-drill-$$"
 # The app stays on an internal network, so published ports would be dropped
 # and the copy cannot reach the internet. A second container on that same
-# network asks for /api/build and /api/products.
+# network asks for /health and /api/build, which are open, and /api/products,
+# which must refuse a request without a session.
 "$DOCKER" network create --internal "$net" >/dev/null
 "$DOCKER" run -d --name "$net" \
   --network "$net" \
@@ -402,9 +416,10 @@ probe_code() {
 }
 smoke_ok=0
 for _ in 1 2 3 4 5 6 7 8 9 10; do
+  health_code=$(probe_code "http://${net}:8080/health")
   build_code=$(probe_code "http://${net}:8080/api/build")
   products_code=$(probe_code "http://${net}:8080/api/products")
-  if [[ "$build_code" == 200 && "$products_code" == 200 ]]; then
+  if [[ "$health_code" == 200 && "$build_code" == 200 && "$products_code" == 401 ]]; then
     smoke_ok=1
     break
   fi
@@ -412,15 +427,16 @@ for _ in 1 2 3 4 5 6 7 8 9 10; do
 done
 "$DOCKER" rm -f "$net" >/dev/null 2>&1 || true
 "$DOCKER" network rm "$net" >/dev/null 2>&1 || true
+net=""
 if [[ "$smoke_ok" -ne 1 ]]; then
-  echo "the offline copy did not answer /api/build and /api/products" >&2
+  echo "the offline copy did not answer /health and /api/build, or /api/products did not require a sign-in" >&2
   exit 1
 fi
 
 elapsed=$((SECONDS - started))
 echo "drill finished in ${elapsed}s"
 trap - EXIT INT TERM
-rm -rf "$scratch"
+cleanup
 if [[ -e "$scratch" ]]; then
   echo "the scratch directory remains" >&2
   exit 1
