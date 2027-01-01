@@ -51,4 +51,11 @@ leave it idle. Prediction: the live current falls below 0.20 A within a minute. 
 command is being lost at start-up and the firmware should send it again later. If it stays near
 0.28 A, the mode is not the reason.
 
+Result: the owner scanned 21614100 and read roughly 0.3 A a minute later (live reading, no photo).
+
 ## Verdict
+
+Falsified. Neither the sleep code, a restart nor the button-mode code lowered the idle draw, and the
+button still reads. Why the engine draws about 150 mA idle against the guide's 30 mA standby is not
+known. No more setup codes: with this unit the idle draw goes away only if its 5 V is switched off,
+which the Atom cannot do by itself. The reader was left with idle sleep enabled; 21614300 undoes it.

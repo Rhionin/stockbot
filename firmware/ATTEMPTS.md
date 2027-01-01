@@ -32,7 +32,7 @@ Not recorded. Later experiments (018, 019) flashed diagnostic images, and the St
 
 ## AtomS3 Lite
 
-On the device now: build `2ca4a83768fc` with a bench address.
+On the device now: build `23e8894822bb` with a bench address.
 
 | # | Date | Build | Change | Why | Result | Status |
 |---|---|---|---|---|---|---|
@@ -40,6 +40,8 @@ On the device now: build `2ca4a83768fc` with a bench address.
 | AT-2 | 2026-12-30 | `8f765424` | Wi-Fi setup and reset only from a button held at power-on | A 10 s scanning hold was a factory reset | Owner: a 15 s hold did nothing but scan (exp. 025). The power-on gestures are host-tested only | Kept |
 | AT-3 | 2026-12-30 | `8f765424` | 3 s start-up grace for the reader | `scanner_i2c` at every power-on | No fault on four power cycles (F-029) | Kept, confirmed |
 | AT-4 | 2026-12-30 | `2ca4a837` | Battery voltage from GPIO8; unattended `!load` for the next power-on | Battery runs had no curve and no scans | Reads 3.6 V on USB; arm and cancel work (exp. 026) | Loaded run not yet done |
+| AT-5 | 2026-12-31 | `23e88948` | Bench `!light` holds the screen backlight at a level | To measure the backlight's share of the draw | Off saves about 12 mA of 285 (exp. 027) | Bench only; idle dimming not built |
+| AT-6 | 2026-12-31 | `23e88948` | Reader setup codes for idle sleep, then button mode (no firmware change) | The idle reader is over half the draw (F-030) | No drop: still about 0.3 A (exp. 029) | Abandoned. Sleep left enabled in the reader |
 
 ## Reader (U173): when it reads
 
