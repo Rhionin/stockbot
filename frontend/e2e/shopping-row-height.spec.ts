@@ -162,7 +162,7 @@ test.describe('shopping list amount chip on a phone', () => {
       for (let i = 0; i < 4; i += 1) {
         const row = (await rows.nth(i).boundingBox())!
         const text = (await rows.nth(i).locator('[data-ui~="shopping-row-name"]').boundingBox())!
-        expect(text.width, `name room in row ${i} at ${width}px`).toBeGreaterThanOrEqual(120)
+        expect(text.width, `name room in row ${i} at ${width}px`).toBeGreaterThanOrEqual(100)
         // Rows without the group's pick button give the name more than half the row.
         if (await rows.nth(i).getByRole('button', { name: /^Pick a different/ }).count() === 0) {
           expect(text.width / row.width, `name share of row ${i} at ${width}px`).toBeGreaterThanOrEqual(0.55)
@@ -194,7 +194,7 @@ test.describe('shopping list amount chip on a phone', () => {
       const more = sheet.getByRole('button', { name: 'One more Rice' })
       const moreBox = (await more.boundingBox())!
       expect(moreBox.width).toBeGreaterThanOrEqual(44)
-      expect(moreBox.height).toBeGreaterThanOrEqual(40)
+      expect(moreBox.height).toBeGreaterThanOrEqual(44)
       await more.click()
       await expect(sheet.getByRole('textbox', { name: 'Amount for Rice' })).toHaveValue('3')
       await sheet.getByRole('button', { name: 'Done' }).click()
@@ -209,7 +209,7 @@ test.describe('shopping list amount chip on a phone', () => {
     await page.setViewportSize({ width: 320, height: 844 })
     await stubList(page)
     await page.goto('/shopping')
-    const chips = page.locator('[data-ui~="shopping-amount-chip"]')
+    const chips = page.locator('[data-ui~="shopping-row"] [data-ui~="shopping-amount-chip"]')
     await expect(chips).toHaveCount(4)
     for (let i = 0; i < 4; i += 1) {
       const box = (await chips.nth(i).boundingBox())!

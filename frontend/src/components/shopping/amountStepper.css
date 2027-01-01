@@ -105,3 +105,15 @@
   display: flex;
   justify-content: center;
 }
+
+/* In the phone sheet the stepper has the room for full 44px+ touch targets. */
+.amount-sheet__stepper .amount-stepper {
+  width: 184px;
+  height: 52px;
+}
+
+.amount-sheet__stepper .amount-stepper__button,
+.amount-sheet__stepper .amount-stepper__value {
+  flex-basis: 60px;
+  width: 60px;
+}
