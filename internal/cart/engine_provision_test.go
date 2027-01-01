@@ -375,6 +375,50 @@ func TestProvision_ConcurrencyGate(t *testing.T) {
 	require.NoError(t, <-firstDone)
 }
 
+// TestProvision_ConcurrencyGateIsPerHousehold holds household A's slot with a
+// blocking Add, then asserts household B sends to the same provider at once
+// while a second send for household A is still refused.
+func TestProvision_ConcurrencyGateIsPerHousehold(t *testing.T) {
+	env := newProvisionEnv(t)
+	ctx := context.Background()
+
+	script := &fakeScript{
+		identityByBar: map[string]ProductIdentity{"0001": "SKU-1", "0002": "SKU-2"},
+		addBlock:      make(chan struct{}),
+		addStarted:    make(chan struct{}),
+	}
+	provider := newFakeProvider("fake-none", derivedNoneCaps(ConfirmPerRequest), script)
+	require.NoError(t, env.registry.Register(provider))
+	env.seedShortfall(t, "prod-1", "Milk", "0001", 2)
+
+	scopeA := env.scope
+	scopeB := env.addHousehold(t, "01909999-9999-7000-8000-0000000000b2")
+	env.scope = scopeB
+	itemB, _ := env.seedShortfall(t, "prod-2", "Bread", "0002", 3)
+	env.scope = scopeA
+
+	firstDone := make(chan error, 1)
+	go func() {
+		_, err := env.engine.Provision(ctx, scopeA, "fake-none")
+		firstDone <- err
+	}()
+	<-script.addStarted // household A now holds its in-flight slot
+
+	report, err := env.engine.Provision(ctx, scopeB, "fake-none")
+	require.NoError(t, err)
+	assert.Equal(t, 1, report.Confirmed)
+	ledgerB, err := env.ledger.ListForProvider(ctx, scopeB, "fake-none")
+	require.NoError(t, err)
+	assert.Equal(t, 3, ledgerB[itemB].Requested)
+
+	_, err = env.engine.Provision(ctx, scopeA, "fake-none")
+	var conflict *ProvisionConflict
+	require.ErrorAs(t, err, &conflict)
+
+	close(script.addBlock)
+	require.NoError(t, <-firstDone)
+}
+
 func TestProvision_PerLine_RejectedLineDoesNotAdvanceLedger(t *testing.T) {
 	env := newProvisionEnv(t)
 	ctx := context.Background()

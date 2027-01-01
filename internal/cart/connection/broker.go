@@ -17,10 +17,17 @@ var ErrReauthRequired = errors.New("provider reauthorization required")
 // Every waiting caller receives the token the one in-progress exchange produced.
 type TokenBroker struct {
 	mu        sync.Mutex
-	inFlight  map[string]*refreshCall
+	inFlight  map[flightKey]*refreshCall
 	Directory *Directory
 	// onJoin, when set, runs each time a caller joins an in-flight refresh; tests use it to know a caller is waiting.
 	onJoin func()
+}
+
+// flightKey names one shared refresh. Each household holds its own tokens, so
+// a caller only joins a refresh for its own household and provider.
+type flightKey struct {
+	householdID string
+	provider    string
 }
 
 // refreshCall holds a pending token exchange.
@@ -36,7 +43,7 @@ type refreshCall struct {
 // NewTokenBroker creates a new TokenBroker.
 func NewTokenBroker(dir *Directory) *TokenBroker {
 	return &TokenBroker{
-		inFlight:  make(map[string]*refreshCall),
+		inFlight:  make(map[flightKey]*refreshCall),
 		Directory: dir,
 	}
 }
@@ -44,13 +51,14 @@ func NewTokenBroker(dir *Directory) *TokenBroker {
 // AccessToken returns the current access token for the provider, refreshing it if needed.
 // Refresh if and only if the remaining access-token lifetime is 60 seconds or less,
 // or no access token is persisted.
-// The key is ProviderID, so a slow provider's flight blocks no request to another provider.
+// The key is household and provider, so a slow flight blocks no request to
+// another provider and never hands one household's token to another.
 func (b *TokenBroker) AccessToken(ctx context.Context, scope tenant.Scope, provider string, refreshFn func(refreshToken string) (accessToken string, refreshTokenOut string, expiresIn time.Duration, err error)) (string, error) {
 	if err := scope.Require(); err != nil {
 		return "", err
 	}
 	b.mu.Lock()
-	if call, ok := b.inFlight[provider]; ok {
+	if call, ok := b.inFlight[flightKey{scope.HouseholdID(), provider}]; ok {
 		b.mu.Unlock()
 		return b.joinRefresh(call)
 	}
@@ -84,7 +92,7 @@ func (b *TokenBroker) ForceRefresh(ctx context.Context, scope tenant.Scope, prov
 		return "", err
 	}
 	b.mu.Lock()
-	if call, ok := b.inFlight[provider]; ok {
+	if call, ok := b.inFlight[flightKey{scope.HouseholdID(), provider}]; ok {
 		b.mu.Unlock()
 		return b.joinRefresh(call)
 	}
@@ -118,13 +126,14 @@ func (b *TokenBroker) joinRefresh(call *refreshCall) (string, error) {
 }
 
 func (b *TokenBroker) runRefreshExchange(ctx context.Context, scope tenant.Scope, provider string, conn *Connection, refreshFn func(refreshToken string) (accessToken string, refreshTokenOut string, expiresIn time.Duration, err error)) (string, error) {
+	key := flightKey{scope.HouseholdID(), provider}
 	b.mu.Lock()
-	if call, ok := b.inFlight[provider]; ok {
+	if call, ok := b.inFlight[key]; ok {
 		b.mu.Unlock()
 		return b.joinRefresh(call)
 	}
 	call := &refreshCall{done: make(chan struct{})}
-	b.inFlight[provider] = call
+	b.inFlight[key] = call
 	b.mu.Unlock()
 
 	var refreshToken string
@@ -139,7 +148,7 @@ func (b *TokenBroker) runRefreshExchange(ctx context.Context, scope tenant.Scope
 	call.receiptAt = time.Now().UTC()
 
 	b.mu.Lock()
-	delete(b.inFlight, provider)
+	delete(b.inFlight, key)
 	b.mu.Unlock()
 	close(call.done)
 
