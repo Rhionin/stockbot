@@ -182,4 +182,19 @@ describe('Shopping list store chips', () => {
     expect(productWrites).toHaveLength(0);
     expect(screen.getByRole('button', { name: 'Costco 1' })).toBeTruthy();
   });
+
+  it('explains an empty store chip, and only there', async () => {
+    setup([line('a', 'peas', ['smiths']), line('c', 'tea')]);
+    const sentence = 'Nothing on the list is for Costco yet.';
+    expect(await chipButton('All 2')).toBeTruthy();
+    expect(screen.queryByRole('status')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Costco 0' }));
+    const toSend = screen.getByRole('region', { name: 'To send' });
+    expect(within(toSend).getByRole('status')).toHaveTextContent(sentence);
+    expect(within(toSend).getByRole('button', { name: 'Add an item' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: "Smith's 1" }));
+    expect(screen.queryByText(/Nothing on the list is for/)).toBeNull();
+  });
 });
