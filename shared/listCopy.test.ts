@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { attentionGroupHeading, attentionGroupTitle } from './listCopy';
 
-const kroger = { store: 'Kroger' };
-const unknown = { store: 'your store' };
+const kroger = { store: 'Kroger', storePossessive: "Kroger's" };
+const unknown = { store: 'your store', storePossessive: "your store's" };
 
 describe('attentionGroupHeading', () => {
   it.each([
