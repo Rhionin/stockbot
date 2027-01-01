@@ -15,9 +15,9 @@ variable "tunnel_id" {
 }
 
 variable "fly_hostname" {
-  description = "Fly.io hostname the record points at when target is \"fly\"."
+  description = "Fly.io hostname the record points at when target is \"fly\", exactly as the live record has it (the app-specific name `fly certs add` gives, such as <id>.stockbot-inventory.fly.dev). Required for target \"fly\". Not a secret."
   type        = string
-  default     = "stockbot-inventory.fly.dev"
+  default     = ""
 }
 
 variable "stockbot_record_id" {
@@ -33,6 +33,18 @@ variable "acme_challenge_target" {
 
 variable "acme_challenge_record_id" {
   description = "Id of the existing _acme-challenge record. Set it once the record exists so each run imports it instead of creating it again."
+  type        = string
+  default     = ""
+}
+
+variable "fly_ownership_value" {
+  description = "Content of the _fly-ownership.stockbot TXT record that `fly certs add` asks for, exactly as Cloudflare stores it. Empty creates no record."
+  type        = string
+  default     = ""
+}
+
+variable "fly_ownership_record_id" {
+  description = "Id of the existing _fly-ownership record. Set it once the record exists so each run imports it instead of creating it again."
   type        = string
   default     = ""
 }

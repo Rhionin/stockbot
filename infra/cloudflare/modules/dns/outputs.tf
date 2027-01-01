@@ -8,6 +8,17 @@ output "stockbot_record" {
   }
 }
 
+output "fly_ownership_records" {
+  description = "The Fly ownership TXT records, empty when no ownership value is set."
+  value = [for r in cloudflare_dns_record.fly_ownership : {
+    name    = r.name
+    type    = r.type
+    content = r.content
+    ttl     = r.ttl
+    proxied = r.proxied
+  }]
+}
+
 output "acme_challenge_records" {
   description = "The ACME challenge records, empty when no challenge value is set."
   value = [for r in cloudflare_dns_record.acme_challenge : {

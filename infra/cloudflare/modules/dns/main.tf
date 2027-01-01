@@ -13,6 +13,12 @@ resource "cloudflare_dns_record" "stockbot" {
   content = local.stockbot_content[var.target]
   proxied = true
   ttl     = 1
+
+  # No remote state: a wrong variable on an import-every-run config would
+  # otherwise delete the live record. Replacing it is refused too.
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 # With the proxy on, Fly cannot validate over HTTP and needs this record to
@@ -26,4 +32,25 @@ resource "cloudflare_dns_record" "acme_challenge" {
   content = var.acme_challenge_target
   proxied = false
   ttl     = 1
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+# Fly checks this TXT record to confirm the app owns the hostname before it
+# serves the certificate for a proxied CNAME.
+resource "cloudflare_dns_record" "fly_ownership" {
+  count = var.fly_ownership_value == "" ? 0 : 1
+
+  zone_id = var.zone_id
+  name    = "_fly-ownership.${local.stockbot_name}"
+  type    = "TXT"
+  content = var.fly_ownership_value
+  proxied = false
+  ttl     = 1
+
+  lifecycle {
+    prevent_destroy = true
+  }
 }
