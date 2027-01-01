@@ -321,3 +321,26 @@ func decodeTelemetry(t *testing.T, res *http.Response) telemetry.Snapshot {
 	}
 	return snap
 }
+
+func TestTelemetry_ReportsNightlyBackupStatus(t *testing.T) {
+	handler, _ := setupTestWithDB(t)
+	if snap := getTelemetry(t, handler); snap.LastBackupAt != "" || snap.LastBackupOK != nil {
+		t.Fatalf("no backup yet, got %+v %v", snap.LastBackupAt, snap.LastBackupOK)
+	}
+}
+
+func TestBackupStatusRecordsLatestRun(t *testing.T) {
+	var s telemetry.BackupStatus
+	reg := telemetry.NewRegistry()
+	reg.SetBackupStatus(&s)
+	at := time.Date(2026, 12, 27, 10, 30, 0, 0, time.UTC)
+	s.Record(at, false)
+	snap := reg.Snapshot()
+	if snap.LastBackupAt != "2026-12-27T10:30:00Z" || snap.LastBackupOK == nil || *snap.LastBackupOK {
+		t.Fatalf("got %q %v", snap.LastBackupAt, snap.LastBackupOK)
+	}
+	s.Record(at.Add(24*time.Hour), true)
+	if snap := reg.Snapshot(); snap.LastBackupOK == nil || !*snap.LastBackupOK {
+		t.Fatal("latest ok run not reported")
+	}
+}

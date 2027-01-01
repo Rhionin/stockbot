@@ -1,5 +1,8 @@
 # StickS3 scanner: where we are (checkpoint 2026-12-07)
 
+> **Parked on 2026-12-29 (F-027).** Work moved to the AtomS3 Lite; see [ATOM-HANDOFF.md](ATOM-HANDOFF.md).
+> What follows is out of date. PR #871 said repeated brownouts were fixed. They were not.
+
 Read this before a bench session. Evidence is in [FINDINGS.md](FINDINGS.md); each result there has
 an experiment file. This page is the big picture: what the scanner should feel like, how far we
 are, and the order of work.

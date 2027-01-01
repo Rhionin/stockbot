@@ -41,6 +41,9 @@ jobs:
       TF_VAR_stockbot_record_id: ${{ vars.CLOUDFLARE_STOCKBOT_RECORD_ID }}
       TF_VAR_acme_challenge_target: ${{ vars.CLOUDFLARE_ACME_CHALLENGE_TARGET }}
       TF_VAR_acme_challenge_record_id: ${{ vars.CLOUDFLARE_ACME_CHALLENGE_RECORD_ID }}
+      TF_VAR_fly_hostname: ${{ vars.CLOUDFLARE_FLY_HOSTNAME }}
+      TF_VAR_fly_ownership_value: ${{ vars.CLOUDFLARE_FLY_OWNERSHIP_VALUE }}
+      TF_VAR_fly_ownership_record_id: ${{ vars.CLOUDFLARE_FLY_OWNERSHIP_RECORD_ID }}
     steps:
       - name: Check the repo variables
         run: |
@@ -51,6 +54,10 @@ jobs:
           fi
           if [ -z "$TF_VAR_stockbot_record_id" ]; then
             echo "::error::The repo variable CLOUDFLARE_STOCKBOT_RECORD_ID is empty or not set."
+            missing=1
+          fi
+          if [ "$TF_VAR_target" = "fly" ] && [ -z "$TF_VAR_fly_hostname" ]; then
+            echo "::error::The repo variable CLOUDFLARE_FLY_HOSTNAME is empty or not set. Set it to the host the live stockbot record points at."
             missing=1
           fi
           exit "$missing"

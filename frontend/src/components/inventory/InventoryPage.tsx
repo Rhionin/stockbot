@@ -124,7 +124,13 @@ const InventoryContent = () => {
   const timingRef = useRef<InventoryTiming | null>(null);
   const timedFirstLoad = useRef(false);
 
+  const loadSeq = useRef(0);
+  const liveSeq = useRef(0);
+  const reload = useRef<() => void>(() => undefined);
+
   const loadInventory = useCallback(async (quiet = false, firstLoad = false) => {
+    const requestId = ++loadSeq.current;
+    const liveAtStart = liveSeq.current;
     if (!quiet) setLoading(true);
     setError('');
     const timed = !timedFirstLoad.current && (firstLoad || !quiet);
@@ -144,6 +150,7 @@ const InventoryContent = () => {
         getRestock().catch(() => null),
       ]);
       const [items, settings, listed, cards, products, snapshot] = await (timing?.callApis(request) ?? request());
+      if (requestId !== loadSeq.current) return;
       timing?.dataArrived();
       timingRef.current = timing;
       writeLastKnown(SAVED_NAME, { items, settings, groups: listed, suggestions: cards, products, restock: snapshot } satisfies SavedInventory, stamp);
@@ -156,15 +163,21 @@ const InventoryContent = () => {
       setCatalog(asCatalog(products));
       setOfflineLoad(false);
       setLoadedAt(Date.now());
+      if (liveSeq.current !== liveAtStart) reload.current();
     } catch (requestError) {
       timing?.failed();
+      if (requestId !== loadSeq.current) return;
       const message = inlineFailure(requestError, 'Unable to load inventory.');
       setOfflineLoad(message === null);
       setError(message ?? '');
     } finally {
-      if (!quiet) setLoading(false);
+      if (!quiet || requestId === loadSeq.current) setLoading(false);
     }
   }, [savedAtStart]);
+
+  useEffect(() => {
+    reload.current = () => { void loadInventory(true); };
+  }, [loadInventory]);
 
   useEffect(() => {
     const timing = timingRef.current;
@@ -257,6 +270,10 @@ const InventoryContent = () => {
       eventSource?.close();
       eventSource = new EventSource('/api/events');
       trackEventSource(eventSource);
+      eventSource.onopen = () => {
+        if (poll !== 0) window.clearInterval(poll);
+        poll = 0;
+      };
     eventSource.addEventListener('inventory', (message) => {
       const inventoryItem = JSON.parse(eventText(message)) as InventoryItem;
       const current = itemsRef.current;
@@ -266,6 +283,7 @@ const InventoryContent = () => {
         void loadInventory(true);
         return;
       }
+      liveSeq.current += 1;
       setInventoryItems((rows) => mergeInventoryEvent(rows, inventoryItem));
     });
     eventSource.addEventListener('hint', (message) => {
@@ -372,6 +390,8 @@ const InventoryContent = () => {
     const linked = initialLinkedItem;
     if (loading || showingSaved || expandedLinkedItem.current || !linked || itemParam !== linked) return undefined;
     const group = rows.find((row) => row.kind === 'group' && row.members.some((member) => member.itemId === linked));
+    // The shelf rows can still be empty on the render where loading turns false.
+    if (rows.length === 0) return undefined;
     expandedLinkedItem.current = true;
     if (!group || group.kind !== 'group') return undefined;
     let frame = 0;

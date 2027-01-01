@@ -65,6 +65,34 @@ describe('SelectRestockActions', () => {
     expect(onChanged).toHaveBeenCalled();
   });
 
+  it('shows both bulk buttons busy and sends one batch of writes while a batch runs', async () => {
+    const writes: string[] = [];
+    const releases: Array<() => void> = [];
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
+      writes.push(String(input));
+      return new Promise<Response>((resolve) => { releases.push(() => resolve(json({}))); });
+    }));
+    const onDone = vi.fn();
+    setup(onDone);
+    const dont = screen.getByRole('button', { name: "Don't restock these 2" });
+    const set = screen.getByRole('button', { name: 'Set restock target for these 2' });
+    fireEvent.click(dont);
+    await waitFor(() => expect(dont).toHaveAttribute('data-loading'));
+    expect(dont).toBeDisabled();
+    expect(set).toBeDisabled();
+    fireEvent.click(dont);
+    fireEvent.click(set);
+    expect(screen.queryByText('Restock target for these 2 products')).not.toBeInTheDocument();
+    expect(writes).toEqual(['/api/restock/items/item-a']);
+
+    releases[0]?.();
+    await waitFor(() => expect(writes).toHaveLength(2));
+    releases[1]?.();
+    await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
+    expect(writes).toEqual(['/api/restock/items/item-a', '/api/restock/items/item-b']);
+    await waitFor(() => expect(dont).not.toHaveAttribute('data-loading'));
+  });
+
   describe('Undo', () => {
     const calls: { method: string; url: string; body: unknown }[] = [];
     const run = async (failUrl?: string) => {

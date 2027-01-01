@@ -7,6 +7,8 @@
 #[cfg(feature = "bench-serial")]
 mod bench;
 #[cfg(feature = "atoms3lite_u173_bench")]
+mod battery_atoms3;
+#[cfg(feature = "atoms3lite_u173_bench")]
 mod button_atoms3;
 #[cfg(any(feature = "sticks3_u173", feature = "sticks3_u173_uart"))]
 mod buttons_sticks3;
@@ -14,7 +16,7 @@ mod captive_portal;
 mod clock;
 #[cfg(any(feature = "sticks3_u173", feature = "sticks3_u173_uart"))]
 mod display_sticks3;
-#[cfg(all(feature = "atoms3lite_u173_bench", any(not(atom_direct), feature = "atoms3lite_u173_lcd")))]
+#[cfg(feature = "atoms3lite_u173_bench")]
 mod display_u120;
 #[cfg(feature = "atoms3lite_u173_bench")]
 mod feedback_atoms3;
@@ -28,7 +30,7 @@ mod i2c_bus;
 #[cfg(any(feature = "sticks3_u173", feature = "sticks3_u173_uart"))]
 mod imu_sticks3;
 mod marker;
-#[cfg(atom_direct)]
+#[cfg(feature = "atoms3lite_u173_bench")]
 mod atom_queue;
 mod nvs_store;
 #[cfg(any(feature = "sticks3_u173", feature = "sticks3_u173_uart"))]
@@ -73,6 +75,25 @@ fn save_bench_load(
     if nvs.set_u32("reread_s", reread_s).is_err() || nvs.set_u8("mute", muted.into()).is_err() {
         log::warn!("bench: load settings not saved");
     }
+}
+
+#[cfg(feature = "atoms3lite_u173_bench")]
+const LOAD_KEY: &str = "load";
+
+/// A scan load armed for this cold start. It is forgotten as it starts, so a restart part-way
+/// through ends it rather than looping.
+#[cfg(feature = "atoms3lite_u173_bench")]
+fn take_armed_load(
+    nvs: &mut esp_idf_svc::nvs::EspNvs<esp_idf_svc::nvs::NvsDefault>,
+) -> Option<stockbot_scanner_core::scan_load::LoadPlan> {
+    use esp_idf_svc::hal::reset::ResetReason;
+    if ResetReason::get() != ResetReason::PowerOn {
+        return None;
+    }
+    let mut buffer = [0u8; 64];
+    let text = nvs.get_str(LOAD_KEY, &mut buffer).ok().flatten()?;
+    let plan = stockbot_scanner_core::scan_load::LoadPlan::decode(text)?;
+    nvs.remove(LOAD_KEY).is_ok().then_some(plan)
 }
 
 type PowerNvs = esp_idf_svc::nvs::EspNvs<esp_idf_svc::nvs::NvsDefault>;
@@ -196,9 +217,10 @@ fn run() -> Result<(), esp_idf_svc::sys::EspError> {
 
     let peripherals = Peripherals::take()?;
     let sysloop = EspSystemEventLoop::take()?;
-    #[cfg(not(atom_direct))]
+    #[cfg(not(feature = "atoms3lite_u173_bench"))]
     let nvs_partition = EspDefaultNvsPartition::take()?;
-    #[cfg(atom_direct)]
+    // The AtomS3 keeps unsent scans in NVS, so a startup error must not reinitialise it.
+    #[cfg(feature = "atoms3lite_u173_bench")]
     let nvs_partition = EspDefaultNvsPartition::take_with(false)?;
 
     // Read before anything notes new activity.
@@ -208,7 +230,7 @@ fn run() -> Result<(), esp_idf_svc::sys::EspError> {
 
     let clock = clock::BootClock::new();
     let mut bench_nvs = esp_idf_svc::nvs::EspNvs::new(nvs_partition.clone(), "bench", true)?;
-    #[cfg(atom_direct)]
+    #[cfg(feature = "atoms3lite_u173_bench")]
     let slots = atom_queue::AtomSlots::open(nvs_partition.clone());
     let mut nvs = nvs_store::EspNvsStore::open(nvs_partition)?;
     let radio = wifi::Radio::new(peripherals.modem, sysloop)?;
@@ -261,10 +283,8 @@ fn run() -> Result<(), esp_idf_svc::sys::EspError> {
         backlight_timer: peripherals.ledc.timer0,
         backlight_channel: peripherals.ledc.channel0,
     });
-    #[cfg(all(feature = "atoms3lite_u173_bench", any(not(atom_direct), feature = "atoms3lite_u173_lcd")))]
+    #[cfg(feature = "atoms3lite_u173_bench")]
     let mut display = display_u120::U120Display::new(grove_bus);
-    #[cfg(all(atom_direct, not(feature = "atoms3lite_u173_lcd")))]
-    let mut display = bench::LogDisplay::default();
     #[cfg(not(any(
         feature = "sticks3_u173",
         feature = "sticks3_u173_uart",
@@ -348,6 +368,8 @@ fn run() -> Result<(), esp_idf_svc::sys::EspError> {
         feature = "atoms3lite_u173_bench"
     ))]
     let mut button_poller = ButtonPoller::new();
+    #[cfg(feature = "atoms3lite_u173_bench")]
+    let mut one_button = buttons::OneButton::default();
     #[cfg(any(
         feature = "sticks3_u173",
         feature = "sticks3_u173_uart",
@@ -356,8 +378,24 @@ fn run() -> Result<(), esp_idf_svc::sys::EspError> {
     let mut button_events = Vec::new();
     #[cfg(any(feature = "sticks3_u173", feature = "sticks3_u173_uart"))]
     let mut power = power_sticks3::Sticks3Power::new(internal_bus.clone());
-    // The AtomS3 runs from USB and has no battery gauge.
-    #[cfg(not(any(feature = "sticks3_u173", feature = "sticks3_u173_uart")))]
+    // The AtomS3's battery base only tells its cell voltage, on GPIO8.
+    #[cfg(feature = "atoms3lite_u173_bench")]
+    let battery_reading = battery_atoms3::Reading::default();
+    #[cfg(feature = "atoms3lite_u173_bench")]
+    let mut battery = battery_atoms3::AtomBattery::new(
+        peripherals.adc1,
+        peripherals.pins.gpio8,
+        battery_reading.clone(),
+    )
+    .map_err(|error| log::warn!("battery: not readable: {error}"))
+    .ok();
+    #[cfg(feature = "atoms3lite_u173_bench")]
+    let mut power = battery_atoms3::AtomPower(battery_reading.clone());
+    #[cfg(not(any(
+        feature = "sticks3_u173",
+        feature = "sticks3_u173_uart",
+        feature = "atoms3lite_u173_bench"
+    )))]
     let mut power = bench::FixedPower;
     let fault_signals = stockbot_scanner_core::diagnostics::FaultSignals::default();
     #[cfg(any(feature = "sticks3_u173", feature = "atoms3lite_u173_bench"))]
@@ -372,17 +410,17 @@ fn run() -> Result<(), esp_idf_svc::sys::EspError> {
             .set_fault_signals(fault_signals.clone());
     }
     let mut portal = captive_portal::EspCaptivePortal::new(radio.clone());
-    #[cfg(atom_direct)]
+    #[cfg(feature = "atoms3lite_u173_bench")]
     let (storage, storage_state) = (
         stockbot_scanner_core::slot_queue::SlotQueue::new(slots),
         stockbot_scanner_core::telemetry::StorageState::Mounted,
     );
-    #[cfg(not(atom_direct))]
+    #[cfg(not(feature = "atoms3lite_u173_bench"))]
     let storage = stockbot_flash_storage::PersistentRing::open().unwrap_or_else(|error| {
         log::error!("Offline storage unavailable; scans will be refused: {error}");
         stockbot_flash_storage::PersistentRing::unavailable()
     });
-    #[cfg(not(atom_direct))]
+    #[cfg(not(feature = "atoms3lite_u173_bench"))]
     let storage_state = storage.state();
     let mut ring = RingBuffer::new(storage);
     // One line per telemetry record, in the schema the heartbeat sends.
@@ -409,11 +447,23 @@ fn run() -> Result<(), esp_idf_svc::sys::EspError> {
     ));
     controller.set_storage_state(storage_state);
     controller.set_trace(&mut trace);
-    #[cfg(atom_direct)]
-    controller.set_trigger_only(true);
-    #[cfg(all(atom_direct, feature = "atoms3lite_u173_lcd"))]
-    controller.set_upload_progress_delay_ms(350);
+    // The AtomS3 is carried and aimed by hand: it reads only while its button is held, and a fast
+    // reply draws the result without a progress screen first (experiments 020 and 021).
+    #[cfg(feature = "atoms3lite_u173_bench")]
+    {
+        controller.set_trigger_only(true);
+        controller.set_upload_progress_delay_ms(350);
+    }
     controller.on_free_heap(stockbot_flash_storage::min_free_heap());
+    #[cfg(feature = "atoms3lite_u173_bench")]
+    if let Some(mv) = battery.as_mut().and_then(|b| b.sample(clock.now_ms())) {
+        controller.on_battery_mv(mv);
+    }
+    #[cfg(feature = "atoms3lite_u173_bench")]
+    let mut load = take_armed_load(&mut bench_nvs).map(|plan| {
+        log::info!("bench: load of {} scans starting", plan.scans());
+        stockbot_scanner_core::scan_load::LoadRun::start(plan, clock.now_ms())
+    });
     // std seeds `RandomState` from the hardware RNG on ESP-IDF.
     let nonce = std::hash::RandomState::new().build_hasher().finish() as u32;
     // Kept in flash so a brownout restart does not end an experiment's load.
@@ -421,7 +471,8 @@ fn run() -> Result<(), esp_idf_svc::sys::EspError> {
         bench_nvs.get_u32("reread_s").ok().flatten().unwrap_or(0),
         bench_nvs.get_u8("mute").ok().flatten() == Some(1),
     );
-    if MATRIX || cfg!(atom_direct) { bench_load = (0, true); }
+    // Muted on the AtomS3: successful scans need no signal, and its error signal is not built yet.
+    if MATRIX || cfg!(feature = "atoms3lite_u173_bench") { bench_load = (0, true); }
     log::info!("bench: reread_s={} mute={}", bench_load.0, bench_load.1);
     controller.bench_set_load(bench_load.0, bench_load.1);
     let mut press = (0u32, 0u32);
@@ -431,7 +482,7 @@ fn run() -> Result<(), esp_idf_svc::sys::EspError> {
     let mut pending_radio_off = None;
     #[cfg(feature = "sticks3_u173")]
     let mut report_at = 0;
-    #[cfg(atom_direct)]
+    #[cfg(feature = "atoms3lite_u173_bench")]
     let mut atom_report_at = 0;
     controller.begin(clock.now_ms(), nonce, &mac);
     #[cfg(any(feature = "sticks3_u173", feature = "sticks3_u173_uart"))]
@@ -449,10 +500,7 @@ fn run() -> Result<(), esp_idf_svc::sys::EspError> {
             #[cfg(any(feature = "sticks3_u173", feature = "sticks3_u173_uart"))]
             let (trigger_pressed, mode_pressed) = sticks3_buttons.read_pressed();
             #[cfg(feature = "atoms3lite_u173_bench")]
-            let (trigger_pressed, mode_pressed) = {
-                let pressed = atoms3_button.is_pressed();
-                (pressed, pressed && !cfg!(atom_direct))
-            };
+            let (trigger_pressed, mode_pressed) = one_button.split(atoms3_button.is_pressed());
             button_events.clear();
             button_poller.sample(now_ms, trigger_pressed, mode_pressed, &mut button_events);
             for event in button_events.iter().copied() {
@@ -486,6 +534,27 @@ fn run() -> Result<(), esp_idf_svc::sys::EspError> {
                     println!("TLM {}", stored_trial(&bench_nvs).to_json());
                 }
                 BenchCommand::Screen => controller.trace_screen(now_ms),
+                #[cfg(not(feature = "atoms3lite_u173_bench"))]
+                BenchCommand::Load(_) => log::warn!("bench: no unattended load on this target"),
+                #[cfg(feature = "atoms3lite_u173_bench")]
+                BenchCommand::Load(Some(plan)) => {
+                    match bench_nvs.set_str(LOAD_KEY, &plan.encode()) {
+                        Ok(()) => log::info!(
+                            "bench: load of {} scans armed for the next power-on",
+                            plan.scans()
+                        ),
+                        Err(error) => log::warn!("bench: load not saved: {error}"),
+                    }
+                }
+                #[cfg(feature = "atoms3lite_u173_bench")]
+                BenchCommand::Load(None) => {
+                    load = None;
+                    if let Err(error) = bench_nvs.remove(LOAD_KEY) {
+                        log::warn!("bench: load not cleared: {error}");
+                    } else {
+                        log::info!("bench: load cancelled");
+                    }
+                }
                 BenchCommand::Server(url) => {
                     if controller.bench_set_server(&url) {
                         log::info!("bench: server changed; restarting to pair");
@@ -555,13 +624,27 @@ fn run() -> Result<(), esp_idf_svc::sys::EspError> {
             press_down = press_wanted;
             controller.on_trigger_button_changed(press_down, now_ms);
         }
+        #[cfg(feature = "atoms3lite_u173_bench")]
+        {
+            use stockbot_scanner_core::scan_load::LoadStep;
+            match load.as_mut().and_then(|run| run.tick(now_ms)) {
+                Some(LoadStep::Press) => controller.on_trigger_button_changed(true, now_ms),
+                Some(LoadStep::Scan(code)) => controller.on_barcode_line(&code, false, now_ms),
+                Some(LoadStep::Release) => controller.on_trigger_button_changed(false, now_ms),
+                None => {}
+            }
+            if let Some(mv) = battery.as_mut().and_then(|b| b.sample(now_ms)) {
+                controller.on_battery_mv(mv);
+            }
+        }
         controller.tick(now_ms);
         controller.settle_screen_timer(clock.now_ms());
-        #[cfg(atom_direct)]
+        #[cfg(feature = "atoms3lite_u173_bench")]
         if now_ms >= atom_report_at {
-            println!("ATOM-DIRECT {} {nonce:08x} ms={now_ms} wifi={} reader={} state={:?} waiting={} queue=nvs",
+            println!("ATOM-DIRECT {} {nonce:08x} ms={now_ms} wifi={} reader={} state={:?} waiting={} queue=nvs batt_mv={}",
                 env!("STOCKBOT_BUILD_SHA"), radio.borrow().bench_state(), READY.get(),
-                controller.operational_state(), controller.ring_count());
+                controller.operational_state(), controller.ring_count(),
+                battery_reading.get().unwrap_or(0));
             atom_report_at = now_ms + 1000;
         }
         #[cfg(feature = "sticks3_u173")]

@@ -2,7 +2,7 @@
 // Endpoint list and request/response shapes verified against
 // internal/server/server.go and the individual handler files.
 import { reportApiResult } from '../telemetry/client';
-import { ACCOUNT_PATH, applyHttpResponse, AUTH_LOGIN_PATH, AUTH_LOGOUT_PATH, AUTH_RESET_PATH, AUTH_SESSION_PATH, CONFIG_PATH, DEVICES_PAIR_PATH, DEVICES_PATH, EXPORT_PATH, HOUSEHOLD_SETTINGS_PATH, HOUSEHOLDS_PATH, INVITE_ACCEPT_PATH, INVITE_PREVIEW_PATH, INVITES_PATH, INVALID_CREDENTIALS_SENTENCE, SETUP_CODE_REJECTED_SENTENCE, linkSuggestionsPath, noticeForDisposition, notifyApiSuccess, OPERATOR_HOUSEHOLD_INVITES_PATH, OPERATOR_HOUSEHOLDS_PATH, raiseOfflineBanner, readItemId, readOnHand, SERVER_ERROR_FALLBACK, SETUP_PATH, stockbotCode, SWITCH_HOUSEHOLD_PATH, TELEMETRY_PATH, undoPreviewPath, UnreachableError, unreachableFrom, unreadableResponse, type AcceptInviteRequest, type AcceptInviteResponse, type AuthSession, type BackfillCommitRequest, type BackfillCommitResponse, type BatchCommitResponse, type CommitScanResponse, type CreateHouseholdRequest, type CreateHouseholdResponse, type DeleteAccountRequest, type DeleteHouseholdRequest, type Device, type DeviceListResponse, type ExportJob, type ExportJobCreated, type Household, type HouseholdDeleted, type HouseholdSettings, type InviteCreated, type InviteListResponse, type InvitePreview, type LinkSuggestionsResponse, type LiveConfig, type LoginRequest, type Member, type MemberListResponse, type OperatorHouseholdView, type PairingCode, type PairingLookup, type ResetLinkCreated, type ResetPasswordRequest, type ScanListEntry, type SwitchHouseholdRequest, type UndoPreview, type UpdateDeviceRequest } from '@stockbot/shared/contract';
+import { ACCOUNT_PATH, applyHttpResponse, AUTH_LOGIN_PATH, AUTH_LOGOUT_PATH, AUTH_RESET_PATH, AUTH_SESSION_PATH, CONFIG_PATH, DEVICES_PAIR_PATH, DEVICES_PATH, EXPORT_PATH, HOUSEHOLD_SETTINGS_PATH, HOUSEHOLDS_PATH, INVITE_ACCEPT_PATH, INVITE_PREVIEW_PATH, INVITES_PATH, INVALID_CREDENTIALS_SENTENCE, SETUP_CODE_REJECTED_SENTENCE, noticeForDisposition, notifyApiSuccess, OPERATOR_HOUSEHOLD_INVITES_PATH, OPERATOR_HOUSEHOLDS_PATH, raiseOfflineBanner, readItemId, readOnHand, SERVER_ERROR_FALLBACK, SETUP_PATH, stockbotCode, SWITCH_HOUSEHOLD_PATH, TELEMETRY_PATH, undoPreviewPath, UnreachableError, unreachableFrom, unreadableResponse, type AcceptInviteRequest, type AcceptInviteResponse, type AuthSession, type BackfillCommitRequest, type BackfillCommitResponse, type BatchCommitResponse, type CommitScanResponse, type CreateHouseholdRequest, type CreateHouseholdResponse, type DeleteAccountRequest, type DeleteHouseholdRequest, type Device, type DeviceListResponse, type ExportJob, type ExportJobCreated, type Household, type HouseholdDeleted, type HouseholdSettings, type InviteCreated, type InviteListResponse, type InvitePreview, type LiveConfig, type LoginRequest, type Member, type MemberListResponse, type OperatorHouseholdView, type PairingCode, type PairingLookup, type ResetLinkCreated, type ResetPasswordRequest, type ScanListEntry, type SwitchHouseholdRequest, type UndoPreview, type UpdateDeviceRequest } from '@stockbot/shared/contract';
 import {
   asRestock,
   asSuggestions as asCategorySuggestions,
@@ -51,6 +51,7 @@ import type {
   KrogerAppSaved,
   KrogerAppTest,
   StoresListResponse,
+  HouseholdStore,
 } from '@stockbot/shared/types';
 import { parseApiErrorBody } from './apiErrorExtras';
 import { clearAllLastKnown, clearLastKnown, resetLastKnownScope, scopeKeyFor, setLastKnownScope } from './lastKnown';
@@ -449,10 +450,6 @@ export async function updateScanEntry(id: string, input: UpdateScanEntryInput): 
   return apiFetch(`/api/scans/${id}`, { method: 'PATCH', body: JSON.stringify(input) });
 }
 
-export function listLinkSuggestions(id: string): Promise<LinkSuggestionsResponse> {
-  return apiFetch(linkSuggestionsPath(id));
-}
-
 export function commitScanEntry(
   id: string,
   instanceId?: string,
@@ -645,6 +642,80 @@ export function listProviders(): Promise<ProviderListEntry[]> {
 
 export function listStores(): Promise<StoresListResponse> {
   return apiFetch('/api/stores');
+}
+
+export interface StoreRemovalPreview {
+  storeId: string;
+  openLines: number;
+  runOverrides: number;
+  usualChoices: number;
+  personChoices: number;
+  checkedItems: number;
+  tripsKept: number;
+  isDefault: boolean;
+  isLinked: boolean;
+}
+
+export interface ProductStoreTags {
+  storeIds: string[];
+  groupStoreIds: string[];
+  effectiveStoreIds: string[];
+}
+
+export function createStore(name: string): Promise<HouseholdStore> {
+  return apiFetch('/api/stores', { method: 'POST', body: JSON.stringify({ name }) });
+}
+
+export function renameStore(id: string, name: string): Promise<HouseholdStore> {
+  return apiFetch(`/api/stores/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ name }) });
+}
+
+/**
+ * Moves the Kroger cart link to `storeId` (or clears it) in one request, so a
+ * failed move leaves the old store linked.
+ */
+export async function setStoreKrogerLink(storeId: string | null, currentId: string | null): Promise<void> {
+  if (storeId === currentId) return;
+  if (storeId === null) {
+    if (currentId === null) return;
+    await apiFetch(`/api/stores/${encodeURIComponent(currentId)}`, { method: 'PATCH', body: JSON.stringify({ linkedProvider: null }) });
+    return;
+  }
+  await apiFetch(`/api/stores/${encodeURIComponent(storeId)}`, { method: 'PATCH', body: JSON.stringify({ linkedProvider: 'kroger', moveLink: true }) });
+}
+
+export function orderStores(storeIds: string[]): Promise<StoresListResponse> {
+  return apiFetch('/api/stores/order', { method: 'PUT', body: JSON.stringify({ storeIds }) });
+}
+
+export function storeRemovalPreview(id: string): Promise<StoreRemovalPreview> {
+  return apiFetch(`/api/stores/${encodeURIComponent(id)}/removal-preview`);
+}
+
+export function deleteStore(id: string): Promise<void> {
+  return apiFetch(`/api/stores/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+export function getProductStores(productId: string): Promise<ProductStoreTags> {
+  return apiFetch(`/api/products/${encodeURIComponent(productId)}/stores`);
+}
+
+export function putProductStores(productId: string, storeIds: string[]): Promise<ProductStoreTags> {
+  return apiFetch(`/api/products/${encodeURIComponent(productId)}/stores`, {
+    method: 'PUT',
+    body: JSON.stringify({ storeIds }),
+  });
+}
+
+export function getGroupStores(groupId: string): Promise<{ storeIds: string[] }> {
+  return apiFetch(`/api/groups/${encodeURIComponent(groupId)}/stores`);
+}
+
+export function putGroupStores(groupId: string, storeIds: string[]): Promise<{ storeIds: string[] }> {
+  return apiFetch(`/api/groups/${encodeURIComponent(groupId)}/stores`, {
+    method: 'PUT',
+    body: JSON.stringify({ storeIds }),
+  });
 }
 
 export function authorizeProvider(

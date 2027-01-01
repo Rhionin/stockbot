@@ -39,6 +39,9 @@ type Product struct {
 	// PackCount is how many individual units one scan of this barcode adds.
 	// Empty means it has not been remembered yet.
 	PackCount *int `json:"packCount,omitempty"`
+	// NoBarcode is true when this household marked the product as having no
+	// barcode by design. ProductFor fills it.
+	NoBarcode bool `json:"noBarcode,omitzero"`
 	// Barcodes is filled only by ListProducts so the shelf can search by barcode.
 	Barcodes []string `json:"barcodes,omitempty"`
 }

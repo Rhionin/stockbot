@@ -289,6 +289,55 @@ func TestShoppingListUsesGroups(t *testing.T) {
 			},
 		},
 		{
+			name: "a group's where-to-buy tag stays on the line after a swap to another member",
+			setup: func(env testEnv) {
+				beans(env)
+				insertFixtureStore(env.T, env.DB, primaryScope(env.T, env.DB).HouseholdID(), "store-costco", "Costco", "costco")
+			},
+			httpExchange: httpExchange{
+				method:         "POST",
+				path:           "/api/shopping-list/fill",
+				expectedStatus: http.StatusOK,
+			},
+			afterRequest: func(env testEnv) {
+				handler := stagedCartHandler(env)
+				type line struct {
+					ID       string   `json:"id"`
+					ItemID   string   `json:"itemId"`
+					StoreIDs []string `json:"storeIds"`
+					Group    struct {
+						ID string `json:"id"`
+					} `json:"group"`
+				}
+				read := func() []line {
+					var rows []line
+					if err := json.Unmarshal(exchangeJSON(env.T, handler, http.MethodGet, "/api/shopping-list", ``, http.StatusOK), &rows); err != nil {
+						env.T.Fatal(err)
+					}
+					return rows
+				}
+				rows := read()
+				if len(rows) != 1 || rows[0].ItemID != "item-kr" || rows[0].Group.ID == "" {
+					env.T.Fatalf("rows: %#v", rows)
+				}
+				exchangeJSON(env.T, handler, http.MethodPut, "/api/groups/"+rows[0].Group.ID+"/stores", `{"storeIds":["store-costco"]}`, http.StatusOK)
+				var other struct {
+					EffectiveStoreIDs []string `json:"effectiveStoreIds"`
+				}
+				if err := json.Unmarshal(exchangeJSON(env.T, handler, http.MethodGet, "/api/products/prod-dm/stores", ``, http.StatusOK), &other); err != nil {
+					env.T.Fatal(err)
+				}
+				if len(other.EffectiveStoreIDs) != 1 || other.EffectiveStoreIDs[0] != "store-costco" {
+					env.T.Fatalf("every member can be bought where the group can: %#v", other)
+				}
+				exchangeJSON(env.T, handler, http.MethodPost, "/api/shopping-list/items/"+rows[0].ID+"/swap", `{"itemId":"item-dm"}`, http.StatusOK)
+				after := read()
+				if len(after) != 1 || after[0].ItemID != "item-dm" || len(after[0].StoreIDs) != 1 || after[0].StoreIDs[0] != "store-costco" {
+					env.T.Fatalf("the swapped line keeps the group's store: %#v", after)
+				}
+			},
+		},
+		{
 			name: "a manual line has no usual item",
 			setup: func(env testEnv) {
 				createItemViaStockIn(env.T, env.DB, env.ProductStore, "user-1", "prod-manual", "Oats", "item-manual")

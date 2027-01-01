@@ -17,7 +17,7 @@ describe('Sentry start after sign-in', () => {
     ));
     vi.stubGlobal('fetch', fetchMock);
 
-    expect(await initBrowserSentry(fetchMock as unknown as typeof fetch)).toBe(false);
+    expect(await initBrowserSentry(fetchMock)).toBe(false);
     expect(Sentry.getClient()).toBeUndefined();
 
     signedIn = true;

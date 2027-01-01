@@ -1217,7 +1217,7 @@ A scan in another household is `not_found`. Today's handler returns an uncoded 4
 
 ### POST /api/scans/{id}/commit
 
-Today's body: `{ "instanceId"?: string, "linkProductId"?: string }`.
+Today's body: `{ "instanceId"?: string, "backfill"?: true }`.
 
 | | |
 |---|---|
@@ -1233,10 +1233,10 @@ Status codes that already exist, unchanged:
 | `product_unresolved` | 400 | The scan has no product yet. Sentence: `Choose which item this is first.` |
 | `direction_unset` | 400 | No stock direction. |
 | `scan_not_found` | 404 | The scan is not in this household's queue. |
-| `no_item` | 409 | A single stock-out whose barcode is not linked. Body may include `suggestions`, as today. |
+| `no_item` | 409 | A single stock-out whose barcode is not linked. The body has no `suggestions`; the client asks for a name. |
 | `none_on_hand` | 409 | Stock-out and the shelf is empty. |
 | `instance_gone` | 409 | The chosen unit is already gone. Body may include `members`, as today. |
-| `link_target_gone` | 409 | `linkProductId` does not name a live item. |
+| `link_target_gone` | 409 | The product a scan is pointed at (PATCH `productId`) is not a live item. |
 
 A committed retry stays in `committedIds` and is not a `not_pending` failure. Batch `busy` and `no_space` are specified on `POST /api/scans/batch-commit`.
 
@@ -2000,7 +2000,7 @@ interface KrogerNotConnectedBody {       // 409 kroger_not_connected
 |---|---|---|---|
 | `GET /api/stores` | | `200 StoresResponse` | |
 | `POST /api/stores` | `{name, kind?, linkedProvider?, locationId?, locationChain?}` | `201 Store`, appended last; starts a `store_setup` check if checking is on | `validation`, `store_name_taken`, `store_already_linked` |
-| `PATCH /api/stores/{id}` | any of the same fields | `200 Store`. A location change deletes the store's availability rows and starts a check; unlinking clears location and rows. | `validation`, `store_name_taken`, `store_already_linked` |
+| `PATCH /api/stores/{id}` | any of the same fields, plus `moveLink?` | `200 Store`. A location change deletes the store's availability rows and starts a check; unlinking clears location and rows. With `moveLink: true` and a `linkedProvider`, the store that held the link is unlinked (as above) in the same step instead of refusing; a missing target is `404` and the old link stays. | `validation`, `store_name_taken`, `store_already_linked` |
 | `GET /api/stores/{id}/removal-preview` | | `200 StoreRemovalPreview` (DEP-4) | |
 | `DELETE /api/stores/{id}` | | `204` (DEP-4) | |
 | `PUT /api/stores/order` | `{storeIds}`, exact permutation | `200 StoresResponse` | `validation`, `conflict`, `not_found` |

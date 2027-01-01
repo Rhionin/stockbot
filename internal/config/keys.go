@@ -30,8 +30,9 @@ var delegatedKeys = []string{
 	"PRODUCT_OPENER_USER_ID", "PRODUCT_OPENER_PASSWORD",
 	// cmd/grocy-sync
 	"GROCY_URL", "GROCY_API_KEY", "GROCY_SYNC_INTERVAL", "GROCY_SYNC_MAP", "PANTRY_URL",
-	// stockbot-backup
-	"BACKUP_AGE_RECIPIENT",
+	// stockbot-backup and the server's nightly backup (cmd/server/nightly.go)
+	"BACKUP_AGE_RECIPIENT", "BACKUP_NIGHTLY_UTC_TIME",
+	"R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET", "R2_ENDPOINT",
 }
 
 // Keys lists every environment variable the server and its sibling commands

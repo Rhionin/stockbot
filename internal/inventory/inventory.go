@@ -61,6 +61,9 @@ type Pantry struct {
 	db   *sql.DB
 	read *sql.DB
 
+	// beforeItemWrite runs in GetOrCreateItem after its first lookup, while its write transaction is open.
+	beforeItemWrite func()
+
 	// Broadcaster publishes an Inventory_Event after each successful
 	// mutation. Nil in every existing test; publish calls are skipped when nil.
 	Broadcaster interface {
@@ -93,24 +96,33 @@ func NewPantry(db *sql.DB) *Pantry {
 // If no such item exists, it creates one and returns it.
 // user_id and household_id are both the household id so a new household
 // does not collide with another household's product row. An existing row
-// whose household_id is already this scope is returned instead of inserted.
+// whose household_id is already this scope is returned instead of inserted,
+// whatever its user_id. The lookup and the insert share one write transaction.
 func (r *Pantry) GetOrCreateItem(ctx context.Context, scope tenant.Scope, productID string) (*Item, error) {
 	if err := scope.Require(); err != nil {
 		return nil, err
 	}
-	item, err := r.getItemByProduct(ctx, scope, productID)
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, fmt.Errorf("GetOrCreateItem begin: %w", err)
+	}
+	defer tx.Rollback()
+	item, err := itemByProduct(ctx, tx, scope, productID)
 	if err != nil {
 		return nil, fmt.Errorf("GetOrCreateItem get: %w", err)
 	}
 	if item != nil {
 		return item, nil
 	}
+	if r.beforeItemWrite != nil {
+		r.beforeItemWrite()
+	}
 
 	itemID := uuid.NewString()
 	householdID := scope.HouseholdID()
-	res, err := r.db.ExecContext(ctx,
+	res, err := tx.ExecContext(ctx,
 		`INSERT INTO items (id, user_id, product_id, household_id) VALUES (?, ?, ?, ?)
-		 ON CONFLICT(user_id, product_id) DO NOTHING`,
+		 ON CONFLICT DO NOTHING`,
 		itemID, householdID, productID, householdID,
 	)
 	if err != nil {
@@ -121,16 +133,19 @@ func (r *Pantry) GetOrCreateItem(ctx context.Context, scope tenant.Scope, produc
 		return nil, fmt.Errorf("GetOrCreateItem insert: %w", err)
 	}
 	if inserted > 0 {
-		if err := changes.Bump(ctx, r.db, householdID, changes.ScopeStock); err != nil {
+		if err := changes.Bump(ctx, tx, householdID, changes.ScopeStock); err != nil {
 			return nil, fmt.Errorf("GetOrCreateItem insert: %w", err)
 		}
 	}
-	item, err = r.getItemByProduct(ctx, scope, productID)
+	item, err = itemByProduct(ctx, tx, scope, productID)
 	if err != nil {
 		return nil, fmt.Errorf("GetOrCreateItem get: %w", err)
 	}
 	if item == nil {
 		return nil, fmt.Errorf("GetOrCreateItem insert: item not found after insert")
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("GetOrCreateItem commit: %w", err)
 	}
 	return item, nil
 }
@@ -140,7 +155,16 @@ func (r *Pantry) getItemByProduct(ctx context.Context, scope tenant.Scope, produ
 	if err := scope.Require(); err != nil {
 		return nil, err
 	}
-	row := r.db.QueryRowContext(ctx, `
+	return itemByProduct(ctx, r.db, scope, productID)
+}
+
+func itemByProduct(ctx context.Context, q interface {
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}, scope tenant.Scope, productID string) (*Item, error) {
+	if err := scope.Require(); err != nil {
+		return nil, err
+	}
+	row := q.QueryRowContext(ctx, `
 		SELECT 
 			i.id, i.user_id, i.product_id, i.target_quantity, i.created_at, i.replenishment_mode,
 			p.id, `+product.DisplayNameSQL("p")+`, COALESCE(p.category, ''), COALESCE(p.unit_of_measure, ''), COALESCE(p.image_url, ''), COALESCE(p.external_source, '')

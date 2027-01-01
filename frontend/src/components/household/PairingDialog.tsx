@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, Group, Modal, Stack, Text, Title } from '@stockbot/ui/primitives';
 import { useWindowDimensions } from 'react-native';
 import { PAIRING_EXPIRED_SENTENCE, hostedErrorSentence, type PairingCode } from '@stockbot/shared/contract';
@@ -42,14 +42,22 @@ export function PairingDialog({
   const { printing, print } = useKitPrintRoot();
   const narrowPhone = useWindowDimensions().width < 400;
 
+  // Bumped by every issue and by closing, so an answer meant for an earlier
+  // code or an earlier opening of the dialog never lands on the current one.
+  const generation = useRef(0);
+
   const issue = useCallback(async () => {
+    const request = ++generation.current;
+    const stale = () => request !== generation.current;
     setIssuing(true);
     setIssueError('');
     try {
       const next = await startPairing();
+      if (stale()) return;
       setCode(next);
       setExpired(new Date(next.expiresAt).getTime() <= Date.now());
     } catch (requestError) {
+      if (stale()) return;
       if (requestError instanceof ApiError && requestError.code !== '') {
         setIssueError(hostedErrorSentence(requestError.code));
       } else {
@@ -57,7 +65,7 @@ export function PairingDialog({
       }
       setCode(null);
     } finally {
-      setIssuing(false);
+      if (!stale()) setIssuing(false);
     }
   }, []);
 
@@ -69,17 +77,24 @@ export function PairingDialog({
     });
     return () => {
       cancelled = true;
+      generation.current += 1;
+      setCode(null);
+      setExpired(false);
+      setIssueError('');
+      setIssuing(false);
     };
   }, [opened, issue]);
 
   useEffect(() => {
     if (!opened || code === null || expired) return undefined;
+    const polled = generation.current;
     const timer = window.setInterval(() => {
       if (new Date(code.expiresAt).getTime() <= Date.now()) {
         setExpired(true);
         return;
       }
       void getPairing(code.pairingId).then((lookup) => {
+        if (polled !== generation.current) return;
         if (lookup.status === 'expired') setExpired(true);
         if (lookup.status === 'complete') onClose();
       }).catch(() => undefined);

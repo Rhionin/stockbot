@@ -147,6 +147,9 @@ func (g *Groups) Delete(ctx context.Context, scope tenant.Scope, id string) erro
 	if _, err := tx.ExecContext(ctx, `DELETE FROM product_group_members WHERE group_id = ? AND household_id = ?`, id, scope.HouseholdID()); err != nil {
 		return fmt.Errorf("could not delete the group: %w", err)
 	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM group_stores WHERE group_id = ? AND household_id = ?`, id, scope.HouseholdID()); err != nil {
+		return fmt.Errorf("could not delete the group: %w", err)
+	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM product_groups WHERE id = ? AND household_id = ?`, id, scope.HouseholdID()); err != nil {
 		return fmt.Errorf("could not delete the group: %w", err)
 	}
@@ -222,6 +225,9 @@ func (g *Groups) RemoveMember(ctx context.Context, scope tenant.Scope, id, produ
 		return Group{}, false, fmt.Errorf("could not update the group: %w", err)
 	}
 	if left == 0 {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM group_stores WHERE group_id = ? AND household_id = ?`, id, scope.HouseholdID()); err != nil {
+			return Group{}, false, fmt.Errorf("could not update the group: %w", err)
+		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM product_groups WHERE id = ? AND household_id = ?`, id, scope.HouseholdID()); err != nil {
 			return Group{}, false, fmt.Errorf("could not update the group: %w", err)
 		}

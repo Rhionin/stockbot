@@ -53,7 +53,10 @@ func (h *ShoppingListFillHandler) Handle(req Request[struct{}, struct{}]) ([]api
 			if lookup, ok := h.ShoppingList.(interface {
 				ItemGroups(ctx context.Context, scope tenant.Scope) (map[string]string, error)
 			}); ok {
-				groupOf, _ = lookup.ItemGroups(req.Context, scope)
+				groupOf, err = lookup.ItemGroups(req.Context, scope)
+				if err != nil {
+					return nil, InternalError(err)
+				}
 			}
 		}
 		store := h.Shopping
@@ -64,7 +67,9 @@ func (h *ShoppingListFillHandler) Handle(req Request[struct{}, struct{}]) ([]api
 		}
 		if store != nil {
 			tripSeq := 0
-			_ = h.DB.QueryRowContext(req.Context, `SELECT trip_seq FROM households WHERE id = ?`, scope.HouseholdID()).Scan(&tripSeq)
+			if err := h.DB.QueryRowContext(req.Context, `SELECT trip_seq FROM households WHERE id = ?`, scope.HouseholdID()).Scan(&tripSeq); err != nil {
+				return nil, InternalError(err)
+			}
 			actor := shopping.ActorFromContext(req.Context)
 			if err := store.SavePlannedLinesWithChanges(req.Context, scope, plannedLines(planned, provision.Items), shelfMembers(provision.Items, groupOf), shopping.CauseListUpdated, actor, tripSeq, now); err != nil {
 				return nil, InternalError(err)

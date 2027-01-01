@@ -41,6 +41,7 @@ var hostedErrorCodes = []string{
 	inventory.CodeLinkTargetGone,
 	inventory.CodeScanNotFound,
 	inventory.CodeDirectionUnset,
+	inventory.CodeUnitCountRange,
 	inventory.CodeInternal,
 	"last_owner",
 	"household_not_empty",

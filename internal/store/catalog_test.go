@@ -354,7 +354,11 @@ func TestCatalogCreateValidationFields(t *testing.T) {
 	catalog, scope, _ := newTestCatalog(t)
 	ctx := context.Background()
 	kroger := "kroger"
-	_, err := catalog.Create(ctx, scope, CreateInput{Name: "No loc", LinkedProvider: &kroger})
+	if _, err := catalog.Create(ctx, scope, CreateInput{Name: "No loc", LinkedProvider: &kroger}); err != nil {
+		t.Fatalf("link without location: %v", err)
+	}
+	half := "12345678"
+	_, err := catalog.Create(ctx, scope, CreateInput{Name: "Half loc", LinkedProvider: &kroger, LocationID: &half})
 	if err == nil {
 		t.Fatal("expected location validation")
 	}
@@ -1132,5 +1136,84 @@ func TestCatalogRemovalPreviewUsualAndExcluded(t *testing.T) {
 	}
 	if len(preview.OpenLinesNext) != 1 || preview.OpenLinesNext[0].StoreID != nil {
 		t.Fatalf("next after usual removed: %+v", preview.OpenLinesNext)
+	}
+}
+
+// Two patches to different fields of one store, where the second commits
+// after the first was called but before it writes, must both survive.
+func TestCatalogPatchKeepsAConcurrentChangeToAnotherField(t *testing.T) {
+	kroger := "kroger"
+	renamed := "Renamed Mart"
+	rename := PatchInput{Name: &renamed}
+	link := PatchInput{SetLinked: true, LinkedProvider: &kroger}
+	for _, tc := range []struct {
+		name          string
+		first, racing PatchInput
+	}{
+		{"rename racing a link", rename, link},
+		{"link racing a rename", link, rename},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			catalog, scope, _ := newTestCatalog(t)
+			ctx := context.Background()
+			st, err := catalog.Create(ctx, scope, CreateInput{Name: "Plain Mart"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			catalog.beforePatchTx = func() {
+				catalog.beforePatchTx = nil
+				if _, err := catalog.Patch(ctx, scope, st.ID, tc.racing); err != nil {
+					t.Fatalf("racing patch: %v", err)
+				}
+			}
+			if _, err := catalog.Patch(ctx, scope, st.ID, tc.first); err != nil {
+				t.Fatal(err)
+			}
+			got, err := catalog.getStore(ctx, scope, st.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Name != renamed || got.LinkedProvider == nil || *got.LinkedProvider != kroger {
+				t.Fatalf("store = name %q linked %v, want both changes", got.Name, got.LinkedProvider)
+			}
+		})
+	}
+}
+
+// Moving the cart link unlinks the old store as an unlink does: its location
+// and cached availability go with it.
+func TestCatalogPatchMoveLinkReleasesTheOldStore(t *testing.T) {
+	catalog, scope, _ := newTestCatalog(t)
+	ctx := context.Background()
+	kroger, loc, chain := "kroger", "70100123", "KROGER"
+	old, err := catalog.Create(ctx, scope, CreateInput{Name: "Old Cart", LinkedProvider: &kroger, LocationID: &loc, LocationChain: &chain})
+	if err != nil {
+		t.Fatal(err)
+	}
+	target, err := catalog.Create(ctx, scope, CreateInput{Name: "New Cart"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	when := time.Now().UTC().Format(time.RFC3339Nano)
+	if _, err := catalog.db.ExecContext(ctx, `
+		INSERT INTO store_availability (household_id, store_id, product_id, location_id, status, checked_at, status_expires_at)
+		VALUES (?, ?, 'prod-1', ?, 'carried', ?, ?)`, scope.HouseholdID(), old.ID, loc, when, when); err != nil {
+		t.Fatal(err)
+	}
+
+	moved, err := catalog.Patch(ctx, scope, target.ID, PatchInput{SetLinked: true, LinkedProvider: &kroger, MoveLink: true})
+	if err != nil || moved.LinkedProvider == nil || *moved.LinkedProvider != kroger {
+		t.Fatalf("move: %v %v", err, moved.LinkedProvider)
+	}
+	released, err := catalog.getStore(ctx, scope, old.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if released.LinkedProvider != nil || released.LocationID != nil || released.LocationChain != nil {
+		t.Fatalf("old store still linked: %+v", released)
+	}
+	var cached int
+	if err := catalog.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM store_availability WHERE store_id = ?`, old.ID).Scan(&cached); err != nil || cached != 0 {
+		t.Fatalf("old store availability rows = %d (%v), want 0", cached, err)
 	}
 }

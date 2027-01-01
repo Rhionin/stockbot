@@ -38,6 +38,10 @@ updates:
       npm-minor-and-patch:
         patterns:
           - "*"
+        # Still 0.x: its minor releases change default styles (0.22 stopped
+        # text from wrapping in rows), so it gets its own pull request.
+        exclude-patterns:
+          - "react-native-web"
         update-types:
           - minor
           - patch

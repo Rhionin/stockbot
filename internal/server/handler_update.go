@@ -60,6 +60,12 @@ func (h *UpdateHandler) Handle(req Request[api.ProductWriteBody, updateProductPa
 		}
 	}
 
+	if req.Body.NoBarcode != nil {
+		if err := h.Catalog.SetNoBarcode(req.Context, scope, prod.ID, *req.Body.NoBarcode); err != nil {
+			return api.ProductWriteResponse{}, inputOrInternal(err)
+		}
+	}
+
 	stored, err := h.Catalog.ProductFor(req.Context, scope, prod.ID)
 	if err != nil {
 		return api.ProductWriteResponse{}, err
@@ -99,6 +105,9 @@ func applySizeText(prod *product.Product, body api.ProductWriteBody) error {
 	parsed, ok := product.ParseNetSize(text)
 	if !ok {
 		return BadRequest("Enter a size and a unit together.")
+	}
+	if parsed.HasPack && !product.ValidPackCount(parsed.PackCount) {
+		return BadRequest(product.PackCountMessage)
 	}
 	prod.ApplyParsedSize(parsed)
 	return nil

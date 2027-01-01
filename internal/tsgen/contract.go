@@ -201,8 +201,6 @@ func moreContractDecls() []Decl {
 		DeclOf[api.ExportJobCreated]("ExportJobCreated", ""),
 		DeclOf[api.ExportJobResponse]("ExportJob", ""),
 		DeclOf[auth.OperatorHouseholdSummary]("OperatorHouseholdView", "One household row on the operator admin list."),
-		DeclOf[scan.LinkSuggestion]("LinkSuggestion", ""),
-		DeclOf[api.LinkSuggestionsResponse]("LinkSuggestionsResponse", ""),
 		DeclOf[history.View]("HistoryViewFields", "Every field of a history view. HistoryView in types.ts narrows kind, productId and shelved."),
 	}
 }

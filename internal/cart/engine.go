@@ -35,7 +35,7 @@ func (m ReplenishmentMode) Valid() bool {
 // It coordinates the flow from shopping list → identities → batches → provider → ledger.
 type Engine struct {
 	mu       sync.Mutex
-	inFlight map[ProviderID]struct{} // tracks in-flight provisioning operations per provider
+	inFlight map[inFlightKey]struct{} // one provisioning operation at a time per household and provider
 
 	registry        *Registry
 	ledger          *Ledger
@@ -59,7 +59,7 @@ func NewEngine(registry *Registry, ledger *Ledger, tokenBroker *connection.Token
 		registry:    registry,
 		ledger:      ledger,
 		tokenBroker: tokenBroker,
-		inFlight:    make(map[ProviderID]struct{}),
+		inFlight:    make(map[inFlightKey]struct{}),
 	}
 }
 
@@ -320,6 +320,17 @@ func (e *Engine) resolveIdentities(ctx context.Context, scope tenant.Scope, prov
 		barcodes, err := e.catalog.ListBarcodesForProduct(ctx, scope, entry.ProductID)
 		if err != nil {
 			return nil, nil, fmt.Errorf("failed to list barcodes for %s: %w", entry.ProductID, err)
+		}
+		if len(barcodes) == 0 {
+			// A product marked "no barcode by design" cannot reach the cart, so
+			// it stays on the list without a send result.
+			byDesign, err := e.catalog.HasNoBarcode(ctx, scope, entry.ProductID)
+			if err != nil {
+				return nil, nil, fmt.Errorf("failed to read product %s: %w", entry.ProductID, err)
+			}
+			if byDesign {
+				continue
+			}
 		}
 
 		// Try each barcode until we find a valid identity

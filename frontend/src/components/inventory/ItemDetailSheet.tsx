@@ -83,6 +83,7 @@ export interface ItemDetailSheetProps {
   onAddCategory?: () => void;
   onRemoveCategory: (id: string) => void;
   onAddToGroup: () => void;
+  onWhereToBuy?: () => void;
   onRemoveFromGroup?: () => void;
   onStartGroup?: () => void;
   onHandChange: (delta: number) => void;
@@ -113,6 +114,7 @@ export function ItemDetailSheet({
   onAddCategory,
   onRemoveCategory,
   onAddToGroup,
+  onWhereToBuy,
   onRemoveFromGroup,
   onStartGroup,
   onHandChange,
@@ -354,6 +356,9 @@ export function ItemDetailSheet({
                         )}
                         {!groupId && onStartGroup && (
                           <Button variant="subtle" size="xs" onPress={onStartGroup}>Start a group with this</Button>
+                        )}
+                        {onWhereToBuy && (
+                          <Button variant="default" size="xs" onPress={onWhereToBuy}>Where to buy…</Button>
                         )}
                       </Group>
                     </div>

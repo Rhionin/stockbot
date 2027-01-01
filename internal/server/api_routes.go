@@ -160,6 +160,7 @@ func newAPIDeps(
 	// has to be attached to the shared instance rather than a private one.
 	d.broadcaster.SetObserver(publishObserver{reg: d.reg})
 	d.reg.SetSubscriberCount(d.broadcaster.SubscriberCount)
+	d.reg.SetBackupStatus(cfg.backupStatus)
 
 	d.wireScannerMode()
 
@@ -345,6 +346,9 @@ func registerSystemRoutes(apiMux *http.ServeMux, d *apiDeps) {
 func registerScannerRoutes(apiMux *http.ServeMux, d *apiDeps) {
 	scannerModeHandler := &ScannerModeHandler{Mode: d.mode, Book: d.modes}
 	scannerConfigHandler := &ScannerConfigHandler{Config: d.scannerConfig, Mode: d.mode, Book: d.modes, Status: d.cfg.statusFn}
+	if svc := d.cfg.accountsSvc; svc != nil {
+		scannerConfigHandler.HouseholdOnline = svc.HouseholdCaptureOnline
+	}
 	apiMux.HandleFunc("POST /api/scanner/mode", HandleJSON(scannerModeHandler.Handle))
 	apiMux.HandleFunc("GET /api/scans/mode", HandleJSON(scannerModeHandler.Get))
 	apiMux.HandleFunc("POST /api/scans/mode", HandleJSON(scannerModeHandler.Handle))
@@ -393,9 +397,8 @@ func registerScanRoutes(apiMux *http.ServeMux, d *apiDeps) {
 	}
 	scanListHandler := &ScanListHandler{Queue: scanQueue, DB: d.readDB, Groups: d.groups}
 	scanHistoryHandler := &ScanHistoryHandler{Queue: scanQueue}
-	scanUpdateHandler := &ScanUpdateHandler{Queue: scanQueue}
+	scanUpdateHandler := &ScanUpdateHandler{Queue: scanQueue, Catalog: d.catalog}
 	scanCommitHandler := &ScanCommitHandler{Queue: scanQueue, AfterCommit: d.afterCommit}
-	scanLinkSuggestionsHandler := &ScanLinkSuggestionsHandler{Queue: scanQueue}
 	scanBatchCommitHandler := &ScanBatchCommitHandler{Queue: scanQueue, AfterCommit: d.afterCommit}
 
 	apiMux.HandleFunc("POST /api/scans", HandleJSON(scanCreateHandler.Handle))
@@ -403,7 +406,6 @@ func registerScanRoutes(apiMux *http.ServeMux, d *apiDeps) {
 	apiMux.HandleFunc("GET /api/scans/history", HandleJSON(scanHistoryHandler.Handle))
 	apiMux.HandleFunc("PATCH /api/scans/{id}", HandleJSON(scanUpdateHandler.Handle))
 	apiMux.HandleFunc("POST /api/scans/{id}/commit", HandleJSON(scanCommitHandler.Handle))
-	apiMux.HandleFunc("GET /api/scans/{id}/link-suggestions", HandleJSON(scanLinkSuggestionsHandler.Handle))
 	apiMux.HandleFunc("POST /api/scans/batch-commit", HandleJSON(scanBatchCommitHandler.Handle))
 }
 
@@ -585,6 +587,11 @@ func registerStoreRoutes(apiMux *http.ServeMux, d *apiDeps) {
 	apiMux.HandleFunc("GET /api/stores/{id}/removal-preview", HandleJSON(storesHandler.HandleRemovalPreview))
 	apiMux.HandleFunc("PATCH /api/stores/{id}", HandleJSON(storesHandler.HandlePatch))
 	apiMux.HandleFunc("DELETE /api/stores/{id}", HandleJSON(storesHandler.HandleDelete))
+	tags := &StoreTagsHandler{Stores: storesHandler.Stores}
+	apiMux.HandleFunc("GET /api/products/{id}/stores", HandleJSON(tags.GetProduct))
+	apiMux.HandleFunc("PUT /api/products/{id}/stores", HandleJSON(tags.PutProduct))
+	apiMux.HandleFunc("GET /api/groups/{id}/stores", HandleJSON(tags.GetGroup))
+	apiMux.HandleFunc("PUT /api/groups/{id}/stores", HandleJSON(tags.PutGroup))
 }
 
 func registerProviderRoutes(apiMux *http.ServeMux, d *apiDeps) {

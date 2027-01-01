@@ -59,9 +59,18 @@ const (
 	CodeLinkTargetGone    = "link_target_gone"
 	CodeScanNotFound      = "scan_not_found"
 	CodeDirectionUnset    = "direction_unset"
+	CodeUnitCountRange    = "unit_count_range"
 	CodeUnitsOnHand       = "units_on_hand"
 	CodeNotStockOut       = "not_stock_out"
 	CodeInternal          = "internal"
 	CodeConflictingFields = "conflicting_fields"
 	CodeBackfillLocked    = "backfill_locked"
 )
+
+// UnitCountRangeMessage is the sentence when a scan's unit count is not from 1 to 999.
+const UnitCountRangeMessage = "The number of units has to be a whole number from 1 to 999."
+
+// StockInTooLargeMessage is the sentence when a stock-in's unit count times
+// the product's pack count is more than 999 units. It shares the
+// unit_count_range code.
+const StockInTooLargeMessage = "One scan can add at most 999 units. Lower the number scanned or the pack count."

@@ -54,7 +54,7 @@ func TestBuildExportV1IsIsolatedAndRemapped(t *testing.T) {
 		t.Fatalf("product brands %+v", doc.Settings.ProductBrands)
 	}
 
-	if len(doc.Products) != 1 || doc.Products[0].ID != "p-north" || doc.Products[0].Name != "north-typed-q7" {
+	if len(doc.Products) != 2 || doc.Products[0].ID != "p-north" || doc.Products[0].Name != "north-typed-q7" {
 		t.Fatalf("products %+v", doc.Products)
 	}
 	if doc.Products[0].Category != "dry" || doc.Products[0].UnitOfMeasure != "each" {
@@ -203,6 +203,7 @@ func seedTwoHouseholds(t *testing.T, db *sql.DB) {
 	exec(`INSERT INTO products (id, name, category, unit_of_measure) VALUES
 		('p-north', 'north-catalog-q7', 'dry', 'each'),
 		('p-south', 'south-catalog-q7', 'dry', 'each'),
+		('p-north-b', 'north-b-catalog-q7', 'dry', 'each'),
 		('p-unused', 'unused-catalog-q7', 'dry', 'each')`)
 	exec(`INSERT INTO household_product_overrides (household_id, product_id, display_name, updated_at) VALUES
 		(?, 'p-north', 'north-typed-q7', '2026-01-01T00:00:00Z'),
@@ -215,7 +216,7 @@ func seedTwoHouseholds(t *testing.T, db *sql.DB) {
 		('south-override-bc-q7', 'p-south', 'user_override', 'acct-south', ?)`, northID, southID, northID, southID)
 	exec(`INSERT INTO items (id, user_id, product_id, household_id, target_quantity, created_at) VALUES
 		('i-1', 'acct-north', 'p-north', ?, 9, '2026-01-02T00:00:00Z'),
-		('i-2', 'acct-north-b', 'p-north', ?, 1, '2026-01-03T00:00:00Z'),
+		('i-2', 'acct-north-b', 'p-north-b', ?, 1, '2026-01-03T00:00:00Z'),
 		('i-south', 'acct-south', 'p-south', ?, 2, '2026-01-02T00:00:00Z')`, northID, northID, southID)
 	exec(`INSERT INTO item_instances (id, item_id, stock_in_at, expires_at, household_id, created_at) VALUES
 		('n-1', 'i-1', '2026-01-02T00:00:00Z', '2026-06-01T00:00:00Z', ?, '2026-01-02T00:00:00Z')`, northID)

@@ -18,11 +18,21 @@ export interface CameraBlock {
 
 const HTTPS_MESSAGE = 'Camera scanning needs a secure connection (HTTPS). Open this page over HTTPS, or type the barcode instead.';
 
+/** The browser's media devices API, which is missing in insecure contexts and older browsers. */
+export function browserMediaDevices(): Partial<MediaDevices> | undefined {
+  return (navigator as { mediaDevices?: Partial<MediaDevices> }).mediaDevices;
+}
+
+/** Vibrates when the browser supports it; Safari on iOS does not. */
+export function vibrateIfSupported(pattern: number): void {
+  (navigator as { vibrate?: Navigator['vibrate'] }).vibrate?.(pattern);
+}
+
 export function cameraBlockReason(): CameraBlock | null {
   if (typeof window === 'undefined' || !window.isSecureContext) {
     return { kind: 'insecure', message: HTTPS_MESSAGE };
   }
-  if (typeof navigator.mediaDevices?.getUserMedia !== 'function') {
+  if (typeof browserMediaDevices()?.getUserMedia !== 'function') {
     return {
       kind: 'unavailable',
       message: 'This browser cannot access a camera. Type the barcode instead.',

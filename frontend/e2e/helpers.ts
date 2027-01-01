@@ -259,3 +259,53 @@ export async function holdRoute(
   })
   return { release, seen }
 }
+
+/**
+ * Fetches the real response for matching requests, lets `change` edit the
+ * parsed JSON (return a value to replace it), and fulfils with the result.
+ * `change` may also be omitted to pass the response through.
+ * Playwright can close the page while a handler sits between fetch() and
+ * json(); that failure is swallowed only once the page is closed. A failure
+ * while the page is open still fails the test. Call settleRoutes(page) at the
+ * end of a test so handlers finish before teardown.
+ */
+export async function rewriteJson<T>(
+  page: Page,
+  pattern: string | RegExp | ((url: URL) => boolean),
+  change: (body: T, route: Route) => T | undefined | Promise<T | undefined>,
+  options: { method?: string } = {},
+): Promise<void> {
+  await guardedRoute(page, pattern, async (route) => {
+    if (route.request().method() !== (options.method ?? 'GET').toUpperCase()) {
+      await route.fallback()
+      return
+    }
+    const response = await route.fetch()
+    const body = await response.json() as T
+    const replaced = await change(body, route)
+    await route.fulfill({ response, json: replaced === undefined ? body : replaced })
+  })
+}
+
+/**
+ * page.route for handlers that call route.fetch(): an error after the page has
+ * closed is dropped, an error while it is open still fails the test.
+ */
+export async function guardedRoute(
+  page: Page,
+  pattern: string | RegExp | ((url: URL) => boolean),
+  handler: (route: Route) => Promise<void>,
+): Promise<void> {
+  await page.route(pattern, async (route) => {
+    try {
+      await handler(route)
+    } catch (error) {
+      if (!page.isClosed()) throw error
+    }
+  })
+}
+
+/** Waits for in-flight route handlers to finish, so none outlives the page. */
+export async function settleRoutes(page: Page): Promise<void> {
+  await page.unrouteAll({ behavior: 'wait' })
+}

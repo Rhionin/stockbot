@@ -169,7 +169,7 @@ func removePreviewDirs(dir string) {
 }
 
 func removeSnapshotTemps(dir string) {
-	for _, prefix := range []string{"pantry-pre-groups", "pantry-pre-restock", "pantry-pre-targets"} {
+	for _, prefix := range []string{"pantry-pre-groups", "pantry-pre-restock", "pantry-pre-targets", "pantry-pre-one-item"} {
 		for _, pattern := range []string{
 			"." + prefix + "-*.db.tmp",
 			"." + prefix + "-*.db.tmp-journal",

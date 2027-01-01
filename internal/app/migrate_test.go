@@ -70,6 +70,7 @@ func TestMigrationApplies(t *testing.T) {
 		"device_tokens",
 		"devices",
 		"fulfillment_ledger",
+		"group_stores",
 		"group_suggestion_dismissals",
 		"group_suggestion_members",
 		"group_suggestions",
@@ -85,6 +86,21 @@ func TestMigrationApplies(t *testing.T) {
 		"item_targets",
 		"items",
 		"memberships",
+		"migration_backup_dedup_brand_preferences",
+		"migration_backup_dedup_cart_line_results",
+		"migration_backup_dedup_category_dismissals",
+		"migration_backup_dedup_consumption_events",
+		"migration_backup_dedup_entry_adjustments",
+		"migration_backup_dedup_fulfillment_ledger",
+		"migration_backup_dedup_item_categories",
+		"migration_backup_dedup_item_deals",
+		"migration_backup_dedup_item_instances",
+		"migration_backup_dedup_item_targets",
+		"migration_backup_dedup_items",
+		"migration_backup_dedup_list_merge",
+		"migration_backup_dedup_shopping_list_items",
+		"migration_backup_dedup_staged_cart_skips",
+		"migration_backup_dedup_stock_moves",
 		"migration_backup_group_goals",
 		"migration_backup_item_targets",
 		"migration_backup_list_edits",
@@ -159,8 +175,8 @@ func TestMigrationIsIdempotent(t *testing.T) {
 	if err := conn.QueryRow(`SELECT COUNT(*) FROM schema_migrations`).Scan(&count); err != nil {
 		t.Fatalf("count schema_migrations: %v", err)
 	}
-	if count != 47 {
-		t.Errorf("schema_migrations should have 47 rows after two runs, got %d", count)
+	if count != 49 {
+		t.Errorf("schema_migrations should have 49 rows after two runs, got %d", count)
 	}
 }
 

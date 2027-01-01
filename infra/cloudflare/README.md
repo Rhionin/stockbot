@@ -8,10 +8,20 @@ reviewed change to `target`.
 
 - `stockbot.rhionin.com`: a proxied CNAME. `target = "tunnel"` points it at
   `<tunnel_id>.cfargotunnel.com`; `target = "fly"` points it at
-  `stockbot-inventory.fly.dev`.
+  `fly_hostname`, the app-specific host `fly certs add` gives (such as
+  `<id>.stockbot-inventory.fly.dev`). There is no default: a `fly` run without
+  it fails, so an apply cannot repoint the live record at a guessed host.
 - `_acme-challenge.stockbot.rhionin.com`: a CNAME to the value
   `fly certs add stockbot.rhionin.com` prints. With the proxy on, Fly needs it
   to issue the certificate. An empty `acme_challenge_target` creates no record.
+- `_fly-ownership.stockbot.rhionin.com`: the TXT record `fly certs add` asks
+  for (content like `app-<id>`). An empty `fly_ownership_value` creates no
+  record. Copy the content exactly as Cloudflare stores it, quotes included if
+  the API shows them, or the plan shows a change.
+
+Every record has `prevent_destroy`. A plan that would delete or replace one
+fails instead, so clearing a variable cannot take a live record down. To
+really remove one, delete the `lifecycle` block in a reviewed change first.
 
 DNS records only. The R2 bucket, the WAF rate-limit rule and the
 `pantry.rhionin.com` redirect stay as they are; moving them here is a
@@ -22,7 +32,8 @@ follow-up.
 The `stockbot` record already exists, so each run imports it with an `import`
 block (zone id from the zone lookup, record id from `stockbot_record_id`) and
 then plans and applies. The challenge record is imported the same way once you
-set `acme_challenge_record_id`. With no state backend there are no extra
+set `acme_challenge_record_id`, and the ownership record once you set
+`fly_ownership_record_id`. With no state backend there are no extra
 credentials to hold, and the config only ever manages these records, so losing
 state costs nothing as long as both ids are set: the next run imports again.
 
@@ -45,7 +56,9 @@ mode below is a manual step.
 | `stockbot_record_id` | none | Id of the existing `stockbot` record (not secret). |
 | `acme_challenge_target` | `""` | Value from `fly certs add`; empty creates no challenge record. |
 | `acme_challenge_record_id` | `""` | Id of the existing challenge record; set once it exists. Needs `acme_challenge_target`. |
-| `fly_hostname` | `stockbot-inventory.fly.dev` | Fly hostname for `target = "fly"`. |
+| `fly_hostname` | `""` | Host the live record points at for `target = "fly"`; required for `fly`. |
+| `fly_ownership_value` | `""` | Content of the `_fly-ownership` TXT record; empty creates none. |
+| `fly_ownership_record_id` | `""` | Id of the existing ownership record; set once it exists. Needs `fly_ownership_value`. |
 | `zone_name` | `rhionin.com` | Zone to look up. |
 
 ## Cutover and rollback
@@ -85,7 +98,13 @@ the script when a pull request touches the `infra` area of `scripts/ci_areas.py`
   ticked. Run it unticked first to review the change.
 - It reads the secret `CLOUDFLARE_DNS_API_TOKEN` (as `CLOUDFLARE_API_TOKEN`,
   in the plan-and-apply step only) and these repo **variables** (not secrets):
-  `CLOUDFLARE_TUNNEL_ID`, `CLOUDFLARE_STOCKBOT_RECORD_ID`, and optionally
-  `CLOUDFLARE_ACME_CHALLENGE_TARGET` and `CLOUDFLARE_ACME_CHALLENGE_RECORD_ID`.
+  `CLOUDFLARE_TUNNEL_ID`, `CLOUDFLARE_STOCKBOT_RECORD_ID`,
+  `CLOUDFLARE_FLY_HOSTNAME` (required for `target = fly`; the run stops before
+  planning without it), and optionally `CLOUDFLARE_ACME_CHALLENGE_TARGET`,
+  `CLOUDFLARE_ACME_CHALLENGE_RECORD_ID`, `CLOUDFLARE_FLY_OWNERSHIP_VALUE` and
+  `CLOUDFLARE_FLY_OWNERSHIP_RECORD_ID`.
+- To match the live zone, set each variable to what the record already holds
+  (dashboard, or `GET /zones/:id/dns_records?name=<record name>`), then run the
+  workflow unticked with `target = fly`: the plan should show no changes.
 - `Fly and Cloudflare preflight` (`fly-cloudflare-preflight.yml`) checks that
   both tokens work before any of this.

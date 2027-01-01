@@ -22,9 +22,13 @@ type ProductWriteBody struct {
 	NetAmount     *float64 `json:"netAmount,omitzero" tstype:"number | null,optional"`
 	NetUnit       string   `json:"netUnit,omitzero" tstype:"string | null,optional"`
 	PackCount     *int     `json:"packCount,omitzero" tstype:"number | null,optional"`
-	NetSizeSet    bool     `json:"-"`
-	PackCountSet  bool     `json:"-"`
-	SizeSet       bool     `json:"-"`
+	// NoBarcode marks or unmarks the product as having no barcode by design,
+	// for the writing household only, on create and on update.
+	// Absent leaves the mark alone.
+	NoBarcode    *bool `json:"noBarcode,omitzero" tstype:"boolean | null,optional"`
+	NetSizeSet   bool  `json:"-"`
+	PackCountSet bool  `json:"-"`
+	SizeSet      bool  `json:"-"`
 }
 
 // ProductWriteResponse is the saved product, plus the new item and the share
@@ -53,6 +57,7 @@ func (b *ProductWriteBody) UnmarshalJSON(data []byte) error {
 		NetAmount     *float64 `json:"netAmount"`
 		NetUnit       string   `json:"netUnit"`
 		PackCount     *int     `json:"packCount"`
+		NoBarcode     *bool    `json:"noBarcode"`
 	}
 	if err := stdjson.Unmarshal(data, &plain); err != nil {
 		return err
@@ -70,6 +75,7 @@ func (b *ProductWriteBody) UnmarshalJSON(data []byte) error {
 		NetAmount:     plain.NetAmount,
 		NetUnit:       plain.NetUnit,
 		PackCount:     plain.PackCount,
+		NoBarcode:     plain.NoBarcode,
 	}
 	if _, ok := raw["size"]; ok {
 		b.SizeSet = true

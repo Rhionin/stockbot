@@ -18,7 +18,12 @@ Go and Node still come from `actions/setup-go` and `actions/setup-node`, which d
 
 Dependabot bumps `@playwright/test` in `frontend/package-lock.json`. `validate_e2e_image.py` fails until the image catches up, which is the point: a stale image would run the new tests against an old browser build.
 
-1. In the Dependabot branch, change the Dockerfile's `FROM` to the new `v<version>-noble` tag and its digest (`docker buildx imagetools inspect mcr.microsoft.com/playwright:v<version>-noble`).
-2. Merge that Dockerfile change, let **E2E runner image** publish, and copy the new digest it prints into `ci.yml` in a follow-up PR. Until that lands, `ci.yml` keeps running the old image, and the contract fails only while the lockfile and the Dockerfile disagree.
+Do it in one PR, because the lockfile, the Dockerfile and the pins only work together:
+
+1. On a branch, take Dependabot's `frontend/package.json` and `frontend/package-lock.json`, and change the Dockerfile's `FROM` to the new `v<version>-noble` tag and its digest (`docker buildx imagetools inspect mcr.microsoft.com/playwright:v<version>-noble`).
+2. Push the branch and run **E2E runner image** on it (`workflow_dispatch`). It publishes the image and prints the digest.
+3. Pin that digest in `ci.yml` and in `off-signin-probe.yml`, which runs in the same image but isn't covered by the contract. The PR's own e2e jobs then run on the new image. It changes workflow files, so CJ merges it.
+
+Merging republishes the image from master. The pinned digest stays valid; nothing needs to follow up.
 
 Until the image has run cleanly for a while, keep `scripts/ci-browser-setup.sh` as the fallback for jobs that have not moved.

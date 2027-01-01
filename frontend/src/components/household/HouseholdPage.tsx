@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { copyTextIfSupported } from '../../utils/clipboard';
 import { Alert, Button, Group, Radio, RadioGroup, Stack, Text, TextInput, Title } from '@stockbot/ui/primitives';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -33,6 +34,7 @@ import {
 import { useHouseholdSession } from '../auth/householdSession';
 import { formatOperatorHouseholdRestockLabel } from './operatorHouseholdCopy';
 import { ScannersSection } from './ScannersSection';
+import { StoresSection } from '../stores/StoresSection';
 import { StoreAppSection } from './storeApp/StoreAppSection';
 import { krogerCallbackIsError, krogerCallbackMessage, linkedCartStoreName, storeNameCtx } from './storeApp/krogerAppMessages';
 import './storeApp/storeApp.css';
@@ -50,7 +52,7 @@ function inviteLabel(invite: InviteSummary): string {
 }
 
 function copyLink(url: string) {
-  void navigator.clipboard?.writeText(url);
+  copyTextIfSupported(url);
 }
 
 const INVITE_PANEL_KEY = 'stockbot.createdInvite';
@@ -124,7 +126,8 @@ export function HouseholdPage() {
   const [deleteName, setDeleteName] = useState('');
   const [accountEmail, setAccountEmail] = useState('');
   const [accountError, setAccountError] = useState('');
-  const [nameDraft, setNameDraft] = useState<string | null>(null);
+  // The unsaved Household name text. Refreshes keep it; a save or a switch to another household drops it.
+  const [nameDraft, setNameDraft] = useState<{ householdId: string; text: string } | null>(null);
   const [renameLoading, setRenameLoading] = useState(false);
   const [renameError, setRenameError] = useState('');
   const [renameNotice, setRenameNotice] = useState('');
@@ -151,7 +154,8 @@ export function HouseholdPage() {
     void navigate({ pathname: '/household', search: params.toString() }, { replace: true });
   }, [searchParams, navigate, isOwner, linkedStoreName]);
 
-  const displayedHouseholdName = nameDraft ?? household?.name ?? active?.name ?? '';
+  const draftText = nameDraft?.householdId === householdId ? nameDraft.text : null;
+  const displayedHouseholdName = draftText ?? household?.name ?? active?.name ?? '';
 
   const load = useCallback(async () => {
     if (householdId === '') return;
@@ -169,7 +173,6 @@ export function HouseholdPage() {
       setHousehold(detail);
       setLinkedStoreName(linkedCartStoreName(stores.stores));
       setStoreCanConnect(stores.canConnect);
-      setNameDraft(null);
       setLoadError('');
     } catch (requestError) {
       setLoadError(hosted(requestError, 'Stockbot could not load this household.'));
@@ -356,7 +359,7 @@ export function HouseholdPage() {
                 label="Household name"
                 aria-label="Household name"
                 value={displayedHouseholdName}
-                onChangeText={setNameDraft}
+                onChangeText={(text) => setNameDraft({ householdId, text })}
                 disabled={renameLoading}
                 style={{ flex: 1, minWidth: '12rem' }}
               />
@@ -550,6 +553,8 @@ export function HouseholdPage() {
         onSetupOpened={() => setSetupStepOnOpen(undefined)}
       />
 
+      <StoresSection />
+
       <ScannersSection householdName={household?.name ?? active?.name ?? 'Household'} isOwner={isOwner} />
 
       {owner && (
@@ -561,10 +566,10 @@ export function HouseholdPage() {
           <Group>
             <Button loading={exporting} onPress={() => { void exportHousehold(); }}>Export household</Button>
           </Group>
-          {(exportLinks?.jsonUrl || exportLinks?.csvUrl) && (
+          {exportLinks !== null && (exportLinks.jsonUrl || exportLinks.csvUrl) && (
             <Group gap="md">
-              {exportLinks?.jsonUrl && <a href={exportLinks.jsonUrl}>Download JSON</a>}
-              {exportLinks?.csvUrl && <a href={exportLinks.csvUrl}>Download CSV</a>}
+              {exportLinks.jsonUrl && <a href={exportLinks.jsonUrl}>Download JSON</a>}
+              {exportLinks.csvUrl && <a href={exportLinks.csvUrl}>Download CSV</a>}
             </Group>
           )}
           {household?.deletedAt ? (

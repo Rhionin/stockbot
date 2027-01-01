@@ -142,6 +142,7 @@ export interface Product {
   netAmount?: number;
   netUnit?: 'oz' | 'fl oz';
   packCount?: number;
+  noBarcode?: boolean;
   barcodes?: string[];
 }
 
@@ -435,6 +436,7 @@ export interface ShoppingListStatusEntry {
   planBasis?: ShoppingListPlanBasis;
   sent: number;
   storeId: string | null;
+  storeIds?: string[];
   canSendToCart: boolean;
   touched: boolean;
   edited?: ShoppingLineEdited;
@@ -483,6 +485,7 @@ export interface ShoppingListEntry {
   planBasis?: ShoppingListPlanBasis;
   sent: number;
   storeId: string | null;
+  storeIds?: string[];
   canSendToCart: boolean;
   touched: boolean;
   edited?: ShoppingLineEdited;
@@ -640,7 +643,6 @@ export interface HouseholdSettings {
 /** Go: api.CommitScanRequest */
 export interface CommitScanRequest {
   instanceId?: string;
-  linkProductId?: string;
   backfill?: boolean;
 }
 
@@ -718,6 +720,7 @@ export interface ProductWriteInput {
   netAmount?: number | null;
   netUnit?: string | null;
   packCount?: number | null;
+  noBarcode?: boolean | null;
 }
 
 /** Go: api.ProductWriteResponse */
@@ -738,6 +741,7 @@ export interface ProductWriteResult {
   netAmount?: number;
   netUnit?: 'oz' | 'fl oz';
   packCount?: number;
+  noBarcode?: boolean;
   barcodes?: string[];
   itemId?: string;
   contribution?: ContributionReceipt;
@@ -761,6 +765,7 @@ export interface ProductDetail {
   netAmount?: number;
   netUnit?: 'oz' | 'fl oz';
   packCount?: number;
+  noBarcode?: boolean;
   barcodes: string[];
 }
 
@@ -1365,19 +1370,6 @@ export interface OperatorHouseholdView {
   scannersOffline: number;
   scansThisWeek: number;
   lastActivityAt?: string;
-}
-
-/** Go: scan.LinkSuggestion */
-export interface LinkSuggestion {
-  itemId: string;
-  productId: string;
-  name: string;
-  onHand: number;
-}
-
-/** Go: api.LinkSuggestionsResponse */
-export interface LinkSuggestionsResponse {
-  suggestions: LinkSuggestion[];
 }
 
 /** Every field of a history view. HistoryView in types.ts narrows kind, productId and shelved. Go: history.View */

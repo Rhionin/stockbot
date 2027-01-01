@@ -1,7 +1,9 @@
 import { useContext, useState } from 'react';
-import { ActionIcon, Badge, Menu, MenuItem, Text } from '@stockbot/ui/primitives';
+import { ActionIcon, Badge, Button, Checkbox, Menu, MenuItem, Text } from '@stockbot/ui/primitives';
 import type { ShoppingListEntry } from '@stockbot/shared/types';
 import { PaneContext } from '../inventory/paneContext';
+import { ProductLink } from '../inventory/ProductLink';
+import { useRowOpensItem } from './rowOpen';
 import { groupGoalCopy } from '../groups/groupGoalCopy';
 import { onHandState } from '../../stockState';
 import type { RestockSnapshot } from '../../restock/types';
@@ -37,6 +39,14 @@ export interface ShoppingLineRowProps {
   onDontRestockCategory: () => void;
   onNoteSale: () => void;
   onRemove: () => void;
+  /** Opens the Where to buy sheet for this line's group or product. */
+  onWhereToBuy?: () => void;
+  /** Names of the stores that carry this line. */
+  storeTags?: string[];
+  /** Shown when the household has stores: ticking marks the line bought everywhere. */
+  onBought?: () => void;
+  /** On a store's chip, tags an untagged line for that store. */
+  hasIt?: { label: string; onPress: () => void };
 }
 
 const GroupIcon = () => (
@@ -73,12 +83,22 @@ export const ShoppingLineRow = (props: ShoppingLineRowProps) => {
   const exceptionSource = entry.source === 'manual' && onHandCount !== undefined ? ' · Added by you' : '';
   const hasSale = entry.note !== '' && /sale/i.test(entry.note);
   const canPick = group !== undefined && group.members.length > 1 && entry.id !== '';
+  const rowOpens = useRowOpensItem(entry.itemId);
   return (
     <div className="shopping-row" data-ui="shopping-row" role="group" aria-label={productName}>
-      <div className="shopping-row__main">
+      <div className="shopping-row__main" {...rowOpens}>
+        {props.onBought && (
+          <Checkbox
+            checked={false}
+            onChange={props.onBought}
+            aria-label={`Bought ${productName}`}
+          />
+        )}
         <ShoppingRowThumb src={imageUrl} name={title} />
         <div className="shopping-row__text">
-          <Text fw={600} webHook="shopping-row-name">{title}</Text>
+          <Text fw={600} webHook="shopping-row-name">
+            <ProductLink itemId={entry.itemId} className="shopping-row__open" label={`Details for ${title}`}>{title}</ProductLink>
+          </Text>
           <Text size="xs" c="dimmed" webHook="shopping-row-meta">
             {props.swapError !== undefined && props.swapError !== '' ? (
               <span className="shopping-row__error" role="alert">{props.swapError}</span>
@@ -103,6 +123,11 @@ export const ShoppingLineRow = (props: ShoppingLineRowProps) => {
                   </>
                 )}
               </>
+            )}
+            {props.storeTags !== undefined && props.storeTags.length > 0 && (
+              <span className="shopping-row__stores" data-ui="shopping-row-stores">
+                {props.storeTags.map((name) => <Badge key={name} variant="light" color="gray">{name}</Badge>)}
+              </span>
             )}
             {hasSale && <Badge variant="light" color="teal" webHook="shopping-row-sale">{entry.note}</Badge>}
           </Text>
@@ -165,11 +190,15 @@ export const ShoppingLineRow = (props: ShoppingLineRowProps) => {
             {props.hasRestockRow && props.categoryName !== undefined && (
               <MenuItem onPress={props.onDontRestockCategory}>{`Don't restock ${props.categoryName}…`}</MenuItem>
             )}
+            {props.onWhereToBuy && <MenuItem onPress={props.onWhereToBuy}>Where to buy</MenuItem>}
             <MenuItem onPress={props.onNoteSale}>Note a sale on this item</MenuItem>
             <MenuItem color="red" onPress={props.onRemove}>{`Remove ${productName}`}</MenuItem>
           </Menu>
         )}
       </div>
+      {props.hasIt && (
+        <Button size="xs" variant="light" onPress={props.hasIt.onPress}>{props.hasIt.label}</Button>
+      )}
       {canPick && (
         <TripBuyPickSheet
           groupName={group.name}

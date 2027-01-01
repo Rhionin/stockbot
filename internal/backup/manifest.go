@@ -102,3 +102,12 @@ func parseManifest(data []byte) (Manifest, error) {
 	}
 	return m, nil
 }
+
+// JSON is the manifest as stored next to a backup object.
+func (m Manifest) JSON() ([]byte, error) { return m.marshal() }
+
+// NightlyKeys are the object names a nightly backup taken at t uses.
+func NightlyKeys(t time.Time) (dataKey, manifestKey string) {
+	dataKey, manifestKey, _ = objectNames(t, "nightly")
+	return dataKey, manifestKey
+}

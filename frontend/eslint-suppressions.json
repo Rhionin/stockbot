@@ -241,7 +241,7 @@
   },
   "src/components/groups/groupGoalModel.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 12
+      "count": 1
     },
     "complexity": {
       "count": 1
@@ -302,9 +302,6 @@
     "@typescript-eslint/no-deprecated": {
       "count": 4
     },
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 3
-    },
     "complexity": {
       "count": 1
     },
@@ -314,9 +311,6 @@
   },
   "src/components/household/HouseholdsPage.tsx": {
     "@typescript-eslint/no-deprecated": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     },
     "complexity": {
@@ -421,11 +415,6 @@
       "count": 1
     }
   },
-  "src/components/queue/FlaggedEntryResolver.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/queue/QrScanCard.test.tsx": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
@@ -451,11 +440,8 @@
     }
   },
   "src/components/queue/ScanEntryCard.tsx": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 3
-    },
     "complexity": {
-      "count": 3
+      "count": 1
     },
     "max-lines-per-function": {
       "count": 1
@@ -542,9 +528,6 @@
     }
   },
   "src/components/scanner/CameraScanner.tsx": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 17
-    },
     "complexity": {
       "count": 2
     },
@@ -557,11 +540,6 @@
       "count": 2
     },
     "@typescript-eslint/no-unsafe-assignment": {
-      "count": 1
-    }
-  },
-  "src/components/scanner/cameraAccess.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     }
   },
@@ -638,9 +616,6 @@
     }
   },
   "src/components/shopping/ShoppingListPage.tsx": {
-    "@typescript-eslint/no-dynamic-delete": {
-      "count": 3
-    },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3
     },

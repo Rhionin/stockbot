@@ -543,3 +543,184 @@ func countListedStores(t *testing.T, fx *twoHouseholds) int {
 	}
 	return len(parsed.Stores)
 }
+
+func TestStoreLinkToKrogerWithoutLocation(t *testing.T) {
+	var smiths, macys string
+	runHandlerTests(t, []handlerTestCase{{
+		name: "link without location, second link refused, unlink",
+		setup: func(env testEnv) {
+			hid := primaryScope(t, env.DB).HouseholdID()
+			smiths = seedFixtureStore(t, env.DB, hid, "Smiths")
+			macys = seedFixtureStore(t, env.DB, hid, "Maceys")
+		},
+		httpExchange: httpExchange{method: http.MethodGet, url: "/api/stores", expectedStatus: http.StatusOK},
+		afterRequest: func(env testEnv) {
+			handler := handlerFromEnv(env)
+			executeExchange(t, handler, httpExchange{
+				method: http.MethodPatch, url: "/api/stores/" + smiths,
+				body: `{"linkedProvider":"kroger"}`, expectedStatus: http.StatusOK,
+				assertions: []assertion{{path: "$.linkedProvider", value: "kroger"}},
+			})
+			executeExchange(t, handler, httpExchange{
+				method: http.MethodPatch, url: "/api/stores/" + macys,
+				body: `{"linkedProvider":"kroger"}`, expectedStatus: http.StatusConflict,
+			})
+			executeExchange(t, handler, httpExchange{
+				method: http.MethodPatch, url: "/api/stores/" + macys,
+				body: `{"linkedProvider":"kroger","locationId":"12345678"}`, expectedStatus: http.StatusBadRequest,
+			})
+			executeExchange(t, handler, httpExchange{
+				method: http.MethodPatch, url: "/api/stores/" + smiths,
+				body: `{"linkedProvider":null}`, expectedStatus: http.StatusOK,
+				assertions: []assertion{{path: "$.linkedProvider", value: nil}},
+			})
+			executeExchange(t, handler, httpExchange{
+				method: http.MethodPatch, url: "/api/stores/" + macys,
+				body: `{"linkedProvider":"kroger"}`, expectedStatus: http.StatusOK,
+			})
+		},
+	}})
+}
+
+func TestStoreLinkRefusedForMember(t *testing.T) {
+	e := setupKrogerConnectGateEnv(t)
+	id := seedFixtureStore(t, e.db, e.house, "Smiths")
+	rec := e.member.authed(http.MethodPatch, "/api/stores/"+id, map[string]any{"linkedProvider": "kroger"})
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("member link status %d body %s", rec.Code, rec.Body.String())
+	}
+	var linked sql.NullString
+	if err := e.db.QueryRow(`SELECT linked_provider FROM stores WHERE id = ?`, id).Scan(&linked); err != nil || linked.Valid {
+		t.Fatalf("store linked after refusal: %v %v", linked, err)
+	}
+	rec = e.owner.authed(http.MethodPatch, "/api/stores/"+id, map[string]any{"linkedProvider": "kroger"})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("owner link status %d body %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestStoreLocationChangeRefusedForMember(t *testing.T) {
+	e := setupKrogerConnectGateEnv(t)
+	id := seedFixtureStore(t, e.db, e.house, "Smiths")
+	when := time.Now().UTC().Format(time.RFC3339Nano)
+	if _, err := e.db.Exec(`UPDATE stores SET linked_provider = 'kroger', location_id = '70100123', location_chain = 'Kroger' WHERE id = ?`, id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.db.Exec(`INSERT INTO store_availability (household_id, store_id, product_id, location_id, status, checked_at, status_expires_at)
+		VALUES (?, ?, 'prod-1', '70100123', 'carried', ?, ?)`, e.house, id, when, when); err != nil {
+		t.Fatal(err)
+	}
+	body := map[string]any{"locationId": "01400441", "locationChain": "Smiths"}
+
+	rec := e.member.authed(http.MethodPatch, "/api/stores/"+id, body)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("member location status %d body %s", rec.Code, rec.Body.String())
+	}
+	var locID, locChain string
+	if err := e.db.QueryRow(`SELECT location_id, location_chain FROM stores WHERE id = ?`, id).Scan(&locID, &locChain); err != nil {
+		t.Fatal(err)
+	}
+	if locID != "70100123" || locChain != "Kroger" {
+		t.Fatalf("location changed after refusal: %s %s", locID, locChain)
+	}
+	var cached int
+	if err := e.db.QueryRow(`SELECT COUNT(*) FROM store_availability WHERE store_id = ?`, id).Scan(&cached); err != nil || cached != 1 {
+		t.Fatalf("availability rows after refusal = %d (%v), want 1", cached, err)
+	}
+
+	rec = e.owner.authed(http.MethodPatch, "/api/stores/"+id, body)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("owner location status %d body %s", rec.Code, rec.Body.String())
+	}
+	var got struct {
+		LocationID    string `json:"locationId"`
+		LocationChain string `json:"locationChain"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil || got.LocationID != "01400441" || got.LocationChain != "Smiths" {
+		t.Fatalf("owner location response %s (%v)", rec.Body.String(), err)
+	}
+}
+
+func TestStoreCreateLinkedRefusedForMember(t *testing.T) {
+	e := setupKrogerConnectGateEnv(t)
+	countStores := func() int {
+		var n int
+		if err := e.db.QueryRow(`SELECT COUNT(*) FROM stores WHERE household_id = ?`, e.house).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	before := countStores()
+	for _, body := range []map[string]any{
+		{"name": "Smiths", "kind": "physical", "linkedProvider": "kroger"},
+		{"name": "Smiths", "kind": "physical", "locationId": "01400441", "locationChain": "Smiths"},
+	} {
+		rec := e.member.authed(http.MethodPost, "/api/stores", body)
+		if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "forbidden_role") {
+			t.Fatalf("member linked create status %d body %s", rec.Code, rec.Body.String())
+		}
+	}
+	if got := countStores(); got != before {
+		t.Fatalf("stores after refused creates = %d, want %d", got, before)
+	}
+
+	rec := e.member.authed(http.MethodPost, "/api/stores", map[string]any{"name": "Costco", "kind": "physical"})
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("member plain create status %d body %s", rec.Code, rec.Body.String())
+	}
+	rec = e.owner.authed(http.MethodPost, "/api/stores", map[string]any{"name": "Smiths", "kind": "physical", "linkedProvider": "kroger"})
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("owner linked create status %d body %s", rec.Code, rec.Body.String())
+	}
+	var linked sql.NullString
+	if err := e.db.QueryRow(`SELECT linked_provider FROM stores WHERE household_id = ? AND name = 'Smiths'`, e.house).Scan(&linked); err != nil || linked.String != "kroger" {
+		t.Fatalf("owner store linked = %v (%v)", linked, err)
+	}
+}
+
+func TestStoreCartLinkMovesInOneRequest(t *testing.T) {
+	var smiths, maceys, gone string
+	linked := func(id string, value any) assertion {
+		return assertion{path: `$.stores[?(@.id=="` + id + `")].linkedProvider`, value: []any{value}}
+	}
+	runHandlerTests(t, []handlerTestCase{{
+		name: "moveLink moves the link; a move to a missing store leaves it in place",
+		setup: func(env testEnv) {
+			hid := primaryScope(t, env.DB).HouseholdID()
+			smiths = seedFixtureStore(t, env.DB, hid, "Smiths")
+			maceys = seedFixtureStore(t, env.DB, hid, "Maceys")
+			gone = seedFixtureStore(t, env.DB, hid, "Gone")
+		},
+		httpExchange: httpExchange{method: http.MethodGet, url: "/api/stores", expectedStatus: http.StatusOK},
+		afterRequest: func(env testEnv) {
+			exchanges(
+				httpExchange{
+					method: http.MethodPatch, url: "/api/stores/" + smiths,
+					body: `{"linkedProvider":"kroger","locationId":"70100123","locationChain":"Kroger"}`, expectedStatus: http.StatusOK,
+				},
+				httpExchange{
+					method: http.MethodPatch, url: "/api/stores/" + maceys,
+					body: `{"linkedProvider":"kroger"}`, expectedStatus: http.StatusConflict,
+				},
+				httpExchange{
+					method: http.MethodPatch, url: "/api/stores/" + maceys,
+					body: `{"linkedProvider":"kroger","moveLink":true}`, expectedStatus: http.StatusOK,
+					assertions: []assertion{{path: "$.linkedProvider", value: "kroger"}},
+				},
+				httpExchange{
+					method: http.MethodGet, url: "/api/stores", expectedStatus: http.StatusOK,
+					assertions: []assertion{linked(smiths, nil), linked(maceys, "kroger")},
+				},
+				httpExchange{method: http.MethodDelete, url: "/api/stores/" + gone, expectedStatus: http.StatusNoContent},
+				httpExchange{
+					method: http.MethodPatch, url: "/api/stores/" + gone,
+					body: `{"linkedProvider":"kroger","moveLink":true}`, expectedStatus: http.StatusNotFound,
+				},
+				httpExchange{
+					method: http.MethodGet, url: "/api/stores", expectedStatus: http.StatusOK,
+					assertions: []assertion{linked(maceys, "kroger")},
+				},
+			)(env)
+		},
+	}})
+}

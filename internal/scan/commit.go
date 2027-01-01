@@ -30,20 +30,24 @@ var (
 	ErrNotPending = errors.New("scan is not pending")
 	// ErrDirectionUnset means the scan has no stock-in or stock-out direction.
 	ErrDirectionUnset = errors.New("scan direction is unset")
+	// ErrUnitCountRange means the scan's unit count is outside 1 to MaxUnitCount.
+	ErrUnitCountRange = errors.New("unit count is out of range")
+	// ErrStockInTooLarge means the scan's unit count times the product's pack
+	// count is more than MaxUnitCount shelf units.
+	ErrStockInTooLarge = errors.New("stock-in adds too many units")
 	// ErrProductUnresolved means the scan has no product yet.
 	ErrProductUnresolved = errors.New("product is unresolved")
 	// ErrNotStockOut means a backfill was asked for on a scan that is not a stock-out.
 	ErrNotStockOut = errors.New("not a stock-out")
 )
 
-// EmptyShelfLink is a link onto a live item that has nothing on hand.
-// The barcode override and the scan's product are already stored, and the scan
-// is still pending. ItemID is that household item.
-type EmptyShelfLink struct {
-	ItemID string
-}
+// NoItemError is a stock-out of a product this household does not stock.
+// The scan is left pending, and the person names it before it is committed.
+type NoItemError struct{}
 
-func (e *EmptyShelfLink) Error() string { return "nothing on hand" }
+func (e *NoItemError) Error() string {
+	return "household does not stock this product"
+}
 
 // UnitsOnHandError refuses a backfill because the item already has units.
 type UnitsOnHandError struct {
@@ -104,8 +108,8 @@ func (r *Queue) CommitStockInTx(ctx context.Context, scope tenant.Scope, tx *sql
 	if scanEntry.ProductID == nil || *scanEntry.ProductID == "" {
 		return fmt.Errorf("scan entry must have a product_id")
 	}
-	if scanEntry.UnitCount < 1 {
-		return fmt.Errorf("unit count must be at least 1, got %d", scanEntry.UnitCount)
+	if !ValidUnitCount(scanEntry.UnitCount) {
+		return ErrUnitCountRange
 	}
 	if err := claimScan(ctx, scope, tx, scanEntry.ID); err != nil {
 		return err
@@ -113,7 +117,7 @@ func (r *Queue) CommitStockInTx(ctx context.Context, scope tenant.Scope, tx *sql
 	if err := openScanCheck(ctx, scope, tx, scanEntry.ID); err != nil {
 		return err
 	}
-	if err := claimPendingScan(ctx, scope, tx, scanEntry.ID, r.now(), ""); err != nil {
+	if err := claimPendingScan(ctx, scope, tx, scanEntry.ID, r.now()); err != nil {
 		return err
 	}
 	itemID, err := r.findOrCreateItem(ctx, scope, tx, scanEntry.UserID, *scanEntry.ProductID)
@@ -157,7 +161,10 @@ func (r *Queue) trackRestock(ctx context.Context, scope tenant.Scope, tx *sql.Tx
 
 // stockInUnits is the number of shelf units one commit adds.
 // A missing pack count, or a count of 1, means the scan's unit count is the
-// number of units. A remembered multipack multiplies that count.
+// number of units. A remembered multipack multiplies that count. More than
+// MaxUnitCount units in one commit returns ErrStockInTooLarge, so a pack
+// count stored before it had an upper bound cannot insert an unbounded number
+// of rows or overflow.
 func stockInUnits(ctx context.Context, tx *sql.Tx, productID string, unitCount int) (int, error) {
 	var pack sql.NullInt64
 	err := tx.QueryRowContext(ctx, `SELECT pack_count FROM products WHERE id = ?`, productID).Scan(&pack)
@@ -167,10 +174,13 @@ func stockInUnits(ctx context.Context, tx *sql.Tx, productID string, unitCount i
 	if err != nil {
 		return 0, fmt.Errorf("could not read how many units are in the pack: %w", err)
 	}
-	if pack.Valid && pack.Int64 > 1 {
-		return unitCount * int(pack.Int64), nil
+	if !pack.Valid || pack.Int64 <= 1 {
+		return unitCount, nil
 	}
-	return unitCount, nil
+	if pack.Int64 > MaxUnitCount || int64(unitCount) > MaxUnitCount/pack.Int64 {
+		return 0, ErrStockInTooLarge
+	}
+	return unitCount * int(pack.Int64), nil
 }
 
 // recordStockInTx adds units on the shelf. Once opening is finished it also
@@ -398,4 +408,13 @@ func (r *Queue) namedInstanceUnavailable(ctx context.Context, scope tenant.Scope
 		return ErrNoneOnHand
 	}
 	return inventory.ErrInstanceNotFound
+}
+
+// MaxUnitCount is the most units one scan may add or remove, the same limit
+// the scanner device API applies.
+const MaxUnitCount = 999
+
+// ValidUnitCount reports whether n is a unit count a scan may carry.
+func ValidUnitCount(n int) bool {
+	return n >= 1 && n <= MaxUnitCount
 }

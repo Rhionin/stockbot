@@ -29,6 +29,7 @@ var HouseholdTables = []string{
 	"devices",
 	"device_scan_receipts",
 	"fulfillment_ledger",
+	"group_stores",
 	"group_suggestion_dismissals",
 	"group_suggestion_members",
 	"group_suggestions",
@@ -73,6 +74,21 @@ var HouseholdTables = []string{
 	"migration_backup_item_targets",
 	"migration_backup_group_goals",
 	"migration_backup_list_edits",
+	"migration_backup_dedup_items",
+	"migration_backup_dedup_item_instances",
+	"migration_backup_dedup_consumption_events",
+	"migration_backup_dedup_stock_moves",
+	"migration_backup_dedup_shopping_list_items",
+	"migration_backup_dedup_entry_adjustments",
+	"migration_backup_dedup_item_targets",
+	"migration_backup_dedup_item_deals",
+	"migration_backup_dedup_cart_line_results",
+	"migration_backup_dedup_staged_cart_skips",
+	"migration_backup_dedup_fulfillment_ledger",
+	"migration_backup_dedup_brand_preferences",
+	"migration_backup_dedup_item_categories",
+	"migration_backup_dedup_category_dismissals",
+	"migration_backup_dedup_list_merge",
 }
 
 // GlobalTables are shared on purpose. A statement that only touches these
@@ -99,6 +115,16 @@ var sqlAllow = []struct {
 	snippet string
 	reason  string
 }{
+	{
+		file:    "internal/app/migrate_one_item.go",
+		snippet: "FROM items i GROUP BY i.household_id",
+		reason:  "migration check compares every household before and after the merge",
+	},
+	{
+		file:    "internal/app/migrate_one_item.go",
+		snippet: "item_id NOT IN",
+		reason:  "migration check counts orphaned rows across every household",
+	},
 	{
 		file:    "internal/app/household.go",
 		snippet: "NOT IN",

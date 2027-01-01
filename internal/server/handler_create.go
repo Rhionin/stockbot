@@ -25,7 +25,7 @@ type CreateHandler struct {
 }
 
 func (h *CreateHandler) Handle(req Request[api.ProductWriteBody, struct{}]) (Created, error) {
-	if req.Body.Name == "" {
+	if strings.TrimSpace(req.Body.Name) == "" {
 		return Created{}, BadRequest("name is required")
 	}
 	if err := validateWriteContribution(req.Body); err != nil {
@@ -57,6 +57,13 @@ func (h *CreateHandler) Handle(req Request[api.ProductWriteBody, struct{}]) (Cre
 		if err := h.Catalog.SaveBrand(req.Context, scope, stored.ID, req.Body.Brand); err != nil {
 			return Created{}, inputOrInternal(err)
 		}
+	}
+	// A new product carries no mark yet, so only true needs a write.
+	if req.Body.NoBarcode != nil && *req.Body.NoBarcode {
+		if err := h.Catalog.SetNoBarcode(req.Context, scope, stored.ID, true); err != nil {
+			return Created{}, inputOrInternal(err)
+		}
+		stored.NoBarcode = true
 	}
 	outcome, err := recordWriteContribution(req.Context, scope, h.Catalog, h.Contributor, req.Body, stored)
 	if err != nil {

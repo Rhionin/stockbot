@@ -304,6 +304,7 @@ jobs:
           python3 scripts/ci_areas_test.py
           python3 scripts/foreman_janitor_test.py
           python3 scripts/foreman_thread_test.py
+          python3 scripts/release_notes_reminder_test.py
           python3 scripts/issue_webhook_test.py
           python3 scripts/fly_workflows_test.py
           python3 scripts/ci_concurrency_test.py
@@ -423,7 +424,7 @@ jobs:
     # Chromium, its system libraries and Poppler come from this image, so the
     # job downloads no OS packages. Bump procedure: docs/ci-e2e-image.md.
     container:
-      image: ghcr.io/rhionin/stockbot-e2e@sha256:e6788f050117d17e7a3da4bba085130ec55b08e122e8b4f7b3c2e8f19c987cf0
+      image: ghcr.io/rhionin/stockbot-e2e@sha256:e7fc6beac02dee6f2d5f352b0d9893d0ffd40115255358843093e89e71898682
       credentials:
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}

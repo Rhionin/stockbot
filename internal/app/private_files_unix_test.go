@@ -54,7 +54,7 @@ func TestSnapshotTempIsPrivateUnderAWorldUmask(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(matches) != 3 {
+	if len(matches) != 4 {
 		t.Fatalf("backups: %v", matches)
 	}
 	for _, path := range matches {

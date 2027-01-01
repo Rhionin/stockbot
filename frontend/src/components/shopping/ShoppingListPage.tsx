@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { NoteSaleDialog } from './NoteSaleDialog';
 import { ShoppingLineRow } from './ShoppingLineRow';
-import { SHOPPING_TIP, SHOPPING_TIP_KEY, sentMeta } from './shoppingCopy';
+import { ALL_STORES_CHIP, StoreChips } from './StoreChips';
+import { AddStoresPrompt } from './AddStoresPrompt';
+import { WhereToBuySheet, type WhereToBuySheetProps } from '../stores/WhereToBuySheet';
+import { SHOPPING_TIP, SHOPPING_TIP_KEY, emptyStoreChip, sentMeta } from './shoppingCopy';
 import { usePaneSequence } from '../inventory/paneContext';
 import { useRememberedHostState } from '../inventory/listViewContext';
 import { HOUSEHOLD_SWITCH_EVENT } from '../household/liveHints';
@@ -39,6 +42,11 @@ import {
   setItemTarget,
   listProviders,
   listStores,
+  getGroupStores,
+  getProductStores,
+  putGroupStores,
+  putProductStores,
+  markShoppingListItemPurchased,
   stage1AuthActive,
   removeShoppingListItem,
   swapShoppingLine,
@@ -59,6 +67,7 @@ import { eventText } from '../../api/eventPayload';
 import type { RestockSnapshot } from '../../restock/types';
 import { restockCopy } from '../../restock/copy';
 import { StopDialog } from '../restock/StopDialog';
+import { actionFailure } from '../restock/actionError';
 import { TargetEditor } from '../restock/TargetEditor';
 import { showUndo } from '../restock/undo';
 import type { RestockPreview, RestockTarget } from '../../restock/types';
@@ -82,6 +91,8 @@ import {
   shoppingRedirectMismatchMessage,
   storeNameCtx,
 } from '../household/storeApp/krogerAppMessages';
+
+type WhereToBuyTarget = WhereToBuySheetProps['target'];
 
 // Older servers and test doubles may omit cart, so read it as optional.
 const cartStateFor = (status: Partial<ShoppingListStatusResponse> | null, providerId: string) =>
@@ -123,6 +134,15 @@ export const ShoppingListPage = () => {
   const [error, setError] = useState('');
   const [swapBusyByLine, setSwapBusyByLine] = useState<Record<string, boolean>>({});
   const [swapErrorByLine, setSwapErrorByLine] = useState<Record<string, string>>({});
+  const [menuErrorByLine, setMenuErrorByLine] = useState<Record<string, string>>({});
+  const [stopBusy, setStopBusy] = useState(false);
+  const [stopError, setStopError] = useState('');
+  const setMenuError = (rowKey: string, message: string) => {
+    setMenuErrorByLine((prev) => {
+      const rest = Object.fromEntries(Object.entries(prev).filter(([key]) => key !== rowKey));
+      return message === '' ? rest : { ...rest, [rowKey]: message };
+    });
+  };
   const [krogerNotice, setKrogerNotice] = useState('');
   const [krogerNoticeIsError, setKrogerNoticeIsError] = useState(false);
   const [listStatus, setListStatus] = useState<ShoppingListStatusResponse | null>(null);
@@ -134,6 +154,9 @@ export const ShoppingListPage = () => {
     typeof navigator !== 'undefined' ? !navigator.onLine : false,
   );
   const [storeCanConnect, setStoreCanConnect] = useState(true);
+  const [householdStores, setHouseholdStores] = useState<{ id: string; name: string; linkedProvider: string | null }[]>([]);
+  const [chip, setChip] = useState(ALL_STORES_CHIP);
+  const [whereToBuy, setWhereToBuy] = useState<WhereToBuyTarget | null>(null);
   const [linkedStoreName, setLinkedStoreName] = useState<string | null>(null);
   const connectNoticeCtx = useMemo(() => storeNameCtx(linkedStoreName), [linkedStoreName]);
   const attentionNamesConnection = useMemo(
@@ -193,6 +216,7 @@ export const ShoppingListPage = () => {
     // A failed stores read is not a member. Keep the last canConnect (the pre-load default is true).
     if (storesResult.ok) {
       setStoreCanConnect(storesResult.stores.canConnect);
+      setHouseholdStores(storesResult.stores.stores);
       setLinkedStoreName(linkedCartStoreName(storesResult.stores.stores));
     }
     setProviders(providerList);
@@ -201,8 +225,10 @@ export const ShoppingListPage = () => {
     setRestock(snapshot);
     setListStatus(status !== null && typeof status === 'object' && !Array.isArray(status) ? status : null);
     void listGroups()
-      .then((data) => setGroups(Array.isArray(data) ? data : []))
-      .catch(() => setGroups([]));
+      .then((data) => {
+        if (generation === refreshGeneration.current) setGroups(Array.isArray(data) ? data : []);
+      })
+      .catch(() => undefined);
     return true;
   }, []);
 
@@ -220,12 +246,17 @@ export const ShoppingListPage = () => {
   const loadShoppingList = useCallback(async () => {
     if (!hasLoaded.current) setLoading(true);
     setError('');
+    // refresh bumps the generation before its first await, so this is the generation of this load.
+    const pending = refresh();
+    const generation = refreshGeneration.current;
     try {
-      if (await refresh()) {
+      if (await pending) {
         hasLoaded.current = true;
         setLoading(false);
       }
     } catch (requestError) {
+      // A newer refresh owns the page state; an older failure must not cover its result.
+      if (generation !== refreshGeneration.current) return;
       setError(requestErrorMessage(requestError, 'Unable to load the shopping list.'));
       setLoading(false);
     }
@@ -313,9 +344,7 @@ export const ShoppingListPage = () => {
         setInlineSkipConfirm((prev) => ({ ...prev, [entry.id]: true }));
       } else {
         setInlineSkipConfirm((prev) => {
-          const next = { ...prev };
-          delete next[entry.id];
-          return next;
+          return Object.fromEntries(Object.entries(prev).filter(([key]) => key !== entry.id));
         });
       }
       await refresh();
@@ -346,9 +375,7 @@ export const ShoppingListPage = () => {
     if (offline || nudgeLoadingKey !== null) return;
     setNudgeLoadingKey(rowKey);
     setNudgeErrorByRow((prev) => {
-      const next = { ...prev };
-      delete next[rowKey];
-      return next;
+      return Object.fromEntries(Object.entries(prev).filter(([key]) => key !== rowKey));
     });
     const groupName = line.groupName?.trim();
     try {
@@ -439,9 +466,7 @@ export const ShoppingListPage = () => {
         current.map((row) => (row.id === lineId ? { ...row, ...updated } : row)),
       );
       setSwapErrorByLine((current) => {
-        const next = { ...current };
-        delete next[lineId];
-        return next;
+        return Object.fromEntries(Object.entries(current).filter(([key]) => key !== lineId));
       });
       try {
         await refresh();
@@ -452,6 +477,35 @@ export const ShoppingListPage = () => {
       setSwapErrorByLine((current) => ({ ...current, [lineId]: SWAP_ERROR }));
     } finally {
       setSwapBusyByLine((current) => ({ ...current, [lineId]: false }));
+    }
+  };
+
+  const markBought = async (entry: ShoppingListEntry) => {
+    setEntries((current) => current.filter((e) => e.id !== entry.id));
+    try {
+      await markShoppingListItemPurchased(entry.id);
+    } catch (e) {
+      setError(requestErrorMessage(e, 'Could not mark that as bought.'));
+    }
+    await refresh();
+  };
+
+  // A group line can swap to another member, so its tag goes on the group, which covers every member.
+  const tagForStore = async (entry: ShoppingListEntry, storeId: string) => {
+    const groupId = entry.group?.id;
+    const productId = inventoryByItemId.get(entry.itemId)?.item.product.id;
+    if (groupId === undefined && productId === undefined) return;
+    try {
+      if (groupId !== undefined) {
+        const current = await getGroupStores(groupId);
+        await putGroupStores(groupId, [...current.storeIds, storeId]);
+      } else if (productId !== undefined) {
+        const current = await getProductStores(productId);
+        await putProductStores(productId, [...current.storeIds, storeId]);
+      }
+      await refresh();
+    } catch (e) {
+      setError(requestErrorMessage(e, 'Could not save where to buy.'));
     }
   };
 
@@ -502,8 +556,32 @@ export const ShoppingListPage = () => {
 
   const cartState = targetProvider === null ? undefined : cartStateFor(listStatus, targetProvider.id);
   const inCart = (entry: ShoppingListEntry) => entry.sent > 0 && entry.quantity === 0 && entry.adjustment !== 0;
-  const toSendEntries = entries.filter((entry) => !inCart(entry));
+  const hasStores = householdStores.length > 0;
+  const activeChip = householdStores.some((st) => st.id === chip) ? chip : ALL_STORES_CHIP;
+  const activeStore = householdStores.find((st) => st.id === activeChip);
+  const linkedStore = householdStores.find((st) => st.linkedProvider === 'kroger');
+  const cartStoreName = linkedStore?.name ?? null;
+  const cartControlsHere = linkedStore === undefined || activeStore === undefined || activeStore.id === linkedStore.id;
+  const untagged = (entry: ShoppingListEntry) => (entry.storeIds ?? []).length === 0;
+  const onChip = (entry: ShoppingListEntry) => activeStore === undefined
+    ? !(hasStores && untagged(entry))
+    : (entry.storeIds ?? []).includes(activeStore.id);
+  const chipCounts: Record<string, number> = { [ALL_STORES_CHIP]: entries.length };
+  for (const st of householdStores) {
+    chipCounts[st.id] = entries.filter((entry) => (entry.storeIds ?? []).includes(st.id)).length;
+  }
+  const sendEntries = linkedStore === undefined
+    ? entries
+    : entries.filter((entry) => untagged(entry) || (entry.storeIds ?? []).includes(linkedStore.id));
+  const chipEntries = entries.filter(onChip);
+  const toSendEntries = chipEntries.filter((entry) => !inCart(entry));
   const inCartEntries = entries.filter(inCart);
+  const chipNotes: Record<string, string> = {};
+  const noStoreYetAll = hasStores ? entries.filter((entry) => untagged(entry) && !inCart(entry)) : [];
+
+  if (linkedStore !== undefined && noStoreYetAll.length > 0) {
+    chipNotes[linkedStore.id] = ` · plus ${noStoreYetAll.length} with no store yet`;
+  }
 
   const needle = searchQuery.trim().toLowerCase();
   const searching = needle !== '';
@@ -514,6 +592,7 @@ export const ShoppingListPage = () => {
     ...(entry.group?.members.map((member) => member.name) ?? []),
   );
   const shownToSend = searching ? toSendEntries.filter(entryMatches) : toSendEntries;
+  const noStoreYetEntries = searching ? noStoreYetAll.filter(entryMatches) : noStoreYetAll;
   const shownInCart = searching ? inCartEntries.filter(entryMatches) : inCartEntries;
   const shownOffList = searching
     ? zeroForTripOffList.filter((row) => matches(
@@ -522,7 +601,7 @@ export const ShoppingListPage = () => {
       ...(groups.find((group) => group.id === row.groupId)?.members.map((member) => member.name) ?? []),
     ))
     : zeroForTripOffList;
-  const noSearchMatches = searching && !loading && shownToSend.length + shownInCart.length + shownOffList.length === 0
+  const noSearchMatches = searching && !loading && shownToSend.length + noStoreYetEntries.length + shownInCart.length + shownOffList.length === 0
     && entries.length + zeroForTripOffList.length > 0;
 
   const renderRow = (entry: ShoppingListEntry, sentNote: string) => {
@@ -541,7 +620,7 @@ export const ShoppingListPage = () => {
     };
     return (
       <ShoppingLineRow
-        key={entry.id === '' ? `auto-${entry.itemId}` : entry.id}
+        key={entry.id === '' || entry.source === 'auto' ? `auto-${entry.itemId}` : entry.id}
         entry={entry}
         productName={productName}
         imageUrl={inventoryItem?.item.product.imageUrl}
@@ -555,7 +634,7 @@ export const ShoppingListPage = () => {
         groupSettingsId={groupedLine ? groupSettingsId : undefined}
         categoryName={category?.name}
         swapBusy={Boolean(swapBusyByLine[entry.id])}
-        swapError={swapErrorByLine[entry.id]}
+        swapError={swapErrorByLine[entry.id] ?? menuErrorByLine[entry.id]}
         nudge={{
           offline,
           loading: nudgeLoadingKey === entry.id,
@@ -567,22 +646,39 @@ export const ShoppingListPage = () => {
         onChangeTarget={() => setEditorId(entry.itemId)}
         onDontRestock={() => {
           if (restockRow == null) return;
+          setMenuError(entry.id, '');
           void dontRestockItem(restockRow.itemId).then((result) => {
             showUndo(result.title, result.detail, () => {
               void (result.previous ? setItemTarget(restockRow.itemId, result.previous) : clearItemTarget(restockRow.itemId)).then(() => refresh());
             });
             void refresh();
+          }, (requestError: unknown) => {
+            setMenuError(entry.id, actionFailure(requestError, "Couldn't stop restocking. Try again."));
           });
         }}
         onDontRestockCategory={() => {
           if (category === undefined) return;
+          setMenuError(entry.id, '');
           void previewCategoryTarget(category.id, { kind: 'months', value: 0 }).then((next) => {
             setPendingCategory(category.id);
+            setStopError('');
             setPreview(next);
+          }, (requestError: unknown) => {
+            setMenuError(entry.id, actionFailure(requestError, "Couldn't check what would stop. Try again."));
           });
         }}
+        onWhereToBuy={entry.group !== undefined || inventoryItem !== undefined
+          ? () => setWhereToBuy(entry.group
+            ? { kind: 'group', id: entry.group.id, name: entry.group.name }
+            : { kind: 'product', id: inventoryItem?.item.product.id ?? '', name: productName })
+          : undefined}
         onNoteSale={() => openSale(entry.itemId)}
         onRemove={() => void removeEntry(entry)}
+        storeTags={hasStores ? (entry.storeIds ?? []).map((id) => householdStores.find((st) => st.id === id)?.name ?? '').filter((n) => n !== '') : undefined}
+        onBought={hasStores && entry.id !== '' ? () => void markBought(entry) : undefined}
+        hasIt={activeStore !== undefined && untagged(entry)
+          ? { label: `${activeStore.name} has it`, onPress: () => void tagForStore(entry, activeStore.id) }
+          : undefined}
       />
     );
   };
@@ -604,17 +700,18 @@ export const ShoppingListPage = () => {
         <div className="shopping-toolbar-actions">
           <ActionIcon
             variant="subtle"
+            size={44}
             aria-label="Update the list"
             disabled={loading || filling}
             onPress={() => void fillCart()}
           >
-            <Text span aria-hidden>↻</Text>
+            <Text span fz={24} aria-hidden>↻</Text>
           </ActionIcon>
           <Menu
             position="bottom-end"
             target={(props) => (
-              <ActionIcon {...props} variant="subtle" aria-label="List tools">
-                <Text span aria-hidden>⋮</Text>
+              <ActionIcon {...props} variant="subtle" size={44} aria-label="List tools">
+                <Text span fz={24} aria-hidden>⋮</Text>
               </ActionIcon>
             )}
           >
@@ -627,24 +724,38 @@ export const ShoppingListPage = () => {
       {!loading && entries.length + zeroForTripOffList.length > 0 && (
         <SearchField value={searchQuery} onChange={setSearchQuery} label="Search shopping list" />
       )}
+      {!loading && hasStores && (
+        <StoreChips stores={householdStores} selected={activeChip} counts={chipCounts} notes={chipNotes} onSelect={setChip} />
+      )}
+      {!loading && !hasStores && <AddStoresPrompt />}
+      {whereToBuy !== null && (
+        <WhereToBuySheet
+          opened
+          target={whereToBuy}
+          onClose={() => setWhereToBuy(null)}
+          onSaved={() => void refresh()}
+        />
+      )}
       <ProvisionButton
         provider={targetProvider}
-        entries={entries}
+        entries={sendEntries}
         explainEmpty={!loading}
         onFinished={() => void loadShoppingList()}
         canConnect={storeCanConnect}
         connectNoticeCtx={connectNoticeCtx}
+        storeName={cartStoreName}
         connectPanel={connectPanel}
         {...sendBarProps}
       >
         {({ bar, notices }) => (
           <>
-            {!hideOnlineStoreControls && bar}
-            {!hideOnlineStoreControls && notices}
+            {!hideOnlineStoreControls && cartControlsHere && bar}
+            {!hideOnlineStoreControls && cartControlsHere && notices}
             <NeedsAttentionSection
               status={listStatus}
               storeCtx={connectNoticeCtx}
               onChanged={() => void loadShoppingList()}
+              productIdForItem={(itemId) => inventoryByItemId.get(itemId)?.item.product.id}
             />
             {loading && <Loader aria-label="Loading shopping plan" />}
             {krogerNotice !== '' && (
@@ -690,6 +801,9 @@ export const ShoppingListPage = () => {
               <section className="shopping-section" aria-label="To send">
                 <Title order={2} size="h5">To send</Title>
                 {shownToSend.map((entry) => renderRow(entry, ''))}
+                {activeStore !== undefined && !searching && chipCounts[activeStore.id] === 0 && (
+                  <Text size="sm" c="dimmed" role="status">{emptyStoreChip(activeStore.name)}</Text>
+                )}
                 {!addOpen ? (
                   <Button size="xs" variant="subtle" webHook="shopping-add-row" onPress={() => setAddOpen(true)}>
                     Add an item
@@ -730,9 +844,15 @@ export const ShoppingListPage = () => {
                 )}
               </section>
             )}
-            {!loading && shownInCart.length > 0 && (
-              <section className="shopping-section" aria-label="In your Kroger cart">
-                <Title order={2} size="h5">In your Kroger cart</Title>
+            {!loading && noStoreYetEntries.length > 0 && (
+              <section className="shopping-section" aria-label="No store yet">
+                <Title order={2} size="h5">No store yet</Title>
+                {noStoreYetEntries.map((entry) => renderRow(entry, ''))}
+              </section>
+            )}
+            {!loading && cartControlsHere && shownInCart.length > 0 && (
+              <section className="shopping-section" aria-label={`In your ${cartStoreName ?? 'Kroger'} cart`}>
+                <Title order={2} size="h5">{`In your ${cartStoreName ?? 'Kroger'} cart`}</Title>
                 {shownInCart.map((entry) => renderRow(entry, sentMeta(entry.sent, cartState?.openSince)))}
               </section>
             )}
@@ -849,13 +969,19 @@ export const ShoppingListPage = () => {
       <StopDialog
         opened={preview !== null}
         preview={preview}
-        onClose={() => { setPreview(null); setPendingCategory(''); }}
+        busy={stopBusy}
+        error={stopError}
+        onClose={() => { setPreview(null); setPendingCategory(''); setStopError(''); }}
         onConfirm={() => {
+          setStopBusy(true);
+          setStopError('');
           void setCategoryTarget(pendingCategory, { kind: 'months', value: 0 }).then(() => {
             setPreview(null);
             setPendingCategory('');
             void refresh();
-          });
+          }, (requestError: unknown) => {
+            setStopError(actionFailure(requestError, "Couldn't stop restocking. Try again."));
+          }).finally(() => setStopBusy(false));
         }}
       />
     </Stack>

@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { commitSelectedScan, createKnownProduct, inventoryRow, resetToStockIn, scanBarcode, setScannerMode, violationText } from './helpers'
+import { commitSelectedScan, createKnownProduct, inventoryRow, resetToStockIn, rewriteJson, scanBarcode, setScannerMode, violationText } from './helpers'
 
 const barcode = '210000231231'
 const productName = 'Restock Oats'
@@ -115,6 +115,14 @@ test('don\'t restock removes the shopping row and keeps it off after reload', as
   await pane.getByRole('button', { name: 'Close' }).click()
   await expect(pane).toBeHidden()
 
+  const inventory = await request.get('/api/inventory')
+  expect(inventory.ok()).toBe(true)
+  const stocked = (await inventory.json() as { item: { id: string; product: { name: string } } }[])
+    .find((entry) => entry.item.product.name === productName)
+  if (!stocked) throw new Error(`${productName} missing from inventory`)
+  const targeted = await request.put(`/api/restock/items/${stocked.item.id}`, { data: { kind: 'amount', value: 3 } })
+  expect(targeted.ok()).toBe(true)
+
   await page.getByRole('link', { name: 'Scan Queue', exact: true }).click()
   await setScannerMode(page, 'stock_out')
   await commitSelectedScan(page, await scanBarcode(page, barcode))
@@ -123,7 +131,7 @@ test('don\'t restock removes the shopping row and keeps it off after reload', as
   await page.getByRole('button', { name: /the list$/ }).click()
   const derivedRow = page
     .getByRole('group', { name: productName, exact: true })
-    .filter({ has: page.getByText(/used \d+/) })
+    .filter({ has: page.getByText(/1 on hand/) })
   await expect(derivedRow).toBeVisible()
 
   await derivedRow.getByRole('button', { name: `Actions for ${productName}` }).click()
@@ -175,20 +183,13 @@ test('restock headings follow the app theme when the OS scheme differs', async (
   })
   expect(added.ok()).toBe(true)
 
-  await page.route('**/api/providers', async (route) => {
-    if (route.request().method() !== 'GET') {
-      await route.continue()
-      return
-    }
-    const response = await route.fetch()
-    const rows = await response.json() as { credentialsConfigured?: boolean; connectionState?: string }[]
+  await rewriteJson<{ credentialsConfigured?: boolean; connectionState?: string }[]>(page, '**/api/providers', (rows) => {
     if (Array.isArray(rows)) {
       for (const row of rows) {
         row.credentialsConfigured = true
         row.connectionState = 'connected'
       }
     }
-    await route.fulfill({ response, json: rows })
   })
 
   for (const [os, app] of [['light', 'light'], ['dark', 'dark'], ['light', 'dark'], ['dark', 'light']] as const) {
@@ -272,4 +273,29 @@ test('phone width keeps the default pill and the not-restocked filter inside', a
   await chip.scrollIntoViewIfNeeded()
   await expect(chip).toBeVisible()
   await expectInside(chip, 'html')
+})
+
+test('a failed rename shows its message beside the dialog at 390px', async ({ page, request }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const restock = await request.get('/api/restock')
+  const body = await restock.json() as { categories: { id: string; name: string }[] }
+  const produce = body.categories.find((category) => category.name === 'Produce')
+  if (!produce) throw new Error('Produce category missing')
+  await page.route(`**/api/restock/categories/${produce.id}`, async (route) => {
+    if (route.request().method() !== 'PATCH') {
+      await route.fallback()
+      return
+    }
+    await route.fulfill({ status: 500, json: { error: 'internal error: sqlite busy' } })
+  })
+  await page.goto(`/inventory/categories/${produce.id}`)
+  await page.getByRole('button', { name: 'Actions for Produce' }).click()
+  await page.getByRole('menuitem', { name: 'Rename' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Rename' })
+  await dialog.getByLabel('Name').fill('Greens')
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  const alert = dialog.getByRole('alert')
+  await expect(alert).toHaveText("Couldn't rename the category. Try again.")
+  await expect(alert).toBeInViewport()
+  await expect(dialog.getByLabel('Name')).toHaveValue('Greens')
 })

@@ -120,3 +120,11 @@ fn unknown_supply_must_be_verified_off_before_start_or_reconnect() {
     assert_eq!(supply.pending(6, true, true), None);
     assert!(supply.is_on());
 }
+
+#[test]
+fn a_reader_powered_with_the_board_gets_the_same_start_up_grace() {
+    use stockbot_scanner_core::reader_supply::{starting_with_board, WARMUP_MS};
+    assert!(starting_with_board(0));
+    assert!(starting_with_board(WARMUP_MS - 1));
+    assert!(!starting_with_board(WARMUP_MS));
+}

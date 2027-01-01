@@ -106,7 +106,7 @@ func (r *Queue) CommitBackfillTx(ctx context.Context, scope tenant.Scope, tx *sq
 	if err != nil {
 		return BackfillResult{}, err
 	}
-	if err := claimPendingScan(ctx, scope, tx, scanEntry.ID, r.now(), ""); err != nil {
+	if err := claimPendingScan(ctx, scope, tx, scanEntry.ID, r.now()); err != nil {
 		return BackfillResult{}, err
 	}
 	if err := recordStockOutCounts(ctx, scope, tx, scanEntry.ID, units, scanEntry.UnitCount); err != nil {
@@ -332,6 +332,9 @@ func (r *Queue) LinkStockOutProduct(ctx context.Context, scope tenant.Scope, sca
 	if _, err := tx.ExecContext(ctx, `
 		UPDATE scan_entries SET product_id = ?, status = ? WHERE household_id = ? AND id = ?`,
 		productID, string(Pending), scope.HouseholdID(), scanID); err != nil {
+		return 0, fmt.Errorf("update scan entry: %w", err)
+	}
+	if err := changes.Bump(ctx, tx, scope.HouseholdID(), changes.ScopeScans); err != nil {
 		return 0, fmt.Errorf("update scan entry: %w", err)
 	}
 	if err := tx.Commit(); err != nil {

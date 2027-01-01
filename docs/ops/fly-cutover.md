@@ -152,7 +152,7 @@ docker compose -f docker-compose.hub.yml up -d      # hub mode stays
 
 **Never stop or remove `pantry-cloudflared`.** It carries `ssh.rhionin.com`, so removing it cuts off `ssh pantry-pi`.
 
-Keep the `pantry-data` volume for a month before removing it. The nightly backup must read from Fly after this point: that move is a separate change.
+Keep the `pantry-data` volume for a month before removing it. Nightly backups now run on Fly (see "Nightly backups on Fly" in `deploy/backup/README.md`); `pantry-backup.timer` stays disabled on the Pi, so don't re-enable it.
 
 Then remove the deploy hook in one pull request (CJ's decision, 2026-12-17). It only kept the Pi's rollback copy current, and since the cutover every release's first post lands on Fly and gets a 500. `pantry-update.sh` does not manage the hub. Update it with `deploy/hub-update.sh` (pulls and recreates only `pantry-hub`, no sudo, then waits for the healthcheck). To run it on a schedule, use an optional user-level timer; this is documented in `deploy/README.md` and is not installed by anything.
 

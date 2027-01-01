@@ -26,6 +26,7 @@ import (
 	"github.com/Rhionin/stockbot/internal/scan"
 	"github.com/Rhionin/stockbot/internal/scanlistener"
 	"github.com/Rhionin/stockbot/internal/server"
+	"github.com/Rhionin/stockbot/internal/telemetry"
 	"github.com/Rhionin/stockbot/internal/tenant"
 )
 
@@ -189,7 +190,8 @@ func start(stop <-chan struct{}) error {
 	// Load cart registry and register Kroger adapter if configured.
 	registry, ledger, providerEnv := loadCartRegistry(sqlDB)
 
-	listener, listenerOK := loadScanListenerConfigWithSource()
+	hosting := server.HostingFromEnv(cfg.Getenv)
+	listener, listenerOK := loadLocalScanListener(hosting)
 	if listenerOK {
 		device, err := auth.DirectScanner(context.Background(), sqlDB)
 		if err != nil {
@@ -201,7 +203,7 @@ func start(stop <-chan struct{}) error {
 		}
 	}
 
-	directory.SetDirectScannerAttached(listenerOK)
+	wireDirectScanner(directory, listener, listenerOK)
 
 	// One mode for the HTTP switch and the headless listener. It publishes
 	// scanner_mode, including the idle return to scan-out, and keeps the
@@ -233,9 +235,9 @@ func start(stop <-chan struct{}) error {
 		log.Print("sentry: error reporting is on")
 	}
 
+	backupStatus := &telemetry.BackupStatus{}
 	pushCfg := loadPushConfig()
 	pushCfg.AppName = site.AppName
-	hosting := server.HostingFromEnv(cfg.Getenv)
 	opts := []server.Option{
 		server.WithHosting(hosting),
 		server.WithBroadcaster(broadcaster),
@@ -254,17 +256,9 @@ func start(stop <-chan struct{}) error {
 		server.WithDeployHook(cfg.DeployHookSecret, cfg.DeployTriggerPath),
 		server.WithSyncToken(cfg.SyncToken),
 		server.WithPush(pushCfg),
+		server.WithBackupStatus(backupStatus),
 	}
-	if strings.TrimSpace(cfg.DeployHookSecret) == "" {
-		log.Println("deploy hook: DEPLOY_HOOK_SECRET is empty; signed deploys are disabled")
-	} else {
-		log.Println("deploy hook: signature check enabled")
-	}
-	if strings.TrimSpace(cfg.SyncToken) == "" {
-		log.Println("grocy sync: PANTRY_SYNC_TOKEN is empty; the sync snapshot is off")
-	} else {
-		log.Println("grocy sync: read-only snapshot is enabled")
-	}
+	logSignedEndpoints(cfg.DeployHookSecret, cfg.SyncToken)
 	if listenerOK {
 		opts = append(opts, server.WithScannerStatus(listener.Status))
 	}
@@ -289,6 +283,7 @@ func start(stop <-chan struct{}) error {
 		defer ticker.Stop()
 		directory.RunSweeper(sweepCtx, ticker.C)
 	}()
+	startNightlyBackup(sweepCtx, cfg.Getenv, cfg.DBPath, backupStatus)
 	go directory.RunPurge(sweepCtx, 24*time.Hour)
 	go cart.NewResultRecorder(sqlDB).RunSendResultRetention(sweepCtx, 24*time.Hour)
 	gate.use(handler)
@@ -300,7 +295,7 @@ func start(stop <-chan struct{}) error {
 		listener.LookupService = lookupService
 		listener.Mode = scannerMode
 		listener.ProcessingPublisher = broadcaster
-		go listener.Run(context.Background())
+		go listener.Run(sweepCtx)
 	}
 
 	if err := runHTTPServers(listeners.servers, listeners.serveErr, stop, sentryproxy.Flush); err != nil {
@@ -362,6 +357,16 @@ func (disabledExternalLookup) LookupIn(context.Context, product.ExternalSource, 
 	return nil, product.ErrProductNotFound
 }
 
+// wireDirectScanner makes the direct device show up only while this server's
+// own listener is actually connected to a scanner.
+func wireDirectScanner(directory *auth.Service, listener *scanlistener.ScanListener, ok bool) {
+	if !ok || listener == nil {
+		directory.SetDirectScanner(nil)
+		return
+	}
+	directory.SetDirectScanner(func() bool { return listener.Status().Connected })
+}
+
 // loadScanListenerConfig is deprecated; use loadScanListenerConfigWithSource.
 func loadScanListenerConfig() (*scanlistener.ScanListener, bool) {
 	env := config.FromProcess()
@@ -375,6 +380,20 @@ func loadScanListenerConfig() (*scanlistener.ScanListener, bool) {
 		StockInBarcode:  stockIn,
 		StockOutBarcode: stockOut,
 	}, true
+}
+
+// loadLocalScanListener is loadScanListenerConfigWithSource, except on Fly:
+// a Fly machine has no USB scanner (scans arrive over HTTPS from the hub and
+// devices), so a device listener there would poll a path that never appears.
+// SCAN_INPUT=stdin still starts on Fly.
+func loadLocalScanListener(hosting server.Hosting) (*scanlistener.ScanListener, bool) {
+	if hosting.Fly {
+		if source, _ := scanlistener.ParseSource(config.FromProcess().ScanInput); source != scanlistener.SourceStdin {
+			log.Print("scan listener: the local USB scan listener is off on Fly; scans arrive over HTTPS")
+			return nil, false
+		}
+	}
+	return loadScanListenerConfigWithSource()
 }
 
 // loadScanListenerConfigWithSource reads the ScanListener's env-configurable
@@ -408,4 +427,18 @@ func loadScanListenerConfigWithSource() (*scanlistener.ScanListener, bool) {
 	log.Printf("scan listener: configured with source=%s device=%s", source, listener.DevicePath)
 
 	return listener, true
+}
+
+// logSignedEndpoints says at startup which shared-secret endpoints are on.
+func logSignedEndpoints(deployHookSecret, syncToken string) {
+	if strings.TrimSpace(deployHookSecret) == "" {
+		log.Println("deploy hook: DEPLOY_HOOK_SECRET is empty; signed deploys are disabled")
+	} else {
+		log.Println("deploy hook: signature check enabled")
+	}
+	if strings.TrimSpace(syncToken) == "" {
+		log.Println("grocy sync: PANTRY_SYNC_TOKEN is empty; the sync snapshot is off")
+	} else {
+		log.Println("grocy sync: read-only snapshot is enabled")
+	}
 }

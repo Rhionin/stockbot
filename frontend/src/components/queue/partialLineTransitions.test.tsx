@@ -175,7 +175,7 @@ describe('partial line transitions', () => {
             committedIds: [chips.id],
             failedIds: [kept.id],
             failedReasons: [amberOnly ? 'Nothing on hand to take out.' : 'Choose which item this is first.'],
-            failedCodes: [amberOnly ? 'none_on_hand' : 'product_unresolved'],
+            failedCodes: [amberOnly ? 'none_on_hand' : 'internal'],
             stockOutCounts: { [chips.id]: partialCount },
           };
         }
