@@ -70,6 +70,8 @@ type Mocks = {
   connectionState?: 'disconnected' | 'reauth_required' | 'connected'
   /** The flagged rows each `?status=1` read returns; read at request time so a test can change it. */
   statuses: () => unknown[]
+  /** Inventory rows, so a flagged row can be traced back to its product. */
+  inventory?: unknown[]
 }
 
 async function installMocks(page: Page, mocks: Mocks) {
@@ -106,7 +108,7 @@ async function installMocks(page: Page, mocks: Mocks) {
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) })
   })
   await page.route('**/api/inventory', async (route) => {
-    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) })
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(mocks.inventory ?? []) })
   })
   await page.route('**/api/restock', async (route) => {
     await route.fulfill({ status: 404, body: 'not found' })
@@ -184,4 +186,78 @@ test('at 390px the section stacks with 44px actions and no horizontal scroll', a
   expect(sentenceBox?.y ?? 0).toBeLessThan(box?.y ?? 0)
   expect(box?.y ?? 0).toBeLessThan(nameBox?.y ?? 0)
   expect((sectionBox?.x ?? 0) + (sectionBox?.width ?? 0)).toBeLessThanOrEqual(390)
+})
+
+const noBarcodeRow = {
+  lineKey: 'item:beef',
+  name: 'Ground beef',
+  storeId: 'st-e2e-1',
+  needsAttention: {
+    reason: 'no_barcode',
+    detail: 'no_upc',
+    others: [],
+    stuck: false,
+    fix: { code: 'none', allowed: false, who: null, target: { ...noTarget, itemId: 'item-beef' } },
+  },
+}
+
+const beefInventory = [{
+  item: {
+    id: 'item-beef',
+    userId: 'user-1',
+    productId: 'prod-beef',
+    product: { id: 'prod-beef', name: 'Ground beef', category: 'Meat', unitOfMeasure: 'bags' },
+    targetQuantity: 4,
+    createdAt: '2026-01-01T00:00:00Z',
+    replenishmentMode: 'target',
+  },
+  instanceCount: 1,
+  nearExpiryCount: 0,
+  expiredCount: 0,
+  needsAttention: false,
+}]
+
+test('at 390px a missing-barcode row puts a compact 44px action beside the name, and Undo clears it', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const marks: boolean[] = []
+  await installMocks(page, {
+    role: 'owner',
+    connectionState: 'connected',
+    inventory: beefInventory,
+    statuses: () => (marks.at(-1) === true ? [] : [noBarcodeRow]),
+  })
+  await page.route('**/api/products/prod-beef', async (route) => {
+    if (route.request().method() === 'PUT') {
+      marks.push((route.request().postDataJSON() as { noBarcode: boolean }).noBarcode)
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 'prod-beef', name: 'Ground beef', category: 'Meat' }) })
+      return
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ id: 'prod-beef', name: 'Ground beef', category: 'Meat', unitOfMeasure: 'bags', createdAt: '2026-01-01T00:00:00Z', noBarcode: false }),
+    })
+  })
+  await page.goto('/shopping')
+  const section = page.getByRole('region', { name: /Needs attention/ })
+  const row = section.getByRole('listitem').filter({ hasText: 'Ground beef' })
+  const action = row.getByRole('button', { name: "Ground beef doesn't have a barcode" })
+  await expect(action).toBeVisible()
+
+  const name = await row.getByText('Ground beef', { exact: true }).boundingBox()
+  const box = await action.boundingBox()
+  expect(name).not.toBeNull()
+  expect(box).not.toBeNull()
+  // Same line as the name, at the row's right, and not stretched across the row.
+  expect(Math.abs((box!.y + box!.height / 2) - (name!.y + name!.height / 2))).toBeLessThan(12)
+  expect(box!.x).toBeGreaterThan(name!.x + name!.width)
+  expect(box!.width).toBeLessThan(390 / 2)
+  expect(box!.height).toBeGreaterThanOrEqual(43.5)
+  expect(await row.evaluate((li) => getComputedStyle(li).listStyleType)).toBe('none')
+
+  await action.click()
+  await expect(page.getByRole('heading', { name: /Needs attention/ })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(section.getByRole('listitem').filter({ hasText: 'Ground beef' })).toBeVisible()
+  expect(marks).toEqual([true, false])
 })
