@@ -431,8 +431,7 @@ a.group-row {
     padding-bottom: calc(var(--stock-spacing-xs) + var(--app-bottom-nav-height));
   }
 
-  [data-ui~='group-select-bar'],
-  .shopping-send-bar {
+  [data-ui~='group-select-bar'] {
     bottom: var(--app-bottom-nav-height);
   }
 
@@ -527,15 +526,22 @@ a.group-row {
   border-bottom: 1px solid var(--stock-color-gray-3);
 }
 
-/* Phones keep Send in reach while the list scrolls. */
+/* Phones keep Send in reach while the list scrolls. The bar renders above the
+   list, so it pins under the header: a bottom pin never engages on a box that
+   starts above the rows. While the on-screen keyboard is open it drops back
+   into the page, as the tab bar hides. */
 @media (max-width: 47.99em) {
   .shopping-send-bar {
     position: sticky;
-    bottom: 0;
+    top: var(--app-shell-header-height);
     z-index: 2;
     padding: 0.75rem;
     background: var(--stock-color-body);
-    border-top: 1px solid var(--stock-color-gray-3);
+    border-bottom: 1px solid var(--stock-color-gray-3);
+  }
+
+  .app-shell[data-keyboard-open] .shopping-send-bar {
+    position: static;
   }
 }
 
