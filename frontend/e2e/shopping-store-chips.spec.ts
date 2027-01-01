@@ -69,3 +69,26 @@ test('many store chips stay on one scrolling row and the header icons are touch-
     expect(box!.height).toBeGreaterThanOrEqual(44)
   }
 })
+
+test('an empty store chip says nothing on the list is for that store', async ({ page }) => {
+  resetStage()
+  await install(page)
+  await page.route('**/api/providers', (route) => route.fulfill(json([])))
+  await page.route('**/api/stores', (route) => route.fulfill(json({
+    stores: [store('smiths', "Smith's", 0), store('costco', 'Costco', 1)], defaultStoreId: null, lookupsEnabled: false, canConnect: false,
+  })))
+  await page.route('**/api/inventory', (route) => route.fulfill(json([inventoryItem('peas', 'Green Peas')])))
+  await page.route('**/api/shopping-list*', (route) => route.fulfill(json([line('a', 'peas', ['smiths'])])))
+
+  await page.goto('/')
+  await page.getByLabel('Email').fill('ada@example.com')
+  await page.getByRole('textbox', { name: 'Password' }).fill('correct-horse-battery')
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await page.goto('/shopping')
+
+  await page.getByRole('button', { name: 'Costco 0' }).click()
+  const toSend = page.getByRole('region', { name: 'To send' })
+  await expect(toSend.getByRole('status')).toHaveText('Nothing on the list is for Costco yet.')
+  await expect(toSend.getByRole('status')).toBeInViewport()
+  await expect(toSend.getByRole('button', { name: 'Add an item' })).toBeVisible()
+})

@@ -35,3 +35,5 @@ export const noBarcodeButtonAria = (name: string) => `${name} doesn't have a bar
 export const NO_BARCODE_FAILED = 'Unable to mark this item. Try again.';
 export const NO_BARCODE_MARKED = "Marked as not having a barcode. Send skips it.";
 export const NO_BARCODE_UNDO_FAILED = "Couldn't undo. Turn off \"Doesn't have a barcode\" on the item.";
+// CJ approved this wording (Jan 1 2027, issue 1325).
+export const emptyStoreChip = (storeName: string): string => `Nothing on the list is for ${storeName} yet.`;
