@@ -12,6 +12,7 @@ import { TripBuyPickSheet } from './TripBuyPickSheet';
 import { ChangeAmountWithSkipConfirm } from './ChangeAmountWithSkipConfirm';
 import type { ShoppingGroupTargetLike } from '@stockbot/shared/shoppingRestockGate';
 import type { ZeroForTripNudgeProps } from './ZeroForTripNudge';
+import { usePhoneLayout } from './usePhoneLayout';
 import './shoppingRow.css';
 
 export interface ShoppingLineRowProps {
@@ -64,6 +65,23 @@ const PickIcon = () => (
     <path d="M4 9.5 8 13.5l4-4" />
   </svg>
 );
+
+/** A line whose amount can't change here; on phones it is a compact "×2" so the name keeps its room. */
+function ReadOnlyAmount({ productName, quantity, unit }: { productName: string; quantity: number; unit: string }) {
+  const phone = usePhoneLayout();
+  if (phone) {
+    return (
+      <div className="amount-chip amount-chip--readonly" aria-label={`Amount for ${productName}: ${quantity} ${unit}`} role="group">
+        <Text fw={600} span aria-hidden>{`×${quantity}`}</Text>
+      </div>
+    );
+  }
+  return (
+    <div className="amount-stepper amount-stepper--readonly" aria-label={`Amount for ${productName}`} role="group">
+      <Text fw={600} span>{quantity} {unit}</Text>
+    </div>
+  );
+}
 
 export const ShoppingLineRow = (props: ShoppingLineRowProps) => {
   const { entry, productName, unit, restock } = props;
@@ -162,9 +180,7 @@ export const ShoppingLineRow = (props: ShoppingLineRowProps) => {
             nudge={props.nudge}
           />
         ) : (
-          <div className="amount-stepper amount-stepper--readonly" aria-label={`Amount for ${productName}`} role="group">
-            <Text fw={600} span>{entry.quantity} {unit}</Text>
-          </div>
+          <ReadOnlyAmount productName={productName} quantity={entry.quantity} unit={unit} />
         )}
         {entry.id !== '' && (
           <Menu

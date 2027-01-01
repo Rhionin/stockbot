@@ -117,7 +117,7 @@ async function stubList(page: Page) {
 }
 
 test.describe('shopping list row layout on a phone', () => {
-  test('every row is the same height and the steppers line up', async ({ page }) => {
+  test('every row is the same height and the amount chips line up', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await stubList(page)
     await page.goto('/shopping')
@@ -126,28 +126,104 @@ test.describe('shopping list row layout on a phone', () => {
     await expect(page.getByText(longName)).toBeVisible()
 
     const heights: number[] = []
-    const stepperLefts: number[] = []
+    const chipRights: number[] = []
     for (let i = 0; i < 4; i += 1) {
       const row = await rows.nth(i).boundingBox()
-      const stepper = await rows.nth(i).getByRole('group', { name: /^Amount for / }).boundingBox()
+      const chip = await rows.nth(i).getByRole('button', { name: /^Change amount for / }).boundingBox()
       expect(row).not.toBeNull()
-      expect(stepper).not.toBeNull()
+      expect(chip).not.toBeNull()
       heights.push(row!.height)
-      stepperLefts.push(stepper!.x)
-      expect(stepper!.width).toBeCloseTo(132, 0)
+      chipRights.push(chip!.x + chip!.width)
+      expect(chip!.width).toBeLessThanOrEqual(64)
     }
     await page.getByRole('button', { name: /Skipped this trip/ }).click()
     const skipped = page.getByTestId('shopping-not-on-list-row')
     await expect(skipped).toHaveCount(1)
     const skippedBox = await skipped.boundingBox()
-    const skippedStepper = await skipped.getByRole('group', { name: /^Amount for / }).boundingBox()
+    const skippedChip = await skipped.getByRole('button', { name: /^Change amount for / }).boundingBox()
     expect(skippedBox).not.toBeNull()
-    expect(skippedStepper).not.toBeNull()
+    expect(skippedChip).not.toBeNull()
     heights.push(skippedBox!.height)
-    stepperLefts.push(skippedStepper!.x)
-    expect(skippedStepper!.width).toBeCloseTo(132, 0)
+    chipRights.push(skippedChip!.x + skippedChip!.width)
     for (const height of heights) expect(Math.abs(height - 64), `row heights ${heights.join(', ')}`).toBeLessThanOrEqual(1)
-    for (const left of stepperLefts) expect(Math.abs(left - stepperLefts[0])).toBeLessThanOrEqual(1)
+    for (const right of chipRights) expect(Math.abs(right - chipRights[0]), `chip right edges ${chipRights.join(', ')}`).toBeLessThanOrEqual(1)
+  })
+})
+
+test.describe('shopping list amount chip on a phone', () => {
+  for (const width of [390, 320]) {
+    test(`item names get most of the row at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 })
+      await stubList(page)
+      await page.goto('/shopping')
+      const rows = page.locator('[data-ui~="shopping-row"]')
+      await expect(rows).toHaveCount(4)
+      await expect(page.getByText(longName)).toBeVisible()
+      for (let i = 0; i < 4; i += 1) {
+        const row = (await rows.nth(i).boundingBox())!
+        const text = (await rows.nth(i).locator('[data-ui~="shopping-row-name"]').boundingBox())!
+        expect(text.width, `name room in row ${i} at ${width}px`).toBeGreaterThanOrEqual(100)
+        // Rows without the group's pick button give the name more than half the row.
+        if (await rows.nth(i).getByRole('button', { name: /^Pick a different/ }).count() === 0) {
+          expect(text.width / row.width, `name share of row ${i} at ${width}px`).toBeGreaterThanOrEqual(0.55)
+        }
+      }
+      // A short name shows whole, with no ellipsis.
+      const rice = page.locator('[data-ui~="shopping-row-name"]').filter({ hasText: 'Rice' })
+      expect(await rice.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    })
+
+    test(`the amount chip opens a sheet and Done saves the new amount at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 })
+      await stubList(page)
+      const saved: number[] = []
+      await page.route('**/api/shopping-list/items/l-rice/adjustment**', async (route) => {
+        if (route.request().method() !== 'PUT') return route.fallback()
+        const body = route.request().postDataJSON() as { adjustment: number }
+        saved.push(body.adjustment)
+        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ adjustment: body.adjustment }) })
+      })
+      await page.goto('/shopping')
+      const chip = page.getByRole('button', { name: 'Change amount for Rice, now 2' })
+      await expect(chip).toHaveText('×2')
+      await expect(page.getByRole('button', { name: 'One more Rice' })).toHaveCount(0)
+
+      await chip.click()
+      const sheet = page.getByRole('dialog', { name: 'How many Rice?' })
+      await expect(sheet).toBeVisible()
+      const more = sheet.getByRole('button', { name: 'One more Rice' })
+      const moreBox = (await more.boundingBox())!
+      expect(moreBox.width).toBeGreaterThanOrEqual(44)
+      expect(moreBox.height).toBeGreaterThanOrEqual(44)
+      await more.click()
+      await expect(sheet.getByRole('textbox', { name: 'Amount for Rice' })).toHaveValue('3')
+      await sheet.getByRole('button', { name: 'Done' }).click()
+      await expect(sheet).toBeHidden()
+      await expect.poll(() => saved).toEqual([3])
+      // The row stays on the list page, not the item's details.
+      await expect(page).toHaveURL(/\/shopping(?!.*item=)/)
+    })
+  }
+
+  test('the chip is a 44px touch target', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 844 })
+    await stubList(page)
+    await page.goto('/shopping')
+    const chips = page.locator('[data-ui~="shopping-row"] [data-ui~="shopping-amount-chip"]')
+    await expect(chips).toHaveCount(4)
+    for (let i = 0; i < 4; i += 1) {
+      const box = (await chips.nth(i).boundingBox())!
+      expect(box.width).toBeGreaterThanOrEqual(44)
+      expect(box.height).toBeGreaterThanOrEqual(44)
+    }
+  })
+
+  test('wide screens keep the stepper in the row', async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 900 })
+    await stubList(page)
+    await page.goto('/shopping')
+    await expect(page.getByRole('button', { name: 'One more Rice' })).toBeVisible()
+    await expect(page.locator('[data-ui~="shopping-amount-chip"]')).toHaveCount(0)
   })
 })
 

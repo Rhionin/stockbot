@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ChangeAmountWithSkipConfirm } from './ChangeAmountWithSkipConfirm';
+import { mockPhoneLayout } from '../../test/phoneLayout';
 
 const restock = {
   household: { kind: 'months' as const, value: 2 },
@@ -184,6 +185,89 @@ describe('ChangeAmountWithSkipConfirm', () => {
       expect(onSave).toHaveBeenCalledWith('7');
       act(() => { vi.advanceTimersByTime(2000); });
       expect(onSave).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('on a phone', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
+
+    const renderOnPhone = ({ defaultQuantity = 2, showInlineConfirm = false, onBlurSave = vi.fn() } = {}) => {
+      mockPhoneLayout();
+      const props = {
+        productName: 'Rolled oats',
+        entryId: 'line-1',
+        line: { itemId: 'oats', productName: 'Rolled oats' },
+        restock: null,
+        showInlineConfirm,
+        onBlurSave,
+      };
+      const view = render(
+        <ChangeAmountWithSkipConfirm {...props} defaultQuantity={defaultQuantity} inputKey={`line-1-${defaultQuantity}`} />,
+      );
+      const rerenderSaved = (quantity: number) => view.rerender(
+        <ChangeAmountWithSkipConfirm {...props} defaultQuantity={quantity} inputKey={`line-1-${quantity}`} />,
+      );
+      return { onBlurSave, rerenderSaved };
+    };
+    const chip = () => screen.getByRole('button', { name: /^Change amount for Rolled oats/ });
+    const sheet = () => screen.queryByRole('dialog', { name: 'How many Rolled oats?' });
+
+    it('shows the amount as a small chip, with no stepper in the row', () => {
+      renderOnPhone({ defaultQuantity: 5 });
+      expect(chip()).toHaveTextContent('×5');
+      expect(chip()).toHaveAccessibleName('Change amount for Rolled oats, now 5');
+      expect(screen.queryByRole('button', { name: 'One more Rolled oats' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('textbox', { name: 'Amount for Rolled oats' })).not.toBeInTheDocument();
+      expect(sheet()).not.toBeInTheDocument();
+    });
+
+    it('opens a sheet with the stepper, and Done saves the new amount once', () => {
+      vi.useFakeTimers();
+      const { onBlurSave } = renderOnPhone({ defaultQuantity: 2 });
+      fireEvent.click(chip());
+      expect(sheet()).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'One more Rolled oats' }));
+      fireEvent.click(screen.getByRole('button', { name: 'One more Rolled oats' }));
+      expect(chip()).toHaveTextContent('×4');
+      fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+      expect(sheet()).not.toBeInTheDocument();
+      expect(onBlurSave).toHaveBeenCalledTimes(1);
+      expect(onBlurSave).toHaveBeenCalledWith('4');
+      act(() => { vi.advanceTimersByTime(2000); });
+      expect(onBlurSave).toHaveBeenCalledTimes(1);
+      expect(chip()).toHaveTextContent('×4');
+    });
+
+    it('saves nothing when the sheet closes without a change', () => {
+      vi.useFakeTimers();
+      const { onBlurSave } = renderOnPhone({ defaultQuantity: 3 });
+      fireEvent.click(chip());
+      fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+      act(() => { vi.advanceTimersByTime(2000); });
+      expect(onBlurSave).not.toHaveBeenCalled();
+      expect(chip()).toHaveTextContent('×3');
+    });
+
+    it('keeps the sheet open while a save comes back from the server', () => {
+      vi.useFakeTimers();
+      const { onBlurSave, rerenderSaved } = renderOnPhone({ defaultQuantity: 2 });
+      fireEvent.click(chip());
+      fireEvent.click(screen.getByRole('button', { name: 'One more Rolled oats' }));
+      act(() => { vi.advanceTimersByTime(600); });
+      expect(onBlurSave).toHaveBeenCalledWith('3');
+      rerenderSaved(3);
+      expect(sheet()).toBeInTheDocument();
+      expect(screen.getByRole('textbox', { name: 'Amount for Rolled oats' })).toHaveValue('3');
+      expect(chip()).toHaveTextContent('×3');
+    });
+
+    it('still says the line is skipped after stepping down to 0', () => {
+      renderOnPhone({ defaultQuantity: 0, showInlineConfirm: true });
+      expect(chip()).toHaveTextContent('×0');
+      expect(screen.getByText('Skipped for this trip. It comes back next trip.')).toBeVisible();
     });
   });
 });
