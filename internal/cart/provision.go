@@ -21,6 +21,11 @@ func (e *Engine) Provision(ctx context.Context, scope tenant.Scope, providerID P
 		return ProvisionReport{}, err
 	}
 	defer release()
+	if filter, ok := ProvisionFilterFromContext(ctx); ok && filter.BeforeSend != nil {
+		if err := filter.BeforeSend(ctx); err != nil {
+			return ProvisionReport{}, err
+		}
+	}
 
 	provider, caps, err := e.connectedProvider(ctx, scope, providerID)
 	if err != nil {

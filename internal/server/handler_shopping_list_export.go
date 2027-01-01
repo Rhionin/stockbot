@@ -245,19 +245,8 @@ func (h *ShoppingListExportHandler) Handle(req Request[shoppingListExportRequest
 	}
 	caps := provider.Capabilities()
 
-	targetProvider := string(providerID)
-	exportCtx := cart.WithProvisionFilter(req.Context, &cart.ProvisionFilter{
-		ScopedItemIDs: scoped,
-		CanSendToCart: func(itemID, productID string, runStoreID *string) bool {
-			row := shopping.ShoppingListItem{ItemID: itemID, RunStoreID: runStoreID}
-			return listmodel.LineCanSendToCart(lineCtx, row, productID, targetProvider, nil, gate)
-		},
-	})
-	startedNewCart, restartReason, err := h.prepareCart(req.Context, scope, providerID, req.Body.Fresh)
-	if err != nil {
-		return nil, InternalError(err)
-	}
-	report, err := h.Provisioner.Provision(exportCtx, scope, providerID)
+	filter, restart := h.exportFilter(scope, providerID, req.Body.Fresh, lineCtx, scoped, gate)
+	report, err := h.Provisioner.Provision(cart.WithProvisionFilter(req.Context, filter), scope, providerID)
 	if err != nil {
 		return nil, provisionFailure(err, provider.DisplayName())
 	}
@@ -293,9 +282,34 @@ func (h *ShoppingListExportHandler) Handle(req Request[shoppingListExportRequest
 		Results:           results,
 		Handoff:           handoff,
 		Items:             planned,
-		StartedNewCart:    startedNewCart,
-		RestartReason:     restartReason,
+		StartedNewCart:    restart.startedNew,
+		RestartReason:     restart.reason,
 	}, nil
+}
+
+// cartRestart records whether the send started a new cart, and why.
+type cartRestart struct {
+	startedNew bool
+	reason     string
+}
+
+// exportFilter limits the send to lines that may go to providerID. The cart
+// restart runs as its BeforeSend, inside the send's in-flight slot, so a send
+// refused as already in progress leaves the ledger untouched.
+func (h *ShoppingListExportHandler) exportFilter(scope tenant.Scope, providerID cart.ProviderID, fresh bool, lineCtx *store.LineStoreContext, scoped map[string]struct{}, gate store.ProviderGate) (*cart.ProvisionFilter, *cartRestart) {
+	restart := &cartRestart{}
+	return &cart.ProvisionFilter{
+		ScopedItemIDs: scoped,
+		CanSendToCart: func(itemID, productID string, runStoreID *string) bool {
+			row := shopping.ShoppingListItem{ItemID: itemID, RunStoreID: runStoreID}
+			return listmodel.LineCanSendToCart(lineCtx, row, productID, string(providerID), nil, gate)
+		},
+		BeforeSend: func(ctx context.Context) error {
+			var err error
+			restart.startedNew, restart.reason, err = h.prepareCart(ctx, scope, providerID, fresh)
+			return err
+		},
+	}, restart
 }
 
 // provisionFailure maps a cart engine error to the response error the client sees.
