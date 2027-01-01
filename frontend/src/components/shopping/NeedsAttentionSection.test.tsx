@@ -18,7 +18,6 @@ import type {
 } from '@stockbot/shared/types';
 import { nth } from '@stockbot/shared/indexed';
 import { NeedsAttentionSection } from './NeedsAttentionSection';
-import { NO_BARCODE_BUTTON } from './shoppingCopy';
 
 const ctx = { store: 'Kroger', storePossessive: "Kroger's" };
 
@@ -448,7 +447,7 @@ describe('Needs attention section', () => {
       ]));
       const rows = screen.getAllByRole('listitem');
       expect(within(nth(rows, 0)).getByText('Ground beef')).toBeInTheDocument();
-      expect(within(nth(rows, 0)).getByRole('button', { name: "Ground beef doesn't have a barcode" })).toHaveTextContent(NO_BARCODE_BUTTON);
+      expect(within(nth(rows, 0)).getByRole('button', { name: "Ground beef doesn't have a barcode" })).toHaveTextContent("Doesn't have one");
       expect(within(nth(rows, 1)).getByRole('button', { name: "Tea doesn't have a barcode" })).toBeInTheDocument();
     });
 
