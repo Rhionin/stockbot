@@ -117,6 +117,45 @@ func TestProductNoBarcodeMarkSetAndClear(t *testing.T) {
 	}
 }
 
+// TestProductCreateStoresNoBarcode locks #1297: create applies noBarcode the
+// way update does, for the creating household only.
+func TestProductCreateStoresNoBarcode(t *testing.T) {
+	handler, env := setupTestWithContributor(t, nil)
+	other, err := env.ProductStore.AddHousehold(context.Background(), "7d1f0c2e-5b7a-4e0a-9a51-3c1d2b9e8f10", "Other")
+	if err != nil {
+		t.Fatal(err)
+	}
+	create := func(body string) (string, any) {
+		var doc map[string]any
+		if err := json.Unmarshal(exchangeJSON(t, handler, http.MethodPost, "/api/products", body, http.StatusCreated), &doc); err != nil {
+			t.Fatal(err)
+		}
+		id, _ := doc["id"].(string)
+		return id, doc["noBarcode"]
+	}
+	stored := func(id string) any {
+		var doc map[string]any
+		if err := json.Unmarshal(exchangeJSON(t, handler, http.MethodGet, "/api/products/"+id, "", http.StatusOK), &doc); err != nil {
+			t.Fatal(err)
+		}
+		return doc["noBarcode"]
+	}
+
+	id, got := create(`{"name":"Ground beef","noBarcode":true}`)
+	if got != true || stored(id) != true {
+		t.Fatalf("create with noBarcode true: response %v, stored %v", got, stored(id))
+	}
+	if marked, err := env.ProductStore.HasNoBarcode(context.Background(), other, id); err != nil || marked {
+		t.Fatalf("another household sees the mark: %v (%v)", marked, err)
+	}
+	for _, body := range []string{`{"name":"Deli ham","noBarcode":false}`, `{"name":"Deli turkey"}`} {
+		id, got := create(body)
+		if got != nil || stored(id) != nil {
+			t.Fatalf("%s: response %v, stored %v, want unmarked", body, got, stored(id))
+		}
+	}
+}
+
 func TestProductNoBarcodeRefusedForAnotherHousehold(t *testing.T) {
 	handler, env := setupTestWithContributor(t, nil)
 	other, err := env.ProductStore.AddHousehold(context.Background(), "7d1f0c2e-5b7a-4e0a-9a51-3c1d2b9e8f10", "Other")
