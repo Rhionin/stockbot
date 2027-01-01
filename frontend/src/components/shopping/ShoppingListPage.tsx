@@ -4,7 +4,7 @@ import { ShoppingLineRow } from './ShoppingLineRow';
 import { ALL_STORES_CHIP, StoreChips } from './StoreChips';
 import { AddStoresPrompt } from './AddStoresPrompt';
 import { WhereToBuySheet, type WhereToBuySheetProps } from '../stores/WhereToBuySheet';
-import { SHOPPING_TIP, SHOPPING_TIP_KEY, sentMeta } from './shoppingCopy';
+import { SHOPPING_TIP, SHOPPING_TIP_KEY, emptyStoreChip, sentMeta } from './shoppingCopy';
 import { usePaneSequence } from '../inventory/paneContext';
 import { useRememberedHostState } from '../inventory/listViewContext';
 import { HOUSEHOLD_SWITCH_EVENT } from '../household/liveHints';
@@ -801,6 +801,9 @@ export const ShoppingListPage = () => {
               <section className="shopping-section" aria-label="To send">
                 <Title order={2} size="h5">To send</Title>
                 {shownToSend.map((entry) => renderRow(entry, ''))}
+                {activeStore !== undefined && !searching && chipCounts[activeStore.id] === 0 && (
+                  <Text size="sm" c="dimmed" role="status">{emptyStoreChip(activeStore.name)}</Text>
+                )}
                 {!addOpen ? (
                   <Button size="xs" variant="subtle" webHook="shopping-add-row" onPress={() => setAddOpen(true)}>
                     Add an item
