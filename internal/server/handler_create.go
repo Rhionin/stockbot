@@ -58,6 +58,13 @@ func (h *CreateHandler) Handle(req Request[api.ProductWriteBody, struct{}]) (Cre
 			return Created{}, inputOrInternal(err)
 		}
 	}
+	// A new product carries no mark yet, so only true needs a write.
+	if req.Body.NoBarcode != nil && *req.Body.NoBarcode {
+		if err := h.Catalog.SetNoBarcode(req.Context, scope, stored.ID, true); err != nil {
+			return Created{}, inputOrInternal(err)
+		}
+		stored.NoBarcode = true
+	}
 	outcome, err := recordWriteContribution(req.Context, scope, h.Catalog, h.Contributor, req.Body, stored)
 	if err != nil {
 		return Created{}, err

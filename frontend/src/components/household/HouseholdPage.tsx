@@ -126,7 +126,8 @@ export function HouseholdPage() {
   const [deleteName, setDeleteName] = useState('');
   const [accountEmail, setAccountEmail] = useState('');
   const [accountError, setAccountError] = useState('');
-  const [nameDraft, setNameDraft] = useState<string | null>(null);
+  // The unsaved Household name text. Refreshes keep it; a save or a switch to another household drops it.
+  const [nameDraft, setNameDraft] = useState<{ householdId: string; text: string } | null>(null);
   const [renameLoading, setRenameLoading] = useState(false);
   const [renameError, setRenameError] = useState('');
   const [renameNotice, setRenameNotice] = useState('');
@@ -153,7 +154,8 @@ export function HouseholdPage() {
     void navigate({ pathname: '/household', search: params.toString() }, { replace: true });
   }, [searchParams, navigate, isOwner, linkedStoreName]);
 
-  const displayedHouseholdName = nameDraft ?? household?.name ?? active?.name ?? '';
+  const draftText = nameDraft?.householdId === householdId ? nameDraft.text : null;
+  const displayedHouseholdName = draftText ?? household?.name ?? active?.name ?? '';
 
   const load = useCallback(async () => {
     if (householdId === '') return;
@@ -171,7 +173,6 @@ export function HouseholdPage() {
       setHousehold(detail);
       setLinkedStoreName(linkedCartStoreName(stores.stores));
       setStoreCanConnect(stores.canConnect);
-      setNameDraft(null);
       setLoadError('');
     } catch (requestError) {
       setLoadError(hosted(requestError, 'Stockbot could not load this household.'));
@@ -358,7 +359,7 @@ export function HouseholdPage() {
                 label="Household name"
                 aria-label="Household name"
                 value={displayedHouseholdName}
-                onChangeText={setNameDraft}
+                onChangeText={(text) => setNameDraft({ householdId, text })}
                 disabled={renameLoading}
                 style={{ flex: 1, minWidth: '12rem' }}
               />

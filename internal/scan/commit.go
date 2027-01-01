@@ -32,6 +32,9 @@ var (
 	ErrDirectionUnset = errors.New("scan direction is unset")
 	// ErrUnitCountRange means the scan's unit count is outside 1 to MaxUnitCount.
 	ErrUnitCountRange = errors.New("unit count is out of range")
+	// ErrStockInTooLarge means the scan's unit count times the product's pack
+	// count is more than MaxUnitCount shelf units.
+	ErrStockInTooLarge = errors.New("stock-in adds too many units")
 	// ErrProductUnresolved means the scan has no product yet.
 	ErrProductUnresolved = errors.New("product is unresolved")
 	// ErrNotStockOut means a backfill was asked for on a scan that is not a stock-out.
@@ -158,7 +161,10 @@ func (r *Queue) trackRestock(ctx context.Context, scope tenant.Scope, tx *sql.Tx
 
 // stockInUnits is the number of shelf units one commit adds.
 // A missing pack count, or a count of 1, means the scan's unit count is the
-// number of units. A remembered multipack multiplies that count.
+// number of units. A remembered multipack multiplies that count. More than
+// MaxUnitCount units in one commit returns ErrStockInTooLarge, so a pack
+// count stored before it had an upper bound cannot insert an unbounded number
+// of rows or overflow.
 func stockInUnits(ctx context.Context, tx *sql.Tx, productID string, unitCount int) (int, error) {
 	var pack sql.NullInt64
 	err := tx.QueryRowContext(ctx, `SELECT pack_count FROM products WHERE id = ?`, productID).Scan(&pack)
@@ -168,10 +174,13 @@ func stockInUnits(ctx context.Context, tx *sql.Tx, productID string, unitCount i
 	if err != nil {
 		return 0, fmt.Errorf("could not read how many units are in the pack: %w", err)
 	}
-	if pack.Valid && pack.Int64 > 1 {
-		return unitCount * int(pack.Int64), nil
+	if !pack.Valid || pack.Int64 <= 1 {
+		return unitCount, nil
 	}
-	return unitCount, nil
+	if pack.Int64 > MaxUnitCount || int64(unitCount) > MaxUnitCount/pack.Int64 {
+		return 0, ErrStockInTooLarge
+	}
+	return unitCount * int(pack.Int64), nil
 }
 
 // recordStockInTx adds units on the shelf. Once opening is finished it also
