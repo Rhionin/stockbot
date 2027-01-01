@@ -146,7 +146,7 @@ export const NeedsAttentionSection = ({ status, storeCtx, onChanged, productIdFo
     return null;
   };
 
-  // A row's own fix sits at the row's right: the two cart answers, or "Not needed" for a missing barcode.
+  // A row's own fix sits at the row's right: the two cart answers, or "Doesn't have one" for a missing barcode.
   const renderRowAction = (row: AttentionRow, kind: AttentionBlock['kind']) => {
     const busy = pending === row.key;
     const name = displayName(row);
