@@ -33,6 +33,29 @@ function ownerOfActiveHousehold(): boolean {
   return session?.memberships.find((m) => m.householdId === id)?.role === 'owner';
 }
 
+function CartStorePicker({ stores, cartStoreId, owner, disabled, onChoose }: {
+  stores: HouseholdStore[];
+  cartStoreId: string | null;
+  owner: boolean;
+  disabled: boolean;
+  onChoose: (id: string | null) => void;
+}) {
+  return (
+    <RadioGroup
+      label="Your Kroger cart store"
+      description="The store whose name shows on Send, and whose cart your list goes to."
+      value={cartStoreId ?? NO_CART_STORE}
+      onChange={(id) => onChoose(id === NO_CART_STORE ? null : id)}
+    >
+      <Stack gap={4}>
+        {stores.map((st) => <Radio key={st.id} value={st.id} label={st.name} disabled={!owner || disabled} />)}
+        <Radio value={NO_CART_STORE} label="None" disabled={!owner || disabled} />
+      </Stack>
+      {!owner && <Text size="sm" c="dimmed">Only a household owner can change this.</Text>}
+    </RadioGroup>
+  );
+}
+
 /** Household settings: add, rename, reorder and remove stores. */
 export function StoresSection({ isOwner }: { isOwner?: boolean } = {}) {
   const owner = isOwner ?? ownerOfActiveHousehold();
@@ -42,6 +65,10 @@ export function StoresSection({ isOwner }: { isOwner?: boolean } = {}) {
   const [newName, setNewName] = useState('');
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
   const [removing, setRemoving] = useState<{ store: HouseholdStore; preview: StoreRemovalPreview } | null>(null);
+  // The one Stores change in flight, named by the control that started it. The ref turns a
+  // second tap away before the re-render disables the controls.
+  const [busy, setBusy] = useState<string | null>(null);
+  const busyRef = useRef<string | null>(null);
 
   const section = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -74,23 +101,31 @@ export function StoresSection({ isOwner }: { isOwner?: boolean } = {}) {
 
   const cartStore = stores?.find((st) => st.linkedProvider === 'kroger');
   const chooseCartStore = (id: string | null) => {
-    void run(() => setStoreKrogerLink(id, cartStore?.id ?? null), 'Unable to change your Kroger cart store.');
+    void run('cart', () => setStoreKrogerLink(id, cartStore?.id ?? null), 'Unable to change your Kroger cart store.');
   };
 
-  const run = async (action: () => Promise<unknown>, fallback: string) => {
+  const run = async (key: string, action: () => Promise<unknown>, fallback: string) => {
+    if (busyRef.current !== null) return;
+    busyRef.current = key;
+    setBusy(key);
     setError('');
     try {
       await action();
       await reload();
     } catch (e) {
       setError(inlineFailure(e, fallback) ?? '');
+    } finally {
+      busyRef.current = null;
+      setBusy(null);
     }
   };
+  const pending = (key: string) => busy === key;
+  const blocked = busy !== null;
 
   const add = () => {
     const name = newName.trim();
     if (name === '') return;
-    void run(async () => { await createStore(name); setNewName(''); }, 'Unable to add that store.');
+    void run('add', async () => { await createStore(name); setNewName(''); }, 'Unable to add that store.');
   };
 
   const move = (index: number, by: -1 | 1) => {
@@ -99,13 +134,13 @@ export function StoresSection({ isOwner }: { isOwner?: boolean } = {}) {
     const [moved] = ids.splice(index, 1);
     if (moved === undefined) return;
     ids.splice(index + by, 0, moved);
-    void run(() => orderStores(ids), 'Unable to reorder stores.');
+    void run(`${by === -1 ? 'up' : 'down'}:${moved}`, () => orderStores(ids), 'Unable to reorder stores.');
   };
 
   const saveRename = () => {
     if (editing === null) return;
     const { id, name } = editing;
-    void run(async () => { await renameStore(id, name); setEditing(null); }, 'Unable to rename that store.');
+    void run(`rename:${id}`, async () => { await renameStore(id, name); setEditing(null); }, 'Unable to rename that store.');
   };
 
   const askRemove = (store: HouseholdStore) => {
@@ -120,7 +155,7 @@ export function StoresSection({ isOwner }: { isOwner?: boolean } = {}) {
   const confirmRemove = () => {
     if (removing === null) return;
     const { id } = removing.store;
-    void run(async () => { await deleteStore(id); setRemoving(null); }, 'Unable to remove that store.');
+    void run(`remove:${id}`, async () => { await deleteStore(id); setRemoving(null); }, 'Unable to remove that store.');
   };
 
   return (
@@ -138,18 +173,18 @@ export function StoresSection({ isOwner }: { isOwner?: boolean } = {}) {
                   value={editing.name}
                   onChangeText={(name) => setEditing({ id: store.id, name })}
                 />
-                <Button size="xs" onPress={saveRename} disabled={editing.name.trim() === ''}>Save name</Button>
+                <Button size="xs" onPress={saveRename} loading={pending(`rename:${store.id}`)} disabled={blocked || editing.name.trim() === ''}>Save name</Button>
                 <Button size="xs" variant="subtle" onPress={() => setEditing(null)}>Cancel</Button>
               </>
             ) : (
               <>
                 <Text>{store.name}{store.linkedProvider ? ' (linked to your online cart)' : ''}</Text>
                 <Group gap={6}>
-                  <Button size="xs" variant="default" disabled={index === 0} aria-label={`Move ${store.name} up`} onPress={() => move(index, -1)}>Move up</Button>
-                  <Button size="xs" variant="default" disabled={index === stores.length - 1} aria-label={`Move ${store.name} down`} onPress={() => move(index, 1)}>Move down</Button>
-                  <Button size="xs" variant="default" aria-label={`Rename ${store.name}`} onPress={() => setEditing({ id: store.id, name: store.name })}>Rename</Button>
+                  <Button size="xs" variant="default" loading={pending(`up:${store.id}`)} disabled={blocked || index === 0} aria-label={`Move ${store.name} up`} onPress={() => move(index, -1)}>Move up</Button>
+                  <Button size="xs" variant="default" loading={pending(`down:${store.id}`)} disabled={blocked || index === stores.length - 1} aria-label={`Move ${store.name} down`} onPress={() => move(index, 1)}>Move down</Button>
+                  <Button size="xs" variant="default" disabled={blocked} aria-label={`Rename ${store.name}`} onPress={() => setEditing({ id: store.id, name: store.name })}>Rename</Button>
                   {!store.linkedProvider && (
-                    <Button size="xs" variant="subtle" aria-label={`Remove ${store.name}`} onPress={() => askRemove(store)}>Remove</Button>
+                    <Button size="xs" variant="subtle" disabled={blocked} aria-label={`Remove ${store.name}`} onPress={() => askRemove(store)}>Remove</Button>
                   )}
                 </Group>
               </>
@@ -157,18 +192,7 @@ export function StoresSection({ isOwner }: { isOwner?: boolean } = {}) {
           </Group>
         ))}
         {krogerAvailable && stores !== null && stores.length > 0 && (
-          <RadioGroup
-            label="Your Kroger cart store"
-            description="The store whose name shows on Send, and whose cart your list goes to."
-            value={cartStore?.id ?? NO_CART_STORE}
-            onChange={(id) => chooseCartStore(id === NO_CART_STORE ? null : id)}
-          >
-            <Stack gap={4}>
-              {stores.map((st) => <Radio key={st.id} value={st.id} label={st.name} disabled={!owner} />)}
-              <Radio value={NO_CART_STORE} label="None" disabled={!owner} />
-            </Stack>
-            {!owner && <Text size="sm" c="dimmed">Only a household owner can change this.</Text>}
-          </RadioGroup>
+          <CartStorePicker stores={stores} cartStoreId={cartStore?.id ?? null} owner={owner} disabled={blocked} onChoose={chooseCartStore} />
         )}
         {stores?.length === 0 && <Text size="sm">No stores yet.</Text>}
       </Stack>
@@ -176,7 +200,7 @@ export function StoresSection({ isOwner }: { isOwner?: boolean } = {}) {
         <Alert color="yellow" variant="light" role="status" aria-label={`Remove ${removing.store.name}`}>
           <Text>{`Remove ${removing.store.name}? ${removalSummary(removing.preview)} Its where-to-buy tags are deleted.`}</Text>
           <Group gap={6}>
-            <Button size="xs" onPress={confirmRemove}>Remove store</Button>
+            <Button size="xs" onPress={confirmRemove} loading={pending(`remove:${removing.store.id}`)} disabled={blocked}>Remove store</Button>
             <Button size="xs" variant="subtle" onPress={() => setRemoving(null)}>Keep it</Button>
           </Group>
         </Alert>
@@ -184,7 +208,7 @@ export function StoresSection({ isOwner }: { isOwner?: boolean } = {}) {
       <div>
         <Group align="flex-end" gap={6}>
           <TextInput label="Add a store" placeholder="Costco" value={newName} onChangeText={setNewName} />
-          <Button onPress={add} disabled={newName.trim() === ''}>Add store</Button>
+          <Button onPress={add} loading={pending('add')} disabled={blocked || newName.trim() === ''}>Add store</Button>
         </Group>
       </div>
     </section>

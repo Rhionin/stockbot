@@ -1,8 +1,8 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { nth } from '@stockbot/shared/indexed';
-import type { HouseholdStore } from '@stockbot/shared/types';
-import type { StoreRemovalPreview, StoresListResponse } from '../../api/client';
+import type { HouseholdStore, StoresListResponse } from '@stockbot/shared/types';
+import type { StoreRemovalPreview } from '../../api/client';
 import { StoresSection } from './StoresSection';
 
 interface Held<T> { resolve: (value: T) => void; reject: (reason: unknown) => void; promise: Promise<T> }
@@ -18,7 +18,10 @@ const api = vi.hoisted(() => ({
   lists: [] as Held<StoresListResponse>[],
   previews: [] as { id: string; held: Held<StoreRemovalPreview> }[],
   created: [] as string[],
+  renamed: [] as string[],
   ordered: [] as string[][],
+  // While set, createStore, renameStore and orderStores wait here until the test releases them.
+  writes: null as null | Held<undefined>,
   deleted: [] as string[],
 }));
 
@@ -32,13 +35,20 @@ vi.mock('../../api/client', async (importOriginal) => {
       api.lists.push(held);
       return held.promise;
     },
-    createStore: (name: string) => {
+    createStore: async (name: string) => {
       api.created.push(name);
-      return Promise.resolve(store('new', name));
+      await api.writes?.promise;
+      return store('new', name);
     },
-    orderStores: (ids: string[]) => {
+    renameStore: async (id: string, name: string) => {
+      api.renamed.push(name);
+      await api.writes?.promise;
+      return store(id, name);
+    },
+    orderStores: async (ids: string[]) => {
       api.ordered.push(ids);
-      return Promise.resolve(list([]));
+      await api.writes?.promise;
+      return list([]);
     },
     storeRemovalPreview: (id: string) => {
       const held = hold<StoreRemovalPreview>();
@@ -57,7 +67,7 @@ function store(id: string, name: string): HouseholdStore {
 }
 
 function list(stores: HouseholdStore[]): StoresListResponse {
-  return { stores, defaultStoreId: null, lookupsEnabled: false, canConnect: false } as StoresListResponse;
+  return { stores, defaultStoreId: null, lookupsEnabled: false, canConnect: false };
 }
 
 function preview(): StoreRemovalPreview {
@@ -84,7 +94,9 @@ afterEach(() => {
   api.lists = [];
   api.previews = [];
   api.created = [];
+  api.renamed = [];
   api.ordered = [];
+  api.writes = null;
   api.deleted = [];
 });
 
@@ -118,21 +130,6 @@ describe('StoresSection answers that arrive out of order', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('keeps the order from the newer of two overlapping reorders', async () => {
-    render(<StoresSection />);
-    await answerList(0, [store('a', 'Aldi'), store('b', 'Bashas'), store('c', 'Costco')]);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Move Costco up' }));
-    await vi.waitFor(() => expect(api.lists).toHaveLength(2));
-    fireEvent.click(screen.getByRole('button', { name: 'Move Aldi down' }));
-    await vi.waitFor(() => expect(api.lists).toHaveLength(3));
-
-    await answerList(2, [store('b', 'Bashas'), store('a', 'Aldi'), store('c', 'Costco')]);
-    await answerList(1, [store('a', 'Aldi'), store('c', 'Costco'), store('b', 'Bashas')]);
-
-    expect(storeNames()).toEqual(['Bashas', 'Aldi', 'Costco']);
-  });
-
   it('confirms removing the store pressed last when an older preview answers last', async () => {
     render(<StoresSection />);
     await answerList(0, [store('a', 'Aldi'), store('b', 'Bashas')]);
@@ -149,5 +146,66 @@ describe('StoresSection answers that arrive out of order', () => {
     expect(screen.queryByText(/^Remove Aldi\?/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Remove store' }));
     await vi.waitFor(() => expect(api.deleted).toEqual(['b']));
+  });
+});
+
+describe('StoresSection while a change is saving', () => {
+  const button = (name: string) => screen.getByRole('button', { name });
+  // Both taps land before React re-renders, the way a fast double tap can on a phone.
+  const doubleTap = (target: HTMLElement) => act(() => { fireEvent.click(target); fireEvent.click(target); });
+
+  it('shows Add store as loading and sends one request for a double tap', async () => {
+    render(<StoresSection />);
+    await answerList(0, [store('a', 'Aldi')]);
+    api.writes = hold<undefined>();
+
+    fireEvent.change(screen.getByLabelText('Add a store'), { target: { value: 'Walmart' } });
+    doubleTap(button('Add store'));
+
+    expect(button('Add store')).toHaveAttribute('data-loading');
+    expect(screen.getByLabelText('Add a store')).toHaveValue('Walmart');
+    expect(button('Move Aldi down')).toBeDisabled();
+    expect(button('Rename Aldi')).toBeDisabled();
+    expect(button('Remove Aldi')).toBeDisabled();
+    expect(api.created).toEqual(['Walmart']);
+
+    const writes = api.writes;
+    await act(async () => { writes.resolve(undefined); await writes.promise; });
+    await answerList(1, [store('a', 'Aldi'), store('new', 'Walmart')]);
+    expect(api.created).toEqual(['Walmart']);
+    expect(button('Add store')).not.toHaveAttribute('data-loading');
+    expect(button('Rename Aldi')).toBeEnabled();
+  });
+
+  it('shows Save name as loading and sends one request for a double tap', async () => {
+    render(<StoresSection />);
+    await answerList(0, [store('a', 'Aldi'), store('b', 'Bashas')]);
+    api.writes = hold<undefined>();
+
+    fireEvent.click(button('Rename Aldi'));
+    fireEvent.change(screen.getByLabelText('Name for Aldi'), { target: { value: 'Aldi North' } });
+    doubleTap(button('Save name'));
+
+    expect(button('Save name')).toHaveAttribute('data-loading');
+    expect(screen.getByLabelText('Name for Aldi')).toHaveValue('Aldi North');
+    expect(button('Move Bashas up')).toBeDisabled();
+    expect(api.renamed).toEqual(['Aldi North']);
+  });
+
+  it('ignores a second reorder while the first is saving', async () => {
+    render(<StoresSection />);
+    await answerList(0, [store('a', 'Aldi'), store('b', 'Bashas'), store('c', 'Costco')]);
+    api.writes = hold<undefined>();
+
+    fireEvent.click(button('Move Costco up'));
+    expect(button('Move Costco up')).toHaveAttribute('data-loading');
+    fireEvent.click(button('Move Aldi down'));
+    expect(api.ordered).toEqual([['a', 'c', 'b']]);
+
+    const writes = api.writes;
+    await act(async () => { writes.resolve(undefined); await writes.promise; });
+    await answerList(1, [store('a', 'Aldi'), store('c', 'Costco'), store('b', 'Bashas')]);
+    expect(storeNames()).toEqual(['Aldi', 'Costco', 'Bashas']);
+    expect(api.ordered).toHaveLength(1);
   });
 });
