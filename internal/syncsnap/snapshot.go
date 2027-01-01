@@ -183,11 +183,11 @@ func loadProducts(ctx context.Context, scope tenant.Scope, db *sql.DB) ([]Produc
 		return nil, err
 	}
 	rows, err := db.QueryContext(ctx, `
-		SELECT p.id, `+product.DisplayNameSQL("p")+`, COALESCE(p.category, ''), COALESCE(p.unit_of_measure, ''),
+		SELECT p.id, `+product.DisplayNameSQL("p")+`, `+product.CategorySQL("p")+`, COALESCE(p.unit_of_measure, ''),
 		       p.net_base_value, COALESCE(p.net_dimension, ''), p.pack_count
 		FROM products p
 		ORDER BY `+product.DisplayNameSQL("p")+`, p.id`,
-		scope.HouseholdID(), scope.HouseholdID())
+		scope.HouseholdID(), scope.HouseholdID(), scope.HouseholdID())
 	if err != nil {
 		return nil, err
 	}

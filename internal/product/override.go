@@ -185,6 +185,13 @@ func (r *Catalog) ProductFor(ctx context.Context, scope tenant.Scope, id string)
 		got.Name = name
 		got.NameOverridden = true
 	}
+	category, ownCategory, err := r.overrideCategory(ctx, scope, got.ID)
+	if err != nil {
+		return nil, err
+	}
+	if ownCategory {
+		got.Category = category
+	}
 	if got.NoBarcode, err = r.HasNoBarcode(ctx, scope, got.ID); err != nil {
 		return nil, err
 	}
@@ -199,7 +206,7 @@ func (r *Catalog) LookupBarcode(ctx context.Context, scope tenant.Scope, barcode
 		return nil, err
 	}
 	row := r.db.QueryRowContext(ctx, `
-		SELECT p.id, `+DisplayNameSQL("p")+`, COALESCE(p.category, ''), COALESCE(p.unit_of_measure, ''),
+		SELECT p.id, `+DisplayNameSQL("p")+`, `+CategorySQL("p")+`, COALESCE(p.unit_of_measure, ''),
 		       COALESCE(p.image_url, ''), COALESCE(p.external_source, ''), COALESCE(p.source, '')
 		FROM barcodes b
 		JOIN products p ON p.id = b.product_id
@@ -210,7 +217,7 @@ func (r *Catalog) LookupBarcode(ctx context.Context, scope tenant.Scope, barcode
 		      )
 		ORDER BY CASE b.source WHEN 'user_override' THEN 0 ELSE 1 END ASC
 		LIMIT 1`,
-		scope.HouseholdID(), barcode, scope.HouseholdID(),
+		scope.HouseholdID(), scope.HouseholdID(), barcode, scope.HouseholdID(),
 	)
 	var summary ProductSummary
 	var externalSource, source string
