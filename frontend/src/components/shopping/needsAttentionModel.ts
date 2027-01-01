@@ -1,13 +1,5 @@
 import type { StoreNameContext } from '@stockbot/shared/krogerAppCopy';
-import {
-  NOT_PLANNED_SENTENCE,
-  UNKNOWN_REASON_SENTENCE,
-  noBarcodeSentence,
-  noStoreMatchSentence,
-  sendFailedSentence,
-  sendUnsureSentence,
-  type ConnectionKind,
-} from '@stockbot/shared/listCopy';
+import { attentionGroupHeading, type ConnectionKind } from '@stockbot/shared/listCopy';
 import type { NeedsAttention, ShoppingListStatusResponse } from '@stockbot/shared/types';
 
 export interface AttentionRow {
@@ -20,10 +12,11 @@ export interface AttentionRow {
 
 export interface AttentionBlock {
   id: string;
-  /** `connection`: one heading and one action for every row. `answer`: one row with its own answer buttons. `grouped`: one sentence for several rows. */
+  /** `connection`: one heading and one action for every row. `answer`: rows that each carry their own answer buttons. `grouped`: one reason for several rows. */
   kind: 'connection' | 'answer' | 'grouped';
   connection: ConnectionKind | null;
-  sentence: string;
+  /** Short reason heading shown with the row count ("No barcode"); empty for a connection block. */
+  heading: string;
   rows: AttentionRow[];
   stuck: number;
 }
@@ -39,23 +32,6 @@ const connectionKind = (reason: string): ConnectionKind | null => {
   if (reason === 'reconnect_required') return 'reconnect';
   return null;
 };
-
-function sentenceFor(attention: NeedsAttention, ctx: StoreNameContext): string {
-  switch (attention.reason) {
-    case 'send_unsure':
-      return sendUnsureSentence(ctx);
-    case 'send_failed':
-      return sendFailedSentence(ctx, attention.detail);
-    case 'no_barcode':
-      return noBarcodeSentence(ctx);
-    case 'no_store_match':
-      return noStoreMatchSentence(ctx);
-    case 'not_planned':
-      return NOT_PLANNED_SENTENCE;
-    default:
-      return UNKNOWN_REASON_SENTENCE;
-  }
-}
 
 /** Connection first, then sends, then everything the planner left off. */
 function band(block: AttentionBlock): number {
@@ -103,14 +79,15 @@ export function buildAttentionModel(status: ShoppingListStatusResponse | null, c
   for (const row of ordered) {
     const { attention } = row;
     const connection = connectionKind(attention.reason);
-    const sentence = connection === null ? sentenceFor(attention, ctx) : '';
+    const heading = connection === null ? attentionGroupHeading(attention.reason, attention.detail, ctx) : '';
     const answer = attention.fix.code === 'resolve_unknown' && attention.fix.target.entryId !== null;
-    const id = connection !== null ? `connection:${connection}` : answer ? `answer:${row.key}` : `grouped:${sentence}`;
+    // One block per reason: rows that share a heading share a block, answers included.
+    const id = connection !== null ? `connection:${connection}` : answer ? `answer:${heading}` : `grouped:${heading}`;
     const block = blocks.get(id) ?? {
       id,
       kind: connection !== null ? 'connection' : answer ? 'answer' : 'grouped',
       connection,
-      sentence,
+      heading,
       rows: [],
       stuck: 0,
     } satisfies AttentionBlock;
