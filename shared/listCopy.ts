@@ -1,5 +1,5 @@
 import { krogerAppCopy, type StoreNameContext } from './krogerAppCopy';
-import { provisionCartTarget, provisionReasonText, provisionStoreLabelSentence } from './provisionExportUX';
+import { provisionCartTarget, provisionStoreLabelSentence } from './provisionExportUX';
 
 /** Copy for the shopping list's Needs attention section (#689). Reuse existing shared strings; add new ones here. */
 
@@ -59,32 +59,6 @@ export function askAdminReconnect(ctx: StoreNameContext): string {
   return `Ask a household admin to reconnect your ${storeWord(ctx)} account.`;
 }
 
-// approved (#570 section 4b)
-export function sendUnsureSentence(ctx: StoreNameContext): string {
-  return `Might not have reached ${provisionCartTarget(ctx.store)}. Check your cart.`;
-}
-
-// approved (existing sentence in ProvisionResultPanel, provisionItemReasonLine)
-function reconnectToSendSentence(ctx: StoreNameContext): string {
-  return `Reconnect ${ctx.store} to send this`;
-}
-
-/** Sentence for a failed send, keyed by the wire detail code; an unknown or missing code gets the generic one. */
-export function sendFailedSentence(ctx: StoreNameContext, detail: string | undefined): string {
-  if (detail === 'reconnect_required' || detail === 'store_sign_in') return reconnectToSendSentence(ctx);
-  // "not accepted" row of the stored-to-wire table
-  const code = detail === 'invalid_line' ? 'batch_rejected' : detail;
-  return provisionReasonText(ctx.store, code);
-}
-
-export function noBarcodeSentence(ctx: StoreNameContext): string {
-  return provisionReasonText(ctx.store, 'no_upc');
-}
-
-export function noStoreMatchSentence(ctx: StoreNameContext): string {
-  return provisionReasonText(ctx.store, 'no_match');
-}
-
 /**
  * Short heading for one reason group inside Needs attention; the section shows it with the
  * row count ("No barcode (2)") in place of repeating a per-item sentence (CJ, 2027-01-01:
@@ -118,14 +92,8 @@ export function attentionGroupTitle(heading: string, n: number): string {
   return `${heading} (${n})`;
 }
 
-// approved (CJ, 2026-12-12)
-export const NOT_PLANNED_SENTENCE = "This group can't pick a product to buy.";
-
 // approved (CJ, 2026-12-12) (N1)
 export const UNNAMED_PRODUCT_NAME = 'A product with no name';
-
-// approved (CJ, 2026-12-12)
-export const UNKNOWN_REASON_SENTENCE = 'This item needs a look before it can be sent.';
 
 // approved (CJ, 2026-12-12)
 export function storeDisabledNotice(ctx: StoreNameContext): string {

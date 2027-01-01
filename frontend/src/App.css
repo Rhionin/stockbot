@@ -620,7 +620,6 @@ a.group-row {
   grid-template-columns: 1fr;
 }
 
-
 .needs-attention-block:has([data-ui~='needs-attention-fix']:empty) > [data-ui~='needs-attention-fix'] {
   display: none;
 }
