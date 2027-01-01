@@ -137,8 +137,26 @@ run "fly_with_challenge" {
     condition     = length(output.acme_challenge_records) == 1 && output.acme_challenge_records[0].proxied == false
     error_message = "the challenge record must be unproxied so Fly can validate it"
   }
+
+  assert {
+    condition     = output.acme_challenge_records == [{ name = "_acme-challenge.stockbot.rhionin.com", type = "CNAME", content = "chal.flydns.net", ttl = 1, proxied = false }]
+    error_message = "the challenge record differs from the one rollback expects to keep"
+  }
+
+  assert {
+    condition     = output.fly_ownership_records == [{ name = "_fly-ownership.stockbot.rhionin.com", type = "TXT", content = "app-abc123", ttl = 1, proxied = false }]
+    error_message = "the ownership record differs from the one rollback expects to keep"
+  }
+
+  assert {
+    condition     = output.stockbot_record == { name = "stockbot.rhionin.com", type = "CNAME", ttl = 1, proxied = true }
+    error_message = "the stockbot record differs from the one rollback expects to keep"
+  }
 }
 
+# A plan run's outputs can't be read by a later run, so both this run and the
+# one above compare against the same expected records: equal to both means
+# rollback leaves them unchanged.
 run "rollback_to_tunnel_leaves_other_records_unchanged" {
   command = plan
 
@@ -146,23 +164,20 @@ run "rollback_to_tunnel_leaves_other_records_unchanged" {
     target                = "tunnel"
     acme_challenge_target = "chal.flydns.net"
     fly_ownership_value   = "app-abc123"
-    fly_challenge         = run.fly_with_challenge.acme_challenge_records
-    fly_ownership         = run.fly_with_challenge.fly_ownership_records
-    fly_stockbot          = run.fly_with_challenge.stockbot_record
   }
 
   assert {
-    condition     = output.acme_challenge_records == var.fly_challenge
+    condition     = output.acme_challenge_records == [{ name = "_acme-challenge.stockbot.rhionin.com", type = "CNAME", content = "chal.flydns.net", ttl = 1, proxied = false }]
     error_message = "rollback must not change the challenge record"
   }
 
   assert {
-    condition     = output.fly_ownership_records == var.fly_ownership
+    condition     = output.fly_ownership_records == [{ name = "_fly-ownership.stockbot.rhionin.com", type = "TXT", content = "app-abc123", ttl = 1, proxied = false }]
     error_message = "rollback must not change the ownership record"
   }
 
   assert {
-    condition     = output.stockbot_record == var.fly_stockbot
+    condition     = output.stockbot_record == { name = "stockbot.rhionin.com", type = "CNAME", ttl = 1, proxied = true }
     error_message = "rollback may only change the stockbot record's content"
   }
 }
