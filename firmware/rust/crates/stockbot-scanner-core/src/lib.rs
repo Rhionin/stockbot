@@ -3,6 +3,7 @@
 
 pub mod amp_gate;
 mod barcode;
+pub mod battery;
 pub mod bmi270;
 pub mod brownout_log;
 mod button_hold_tracker;
@@ -28,6 +29,7 @@ pub mod reader_supply;
 mod retry_policy;
 mod ring_buffer;
 pub mod ring_file;
+pub mod scan_load;
 mod scanner_controller;
 mod scanner_ports;
 mod scanner_state;

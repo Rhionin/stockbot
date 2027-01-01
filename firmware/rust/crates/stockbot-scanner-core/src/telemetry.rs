@@ -142,6 +142,8 @@ pub struct BootRecord {
     pub counters: Counters,
     /// Lowest free heap seen, in bytes; 0 when unknown.
     pub min_free_heap: u32,
+    /// Lowest cell voltage seen, in millivolts; 0 when unknown.
+    pub min_battery_mv: u16,
 }
 
 impl BootRecord {
@@ -151,7 +153,8 @@ impl BootRecord {
             "{{\"bootId\":\"{}\",\"firmware\":\"{}\",\"build\":\"{}\",\"target\":\"{}\",\
              \"reset\":\"{}\",\"storage\":\"{}\",\"uptimeS\":{},\"scansAccepted\":{},\
              \"scansRefused\":{},\"cues\":{},\"ampCycles\":{},\"scannerI2cErrors\":{},\
-             \"powerI2cErrors\":{},\"imuErrors\":{},\"wifiReconnects\":{},\"minFreeHeap\":{}}}",
+             \"powerI2cErrors\":{},\"imuErrors\":{},\"wifiReconnects\":{},\"minFreeHeap\":{},\
+             \"minBatteryMv\":{}}}",
             identity(&self.boot_id),
             self.build.firmware,
             self.build.build,
@@ -168,6 +171,7 @@ impl BootRecord {
             c.imu_errors,
             c.wifi_reconnects,
             self.min_free_heap,
+            self.min_battery_mv,
         )
     }
 
@@ -183,16 +187,19 @@ impl BootRecord {
             self.min_free_heap.to_string(),
         ];
         fields.extend(self.counters.to_array().map(|n| n.to_string()));
+        fields.push(self.min_battery_mv.to_string());
         fields.join("|")
     }
 
     fn decode(line: &str) -> Option<Self> {
         let fields: Vec<&str> = line.split('|').collect();
-        if fields.len() != 8 + COUNTER_COUNT || fields[0].is_empty() {
+        // Records written before the battery voltage was added end at the counters.
+        let before_battery = 8 + COUNTER_COUNT;
+        if !(before_battery..=before_battery + 1).contains(&fields.len()) || fields[0].is_empty() {
             return None;
         }
         let mut counters = [0u32; COUNTER_COUNT];
-        for (slot, text) in counters.iter_mut().zip(&fields[8..]) {
+        for (slot, text) in counters.iter_mut().zip(&fields[8..before_battery]) {
             *slot = text.parse().ok()?;
         }
         Some(Self {
@@ -203,6 +210,10 @@ impl BootRecord {
             uptime_s: fields[6].parse().ok()?,
             min_free_heap: fields[7].parse().ok()?,
             counters: Counters::from_array(counters),
+            min_battery_mv: match fields.get(before_battery) {
+                Some(text) => text.parse().ok()?,
+                None => 0,
+            },
         })
     }
 }
@@ -312,6 +323,8 @@ pub enum BenchCommand {
     Cue(crate::AudioCue),
     Telemetry,
     Screen,
+    /// Arm an unattended scan load for the next power-on, or cancel it with `None`.
+    Load(Option<crate::scan_load::LoadPlan>),
     /// Point the device at another server and drop its pairing.
     Server(String),
 }
@@ -349,6 +362,12 @@ pub fn parse_bench_command(line: &str) -> Option<BenchCommand> {
                 .into_iter()
                 .find(|cue| format!("{cue:?}").eq_ignore_ascii_case(name))?,
         ),
+        ("load", Some("off")) => BenchCommand::Load(None),
+        ("load", Some(scans)) => BenchCommand::Load(Some(crate::scan_load::LoadPlan::new(
+            scans.parse().ok()?,
+            words.next()?.parse().ok()?,
+            words.next()?,
+        )?)),
         ("tlm", None) => BenchCommand::Telemetry,
         ("screen", None) => BenchCommand::Screen,
         ("server", Some(url)) if url.starts_with("http://") || url.starts_with("https://") => {
@@ -400,7 +419,17 @@ mod tests {
                 ..Counters::default()
             },
             min_free_heap: 40_000,
+            min_battery_mv: 3_700,
         }
+    }
+
+    #[test]
+    fn a_record_saved_before_battery_voltage_still_loads() {
+        let mut expected = record("b1-0-aabb");
+        let encoded = expected.encode();
+        let old = encoded.rsplit_once('|').unwrap().0;
+        expected.min_battery_mv = 0;
+        assert_eq!(BootRecord::decode(old), Some(expected));
     }
 
     #[test]
