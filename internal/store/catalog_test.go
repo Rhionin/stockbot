@@ -1138,3 +1138,44 @@ func TestCatalogRemovalPreviewUsualAndExcluded(t *testing.T) {
 		t.Fatalf("next after usual removed: %+v", preview.OpenLinesNext)
 	}
 }
+
+// Two patches to different fields of one store, where the second commits
+// after the first was called but before it writes, must both survive.
+func TestCatalogPatchKeepsAConcurrentChangeToAnotherField(t *testing.T) {
+	kroger := "kroger"
+	renamed := "Renamed Mart"
+	rename := PatchInput{Name: &renamed}
+	link := PatchInput{SetLinked: true, LinkedProvider: &kroger}
+	for _, tc := range []struct {
+		name          string
+		first, racing PatchInput
+	}{
+		{"rename racing a link", rename, link},
+		{"link racing a rename", link, rename},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			catalog, scope, _ := newTestCatalog(t)
+			ctx := context.Background()
+			st, err := catalog.Create(ctx, scope, CreateInput{Name: "Plain Mart"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			catalog.beforePatchTx = func() {
+				catalog.beforePatchTx = nil
+				if _, err := catalog.Patch(ctx, scope, st.ID, tc.racing); err != nil {
+					t.Fatalf("racing patch: %v", err)
+				}
+			}
+			if _, err := catalog.Patch(ctx, scope, st.ID, tc.first); err != nil {
+				t.Fatal(err)
+			}
+			got, err := catalog.getStore(ctx, scope, st.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Name != renamed || got.LinkedProvider == nil || *got.LinkedProvider != kroger {
+				t.Fatalf("store = name %q linked %v, want both changes", got.Name, got.LinkedProvider)
+			}
+		})
+	}
+}
