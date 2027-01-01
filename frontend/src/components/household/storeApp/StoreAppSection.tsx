@@ -28,6 +28,7 @@ import {
   listProviders,
   postKrogerAppTest,
 } from '../../../api/client';
+import { useLatestRequest } from '../../../utils/useLatestRequest';
 import { KrogerAppSetupModal } from './KrogerAppSetupModal';
 import { RemoveStoreAppDialog } from './RemoveStoreAppDialog';
 import { connectKrogerAccount } from './krogerConnect';
@@ -90,8 +91,10 @@ export function StoreAppSection({
   const ctx = storeNameContext(linkedStoreName);
   const canManage = !forcedMember && (app?.canManage ?? isAdmin);
 
+  const beginReload = useLatestRequest();
   const reload = useCallback(async () => {
     if (householdId === '') return;
+    const isLatest = beginReload();
     if (clientStoreDisabledRef.current) {
       setLoading(false);
       return;
@@ -103,7 +106,7 @@ export function StoreAppSection({
         getKrogerApp(householdId),
         listProviders().catch(() => [] as Awaited<ReturnType<typeof listProviders>>),
       ]);
-      if (clientStoreDisabledRef.current) {
+      if (!isLatest() || clientStoreDisabledRef.current) {
         return;
       }
       if (isDisabled(response) || krogerDisabledOnProviderList(providers)) {
@@ -116,11 +119,11 @@ export function StoreAppSection({
       setDisabled(false);
       setApp(response);
     } catch {
-      setLoadError(rowLoadFailureMessage(null));
+      if (isLatest()) setLoadError(rowLoadFailureMessage(null));
     } finally {
-      setLoading(false);
+      if (isLatest()) setLoading(false);
     }
-  }, [householdId]);
+  }, [householdId, beginReload]);
 
   useEffect(() => {
     void Promise.resolve().then(reload);
