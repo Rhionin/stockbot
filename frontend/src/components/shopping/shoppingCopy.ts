@@ -29,7 +29,8 @@ export const SHOPPING_TIP_KEY = 'stockbot:shopping-send-tip-dismissed';
 export const SHOPPING_TIP = "Send to Kroger adds the whole list at once. You don't need to tick anything.";
 
 /** Needs attention: marks an item flagged for a missing barcode the same way as the item's switch. */
-export const NO_BARCODE_BUTTON = 'Mark no barcode';
+// Proposed wording (CJ is still choosing; swap here): the "No barcode (n)" heading names the problem, the button answers it.
+export const NO_BARCODE_BUTTON = 'Not needed';
 export const noBarcodeButtonAria = (name: string) => `${name} doesn't have a barcode`;
 export const NO_BARCODE_FAILED = 'Unable to mark this item. Try again.';
 export const NO_BARCODE_MARKED = "Marked as not having a barcode. Send skips it.";
