@@ -12,7 +12,6 @@
     "internal/restock/targets.go Load": 143,
     "internal/scanlistener/keymap.go decodeKey": 288,
     "internal/server/handler_scan_batch_commit.go ScanBatchCommitHandler.commitEach": 101,
-    "internal/server/handler_shopping_list_export.go ShoppingListExportHandler.Handle": 109,
     "internal/shopping/auto_items.go upsertAutoLine": 116,
     "internal/shopping/coalescer.go ListCoalescer.runHousehold": 125,
     "internal/shopping/scoped_save.go Store.SavePlannedLinesWithChanges": 136,

@@ -60,6 +60,38 @@ func TestCanSendToCart(t *testing.T) {
 	}
 }
 
+// A household whose stores link a provider still may not send to it until the
+// provider's household credentials are configured.
+func TestCanSendToCartRefusesUnconfiguredProvider(t *testing.T) {
+	kroger := "kroger"
+	c := &LineStoreContext{
+		stores: []storeRow{
+			{id: "store-online", linked: &kroger},
+			{id: "store-costco"},
+		},
+	}
+	gateWith := func(configured bool) ProviderGate {
+		return ProviderGate{
+			Registered:     func(id string) bool { return id == "kroger" },
+			Configured:     func(string) bool { return configured },
+			SoleConfigured: func() (string, bool) { return "kroger", true },
+		}
+	}
+	for _, line := range []struct{ name, storeID string }{
+		{"linked store line", "store-online"},
+		{"store-less line", ""},
+	} {
+		t.Run(line.name, func(t *testing.T) {
+			if !CanSendToCart(c, line.storeID, "kroger", gateWith(true)) {
+				t.Fatal("configured provider should send")
+			}
+			if CanSendToCart(c, line.storeID, "kroger", gateWith(false)) {
+				t.Fatal("unconfigured provider must not send")
+			}
+		})
+	}
+}
+
 func TestLineStoreResolutionOrder(t *testing.T) {
 	kroger := "kroger"
 	linked := "store-online"
