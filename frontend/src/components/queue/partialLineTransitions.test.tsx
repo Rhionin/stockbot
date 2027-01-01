@@ -197,7 +197,7 @@ describe('partial line transitions', () => {
         releaseHold = () => resolve(json({ id: kept.id, status: 'committed' }));
       }))
       .on('POST', SCANNER_MODE_PATH, () => ({ mode }))
-      .on('GET', /status=pending/, () => {
+      .on('GET', '/api/scans', () => {
         pendingFetches += 1;
         return pending;
       })

@@ -6,6 +6,7 @@ import { BUSY_SENTENCE, NO_SPACE_SENTENCE, OFFLINE_SENTENCE, UPDATING_SENTENCE, 
 import { ScanQueuePage } from './components/queue/ScanQueuePage';
 import { ServerNoticeBanner } from './components/shell/ServerNoticeBanner';
 import type { ScanEntry } from '@stockbot/shared/types';
+import { stubQueueFetch } from './test/openQueue';
 
 class FakeEventSource {
   readonly url: string;
@@ -53,7 +54,7 @@ describe('offline surfaces', () => {
   it('shows one banner on the scan queue', async () => {
     vi.stubGlobal('EventSource', FakeEventSource);
     window.history.pushState({}, '', '/');
-    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
+    stubQueueFetch(vi.fn((input: RequestInfo | URL) => {
       const url = String(input);
       if (url.includes('/api/auth/session')) return Promise.resolve(json(accountSession));
       return Promise.reject(new TypeError('Failed to fetch'));
@@ -121,7 +122,7 @@ describe('offline surfaces', () => {
   it('shows the shell banner on inventory and skips the empty sentence', async () => {
     vi.stubGlobal('EventSource', FakeEventSource);
     window.history.pushState({}, '', '/inventory');
-    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
+    stubQueueFetch(vi.fn((input: RequestInfo | URL) => {
       const url = String(input);
       if (url.includes('/api/auth/session')) return Promise.resolve(json(accountSession));
       return Promise.reject(new TypeError('Failed to fetch'));
@@ -138,7 +139,7 @@ describe('offline surfaces', () => {
     expect(screen.queryByText('Unable to load inventory.')).not.toBeInTheDocument();
     expect(screen.getAllByText(OFFLINE_SENTENCE)).toHaveLength(1);
 
-    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
+    stubQueueFetch(vi.fn((input: RequestInfo | URL) => {
       const url = String(input);
       if (url.includes('/api/auth/session')) return Promise.resolve(json(accountSession));
       return Promise.resolve(json([]));
@@ -150,7 +151,7 @@ describe('offline surfaces', () => {
 
   it('hides the queue load error while offline', async () => {
     vi.stubGlobal('EventSource', FakeEventSource);
-    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
+    stubQueueFetch(vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
 
     renderQueue();
 
@@ -166,7 +167,7 @@ describe('offline surfaces', () => {
     // Once the test goes offline, requests fail like a real lost connection.
     // A late success (the paired-scanner refresh, say) would clear the banner.
     let networkDown = false;
-    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
+    stubQueueFetch(vi.fn((input: RequestInfo | URL) => {
       if (networkDown) return Promise.reject(new TypeError('Failed to fetch'));
       const url = String(input);
       if (url.endsWith('/api/scanner/config')) {
@@ -197,7 +198,7 @@ describe('offline surfaces', () => {
     vi.stubGlobal('EventSource', FakeEventSource);
     const partial = 'Only 1 of 3 Milk was on hand, so 1 was taken out.';
     const pending = [scan('scan-milk', '111'), scan('scan-oats', '222')];
-    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+    stubQueueFetch(vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       const method = init?.method ?? 'GET';
       if (url.includes('batch-commit') && method === 'POST') {

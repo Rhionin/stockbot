@@ -1025,7 +1025,7 @@ describe('devices, pairing, and live hints', () => {
       if (matchKrogerApp(url)) return Promise.resolve(krogerAppNotSetUp(true));
       if (url === '/api/stores') return Promise.resolve(json({ stores: [], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
       if (url === '/api/auth/session') return Promise.resolve(json(auth));
-      if (url.includes('/api/scans') && url.includes('pending')) {
+      if (new URL(url, 'http://localhost').pathname === '/api/scans') {
         pendingLoads += 1;
         return Promise.resolve(json([]));
       }

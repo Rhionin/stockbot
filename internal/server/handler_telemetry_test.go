@@ -293,6 +293,69 @@ func TestTelemetry_ClientReportRejectsBadInput(t *testing.T) {
 	}
 }
 
+func postClientReports(t *testing.T, handler http.Handler, body string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodPost, "/api/telemetry/client", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	return rec
+}
+
+func TestTelemetry_ClientReportBatchStoresEveryReport(t *testing.T) {
+	handler, _ := setupTestWithDB(t)
+
+	body := `[
+		{"kind":"page_load","page":"/","durationMs":900},
+		{"kind":"route","page":"/"},
+		{"kind":"api","route":"/api/inventory","status":200,"durationMs":40},
+		{"kind":"api","route":"/api/scans","status":500,"durationMs":60},
+		{"kind":"js_error","page":"/?barcode=123456789012","message":"boom"}
+	]`
+	if rec := postClientReports(t, handler, body); rec.Code != http.StatusNoContent {
+		t.Fatalf("POST batch status = %d, body %s", rec.Code, rec.Body.String())
+	}
+
+	snap := getTelemetry(t, handler)
+	if snap.Client.Reports != 5 || snap.Client.PageLoads != 1 || snap.Client.RouteChanges != 1 ||
+		snap.Client.APICalls != 2 || snap.Client.APIErrors != 1 || snap.Client.Errors != 1 {
+		t.Fatalf("client = %+v", snap.Client)
+	}
+	for _, rep := range snap.Client.Recent {
+		if strings.Contains(rep.Page, "123456789012") {
+			t.Fatalf("batch kept a barcode: %+v", rep)
+		}
+	}
+}
+
+func TestTelemetry_ClientReportBatchRejectsAsOne(t *testing.T) {
+	handler, _ := setupTestWithDB(t)
+
+	tooMany := "[" + strings.TrimSuffix(strings.Repeat(`{"kind":"route","page":"/"},`, maxClientBatchReports+1), ",") + "]"
+	cases := []struct {
+		name string
+		body string
+		want string
+	}{
+		{name: "one bad report", body: `[{"kind":"route","page":"/"},{"kind":"password"}]`, want: "unknown report kind"},
+		{name: "empty batch", body: `[]`, want: "invalid report"},
+		{name: "too many reports", body: tooMany, want: "report is too large"},
+		{name: "too many bytes", body: `[{"kind":"route","message":"` + strings.Repeat("a", maxClientBatchBytes) + `"}]`, want: "report is too large"},
+	}
+	for _, tt := range cases {
+		t.Run(tt.name, func(t *testing.T) {
+			rec := postClientReports(t, handler, tt.body)
+			if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), tt.want) {
+				t.Fatalf("status = %d, body %s, want 400 with %q", rec.Code, rec.Body.String(), tt.want)
+			}
+		})
+	}
+
+	if snap := getTelemetry(t, handler); snap.Client.Reports != 0 {
+		t.Fatalf("a rejected batch stored reports: %+v", snap.Client)
+	}
+}
+
 func getTelemetry(t *testing.T, handler http.Handler) telemetry.Snapshot {
 	t.Helper()
 	req := httptest.NewRequest(http.MethodGet, "/api/telemetry", nil)

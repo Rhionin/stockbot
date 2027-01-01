@@ -29,7 +29,7 @@
 {$PUBLIC_HOST} {
 	# 1 MB covers every handle in this site: telemetry, the build
 	# identity, the deploy hook, and the public catch-all, which is
-	# where POST /api/sentry-tunnel stays. The app accepts 4 KiB on
+	# where POST /api/sentry-tunnel stays. The app accepts 32 KiB on
 	# POST /api/telemetry/client and 256 KiB on the Sentry tunnel, so
 	# both fit under this cap and neither handle needs its own.
 	request_body {

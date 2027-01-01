@@ -213,8 +213,8 @@ function positiveBytes(value: number | undefined): number {
   return Math.round(value);
 }
 
-export function deliver(event: ClientEvent, fetchImpl: typeof fetch = fetch): void {
-  const body: ClientEvent = {
+function sanitizeEvent(event: ClientEvent): ClientEvent {
+  return {
     kind: event.kind,
     page: event.page ? sanitizePage(event.page) : undefined,
     route: event.route ? sanitizePage(event.route) : undefined,
@@ -233,11 +233,16 @@ export function deliver(event: ClientEvent, fetchImpl: typeof fetch = fetch): vo
     cssEncodedBytes: event.cssEncodedBytes,
     firstPaint: event.firstPaint,
   };
+}
+
+/** Posts reports in one request. The server takes a JSON array of them. */
+export function deliver(events: readonly ClientEvent[], fetchImpl: typeof fetch = fetch): void {
+  if (events.length === 0) return;
   try {
     const pending = fetchImpl('/api/telemetry/client', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
+      body: JSON.stringify(events.map(sanitizeEvent)),
       keepalive: true,
     });
     void Promise.resolve(pending).catch(() => {
@@ -247,6 +252,44 @@ export function deliver(event: ClientEvent, fetchImpl: typeof fetch = fetch): vo
     // Telemetry must not affect the page.
   }
 }
+
+// The server accepts at most this many reports in one request.
+export const maxReportsPerRequest = 32;
+// Reports wait this long for company, so a page load that makes a dozen API
+// calls sends one report request instead of a dozen.
+export const reportBatchDelayMs = 2000;
+
+export interface ReportQueue {
+  add(event: ClientEvent): void;
+  flush(): void;
+}
+
+export function createReportQueue(send: (events: ClientEvent[]) => void): ReportQueue {
+  let waiting: ClientEvent[] = [];
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const flush = () => {
+    if (timer !== undefined) clearTimeout(timer);
+    timer = undefined;
+    while (waiting.length > 0) {
+      const batch = waiting.slice(0, maxReportsPerRequest);
+      waiting = waiting.slice(maxReportsPerRequest);
+      send(batch);
+    }
+  };
+  return {
+    add(event) {
+      waiting.push(event);
+      if (waiting.length >= maxReportsPerRequest) {
+        flush();
+      } else {
+        timer ??= setTimeout(flush, reportBatchDelayMs);
+      }
+    },
+    flush,
+  };
+}
+
+const reportQueue = createReportQueue((events) => { deliver(events); });
 
 function reportingEnabled(): boolean {
   // Vitest sets MODE to "test". Reports must not hit the fetch mocks the page tests install.
@@ -275,7 +318,7 @@ function sessionID(): string {
 
 export function report(event: ClientEvent): void {
   if (!reportingEnabled()) return;
-  deliver({
+  reportQueue.add({
     ...event,
     page: event.page ?? currentPage(),
     session: event.session ?? sessionID(),
@@ -326,6 +369,12 @@ export function installBrowserTelemetry(): void {
 
   window.addEventListener('error', (event) => {
     report({ kind: 'js_error', message: event.message });
+  });
+  // A page that is closing or going to the background sends what is waiting
+  // now; keepalive lets that request outlive the page.
+  window.addEventListener('pagehide', () => { reportQueue.flush(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') reportQueue.flush();
   });
   window.addEventListener('unhandledrejection', (event) => {
     const reason: unknown = event.reason;

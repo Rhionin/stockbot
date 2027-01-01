@@ -416,14 +416,16 @@ not an owner, which is a different meaning.
 
 ## Telemetry
 
-`POST /api/telemetry/client` rejects a browser report before it stores
-one. The sentences stay word for word.
+`POST /api/telemetry/client` takes one report object (4 KiB at most) or
+an array of up to 32 reports (32 KiB at most), which is what the page
+sends. It rejects the reports before it stores any: one bad report in an
+array rejects the whole array. The sentences stay word for word.
 
-| Status | Code | Sentence | File:line |
+| Status | Code | Sentence | Where |
 | --- | --- | --- | --- |
-| 400 | `validation` | `invalid report` | `handler_telemetry.go:33`, `:41` |
-| 400 | `payload_too_large` | `report is too large` | `:38` |
-| 400 | `validation` | `unknown report kind`, `duration must not be negative`, `status is invalid`, `skipped count is invalid`, or `resource counts are invalid` | `:45` |
+| 400 | `validation` | `invalid report` | `handler_telemetry.go`: body is not a report, or an empty array |
+| 400 | `payload_too_large` | `report is too large` | `handler_telemetry.go`: over the size or count limit |
+| 400 | `validation` | `unknown report kind`, `duration must not be negative`, `status is invalid`, `skipped count is invalid`, or `resource counts are invalid` | `internal/telemetry/registry.go` |
 
 These responses do not include `field`. The status stays 400.
 
