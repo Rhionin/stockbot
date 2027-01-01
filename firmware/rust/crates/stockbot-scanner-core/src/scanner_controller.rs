@@ -147,6 +147,8 @@ pub struct ScannerController<'a, RS: RingStorage> {
     build_info: BuildInfo,
     storage_state: StorageState,
     min_free_heap: u32,
+    battery_mv: u16,
+    min_battery_mv: u16,
     /// Receives each telemetry line as JSON; the firmware prints it as `TLM {json}`.
     trace: Option<&'a mut dyn FnMut(&str)>,
     traced_screen: String,
@@ -233,6 +235,8 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
             build_info: BuildInfo::default(),
             storage_state: StorageState::Unknown,
             min_free_heap: 0,
+            battery_mv: 0,
+            min_battery_mv: 0,
             trace: None,
             traced_screen: String::new(),
             traced_waiting: None,
@@ -304,6 +308,14 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
         }
     }
 
+    pub fn on_battery_mv(&mut self, mv: u16) {
+        self.battery_mv = mv;
+        if self.min_battery_mv == 0 || mv < self.min_battery_mv {
+            self.min_battery_mv = mv;
+            self.boot_log.update(|r| r.min_battery_mv = mv);
+        }
+    }
+
     /// Saves counters now; call before a deliberate restart.
     pub fn checkpoint_telemetry(&mut self, now_ms: u64) {
         let uptime_s = self.uptime_s(now_ms);
@@ -329,6 +341,12 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
                 e.uptime_s
             )
         }));
+        if self.battery_mv != 0 {
+            lines.push(format!(
+                "{{\"t\":\"battery\",\"mv\":{},\"uptimeS\":{uptime_s}}}",
+                self.battery_mv
+            ));
+        }
         for line in lines {
             self.emit(&line);
         }
@@ -879,6 +897,7 @@ impl<'a, RS: RingStorage> ScannerController<'a, RS> {
             uptime_s: 0,
             counters: Counters::default(),
             min_free_heap: self.min_free_heap,
+            min_battery_mv: self.min_battery_mv,
         });
         self.boot_log.persist(self.nvs, now_ms, 0, true);
         if let Some(record) = self.boot_log.current() {
