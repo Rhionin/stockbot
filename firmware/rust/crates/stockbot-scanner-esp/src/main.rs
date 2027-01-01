@@ -7,6 +7,8 @@
 #[cfg(feature = "bench-serial")]
 mod bench;
 #[cfg(feature = "atoms3lite_u173_bench")]
+mod battery_atoms3;
+#[cfg(feature = "atoms3lite_u173_bench")]
 mod button_atoms3;
 #[cfg(any(feature = "sticks3_u173", feature = "sticks3_u173_uart"))]
 mod buttons_sticks3;
@@ -73,6 +75,25 @@ fn save_bench_load(
     if nvs.set_u32("reread_s", reread_s).is_err() || nvs.set_u8("mute", muted.into()).is_err() {
         log::warn!("bench: load settings not saved");
     }
+}
+
+#[cfg(feature = "atoms3lite_u173_bench")]
+const LOAD_KEY: &str = "load";
+
+/// A scan load armed for this cold start. It is forgotten as it starts, so a restart part-way
+/// through ends it rather than looping.
+#[cfg(feature = "atoms3lite_u173_bench")]
+fn take_armed_load(
+    nvs: &mut esp_idf_svc::nvs::EspNvs<esp_idf_svc::nvs::NvsDefault>,
+) -> Option<stockbot_scanner_core::scan_load::LoadPlan> {
+    use esp_idf_svc::hal::reset::ResetReason;
+    if ResetReason::get() != ResetReason::PowerOn {
+        return None;
+    }
+    let mut buffer = [0u8; 64];
+    let text = nvs.get_str(LOAD_KEY, &mut buffer).ok().flatten()?;
+    let plan = stockbot_scanner_core::scan_load::LoadPlan::decode(text)?;
+    nvs.remove(LOAD_KEY).is_ok().then_some(plan)
 }
 
 type PowerNvs = esp_idf_svc::nvs::EspNvs<esp_idf_svc::nvs::NvsDefault>;
@@ -357,8 +378,24 @@ fn run() -> Result<(), esp_idf_svc::sys::EspError> {
     let mut button_events = Vec::new();
     #[cfg(any(feature = "sticks3_u173", feature = "sticks3_u173_uart"))]
     let mut power = power_sticks3::Sticks3Power::new(internal_bus.clone());
-    // The AtomS3 runs from USB and has no battery gauge.
-    #[cfg(not(any(feature = "sticks3_u173", feature = "sticks3_u173_uart")))]
+    // The AtomS3's battery base only tells its cell voltage, on GPIO8.
+    #[cfg(feature = "atoms3lite_u173_bench")]
+    let battery_reading = battery_atoms3::Reading::default();
+    #[cfg(feature = "atoms3lite_u173_bench")]
+    let mut battery = battery_atoms3::AtomBattery::new(
+        peripherals.adc1,
+        peripherals.pins.gpio8,
+        battery_reading.clone(),
+    )
+    .map_err(|error| log::warn!("battery: not readable: {error}"))
+    .ok();
+    #[cfg(feature = "atoms3lite_u173_bench")]
+    let mut power = battery_atoms3::AtomPower(battery_reading.clone());
+    #[cfg(not(any(
+        feature = "sticks3_u173",
+        feature = "sticks3_u173_uart",
+        feature = "atoms3lite_u173_bench"
+    )))]
     let mut power = bench::FixedPower;
     let fault_signals = stockbot_scanner_core::diagnostics::FaultSignals::default();
     #[cfg(any(feature = "sticks3_u173", feature = "atoms3lite_u173_bench"))]
@@ -418,6 +455,15 @@ fn run() -> Result<(), esp_idf_svc::sys::EspError> {
         controller.set_upload_progress_delay_ms(350);
     }
     controller.on_free_heap(stockbot_flash_storage::min_free_heap());
+    #[cfg(feature = "atoms3lite_u173_bench")]
+    if let Some(mv) = battery.as_mut().and_then(|b| b.sample(clock.now_ms())) {
+        controller.on_battery_mv(mv);
+    }
+    #[cfg(feature = "atoms3lite_u173_bench")]
+    let mut load = take_armed_load(&mut bench_nvs).map(|plan| {
+        log::info!("bench: load of {} scans starting", plan.scans());
+        stockbot_scanner_core::scan_load::LoadRun::start(plan, clock.now_ms())
+    });
     // std seeds `RandomState` from the hardware RNG on ESP-IDF.
     let nonce = std::hash::RandomState::new().build_hasher().finish() as u32;
     // Kept in flash so a brownout restart does not end an experiment's load.
@@ -488,6 +534,27 @@ fn run() -> Result<(), esp_idf_svc::sys::EspError> {
                     println!("TLM {}", stored_trial(&bench_nvs).to_json());
                 }
                 BenchCommand::Screen => controller.trace_screen(now_ms),
+                #[cfg(not(feature = "atoms3lite_u173_bench"))]
+                BenchCommand::Load(_) => log::warn!("bench: no unattended load on this target"),
+                #[cfg(feature = "atoms3lite_u173_bench")]
+                BenchCommand::Load(Some(plan)) => {
+                    match bench_nvs.set_str(LOAD_KEY, &plan.encode()) {
+                        Ok(()) => log::info!(
+                            "bench: load of {} scans armed for the next power-on",
+                            plan.scans()
+                        ),
+                        Err(error) => log::warn!("bench: load not saved: {error}"),
+                    }
+                }
+                #[cfg(feature = "atoms3lite_u173_bench")]
+                BenchCommand::Load(None) => {
+                    load = None;
+                    if let Err(error) = bench_nvs.remove(LOAD_KEY) {
+                        log::warn!("bench: load not cleared: {error}");
+                    } else {
+                        log::info!("bench: load cancelled");
+                    }
+                }
                 BenchCommand::Server(url) => {
                     if controller.bench_set_server(&url) {
                         log::info!("bench: server changed; restarting to pair");
@@ -557,13 +624,27 @@ fn run() -> Result<(), esp_idf_svc::sys::EspError> {
             press_down = press_wanted;
             controller.on_trigger_button_changed(press_down, now_ms);
         }
+        #[cfg(feature = "atoms3lite_u173_bench")]
+        {
+            use stockbot_scanner_core::scan_load::LoadStep;
+            match load.as_mut().and_then(|run| run.tick(now_ms)) {
+                Some(LoadStep::Press) => controller.on_trigger_button_changed(true, now_ms),
+                Some(LoadStep::Scan(code)) => controller.on_barcode_line(&code, false, now_ms),
+                Some(LoadStep::Release) => controller.on_trigger_button_changed(false, now_ms),
+                None => {}
+            }
+            if let Some(mv) = battery.as_mut().and_then(|b| b.sample(now_ms)) {
+                controller.on_battery_mv(mv);
+            }
+        }
         controller.tick(now_ms);
         controller.settle_screen_timer(clock.now_ms());
         #[cfg(feature = "atoms3lite_u173_bench")]
         if now_ms >= atom_report_at {
-            println!("ATOM-DIRECT {} {nonce:08x} ms={now_ms} wifi={} reader={} state={:?} waiting={} queue=nvs",
+            println!("ATOM-DIRECT {} {nonce:08x} ms={now_ms} wifi={} reader={} state={:?} waiting={} queue=nvs batt_mv={}",
                 env!("STOCKBOT_BUILD_SHA"), radio.borrow().bench_state(), READY.get(),
-                controller.operational_state(), controller.ring_count());
+                controller.operational_state(), controller.ring_count(),
+                battery_reading.get().unwrap_or(0));
             atom_report_at = now_ms + 1000;
         }
         #[cfg(feature = "sticks3_u173")]
