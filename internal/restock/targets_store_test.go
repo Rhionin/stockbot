@@ -250,6 +250,72 @@ func TestHouseholdDefaultMayBeZero(t *testing.T) {
 	}
 }
 
+// TestMergeKeepsItemsActiveInTheSource locks #1308: the destination's earlier
+// removal of an item must not drop that item when it is active in the source.
+func TestMergeKeepsItemsActiveInTheSource(t *testing.T) {
+	targets, db := newTestTargets(t)
+	ctx := context.Background()
+	scope := primaryScope(t, db)
+	hid := scope.HouseholdID()
+	insertProduct(t, db, "oats", "Oats")
+	insertProduct(t, db, "bagels", "Bagels")
+	if _, err := db.Exec(`
+		INSERT INTO items (id, user_id, household_id, product_id) VALUES
+			('item-oats', ?, ?, 'oats'),
+			('item-bagels', ?, ?, 'bagels')`, hid, hid, hid, hid); err != nil {
+		t.Fatal(err)
+	}
+	morning, err := targets.CreateCategory(ctx, scope, "Morning")
+	if err != nil {
+		t.Fatal(err)
+	}
+	breakfast, err := targets.CreateCategory(ctx, scope, "Breakfast")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"item-oats", "item-bagels"} {
+		if err := targets.AddItemCategory(ctx, scope, id, morning.ID); err != nil {
+			t.Fatal(err)
+		}
+		if err := targets.RemoveItemCategory(ctx, scope, id, morning.ID); err != nil {
+			t.Fatal(err)
+		}
+		if err := targets.AddItemCategory(ctx, scope, id, breakfast.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Bagels left Breakfast too, so the merge must not bring them back.
+	if err := targets.RemoveItemCategory(ctx, scope, "item-bagels", breakfast.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := targets.SetCategoryTarget(ctx, scope, morning.ID, &Target{Kind: KindMonths, Value: 6}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := targets.MergeCategory(ctx, scope, breakfast.ID, morning.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	snap, err := targets.Snapshot(ctx, scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	views := map[string]ItemView{}
+	for _, item := range snap.Items {
+		views[item.Name] = item
+	}
+	oats := views["Oats"]
+	if len(oats.Categories) != 1 || oats.Categories[0].Name != "Morning" {
+		t.Fatalf("oats categories after merge: %+v", oats.Categories)
+	}
+	if oats.Level != LevelCategory || oats.Target.Value != 6 {
+		t.Fatalf("oats target after merge: level %s %+v", oats.Level, oats.Target)
+	}
+	if bagels := views["Bagels"]; len(bagels.Categories) != 0 || bagels.Level != LevelHousehold {
+		t.Fatalf("bagels were removed from both and came back: %+v level %s", bagels.Categories, bagels.Level)
+	}
+}
+
 func TestMergeMovesMembershipsAndNewCategories(t *testing.T) {
 	targets, db := newTestTargets(t)
 	ctx := context.Background()
