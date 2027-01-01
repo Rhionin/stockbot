@@ -70,9 +70,12 @@ type PatchInput struct {
 	Kind           *string
 	SetLinked      bool
 	LinkedProvider *string
-	SetLocation    bool
-	LocationID     *string
-	LocationChain  *string
+	// MoveLink, with a provider in LinkedProvider, unlinks whichever other
+	// store holds that provider in the same transaction instead of refusing.
+	MoveLink      bool
+	SetLocation   bool
+	LocationID    *string
+	LocationChain *string
 }
 
 // CheckingContext carries deployment state for DEP-7 fields.

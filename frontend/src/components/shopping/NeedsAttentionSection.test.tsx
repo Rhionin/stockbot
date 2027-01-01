@@ -1,10 +1,10 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { ToastHost } from '@stockbot/ui/primitives';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { krogerAppAskAdminConnect } from '@stockbot/shared/krogerAppCopy';
 import {
   STUCK_ROW_LABEL,
-  UNKNOWN_REASON_SENTENCE,
   UNNAMED_PRODUCT_NAME,
   askAdminReconnect,
 } from '@stockbot/shared/listCopy';
@@ -16,7 +16,9 @@ import type {
   ShoppingListStatusEntry,
   ShoppingListStatusResponse,
 } from '@stockbot/shared/types';
+import { nth } from '@stockbot/shared/indexed';
 import { NeedsAttentionSection } from './NeedsAttentionSection';
+import { NO_BARCODE_BUTTON } from './shoppingCopy';
 
 const ctx = { store: 'Kroger', storePossessive: "Kroger's" };
 
@@ -157,7 +159,7 @@ describe('Needs attention section', () => {
     expect(names).toEqual(['Milk', 'Oats', 'Rice']);
   });
 
-  it('shows the detail sentence for failed sends, missing barcodes and unmatched products', () => {
+  it('groups rows under a short heading per reason, with the count, instead of a sentence per item', () => {
     renderSection(statusOf([
       line('a', 'Oats', attention('send_failed', noneFix, { detail: 'batch_rejected' })),
       line('b', 'Milk', attention('send_failed', noneFix, { detail: 'api_error' })),
@@ -166,13 +168,15 @@ describe('Needs attention section', () => {
       line('e', 'Tea', attention('no_barcode', noneFix, { detail: 'no_upc' })),
       line('f', 'Jam', attention('no_store_match', noneFix, { detail: 'no_match' })),
     ]));
-    expect(screen.getByText("Kroger didn't accept this item")).toBeInTheDocument();
-    // api_error and an unknown code share the generic sentence, so one block lists both
-    const generic = screen.getByRole('group', { name: 'Something went wrong sending this item' });
+    expect(screen.getByRole('group', { name: "Kroger didn't accept (1)" })).toHaveTextContent('Oats');
+    // api_error and an unknown code are both a plain failed send, so one group lists both
+    const generic = screen.getByRole('group', { name: "Didn't send (2)" });
     expect(within(generic).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Milk', 'Salt']);
-    expect(screen.getByText('Not sent. Send again to finish.')).toBeInTheDocument();
-    expect(screen.getByText('No barcode saved for this item')).toBeInTheDocument();
-    expect(screen.getByText("Couldn't find this at Kroger")).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Send again to finish (1)' })).toHaveTextContent('Rice');
+    expect(screen.getByRole('group', { name: 'No barcode (1)' })).toHaveTextContent('Tea');
+    expect(screen.getByRole('group', { name: 'Not found at Kroger (1)' })).toHaveTextContent('Jam');
+    // The per-item sentences are gone; the heading says it once.
+    expect(screen.queryByText('No barcode saved for this item')).not.toBeInTheDocument();
   });
 
   it('records "It\'s in my cart" for an unsure send and refetches the list', async () => {
@@ -186,7 +190,7 @@ describe('Needs attention section', () => {
       target: { ...noTarget, entryId: 'entry-7', providerId: 'kroger' },
     }, { detail: 'request_incomplete' });
     renderSection(statusOf([line('a', 'Oats', unsure)]), onChanged);
-    expect(screen.getByText('Might not have reached your Kroger cart. Check your cart.')).toBeInTheDocument();
+    expect(screen.getByText('Check your Kroger cart (1)')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: "It's in my cart: Oats" }));
     await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
@@ -204,7 +208,9 @@ describe('Needs attention section', () => {
       target: { ...noTarget, entryId, providerId: 'kroger' },
     });
     renderSection(statusOf([line('a', 'Oats', unsure('entry-7')), line('b', 'Milk', unsure('entry-8'))]));
-    expect(screen.getAllByRole('button', { name: /^It's not:/ })).toHaveLength(2);
+    // Both unsure items sit under one heading, each with its own answers.
+    const group = screen.getByRole('group', { name: 'Check your Kroger cart (2)' });
+    expect(within(group).getAllByRole('button', { name: /^It's not:/ })).toHaveLength(2);
     fireEvent.click(screen.getByRole('button', { name: "It's not: Milk" }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
@@ -238,21 +244,19 @@ describe('Needs attention section', () => {
       "2 items can't be sent until your Kroger account is connected · 1 still not fixed after your last shopping trip.",
     )).toBeInTheDocument();
     expect(screen.getByText(
-      'No barcode saved for this item · 1 still not fixed after your last shopping trip.',
+      'No barcode (1) · 1 still not fixed after your last shopping trip.',
     )).toBeInTheDocument();
     expect(screen.getAllByText(STUCK_ROW_LABEL)).toHaveLength(2);
     const milk = screen.getByText('Milk').closest('li') as HTMLElement;
     expect(within(milk).queryByText(STUCK_ROW_LABEL)).not.toBeInTheDocument();
   });
 
-  it('drops the closing period of a sentence before the stuck suffix', () => {
+  it('adds the stuck count after a reason heading', () => {
     renderSection(statusOf([line('a', 'Oats', attention('probable_miss', noneFix, { stuck: true }))]));
-    expect(screen.getByText(
-      'This item needs a look before it can be sent · 1 still not fixed after your last shopping trip.',
-    )).toBeInTheDocument();
+    expect(screen.getByText('Needs a look (1) · 1 still not fixed after your last shopping trip.')).toBeInTheDocument();
   });
 
-  it('reads stuck label, item name, sentence, then actions in that order', () => {
+  it('reads the heading, then the item name and its stuck label, then its answers', () => {
     const unsure = attention('send_unsure', {
       code: 'resolve_unknown',
       allowed: true,
@@ -262,13 +266,13 @@ describe('Needs attention section', () => {
     renderSection(statusOf([line('a', 'Oats', unsure)]));
     const before = (first: HTMLElement, second: HTMLElement) =>
       Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
-    const label = screen.getByText(STUCK_ROW_LABEL);
+    const heading = screen.getByText('Check your Kroger cart (1) · 1 still not fixed after your last shopping trip.');
     const name = screen.getByText('Oats');
-    const sentence = screen.getByText('Might not have reached your Kroger cart. Check your cart.');
+    const label = screen.getByText(STUCK_ROW_LABEL);
     const answer = screen.getByRole('button', { name: "It's in my cart: Oats" });
-    expect(before(label, name)).toBe(true);
-    expect(before(name, sentence)).toBe(true);
-    expect(before(sentence, answer)).toBe(true);
+    expect(before(heading, name)).toBe(true);
+    expect(before(name, label)).toBe(true);
+    expect(before(label, answer)).toBe(true);
   });
 
   it('leads a connection block with its heading and action, then lists the item names', () => {
@@ -322,13 +326,13 @@ describe('Needs attention section', () => {
     expect(screen.getByText(UNNAMED_PRODUCT_NAME)).toBeInTheDocument();
   });
 
-  it('shows a fallback sentence for a reserved or unknown reason and keeps the row', () => {
+  it('shows a fallback heading for a reserved or unknown reason and keeps the row', () => {
     renderSection(statusOf([
       line('a', 'Oats', attention('probable_miss', noneFix)),
       line('b', 'Milk', attention('brand_new_reason' as NeedsAttentionReason, noneFix)),
     ]));
     expect(screen.getByRole('heading', { name: 'Needs attention (2)' })).toBeInTheDocument();
-    const block = screen.getByRole('group', { name: UNKNOWN_REASON_SENTENCE });
+    const block = screen.getByRole('group', { name: 'Needs a look (2)' });
     expect(within(block).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Milk', 'Oats']);
   });
 
@@ -374,5 +378,110 @@ describe('Needs attention section', () => {
     );
     expect(screen.getByText("1 item can't be sent until your store account is connected.")).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Connect your store account' })).toBeInTheDocument();
+  });
+
+  describe("marking an item as having no barcode", () => {
+    const beefTarget = { ...noTarget, itemId: 'item-beef' };
+    const noBarcode = (itemId: string) =>
+      attention('no_barcode', { ...noneFix, target: { ...noTarget, itemId } }, { detail: 'no_upc' });
+    const products: Record<string, string> = { 'item-beef': 'prod-beef', 'item-tea': 'prod-tea' };
+    const renderMarkable = (status: ShoppingListStatusResponse, onChanged: () => void = () => undefined) =>
+      render(
+        <MemoryRouter>
+          <ToastHost />
+          <NeedsAttentionSection status={status} storeCtx={ctx} onChanged={onChanged} productIdForItem={(id) => products[id]} />
+        </MemoryRouter>,
+      );
+    const stubProductApi = (put: (call: number) => Promise<Response>) => {
+      const bodies: unknown[] = [];
+      const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+        if (init?.method === 'PUT') {
+          bodies.push({ url, body: JSON.parse(String(init.body)) as unknown });
+          return put(bodies.length);
+        }
+        return jsonResponse({
+          id: 'prod-beef', name: 'Ground beef', category: 'Meat', unitOfMeasure: 'lb bag', createdAt: '2026-03-20T10:00:00Z', noBarcode: false,
+        });
+      });
+      vi.stubGlobal('fetch', fetchMock);
+      return bodies;
+    };
+
+    it('marks the product from the row and refreshes the list, keeping its name, category and unit', async () => {
+      const bodies = stubProductApi(() => jsonResponse({ id: 'prod-beef', name: 'Ground beef', category: 'Meat' }));
+      const onChanged = vi.fn();
+      renderMarkable(statusOf([line('a', 'Ground beef', noBarcode('item-beef'))]), onChanged);
+      fireEvent.click(screen.getByRole('button', { name: "Ground beef doesn't have a barcode" }));
+      await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
+      expect(bodies).toEqual([{
+        url: expect.stringContaining('/api/products/prod-beef') as unknown,
+        body: { name: 'Ground beef', category: 'Meat', unitOfMeasure: 'lb bag', noBarcode: true },
+      }]);
+    });
+
+    it('offers an undo that clears the mark again and refreshes the list', async () => {
+      const bodies = stubProductApi(() => jsonResponse({ id: 'prod-beef', name: 'Ground beef', category: 'Meat' }));
+      const onChanged = vi.fn();
+      renderMarkable(statusOf([line('a', 'Ground beef', noBarcode('item-beef'))]), onChanged);
+      fireEvent.click(screen.getByRole('button', { name: "Ground beef doesn't have a barcode" }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+      await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(2));
+      expect(bodies.map((call) => (call as { body: { noBarcode: boolean } }).body.noBarcode)).toEqual([true, false]);
+    });
+
+    it('says how to turn the mark off on the item when the undo fails', async () => {
+      stubProductApi((call) => call === 1
+        ? jsonResponse({ id: 'prod-beef', name: 'Ground beef', category: 'Meat' })
+        : Promise.resolve(new Response(JSON.stringify({ error: 'nope' }), { status: 400, headers: { 'Content-Type': 'application/json' } })));
+      const onChanged = vi.fn();
+      renderMarkable(statusOf([line('a', 'Ground beef', noBarcode('item-beef'))]), onChanged);
+      fireEvent.click(screen.getByRole('button', { name: "Ground beef doesn't have a barcode" }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+      expect(await screen.findByText(/Couldn't undo/)).toBeInTheDocument();
+      expect(onChanged).toHaveBeenCalledTimes(1);
+    });
+
+    it('puts each button on its own item\'s row, next to the name', () => {
+      renderMarkable(statusOf([
+        line('a', 'Ground beef', noBarcode('item-beef')),
+        line('b', 'Tea', noBarcode('item-tea')),
+      ]));
+      const rows = screen.getAllByRole('listitem');
+      expect(within(nth(rows, 0)).getByText('Ground beef')).toBeInTheDocument();
+      expect(within(nth(rows, 0)).getByRole('button', { name: "Ground beef doesn't have a barcode" })).toHaveTextContent(NO_BARCODE_BUTTON);
+      expect(within(nth(rows, 1)).getByRole('button', { name: "Tea doesn't have a barcode" })).toBeInTheDocument();
+    });
+
+    it('gives each flagged item its own button', () => {
+      renderMarkable(statusOf([
+        line('a', 'Ground beef', noBarcode('item-beef')),
+        line('b', 'Tea', noBarcode('item-tea')),
+      ]));
+      const block = screen.getByRole('group', { name: /barcode/i });
+      expect(within(block).getByRole('button', { name: "Ground beef doesn't have a barcode" })).toBeInTheDocument();
+      expect(within(block).getByRole('button', { name: "Tea doesn't have a barcode" })).toBeInTheDocument();
+    });
+
+    it('offers no barcode button for rows flagged for other reasons', () => {
+      renderMarkable(statusOf([line('a', 'Ground beef', attention('no_store_match', { ...noneFix, target: beefTarget }))]));
+      expect(screen.queryByRole('button', { name: /doesn't have a barcode/ })).not.toBeInTheDocument();
+    });
+
+    it('offers no barcode button when the product behind the row is unknown', () => {
+      renderMarkable(statusOf([line('a', 'Mystery', noBarcode('item-unknown'))]));
+      expect(screen.getByText('Mystery')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /doesn't have a barcode/ })).not.toBeInTheDocument();
+    });
+
+    it('says so on the row when the save fails, and leaves the list as it was', async () => {
+      stubProductApi(() => Promise.resolve(new Response(JSON.stringify({ error: 'Only owners can change products.' }), {
+        status: 403, headers: { 'Content-Type': 'application/json' },
+      })));
+      const onChanged = vi.fn();
+      renderMarkable(statusOf([line('a', 'Ground beef', noBarcode('item-beef'))]), onChanged);
+      fireEvent.click(screen.getByRole('button', { name: "Ground beef doesn't have a barcode" }));
+      expect(await screen.findByRole('alert')).toBeInTheDocument();
+      expect(onChanged).not.toHaveBeenCalled();
+    });
   });
 });

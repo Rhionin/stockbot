@@ -236,7 +236,7 @@ do not include `field`.
 | `POST /api/products`, `PUT /api/products/{id}` | `handler_create.go:129` | `choose an open database to contribute this product to`, `a barcode is required to contribute this product`, or `barcode must be 8 to 14 digits to contribute this product` |
 | `PUT /api/products/{id}` | `handler_update.go:20` | `product id is required` |
 | `PUT /api/products/{id}` | `handler_update.go:23` | `name is required` |
-| `POST /api/products`, `PUT /api/products/{id}` | `handler_update.go:69`, `:72`, `:79` | `Enter a size and a unit together.` `Size has to be greater than zero.` `Choose ounces, fluid ounces, pounds, grams, kilograms, milliliters, or liters.` `Size has to be a weight or a volume.` `Size could not be saved.` `Pack count has to be at least 1.` |
+| `POST /api/products`, `PUT /api/products/{id}` | `handler_update.go:69`, `:72`, `:79` | `Enter a size and a unit together.` `Size has to be greater than zero.` `Choose ounces, fluid ounces, pounds, grams, kilograms, milliliters, or liters.` `Size has to be a weight or a volume.` `Size could not be saved.` `Pack count has to be a whole number from 1 to 999.` |
 | `PUT` and `DELETE /api/shopping-list/items/{id}/adjustment` | `handler_shopping_list_adjustment.go:38` | `missing id path parameter` |
 | same | `:49` | `missing provider` |
 | `POST /api/shopping-list/export` | `handler_shopping_list_export.go:86`, `:90`, `:105` | `provider "<id>" is not registered` |

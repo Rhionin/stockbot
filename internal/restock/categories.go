@@ -134,11 +134,17 @@ func (t *Targets) MergeCategory(ctx context.Context, scope tenant.Scope, id, int
 		return fmt.Errorf("could not merge the categories: %w", err)
 	}
 	rows.Close()
+	// An item still in the source category stays in the merged one, even when
+	// the destination only holds its earlier removal.
 	for _, item := range moved {
 		_, err := tx.ExecContext(ctx, `
 			INSERT INTO item_categories (household_id, item_id, category_id, source, confirmed_at, removed_at)
 			VALUES (?, ?, ?, ?, ?, ?)
-			ON CONFLICT (household_id, item_id, category_id) DO NOTHING`,
+			ON CONFLICT (household_id, item_id, category_id) DO UPDATE SET
+				source = excluded.source,
+				confirmed_at = excluded.confirmed_at,
+				removed_at = NULL
+			WHERE excluded.removed_at IS NULL AND item_categories.removed_at IS NOT NULL`,
 			scope.HouseholdID(), item.item, intoID, item.source, nullableTime(item.confirmed), nullableTime(item.removed))
 		if err != nil {
 			return fmt.Errorf("could not merge the categories: %w", err)

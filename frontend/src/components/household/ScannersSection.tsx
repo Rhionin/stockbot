@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Button, Group, Stack, Text, Title } from '@stockbot/ui/primitives';
-import { hostedErrorSentence, type Device } from '@stockbot/shared/contract';
+import { hostedErrorSentence } from '@stockbot/shared/contract';
 import { resolveWallBarcodeSettings } from './kitCopy456';
-import { ApiError, listDevices } from '../../api/client';
+import { ApiError } from '../../api/client';
 import { useLiveHint } from './liveHints';
 import { DeviceScannerList } from './deviceScannerShared';
+import { useDeviceList } from './useDeviceList';
 import { PairingDialog } from './PairingDialog';
 import { WallBarcodeSheetModal } from './WallBarcodeSheetModal';
 import { deviceTouchTarget } from './touchTarget';
@@ -16,23 +17,12 @@ export function ScannersSection({
   householdName: string;
   isOwner: boolean;
 }) {
-  const [devices, setDevices] = useState<Device[]>([]);
-  const [scannersError, setScannersError] = useState('');
+  const { devices: loaded, loadError, load: loadDevices, updateDevices } = useDeviceList();
+  // A server refusal keeps the last list under its message; an unreachable server shows none.
+  const scannersError = loadError instanceof ApiError ? hostedErrorSentence(loadError.code) : '';
+  const devices = loadError !== null && !(loadError instanceof ApiError) ? [] : loaded;
   const [pairing, setPairing] = useState(false);
   const [wallSheet, setWallSheet] = useState(false);
-
-  const loadDevices = useCallback(async () => {
-    try {
-      setDevices(await listDevices());
-      setScannersError('');
-    } catch (requestError) {
-      if (requestError instanceof ApiError) {
-        setScannersError(hostedErrorSentence(requestError.code));
-      } else {
-        setDevices([]);
-      }
-    }
-  }, []);
 
   useEffect(() => {
     void Promise.resolve().then(loadDevices);
@@ -68,7 +58,7 @@ export function ScannersSection({
         <DeviceScannerList
           devices={devices}
           isOwner={isOwner}
-          onDevicesChange={setDevices}
+          onDevicesChange={updateDevices}
           onReload={loadDevices}
         />
       )}

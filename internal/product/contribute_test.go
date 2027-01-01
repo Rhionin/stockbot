@@ -297,3 +297,60 @@ func TestSafeWriteDetail(t *testing.T) {
 		t.Fatalf("verbose detail = %q", got)
 	}
 }
+
+type countingContributor struct{ calls int }
+
+func (c *countingContributor) Configured() bool { return true }
+
+func (c *countingContributor) Contribute(context.Context, Contribution) error {
+	c.calls++
+	return nil
+}
+
+// TestLegacyContributionSettingOnlyReachesThePrimaryHousehold locks the
+// primary-household guard on the app_settings fallback (#1302). An upgraded
+// database still holds the old global opt-in; a second household that never
+// chose must not inherit it and send its products upstream.
+func TestLegacyContributionSettingOnlyReachesThePrimaryHousehold(t *testing.T) {
+	db := setupTestDB(t)
+	ctx := context.Background()
+	catalog := NewCatalog(db)
+	if _, err := db.Exec(`DELETE FROM household_settings WHERE key = ?`, contributionSettingKey); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, 'true')`, contributionSettingKey); err != nil {
+		t.Fatal(err)
+	}
+	other, err := catalog.AddHousehold(ctx, "7d1f0c2e-5b7a-4e0a-9a51-3c1d2b9e8f10", "Other")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if on, err := catalog.ContributionEnabled(ctx, primaryScope(t, db)); err != nil || !on {
+		t.Fatalf("primary household: enabled %v (%v), want the legacy opt-in", on, err)
+	}
+	if on, err := catalog.ContributionEnabled(ctx, other); err != nil || on {
+		t.Fatalf("second household: enabled %v (%v), want off", on, err)
+	}
+
+	contributor := &countingContributor{}
+	outcome, err := RecordShare(ctx, other, catalog, contributor, ShareRequest{
+		Contribute: true, ProductID: "prod-other", Name: "Oat bars", Barcode: "0012000000171", Database: ExternalSourceOpenFoodFacts,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if outcome == nil || outcome.Status != ShareDisabled {
+		t.Fatalf("outcome = %+v, want disabled", outcome)
+	}
+	if contributor.calls != 0 {
+		t.Fatalf("contributor called %d times", contributor.calls)
+	}
+	var rows int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM product_contributions WHERE household_id = ?`, other.HouseholdID()).Scan(&rows); err != nil {
+		t.Fatal(err)
+	}
+	if rows != 0 {
+		t.Fatalf("product_contributions rows = %d, want 0", rows)
+	}
+}

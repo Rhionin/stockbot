@@ -93,7 +93,7 @@ class CiAreasTest(unittest.TestCase):
         self.assertEqual(running("deploy/entrypoint.sh"), {"go", "deploy_tests", "docker"})
 
     def test_fly_toml_runs_only_the_go_test_that_reads_it(self) -> None:
-        # internal/server/hosting_test.go parses it; no other job reads it, and
+        # Go tests (hosting_test.go, cmd/server/fly_stop_test.go) parse it; no other job reads it, and
         # the OpenTofu checks have nothing to do with the Fly app config.
         self.assertEqual(running("fly.toml"), {"go"})
         self.assertEqual(running("docs/ops/fly-cutover.md"), set())

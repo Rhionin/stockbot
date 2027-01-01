@@ -431,8 +431,7 @@ a.group-row {
     padding-bottom: calc(var(--stock-spacing-xs) + var(--app-bottom-nav-height));
   }
 
-  [data-ui~='group-select-bar'],
-  .shopping-send-bar {
+  [data-ui~='group-select-bar'] {
     bottom: var(--app-bottom-nav-height);
   }
 
@@ -527,15 +526,22 @@ a.group-row {
   border-bottom: 1px solid var(--stock-color-gray-3);
 }
 
-/* Phones keep Send in reach while the list scrolls. */
+/* Phones keep Send in reach while the list scrolls. The bar renders above the
+   list, so it pins under the header: a bottom pin never engages on a box that
+   starts above the rows. While the on-screen keyboard is open it drops back
+   into the page, as the tab bar hides. */
 @media (max-width: 47.99em) {
   .shopping-send-bar {
     position: sticky;
-    bottom: 0;
+    top: var(--app-shell-header-height);
     z-index: 2;
     padding: 0.75rem;
     background: var(--stock-color-body);
-    border-top: 1px solid var(--stock-color-gray-3);
+    border-bottom: 1px solid var(--stock-color-gray-3);
+  }
+
+  .app-shell[data-keyboard-open] .shopping-send-bar {
+    position: static;
   }
 }
 
@@ -615,23 +621,9 @@ a.group-row {
   border-left-color: var(--stock-color-red-filled);
 }
 
-/* DOM order is the reading order: stuck label, names, sentence, actions. */
+/* DOM order is the reading order: heading with count, then the rows (a connection block puts its action before the rows). */
 .needs-attention-block {
   grid-template-columns: 1fr;
-}
-
-.needs-attention-label {
-  min-width: 0;
-}
-
-@media (min-width: 48em) {
-  .needs-attention-block[data-layout='columns'] {
-    grid-template-columns: minmax(10rem, 1fr) minmax(12rem, 2fr) auto;
-  }
-
-  .needs-attention-block[data-layout='columns'] > .needs-attention-label {
-    grid-column: 1 / -1;
-  }
 }
 
 .needs-attention-block:has([data-ui~='needs-attention-fix']:empty) > [data-ui~='needs-attention-fix'] {
@@ -647,6 +639,37 @@ a.group-row {
 
 .needs-attention-names li + li {
   margin-top: 0.35rem;
+}
+
+/* A list whose rows carry their own action: no bullets, name left, compact action right. */
+.needs-attention-rows {
+  list-style: none;
+  padding-left: 0;
+}
+
+.needs-attention-rows .needs-attention-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--stock-spacing-sm);
+  min-height: 44px;
+  margin-top: 0;
+}
+
+.needs-attention-rows .needs-attention-row + .needs-attention-row {
+  border-top: 1px solid var(--stock-color-default-border);
+}
+
+.needs-attention-row > .needs-attention-row__text {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+
+.needs-attention-row > [role='alert'] {
+  flex-basis: 100%;
 }
 
 @media (min-width: 48em) {

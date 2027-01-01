@@ -122,6 +122,39 @@ describe('WhereToBuySheet', () => {
   });
 });
 
+describe('WhereToBuySheet while stores load', () => {
+  const holdStores = () => {
+    let answer: (response: Response) => void = () => undefined;
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === '/api/stores') return new Promise<Response>((resolve) => { answer = resolve; });
+      if (url === '/api/products/p1/stores') return Promise.resolve(json({ storeIds: [], groupStoreIds: [], effectiveStoreIds: [] }));
+      return Promise.resolve(json({}, 404));
+    }));
+    render(<WhereToBuySheet opened target={{ kind: 'product', id: 'p1', name: 'Beef' }} onClose={() => {}} />);
+    return (response: Response) => answer(response);
+  };
+
+  it('shows a labelled loading indicator until the stores arrive', async () => {
+    const answer = holdStores();
+    expect(await screen.findByRole('progressbar', { name: 'Loading stores' })).toBeInTheDocument();
+    expect(screen.queryByRole('switch')).toBeNull();
+
+    answer(json({ stores: [mk('a', 'Costco')], defaultStoreId: null, lookupsEnabled: false, canConnect: false }));
+    expect(await screen.findByRole('switch', { name: 'Costco' })).toBeInTheDocument();
+    expect(screen.queryByRole('progressbar', { name: 'Loading stores' })).toBeNull();
+  });
+
+  it('replaces the loading indicator with the error when the stores fail to load', async () => {
+    const answer = holdStores();
+    expect(await screen.findByRole('progressbar', { name: 'Loading stores' })).toBeInTheDocument();
+
+    answer(json({ error: 'Stores are unavailable right now.', code: 'internal' }, 500));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Stores are unavailable right now.');
+    expect(screen.queryByRole('progressbar', { name: 'Loading stores' })).toBeNull();
+  });
+});
+
 describe('Kroger cart store setting', () => {
   const withProviders = (calls: Call[]) => {
     const inner = globalThis.fetch;
@@ -132,17 +165,14 @@ describe('Kroger cart store setting', () => {
     return calls;
   };
 
-  it('lets an owner link Smith\'s and releases the old store first', async () => {
+  it('lets an owner move the link to Smith\'s in a single request', async () => {
     const calls = withProviders(fakeApi([mk('s', "Smith's"), mk('c', 'Costco', 'kroger')]));
     render(<StoresSection isOwner />);
     fireEvent.click(await screen.findByRole('radio', { name: "Smith's" }));
-    await waitFor(() => {
-      const patches = calls.filter((c) => c.method === 'PATCH').map((c) => [c.url, c.body]);
-      expect(patches).toEqual([
-        ['/api/stores/c', { linkedProvider: null }],
-        ['/api/stores/s', { linkedProvider: 'kroger' }],
-      ]);
-    });
+    await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true));
+    await waitFor(() => expect(calls.filter((c) => c.method === 'GET' && c.url === '/api/stores').length).toBeGreaterThan(1));
+    const patches = calls.filter((c) => c.method === 'PATCH').map((c) => [c.url, c.body]);
+    expect(patches).toEqual([['/api/stores/s', { linkedProvider: 'kroger', moveLink: true }]]);
   });
 
   it('shows the setting to a non-owner without letting them change it', async () => {

@@ -262,6 +262,88 @@ func TestSignedUpdateRollbackWithin120s(t *testing.T) {
 	}
 }
 
+func TestFailedPendingSaveKeepsRunningRelease(t *testing.T) {
+	api := &fakeAPI{}
+	var restarts, checks int
+	h, _ := newTestHub(t, api, func(o *Options) {
+		o.OnRestart = func(string) error { restarts++; return nil }
+		o.SelfCheck = func(context.Context, string) error { checks++; return nil }
+	})
+	if err := h.Pair(context.Background(), "SBP-0123-ABCD-G"); err != nil {
+		t.Fatal(err)
+	}
+	pub, priv, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.pub = pub
+	body := []byte("#!/bin/sh\nexit 0\n")
+	statePath := h.opts.StatePath
+	blocker := filepath.Join(t.TempDir(), "not-a-directory")
+	if err := os.WriteFile(blocker, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	unwritable := filepath.Join(blocker, "state.json")
+
+	h.opts.StatePath = unwritable
+	if err := h.ApplyUpdate(context.Background(), releaseFor(t, priv, "1.1.0", h.ServerURL(), api, body)); err == nil || errors.Is(err, ErrRestart) {
+		t.Fatalf("first update with an unwritable state file = %v", err)
+	}
+	if target := currentTarget(t, h.releaseRoot); target != "" {
+		t.Fatalf("first update left current -> %s without a pending record", target)
+	}
+
+	h.opts.StatePath = statePath
+	if err := h.ApplyUpdate(context.Background(), releaseFor(t, priv, "1.1.0", h.ServerURL(), api, body)); !errors.Is(err, ErrRestart) {
+		t.Fatal(err)
+	}
+	running := currentTarget(t, h.releaseRoot)
+	opts := h.opts
+	if err := h.Close(); err != nil {
+		t.Fatal(err)
+	}
+	opts.Version = "1.1.0"
+	h = openHub(t, opts)
+	h.pub = pub
+	if err := h.Beat(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	restarts, checks = 0, 0
+
+	h.opts.StatePath = unwritable
+	if err := h.ApplyUpdate(context.Background(), releaseFor(t, priv, "1.2.0", h.ServerURL(), api, body)); err == nil || errors.Is(err, ErrRestart) {
+		t.Fatalf("update with an unwritable state file = %v", err)
+	}
+	if target := currentTarget(t, h.releaseRoot); target != running {
+		t.Fatalf("current -> %s, want the running release %s", target, running)
+	}
+	if restarts != 0 || checks != 0 || h.PendingVersion() != "" {
+		t.Fatalf("restarts %d self-checks %d pending %q", restarts, checks, h.PendingVersion())
+	}
+	saved, err := loadState(statePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.Pending != nil {
+		t.Fatalf("pending record on disk = %+v", saved.Pending)
+	}
+
+	h.opts.StatePath = statePath
+	if err := h.ApplyUpdate(context.Background(), releaseFor(t, priv, "1.2.0", h.ServerURL(), api, body)); !errors.Is(err, ErrRestart) {
+		t.Fatalf("retry after the state file recovered = %v", err)
+	}
+	saved, err = loadState(statePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.Pending == nil || saved.Pending.Version != "1.2.0" || saved.Pending.PreviousPath != running {
+		t.Fatalf("pending record on disk = %+v", saved.Pending)
+	}
+	if target := currentTarget(t, h.releaseRoot); !strings.Contains(target, "1.2.0") {
+		t.Fatalf("current -> %s after a saved update", target)
+	}
+}
+
 func openHub(t *testing.T, opts Options) *Hub {
 	t.Helper()
 	h, err := Open(opts)

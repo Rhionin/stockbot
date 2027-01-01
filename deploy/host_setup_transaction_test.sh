@@ -224,6 +224,14 @@ HOST_SETUP_ALLOWED_CHANGED=(
   internal/server/handler_telemetry_test.go
   internal/telemetry/backup.go
   internal/telemetry/registry.go
+
+  # Audit fixes: watch-worker state writes, restore drill, Fly scan listener and stop timing (#1317, #1316, #1301, #1299).
+  cmd/server/fly_stop_test.go
+  cmd/server/scan_listener_startup_test.go
+  deploy/backup/restore-drill.sh
+  deploy/backup/restore-drill_test.sh
+  deploy/watch-worker/src/watch.ts
+  deploy/watch-worker/test/index.spec.ts
 )
 
 host_setup_path_in_allowlist() {

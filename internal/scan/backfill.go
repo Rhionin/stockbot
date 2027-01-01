@@ -334,6 +334,9 @@ func (r *Queue) LinkStockOutProduct(ctx context.Context, scope tenant.Scope, sca
 		productID, string(Pending), scope.HouseholdID(), scanID); err != nil {
 		return 0, fmt.Errorf("update scan entry: %w", err)
 	}
+	if err := changes.Bump(ctx, tx, scope.HouseholdID(), changes.ScopeScans); err != nil {
+		return 0, fmt.Errorf("update scan entry: %w", err)
+	}
 	if err := tx.Commit(); err != nil {
 		return 0, fmt.Errorf("commit transaction: %w", err)
 	}
