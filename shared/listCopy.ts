@@ -1,5 +1,5 @@
 import { krogerAppCopy, type StoreNameContext } from './krogerAppCopy';
-import { provisionCartTarget, provisionReasonText } from './provisionExportUX';
+import { provisionCartTarget, provisionReasonText, provisionStoreLabelSentence } from './provisionExportUX';
 
 /** Copy for the shopping list's Needs attention section (#689). Reuse existing shared strings; add new ones here. */
 
@@ -83,6 +83,39 @@ export function noBarcodeSentence(ctx: StoreNameContext): string {
 
 export function noStoreMatchSentence(ctx: StoreNameContext): string {
   return provisionReasonText(ctx.store, 'no_match');
+}
+
+/**
+ * Short heading for one reason group inside Needs attention; the section shows it with the
+ * row count ("No barcode (2)") in place of repeating a per-item sentence (CJ, 2027-01-01:
+ * "Grouping things reduces redundant error messaging"). Connection groups keep
+ * connectionGroupHeading.
+ */
+export function attentionGroupHeading(reason: string, detail: string | undefined, ctx: StoreNameContext): string {
+  const store = ctx.store === UNKNOWN_STORE ? 'your store' : ctx.store;
+  switch (reason) {
+    case 'no_barcode':
+      return 'No barcode';
+    case 'no_store_match':
+      return `Not found at ${store}`;
+    case 'send_unsure':
+      return `Check ${provisionCartTarget(ctx.store)}`;
+    case 'send_failed':
+      if (detail === 'reconnect_required' || detail === 'store_sign_in') return `Reconnect ${store} to send`;
+      if (detail === 'request_incomplete') return 'Send again to finish';
+      if (detail === 'unavailable') return `Not available at ${store}`;
+      if (detail === 'batch_rejected' || detail === 'invalid_line') return `${provisionStoreLabelSentence(ctx.store)} didn't accept`;
+      return "Didn't send";
+    case 'not_planned':
+      return 'No product picked';
+    default:
+      return 'Needs a look';
+  }
+}
+
+/** "No barcode (2)": a reason group's heading with its row count. */
+export function attentionGroupTitle(heading: string, n: number): string {
+  return `${heading} (${n})`;
 }
 
 // approved (CJ, 2026-12-12)

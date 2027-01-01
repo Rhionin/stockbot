@@ -164,7 +164,7 @@ test('answering "It\'s in my cart" saves the answer and the row leaves the secti
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ entryId: 'entry-oats' }) })
   })
   await page.goto('/shopping')
-  await expect(page.getByText('Might not have reached your Kroger cart. Check your cart.')).toBeVisible()
+  await expect(page.getByText('Check your Kroger cart (1)')).toBeVisible()
   await page.getByRole('button', { name: "It's in my cart: Oats" }).click()
   await expect(page.getByRole('heading', { name: /Needs attention/ })).toHaveCount(0)
   expect(answer).toEqual({ provider: 'kroger', reachedProvider: true })

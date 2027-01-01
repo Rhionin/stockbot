@@ -615,24 +615,11 @@ a.group-row {
   border-left-color: var(--stock-color-red-filled);
 }
 
-/* DOM order is the reading order: stuck label, names, sentence, actions. */
+/* DOM order is the reading order: heading with count, then the rows (a connection block puts its action before the rows). */
 .needs-attention-block {
   grid-template-columns: 1fr;
 }
 
-.needs-attention-label {
-  min-width: 0;
-}
-
-@media (min-width: 48em) {
-  .needs-attention-block[data-layout='columns'] {
-    grid-template-columns: minmax(10rem, 1fr) minmax(12rem, 2fr) auto;
-  }
-
-  .needs-attention-block[data-layout='columns'] > .needs-attention-label {
-    grid-column: 1 / -1;
-  }
-}
 
 .needs-attention-block:has([data-ui~='needs-attention-fix']:empty) > [data-ui~='needs-attention-fix'] {
   display: none;
@@ -669,7 +656,9 @@ a.group-row {
   border-top: 1px solid var(--stock-color-default-border);
 }
 
-.needs-attention-row > .needs-attention-name {
+.needs-attention-row > .needs-attention-row__text {
+  display: flex;
+  flex-direction: column;
   flex: 1 1 8rem;
   min-width: 0;
 }

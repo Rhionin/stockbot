@@ -16,6 +16,7 @@ import {
   reconnectButtonLabel,
   storeDisabledNotice,
   withStuckSuffix,
+  attentionGroupTitle,
 } from '@stockbot/shared/listCopy';
 import {
   PROVISION_CHECK_IN_CART,
@@ -145,103 +146,73 @@ export const NeedsAttentionSection = ({ status, storeCtx, onChanged, productIdFo
     return null;
   };
 
-  const renderAnswer = (row: AttentionRow) => {
+  // A row's own fix sits at the row's right: the two cart answers, or "Not needed" for a missing barcode.
+  const renderRowAction = (row: AttentionRow, kind: AttentionBlock['kind']) => {
     const busy = pending === row.key;
     const name = displayName(row);
-    return (
-      <Stack gap="xs">
-        <Group gap="xs" wrap="wrap">
-          <Button
-            webHook="needs-attention-action"
-            style={actionHeight}
-            variant="light"
-            aria-label={provisionCheckInCartAria(name)}
-            loading={busy}
-            onPress={() => void answer(row, true)}
-          >
+    if (kind === 'answer') {
+      return (
+        <Group gap="xs" wrap="nowrap">
+          <Button webHook="needs-attention-row-action" style={actionHeight} variant="light" size="compact-sm"
+            aria-label={provisionCheckInCartAria(name)} loading={busy} onPress={() => void answer(row, true)}>
             {PROVISION_CHECK_IN_CART}
           </Button>
-          <Button
-            webHook="needs-attention-action"
-            style={actionHeight}
-            variant="default"
-            aria-label={provisionCheckNotInCartAria(name)}
-            loading={busy}
-            onPress={() => void answer(row, false)}
-          >
+          <Button webHook="needs-attention-row-action" style={actionHeight} variant="subtle" size="compact-sm"
+            aria-label={provisionCheckNotInCartAria(name)} loading={busy} onPress={() => void answer(row, false)}>
             {PROVISION_CHECK_NOT_IN_CART}
           </Button>
         </Group>
-        {errors[row.key] !== undefined && <Text size="sm" c="red" role="alert">{errors[row.key]}</Text>}
-      </Stack>
+      );
+    }
+    const productId = noBarcodeProduct(row);
+    if (productId === undefined) return null;
+    return (
+      <Button webHook="needs-attention-row-action" style={actionHeight} variant="subtle" size="compact-sm"
+        aria-label={noBarcodeButtonAria(name)} loading={busy} onPress={() => void markNoBarcode(row, productId)}>
+        {NO_BARCODE_BUTTON}
+      </Button>
     );
   };
 
+  const renderRow = (row: AttentionRow, kind: AttentionBlock['kind']) => (
+    <li key={row.key} className="needs-attention-row">
+      <div className="needs-attention-row__text">
+        <span className="needs-attention-name">{displayName(row)}</span>
+        {row.attention.stuck && <Text size="xs" fw={600} c="red">{STUCK_ROW_LABEL}</Text>}
+      </div>
+      {row.attention.reason === 'not_planned' && row.attention.fix.target.groupId !== null && (
+        <Anchor
+          size="sm"
+          to={`/groups/${row.attention.fix.target.groupId}`}
+          aria-label={`${groupGoalCopy.openGroupSettings} ${displayName(row)}`}
+        >
+          {groupGoalCopy.openGroupSettings}
+        </Anchor>
+      )}
+      {kind !== 'connection' && renderRowAction(row, kind)}
+      {kind !== 'connection' && errors[row.key] !== undefined && (
+        <Text size="sm" c="red" role="alert">{errors[row.key]}</Text>
+      )}
+    </li>
+  );
+
   const renderBlock = (block: AttentionBlock) => {
-    const headline = block.kind === 'connection' && block.connection !== null
-      ? connectionGroupHeading(block.rows.length, block.connection, storeCtx)
-      : block.sentence;
-    const [only] = block.rows;
+    const connection = block.kind === 'connection' && block.connection !== null ? block.connection : null;
+    // A reason group reads as a short heading with its count, then one row per item; the
+    // reason is said once in the heading instead of once per item.
+    const title = connection !== null
+      ? connectionGroupHeading(block.rows.length, connection, storeCtx)
+      : attentionGroupTitle(block.heading, block.rows.length);
+    const headline = block.stuck > 0 ? withStuckSuffix(title, block.stuck) : title;
     const connectionError = errors[block.id];
-    // A shared connection fix leads with its heading and action; a row's name leads its own sentence.
-    const connection = block.kind === 'connection';
-    // Rows with their own action read as a plain list of rows: name on the left, a compact
-    // action on the right, like the Shopping List rows, instead of bullets over big buttons.
-    const rowActions = block.rows.some((row) => noBarcodeProduct(row) !== undefined);
-    const names = (
-      <ul className={rowActions ? 'needs-attention-names needs-attention-rows' : 'needs-attention-names'}>
-        {block.rows.map((row) => {
-          const noBarcodeProductId = noBarcodeProduct(row);
-          return (
-          <li key={row.key} className={rowActions ? 'needs-attention-row' : undefined}>
-            <span className="needs-attention-name">{displayName(row)}</span>
-            {block.kind !== 'answer' && row.attention.stuck && (
-              <Text size="xs" fw={600} c="red">{STUCK_ROW_LABEL}</Text>
-            )}
-            {row.attention.reason === 'not_planned' && row.attention.fix.target.groupId !== null && (
-              <Anchor
-                size="sm"
-                to={`/groups/${row.attention.fix.target.groupId}`}
-                aria-label={`${groupGoalCopy.openGroupSettings} ${displayName(row)}`}
-              >
-                {groupGoalCopy.openGroupSettings}
-              </Anchor>
-            )}
-            {noBarcodeProductId !== undefined && (
-              <Button
-                webHook="needs-attention-row-action"
-                style={actionHeight}
-                variant="subtle"
-                size="compact-sm"
-                aria-label={noBarcodeButtonAria(displayName(row))}
-                loading={pending === row.key}
-                onPress={() => void markNoBarcode(row, noBarcodeProductId)}
-              >
-                {NO_BARCODE_BUTTON}
-              </Button>
-            )}
-            {noBarcodeProductId !== undefined && errors[row.key] !== undefined && (
-              <Text size="sm" c="red" role="alert">{errors[row.key]}</Text>
-            )}
-          </li>
-          );
-        })}
+    const rows = (
+      <ul className={connection !== null ? 'needs-attention-names' : 'needs-attention-names needs-attention-rows'}>
+        {block.rows.map((row) => renderRow(row, block.kind))}
       </ul>
     );
-    const text = (
+    const heading = (
       <Stack gap="xs" webHook="needs-attention-text">
-        <Text fw={600} size="sm">
-          {block.kind !== 'answer' && block.stuck > 0 ? withStuckSuffix(headline, block.stuck) : headline}
-        </Text>
-      </Stack>
-    );
-    const fix = (
-      <Stack gap="xs" webHook="needs-attention-fix">
-        {block.kind === 'connection' && renderConnectionAction(block)}
-        {block.kind === 'connection' && connectionError !== undefined && (
-          <Text size="sm" c="red" role="alert">{connectionError}</Text>
-        )}
-        {block.kind === 'answer' && only !== undefined && renderAnswer(only)}
+        <Text fw={600} size="sm">{headline}</Text>
       </Stack>
     );
     return (
@@ -250,15 +221,17 @@ export const NeedsAttentionSection = ({ status, storeCtx, onChanged, productIdFo
         className="needs-attention-block"
         role="group"
         aria-label={headline}
-        data-layout={block.kind === 'connection' ? 'stacked' : 'columns'}
+        data-layout={connection !== null ? 'stacked' : 'rows'}
         data-stuck={block.stuck > 0 ? 'true' : 'false'}
       >
-        {block.kind === 'answer' && only?.attention.stuck === true && (
-          <div className="needs-attention-label">
-            <Text size="sm" fw={600} c="red">{STUCK_ROW_LABEL}</Text>
-          </div>
+        {heading}
+        {connection !== null && (
+          <Stack gap="xs" webHook="needs-attention-fix">
+            {renderConnectionAction(block)}
+            {connectionError !== undefined && <Text size="sm" c="red" role="alert">{connectionError}</Text>}
+          </Stack>
         )}
-        {connection ? <>{text}{fix}{names}</> : <>{names}{text}{fix}</>}
+        {rows}
       </div>
     );
   };
