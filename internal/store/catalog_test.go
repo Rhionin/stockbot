@@ -1179,3 +1179,41 @@ func TestCatalogPatchKeepsAConcurrentChangeToAnotherField(t *testing.T) {
 		})
 	}
 }
+
+// Moving the cart link unlinks the old store as an unlink does: its location
+// and cached availability go with it.
+func TestCatalogPatchMoveLinkReleasesTheOldStore(t *testing.T) {
+	catalog, scope, _ := newTestCatalog(t)
+	ctx := context.Background()
+	kroger, loc, chain := "kroger", "70100123", "KROGER"
+	old, err := catalog.Create(ctx, scope, CreateInput{Name: "Old Cart", LinkedProvider: &kroger, LocationID: &loc, LocationChain: &chain})
+	if err != nil {
+		t.Fatal(err)
+	}
+	target, err := catalog.Create(ctx, scope, CreateInput{Name: "New Cart"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	when := time.Now().UTC().Format(time.RFC3339Nano)
+	if _, err := catalog.db.ExecContext(ctx, `
+		INSERT INTO store_availability (household_id, store_id, product_id, location_id, status, checked_at, status_expires_at)
+		VALUES (?, ?, 'prod-1', ?, 'carried', ?, ?)`, scope.HouseholdID(), old.ID, loc, when, when); err != nil {
+		t.Fatal(err)
+	}
+
+	moved, err := catalog.Patch(ctx, scope, target.ID, PatchInput{SetLinked: true, LinkedProvider: &kroger, MoveLink: true})
+	if err != nil || moved.LinkedProvider == nil || *moved.LinkedProvider != kroger {
+		t.Fatalf("move: %v %v", err, moved.LinkedProvider)
+	}
+	released, err := catalog.getStore(ctx, scope, old.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if released.LinkedProvider != nil || released.LocationID != nil || released.LocationChain != nil {
+		t.Fatalf("old store still linked: %+v", released)
+	}
+	var cached int
+	if err := catalog.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM store_availability WHERE store_id = ?`, old.ID).Scan(&cached); err != nil || cached != 0 {
+		t.Fatalf("old store availability rows = %d (%v), want 0", cached, err)
+	}
+}

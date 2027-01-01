@@ -677,3 +677,50 @@ func TestStoreCreateLinkedRefusedForMember(t *testing.T) {
 		t.Fatalf("owner store linked = %v (%v)", linked, err)
 	}
 }
+
+func TestStoreCartLinkMovesInOneRequest(t *testing.T) {
+	var smiths, maceys, gone string
+	linked := func(id string, value any) assertion {
+		return assertion{path: `$.stores[?(@.id=="` + id + `")].linkedProvider`, value: []any{value}}
+	}
+	runHandlerTests(t, []handlerTestCase{{
+		name: "moveLink moves the link; a move to a missing store leaves it in place",
+		setup: func(env testEnv) {
+			hid := primaryScope(t, env.DB).HouseholdID()
+			smiths = seedFixtureStore(t, env.DB, hid, "Smiths")
+			maceys = seedFixtureStore(t, env.DB, hid, "Maceys")
+			gone = seedFixtureStore(t, env.DB, hid, "Gone")
+		},
+		httpExchange: httpExchange{method: http.MethodGet, url: "/api/stores", expectedStatus: http.StatusOK},
+		afterRequest: func(env testEnv) {
+			exchanges(
+				httpExchange{
+					method: http.MethodPatch, url: "/api/stores/" + smiths,
+					body: `{"linkedProvider":"kroger","locationId":"70100123","locationChain":"Kroger"}`, expectedStatus: http.StatusOK,
+				},
+				httpExchange{
+					method: http.MethodPatch, url: "/api/stores/" + maceys,
+					body: `{"linkedProvider":"kroger"}`, expectedStatus: http.StatusConflict,
+				},
+				httpExchange{
+					method: http.MethodPatch, url: "/api/stores/" + maceys,
+					body: `{"linkedProvider":"kroger","moveLink":true}`, expectedStatus: http.StatusOK,
+					assertions: []assertion{{path: "$.linkedProvider", value: "kroger"}},
+				},
+				httpExchange{
+					method: http.MethodGet, url: "/api/stores", expectedStatus: http.StatusOK,
+					assertions: []assertion{linked(smiths, nil), linked(maceys, "kroger")},
+				},
+				httpExchange{method: http.MethodDelete, url: "/api/stores/" + gone, expectedStatus: http.StatusNoContent},
+				httpExchange{
+					method: http.MethodPatch, url: "/api/stores/" + gone,
+					body: `{"linkedProvider":"kroger","moveLink":true}`, expectedStatus: http.StatusNotFound,
+				},
+				httpExchange{
+					method: http.MethodGet, url: "/api/stores", expectedStatus: http.StatusOK,
+					assertions: []assertion{linked(maceys, "kroger")},
+				},
+			)(env)
+		},
+	}})
+}

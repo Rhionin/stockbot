@@ -174,6 +174,11 @@ func (c *Catalog) Patch(ctx context.Context, scope tenant.Scope, id string, in P
 	if err != nil {
 		return Store{}, err
 	}
+	if in.MoveLink && next.linked != nil && !ptrEqual(cur.linked, next.linked) {
+		if err := releaseLinkTx(ctx, tx, scope, *next.linked, id, c.now()); err != nil {
+			return Store{}, fmt.Errorf("could not update the store: %w", err)
+		}
+	}
 	res, err := tx.ExecContext(ctx, `
 		UPDATE stores SET name = ?, name_key = ?, kind = ?, linked_provider = ?,
 			location_id = ?, location_chain = ?, updated_at = ?
@@ -238,6 +243,41 @@ func mergePatch(cur storeRow, in PatchInput) (storeRow, error) {
 		return storeRow{}, err
 	}
 	return next, nil
+}
+
+// releaseLinkTx unlinks every store but keepID from provider, clearing its
+// location and checks as an unlink does.
+func releaseLinkTx(ctx context.Context, tx *sql.Tx, scope tenant.Scope, provider, keepID, when string) error {
+	rows, err := tx.QueryContext(ctx, `
+		SELECT id FROM stores WHERE household_id = ? AND linked_provider = ? AND id <> ?`,
+		scope.HouseholdID(), provider, keepID)
+	if err != nil {
+		return err
+	}
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return err
+		}
+		ids = append(ids, id)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, id := range ids {
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE stores SET linked_provider = NULL, location_id = NULL, location_chain = NULL, updated_at = ?
+			WHERE id = ? AND household_id = ?`, when, id, scope.HouseholdID()); err != nil {
+			return err
+		}
+		if err := clearStoreChecksTx(ctx, tx, scope, id); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // clearStoreChecksTx drops a store's cached availability and check runs, which

@@ -39,6 +39,9 @@ type patchStoreBody struct {
 	LinkedProvider json.RawMessage `json:"linkedProvider"`
 	LocationID     *string         `json:"locationId"`
 	LocationChain  *string         `json:"locationChain"`
+	// MoveLink moves the cart link here from whichever store holds it, in one
+	// step, instead of refusing with store_already_linked.
+	MoveLink bool `json:"moveLink"`
 }
 
 type orderStoresBody struct {
@@ -175,6 +178,7 @@ func parsePatchBody(body patchStoreBody) (store.PatchInput, error) {
 			}
 			patch.LinkedProvider = linked
 		}
+		patch.MoveLink = body.MoveLink
 	}
 	if body.LocationID != nil || body.LocationChain != nil {
 		patch.SetLocation = true
