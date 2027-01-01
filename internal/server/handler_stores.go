@@ -70,6 +70,11 @@ func (h *StoresHandler) HandleCreate(req Request[createStoreBody, struct{}]) (Cr
 	if err != nil {
 		return Created{}, InternalError(err)
 	}
+	if h.Auth != nil && (req.Body.LinkedProvider != nil || req.Body.LocationID != nil || req.Body.LocationChain != nil) {
+		if _, _, err := requireHouseholdOwner(req.Context, h.Auth, scope.HouseholdID()); err != nil {
+			return Created{}, err
+		}
+	}
 	st, err := h.Stores.Create(req.Context, scope, store.CreateInput{
 		Name:           req.Body.Name,
 		Kind:           req.Body.Kind,

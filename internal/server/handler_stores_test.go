@@ -640,3 +640,40 @@ func TestStoreLocationChangeRefusedForMember(t *testing.T) {
 		t.Fatalf("owner location response %s (%v)", rec.Body.String(), err)
 	}
 }
+
+func TestStoreCreateLinkedRefusedForMember(t *testing.T) {
+	e := setupKrogerConnectGateEnv(t)
+	countStores := func() int {
+		var n int
+		if err := e.db.QueryRow(`SELECT COUNT(*) FROM stores WHERE household_id = ?`, e.house).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	before := countStores()
+	for _, body := range []map[string]any{
+		{"name": "Smiths", "kind": "physical", "linkedProvider": "kroger"},
+		{"name": "Smiths", "kind": "physical", "locationId": "01400441", "locationChain": "Smiths"},
+	} {
+		rec := e.member.authed(http.MethodPost, "/api/stores", body)
+		if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "forbidden_role") {
+			t.Fatalf("member linked create status %d body %s", rec.Code, rec.Body.String())
+		}
+	}
+	if got := countStores(); got != before {
+		t.Fatalf("stores after refused creates = %d, want %d", got, before)
+	}
+
+	rec := e.member.authed(http.MethodPost, "/api/stores", map[string]any{"name": "Costco", "kind": "physical"})
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("member plain create status %d body %s", rec.Code, rec.Body.String())
+	}
+	rec = e.owner.authed(http.MethodPost, "/api/stores", map[string]any{"name": "Smiths", "kind": "physical", "linkedProvider": "kroger"})
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("owner linked create status %d body %s", rec.Code, rec.Body.String())
+	}
+	var linked sql.NullString
+	if err := e.db.QueryRow(`SELECT linked_provider FROM stores WHERE household_id = ? AND name = 'Smiths'`, e.house).Scan(&linked); err != nil || linked.String != "kroger" {
+		t.Fatalf("owner store linked = %v (%v)", linked, err)
+	}
+}
