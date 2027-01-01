@@ -60,7 +60,8 @@ for (const [width, height] of [[390, 844], [320, 700]] as const) {
     await expect(page).toHaveURL(/\/household#store-app$/)
     const heading = page.getByRole('heading', { name: 'Store app', level: 3 })
     await expect(heading).toBeFocused()
-    await expect(heading).toBeInViewport({ ratio: 1 })
+    // Scrolling to the heading can land a fraction of a pixel short, so allow a sliver clipped.
+    await expect(heading).toBeInViewport({ ratio: 0.95 })
 
     await page.goBack()
     await expect(page.getByRole('heading', { name: 'Scan queue' })).toBeVisible()

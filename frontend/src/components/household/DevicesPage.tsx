@@ -1,33 +1,30 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, Group, Stack, Text, Title } from '@stockbot/ui/primitives';
-import { hostedErrorSentence, type Device } from '@stockbot/shared/contract';
+import { hostedErrorSentence } from '@stockbot/shared/contract';
 import { CONNECT_SCANNER_OR_HUB_LABEL, resolveWallBarcodeSettings } from './kitCopy456';
-import { ApiError, listDevices } from '../../api/client';
+import { ApiError } from '../../api/client';
 import { useHouseholdSession } from '../auth/householdSession';
 import { DeviceScannerList } from './deviceScannerShared';
 import { useLiveHint } from './liveHints';
+import { useDeviceList } from './useDeviceList';
 import { PairingDialog } from './PairingDialog';
 import { WallBarcodeSheetModal } from './WallBarcodeSheetModal';
 import { deviceTouchTarget } from './touchTarget';
+
+function loadErrorSentence(loadError: unknown): string {
+  if (loadError === null) return '';
+  return loadError instanceof ApiError ? hostedErrorSentence(loadError.code) : 'Stockbot could not load devices.';
+}
 
 export function DevicesPage() {
   const { auth } = useHouseholdSession();
   const active = auth?.households.find((row) => row.id === auth.activeHouseholdId) ?? null;
   const owner = active?.role === 'owner';
   const householdName = active?.name ?? 'this household';
-  const [devices, setDevices] = useState<Device[]>([]);
-  const [error, setError] = useState('');
+  const { devices, loadError, load, updateDevices } = useDeviceList();
+  const error = loadErrorSentence(loadError);
   const [pairing, setPairing] = useState(false);
   const [wallSheet, setWallSheet] = useState(false);
-
-  const load = useCallback(async () => {
-    try {
-      setDevices(await listDevices());
-      setError('');
-    } catch (requestError) {
-      setError(requestError instanceof ApiError ? hostedErrorSentence(requestError.code) : 'Stockbot could not load devices.');
-    }
-  }, []);
 
   useEffect(() => {
     void Promise.resolve().then(load);
@@ -50,7 +47,7 @@ export function DevicesPage() {
       <DeviceScannerList
         devices={devices}
         isOwner={owner}
-        onDevicesChange={setDevices}
+        onDevicesChange={updateDevices}
         onReload={load}
       />
       <PairingDialog

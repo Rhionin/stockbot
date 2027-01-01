@@ -115,8 +115,19 @@ export function HistoryPage({ inlineItemId, unit, onChanged, onView, onFailed, r
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [olderError, setOlderError] = useState('');
   const olderHere = older?.name === savedName ? older : null;
+  // Reloads overlap (corrections, pane stock actions, item-changed events):
+  // only the newest load, while mounted, may land. `appliedLoads` counts the
+  // loads that replaced the view, so a Show more page from before one is dropped.
+  const loadGeneration = useRef(0);
+  const appliedLoads = useRef(0);
+
+  useEffect(() => () => {
+    loadGeneration.current += 1;
+  }, []);
 
   const load = useCallback(async () => {
+    const request = ++loadGeneration.current;
+    const stale = () => request !== loadGeneration.current;
     setError('');
     setOfflineLoad(false);
     const stamp = lastKnownStamp();
@@ -126,17 +137,20 @@ export function HistoryPage({ inlineItemId, unit, onChanged, onView, onFailed, r
     }
     try {
       const next = grouped ? await getGroupHistory(subjectId) : await getItemHistory(subjectId);
+      if (stale()) return;
       writeLastKnown(savedName, { ...next, moves: next.moves.slice(0, ITEM_HISTORY_LIMIT) }, stamp);
+      appliedLoads.current += 1;
       setFresh({ name: savedName, view: next, at: Date.now() });
       setOlder(null);
     } catch (requestError) {
+      if (stale()) return;
       const message = inlineFailure(requestError, 'Unable to load history.');
       setOfflineLoad(message === null);
       setError(message ?? '');
       timing.current?.failed();
       onFailed?.();
     } finally {
-      setLoading(false);
+      if (!stale()) setLoading(false);
     }
   }, [grouped, subjectId, savedName, onFailed]);
 
@@ -166,12 +180,15 @@ export function HistoryPage({ inlineItemId, unit, onChanged, onView, onFailed, r
   const orderedMoves = olderHere ? [...(view?.moves ?? []), ...olderHere.moves] : (view?.moves ?? []);
   const showOlder = async () => {
     if (nextBefore === undefined) return;
+    const viewLoad = appliedLoads.current;
     setLoadingOlder(true);
     setOlderError('');
     try {
       const page = await getItemHistory(subjectId, { before: nextBefore });
+      if (viewLoad !== appliedLoads.current) return;
       setOlder({ name: savedName, moves: [...(olderHere?.moves ?? []), ...page.moves], next: page.nextBefore });
     } catch (requestError) {
+      if (viewLoad !== appliedLoads.current) return;
       setOlderError(inlineFailure(requestError, 'Unable to load history.') ?? 'Unable to load history.');
     } finally {
       setLoadingOlder(false);
