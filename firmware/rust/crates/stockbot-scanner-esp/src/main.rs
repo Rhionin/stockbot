@@ -284,7 +284,9 @@ fn run() -> Result<(), esp_idf_svc::sys::EspError> {
         backlight_channel: peripherals.ledc.channel0,
     });
     #[cfg(feature = "atoms3lite_u173_bench")]
-    let mut display = display_u120::U120Display::new(grove_bus);
+    let forced_light = std::rc::Rc::new(std::cell::Cell::new(None));
+    #[cfg(feature = "atoms3lite_u173_bench")]
+    let mut display = display_u120::U120Display::new(grove_bus, forced_light.clone());
     #[cfg(not(any(
         feature = "sticks3_u173",
         feature = "sticks3_u173_uart",
@@ -534,6 +536,13 @@ fn run() -> Result<(), esp_idf_svc::sys::EspError> {
                     println!("TLM {}", stored_trial(&bench_nvs).to_json());
                 }
                 BenchCommand::Screen => controller.trace_screen(now_ms),
+                #[cfg(not(feature = "atoms3lite_u173_bench"))]
+                BenchCommand::Light(_) => log::warn!("bench: no light override on this target"),
+                #[cfg(feature = "atoms3lite_u173_bench")]
+                BenchCommand::Light(level) => {
+                    forced_light.set(level);
+                    log::info!("bench: screen light {level:?}");
+                }
                 #[cfg(not(feature = "atoms3lite_u173_bench"))]
                 BenchCommand::Load(_) => log::warn!("bench: no unattended load on this target"),
                 #[cfg(feature = "atoms3lite_u173_bench")]
