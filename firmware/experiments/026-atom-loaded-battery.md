@@ -72,8 +72,19 @@ Started at a reported 90 % on USB, then base switch ON. Times from the bench ser
 Reported battery percentage by uptime: 63 at 1 min, 34 at 5, 12 at 10, 4 at 14, 0 from 20 minutes on.
 It ran about 11 more minutes at 0 %, so the percentage curve is wrong under load.
 
-Not yet read: the device's own boot record (resets, lowest voltage). Whether the battery ran out or
-the base was switched off is not confirmed.
+The device's own record, read over USB the next day:
+
+| Field | Value |
+| --- | --- |
+| Boots between power-on and going dark | One (`b48-45-8433b305`, `reset_power_on`); the next boot, `b49`, is another `reset_power_on` |
+| Brownout entries | None |
+| Last saved uptime | 1800 s, with 99 scans accepted and 0 refused; the server received the 100th after that |
+| Reader I2C errors, Wi-Fi reconnects | 0 and 0 |
+| Lowest recorded cell voltage | 3038 mV |
+
+The base was found the next morning still switched ON with every light out, so the battery most likely
+ran flat. It stayed switched on overnight. Back on USB with the switch OFF, it read 3460 mV at 19 s of
+uptime.
 
 ## Verdict
 
