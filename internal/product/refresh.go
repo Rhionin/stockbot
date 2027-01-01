@@ -134,7 +134,7 @@ func mergeRefresh(cached Product, upstream ProductSummary) Product {
 		merged.NetSizeOrigin = OriginOff
 		merged.fillDisplay()
 	}
-	if merged.NetSizeOrigin != OriginManual && merged.PackCount == nil && upstream.PackCount != nil && *upstream.PackCount >= 1 {
+	if merged.NetSizeOrigin != OriginManual && merged.PackCount == nil && upstream.PackCount != nil && ValidPackCount(*upstream.PackCount) {
 		pack := *upstream.PackCount
 		merged.PackCount = &pack
 	}
