@@ -12,8 +12,9 @@ docs/design/api-contract.md and firmware vectors; Vitest reads a firmware
 source file), so add an exclusion only after searching the area's tests for
 reads of that path, and re-include the exceptions after it.
 
-fly.toml is read only by the Go hosting test (internal/server/hosting_test.go), so
-go keeps it and the other lists that start from "**" exclude it.
+fly.toml is read only by Go tests (internal/server/hosting_test.go and
+cmd/server/fly_stop_test.go), so go keeps it and the other lists that start
+from "**" exclude it.
 
 firmware, watch_worker and infra are self-contained trees and list what they read.
 The firmware list is firmware-rust.yml's own pull_request paths, which
