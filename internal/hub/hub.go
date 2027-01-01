@@ -8,8 +8,6 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
-	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -667,6 +665,7 @@ func (h *Hub) applyUpdate(ctx context.Context, rel Release) error {
 		h.mu.Unlock()
 		return err
 	}
+	earlier := h.state.Pending
 	h.state.Pending = &PendingUpdate{
 		Version:         rel.Version,
 		PreviousVersion: running,
@@ -675,8 +674,12 @@ func (h *Hub) applyUpdate(ctx context.Context, rel Release) error {
 		Deadline:        h.now().Add(WatchdogLimit),
 	}
 	if err := h.persist(); err != nil {
+		// Without a saved pending record the watchdog cannot roll back, so
+		// the supervisor must keep starting the release that is running now.
+		h.state.Pending = earlier
+		restoreErr := restoreCurrent(root, previous)
 		h.mu.Unlock()
-		return err
+		return errors.Join(err, restoreErr)
 	}
 	check := h.opts.SelfCheck
 	if check == nil {
@@ -724,11 +727,7 @@ func (h *Hub) rollback() error {
 		return errors.New("there is no update to roll back")
 	}
 	if h.releaseRoot != "" {
-		if pending.PreviousPath != "" {
-			if err := restoreLink(h.releaseRoot, pending.PreviousPath); err != nil {
-				return err
-			}
-		} else if err := os.Remove(filepath.Join(h.releaseRoot, "current")); err != nil && !errors.Is(err, os.ErrNotExist) {
+		if err := restoreCurrent(h.releaseRoot, pending.PreviousPath); err != nil {
 			return err
 		}
 	}
