@@ -30,6 +30,17 @@
   margin: 0;
 }
 
+/* The name opens the item's details, but keeps the plain look of the round 4 rows.
+   It stays an inline text link so the name line still truncates; the whole row is the tap target. */
+.shopping-row a.shopping-row__open[data-product-link] {
+  color: inherit;
+  text-decoration: none;
+}
+
+.shopping-row__main[data-openable] {
+  cursor: pointer;
+}
+
 [data-ui~='shopping-row-meta'] {
   display: flex !important; /* the Text primitive sets inline display: block */
   align-items: center;
