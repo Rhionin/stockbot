@@ -1,11 +1,12 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { pressMenuItem } from '../../test/menuAction';
 import { MemoryRouter, useLocation } from 'react-router-dom';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ShoppingListEntry } from '@stockbot/shared/types';
 import { PaneHost } from '../inventory/PaneHost';
 import { shoppingListEntry } from '../../testFixtures/wire';
 import { ShoppingLineRow, type ShoppingLineRowProps } from './ShoppingLineRow';
+import { mockPhoneLayout } from '../../test/phoneLayout';
 
 const baseEntry = (fields: Partial<ShoppingListEntry> = {}) => shoppingListEntry({
   id: 'line-1',
@@ -270,5 +271,35 @@ describe('ShoppingLineRow thumbnail', () => {
     view.unmount();
     renderRow(groupEntry('crunchy'), { imageUrl: 'https://img.test/ignored.jpg' });
     expect(thumb().querySelector('img')).toHaveAttribute('src', 'https://img.test/crunchy.jpg');
+  });
+});
+
+describe('ShoppingLineRow on a phone', () => {
+  afterEach(() => vi.restoreAllMocks());
+  const onPhone = mockPhoneLayout;
+
+  it('shows the amount as a chip that opens the amount sheet, not the item details', () => {
+    onPhone();
+    renderRow(baseEntry({ quantity: 5 }));
+    const chip = screen.getByRole('button', { name: 'Change amount for Rolled oats, now 5' });
+    expect(chip).toHaveTextContent('×5');
+    expect(screen.queryByRole('button', { name: 'One more Rolled oats' })).not.toBeInTheDocument();
+    fireEvent.click(chip);
+    expect(screen.getByRole('dialog', { name: 'How many Rolled oats?' })).toBeInTheDocument();
+    expect(openedItem()).toBeNull();
+  });
+
+  it('keeps the row actions menu beside the chip', () => {
+    onPhone();
+    renderRow(baseEntry());
+    expect(screen.getByRole('button', { name: 'Actions for Rolled oats' })).toBeInTheDocument();
+  });
+
+  it('shows a read-only amount as a compact count that still names the unit', () => {
+    onPhone();
+    renderRow(baseEntry({ id: '' }), { canEditAmount: false });
+    const amount = screen.getByRole('group', { name: 'Amount for Rolled oats: 2 bags' });
+    expect(amount).toHaveTextContent('×2');
+    expect(screen.queryByRole('button', { name: /Change amount/ })).not.toBeInTheDocument();
   });
 });
