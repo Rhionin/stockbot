@@ -240,6 +240,26 @@ class DnsWorkflowTest(unittest.TestCase):
             {("apply", "Plan and apply", "env.CLOUDFLARE_API_TOKEN")},
         )
 
+    def test_apply_passes_the_fly_hostname_and_ownership_record_from_repo_variables(self) -> None:
+        env = self.apply["jobs"]["apply"]["env"]
+        for key, var in (("TF_VAR_fly_hostname", "CLOUDFLARE_FLY_HOSTNAME"),
+                         ("TF_VAR_fly_ownership_value", "CLOUDFLARE_FLY_OWNERSHIP_VALUE"),
+                         ("TF_VAR_fly_ownership_record_id", "CLOUDFLARE_FLY_OWNERSHIP_RECORD_ID")):
+            self.assertEqual(env[key], "${{ vars.%s }}" % var)
+
+    def check_variables(self, **env: str) -> subprocess.CompletedProcess[str]:
+        script = step_named(self.apply["jobs"]["apply"], "Check the repo variables")["run"]
+        base = {"PATH": os.environ["PATH"], "TF_VAR_tunnel_id": "tun", "TF_VAR_stockbot_record_id": "rec"}
+        return subprocess.run(["bash", "-c", script], env={**base, **env}, capture_output=True, text=True)
+
+    def test_a_fly_run_stops_before_planning_without_the_fly_hostname(self) -> None:
+        # Without it the plan would repoint the live record at a default host.
+        refused = self.check_variables(TF_VAR_target="fly", TF_VAR_fly_hostname="")
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertIn("CLOUDFLARE_FLY_HOSTNAME", refused.stdout)
+        self.assertEqual(self.check_variables(TF_VAR_target="fly", TF_VAR_fly_hostname="abc.app.fly.dev").returncode, 0)
+        self.assertEqual(self.check_variables(TF_VAR_target="tunnel", TF_VAR_fly_hostname="").returncode, 0)
+
     def test_ci_never_applies(self) -> None:
         for job_id, job in self.ci["jobs"].items():
             self.assertNotRegex(run_text(job), r"tofu\s+apply|terraform\s+apply", job_id)
