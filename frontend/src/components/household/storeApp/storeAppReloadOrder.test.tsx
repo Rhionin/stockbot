@@ -103,3 +103,37 @@ describe('StoreAppSection reloads that finish out of order', () => {
     expect(screen.queryByText(krogerAppCopy.rowLoadFailed)).toBeNull();
   });
 });
+
+describe('StoreAppSection opened at #store-app', () => {
+  const renderSection = () => render(
+    <MemoryRouter><StoreAppSection householdId="hh-1" householdName="Home" isAdmin /></MemoryRouter>,
+  );
+
+  it('scrolls to the section and focuses its heading once the store app has loaded', async () => {
+    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView');
+    window.location.hash = '#store-app';
+    try {
+      renderSection();
+      await answer(0, connectedApp);
+      const heading = await screen.findByRole('heading', { name: krogerAppCopy.rowTitle });
+      await vi.waitFor(() => expect(heading).toHaveFocus());
+      expect(scroll.mock.contexts).toContain(heading.closest('section'));
+    } finally {
+      scroll.mockRestore();
+      window.location.hash = '';
+    }
+  });
+
+  it('leaves focus alone when the page was opened without the hash', async () => {
+    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView');
+    try {
+      renderSection();
+      await answer(0, connectedApp);
+      expect(await screen.findByText(krogerAppCopy.rowConnected)).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: krogerAppCopy.rowTitle })).not.toHaveFocus();
+      expect(scroll).not.toHaveBeenCalled();
+    } finally {
+      scroll.mockRestore();
+    }
+  });
+});

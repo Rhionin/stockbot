@@ -28,6 +28,7 @@ import {
   listProviders,
   postKrogerAppTest,
 } from '../../../api/client';
+import { useFocusOnHash } from '../../../utils/useFocusOnHash';
 import { useLatestRequest } from '../../../utils/useLatestRequest';
 import { KrogerAppSetupModal } from './KrogerAppSetupModal';
 import { RemoveStoreAppDialog } from './RemoveStoreAppDialog';
@@ -128,6 +129,9 @@ export function StoreAppSection({
   useEffect(() => {
     void Promise.resolve().then(reload);
   }, [reload]);
+
+  // Getting started's Store setup link opens /household#store-app.
+  useFocusOnHash('#store-app', 'store-app-heading', !loading);
 
   useEffect(() => {
     if (setupStepOnOpen === undefined) return;
@@ -324,7 +328,7 @@ export function StoreAppSection({
   return (
     <section className="store-app-section" aria-labelledby="store-app-heading">
       <Group justify="space-between" align="flex-start" wrap="nowrap">
-        <Title id="store-app-heading" order={3}>{krogerAppCopy.rowTitle}</Title>
+        <Title id="store-app-heading" order={3} tabIndex={-1}>{krogerAppCopy.rowTitle}</Title>
         {app?.configured && canManage && (
           <Menu
             position="bottom-end"

@@ -14,6 +14,7 @@ import {
   storeRemovalPreview,
   type StoreRemovalPreview,
 } from '../../api/client';
+import { useFocusOnHash } from '../../utils/useFocusOnHash';
 import { useLatestRequest } from '../../utils/useLatestRequest';
 
 const NO_CART_STORE = '__none__';
@@ -126,12 +127,7 @@ export function StoresSection({ isOwner }: { isOwner?: boolean } = {}) {
   const [busy, setBusy] = useState<string | null>(null);
   const busyRef = useRef<string | null>(null);
 
-  const section = useRef<HTMLElement>(null);
-  useEffect(() => {
-    if (window.location.hash !== '#stores' || section.current === null) return;
-    section.current.scrollIntoView();
-    section.current.querySelector<HTMLElement>('#stores-heading')?.focus();
-  }, []);
+  useFocusOnHash('#stores', 'stores-heading');
 
   const fail = (at: string, e: unknown, fallback: string) => {
     const message = inlineFailure(e, fallback);
@@ -223,7 +219,7 @@ export function StoresSection({ isOwner }: { isOwner?: boolean } = {}) {
   };
 
   return (
-    <section id="stores" ref={section} aria-labelledby="stores-heading">
+    <section id="stores" aria-labelledby="stores-heading">
       <Title id="stores-heading" order={3} tabIndex={-1}>Stores</Title>
       <Text size="sm">Where you shop. Tag products and groups with the stores that carry them.</Text>
       <Failure message={failureAt('list')} />
