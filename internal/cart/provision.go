@@ -16,7 +16,7 @@ func (e *Engine) Provision(ctx context.Context, scope tenant.Scope, providerID P
 	if err := scope.Require(); err != nil {
 		return ProvisionReport{}, err
 	}
-	release, err := e.claimInFlight(providerID)
+	release, err := e.claimInFlight(scope, providerID)
 	if err != nil {
 		return ProvisionReport{}, err
 	}
@@ -68,20 +68,29 @@ func (e *Engine) Provision(ctx context.Context, scope tenant.Scope, providerID P
 	return run.sendBatches(batches, pushModality)
 }
 
-// claimInFlight reserves the provider's single provisioning slot and returns
-// the function that frees it.
-func (e *Engine) claimInFlight(providerID ProviderID) (release func(), err error) {
+// inFlightKey names one provisioning slot. Households have separate lists,
+// ledgers and credentials, so only sends for the same household and provider
+// are serialized.
+type inFlightKey struct {
+	householdID string
+	providerID  ProviderID
+}
+
+// claimInFlight reserves the household's single provisioning slot for the
+// provider and returns the function that frees it.
+func (e *Engine) claimInFlight(scope tenant.Scope, providerID ProviderID) (release func(), err error) {
+	key := inFlightKey{householdID: scope.HouseholdID(), providerID: providerID}
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	if _, exists := e.inFlight[providerID]; exists {
+	if _, exists := e.inFlight[key]; exists {
 		return nil, &ProvisionConflict{
 			Reason: fmt.Sprintf("provisioning operation already in progress for provider %q", providerID),
 		}
 	}
-	e.inFlight[providerID] = struct{}{}
+	e.inFlight[key] = struct{}{}
 	return func() {
 		e.mu.Lock()
-		delete(e.inFlight, providerID)
+		delete(e.inFlight, key)
 		e.mu.Unlock()
 	}, nil
 }
