@@ -21,8 +21,8 @@ The Expo project in `android-shell/` also builds for iOS. It's the same app on b
 - **`ios-testflight.yml`** builds a signed app and uploads it to TestFlight. It only runs when started by hand. It signs automatically through an App Store Connect API key, so Xcode creates and renews the certificate and profile, and no certificate is stored in the repo. Until the setup exists, it stops after its first step and lists what is missing.
 - **CJ's setup, in order (each step in GitHub or Apple's sites, never through chat):**
   1. Enrol in the Apple Developer Program.
-  2. In App Store Connect, create the app with bundle id `app.stockbot`.
-  3. Create a Team API key with the App Manager role, then add `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8_B64` (the `.p8` file, base64-encoded) as repository Actions secrets.
+  2. Register the explicit App ID `app.stockbot` under Certificates, Identifiers & Profiles (App Store Connect's New App list only shows registered ids), then in App Store Connect create the app "Stockbot: Pantry Inventory" with that bundle id.
+  3. Create a Team API key with the Admin role (Apple refuses cloud signing from App Manager and Developer keys), then add `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8_B64` (the `.p8` file, base64-encoded) as repository Actions secrets.
   4. Add the Team ID as the repository Actions variable `APPLE_TEAM_ID`.
   5. After the first upload, add yourself as an internal tester in TestFlight.
 - **Scan alerts on iPhone** need an APNs key later. That's a separate decision.
