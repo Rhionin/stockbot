@@ -1,5 +1,5 @@
 import { useContext, useState } from 'react';
-import { ActionIcon, Badge, Button, Checkbox, Menu, MenuItem, Text } from '@stockbot/ui/primitives';
+import { ActionIcon, Badge, Button, Group, Menu, MenuItem, Text } from '@stockbot/ui/primitives';
 import type { ShoppingListEntry } from '@stockbot/shared/types';
 import { PaneContext } from '../inventory/paneContext';
 import { ProductLink } from '../inventory/ProductLink';
@@ -44,7 +44,7 @@ export interface ShoppingLineRowProps {
   onWhereToBuy?: () => void;
   /** Names of the stores that carry this line. */
   storeTags?: string[];
-  /** Shown when the household has stores: ticking marks the line bought everywhere. */
+  /** On a plain store's chip, marks the line bought everywhere. It is a button, not a checkbox, because it acts at once. */
   onBought?: () => void;
   /** On a store's chip, tags an untagged line for that store. */
   hasIt?: { label: string; onPress: () => void };
@@ -105,13 +105,6 @@ export const ShoppingLineRow = (props: ShoppingLineRowProps) => {
   return (
     <div className="shopping-row" data-ui="shopping-row" role="group" aria-label={productName}>
       <div className="shopping-row__main" {...rowOpens}>
-        {props.onBought && (
-          <Checkbox
-            checked={false}
-            onChange={props.onBought}
-            aria-label={`Bought ${productName}`}
-          />
-        )}
         <ShoppingRowThumb src={imageUrl} name={title} />
         <div className="shopping-row__text">
           <Text fw={600} webHook="shopping-row-name">
@@ -212,8 +205,15 @@ export const ShoppingLineRow = (props: ShoppingLineRowProps) => {
           </Menu>
         )}
       </div>
-      {props.hasIt && (
-        <Button size="xs" variant="light" onPress={props.hasIt.onPress}>{props.hasIt.label}</Button>
+      {(props.hasIt || props.onBought) && (
+        <Group gap="xs" wrap="wrap">
+          {props.onBought && (
+            <Button size="xs" variant="light" aria-label={`Mark ${productName} bought`} onPress={props.onBought}>Mark bought</Button>
+          )}
+          {props.hasIt && (
+            <Button size="xs" variant="light" onPress={props.hasIt.onPress}>{props.hasIt.label}</Button>
+          )}
+        </Group>
       )}
       {canPick && (
         <TripBuyPickSheet
