@@ -1369,13 +1369,17 @@ interface ShoppingListPlanBasis {
   unit?: 'g' | 'ml';
   target:
     | { kind: 'amount'; value: number }
-    | { kind: 'months'; value: number; par: number }
+    | { kind: 'months'; value: number; par: number; units?: number }
     | { kind: 'group_amount'; goal: number; unit: 'g' | 'ml' }
     | { kind: 'none' };
   ratePerMonth?: number;
   replacing?: number;
   short: number;
 }
+// months: `value` is the item's months of stock, `par` the household's months
+// window, and `units` the stock level in item units that the measured pace asks
+// for over the item's window (the level the planner buys up to). `units` is
+// absent until the pace can be measured, and for product groups.
 
 /** Canonical W3 list row (default GET `items[]`). */
 interface ShoppingListEntryW3 extends ShoppingListEntry {

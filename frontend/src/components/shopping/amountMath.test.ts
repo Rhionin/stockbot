@@ -11,7 +11,17 @@ describe('amountMath', () => {
     expect(math).toEqual({ onHand: 2, target: 6, targetNote: 'your target', suggested: 4 });
   });
 
-  it('shows no sum for a months target, whose par is a months window', () => {
+  it('uses a months target\'s stock level in item units as the target', () => {
+    const math = amountMath(entry({ quantity: 5, computedQuantity: 5, planBasis: { onHand: 2, target: { kind: 'months', value: 2, par: 3, units: 7 }, short: 5 } }));
+    expect(math).toEqual({ onHand: 2, target: 7, targetNote: "2 months' worth", suggested: 5 });
+  });
+
+  it('says "a month\'s worth" for a one-month target', () => {
+    const math = amountMath(entry({ quantity: 3, computedQuantity: 3, planBasis: { onHand: 1, target: { kind: 'months', value: 1, par: 3, units: 4 }, short: 3 } }));
+    expect(math?.targetNote).toBe("a month's worth");
+  });
+
+  it('shows no sum for a months target before its pace is known, whose par is only a months window', () => {
     expect(amountMath(entry({ quantity: 3, computedQuantity: 3, planBasis: { onHand: 0, target: { kind: 'months', value: 3, par: 3 }, short: 3 } }))).toBeNull();
   });
 

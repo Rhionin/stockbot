@@ -21,6 +21,10 @@ type PlanTarget struct {
 	// group_amount
 	Goal int    `json:"goal,omitempty"`
 	Unit string `json:"unit,omitempty"`
+	// months: the stock level in item units that the measured pace asks for
+	// over the window (what the planner buys up to). Nil until the pace can be
+	// measured, and for product groups.
+	Units *int `json:"units,omitempty"`
 }
 
 // LinePlanView is read-time planner output for one line key.
@@ -174,6 +178,14 @@ func linePlanViewFromFact(fact Fact, phase Phase, months Months, now time.Time) 
 		view.LineKey = groupLineKey(view.GroupID)
 	}
 	view.Target = planTargetFromFact(fact, months)
+	if view.Target.Kind == "months" && fact.Group == "" {
+		if started, ok := phase.StartedAt(); ok {
+			if par, _, _, ok := ratePar(now, started, months, withResolvedOverride(fact)); ok {
+				units := int(par)
+				view.Target.Units = &units
+			}
+		}
+	}
 	view.Mode = replenishmentMode(fact)
 	if fact.Resolved.Target.Value > 0 && fact.Resolved.Target.Kind == restock.KindAmount {
 		v := int(fact.Resolved.Target.Value)
