@@ -117,8 +117,11 @@ describe('ShoppingLineRow opens the item', () => {
   });
 
   it('leaves the details closed when a control on the row is used', async () => {
-    renderRow(baseEntry(), { onBought: vi.fn() });
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Bought Rolled oats' }));
+    const onBought = vi.fn();
+    renderRow(baseEntry(), { onBought });
+    fireEvent.click(screen.getByRole('button', { name: 'Mark Rolled oats bought' }));
+    expect(onBought).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('checkbox')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Actions for Rolled oats' }));
     await screen.findByRole('menuitem', { name: 'Open item' });
     expect(openedItem()).toBeNull();

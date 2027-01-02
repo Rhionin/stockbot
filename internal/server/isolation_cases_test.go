@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Rhionin/stockbot/internal/api"
 	"github.com/Rhionin/stockbot/internal/cart"
@@ -147,6 +148,11 @@ var isolationCases = map[string]isolationCase{
 		kind:   kindListLeak,
 		reason: "summary counts are household-scoped like the list GET",
 		check:  checkShoppingListSummaryStaysInHousehold,
+	},
+	"GET /api/shopping-list/bought": {
+		kind:   kindListLeak,
+		reason: "another household's bought lines never appear in this list",
+		check:  checkShoppingListBoughtStaysInHousehold,
 	},
 }
 
@@ -503,6 +509,27 @@ func checkShoppingListSummaryStaysInHousehold(t *testing.T, fx *twoHouseholds) {
 		t.Fatalf("status %d body %s", rec.Code, rec.Body.String())
 	}
 	assertNoLeak(t, rec.Body.Bytes(), fx.Alder)
+}
+
+func checkShoppingListBoughtStaysInHousehold(t *testing.T, fx *twoHouseholds) {
+	t.Helper()
+	if _, err := fx.DB.Exec(`
+		INSERT INTO shopping_list_items (id, household_id, user_id, item_id, quantity, source, purchased_at)
+		VALUES ('sli-alder-bought', ?, ?, 'item-alder-bought', 2, 'manual', ?)`,
+		fx.Alder.ID, fx.Alder.ID, time.Now().UTC()); err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest(http.MethodGet, "/api/shopping-list/bought", nil)
+	stampHousehold(t, req, fx.Birch)
+	rec := httptest.NewRecorder()
+	fx.Handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d body %s", rec.Code, rec.Body.String())
+	}
+	assertNoLeak(t, rec.Body.Bytes(), fx.Alder)
+	if strings.Contains(rec.Body.String(), "sli-alder-bought") {
+		t.Fatalf("another household's bought line leaked: %s", rec.Body.String())
+	}
 }
 
 func checkSendResultsHidesForeignRows(t *testing.T, fx *twoHouseholds) {

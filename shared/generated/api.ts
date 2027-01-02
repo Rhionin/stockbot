@@ -494,6 +494,23 @@ export interface ShoppingListEntry {
   needsAttention?: NeedsAttention;
 }
 
+/** A line marked bought this trip and not yet stocked in. PATCH it with purchased false to move it back. Go: api.ShoppingListBoughtLine */
+export interface ShoppingListBoughtLine {
+  id: string;
+  itemId: string;
+  groupId?: string;
+  name: string;
+  quantity: number;
+  source: 'auto' | 'manual';
+  purchasedAt: string;
+  storeIds?: string[];
+}
+
+/** GET /api/shopping-list/bought response body, newest first. Go: api.ShoppingListBoughtResponse */
+export interface ShoppingListBoughtResponse {
+  items: ShoppingListBoughtLine[];
+}
+
 /** Uses seen since setup. A pace is known after usesNeeded of them. Go: history.Pace */
 export interface HistoryPace {
   known: boolean;
