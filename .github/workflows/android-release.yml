@@ -35,6 +35,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      - name: Report whether master pushes upload to Play
+        # The build job's if can only see repository or organization variables,
+        # so say plainly when the switch is missing or mistyped instead of skipping silently.
+        env:
+          AUTO_UPLOAD: ${{ vars.ANDROID_INTERNAL_AUTO_UPLOAD }}
+        run: |
+          if [[ "${AUTO_UPLOAD,,}" == true ]]; then
+            echo "Auto-upload is on: master pushes build, sign and upload to Internal testing."
+          else
+            printf '::warning::Auto-upload is off: repository variable ANDROID_INTERNAL_AUTO_UPLOAD is %q (length %d), not "true". A value saved in the stockbot-play-internal environment is not visible to the build job.\n' "$AUTO_UPLOAD" "${#AUTO_UPLOAD}"
+          fi
       - run: python3 -m unittest discover -s android-shell/scripts -p 'test_play_release.py'
       - name: Verify signer behavior using disposable test keys
         run: bash android-shell/scripts/test-upload-signer.sh
