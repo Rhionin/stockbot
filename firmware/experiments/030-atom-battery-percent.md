@@ -31,6 +31,7 @@ The curve is rejected if it misses by more than 20 points in the first 19 minute
 
 ## Evidence
 
-Not run yet.
+Before the run: build `5e028594cdf5`, load armed, 4052 mV on USB (run 1 started from about 4046),
+1225 receipts. Not run yet.
 
 ## Verdict

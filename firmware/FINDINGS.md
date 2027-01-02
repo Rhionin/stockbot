@@ -54,6 +54,7 @@ section for a part before changing it.
 | F-028 | On the A151 Atomic Battery Base, fully charged, the AtomS3 Lite with U173 and U120 ran about 31 minutes on one boot with no brownout while idle (reader not decoding, no scans). One run. | `experiments/023-atom-battery-base.md`, build `ae2f8780b02b`, 2026-12-30 |
 | F-029 | (was H-15) The Atom's `scanner_i2c` at power-on was a normal slow reader start reported as a fault. With 3 s of grace, four power-on boots logged none, against five of five before. | `experiments/025-atom-product-build.md`, build `8f7654243e3b`, 2026-12-30 |
 | F-030 | Idle on USB with the battery full, the Atom, U173 and U120 average 1.45 W (285 mA at 5 V), against the battery base's 300 mA limit. Without the U173 the average is 0.69 W (132 mA). The U120 backlight is about 0.06 W. The reader's idle sleep and button-mode setup codes did not lower it. | `experiments/026-atom-loaded-battery.md` to `029-atom-reader-idle-sleep.md`, builds `2ca4a83768fc` and `23e8894822bb`, 2026-12-31 |
+| F-031 | In one run, the battery base carried 100 injected scans over 30 minutes: all delivered, one boot, no brownout entry, dark about 31 minutes after power-on. The cell fell to 3.04 V. | `experiments/026-atom-loaded-battery.md`, build `23e8894822bb`, 2027-01-01 |
 
 ## Open hypotheses
 
