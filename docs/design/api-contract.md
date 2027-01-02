@@ -212,6 +212,7 @@ POST /api/scans/batch-commit
 GET /api/inventory
 GET /api/shopping-list
 GET /api/shopping-list/send-results
+GET /api/shopping-list/bought
 GET /api/stores
 POST /api/stores
 PATCH /api/stores/{id}
@@ -2000,7 +2001,7 @@ interface KrogerNotConnectedBody {       // 409 kroger_not_connected
 |---|---|---|---|
 | `GET /api/stores` | | `200 StoresResponse` | |
 | `POST /api/stores` | `{name, kind?, linkedProvider?, locationId?, locationChain?}` | `201 Store`, appended last; starts a `store_setup` check if checking is on | `validation`, `store_name_taken`, `store_already_linked` |
-| `PATCH /api/stores/{id}` | any of the same fields | `200 Store`. A location change deletes the store's availability rows and starts a check; unlinking clears location and rows. | `validation`, `store_name_taken`, `store_already_linked` |
+| `PATCH /api/stores/{id}` | any of the same fields, plus `moveLink?` | `200 Store`. A location change deletes the store's availability rows and starts a check; unlinking clears location and rows. With `moveLink: true` and a `linkedProvider`, the store that held the link is unlinked (as above) in the same step instead of refusing; a missing target is `404` and the old link stays. | `validation`, `store_name_taken`, `store_already_linked` |
 | `GET /api/stores/{id}/removal-preview` | | `200 StoreRemovalPreview` (DEP-4) | |
 | `DELETE /api/stores/{id}` | | `204` (DEP-4) | |
 | `PUT /api/stores/order` | `{storeIds}`, exact permutation | `200 StoresResponse` | `validation`, `conflict`, `not_found` |

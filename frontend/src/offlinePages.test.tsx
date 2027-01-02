@@ -18,6 +18,7 @@ import { ProvisionButton } from './components/shopping/ProvisionButton';
 import { ShoppingListPage } from './components/shopping/ShoppingListPage';
 import type { ScanEntry, ShoppingListEntry } from '@stockbot/shared/types';
 import { shoppingListEntry } from './testFixtures/wire';
+import { stubQueueFetch } from './test/openQueue';
 
 class FakeEventSource {
   readonly url: string;
@@ -83,7 +84,7 @@ describe('offline sentence appears once on each page', () => {
       name: 'confirm',
       run: async () => {
         const pending = [scan('scan-milk', '111')];
-        vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        stubQueueFetch(vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
           const url = String(input);
           const method = init?.method ?? 'GET';
           if (url.endsWith('/commit') && method === 'POST') return Promise.reject(new TypeError('Failed to fetch'));
@@ -106,7 +107,7 @@ describe('offline sentence appears once on each page', () => {
     {
       name: 'LedgerPage',
       run: async () => {
-        vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
+        stubQueueFetch(vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
         shell(<LedgerPage />);
         expect(await screen.findByText(OFFLINE_SENTENCE)).toBeInTheDocument();
         expectOnce();
@@ -115,7 +116,7 @@ describe('offline sentence appears once on each page', () => {
     {
       name: 'HistoryPage',
       run: async () => {
-        vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
+        stubQueueFetch(vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
         render(
           <MemoryRouter initialEntries={['/inventory/item-1/history']}>
             <ServerNoticeBanner />
@@ -131,7 +132,7 @@ describe('offline sentence appears once on each page', () => {
     {
       name: 'SettingsPage',
       run: async () => {
-        vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
+        stubQueueFetch(vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
         shell(<SettingsPage />);
         expect(await screen.findByText(OFFLINE_SENTENCE)).toBeInTheDocument();
         expectOnce();
@@ -140,7 +141,7 @@ describe('offline sentence appears once on each page', () => {
     {
       name: 'AppMenu',
       run: async () => {
-        vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
+        stubQueueFetch(vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
         shell(
           <HouseholdSessionContext.Provider value={{ required: false, logout: () => undefined, auth: null, replaceAuth: () => undefined }}>
             <AppMenu onCredentialsChanged={() => undefined} />
@@ -156,7 +157,7 @@ describe('offline sentence appears once on each page', () => {
     {
       name: 'ShoppingListPage',
       run: async () => {
-        vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
+        stubQueueFetch(vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
         shell(<ShoppingListPage />);
         expect(await screen.findByText(OFFLINE_SENTENCE)).toBeInTheDocument();
         expectOnce();
@@ -165,7 +166,7 @@ describe('offline sentence appears once on each page', () => {
     {
       name: 'KrogerAppSetupModal',
       run: async () => {
-        vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
+        stubQueueFetch(vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
         shell(
           <KrogerAppSetupModal
             opened
@@ -195,7 +196,7 @@ describe('offline sentence appears once on each page', () => {
     {
       name: 'ProvisionButton',
       run: async () => {
-        vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
+        stubQueueFetch(vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
         shell(<ProvisionButton provider={null} entries={[shoppingEntry()]} onFinished={() => undefined} />);
         fireEvent.click(screen.getByRole('button', { name: 'Send to your store' }));
         expect(await screen.findByText(OFFLINE_SENTENCE)).toBeInTheDocument();
@@ -205,7 +206,7 @@ describe('offline sentence appears once on each page', () => {
     {
       name: 'Diagnostics',
       run: async () => {
-        vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
+        stubQueueFetch(vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
         shell(<DiagnosticsPage />);
         expect(await screen.findByText(OFFLINE_SENTENCE)).toBeInTheDocument();
         expectOnce();
@@ -214,7 +215,7 @@ describe('offline sentence appears once on each page', () => {
     {
       name: 'Inventory',
       run: async () => {
-        vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
+        stubQueueFetch(vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
         shell(<InventoryPage />);
         expect(await screen.findByText(OFFLINE_SENTENCE)).toBeInTheDocument();
         expect(screen.queryByText('Your inventory is empty.')).not.toBeInTheDocument();

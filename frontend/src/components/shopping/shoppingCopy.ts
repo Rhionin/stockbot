@@ -27,3 +27,13 @@ export const itemsPhrase = (count: number): string => `${count} ${count === 1 ? 
 
 export const SHOPPING_TIP_KEY = 'stockbot:shopping-send-tip-dismissed';
 export const SHOPPING_TIP = "Send to Kroger adds the whole list at once. You don't need to tick anything.";
+
+/** Needs attention: marks an item flagged for a missing barcode the same way as the item's switch. */
+// Approved by CJ, 2027-01-01 ("Not needed" read as "I don't need this item"). Under the "No barcode (n)" heading.
+export const NO_BARCODE_BUTTON = "Doesn't have one";
+export const noBarcodeButtonAria = (name: string) => `${name} doesn't have a barcode`;
+export const NO_BARCODE_FAILED = 'Unable to mark this item. Try again.';
+export const NO_BARCODE_MARKED = "Marked as not having a barcode. Send skips it.";
+export const NO_BARCODE_UNDO_FAILED = "Couldn't undo. Turn off \"Doesn't have a barcode\" on the item.";
+// CJ approved this wording (Jan 1 2027, issue 1325).
+export const emptyStoreChip = (storeName: string): string => `Nothing on the list is for ${storeName} yet.`;

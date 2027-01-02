@@ -59,6 +59,13 @@ func (h *UpdateHandler) Handle(req Request[api.ProductWriteBody, updateProductPa
 			return api.ProductWriteResponse{}, inputOrInternal(err)
 		}
 	}
+	// A category is this household's own; other households keep theirs.
+	// An unchanged category leaves the shared one free for catalog updates.
+	if strings.TrimSpace(existing.Category) != strings.TrimSpace(req.Body.Category) {
+		if err := h.Catalog.SaveCategory(req.Context, scope, prod.ID, req.Body.Category); err != nil {
+			return api.ProductWriteResponse{}, inputOrInternal(err)
+		}
+	}
 
 	if req.Body.NoBarcode != nil {
 		if err := h.Catalog.SetNoBarcode(req.Context, scope, prod.ID, *req.Body.NoBarcode); err != nil {
@@ -105,6 +112,9 @@ func applySizeText(prod *product.Product, body api.ProductWriteBody) error {
 	parsed, ok := product.ParseNetSize(text)
 	if !ok {
 		return BadRequest("Enter a size and a unit together.")
+	}
+	if parsed.HasPack && !product.ValidPackCount(parsed.PackCount) {
+		return BadRequest(product.PackCountMessage)
 	}
 	prod.ApplyParsedSize(parsed)
 	return nil

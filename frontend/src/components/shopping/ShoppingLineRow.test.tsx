@@ -1,11 +1,12 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { pressMenuItem } from '../../test/menuAction';
-import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it, vi } from 'vitest';
+import { MemoryRouter, useLocation } from 'react-router-dom';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ShoppingListEntry } from '@stockbot/shared/types';
-import { PaneContext } from '../inventory/paneContext';
+import { PaneHost } from '../inventory/PaneHost';
 import { shoppingListEntry } from '../../testFixtures/wire';
 import { ShoppingLineRow, type ShoppingLineRowProps } from './ShoppingLineRow';
+import { mockPhoneLayout } from '../../test/phoneLayout';
 
 const baseEntry = (fields: Partial<ShoppingListEntry> = {}) => shoppingListEntry({
   id: 'line-1',
@@ -16,9 +17,17 @@ const baseEntry = (fields: Partial<ShoppingListEntry> = {}) => shoppingListEntry
   ...fields,
 });
 
-const renderRow = (entry: ShoppingListEntry, props: Partial<ShoppingLineRowProps> = {}, openItem = vi.fn()) => render(
-  <MemoryRouter>
-    <PaneContext.Provider value={{ openItem } as never}>
+const Url = () => {
+  const location = useLocation();
+  return <output data-testid="url">{location.pathname}{location.search}</output>;
+};
+
+const openedItem = () => new URLSearchParams(screen.getByTestId('url').textContent.replace(/^[^?]*/, '')).get('item');
+
+const renderRow = (entry: ShoppingListEntry, props: Partial<ShoppingLineRowProps> = {}) => render(
+  <MemoryRouter initialEntries={['/shopping']}>
+    <PaneHost>
+    <Url />
     <ShoppingLineRow
       entry={entry}
       productName="Rolled oats"
@@ -40,7 +49,7 @@ const renderRow = (entry: ShoppingListEntry, props: Partial<ShoppingLineRowProps
       onRemove={vi.fn()}
       {...props}
     />
-    </PaneContext.Provider>
+    </PaneHost>
   </MemoryRouter>,
 );
 
@@ -94,16 +103,48 @@ describe('ShoppingLineRow meta line', () => {
   });
 });
 
-describe('ShoppingLineRow name', () => {
-  it('is plain text, and the row menu opens the item', async () => {
-    const openItem = vi.fn();
-    renderRow(baseEntry(), {}, openItem);
-    expect(screen.getByText('Rolled oats')).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Rolled oats' })).not.toBeInTheDocument();
+describe('ShoppingLineRow opens the item', () => {
+  it('opens the item details when the name is tapped', () => {
+    renderRow(baseEntry());
+    fireEvent.click(screen.getByRole('link', { name: 'Details for Rolled oats' }));
+    expect(openedItem()).toBe('oats');
+  });
+
+  it('opens the item details when the rest of the row is tapped', () => {
+    renderRow(baseEntry({ basis: { mode: 'target', instanceCount: 0, consumedUnits: 2, requested: 2, targetQuantity: 2 } }));
+    fireEvent.click(screen.getByText('0 on hand'));
+    expect(openedItem()).toBe('oats');
+  });
+
+  it('leaves the details closed when a control on the row is used', async () => {
+    const onBought = vi.fn();
+    renderRow(baseEntry(), { onBought });
+    fireEvent.click(screen.getByRole('button', { name: 'Mark Rolled oats bought' }));
+    expect(onBought).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for Rolled oats' }));
+    await screen.findByRole('menuitem', { name: 'Open item' });
+    expect(openedItem()).toBeNull();
+  });
+
+  it('opens the chosen member of a group row', () => {
+    renderRow(baseEntry({
+      itemId: 'skippy',
+      group: { id: 'pb', name: 'Peanut butter', rule: 'favorite', ruleConfirmed: true, members: [
+        { itemId: 'jif', productId: 'p1', name: 'Peanut butter, creamy', onHand: 1 },
+        { itemId: 'skippy', productId: 'p2', name: 'Peanut butter, crunchy', onHand: 0 },
+      ] },
+    }));
+    fireEvent.click(screen.getByRole('link', { name: 'Details for Peanut butter, crunchy' }));
+    expect(openedItem()).toBe('skippy');
+  });
+
+  it('still opens the item from the row menu', async () => {
+    renderRow(baseEntry());
     screen.getByRole('button', { name: 'Actions for Rolled oats' }).click();
     await screen.findByRole('menuitem', { name: 'Open item' });
     await pressMenuItem('Open item');
-    expect(openItem).toHaveBeenCalledWith('oats');
+    expect(openedItem()).toBe('oats');
   });
 });
 
@@ -233,5 +274,46 @@ describe('ShoppingLineRow thumbnail', () => {
     view.unmount();
     renderRow(groupEntry('crunchy'), { imageUrl: 'https://img.test/ignored.jpg' });
     expect(thumb().querySelector('img')).toHaveAttribute('src', 'https://img.test/crunchy.jpg');
+  });
+});
+
+describe('ShoppingLineRow on a phone', () => {
+  afterEach(() => vi.restoreAllMocks());
+  const onPhone = mockPhoneLayout;
+
+  it('shows the amount as a chip that opens the amount sheet, not the item details', () => {
+    onPhone();
+    renderRow(baseEntry({ quantity: 5 }));
+    const chip = screen.getByRole('button', { name: 'Change amount for Rolled oats, now 5' });
+    expect(chip).toHaveTextContent('Buy 5');
+    expect(screen.queryByRole('button', { name: 'One more Rolled oats' })).not.toBeInTheDocument();
+    fireEvent.click(chip);
+    expect(screen.getByRole('dialog', { name: 'Rolled oats to buy' })).toBeInTheDocument();
+    expect(openedItem()).toBeNull();
+  });
+
+  it('explains the amount as the gap to the target, in the item\'s unit', () => {
+    onPhone();
+    renderRow(baseEntry({ quantity: 4, computedQuantity: 4, planBasis: { onHand: 2, target: { kind: 'none' }, replacing: 4, short: 4 } }));
+    fireEvent.click(screen.getByRole('button', { name: 'Change amount for Rolled oats, now 4' }));
+    const sheet = screen.getByRole('dialog', { name: 'Rolled oats to buy' });
+    expect(sheet).toHaveTextContent('At home2 bags');
+    expect(sheet).toHaveTextContent('Targetwhat you had before using 46 bags');
+    expect(sheet).toHaveTextContent('To reach target4 bags');
+    expect(sheet).toHaveTextContent("You'll have 6 bags after this trip.");
+  });
+
+  it('keeps the row actions menu beside the chip', () => {
+    onPhone();
+    renderRow(baseEntry());
+    expect(screen.getByRole('button', { name: 'Actions for Rolled oats' })).toBeInTheDocument();
+  });
+
+  it('shows a read-only amount as a compact count that still names the unit', () => {
+    onPhone();
+    renderRow(baseEntry({ id: '' }), { canEditAmount: false });
+    const amount = screen.getByRole('group', { name: 'Amount for Rolled oats: 2 bags' });
+    expect(amount).toHaveTextContent('Buy 2');
+    expect(screen.queryByRole('button', { name: /Change amount/ })).not.toBeInTheDocument();
   });
 });

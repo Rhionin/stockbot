@@ -18,10 +18,12 @@ import (
 	"github.com/Rhionin/stockbot/internal/tenant"
 )
 
-// CartRestartAfter is how long an open Kroger cart can go without a send
-// before the next send starts a new one. By then the earlier lines have almost
-// certainly been checked out or expired, and topping up would send only the
-// difference to a cart that no longer holds them.
+// CartRestartAfter is how long after its first send a Kroger cart stays open;
+// the next send after that starts a new one, even if the cart was topped up in
+// between. The owner wants a fresh cart at least once a week: by then the
+// earlier lines have almost certainly been checked out or expired, and topping
+// up would send only the difference to a cart that no longer holds them. A
+// put-away burst restarts the cart sooner.
 const CartRestartAfter = 7 * 24 * time.Hour
 
 // DrainTimeout bounds how long a read waits for the list writer to catch up.

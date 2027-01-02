@@ -133,10 +133,15 @@ describe('WhatsNewPage', () => {
     const served = Object.entries(releaseNoteFiles);
     expect(served.some(([path]) => path.endsWith('2026-10-25.md'))).toBe(true);
     expect(served.some(([path]) => path.endsWith('2026-12-13.md'))).toBe(true);
+    expect(served.some(([path]) => path.endsWith('2026-12-24.md'))).toBe(true);
     serve(Object.fromEntries(served.map(([path, url]) => [url, bodyFor(path)])));
     render(<WhatsNewPage />);
     const headings = await screen.findAllByRole('heading', { level: 2 });
-    expect(headings.map((h) => h.textContent)).toEqual(['Week of Dec 13–19, 2026', 'Week of Oct 25–31, 2026']);
+    expect(headings.map((h) => h.textContent)).toEqual([
+      'Week of Dec 24–30, 2026',
+      'Week of Dec 13–19, 2026',
+      'Week of Oct 25–31, 2026',
+    ]);
     expect(screen.getByText('Items without a barcode: find or add them by name.')).toBeVisible();
   });
 });

@@ -28,6 +28,8 @@ import {
   listProviders,
   postKrogerAppTest,
 } from '../../../api/client';
+import { useFocusOnHash } from '../../../utils/useFocusOnHash';
+import { useLatestRequest } from '../../../utils/useLatestRequest';
 import { KrogerAppSetupModal } from './KrogerAppSetupModal';
 import { RemoveStoreAppDialog } from './RemoveStoreAppDialog';
 import { connectKrogerAccount } from './krogerConnect';
@@ -90,8 +92,10 @@ export function StoreAppSection({
   const ctx = storeNameContext(linkedStoreName);
   const canManage = !forcedMember && (app?.canManage ?? isAdmin);
 
+  const beginReload = useLatestRequest();
   const reload = useCallback(async () => {
     if (householdId === '') return;
+    const isLatest = beginReload();
     if (clientStoreDisabledRef.current) {
       setLoading(false);
       return;
@@ -103,7 +107,7 @@ export function StoreAppSection({
         getKrogerApp(householdId),
         listProviders().catch(() => [] as Awaited<ReturnType<typeof listProviders>>),
       ]);
-      if (clientStoreDisabledRef.current) {
+      if (!isLatest() || clientStoreDisabledRef.current) {
         return;
       }
       if (isDisabled(response) || krogerDisabledOnProviderList(providers)) {
@@ -116,15 +120,18 @@ export function StoreAppSection({
       setDisabled(false);
       setApp(response);
     } catch {
-      setLoadError(rowLoadFailureMessage(null));
+      if (isLatest()) setLoadError(rowLoadFailureMessage(null));
     } finally {
-      setLoading(false);
+      if (isLatest()) setLoading(false);
     }
-  }, [householdId]);
+  }, [householdId, beginReload]);
 
   useEffect(() => {
     void Promise.resolve().then(reload);
   }, [reload]);
+
+  // Getting started's Store setup link opens /household#store-app.
+  useFocusOnHash('#store-app', 'store-app-heading', !loading);
 
   useEffect(() => {
     if (setupStepOnOpen === undefined) return;
@@ -321,7 +328,7 @@ export function StoreAppSection({
   return (
     <section className="store-app-section" aria-labelledby="store-app-heading">
       <Group justify="space-between" align="flex-start" wrap="nowrap">
-        <Title id="store-app-heading" order={3}>{krogerAppCopy.rowTitle}</Title>
+        <Title id="store-app-heading" order={3} tabIndex={-1}>{krogerAppCopy.rowTitle}</Title>
         {app?.configured && canManage && (
           <Menu
             position="bottom-end"

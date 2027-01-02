@@ -203,15 +203,12 @@ export const ScanQueuePage = ({ userId = DEFAULT_SCAN_USER_ID }: ScanQueuePagePr
     scanEpoch.current = scanRequest;
     scanLive.current = [];
     try {
-      const [pending, flagged, qr] = await Promise.all([
-        listScanEntries(userId, 'pending'),
-        listScanEntries(userId, 'flagged'),
-        listScanEntries(userId, 'qr'),
-      ]);
+      // With no status the server returns the open queue: pending, flagged and QR.
+      const open = await listScanEntries(userId);
       if (scanEpoch.current !== scanRequest) return;
       const merged = scanLive.current.reduce(
         (list, event) => mergeScanEvent(list, event),
-        [...pending, ...flagged, ...qr],
+        open,
       );
       const mergedPending = merged.filter((entry) => entry.status === 'pending');
       setEntries(sortScansNewestFirst(merged));

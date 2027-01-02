@@ -39,6 +39,9 @@ type patchStoreBody struct {
 	LinkedProvider json.RawMessage `json:"linkedProvider"`
 	LocationID     *string         `json:"locationId"`
 	LocationChain  *string         `json:"locationChain"`
+	// MoveLink moves the cart link here from whichever store holds it, in one
+	// step, instead of refusing with store_already_linked.
+	MoveLink bool `json:"moveLink"`
 }
 
 type orderStoresBody struct {
@@ -69,6 +72,11 @@ func (h *StoresHandler) HandleCreate(req Request[createStoreBody, struct{}]) (Cr
 	scope, err := requestScope(req.Context)
 	if err != nil {
 		return Created{}, InternalError(err)
+	}
+	if h.Auth != nil && (req.Body.LinkedProvider != nil || req.Body.LocationID != nil || req.Body.LocationChain != nil) {
+		if _, _, err := requireHouseholdOwner(req.Context, h.Auth, scope.HouseholdID()); err != nil {
+			return Created{}, err
+		}
 	}
 	st, err := h.Stores.Create(req.Context, scope, store.CreateInput{
 		Name:           req.Body.Name,
@@ -170,6 +178,7 @@ func parsePatchBody(body patchStoreBody) (store.PatchInput, error) {
 			}
 			patch.LinkedProvider = linked
 		}
+		patch.MoveLink = body.MoveLink
 	}
 	if body.LocationID != nil || body.LocationChain != nil {
 		patch.SetLocation = true

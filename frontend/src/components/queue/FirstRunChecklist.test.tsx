@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { FirstRunChecklist } from './FirstRunChecklist';
 import { installFakeBackend, type FakeBackend } from '../../test/fakeBackend';
 
@@ -28,7 +28,7 @@ describe('FirstRunChecklist', () => {
     await step(/Scan something with the camera/);
     expect(screen.getByText('Add an item by hand')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Scanner setup' })).toHaveAttribute('href', '/devices');
-    expect(screen.getByRole('link', { name: 'Store setup' })).toHaveAttribute('href', '/household');
+    expect(screen.getByRole('link', { name: 'Store setup' })).toHaveAttribute('href', '/household#store-app');
     expect(isDone('Scan something with the camera')).not.toContain('(done)');
   });
 
@@ -66,5 +66,52 @@ describe('FirstRunChecklist', () => {
 
     render(<FirstRunChecklist householdId="h-2" userId="user-1" pendingScans={0} />);
     await step(/Add an item by hand/);
+  });
+
+  it('asks the server once per visit, not again when a scan arrives', async () => {
+    const backend = emptyHousehold();
+    const { rerender } = render(<FirstRunChecklist householdId="h-1" userId="user-1" pendingScans={0} />);
+    await step(/Scan something with the camera/);
+    const loads = () => backend.requests.filter((req) => req.path === '/api/scans/history').length;
+    expect(loads()).toBe(1);
+
+    await act(async () => {
+      rerender(<FirstRunChecklist householdId="h-1" userId="user-1" pendingScans={1} />);
+      await Promise.resolve();
+    });
+    expect(isDone('Scan something with the camera')).toContain('(done)');
+    expect(loads()).toBe(1);
+  });
+
+  it('stops asking the server once every step is done', async () => {
+    const backend = emptyHousehold()
+      .on('GET', '/api/scans/history', [{ id: 's-1' }] as never)
+      .on('GET', '/api/inventory', [{ item: { productId: 'p' }, instanceCount: 1 }] as never)
+      .on('GET', '/api/devices', { devices: [scanner] })
+      .on('GET', KROGER_APP, kroger(true));
+    const first = render(<FirstRunChecklist householdId="h-1" userId="user-1" pendingScans={0} />);
+    const checklistCalls = () => backend.requests.filter((req) => req.path === '/api/devices' || req.path === KROGER_APP).length;
+    await waitFor(() => expect(checklistCalls()).toBe(2));
+    expect(screen.queryByRole('region', { name: 'Getting started' })).not.toBeInTheDocument();
+    first.unmount();
+
+    render(<FirstRunChecklist householdId="h-1" userId="user-1" pendingScans={0} />);
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'));
+      await Promise.resolve();
+    });
+    expect(checklistCalls()).toBe(2);
+    expect(screen.queryByRole('region', { name: 'Getting started' })).not.toBeInTheDocument();
+  });
+
+  it('keeps showing an unfinished checklist on the next visit', async () => {
+    const backend = emptyHousehold();
+    const first = render(<FirstRunChecklist householdId="h-1" userId="user-1" pendingScans={0} />);
+    await step(/Scan something with the camera/);
+    first.unmount();
+
+    render(<FirstRunChecklist householdId="h-1" userId="user-1" pendingScans={0} />);
+    await step(/Scan something with the camera/);
+    expect(backend.requests.filter((req) => req.path === '/api/devices')).toHaveLength(2);
   });
 });

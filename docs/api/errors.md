@@ -236,7 +236,7 @@ do not include `field`.
 | `POST /api/products`, `PUT /api/products/{id}` | `handler_create.go:129` | `choose an open database to contribute this product to`, `a barcode is required to contribute this product`, or `barcode must be 8 to 14 digits to contribute this product` |
 | `PUT /api/products/{id}` | `handler_update.go:20` | `product id is required` |
 | `PUT /api/products/{id}` | `handler_update.go:23` | `name is required` |
-| `POST /api/products`, `PUT /api/products/{id}` | `handler_update.go:69`, `:72`, `:79` | `Enter a size and a unit together.` `Size has to be greater than zero.` `Choose ounces, fluid ounces, pounds, grams, kilograms, milliliters, or liters.` `Size has to be a weight or a volume.` `Size could not be saved.` `Pack count has to be at least 1.` |
+| `POST /api/products`, `PUT /api/products/{id}` | `handler_update.go:69`, `:72`, `:79` | `Enter a size and a unit together.` `Size has to be greater than zero.` `Choose ounces, fluid ounces, pounds, grams, kilograms, milliliters, or liters.` `Size has to be a weight or a volume.` `Size could not be saved.` `Pack count has to be a whole number from 1 to 999.` |
 | `PUT` and `DELETE /api/shopping-list/items/{id}/adjustment` | `handler_shopping_list_adjustment.go:38` | `missing id path parameter` |
 | same | `:49` | `missing provider` |
 | `POST /api/shopping-list/export` | `handler_shopping_list_export.go:86`, `:90`, `:105` | `provider "<id>" is not registered` |
@@ -416,14 +416,16 @@ not an owner, which is a different meaning.
 
 ## Telemetry
 
-`POST /api/telemetry/client` rejects a browser report before it stores
-one. The sentences stay word for word.
+`POST /api/telemetry/client` takes one report object (4 KiB at most) or
+an array of up to 32 reports (32 KiB at most), which is what the page
+sends. It rejects the reports before it stores any: one bad report in an
+array rejects the whole array. The sentences stay word for word.
 
-| Status | Code | Sentence | File:line |
+| Status | Code | Sentence | Where |
 | --- | --- | --- | --- |
-| 400 | `validation` | `invalid report` | `handler_telemetry.go:33`, `:41` |
-| 400 | `payload_too_large` | `report is too large` | `:38` |
-| 400 | `validation` | `unknown report kind`, `duration must not be negative`, `status is invalid`, `skipped count is invalid`, or `resource counts are invalid` | `:45` |
+| 400 | `validation` | `invalid report` | `handler_telemetry.go`: body is not a report, or an empty array |
+| 400 | `payload_too_large` | `report is too large` | `handler_telemetry.go`: over the size or count limit |
+| 400 | `validation` | `unknown report kind`, `duration must not be negative`, `status is invalid`, `skipped count is invalid`, or `resource counts are invalid` | `internal/telemetry/registry.go` |
 
 These responses do not include `field`. The status stays 400.
 

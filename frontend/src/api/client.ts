@@ -33,6 +33,7 @@ import type {
   ScannerConfig,
   ScanStatus,
   ProvisionReport,
+  ShoppingListBoughtLine,
   ShoppingListEntry,
   ShoppingListStatusResponse,
   SupplyOverride,
@@ -623,6 +624,22 @@ export function markShoppingListItemPurchased(id: string): Promise<ShoppingListE
   });
 }
 
+export function moveShoppingListItemBack(id: string): Promise<ShoppingListEntry> {
+  return apiFetch(`/api/shopping-list/items/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ purchased: false }),
+  });
+}
+
+/** Lines marked bought this trip and not yet put away, newest first. */
+export async function getShoppingListBought(): Promise<ShoppingListBoughtLine[]> {
+  const body: unknown = await apiFetch('/api/shopping-list/bought');
+  const items = body !== null && typeof body === 'object' && !Array.isArray(body)
+    ? (body as { items?: unknown }).items
+    : undefined;
+  return Array.isArray(items) ? (items as ShoppingListBoughtLine[]) : [];
+}
+
 export function exportShoppingList(
   provider?: string,
   options?: { fresh?: boolean },
@@ -670,14 +687,18 @@ export function renameStore(id: string, name: string): Promise<HouseholdStore> {
   return apiFetch(`/api/stores/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ name }) });
 }
 
-/** Moves the Kroger cart link to `storeId` (or clears it), releasing the old store first. */
+/**
+ * Moves the Kroger cart link to `storeId` (or clears it) in one request, so a
+ * failed move leaves the old store linked.
+ */
 export async function setStoreKrogerLink(storeId: string | null, currentId: string | null): Promise<void> {
-  if (currentId !== null && currentId !== storeId) {
+  if (storeId === currentId) return;
+  if (storeId === null) {
+    if (currentId === null) return;
     await apiFetch(`/api/stores/${encodeURIComponent(currentId)}`, { method: 'PATCH', body: JSON.stringify({ linkedProvider: null }) });
+    return;
   }
-  if (storeId !== null && storeId !== currentId) {
-    await apiFetch(`/api/stores/${encodeURIComponent(storeId)}`, { method: 'PATCH', body: JSON.stringify({ linkedProvider: 'kroger' }) });
-  }
+  await apiFetch(`/api/stores/${encodeURIComponent(storeId)}`, { method: 'PATCH', body: JSON.stringify({ linkedProvider: 'kroger', moveLink: true }) });
 }
 
 export function orderStores(storeIds: string[]): Promise<StoresListResponse> {

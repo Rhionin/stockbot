@@ -102,6 +102,8 @@ func contractDecls() []Decl {
 		DeclOf[api.CartStateResponse]("CartState", "Whether the next send to a provider starts a new cart or adds to the open one."),
 		DeclOf[api.ShoppingListStatusResponse]("ShoppingListStatusResponse", "GET ?status=1 response body."),
 		DeclOf[api.ShoppingListEntryResponse]("ShoppingListEntry", "One items[] row of GET /api/shopping-list. Auto-derived rows have an empty id."),
+		DeclOf[api.ShoppingListBoughtLine]("ShoppingListBoughtLine", "A line marked bought this trip and not yet stocked in. PATCH it with purchased false to move it back."),
+		DeclOf[api.ShoppingListBoughtResponse]("ShoppingListBoughtResponse", "GET /api/shopping-list/bought response body, newest first."),
 		DeclOf[history.Pace]("HistoryPace", "Uses seen since setup. A pace is known after usesNeeded of them."),
 		DeclOf[supply.Reason]("PaceReason", "Why an item or group is, or is not, being bought."),
 		DeclOf[history.LedgerMove]("LedgerMove", ""),

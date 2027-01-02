@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { ShoppingListGroupMember } from '@stockbot/shared/types';
 import { TripBuyPicker } from './TripBuyPicker';
 import { TRIP_BUY_SWAP_ERROR } from './tripBuyCopy';
@@ -271,6 +271,10 @@ describe('TripBuyPicker', () => {
   });
 
   it('picks last bought when the UTC calendar day matches but Denver days differ', () => {
+    // The fixtures are dated 2026; a real clock in a later year adds the year to the labels.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-01T12:00:00Z'));
+    onTestFinished(() => { vi.useRealTimers(); });
     const sameUtcDayDenverSplit: ShoppingListGroupMember[] = [
       {
         itemId: 'lb-a',

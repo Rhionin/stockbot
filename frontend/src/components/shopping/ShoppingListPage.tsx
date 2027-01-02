@@ -3,8 +3,9 @@ import { NoteSaleDialog } from './NoteSaleDialog';
 import { ShoppingLineRow } from './ShoppingLineRow';
 import { ALL_STORES_CHIP, StoreChips } from './StoreChips';
 import { AddStoresPrompt } from './AddStoresPrompt';
+import { BoughtThisTripSection } from './BoughtThisTripSection';
 import { WhereToBuySheet, type WhereToBuySheetProps } from '../stores/WhereToBuySheet';
-import { SHOPPING_TIP, SHOPPING_TIP_KEY, sentMeta } from './shoppingCopy';
+import { SHOPPING_TIP, SHOPPING_TIP_KEY, emptyStoreChip, sentMeta } from './shoppingCopy';
 import { usePaneSequence } from '../inventory/paneContext';
 import { useRememberedHostState } from '../inventory/listViewContext';
 import { HOUSEHOLD_SWITCH_EVENT } from '../household/liveHints';
@@ -42,9 +43,13 @@ import {
   setItemTarget,
   listProviders,
   listStores,
+  getGroupStores,
   getProductStores,
+  putGroupStores,
   putProductStores,
   markShoppingListItemPurchased,
+  moveShoppingListItemBack,
+  getShoppingListBought,
   stage1AuthActive,
   removeShoppingListItem,
   swapShoppingLine,
@@ -56,7 +61,7 @@ import {
 } from '../../api/client';
 import type { ProviderListEntry } from '@stockbot/shared/providerList';
 import { krogerDisabledOnProviderList, providerListEntries } from '@stockbot/shared/providerList';
-import type { InGroupErrorMembers, InventoryItem, ProductGroup, ShoppingListEntry, ShoppingListStatusResponse } from '@stockbot/shared/types';
+import type { InGroupErrorMembers, InventoryItem, ProductGroup, ShoppingListBoughtLine, ShoppingListEntry, ShoppingListStatusResponse } from '@stockbot/shared/types';
 import { restockItemIsGrouped } from '../groups/groupedProductGoal';
 import { groupTargetForUndo } from '../groups/groupGoalModel';
 import { InGroupInlineAlert } from '../groups/InGroupInlineAlert';
@@ -104,6 +109,8 @@ const formGap = { gap: 10 };
 export const ShoppingListPage = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const [entries, setEntries] = useState<ShoppingListEntry[]>([]);
+  const [bought, setBought] = useState<ShoppingListBoughtLine[]>([]);
+  const [movingBack, setMovingBack] = useState<ReadonlySet<string>>(() => new Set());
   const [providers, setProviders] = useState<ProviderListEntry[]>([]);
   const [inventory, setInventory] = useState<InventoryItem[]>([]);
   const [restock, setRestock] = useState<RestockSnapshot | null>(null);
@@ -201,7 +208,7 @@ export const ShoppingListPage = () => {
     const statusPromise = target?.id
       ? getShoppingListStatus(target.id).catch(() => null)
       : Promise.resolve(null);
-    const [shoppingEntries, inventoryItems, snapshot, status, storesResult] = await Promise.all([
+    const [shoppingEntries, inventoryItems, snapshot, status, storesResult, boughtLines] = await Promise.all([
       getShoppingList(target?.id),
       getInventoryList(),
       getRestock().catch(() => null),
@@ -209,6 +216,8 @@ export const ShoppingListPage = () => {
       listStores()
         .then((stores) => ({ ok: true as const, stores }))
         .catch(() => ({ ok: false as const })),
+      // A failed read keeps the section empty rather than failing the page.
+      Promise.resolve().then(getShoppingListBought).catch(() => null),
     ]);
     if (generation !== refreshGeneration.current) return false;
     // A failed stores read is not a member. Keep the last canConnect (the pre-load default is true).
@@ -219,6 +228,7 @@ export const ShoppingListPage = () => {
     }
     setProviders(providerList);
     setEntries(shoppingEntries);
+    if (Array.isArray(boughtLines)) setBought(boughtLines);
     setInventory(inventoryItems);
     setRestock(snapshot);
     setListStatus(status !== null && typeof status === 'object' && !Array.isArray(status) ? status : null);
@@ -244,12 +254,17 @@ export const ShoppingListPage = () => {
   const loadShoppingList = useCallback(async () => {
     if (!hasLoaded.current) setLoading(true);
     setError('');
+    // refresh bumps the generation before its first await, so this is the generation of this load.
+    const pending = refresh();
+    const generation = refreshGeneration.current;
     try {
-      if (await refresh()) {
+      if (await pending) {
         hasLoaded.current = true;
         setLoading(false);
       }
     } catch (requestError) {
+      // A newer refresh owns the page state; an older failure must not cover its result.
+      if (generation !== refreshGeneration.current) return;
       setError(requestErrorMessage(requestError, 'Unable to load the shopping list.'));
       setLoading(false);
     }
@@ -473,6 +488,23 @@ export const ShoppingListPage = () => {
     }
   };
 
+  const moveBack = async (line: ShoppingListBoughtLine) => {
+    setMovingBack((current) => new Set(current).add(line.id));
+    try {
+      await moveShoppingListItemBack(line.id);
+      setBought((current) => current.filter((l) => l.id !== line.id));
+    } catch (e) {
+      setError(requestErrorMessage(e, 'Could not move that back to the list.'));
+    } finally {
+      setMovingBack((current) => {
+        const next = new Set(current);
+        next.delete(line.id);
+        return next;
+      });
+    }
+    await refresh();
+  };
+
   const markBought = async (entry: ShoppingListEntry) => {
     setEntries((current) => current.filter((e) => e.id !== entry.id));
     try {
@@ -483,12 +515,19 @@ export const ShoppingListPage = () => {
     await refresh();
   };
 
+  // A group line can swap to another member, so its tag goes on the group, which covers every member.
   const tagForStore = async (entry: ShoppingListEntry, storeId: string) => {
+    const groupId = entry.group?.id;
     const productId = inventoryByItemId.get(entry.itemId)?.item.product.id;
-    if (productId === undefined) return;
+    if (groupId === undefined && productId === undefined) return;
     try {
-      const current = await getProductStores(productId);
-      await putProductStores(productId, [...current.storeIds, storeId]);
+      if (groupId !== undefined) {
+        const current = await getGroupStores(groupId);
+        await putGroupStores(groupId, [...current.storeIds, storeId]);
+      } else if (productId !== undefined) {
+        const current = await getProductStores(productId);
+        await putProductStores(productId, [...current.storeIds, storeId]);
+      }
       await refresh();
     } catch (e) {
       setError(requestErrorMessage(e, 'Could not save where to buy.'));
@@ -548,6 +587,8 @@ export const ShoppingListPage = () => {
   const linkedStore = householdStores.find((st) => st.linkedProvider === 'kroger');
   const cartStoreName = linkedStore?.name ?? null;
   const cartControlsHere = linkedStore === undefined || activeStore === undefined || activeStore.id === linkedStore.id;
+  // Only a store without a cart is a plain checklist. Send does this job for the cart store, and All mixes stores.
+  const checklistChip = activeStore !== undefined && activeStore.id !== linkedStore?.id;
   const untagged = (entry: ShoppingListEntry) => (entry.storeIds ?? []).length === 0;
   const onChip = (entry: ShoppingListEntry) => activeStore === undefined
     ? !(hasStores && untagged(entry))
@@ -587,7 +628,14 @@ export const ShoppingListPage = () => {
       ...(groups.find((group) => group.id === row.groupId)?.members.map((member) => member.name) ?? []),
     ))
     : zeroForTripOffList;
-  const noSearchMatches = searching && !loading && shownToSend.length + noStoreYetEntries.length + shownInCart.length + shownOffList.length === 0
+  const chipBought = bought.filter((line) => activeStore === undefined
+    || (line.storeIds ?? []).length === 0
+    || (line.storeIds ?? []).includes(activeStore.id));
+  const boughtName = (line: ShoppingListBoughtLine) => line.name !== ''
+    ? line.name
+    : inventoryByItemId.get(line.itemId)?.item.product.name ?? `Item ${line.itemId}`;
+  const shownBought = searching ? chipBought.filter((line) => matches(boughtName(line))) : chipBought;
+  const noSearchMatches = searching && !loading && shownToSend.length + noStoreYetEntries.length + shownInCart.length + shownOffList.length + shownBought.length === 0
     && entries.length + zeroForTripOffList.length > 0;
 
   const renderRow = (entry: ShoppingListEntry, sentNote: string) => {
@@ -661,7 +709,7 @@ export const ShoppingListPage = () => {
         onNoteSale={() => openSale(entry.itemId)}
         onRemove={() => void removeEntry(entry)}
         storeTags={hasStores ? (entry.storeIds ?? []).map((id) => householdStores.find((st) => st.id === id)?.name ?? '').filter((n) => n !== '') : undefined}
-        onBought={hasStores && entry.id !== '' ? () => void markBought(entry) : undefined}
+        onBought={checklistChip && entry.id !== '' ? () => void markBought(entry) : undefined}
         hasIt={activeStore !== undefined && untagged(entry)
           ? { label: `${activeStore.name} has it`, onPress: () => void tagForStore(entry, activeStore.id) }
           : undefined}
@@ -741,6 +789,7 @@ export const ShoppingListPage = () => {
               status={listStatus}
               storeCtx={connectNoticeCtx}
               onChanged={() => void loadShoppingList()}
+              productIdForItem={(itemId) => inventoryByItemId.get(itemId)?.item.product.id}
             />
             {loading && <Loader aria-label="Loading shopping plan" />}
             {krogerNotice !== '' && (
@@ -786,6 +835,9 @@ export const ShoppingListPage = () => {
               <section className="shopping-section" aria-label="To send">
                 <Title order={2} size="h5">To send</Title>
                 {shownToSend.map((entry) => renderRow(entry, ''))}
+                {activeStore !== undefined && !searching && chipCounts[activeStore.id] === 0 && (
+                  <Text size="sm" c="dimmed" role="status">{emptyStoreChip(activeStore.name)}</Text>
+                )}
                 {!addOpen ? (
                   <Button size="xs" variant="subtle" webHook="shopping-add-row" onPress={() => setAddOpen(true)}>
                     Add an item
@@ -837,6 +889,14 @@ export const ShoppingListPage = () => {
                 <Title order={2} size="h5">{`In your ${cartStoreName ?? 'Kroger'} cart`}</Title>
                 {shownInCart.map((entry) => renderRow(entry, sentMeta(entry.sent, cartState?.openSince)))}
               </section>
+            )}
+            {!loading && (
+              <BoughtThisTripSection
+                lines={shownBought}
+                nameFor={boughtName}
+                busyIds={movingBack}
+                onMoveBack={(line) => void moveBack(line)}
+              />
             )}
             </div>
           </>

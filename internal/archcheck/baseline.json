@@ -12,14 +12,12 @@
     "internal/restock/targets.go Load": 143,
     "internal/scanlistener/keymap.go decodeKey": 288,
     "internal/server/handler_scan_batch_commit.go ScanBatchCommitHandler.commitEach": 101,
-    "internal/server/handler_shopping_list_export.go ShoppingListExportHandler.Handle": 109,
     "internal/shopping/auto_items.go upsertAutoLine": 116,
     "internal/shopping/coalescer.go ListCoalescer.runHousehold": 125,
     "internal/shopping/scoped_save.go Store.SavePlannedLinesWithChanges": 136,
     "internal/shopping/scoped_save.go Store.ScopedSavePlannedLines": 125,
     "internal/store/preview.go Catalog.buildRemovalPreview": 103,
-    "internal/supply/pace_view.go paceFor": 104,
-    "internal/telemetry/registry.go Registry.AcceptClientReport": 108
+    "internal/supply/pace_view.go paceFor": 104
   },
   "layering": {},
   "testHooks": {

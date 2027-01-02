@@ -375,6 +375,19 @@ func (p *Product) sameDisplayedSize(amount float64, unit string) bool {
 	return strings.EqualFold(shownUnit, strings.TrimSpace(unit)) && math.Abs(shown-amount) < 0.051
 }
 
+// MaxPackCount is the largest pack count a product may store. It matches the
+// most units one scan may carry, so a typo cannot make one stock-in add
+// hundreds of thousands of units.
+const MaxPackCount = 999
+
+// PackCountMessage is the sentence when a typed pack count is out of range.
+const PackCountMessage = "Pack count has to be a whole number from 1 to 999."
+
+// ValidPackCount reports whether n is a pack count a product may store.
+func ValidPackCount(n int) bool {
+	return n >= 1 && n <= MaxPackCount
+}
+
 // ApplyTypedPack stores how many units one scan of this barcode adds.
 // A missing field leaves the stored count alone. Null clears it.
 func (p *Product) ApplyTypedPack(count *int, present bool) error {
@@ -385,8 +398,8 @@ func (p *Product) ApplyTypedPack(count *int, present bool) error {
 		p.PackCount = nil
 		return nil
 	}
-	if *count < 1 {
-		return inputErr("Pack count has to be at least 1.")
+	if !ValidPackCount(*count) {
+		return inputErr(PackCountMessage)
 	}
 	n := *count
 	p.PackCount = &n

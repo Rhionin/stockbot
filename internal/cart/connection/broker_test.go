@@ -273,6 +273,74 @@ func TestAccessTokenReauthRequiredIsScopedPerHousehold(t *testing.T) {
 	}
 }
 
+// A household whose token needs refreshing while another household's refresh
+// is in flight runs its own exchange and never receives the other's token.
+func TestAccessTokenRefreshIsNotSharedAcrossHouseholds(t *testing.T) {
+	dir, db, primaryScope := newTestDirectory(t)
+	ctx := context.Background()
+	const cedarID = "0190bbbb-cccc-7000-8000-0000000000e6"
+	if _, err := db.Exec(`
+		INSERT INTO households (id, name, restock_mode, created_at, channel_key, is_primary)
+		VALUES (?, 'Household Cedar', '', '2026-02-02T00:00:00Z', 'abcdef0123456789abcdef0123456780', 0)`, cedarID); err != nil {
+		t.Fatalf("insert cedar household: %v", err)
+	}
+	cedarScope, err := tenant.New(cedarID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	expired := time.Now().UTC().Add(-time.Hour)
+	for _, s := range []tenant.Scope{primaryScope, cedarScope} {
+		if err := dir.Write(ctx, s, &connection.Connection{
+			Provider: "kroger", State: connection.StateConnected, RefreshToken: "refresh-" + s.HouseholdID(),
+			AccessToken: "stale", ExpiresAt: &expired,
+		}); err != nil {
+			t.Fatalf("Write: %v", err)
+		}
+	}
+
+	broker := connection.NewTokenBroker(dir)
+	release := make(chan struct{})
+	var releaseOnce sync.Once
+	unblock := func() { releaseOnce.Do(func() { close(release) }) }
+	broker.SetJoinHook(func() {
+		t.Error("cedar joined the primary household's refresh")
+		unblock()
+	})
+	entered := make(chan struct{})
+	primaryDone := make(chan string, 1)
+	go func() {
+		tok, err := broker.AccessToken(ctx, primaryScope, "kroger", func(string) (string, string, time.Duration, error) {
+			close(entered)
+			<-release
+			return "primary-token", "refresh-p2", time.Hour, nil
+		})
+		if err != nil {
+			t.Errorf("primary AccessToken: %v", err)
+		}
+		primaryDone <- tok
+	}()
+	<-entered
+
+	var cedarRefreshes int
+	got, err := broker.AccessToken(ctx, cedarScope, "kroger", func(refresh string) (string, string, time.Duration, error) {
+		cedarRefreshes++
+		if refresh != "refresh-"+cedarID {
+			t.Errorf("cedar refreshed with %q", refresh)
+		}
+		return "cedar-token", "refresh-c2", time.Hour, nil
+	})
+	unblock()
+	if err != nil {
+		t.Fatalf("cedar AccessToken: %v", err)
+	}
+	if got != "cedar-token" || cedarRefreshes != 1 {
+		t.Fatalf("cedar token = %q after %d refreshes, want its own token from one refresh", got, cedarRefreshes)
+	}
+	if tok := <-primaryDone; tok != "primary-token" {
+		t.Fatalf("primary token = %q", tok)
+	}
+}
+
 func TestForceRefreshExchangesEvenWhenAccessTokenFresh(t *testing.T) {
 	dir, _, scope := newTestDirectory(t)
 	ctx := context.Background()

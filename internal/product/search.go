@@ -57,7 +57,7 @@ func (r *Catalog) SearchProducts(ctx context.Context, scope tenant.Scope, query 
 			i.id,
 			`+display+`,
 			`+brand+`,
-			COALESCE(p.category, ''),
+			`+CategorySQL("p")+`,
 			p.net_base_value,
 			p.net_dimension,
 			p.pack_count,
@@ -72,7 +72,7 @@ func (r *Catalog) SearchProducts(ctx context.Context, scope tenant.Scope, query 
 		    LOWER(`+display+`) LIKE ? ESCAPE '\'
 		    OR LOWER(`+brand+`) LIKE ? ESCAPE '\'
 		  )`,
-		householdID, householdID, householdID, householdID, householdID, needle, householdID, needle,
+		householdID, householdID, householdID, householdID, householdID, householdID, needle, householdID, needle,
 	)
 	if err != nil {
 		return nil, err
@@ -98,7 +98,7 @@ func (r *Catalog) SearchProducts(ctx context.Context, scope tenant.Scope, query 
 			p.id,
 			`+display+`,
 			`+brand+`,
-			COALESCE(p.category, ''),
+			`+CategorySQL("p")+`,
 			p.net_base_value,
 			p.net_dimension,
 			p.pack_count
@@ -117,7 +117,7 @@ func (r *Catalog) SearchProducts(ctx context.Context, scope tenant.Scope, query 
 		      WHERE o2.product_id = p.id AND o2.household_id = ?
 		    )
 		  )`,
-		householdID, householdID, householdID, needle, householdID, needle, householdID, SourceUser, householdID,
+		householdID, householdID, householdID, householdID, needle, householdID, needle, householdID, SourceUser, householdID,
 	)
 	if err != nil {
 		return nil, err

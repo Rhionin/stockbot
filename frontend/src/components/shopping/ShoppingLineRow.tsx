@@ -1,7 +1,9 @@
 import { useContext, useState } from 'react';
-import { ActionIcon, Badge, Button, Checkbox, Menu, MenuItem, Text } from '@stockbot/ui/primitives';
+import { ActionIcon, Badge, Button, Group, Menu, MenuItem, Text } from '@stockbot/ui/primitives';
 import type { ShoppingListEntry } from '@stockbot/shared/types';
 import { PaneContext } from '../inventory/paneContext';
+import { ProductLink } from '../inventory/ProductLink';
+import { useRowOpensItem } from './rowOpen';
 import { groupGoalCopy } from '../groups/groupGoalCopy';
 import { onHandState } from '../../stockState';
 import type { RestockSnapshot } from '../../restock/types';
@@ -10,6 +12,8 @@ import { TripBuyPickSheet } from './TripBuyPickSheet';
 import { ChangeAmountWithSkipConfirm } from './ChangeAmountWithSkipConfirm';
 import type { ShoppingGroupTargetLike } from '@stockbot/shared/shoppingRestockGate';
 import type { ZeroForTripNudgeProps } from './ZeroForTripNudge';
+import { usePhoneLayout } from './usePhoneLayout';
+import { amountMath } from './amountMath';
 import './shoppingRow.css';
 
 export interface ShoppingLineRowProps {
@@ -41,7 +45,7 @@ export interface ShoppingLineRowProps {
   onWhereToBuy?: () => void;
   /** Names of the stores that carry this line. */
   storeTags?: string[];
-  /** Shown when the household has stores: ticking marks the line bought everywhere. */
+  /** On a plain store's chip, marks the line bought everywhere. It is a button, not a checkbox, because it acts at once. */
   onBought?: () => void;
   /** On a store's chip, tags an untagged line for that store. */
   hasIt?: { label: string; onPress: () => void };
@@ -63,6 +67,23 @@ const PickIcon = () => (
   </svg>
 );
 
+/** A line whose amount can't change here; on phones it is a compact "Buy 2" so the name keeps its room. */
+function ReadOnlyAmount({ productName, quantity, unit }: { productName: string; quantity: number; unit: string }) {
+  const phone = usePhoneLayout();
+  if (phone) {
+    return (
+      <div className="amount-chip amount-chip--readonly" aria-label={`Amount for ${productName}: ${quantity} ${unit}`} role="group">
+        <Text fw={600} span aria-hidden>{`Buy ${quantity}`}</Text>
+      </div>
+    );
+  }
+  return (
+    <div className="amount-stepper amount-stepper--readonly" aria-label={`Amount for ${productName}`} role="group">
+      <Text fw={600} span>{quantity} {unit}</Text>
+    </div>
+  );
+}
+
 export const ShoppingLineRow = (props: ShoppingLineRowProps) => {
   const { entry, productName, unit, restock } = props;
   const pane = useContext(PaneContext);
@@ -81,19 +102,15 @@ export const ShoppingLineRow = (props: ShoppingLineRowProps) => {
   const exceptionSource = entry.source === 'manual' && onHandCount !== undefined ? ' · Added by you' : '';
   const hasSale = entry.note !== '' && /sale/i.test(entry.note);
   const canPick = group !== undefined && group.members.length > 1 && entry.id !== '';
+  const rowOpens = useRowOpensItem(entry.itemId);
   return (
     <div className="shopping-row" data-ui="shopping-row" role="group" aria-label={productName}>
-      <div className="shopping-row__main">
-        {props.onBought && (
-          <Checkbox
-            checked={false}
-            onChange={props.onBought}
-            aria-label={`Bought ${productName}`}
-          />
-        )}
+      <div className="shopping-row__main" {...rowOpens}>
         <ShoppingRowThumb src={imageUrl} name={title} />
         <div className="shopping-row__text">
-          <Text fw={600} webHook="shopping-row-name">{title}</Text>
+          <Text fw={600} webHook="shopping-row-name">
+            <ProductLink itemId={entry.itemId} className="shopping-row__open" label={`Details for ${title}`}>{title}</ProductLink>
+          </Text>
           <Text size="xs" c="dimmed" webHook="shopping-row-meta">
             {props.swapError !== undefined && props.swapError !== '' ? (
               <span className="shopping-row__error" role="alert">{props.swapError}</span>
@@ -155,11 +172,11 @@ export const ShoppingLineRow = (props: ShoppingLineRowProps) => {
             showInlineConfirm={props.showInlineSkip}
             onBlurSave={props.onAdjust}
             nudge={props.nudge}
+            math={amountMath(entry)}
+            unit={unit}
           />
         ) : (
-          <div className="amount-stepper amount-stepper--readonly" aria-label={`Amount for ${productName}`} role="group">
-            <Text fw={600} span>{entry.quantity} {unit}</Text>
-          </div>
+          <ReadOnlyAmount productName={productName} quantity={entry.quantity} unit={unit} />
         )}
         {entry.id !== '' && (
           <Menu
@@ -191,8 +208,15 @@ export const ShoppingLineRow = (props: ShoppingLineRowProps) => {
           </Menu>
         )}
       </div>
-      {props.hasIt && (
-        <Button size="xs" variant="light" onPress={props.hasIt.onPress}>{props.hasIt.label}</Button>
+      {(props.hasIt || props.onBought) && (
+        <Group gap="xs" wrap="wrap">
+          {props.onBought && (
+            <Button size="xs" variant="light" aria-label={`Mark ${productName} bought`} onPress={props.onBought}>Mark bought</Button>
+          )}
+          {props.hasIt && (
+            <Button size="xs" variant="light" onPress={props.hasIt.onPress}>{props.hasIt.label}</Button>
+          )}
+        </Group>
       )}
       {canPick && (
         <TripBuyPickSheet

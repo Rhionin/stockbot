@@ -8,6 +8,7 @@ import { InventoryPage } from '../inventory/InventoryPage';
 import { ScanQueuePage } from './ScanQueuePage';
 import { MemoryRouter } from 'react-router-dom';
 import type { ScanEntry } from '@stockbot/shared/types';
+import { stubQueueFetch } from '../../test/openQueue';
 
 class FakeEventSource {
   static instances: FakeEventSource[] = [];
@@ -88,7 +89,7 @@ function renderQueue(failure: unknown) {
     }
     return Promise.reject(new Error(`Unexpected ${method} ${url}`));
   });
-  vi.stubGlobal('fetch', fetchMock);
+  stubQueueFetch(fetchMock);
   render(
     <>
       <ToastHost />
@@ -168,7 +169,7 @@ describe('offline notice', () => {
 
   it('keeps a 409 body and leaves the scan open', async () => {
     const pending = [scan('scan-milk', '111'), scan('scan-oats', '222')];
-    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+    stubQueueFetch(vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       const method = init?.method ?? 'GET';
       if (url.endsWith('/commit') && method === 'POST') {
@@ -226,7 +227,7 @@ describe('offline notice', () => {
   it('shows the banner on Inventory and clears it after that screen loads', async () => {
     let open = true;
     vi.stubGlobal('EventSource', FakeEventSource);
-    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
+    stubQueueFetch(vi.fn((input: RequestInfo | URL) => {
       const url = String(input);
       if (open && (url.includes('/api/inventory') || url.includes('/api/'))) {
         return Promise.reject(new TypeError('Failed to fetch'));
@@ -259,7 +260,7 @@ describe('offline notice', () => {
     let pending = [scan('scan-milk', '111'), scan('scan-oats', '222')];
     let offline = false;
     let resolved = false;
-    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+    stubQueueFetch(vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       const method = init?.method ?? 'GET';
       if (url.includes('batch-commit') && method === 'POST') {

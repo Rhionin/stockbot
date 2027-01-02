@@ -741,6 +741,7 @@ describe('ShoppingListPage', () => {
           }));
         }
         if (url === '/api/providers') return Promise.resolve(jsonResponse(provider));
+        if (url === '/api/shopping-list/bought') return Promise.resolve(jsonResponse({ items: [] }));
         if (url.startsWith('/api/shopping-list') && method === 'GET') {
           if (url.includes('status=1')) return Promise.resolve(jsonResponse([entryWith(2)]));
           if (!holdLists) return Promise.resolve(jsonResponse([entryWith(2)]));
@@ -945,8 +946,7 @@ describe('ShoppingListPage', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
     renderPage();
-    await screen.findByRole('region', { name: 'Shopping plan entries' });
-    expect(screen.getByRole('button', { name: 'Actions for Cracker A' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Actions for Cracker A' })).toBeInTheDocument();
     const amount = screen.getByRole('textbox', { name: 'Amount for Cracker A' });
     fireEvent.change(amount, { target: { value: '0' } });
     fireEvent.blur(amount);

@@ -9,7 +9,19 @@ interface Progress {
   store: boolean;
 }
 
+// Set when the checklist is dismissed or every step is done. Either way it
+// never shows again for that household, so it stops asking the server.
 const dismissKey = (householdId: string) => `stockbot.firstRun.dismissed.${householdId}`;
+
+function rememberFinished(householdId: string) {
+  try {
+    window.localStorage.setItem(dismissKey(householdId), '1');
+  } catch {
+    // Private mode: the card stays hidden for this visit only.
+  }
+}
+
+const allDone = (progress: Progress) => progress.scanned && progress.item && progress.scanner && progress.store;
 
 function readDismissed(householdId: string): boolean {
   try {
@@ -41,7 +53,11 @@ interface Props {
   pendingScans: number;
 }
 
-/** What a new household should do first, ticked from real state until done or dismissed. */
+/**
+ * What a new household should do first, ticked from real state until done or
+ * dismissed. A pending scan ticks the scan step at once; the server's history
+ * catches up on the next load.
+ */
 export function FirstRunChecklist({ householdId, userId, pendingScans }: Props) {
   const [dismissed, setDismissed] = useState(() => readDismissed(householdId));
   const [progress, setProgress] = useState<Progress | null>(null);
@@ -51,10 +67,17 @@ export function FirstRunChecklist({ householdId, userId, pendingScans }: Props) 
     if (householdId === '' || dismissed) return undefined;
     let live = true;
     loadProgress(householdId, userId)
-      .then((next) => { if (live) setProgress(next); })
+      .then((next) => {
+        if (!live) return;
+        if (allDone(next)) {
+          rememberFinished(householdId);
+          setDismissed(true);
+        }
+        setProgress(next);
+      })
       .catch(() => undefined);
     return () => { live = false; };
-  }, [householdId, userId, dismissed, pendingScans, revision]);
+  }, [householdId, userId, dismissed, revision]);
 
   useEffect(() => {
     if (householdId === '' || dismissed) return undefined;
@@ -64,11 +87,7 @@ export function FirstRunChecklist({ householdId, userId, pendingScans }: Props) 
   }, [householdId, dismissed]);
 
   const dismiss = useCallback(() => {
-    try {
-      window.localStorage.setItem(dismissKey(householdId), '1');
-    } catch {
-      // Private mode: the card stays hidden for this visit only.
-    }
+    rememberFinished(householdId);
     setDismissed(true);
   }, [householdId]);
 
@@ -78,7 +97,7 @@ export function FirstRunChecklist({ householdId, userId, pendingScans }: Props) 
     { done: scanned, label: 'Scan something with the camera', link: null },
     { done: progress.item, label: 'Add an item by hand', link: null },
     { done: progress.scanner, label: 'Connect a scanner', link: { to: '/devices', text: 'Scanner setup' } },
-    { done: progress.store, label: 'Set up a store', link: { to: '/household', text: 'Store setup' } },
+    { done: progress.store, label: 'Set up a store', link: { to: '/household#store-app', text: 'Store setup' } },
   ];
   if (steps.every((step) => step.done)) return null;
 

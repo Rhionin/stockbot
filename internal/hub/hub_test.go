@@ -327,6 +327,48 @@ func TestFlushStatusesBackoffAndRevoke(t *testing.T) {
 	}
 }
 
+func TestHeartbeatRevocationWipesCredentials(t *testing.T) {
+	api := &fakeAPI{}
+	h, _ := newTestHub(t, api, nil)
+	if err := h.Pair(context.Background(), "SBP-0123-ABCD-G"); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.Beat(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	token := api.token
+
+	api.failBeats = 1
+	if err := h.Beat(context.Background()); err == nil || errors.Is(err, ErrRevoked) {
+		t.Fatalf("server error heartbeat = %v", err)
+	}
+	if !h.Paired() || h.DeviceID() != "device-1" {
+		t.Fatal("a server error unpaired the hub")
+	}
+
+	api.revoked = true
+	if err := h.Beat(context.Background()); !errors.Is(err, ErrRevoked) {
+		t.Fatalf("revoked heartbeat = %v", err)
+	}
+	if h.Paired() || h.DeviceID() != "" {
+		t.Fatalf("paired %v device %q after revoke", h.Paired(), h.DeviceID())
+	}
+	saved, err := loadState(h.opts.StatePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.Token != "" || saved.DeviceID != "" {
+		t.Fatalf("credentials on disk after revoke: device %q token set %v", saved.DeviceID, saved.Token != "")
+	}
+	raw, err := os.ReadFile(h.opts.StatePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(raw, []byte(token)) {
+		t.Fatal("revoked token still on disk")
+	}
+}
+
 func TestUnknownStatusStaysQueued(t *testing.T) {
 	if !terminalStatus("rejected") || !terminalStatus("created") || !terminalStatus("accepted") || !terminalStatus("duplicate") || !terminalStatus("conflict") {
 		t.Fatal("known statuses should leave the queue")

@@ -86,6 +86,10 @@ For Raspberry Pi deployment with a USB barcode scanner:
 3. The container will automatically reconnect if the scanner is unplugged
    and replugged
 
+On Fly (`PANTRY_HOST=fly`) there is no USB scanner, so the device listener
+does not start and `/health` has no scanner status. Scans arrive over HTTPS
+from the hub and devices. `SCAN_INPUT=stdin` still starts there.
+
 Public HTTPS is how browsers reach Stockbot. See `deploy/README.md`. The site asks for one shared password. A few exact paths stay open: the timing snapshot at `https://<your-host>/api/telemetry`, plus `https://<your-host>/brand/logo.png`, `https://<your-host>/terms`, and `https://<your-host>/privacy`.
 
 On the certificate path, that public hostname hangs on home Wi-Fi when the router does not hairpin traffic aimed at its own WAN address. Cellular data is outside that path, so the same URL loads there. Cloudflare Tunnel is how the public hostname works on home Wi-Fi without a port forward. The Pi publishes port 8080 on `127.0.0.1` only, for health checks. Details are in `deploy/README.md`.

@@ -2,7 +2,7 @@
 // what a WebView cannot do itself: notification permission, the Firebase
 // device token, and showing a notification while the app is closed.
 // Outside the app none of this exists and every function here says so.
-import { parseReply, SHELL_EVENT, type PushReply, type PushRequest } from '@stockbot/shared/androidBridge';
+import { parseReply, replyAnswers, SHELL_EVENT, type PushReply, type PushRequest } from '@stockbot/shared/androidBridge';
 
 export type ShellPushSupport = 'fcm' | 'none';
 
@@ -42,11 +42,23 @@ export function shellPushAvailable(): boolean {
   return shellInfo()?.push === 'fcm';
 }
 
+// The app's replies carry no request id, so one request is in flight at a
+// time and each waits for a reply its own request can produce.
+let lastTurn: Promise<unknown> = Promise.resolve();
+
 // askShell sends one request and resolves with the app's reply. It resolves
 // with null when there is no app, or when it does not answer in time.
 export function askShell(request: ShellRequest, timeoutMs = REPLY_TIMEOUT_MS): Promise<PushReply | null> {
-  const post = shellWindow().ReactNativeWebView?.postMessage;
-  if (shellInfo() === null || post === undefined) return Promise.resolve(null);
+  if (shellInfo() === null || shellWindow().ReactNativeWebView?.postMessage === undefined) return Promise.resolve(null);
+  const turn = lastTurn.then(() => sendAndWait(request, timeoutMs));
+  lastTurn = turn;
+  return turn;
+}
+
+function sendAndWait(request: ShellRequest, timeoutMs: number): Promise<PushReply | null> {
+  const bridge = shellWindow().ReactNativeWebView;
+  const post = bridge?.postMessage;
+  if (post === undefined) return Promise.resolve(null);
   return new Promise((resolve) => {
     const done = (reply: PushReply | null) => {
       window.clearTimeout(timer);
@@ -55,11 +67,11 @@ export function askShell(request: ShellRequest, timeoutMs = REPLY_TIMEOUT_MS): P
     };
     const onReply = (event: Event) => {
       const reply = parseReply((event as CustomEvent<unknown>).detail);
-      if (reply !== null) done(reply);
+      if (reply !== null && replyAnswers(request, reply)) done(reply);
     };
     const timer = window.setTimeout(() => done(null), timeoutMs);
     window.addEventListener(SHELL_EVENT, onReply);
-    post.call(shellWindow().ReactNativeWebView, JSON.stringify({ type: request }));
+    post.call(bridge, JSON.stringify({ type: request }));
   });
 }
 

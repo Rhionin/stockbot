@@ -190,7 +190,8 @@ func start(stop <-chan struct{}) error {
 	// Load cart registry and register Kroger adapter if configured.
 	registry, ledger, providerEnv := loadCartRegistry(sqlDB)
 
-	listener, listenerOK := loadScanListenerConfigWithSource()
+	hosting := server.HostingFromEnv(cfg.Getenv)
+	listener, listenerOK := loadLocalScanListener(hosting)
 	if listenerOK {
 		device, err := auth.DirectScanner(context.Background(), sqlDB)
 		if err != nil {
@@ -237,7 +238,6 @@ func start(stop <-chan struct{}) error {
 	backupStatus := &telemetry.BackupStatus{}
 	pushCfg := loadPushConfig()
 	pushCfg.AppName = site.AppName
-	hosting := server.HostingFromEnv(cfg.Getenv)
 	opts := []server.Option{
 		server.WithHosting(hosting),
 		server.WithBroadcaster(broadcaster),
@@ -295,7 +295,7 @@ func start(stop <-chan struct{}) error {
 		listener.LookupService = lookupService
 		listener.Mode = scannerMode
 		listener.ProcessingPublisher = broadcaster
-		go listener.Run(context.Background())
+		go listener.Run(sweepCtx)
 	}
 
 	if err := runHTTPServers(listeners.servers, listeners.serveErr, stop, sentryproxy.Flush); err != nil {
@@ -380,6 +380,20 @@ func loadScanListenerConfig() (*scanlistener.ScanListener, bool) {
 		StockInBarcode:  stockIn,
 		StockOutBarcode: stockOut,
 	}, true
+}
+
+// loadLocalScanListener is loadScanListenerConfigWithSource, except on Fly:
+// a Fly machine has no USB scanner (scans arrive over HTTPS from the hub and
+// devices), so a device listener there would poll a path that never appears.
+// SCAN_INPUT=stdin still starts on Fly.
+func loadLocalScanListener(hosting server.Hosting) (*scanlistener.ScanListener, bool) {
+	if hosting.Fly {
+		if source, _ := scanlistener.ParseSource(config.FromProcess().ScanInput); source != scanlistener.SourceStdin {
+			log.Print("scan listener: the local USB scan listener is off on Fly; scans arrive over HTTPS")
+			return nil, false
+		}
+	}
+	return loadScanListenerConfigWithSource()
 }
 
 // loadScanListenerConfigWithSource reads the ScanListener's env-configurable

@@ -218,3 +218,21 @@ type ShoppingPlanTarget struct {
 type NeedsAttentionWho struct {
 	Role string `json:"role"`
 }
+
+// ShoppingListBoughtLine is one line marked bought this trip that has not been
+// stocked in yet. PATCH the line with purchased false to move it back.
+type ShoppingListBoughtLine struct {
+	ID          string   `json:"id"`
+	ItemID      string   `json:"itemId"`
+	GroupID     string   `json:"groupId,omitempty"`
+	Name        string   `json:"name"`
+	Quantity    int      `json:"quantity"`
+	Source      string   `json:"source" tstype:"'auto' | 'manual'"`
+	PurchasedAt string   `json:"purchasedAt"`
+	StoreIDs    []string `json:"storeIds,omitempty"`
+}
+
+// ShoppingListBoughtResponse is GET /api/shopping-list/bought, newest first.
+type ShoppingListBoughtResponse struct {
+	Items []ShoppingListBoughtLine `json:"items"`
+}
