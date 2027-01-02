@@ -13,6 +13,7 @@ import { ChangeAmountWithSkipConfirm } from './ChangeAmountWithSkipConfirm';
 import type { ShoppingGroupTargetLike } from '@stockbot/shared/shoppingRestockGate';
 import type { ZeroForTripNudgeProps } from './ZeroForTripNudge';
 import { usePhoneLayout } from './usePhoneLayout';
+import { amountMath } from './amountMath';
 import './shoppingRow.css';
 
 export interface ShoppingLineRowProps {
@@ -66,13 +67,13 @@ const PickIcon = () => (
   </svg>
 );
 
-/** A line whose amount can't change here; on phones it is a compact "×2" so the name keeps its room. */
+/** A line whose amount can't change here; on phones it is a compact "Buy 2" so the name keeps its room. */
 function ReadOnlyAmount({ productName, quantity, unit }: { productName: string; quantity: number; unit: string }) {
   const phone = usePhoneLayout();
   if (phone) {
     return (
       <div className="amount-chip amount-chip--readonly" aria-label={`Amount for ${productName}: ${quantity} ${unit}`} role="group">
-        <Text fw={600} span aria-hidden>{`×${quantity}`}</Text>
+        <Text fw={600} span aria-hidden>{`Buy ${quantity}`}</Text>
       </div>
     );
   }
@@ -171,6 +172,8 @@ export const ShoppingLineRow = (props: ShoppingLineRowProps) => {
             showInlineConfirm={props.showInlineSkip}
             onBlurSave={props.onAdjust}
             nudge={props.nudge}
+            math={amountMath(entry)}
+            unit={unit}
           />
         ) : (
           <ReadOnlyAmount productName={productName} quantity={entry.quantity} unit={unit} />

@@ -93,7 +93,7 @@ async function stubList(page: Page) {
       return
     }
     const lines = [
-        line('l-rice', 'rice'),
+        line('l-rice', 'rice', { planBasis: { onHand: 1, target: { kind: 'amount', value: 3 }, short: 2 } }),
         line('l-oil', 'oil'),
         line('l-tea', 'tea', { note: 'On sale $8.99' }),
         line('l-pb', 'jif', {
@@ -134,7 +134,7 @@ test.describe('shopping list row layout on a phone', () => {
       expect(chip).not.toBeNull()
       heights.push(row!.height)
       chipRights.push(chip!.x + chip!.width)
-      expect(chip!.width).toBeLessThanOrEqual(64)
+      expect(chip!.width).toBeLessThanOrEqual(80)
     }
     await page.getByRole('button', { name: /Skipped this trip/ }).click()
     const skipped = page.getByTestId('shopping-not-on-list-row')
@@ -163,9 +163,9 @@ test.describe('shopping list amount chip on a phone', () => {
         const row = (await rows.nth(i).boundingBox())!
         const text = (await rows.nth(i).locator('[data-ui~="shopping-row-name"]').boundingBox())!
         expect(text.width, `name room in row ${i} at ${width}px`).toBeGreaterThanOrEqual(100)
-        // Rows without the group's pick button give the name more than half the row.
+        // Rows without the group's pick button give the name at least half the row.
         if (await rows.nth(i).getByRole('button', { name: /^Pick a different/ }).count() === 0) {
-          expect(text.width / row.width, `name share of row ${i} at ${width}px`).toBeGreaterThanOrEqual(0.55)
+          expect(text.width / row.width, `name share of row ${i} at ${width}px`).toBeGreaterThanOrEqual(0.5)
         }
       }
       // A short name shows whole, with no ellipsis.
@@ -185,18 +185,22 @@ test.describe('shopping list amount chip on a phone', () => {
       })
       await page.goto('/shopping')
       const chip = page.getByRole('button', { name: 'Change amount for Rice, now 2' })
-      await expect(chip).toHaveText('×2')
+      await expect(chip).toHaveText('Buy 2')
       await expect(page.getByRole('button', { name: 'One more Rice' })).toHaveCount(0)
 
       await chip.click()
-      const sheet = page.getByRole('dialog', { name: 'How many Rice?' })
+      const sheet = page.getByRole('dialog', { name: 'Rice to buy' })
       await expect(sheet).toBeVisible()
       const more = sheet.getByRole('button', { name: 'One more Rice' })
       const moreBox = (await more.boundingBox())!
       expect(moreBox.width).toBeGreaterThanOrEqual(44)
       expect(moreBox.height).toBeGreaterThanOrEqual(44)
+      // The sheet shows where the 2 comes from: at home + to buy = target.
+      await expect(sheet.locator('[data-ui~="shopping-amount-sum"]')).toHaveText(/At home\s*1 boxes\s*Target\s*your target\s*3 boxes\s*To reach target\s*2 boxes/)
+      await expect(sheet.getByText("You'll have 3 boxes after this trip.")).toBeVisible()
       await more.click()
       await expect(sheet.getByRole('textbox', { name: 'Amount for Rice' })).toHaveValue('3')
+      await expect(sheet.getByText("You'll have 4 boxes after this trip.")).toBeVisible()
       await sheet.getByRole('button', { name: 'Done' }).click()
       await expect(sheet).toBeHidden()
       await expect.poll(() => saved).toEqual([3])

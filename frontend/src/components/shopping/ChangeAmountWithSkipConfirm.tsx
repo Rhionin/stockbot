@@ -7,6 +7,7 @@ import { shouldShowZeroForTripNudge, type RestockNudgeTarget } from '@stockbot/s
 import type { RestockSnapshot } from '../../restock/types';
 import { ZeroForTripNudge, type ZeroForTripNudgeProps } from './ZeroForTripNudge';
 import { usePhoneLayout } from './usePhoneLayout';
+import type { AmountMath } from './amountMath';
 import './amountStepper.css';
 
 export const AMOUNT_SAVE_DELAY_MS = 600;
@@ -24,6 +25,10 @@ export type ChangeAmountWithSkipConfirmProps = {
   onBlurSave: (value: number | string) => void;
   saveDelayMs?: number;
   nudge?: Pick<ZeroForTripNudgeProps, 'offline' | 'loading' | 'error' | 'onDontRestock'>;
+  /** The sum behind the suggestion (at home, target, gap), shown in the phone sheet. */
+  math?: AmountMath | null;
+  /** The item's unit, such as "bags"; empty when it has none. */
+  unit?: string;
 };
 
 export function ChangeAmountWithSkipConfirm({
@@ -38,6 +43,8 @@ export function ChangeAmountWithSkipConfirm({
   onBlurSave,
   saveDelayMs = AMOUNT_SAVE_DELAY_MS,
   nudge,
+  math,
+  unit = '',
 }: ChangeAmountWithSkipConfirmProps) {
   const showNudge = showInlineConfirm && nudge != null && shouldShowZeroForTripNudge(line, restock, groups);
   const phone = usePhoneLayout();
@@ -52,6 +59,8 @@ export function ChangeAmountWithSkipConfirm({
           defaultQuantity={defaultQuantity}
           saveDelayMs={saveDelayMs}
           onSave={onBlurSave}
+          math={math ?? null}
+          unit={unit}
         />
       ) : (
         <AmountStepper
@@ -86,9 +95,12 @@ export function ChangeAmountWithSkipConfirm({
   );
 }
 
+const withUnit = (n: number | string, unit: string) => (unit === '' ? String(n) : `${n} ${unit}`);
+
 /**
  * On phones the stepper takes too much of the row, so the row shows the amount as a small
- * "×5" chip. Tapping it opens a bottom sheet with the same stepper; closing the sheet saves.
+ * "Buy 5" chip. Tapping it opens a bottom sheet that shows the sum behind the suggestion
+ * (at home + to buy = target) and the stepper; closing the sheet saves.
  */
 function AmountChip({
   inputKey,
@@ -97,6 +109,8 @@ function AmountChip({
   defaultQuantity,
   saveDelayMs,
   onSave,
+  math,
+  unit,
 }: {
   inputKey: string;
   productName: string;
@@ -104,6 +118,8 @@ function AmountChip({
   defaultQuantity: number;
   saveDelayMs: number;
   onSave: (value: number | string) => void;
+  math: AmountMath | null;
+  unit: string;
 }) {
   const [open, setOpen] = useState(false);
   // What the sheet's stepper shows until the saved amount comes back from the server.
@@ -124,19 +140,21 @@ function AmountChip({
         aria-label={`Change amount for ${productName}, now ${shown}`}
         onClick={() => setOpen(true)}
       >
-        <span aria-hidden>{`×${shown}`}</span>
+        <span aria-hidden>{`Buy ${shown}`}</span>
       </button>
       <Drawer
         opened={open}
         onClose={() => setOpen(false)}
-        title={`How many ${productName}?`}
+        title={`${productName} to buy`}
         position="bottom"
-        size="xs"
+        size="sm"
         bodyWebHook="shopping-amount-sheet"
       >
         {open && (
           <Stack gap="md">
+            {math && <AmountSum math={math} unit={unit} />}
             <div className="amount-sheet__stepper">
+              <Text fw={600} span>Buy</Text>
               <AmountStepper
                 key={inputKey}
                 productName={productName}
@@ -147,11 +165,39 @@ function AmountChip({
                 onTextChange={setLive}
               />
             </div>
+            {math && (
+              <Text size="sm" c="dimmed" ta="center" role="status" webHook="shopping-amount-after">
+                {`You'll have ${withUnit(math.onHand + Number(shown), unit)} after this trip.`}
+              </Text>
+            )}
             <Button fullWidth onPress={() => setOpen(false)}>Done</Button>
           </Stack>
         )}
       </Drawer>
     </>
+  );
+}
+
+/** At home, the target, and the gap between them, as a small sum. */
+function AmountSum({ math, unit }: { math: AmountMath; unit: string }) {
+  return (
+    <dl className="amount-sum" data-ui="shopping-amount-sum">
+      <div className="amount-sum__row">
+        <dt>At home</dt>
+        <dd>{withUnit(math.onHand, unit)}</dd>
+      </div>
+      <div className="amount-sum__row">
+        <dt>
+          Target
+          <span className="amount-sum__note">{math.targetNote}</span>
+        </dt>
+        <dd>{withUnit(math.target, unit)}</dd>
+      </div>
+      <div className="amount-sum__row amount-sum__row--total">
+        <dt>To reach target</dt>
+        <dd>{withUnit(math.suggested, unit)}</dd>
+      </div>
+    </dl>
   );
 }
 

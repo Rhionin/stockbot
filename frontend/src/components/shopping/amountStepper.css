@@ -103,7 +103,47 @@
 
 .amount-sheet__stepper {
   display: flex;
+  align-items: center;
   justify-content: center;
+  gap: var(--stock-spacing-md);
+}
+
+/* At home + to buy = target, as a short sum above the stepper. */
+.amount-sum {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.amount-sum__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--stock-spacing-sm);
+  padding-block: 6px;
+  border-bottom: 1px solid var(--stock-color-gray-4);
+  color: var(--stock-color-dimmed);
+}
+
+.amount-sum__row dt,
+.amount-sum__row dd {
+  margin: 0;
+}
+
+.amount-sum__row dd {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.amount-sum__note {
+  display: block;
+  font-size: var(--stock-font-size-xs);
+}
+
+.amount-sum__row--total {
+  border-bottom: 0;
+  color: var(--stock-color-text);
+  font-weight: 700;
 }
 
 /* In the phone sheet the stepper has the room for full 44px+ touch targets. */

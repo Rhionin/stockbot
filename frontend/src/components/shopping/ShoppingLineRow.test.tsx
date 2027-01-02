@@ -285,11 +285,22 @@ describe('ShoppingLineRow on a phone', () => {
     onPhone();
     renderRow(baseEntry({ quantity: 5 }));
     const chip = screen.getByRole('button', { name: 'Change amount for Rolled oats, now 5' });
-    expect(chip).toHaveTextContent('×5');
+    expect(chip).toHaveTextContent('Buy 5');
     expect(screen.queryByRole('button', { name: 'One more Rolled oats' })).not.toBeInTheDocument();
     fireEvent.click(chip);
-    expect(screen.getByRole('dialog', { name: 'How many Rolled oats?' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Rolled oats to buy' })).toBeInTheDocument();
     expect(openedItem()).toBeNull();
+  });
+
+  it('explains the amount as the gap to the target, in the item\'s unit', () => {
+    onPhone();
+    renderRow(baseEntry({ quantity: 4, computedQuantity: 4, planBasis: { onHand: 2, target: { kind: 'none' }, replacing: 4, short: 4 } }));
+    fireEvent.click(screen.getByRole('button', { name: 'Change amount for Rolled oats, now 4' }));
+    const sheet = screen.getByRole('dialog', { name: 'Rolled oats to buy' });
+    expect(sheet).toHaveTextContent('At home2 bags');
+    expect(sheet).toHaveTextContent('Targetwhat you had before using 46 bags');
+    expect(sheet).toHaveTextContent('To reach target4 bags');
+    expect(sheet).toHaveTextContent("You'll have 6 bags after this trip.");
   });
 
   it('keeps the row actions menu beside the chip', () => {
@@ -302,7 +313,7 @@ describe('ShoppingLineRow on a phone', () => {
     onPhone();
     renderRow(baseEntry({ id: '' }), { canEditAmount: false });
     const amount = screen.getByRole('group', { name: 'Amount for Rolled oats: 2 bags' });
-    expect(amount).toHaveTextContent('×2');
+    expect(amount).toHaveTextContent('Buy 2');
     expect(screen.queryByRole('button', { name: /Change amount/ })).not.toBeInTheDocument();
   });
 });

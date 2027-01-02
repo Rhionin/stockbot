@@ -1,8 +1,9 @@
 import type { ReactElement } from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ChangeAmountWithSkipConfirm } from './ChangeAmountWithSkipConfirm';
 import { mockPhoneLayout } from '../../test/phoneLayout';
+import type { AmountMath } from './amountMath';
 
 const restock = {
   household: { kind: 'months' as const, value: 2 },
@@ -194,7 +195,7 @@ describe('ChangeAmountWithSkipConfirm', () => {
       vi.restoreAllMocks();
     });
 
-    const renderOnPhone = ({ defaultQuantity = 2, showInlineConfirm = false, onBlurSave = vi.fn() } = {}) => {
+    const renderOnPhone = ({ defaultQuantity = 2, showInlineConfirm = false, onBlurSave = vi.fn(), math = null as AmountMath | null, unit = '' } = {}) => {
       mockPhoneLayout();
       const props = {
         productName: 'Rolled oats',
@@ -203,6 +204,8 @@ describe('ChangeAmountWithSkipConfirm', () => {
         restock: null,
         showInlineConfirm,
         onBlurSave,
+        math,
+        unit,
       };
       const view = render(
         <ChangeAmountWithSkipConfirm {...props} defaultQuantity={defaultQuantity} inputKey={`line-1-${defaultQuantity}`} />,
@@ -213,11 +216,11 @@ describe('ChangeAmountWithSkipConfirm', () => {
       return { onBlurSave, rerenderSaved };
     };
     const chip = () => screen.getByRole('button', { name: /^Change amount for Rolled oats/ });
-    const sheet = () => screen.queryByRole('dialog', { name: 'How many Rolled oats?' });
+    const sheet = () => screen.queryByRole('dialog', { name: 'Rolled oats to buy' });
 
     it('shows the amount as a small chip, with no stepper in the row', () => {
       renderOnPhone({ defaultQuantity: 5 });
-      expect(chip()).toHaveTextContent('×5');
+      expect(chip()).toHaveTextContent('Buy 5');
       expect(chip()).toHaveAccessibleName('Change amount for Rolled oats, now 5');
       expect(screen.queryByRole('button', { name: 'One more Rolled oats' })).not.toBeInTheDocument();
       expect(screen.queryByRole('textbox', { name: 'Amount for Rolled oats' })).not.toBeInTheDocument();
@@ -231,14 +234,14 @@ describe('ChangeAmountWithSkipConfirm', () => {
       expect(sheet()).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: 'One more Rolled oats' }));
       fireEvent.click(screen.getByRole('button', { name: 'One more Rolled oats' }));
-      expect(chip()).toHaveTextContent('×4');
+      expect(chip()).toHaveTextContent('Buy 4');
       fireEvent.click(screen.getByRole('button', { name: 'Done' }));
       expect(sheet()).not.toBeInTheDocument();
       expect(onBlurSave).toHaveBeenCalledTimes(1);
       expect(onBlurSave).toHaveBeenCalledWith('4');
       act(() => { vi.advanceTimersByTime(2000); });
       expect(onBlurSave).toHaveBeenCalledTimes(1);
-      expect(chip()).toHaveTextContent('×4');
+      expect(chip()).toHaveTextContent('Buy 4');
     });
 
     it('saves nothing when the sheet closes without a change', () => {
@@ -248,7 +251,7 @@ describe('ChangeAmountWithSkipConfirm', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Done' }));
       act(() => { vi.advanceTimersByTime(2000); });
       expect(onBlurSave).not.toHaveBeenCalled();
-      expect(chip()).toHaveTextContent('×3');
+      expect(chip()).toHaveTextContent('Buy 3');
     });
 
     it('keeps the sheet open while a save comes back from the server', () => {
@@ -261,12 +264,37 @@ describe('ChangeAmountWithSkipConfirm', () => {
       rerenderSaved(3);
       expect(sheet()).toBeInTheDocument();
       expect(screen.getByRole('textbox', { name: 'Amount for Rolled oats' })).toHaveValue('3');
-      expect(chip()).toHaveTextContent('×3');
+      expect(chip()).toHaveTextContent('Buy 3');
+    });
+
+    it('shows what is at home, the target and the gap to it, in the item\'s unit', () => {
+      renderOnPhone({ defaultQuantity: 4, unit: 'packs', math: { onHand: 2, target: 6, targetNote: 'your target', suggested: 4 } });
+      fireEvent.click(chip());
+      const rows = within(sheet()!).getAllByRole('term').map((term) => `${term.textContent} = ${term.nextElementSibling?.textContent}`);
+      expect(rows).toEqual(['At home = 2 packs', 'Targetyour target = 6 packs', 'To reach target = 4 packs']);
+      expect(within(sheet()!).getByRole('status')).toHaveTextContent("You'll have 6 packs after this trip.");
+    });
+
+    it('updates what you will have as you change the amount', () => {
+      renderOnPhone({ defaultQuantity: 4, unit: 'packs', math: { onHand: 2, target: 6, targetNote: 'your target', suggested: 4 } });
+      fireEvent.click(chip());
+      fireEvent.click(screen.getByRole('button', { name: 'One more Rolled oats' }));
+      expect(within(sheet()!).getByRole('status')).toHaveTextContent("You'll have 7 packs after this trip.");
+      // The target and the suggestion stay put, so the sum still shows where the 4 came from.
+      expect(within(sheet()!).getByText('To reach target').nextElementSibling).toHaveTextContent('4 packs');
+    });
+
+    it('shows just the stepper when there is no sum to show', () => {
+      renderOnPhone({ defaultQuantity: 4 });
+      fireEvent.click(chip());
+      expect(within(sheet()!).queryByText('Target')).not.toBeInTheDocument();
+      expect(within(sheet()!).queryByText(/You'll have/)).not.toBeInTheDocument();
+      expect(within(sheet()!).getByRole('textbox', { name: 'Amount for Rolled oats' })).toHaveValue('4');
     });
 
     it('still says the line is skipped after stepping down to 0', () => {
       renderOnPhone({ defaultQuantity: 0, showInlineConfirm: true });
-      expect(chip()).toHaveTextContent('×0');
+      expect(chip()).toHaveTextContent('Buy 0');
       expect(screen.getByText('Skipped for this trip. It comes back next trip.')).toBeVisible();
     });
   });

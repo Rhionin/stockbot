@@ -321,13 +321,13 @@ async function prepareReducedMotion(page: import('@playwright/test').Page) {
   await page.emulateMedia({ reducedMotion: 'reduce' });
 }
 
-// Phones show the amount as a "×2" chip that opens the stepper in a sheet; wider screens show the stepper in the row.
+// Phones show the amount as a "Buy 2" chip that opens the stepper in a sheet; wider screens show the stepper in the row.
 const onPhone = (page: import('@playwright/test').Page) => (page.viewportSize()?.width ?? 1280) < 768;
 const amountChip = (page: import('@playwright/test').Page, product: string) =>
   page.getByRole('button', { name: new RegExp(`^Change amount for ${product},`) });
 
 async function expectAmount(page: import('@playwright/test').Page, product: string, value: string) {
-  if (onPhone(page)) await expect(amountChip(page, product)).toHaveText(`×${value}`);
+  if (onPhone(page)) await expect(amountChip(page, product)).toHaveText(`Buy ${value}`);
   else await expect(page.getByRole('textbox', { name: `Amount for ${product}` })).toHaveValue(value);
 }
 
