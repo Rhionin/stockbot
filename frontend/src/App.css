@@ -522,6 +522,21 @@ a.group-row {
   gap: 1rem;
 }
 
+.shopping-bought {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.shopping-bought__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 44px;
+  border-bottom: 1px solid var(--stock-color-gray-3);
+}
+
 .shopping-row {
   border-bottom: 1px solid var(--stock-color-gray-3);
 }
