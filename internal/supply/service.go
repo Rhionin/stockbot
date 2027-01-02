@@ -587,6 +587,23 @@ type classified struct {
 	unreplaced Units
 }
 
+// ratePar is the stock level a rate-based item aims for, in item units: its
+// measured pace over its window (the item's own months, else the household's).
+// ok is false until the pace can be measured. The planner buys par minus on
+// hand; the shopping list shows the same par as the item's target.
+func ratePar(now, started time.Time, account Months, member Fact) (par Units, perDay float64, window Months, ok bool) {
+	// A household that doesn't restock has window 0, so its par stays 0.
+	window = account
+	if w, hasWindow := member.Override.Window(); hasWindow {
+		window = w
+	}
+	perDay, ok = derive(now, started, window, member.StockOuts)
+	if !ok {
+		return 0, 0, window, false
+	}
+	return Units(pace.Par(perDay, int(window))), perDay, window, true
+}
+
 func planGroup(now time.Time, phase Phase, account Months, members []Fact) (Line, bool) {
 	started, _ := phase.StartedAt()
 	classifiedMembers := make([]classified, 0, len(members))
@@ -601,14 +618,8 @@ func planGroup(now time.Time, phase Phase, account Months, members []Fact) (Line
 			classifiedMembers = append(classifiedMembers, c)
 			continue
 		}
-		// A household that doesn't restock has window 0, so its par stays 0.
-		window := account
-		if w, hasWindow := member.Override.Window(); hasWindow {
-			window = w
-		}
-		perDay, ok := derive(now, started, window, member.StockOuts)
+		par, perDay, window, ok := ratePar(now, started, account, member)
 		if ok {
-			par := Units(pace.Par(perDay, int(window)))
 			perMonth := perDay * pace.MonthDays
 			c.hasPar = true
 			c.par = par

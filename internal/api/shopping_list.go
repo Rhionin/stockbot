@@ -11,7 +11,7 @@ type ShoppingListPlanBasis struct {
 	OnHand       int                `json:"onHand"`
 	OnHandAmount *float64           `json:"onHandAmount,omitempty"`
 	Unit         string             `json:"unit,omitempty" tstype:"'g' | 'ml'"`
-	Target       ShoppingPlanTarget `json:"target" tstype:"{ kind: 'amount'; value: number } | { kind: 'months'; value: number; par: number } | { kind: 'group_amount'; goal: number; unit: 'g' | 'ml' } | { kind: 'none' }"`
+	Target       ShoppingPlanTarget `json:"target" tstype:"{ kind: 'amount'; value: number } | { kind: 'months'; value: number; par: number; units?: number } | { kind: 'group_amount'; goal: number; unit: 'g' | 'ml' } | { kind: 'none' }"`
 	RatePerMonth *float64           `json:"ratePerMonth,omitempty"`
 	Replacing    *int               `json:"replacing,omitempty"`
 	Short        int                `json:"short"`
@@ -213,6 +213,9 @@ type ShoppingPlanTarget struct {
 	Par   int    `json:"par,omitempty"`
 	Goal  int    `json:"goal,omitempty"`
 	Unit  string `json:"unit,omitempty"`
+	// Units is a months target's stock level in item units (the measured pace
+	// over the window); absent until the pace can be measured.
+	Units *int `json:"units,omitempty"`
 }
 
 type NeedsAttentionWho struct {

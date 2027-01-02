@@ -151,7 +151,7 @@ export interface ShoppingListPlanBasis {
   onHand: number;
   onHandAmount?: number;
   unit?: 'g' | 'ml';
-  target: { kind: 'amount'; value: number } | { kind: 'months'; value: number; par: number } | { kind: 'group_amount'; goal: number; unit: 'g' | 'ml' } | { kind: 'none' };
+  target: { kind: 'amount'; value: number } | { kind: 'months'; value: number; par: number; units?: number } | { kind: 'group_amount'; goal: number; unit: 'g' | 'ml' } | { kind: 'none' };
   ratePerMonth?: number;
   replacing?: number;
   short: number;

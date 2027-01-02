@@ -94,7 +94,7 @@ async function stubList(page: Page) {
     }
     const lines = [
         line('l-rice', 'rice', { planBasis: { onHand: 1, target: { kind: 'amount', value: 3 }, short: 2 } }),
-        line('l-oil', 'oil'),
+        line('l-oil', 'oil', { planBasis: { onHand: 1, target: { kind: 'months', value: 2, par: 3, units: 3 }, short: 2 } }),
         line('l-tea', 'tea', { note: 'On sale $8.99' }),
         line('l-pb', 'jif', {
           group: {
@@ -208,6 +208,16 @@ test.describe('shopping list amount chip on a phone', () => {
       await expect(page).toHaveURL(/\/shopping(?!.*item=)/)
     })
   }
+
+  test('a months-worth target shows its stock level in item units', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await stubList(page)
+    await page.goto('/shopping')
+    await page.getByRole('button', { name: `Change amount for ${longName}, now 2` }).click()
+    const sheet = page.getByRole('dialog', { name: `${longName} to buy` })
+    await expect(sheet.locator('[data-ui~="shopping-amount-sum"]')).toHaveText(/At home\s*1 boxes\s*Target\s*2 months' worth\s*3 boxes\s*To reach target\s*2 boxes/)
+    await expect(sheet.getByText("You'll have 3 boxes after this trip.")).toBeVisible()
+  })
 
   test('the chip is a 44px touch target', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 844 })

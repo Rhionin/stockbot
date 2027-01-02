@@ -45,7 +45,7 @@ func WirePlanBasis(pv supply.LinePlanView) *api.ShoppingListPlanBasis {
 		OnHand: pv.OnHand, OnHandAmount: pv.OnHandAmount, Unit: pv.Unit,
 		Target: api.ShoppingPlanTarget{
 			Kind: pv.Target.Kind, Value: pv.Target.Value, Par: pv.Target.Par,
-			Goal: pv.Target.Goal, Unit: pv.Target.Unit,
+			Goal: pv.Target.Goal, Unit: pv.Target.Unit, Units: pv.Target.Units,
 		},
 		RatePerMonth: pv.RatePerMonth, Replacing: pv.Replacing, Short: pv.Short,
 	}

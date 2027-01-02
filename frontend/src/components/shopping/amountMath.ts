@@ -17,12 +17,17 @@ export interface AmountMath {
 
 type Target = { value: number; note: string };
 
-/** The item's own target, if it has one; null for a months target or a goal counted in grams or millilitres. */
+const monthsNote = (months: number) => (months === 1 ? "a month's worth" : `${months} months' worth`);
+
+/** The item's own target, if it has one; null when it can't be counted in item units yet. */
 function ownTarget(entry: ShoppingListEntry): Target | null | undefined {
   const target = entry.planBasis?.target;
   if (target?.kind === 'amount') return { value: target.value, note: 'your target' };
-  // A months target's `par` is the household's months window, not a unit count, so there is no sum to show.
-  if (target?.kind === 'months' || target?.kind === 'group_amount') return null;
+  if (target?.kind === 'months') {
+    // `units` is the stock level the measured pace asks for; `par` is the household's months window, not a count.
+    return target.units === undefined ? null : { value: target.units, note: monthsNote(target.value) };
+  }
+  if (target?.kind === 'group_amount') return null;
   const legacy = entry.planBasis === undefined ? entry.basis : undefined;
   if (legacy?.mode === 'target' && legacy.targetQuantity !== undefined) return { value: legacy.targetQuantity, note: 'your target' };
   return undefined;
