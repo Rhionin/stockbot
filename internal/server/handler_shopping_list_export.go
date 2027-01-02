@@ -42,8 +42,9 @@ func (h *ShoppingListExportHandler) now() time.Time {
 	return time.Now()
 }
 
-// prepareCart restarts the provider's cart when asked (fresh) or when the last
-// send is past cartRestartAfter, and says whether this send starts a new cart.
+// prepareCart restarts the provider's cart when asked (fresh) or when the cart
+// started more than cartRestartAfter ago, and says whether this send starts a
+// new cart.
 func (h *ShoppingListExportHandler) prepareCart(ctx context.Context, scope tenant.Scope, providerID cart.ProviderID, fresh bool) (startedNew bool, reason string, err error) {
 	if h.DB == nil || h.Ledger == nil {
 		return false, "", nil

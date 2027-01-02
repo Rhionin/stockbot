@@ -555,6 +555,7 @@ func registerShoppingRoutes(apiMux *http.ServeMux, d *apiDeps) {
 
 	apiMux.HandleFunc("GET /api/shopping-list", HandleJSON(shoppingListGetHandler.Handle))
 	apiMux.HandleFunc("GET /api/shopping-list/summary", HandleJSON(shoppingListSummaryHandler.Handle))
+	apiMux.HandleFunc("GET /api/shopping-list/bought", HandleJSON((&ShoppingListBoughtHandler{ShoppingList: shoppingList, DB: db, ReadDB: readDB}).Handle))
 	apiMux.HandleFunc("POST /api/shopping-list/fill", HandleJSON(shoppingListFillHandler.Handle))
 	apiMux.HandleFunc("POST /api/shopping-list/items", HandleJSON(shoppingListItemCreateHandler.Handle))
 	apiMux.HandleFunc("DELETE /api/shopping-list/items/{id}", HandleJSON(shoppingListItemDeleteHandler.Handle))

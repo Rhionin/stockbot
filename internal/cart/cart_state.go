@@ -21,9 +21,16 @@ type CartState struct {
 	RestartReason string
 }
 
-// Stale reports whether the last send is older than window at now.
+// Stale reports whether the cart started more than window before now. It
+// counts from the first send since the last restart, so topping the cart up
+// never keeps it open past the window; rows without OpenSince fall back to the
+// last send.
 func (s CartState) Stale(now time.Time, window time.Duration) bool {
-	return !s.LastSentAt.IsZero() && now.Sub(s.LastSentAt) > window
+	started := s.OpenSince
+	if started.IsZero() {
+		started = s.LastSentAt
+	}
+	return !started.IsZero() && now.Sub(started) > window
 }
 
 func parseStateTime(v sql.NullString) time.Time {

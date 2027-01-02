@@ -741,6 +741,7 @@ describe('ShoppingListPage', () => {
           }));
         }
         if (url === '/api/providers') return Promise.resolve(jsonResponse(provider));
+        if (url === '/api/shopping-list/bought') return Promise.resolve(jsonResponse({ items: [] }));
         if (url.startsWith('/api/shopping-list') && method === 'GET') {
           if (url.includes('status=1')) return Promise.resolve(jsonResponse([entryWith(2)]));
           if (!holdLists) return Promise.resolve(jsonResponse([entryWith(2)]));

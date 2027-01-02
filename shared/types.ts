@@ -87,6 +87,8 @@ export type {
   ScanStatus,
   ShoppingLineEdited,
   ShoppingListBasis,
+  ShoppingListBoughtLine,
+  ShoppingListBoughtResponse,
   ShoppingListEntry,
   ShoppingListGroup,
   ShoppingListGroupMember,

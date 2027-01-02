@@ -33,6 +33,7 @@ import type {
   ScannerConfig,
   ScanStatus,
   ProvisionReport,
+  ShoppingListBoughtLine,
   ShoppingListEntry,
   ShoppingListStatusResponse,
   SupplyOverride,
@@ -621,6 +622,22 @@ export function markShoppingListItemPurchased(id: string): Promise<ShoppingListE
     method: 'PATCH',
     body: JSON.stringify({ purchased: true }),
   });
+}
+
+export function moveShoppingListItemBack(id: string): Promise<ShoppingListEntry> {
+  return apiFetch(`/api/shopping-list/items/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ purchased: false }),
+  });
+}
+
+/** Lines marked bought this trip and not yet put away, newest first. */
+export async function getShoppingListBought(): Promise<ShoppingListBoughtLine[]> {
+  const body: unknown = await apiFetch('/api/shopping-list/bought');
+  const items = body !== null && typeof body === 'object' && !Array.isArray(body)
+    ? (body as { items?: unknown }).items
+    : undefined;
+  return Array.isArray(items) ? (items as ShoppingListBoughtLine[]) : [];
 }
 
 export function exportShoppingList(

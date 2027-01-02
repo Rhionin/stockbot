@@ -10,16 +10,18 @@ import (
 )
 
 // ShoppingListItemUpdateHandler handles PATCH /api/shopping-list/items/{id}.
-// The only supported update is marking an item as purchased.
+// The only supported update is purchased: true marks a line bought, false
+// moves a bought line back onto the list.
 type ShoppingListItemUpdateHandler struct {
 	ShoppingList interface {
 		MarkPurchased(ctx context.Context, scope tenant.Scope, id string) error
+		MarkNotPurchased(ctx context.Context, scope tenant.Scope, id string) error
 		GetItemByID(ctx context.Context, scope tenant.Scope, id string) (*shopping.ShoppingListItem, error)
 	}
 }
 
 type shoppingListItemUpdateRequest struct {
-	Purchased bool `json:"purchased"`
+	Purchased *bool `json:"purchased"`
 }
 
 func (h *ShoppingListItemUpdateHandler) Handle(req Request[shoppingListItemUpdateRequest, shoppingListItemPathParams]) (*api.ShoppingListEntryResponse, error) {
@@ -29,9 +31,12 @@ func (h *ShoppingListItemUpdateHandler) Handle(req Request[shoppingListItemUpdat
 		return nil, InternalError(err)
 	}
 
-	if req.Body.Purchased {
-		err := h.ShoppingList.MarkPurchased(req.Context, scope, id)
-		if err != nil {
+	if req.Body.Purchased != nil {
+		mark := h.ShoppingList.MarkPurchased
+		if !*req.Body.Purchased {
+			mark = h.ShoppingList.MarkNotPurchased
+		}
+		if err := mark(req.Context, scope, id); err != nil {
 			if errors.Is(err, shopping.ErrItemNotFound) {
 				return nil, NotFound("shopping list item not found")
 			}

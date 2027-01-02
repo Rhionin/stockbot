@@ -212,6 +212,7 @@ POST /api/scans/batch-commit
 GET /api/inventory
 GET /api/shopping-list
 GET /api/shopping-list/send-results
+GET /api/shopping-list/bought
 GET /api/stores
 POST /api/stores
 PATCH /api/stores/{id}
