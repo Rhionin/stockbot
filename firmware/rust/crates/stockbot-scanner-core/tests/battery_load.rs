@@ -15,13 +15,32 @@ fn a_reading_that_cannot_be_a_cell_is_unknown() {
 }
 
 #[test]
-fn percent_follows_the_discharge_curve() {
+fn percent_tracks_the_time_left_in_the_measured_run() {
+    const RUN_S: i32 = 1_870;
+    for (uptime_s, cell_mv) in [
+        (59, 3_868),
+        (180, 3_790),
+        (420, 3_650),
+        (600, 3_570),
+        (780, 3_460),
+        (960, 3_380),
+        (1_140, 3_340),
+    ] {
+        let left = (RUN_S - uptime_s) * 100 / RUN_S;
+        let shown = percent(cell_mv);
+        assert!(
+            (shown - left).abs() <= 5,
+            "at {uptime_s} s: {shown}, not {left}"
+        );
+    }
+}
+
+#[test]
+fn percent_is_bounded_and_never_rises_as_the_cell_falls() {
     assert_eq!(percent(4_250), 100);
-    assert_eq!(percent(4_000), 85);
-    assert_eq!(percent(3_800), 50);
-    assert_eq!(percent(3_100), 0);
+    assert_eq!(percent(3_000), 0);
     let mut last = 0;
-    for mv in (3_200..=4_300).step_by(10) {
+    for mv in (2_900..=4_300).step_by(10) {
         assert!(percent(mv) >= last, "falls at {mv}");
         last = percent(mv);
     }
