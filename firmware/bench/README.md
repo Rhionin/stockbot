@@ -68,6 +68,17 @@ $env:STOCKBOT_BENCH_CA = "$PWD\target\bench-tls\ca.pem"; firmware\stockbot.ps1 B
 
 The scanner's **Server address** is then `https://<this PC>:47614`.
 
+### Cutting off replies
+
+The proxy can drop the server's reply after a scan was accepted, to check that the retry is not counted
+twice. This drops the first reply of each of the next 20 scans; without the query it prints the counts:
+
+```powershell
+docker exec bench-tls-1 wget -qO- "http://127.0.0.1:9000/?scans=20&times=1"
+```
+
+`times=2` also defeats the scanner's immediate retry. `scans=0` turns it off.
+
 ## Firewall
 
 Allow the scanner in, from the local network only (run as administrator):
