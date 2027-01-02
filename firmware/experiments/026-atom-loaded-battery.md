@@ -57,4 +57,37 @@ The base is rated for 300 mA out, so idle sits at about 95 % of it and a held tr
 measured about 31. The prediction above is likely to fail on energy alone: 30 minutes leaves no
 margin.
 
+### Loaded run 1, 2027-01-01, build `23e8894822bb`
+
+Started at a reported 90 % on USB, then base switch ON. Times from the bench server and a 15 s ping.
+
+| Measure | Result |
+| --- | --- |
+| Receipts | 1125 before, 1225 after: 100 of 100 |
+| First and last receipt | 07:02:59 and 07:32:40 UTC |
+| Boots seen by the server | One (`b48`), uptime 1860 s at its last heartbeat |
+| Last ping reply | 07:33:29 UTC, about 31 minutes after power-on |
+| Queued or dropped at the last heartbeat | 0 and 0 |
+
+Reported battery percentage by uptime: 63 at 1 min, 34 at 5, 12 at 10, 4 at 14, 0 from 20 minutes on.
+It ran about 11 more minutes at 0 %, so the percentage curve is wrong under load.
+
+The device's own record, read over USB the next day:
+
+| Field | Value |
+| --- | --- |
+| Boots between power-on and going dark | One (`b48-45-8433b305`, `reset_power_on`); the next boot, `b49`, is another `reset_power_on` |
+| Brownout entries | None |
+| Last saved uptime | 1800 s, with 99 scans accepted and 0 refused; the server received the 100th after that |
+| Reader I2C errors, Wi-Fi reconnects | 0 and 0 |
+| Lowest recorded cell voltage | 3038 mV |
+
+The base was found the next morning still switched ON with every light out, so the battery most likely
+ran flat. It stayed switched on overnight. Back on USB with the switch OFF, it read 3460 mV at 19 s of
+uptime.
+
 ## Verdict
+
+Run 1 finished the load, against the estimate above that it would fail on energy, with about a minute
+to spare. The repeat, recorded in experiment 030, also delivered 100 of 100 on one boot. The base is
+accepted for the prototype, with 30 minutes of scanning as its limit.

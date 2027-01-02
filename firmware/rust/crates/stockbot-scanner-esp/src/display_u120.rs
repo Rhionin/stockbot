@@ -10,6 +10,8 @@
 //! plugged in later, though it stays blank until the screen content next changes (the controller
 //! renders only on changes).
 
+use std::cell::Cell;
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use esp_idf_svc::hal::delay::FreeRtos;
@@ -35,11 +37,14 @@ pub struct U120Display<B: I2cBus> {
     last_attempt: Option<Instant>,
     logged_missing: bool,
     level: BacklightLevel,
+    /// Set by the bench console to measure what the backlight draws.
+    forced: Rc<Cell<Option<u8>>>,
+    brightness: u8,
     last: Option<DisplayBands>,
 }
 
 impl<B: I2cBus> U120Display<B> {
-    pub fn new(bus: B) -> Self {
+    pub fn new(bus: B, forced: Rc<Cell<Option<u8>>>) -> Self {
         Self {
             bus,
             panel: U120::new(),
@@ -48,6 +53,8 @@ impl<B: I2cBus> U120Display<B> {
             last_attempt: None,
             logged_missing: false,
             level: BacklightLevel::Full100,
+            forced,
+            brightness: brightness_for(BacklightLevel::Full100),
             last: None,
         }
     }
@@ -80,11 +87,17 @@ impl<B: I2cBus> U120Display<B> {
         self.ready
     }
 
+    fn wanted_brightness(&self) -> u8 {
+        self.forced
+            .get()
+            .unwrap_or_else(|| brightness_for(self.level))
+    }
+
     fn apply_backlight(&mut self) {
-        let level = brightness_for(self.level);
+        self.brightness = self.wanted_brightness();
         if let Err(err) = self
             .panel
-            .set_brightness(&mut self.bus, &mut wait_ms, level)
+            .set_brightness(&mut self.bus, &mut wait_ms, self.brightness)
         {
             log::warn!("display: backlight {:?} failed: {err}", self.level);
             self.ready = false;
@@ -136,11 +149,8 @@ impl<B: I2cBus> DisplayHal for U120Display<B> {
     }
 
     fn set_backlight(&mut self, level: BacklightLevel) {
-        if self.level == level {
-            return;
-        }
         self.level = level;
-        if self.ready {
+        if self.ready && self.brightness != self.wanted_brightness() {
             self.apply_backlight();
         }
     }

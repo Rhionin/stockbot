@@ -323,6 +323,8 @@ pub enum BenchCommand {
     Cue(crate::AudioCue),
     Telemetry,
     Screen,
+    /// Hold the screen backlight at this brightness to measure its draw; `None` releases it.
+    Light(Option<u8>),
     /// Arm an unattended scan load for the next power-on, or cancel it with `None`.
     Load(Option<crate::scan_load::LoadPlan>),
     /// Point the device at another server and drop its pairing.
@@ -362,6 +364,8 @@ pub fn parse_bench_command(line: &str) -> Option<BenchCommand> {
                 .into_iter()
                 .find(|cue| format!("{cue:?}").eq_ignore_ascii_case(name))?,
         ),
+        ("light", Some("auto")) => BenchCommand::Light(None),
+        ("light", Some(level)) => BenchCommand::Light(Some(level.parse().ok()?)),
         ("load", Some("off")) => BenchCommand::Load(None),
         ("load", Some(scans)) => BenchCommand::Load(Some(crate::scan_load::LoadPlan::new(
             scans.parse().ok()?,
@@ -492,6 +496,15 @@ mod tests {
             Some(BenchCommand::Mute(true))
         );
         assert_eq!(parse_bench_command("!reread soon"), None);
+        assert_eq!(
+            parse_bench_command("!light 0"),
+            Some(BenchCommand::Light(Some(0)))
+        );
+        assert_eq!(
+            parse_bench_command("!light auto"),
+            Some(BenchCommand::Light(None))
+        );
+        assert_eq!(parse_bench_command("!light 256"), None);
         assert_eq!(parse_bench_command("4011"), None);
         assert_eq!(parse_bench_command("!reboot now"), None);
         assert_eq!(parse_bench_command("!cue nothing"), None);

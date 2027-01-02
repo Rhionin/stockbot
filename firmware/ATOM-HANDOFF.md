@@ -33,6 +33,22 @@ Indicative single-unit USD prices from December 2026 research, before freight. R
 | [PowerBoost 1000C](https://www.adafruit.com/product/2465) plus [protected 2500 mAh pack](https://www.adafruit.com/product/328) ($34.90) | Load sharing, Micro-USB, 5.2 V nominal output, 1 A class. USB-A jack requires soldering. Pack is 50 × 60 × 7.3 mm, wide for a grip. Check battery discharge capacity, polarity and allowable charge current. Do not substitute a small pack without checking the 1 A charge rate. Follow the manufacturer's supervision and enclosure precautions. |
 | [BQ25185 boost board 6106](https://www.adafruit.com/product/6106) ($8.95 plus cell) | USB-C and DC input, load sharing, 5 V 1 A rated. Manufacturer warns of startup stalls above 200 mA instantaneous load. Test cold startup separately. |
 
+### Comparison at the measured draw, 2026-12-31
+
+Hours assume the idle average of 1.45 W (F-030), 3.7 V nominal and 85 % usable energy. None of these
+has been tested with the scanner. Prices are from the product pages that day, before shipping.
+
+| Option | Price | Estimated time | Charge while running | Main concern |
+| --- | --- | --- | --- | --- |
+| A151, in use now | $5.95 | 26 min (31 measured idle) | No | 300 mA limit against 0.33 A seen |
+| PowerBoost 1000C + [2000 mAh cell](https://www.adafruit.com/product/2011) | $32.45 | 4.3 h | Yes, stated without interruption | Solder the USB jack. Micro-USB input |
+| 6106 board + 2000 mAh cell | $21.45 | 4.3 h | Yes, power path | Maker warns the 5 V output stalls starting above 200 mA |
+| [Voltaic V25](https://voltaicsystems.com/v25/) | $45.00 | about 14 h | Listed, no detail | 230 g, 80 × 82 × 24 mm: bench use, not a handle |
+
+The PowerBoost charges at 1 A, so the 1200 mAh cell (500 mA maximum) must not be used with it. The
+2000 mAh cell allows up to 2 A. Leaving the A151 also loses the battery reading on GPIO8 unless a
+divider is wired.
+
 ## Measurement protocol
 
 1. Put an inline USB-C energy meter such as [Adafruit 6272](https://www.adafruit.com/product/6272) between the USB supply and the assembled Atom. Measure the entire scanner with LCD, reader and Wi-Fi. Keep the meter out of the production bill of materials.

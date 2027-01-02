@@ -3,16 +3,16 @@
 /// Readings outside this range are not a connected lithium cell, so they count as unknown.
 const PLAUSIBLE_MV: std::ops::RangeInclusive<u32> = 2_500..=4_400;
 
-/// Approximate resting discharge curve of a 3.7 V lithium cell, highest first. The voltage sags
-/// under load, so the percentage is a guide; experiments compare millivolts.
-const CURVE: [(u32, u32); 7] = [
-    (4_150, 100),
-    (4_000, 85),
-    (3_850, 60),
-    (3_750, 40),
-    (3_650, 20),
-    (3_500, 5),
-    (3_300, 0),
+/// Share of running time left at each cell voltage while the scanner runs from the battery base,
+/// highest first. Measured in experiment 026; the cell sags far below its resting voltage. The base
+/// cannot report USB power, so the percentage reads high while the cell charges.
+const CURVE: [(u32, u32); 6] = [
+    (3_870, 100),
+    (3_720, 84),
+    (3_570, 68),
+    (3_460, 57),
+    (3_380, 45),
+    (3_040, 0),
 ];
 
 /// The cell voltage for a voltage measured at the pin, or `None` when no cell is plausible.

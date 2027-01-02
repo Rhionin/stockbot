@@ -575,7 +575,7 @@ fn esp_crate_atoms3_bench_drivers_are_gated_and_share_the_grove_bus() {
     // One AtomS3 build: nothing but the bench endpoint may differ from what is shipped.
     assert!(!cargo.contains("atoms3lite_u173_lcd"));
     assert!(main_rs.contains(&format!(
-        "{atoms3}\n    let mut display = display_u120::U120Display::new(grove_bus);"
+        "{atoms3}\n    let mut display = display_u120::U120Display::new(grove_bus, forced_light.clone());"
     )));
     for file in ["main.rs", "scanner_u173.rs", "display_u120.rs", "bench.rs"] {
         let source = fs::read_to_string(esp_root.join("src").join(file)).expect("source");
@@ -596,7 +596,7 @@ fn esp_crate_atoms3_bench_drivers_are_gated_and_share_the_grove_bus() {
     for needle in [
         "let grove_bus = stockbot_scanner_core::i2c::SharedI2cBus::new(i2c_bus::EspI2cBus::new(\n        peripherals.i2c0,\n        peripherals.pins.gpio2,\n        peripherals.pins.gpio1,\n    )?);",
         "let mut scanner = scanner_u173::ScannerU173::new(grove_bus.clone(), serial_scanner);",
-        "let mut display = display_u120::U120Display::new(grove_bus);",
+        "let mut display = display_u120::U120Display::new(grove_bus, forced_light.clone());",
         "feedback_atoms3::LedFeedback::new(peripherals.rmt.channel0, peripherals.pins.gpio35);",
         "let atoms3_button = button_atoms3::AtomS3Button::new(peripherals.pins.gpio41)?;",
         "let (trigger_pressed, mode_pressed) = one_button.split(atoms3_button.is_pressed());",
