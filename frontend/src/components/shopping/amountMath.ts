@@ -15,16 +15,14 @@ export interface AmountMath {
   suggested: number;
 }
 
-const monthsNote = (months: number) => (months === 1 ? "a month's worth" : `${months} months' worth`);
-
 type Target = { value: number; note: string };
 
-/** The item's own target, if it has one; null for a goal counted in grams or millilitres. */
+/** The item's own target, if it has one; null for a months target or a goal counted in grams or millilitres. */
 function ownTarget(entry: ShoppingListEntry): Target | null | undefined {
   const target = entry.planBasis?.target;
   if (target?.kind === 'amount') return { value: target.value, note: 'your target' };
-  if (target?.kind === 'months') return { value: target.par, note: monthsNote(target.value) };
-  if (target?.kind === 'group_amount') return null;
+  // A months target's `par` is the household's months window, not a unit count, so there is no sum to show.
+  if (target?.kind === 'months' || target?.kind === 'group_amount') return null;
   const legacy = entry.planBasis === undefined ? entry.basis : undefined;
   if (legacy?.mode === 'target' && legacy.targetQuantity !== undefined) return { value: legacy.targetQuantity, note: 'your target' };
   return undefined;
@@ -41,7 +39,7 @@ export function amountMath(entry: ShoppingListEntry): AmountMath | null {
   let target: Target;
   if (own === undefined) {
     const used = entry.planBasis?.replacing ?? entry.basis?.consumedUnits ?? 0;
-    target = { value: onHand + suggested, note: used > 0 ? `what you had before using ${used}` : 'what you had' };
+    target = { value: onHand + suggested, note: used > 0 && used === suggested ? `what you had before using ${used}` : 'what you had' };
   } else {
     target = own;
   }

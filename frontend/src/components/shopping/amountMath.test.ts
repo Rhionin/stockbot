@@ -11,9 +11,13 @@ describe('amountMath', () => {
     expect(math).toEqual({ onHand: 2, target: 6, targetNote: 'your target', suggested: 4 });
   });
 
-  it('uses the months target as the target', () => {
-    const math = amountMath(entry({ quantity: 5, computedQuantity: 5, planBasis: { onHand: 1, target: { kind: 'months', value: 2, par: 6 }, short: 5 } }));
-    expect(math).toEqual({ onHand: 1, target: 6, targetNote: "2 months' worth", suggested: 5 });
+  it('shows no sum for a months target, whose par is a months window', () => {
+    expect(amountMath(entry({ quantity: 3, computedQuantity: 3, planBasis: { onHand: 0, target: { kind: 'months', value: 3, par: 3 }, short: 3 } }))).toBeNull();
+  });
+
+  it('does not name "before using N" when N is not the suggestion', () => {
+    const math = amountMath(entry({ quantity: 4, computedQuantity: 4, planBasis: { onHand: 2, target: { kind: 'none' }, replacing: 3, short: 4 } }));
+    expect(math).toEqual({ onHand: 2, target: 6, targetNote: 'what you had', suggested: 4 });
   });
 
   it('gives an item with no target "what you had" as its target', () => {
