@@ -130,7 +130,11 @@ any secrets. Store the keystore and transport identity in a private backup.
 
 For the first bundle, leave the publishing credential and automation flag
 unset. After the first internal release and phone check succeed, configure the
-testing-only publishing credential and set **ANDROID_INTERNAL_AUTO_UPLOAD=true**.
+testing-only publishing credential and set **ANDROID_INTERNAL_AUTO_UPLOAD=true**
+as a **repository** variable (Settings → Secrets and variables → Actions →
+Variables → Repository variables), not in the environment. The build job runs
+outside **stockbot-play-internal** so it never sees that environment's values;
+a flag saved there leaves every master push skipping the build.
 Remove the flag or set it to false to pause automatic releases.
 
 | Environment value | Kind | Meaning |
