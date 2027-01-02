@@ -65,8 +65,17 @@ func cartStatusExchange(assertions ...assertion) httpExchange {
 
 func ageLastSend(env testEnv, age time.Duration) {
 	env.T.Helper()
-	at := time.Now().UTC().Add(-age).Format(time.RFC3339)
-	if _, err := env.DB.Exec(`UPDATE provider_cart_state SET last_sent_at = ?, open_since = ? WHERE provider_id = ?`, at, at, restartTestProvider); err != nil {
+	ageCart(env, age, age)
+}
+
+// ageCart dates the cart's first send openedAgo back and its latest send
+// lastSentAgo back, as if the household had topped it up in between.
+func ageCart(env testEnv, openedAgo, lastSentAgo time.Duration) {
+	env.T.Helper()
+	now := time.Now().UTC()
+	opened := now.Add(-openedAgo).Format(time.RFC3339)
+	last := now.Add(-lastSentAgo).Format(time.RFC3339)
+	if _, err := env.DB.Exec(`UPDATE provider_cart_state SET last_sent_at = ?, open_since = ? WHERE provider_id = ?`, last, opened, restartTestProvider); err != nil {
 		env.T.Fatal(err)
 	}
 }
@@ -229,6 +238,41 @@ func TestShoppingListExportCartRestart(t *testing.T) {
 						assertion{path: "$.restartReason", absent: true},
 						assertion{path: "$.addedCount", value: float64(0)},
 						assertion{path: "$.sentCount", value: float64(0)}),
+				)(env)
+			},
+		},
+		{
+			name:         "a cart started 8 days ago restarts even though it was topped up 2 days ago",
+			setup:        func(env testEnv) { seedRestartCartItem(env, 2) },
+			httpExchange: exportExchange(`{"provider":"` + restartTestProvider + `"}`),
+			afterRequest: func(env testEnv) {
+				ageCart(env, 8*24*time.Hour, 2*24*time.Hour)
+				exchanges(
+					cartStatusExchange(
+						assertion{path: `$.cart["` + restartTestProvider + `"].state`, value: "new"},
+						assertion{path: `$.cart["` + restartTestProvider + `"].restartReason`, value: "stale"}),
+					exportExchange(`{"provider":"`+restartTestProvider+`"}`,
+						assertion{path: "$.startedNewCart", value: true},
+						assertion{path: "$.restartReason", value: "stale"},
+						assertion{path: "$.entries[0].quantity", value: float64(2)}),
+					cartStatusExchange(
+						assertion{path: `$.cart["` + restartTestProvider + `"].state`, value: "open"}),
+				)(env)
+			},
+		},
+		{
+			name:         "a cart started 6 days ago and topped up yesterday stays open",
+			setup:        func(env testEnv) { seedRestartCartItem(env, 2) },
+			httpExchange: exportExchange(`{"provider":"` + restartTestProvider + `"}`),
+			afterRequest: func(env testEnv) {
+				ageCart(env, 6*24*time.Hour, 24*time.Hour)
+				exchanges(
+					cartStatusExchange(
+						assertion{path: `$.cart["` + restartTestProvider + `"].state`, value: "open"}),
+					exportExchange(`{"provider":"`+restartTestProvider+`"}`,
+						assertion{path: "$.startedNewCart", value: false},
+						assertion{path: "$.restartReason", absent: true},
+						assertion{path: "$.addedCount", value: float64(0)}),
 				)(env)
 			},
 		},
