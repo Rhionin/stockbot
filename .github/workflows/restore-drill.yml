@@ -1,0 +1,100 @@
+# Weekly restore drill for Fly production (#1210, CJ's option A, Dec 26).
+# It restores the live Litestream replica from R2 onto this throwaway runner,
+# then `stockbot-backup drill` checks the restored copy: SQLite integrity_check,
+# every table the newest nightly backup lists, the same or a later migration,
+# and at least half its rows. It also checks that the newest nightly encrypted
+# backup is under 26 hours old and matches its manifest's size and sha256,
+# without decrypting it: the age private key stays on CJ's computer.
+#
+# The R2 token is read-only and scoped to the backup bucket; CJ saved it as the
+# three DRILL_R2_* repository secrets. Scheduled and manual runs only, so the
+# secrets never reach pull-request or fork runs. Nothing is uploaded and the
+# drill prints counts and object names only, never row contents. A failed run
+# is GitHub's usual failed-workflow email to the repository owner.
+name: Restore drill
+
+on:
+  schedule:
+    - cron: '23 11 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: restore-drill
+  cancel-in-progress: false
+
+jobs:
+  drill:
+    name: Restore the live replica and check it
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      BUCKET: pantry-pi-backups
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      - name: Check the drill token is configured
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.DRILL_R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.DRILL_R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.DRILL_R2_SECRET_ACCESS_KEY }}
+        run: |
+          if [ -z "$R2_ACCOUNT_ID" ] || [ -z "$R2_ACCESS_KEY_ID" ] || [ -z "$R2_SECRET_ACCESS_KEY" ]; then
+            echo "::error::Save DRILL_R2_ACCOUNT_ID, DRILL_R2_ACCESS_KEY_ID and DRILL_R2_SECRET_ACCESS_KEY as repository secrets first."
+            exit 1
+          fi
+          echo "DRILL_DIR=$RUNNER_TEMP/drill" >> "$GITHUB_ENV"
+
+      # The version and checksum come from the Dockerfile, so the drill
+      # restores with the same Litestream that production replicates with.
+      - name: Install Litestream
+        run: |
+          version=$(sed -n 's/^ARG LITESTREAM_VERSION=//p' Dockerfile)
+          sum=$(sed -n 's/^ARG LITESTREAM_SHA256_AMD64=//p' Dockerfile)
+          if [ -z "$version" ] || [ -z "$sum" ]; then
+            echo "::error::Could not read the Litestream version and checksum from the Dockerfile."
+            exit 1
+          fi
+          curl -fsSL -o "$RUNNER_TEMP/litestream.tar.gz" \
+            "https://github.com/benbjohnson/litestream/releases/download/v${version}/litestream-v${version}-linux-amd64.tar.gz"
+          echo "${sum}  $RUNNER_TEMP/litestream.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/litestream.tar.gz" -C "$RUNNER_TEMP" litestream
+
+      - name: Restore the live replica
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.DRILL_R2_ACCOUNT_ID }}
+          LITESTREAM_ACCESS_KEY_ID: ${{ secrets.DRILL_R2_ACCESS_KEY_ID }}
+          LITESTREAM_SECRET_ACCESS_KEY: ${{ secrets.DRILL_R2_SECRET_ACCESS_KEY }}
+        run: |
+          install -d -m 700 "$DRILL_DIR"
+          printf 'dbs:\n  - path: %s\n    replicas:\n      - url: s3://%s/litestream/pantry\n        endpoint: https://%s.r2.cloudflarestorage.com\n' \
+            "$DRILL_DIR/pantry.db" "$BUCKET" "$R2_ACCOUNT_ID" > "$DRILL_DIR/litestream.yml"
+          "$RUNNER_TEMP/litestream" restore -config "$DRILL_DIR/litestream.yml" -o "$DRILL_DIR/restored.db" "$DRILL_DIR/pantry.db"
+
+      - name: Check the restore against the newest nightly backup
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.DRILL_R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.DRILL_R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.DRILL_R2_SECRET_ACCESS_KEY }}
+        run: |
+          umask 077
+          {
+            printf 'R2_ACCOUNT_ID=%s\n' "$R2_ACCOUNT_ID"
+            printf 'R2_ACCESS_KEY_ID=%s\n' "$R2_ACCESS_KEY_ID"
+            printf 'R2_SECRET_ACCESS_KEY=%s\n' "$R2_SECRET_ACCESS_KEY"
+            printf 'R2_BUCKET=%s\n' "$BUCKET"
+          } > "$DRILL_DIR/r2.env"
+          chmod 400 "$DRILL_DIR/r2.env"
+          go run ./cmd/backup drill --db "$DRILL_DIR/restored.db" --secrets "$DRILL_DIR/r2.env" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove the restored copy
+        if: always()
+        run: rm -rf "$DRILL_DIR"

@@ -16,7 +16,7 @@ import (
 // CLI runs stockbot-backup. args are the arguments after the program name.
 func CLI(args []string) int {
 	if len(args) == 0 {
-		fmt.Fprintln(os.Stderr, "usage: stockbot-backup run|verify|stale|fetch|cleanup-stage|version")
+		fmt.Fprintln(os.Stderr, "usage: stockbot-backup run|verify|drill|stale|fetch|cleanup-stage|version")
 		return ExitUsage
 	}
 	switch args[0] {
@@ -24,6 +24,8 @@ func CLI(args []string) int {
 		return cmdRun(args[1:], nil)
 	case "verify":
 		return cmdVerify(args[1:])
+	case "drill":
+		return cmdDrill(args[1:])
 	case "stale":
 		return cmdStale(args[1:])
 	case "fetch":
@@ -34,7 +36,7 @@ func CLI(args []string) int {
 		fmt.Printf("stockbot-backup %s %s\n", buildinfo.VisibleVersion(), buildinfo.Commit)
 		return ExitOK
 	case "-h", "--help", "help":
-		fmt.Fprintln(os.Stderr, "usage: stockbot-backup run|verify|stale|fetch|cleanup-stage|version")
+		fmt.Fprintln(os.Stderr, "usage: stockbot-backup run|verify|drill|stale|fetch|cleanup-stage|version")
 		return ExitOK
 	default:
 		fmt.Fprintf(os.Stderr, "unknown command %q\n", args[0])
@@ -120,6 +122,29 @@ func cmdVerify(args []string) int {
 	if err := Verify(*db, *manifest); err != nil {
 		return fail(err)
 	}
+	return ExitOK
+}
+
+func cmdDrill(args []string) int {
+	fs := flag.NewFlagSet("drill", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	db := fs.String("db", "", "database restored from the live replica")
+	secrets := fs.String("secrets", "/run/secrets/backup/r2.env", "settings file")
+	bucket := fs.String("bucket", "", "bucket name")
+	endpoint := fs.String("endpoint", "", "S3 endpoint")
+	if err := fs.Parse(args); err != nil || *db == "" {
+		fmt.Fprintln(os.Stderr, "drill needs the restored database")
+		return ExitUsage
+	}
+	_, _, store, err := openStore(*secrets, "", "", *bucket, *endpoint)
+	if err != nil {
+		return fail(err)
+	}
+	report, err := Drill(context.Background(), store, *db)
+	if err != nil {
+		return fail(err)
+	}
+	fmt.Println(report.String())
 	return ExitOK
 }
 
