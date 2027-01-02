@@ -40,7 +40,11 @@ jobs:
         # so say plainly when the switch is missing or mistyped instead of skipping silently.
         env:
           AUTO_UPLOAD: ${{ vars.ANDROID_INTERNAL_AUTO_UPLOAD }}
+          BUILD_RECIPIENT: ${{ vars.ANDROID_INTERNAL_AAB_RECIPIENT }}
         run: |
+          if [[ -z "$BUILD_RECIPIENT" ]]; then
+            echo "::warning::Repository variable ANDROID_INTERNAL_AAB_RECIPIENT is not set; the build will refuse to run."
+          fi
           if [[ "${AUTO_UPLOAD,,}" == true ]]; then
             echo "Auto-upload is on: master pushes build, sign and upload to Internal testing."
           else
