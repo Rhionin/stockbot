@@ -89,4 +89,5 @@ uptime.
 ## Verdict
 
 Run 1 finished the load, against the estimate above that it would fail on energy, with about a minute
-to spare. One repeat is still needed.
+to spare. The repeat, recorded in experiment 030, also delivered 100 of 100 on one boot. The base is
+accepted for the prototype, with 30 minutes of scanning as its limit.
